@@ -127,9 +127,12 @@
         func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.noLogic) }
         func stopFollowing() async -> Answer { .failure(.noLogic) }
         func scanSensor() async -> Result<ScanOutcome, Refusal> {
+            // scanned again it is the same one: what came goes on as it was (`-values 120,-`: nothing does)
+            let isAgain = source.pairing == .paired
             source.pairing = .paired
             tell(.source(source))
-            begin(since: nil)
+            if !isAgain { begin(since: nil) }
+            tell(.scanned)
             return .success(.paired)
         }
         func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }

@@ -452,10 +452,15 @@ class DataModule(
     /** Whether the history holds readings or treatments that a followed Sukrara sent. */
     suspend fun holdsReceived(): Boolean = stored.spanOf(SourceId.Relayed).count > 0 || database.treatments().anyReceived()
 
-    /** Deletes those, and nothing that was read or logged here. */
+    /**
+     * Deletes those, and nothing that was read or logged here. A damaged copy whose rows are still to come back goes
+     * whole: theirs would be here again after it.
+     */
     suspend fun deleteReceived() {
-        database.readings().deleteOf(SourceId.Relayed.map { it.id })
-        database.treatments().deleteReceived()
+        damagedHistory.emptied {
+            database.readings().deleteOf(SourceId.Relayed.map { it.id })
+            database.treatments().deleteReceived()
+        }
     }
 
     private val broughtBack = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)

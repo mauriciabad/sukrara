@@ -291,6 +291,8 @@ import SukraraCore
                     window = SensorWindow(start: clock, end: clock + 15 * 86400, warmupEnd: clock + 3600)
                 // SPEC §10: the wearer's phone (or the source) says now that the sensor has ended
                 case "said": sensorNow?.endedAt = Int64(t)
+                // SPEC §1 "The same source started anew by hand": the wearer's phone reads the sensor, no follower's does
+                case "scanned": try await both(.sensorScanned, .sourceAnew)
                 case "warming":
                     // MiniMed Mobile's message, which only the wearer's Android phone reads: a warm-up without its end
                     sensorNow = nil

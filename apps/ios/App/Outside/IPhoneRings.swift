@@ -30,6 +30,14 @@ final class IPhoneRings: SystemRings {
         return nil
     }
 
+    func addAtTheEnd(_ request: UNNotificationRequest) {
+        Self.note(request)
+        let done = DispatchSemaphore(value: 0)
+        center.add(request) { _ in done.signal() }
+        // iOS gives some five seconds for everything
+        _ = done.wait(timeout: .now() + 2)
+    }
+
     /// Which sound it was given, for a debug build's log.
     private static func note(_ request: UNNotificationRequest) {
         #if DEBUG

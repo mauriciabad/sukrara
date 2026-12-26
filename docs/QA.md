@@ -759,6 +759,9 @@ over nothing:
       `adb logcat -s Sukrara.nfc Sukrara.direct` shows the patch info and the pairing. A Libre 1 / 2 / 2 Plus (or any
       other NfcV tag) shows *Libre 2 sensors aren't supported* / *Not supported*, and logcat shows
       `Libre 1/2 chip: not supported, nothing sent` with no command lines.
+- [ ] The sensor scanned again after *No data* rang (#416; by hand only if it happens, the rule itself is `NoDataAfterChangeTest`): it goes from
+      the shade at the scan without a sound, and comes 20 min after the scan if the sensor stays silent, not at its hour. Muted before
+      the scan it stays muted.
 - [ ] A new Libre 3 without a known LibreView receiver ID: *Sign in to LibreView*, nothing sent; after the
       sign-in the next tap starts it (logcat `patch info … state=1`, then the pairing).
 - [ ] Issue #177, one LibreView account (emulator, a throwaway LibreView account, never the owner's): sign in once
@@ -2628,6 +2631,12 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
   certificate names the scanned sensor: yes* there tells whose a sensor is before any key. *CBErrorDomain 1* there: iOS refused a pause.
 - [ ] A sensor forgotten here and scanned again an hour later, its other phone still holding it: nothing rings in the second of the
   scan, and No Readings 20 min after it, also with Sukrara asleep.
+- [ ] The same without *Forget*: No Readings has rung, then *Scan Again*. It goes from the Lock Screen at the scan, and the next one comes
+  20 min after the scan, not at its hour. Muted for 2 hours before the scan it stays muted.
+- [ ] Sukrara used and then swiped away in the app switcher: within some seconds a banner without a sound, *Sukrara is closed*; opened again
+  it is gone. Swiped away after an hour in a pocket: nothing at once, No Readings 20 min after the last reading, which says to open it.
+- [ ] Swiped away in the evening and the iPhone left on its charger: does the Sensor Log say in the morning *the iPhone lies idle: iOS gives
+  Sukrara a moment*, and *a reading came in it*? Did readings go on afterwards?
 - [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
   too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
   the yes a silent note says that nothing here warns of a low; it goes with the next scan. Bluetooth off and on instead: the sensor is

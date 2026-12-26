@@ -130,6 +130,8 @@ final class AlertPathDevice: ScenarioDevice {
                 (glucose, glucoseAt, reading) = (nil, .distantPast, nil)
             }
             start()
+        // no Mac reads a sensor; the alerts it shares with the iPhone hear it all the same
+        case .sensorScanned: alerts.sourceStartsAnew()
         case .settings(let s):
             settings = s
             alerts.settings(s)

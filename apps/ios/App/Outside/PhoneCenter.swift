@@ -12,6 +12,8 @@ protocol SystemRings: AnyObject {
     var timeSensitiveAllowed: Bool { get }
     /// nil = it took it.
     func add(_ request: UNNotificationRequest) async -> (any Error)?
+    /// The app ends as soon as this comes back: once iOS has it, or didn't answer in time.
+    func addAtTheEnd(_ request: UNNotificationRequest)
     /// The notifications still to come.
     func waiting() async -> [UNNotificationRequest]
     func removeWaiting(_ ids: [String])
@@ -39,6 +41,10 @@ nonisolated struct AlarmToSet: Equatable, Sendable {
 /// waits in iOS (`plan`).
 ///
 /// - Everything is done in the order it was asked, one thing at a time.
+/// - What must ring now goes to iOS in the very turn in which the rules decide it, before anything else of Sukrara's runs. Away
+///   from the screen iOS gives an app little of the processor: on a busy iPhone each further turn can take seconds, and the time in
+///   the background ends. Only what iOS is being asked in that moment comes first: a step of a plan, or whether a ring that was
+///   planned has rung.
 /// - A ring that was planned is known by its id: when the rules catch up with it, iOS has sounded it already, so it isn't
 ///   sounded again. iOS is asked: one still waiting there (the clock was changed) rings now.
 /// - One alarm at a time: a new one takes the place of the one ringing, unless that one is of a worse alert; then its
@@ -70,6 +76,7 @@ final class PhoneCenter: NotificationPosting {
     /// Holds the app awake while something is on its way to iOS.
     var hold: (() -> () -> Void)?
     private var last: Task<Void, Never>?
+    private var planning: Task<Void, Never>?
     private var newestPlan = 0
     private var book: Book
 
@@ -111,16 +118,21 @@ final class PhoneCenter: NotificationPosting {
     var timeSensitiveAllowed: Bool { system.timeSensitiveAllowed }
 
     /// When everything asked so far is done.
-    func settled() async { await last?.value }
+    func settled() async {
+        await planning?.value
+        await last?.value
+    }
 
-    private func then(_ work: @escaping () async -> Void) {
+    /// `atOnce`: begins in this turn, if nothing else is being done.
+    private func then(atOnce: Bool = false, _ work: @escaping () async -> Void) {
         let before = last
         let release = hold?()
-        last = Task {
+        let turn: @MainActor () async -> Void = {
             await before?.value
             await work()
             release?()
         }
+        last = atOnce ? .immediate(operation: turn) : Task(operation: turn)
     }
 
     // MARK: asking iOS, which may not answer
@@ -155,11 +167,17 @@ final class PhoneCenter: NotificationPosting {
     // MARK: now
 
     func add(_ request: UNNotificationRequest, done: @escaping @MainActor ((any Error)?) -> Void) {
-        then { [self] in done(await post(request)) }
+        then(atOnce: true) { [self] in
+            let error = await post(request)
+            // whoever hears of it may ask for the next thing: that is behind this one
+            await Task.yield()
+            done(error)
+        }
     }
 
     func removeDelivered(ids: [String]) {
-        then { [self] in
+        // at once too: a low that goes for a very low stands before it
+        then(atOnce: true) { [self] in
             for id in ids { clear(id) }
             system.removeDelivered(ids)
             save()
@@ -314,10 +332,18 @@ final class PhoneCenter: NotificationPosting {
         newestPlan += 1
         let mine = newestPlan
         let made = clock.now
-        then { [self] in
-            // several inputs at once: only the last one's plan counts
-            guard mine == newestPlan else { return }
-            await arrange(notes, made: made) { [self] in mine == newestPlan }
+        let release = hold?()
+        // takes its place a turn later: an alert of the same moment stands before it. Of several inputs at once only the last one's
+        // plan counts
+        planning = Task { [self] in
+            if mine == newestPlan {
+                then { [self] in
+                    guard mine == newestPlan else { return }
+                    await arrange(notes, made: made) { [self] in mine == newestPlan }
+                }
+                await last?.value
+            }
+            release?()
         }
     }
 

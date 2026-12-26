@@ -117,6 +117,10 @@ data class AlertMemory(
     val recent: List<AlertReading> = emptyList(),
     val sourceStart: Long = 0,
     val sourceDelivered: Boolean = false,
+    /** The source was set up anew by hand and has brought nothing since ([AlertEngine.sourceStarted]). */
+    val sourceAnew: Boolean = false,
+    /** When that was, as it was told; 0 = never. */
+    val anewAt: Long = 0,
     /** The source was being asked ([AlertEngine.slept]): the time waited counts on. */
     val asking: Asking? = null,
 )

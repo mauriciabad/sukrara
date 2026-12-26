@@ -111,6 +111,8 @@ final class Told {
     var alerts: [AlertPayload] = []
     var wearer: FollowerSnapshot?
     var forgotten: [String] = []
+    /// Whose readings were open at each scan.
+    var scans: [String?] = []
 
     func take(_ news: SourceNews) {
         switch news {
@@ -134,6 +136,7 @@ final class Told {
         case .wearerAlert(let it): alerts.append(it)
         case .stored(let done): done()
         case .forgotten(let id): forgotten.append(id)
+        case .scanned: scans.append(history)
         case .answered, .pumpAlarms: break
         }
     }
