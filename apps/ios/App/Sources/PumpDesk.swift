@@ -151,7 +151,7 @@ final class PumpDesk: Pumps {
 
     nonisolated static func shared(_ kind: SourceKind) -> SukraraCore.SourceKind {
         switch kind {
-        case .sensor: .lanJuggluco
+        case .sensor, .lanJuggluco: .lanJuggluco
         case .libreLinkUp: .libreLinkUp
         case .dexcomShare: .dexcomShare
         case .careLink: .miniMed
