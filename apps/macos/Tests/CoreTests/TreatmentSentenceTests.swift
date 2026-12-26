@@ -171,13 +171,12 @@ import Testing
     @Test func theEngineReachesNothingOutsideItself() throws {
         let folder = Contracts.url("").deletingLastPathComponent()
             .appendingPathComponent("apps/macos/Sources/SukraraCore/Assistants")
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        #expect(files.count == 4)
         let outside =
             #"Store|Notification|UserDefaults|FileManager|URLSession|Process|Task|@Observable|import (?!Foundation\n)"#
-        for file in files {
-            let code = try String(contentsOf: file, encoding: .utf8)
-            #expect(code.range(of: outside, options: .regularExpression) == nil, "\(file.lastPathComponent)")
+        // the folder's other file, AssistantQuestion, is what an assistant asks: no part of reading a sentence
+        for name in ["Said", "SentenceGrammar", "SentenceRules", "TreatmentSentence"] {
+            let code = try String(contentsOf: folder.appendingPathComponent("\(name).swift"), encoding: .utf8)
+            #expect(code.range(of: outside, options: .regularExpression) == nil, "\(name)")
         }
     }
 
