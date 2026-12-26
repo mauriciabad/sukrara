@@ -65,7 +65,14 @@ private struct AlertsList: View {
                 }
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
-            Section { NavigationLink(.settings("Fine-Tuning")) { FineTuningView(draft: draft) } }
+            Section {
+                NavigationLink {
+                    FineTuningView(draft: draft)
+                } label: {
+                    Text(.settings("Fine-Tuning"))
+                    Text(.settings("Waits near an alert level, and an alert's buttons"))
+                }
+            }
             PastAlertsRow()
         }
         .navigationTitle("Alerts")

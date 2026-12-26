@@ -23,6 +23,8 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
     var picks: [String: String] = [:]
     /// Nightscout's address, while one is signed in to.
     var site: String?
+    /// The site's treatments come, and what is logged here goes there; nil = never changed, so they do.
+    var nightscoutTreatments: Bool?
     /// The country CareLink was signed in for, an ISO code.
     var careLinkCountry: String?
     /// Juggluco's as it was typed ("" = found by itself), while it is known.
@@ -448,17 +450,23 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
             let site = NightscoutSource.files(kept: places.paths.kept, http: places.nightscout)
             let secrets = places.secrets
             let root = read.of
-            return NightscoutLive(site, root: root, clock: clock) { SourceDesk.config(root, secrets) }
+            return NightscoutLive(site, root: root, clock: clock) { [weak self] in
+                let bothWays = await self?.choice.nightscoutTreatments ?? true
+                return SourceDesk.config(root, secrets, treatments: bothWays)
+            }
         case .lanJuggluco: return juggluco.live(clock: clock)
         }
     }
 
-    nonisolated private static func config(_ root: String, _ secrets: any SecretStoring) -> NightscoutConfig {
+    nonisolated private static func config(
+        _ root: String, _ secrets: any SecretStoring, treatments: Bool
+    ) -> NightscoutConfig {
         do {
             let token = try secrets.read(account: MacSettings.nightscoutSecretAccount)
-            return NightscoutConfig(site: root, secret: token.map { String(decoding: $0, as: UTF8.self) } ?? "")
+            return NightscoutConfig(
+                site: root, secret: token.map { String(decoding: $0, as: UTF8.self) } ?? "", treatments: treatments)
         } catch {
-            return NightscoutConfig(site: root, secret: "", unreadable: true)
+            return NightscoutConfig(site: root, secret: "", treatments: treatments, unreadable: true)
         }
     }
 
@@ -908,6 +916,13 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     func tellJuggluco(_ ask: JugglucoAsk) async { await juggluco.does(ask) }
 
+    func set(nightscoutTreatments isOn: Bool) async -> Answer {
+        guard change({ $0.nightscoutTreatments = isOn }) else { return .failure(.notStored) }
+        tellAccounts()
+        for running in [current, next] { (running?.source as? NightscoutLive)?.ask() }
+        return .success(())
+    }
+
     func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> {
         switch kind {
         case .libreLinkUp: signedIn(await libreLinkUp.recheck(saved: choice.picks[kind.rawValue]))
@@ -1186,7 +1201,10 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         known[.libreLinkUp] = llu.account(at: now)
         known[.dexcomShare] = dexcom.account(at: now)
         known[.careLink] = care.account(at: now, isUS: CareLink.isUS(choice.careLinkCountry ?? ""))
-        if let site = choice.site { known[.nightscout] = nightscout.account(site: site, at: now) }
+        if let site = choice.site {
+            known[.nightscout] = nightscout.account(site: site, at: now)
+            known[.nightscout]?.bothWays = choice.nightscoutTreatments ?? true
+        }
         if let address = choice.jugglucoAddress {
             let isRead = [choice.current, choice.next].contains { $0?.kind == .lanJuggluco }
             known[.lanJuggluco] = juggluco.snapshot.account(address: address, isRead: isRead, at: now)

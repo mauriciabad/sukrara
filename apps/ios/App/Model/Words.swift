@@ -229,6 +229,7 @@ nonisolated enum Words {
             asked.rules.night.on
                 ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
+        case .rings: String(localized: .pump("No sound for lows and highs?"))
         case .source, nil:
             asked.what.losses.isEmpty && asked.what.lowWaits != nil
                 ? String(localized: .settings("Alert later for a low?")) : String(localized: "Make alerts quieter?")
@@ -258,7 +259,8 @@ nonisolated enum Words {
                 said.append(([loss.kind], loss))
             }
         }
-        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked)].compactMap(\.self))
+        let pump = asked.what.silencesLows ? String(localized: .pump(rings)) : nil
+        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked), pump].compactMap(\.self))
             .joined(separator: " ")
     }
 
@@ -275,6 +277,9 @@ nonisolated enum Words {
                     "A low will alert only after \(wait) in a row below its level, and so will a very low while its own alert is off."
                 ))
     }
+
+    private static let rings: String.LocalizationValue =
+        "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound. A very low, an extremely high and no readings still ring here. If your pump’s data stops, every alert rings as you set it."
 
     private static func asNotification(_ when: Quieter.When) -> String? {
         switch when {
@@ -351,7 +356,7 @@ nonisolated enum Words {
 
     static func button(_ asked: AlertsDraft.Asked) -> String {
         switch asked.by {
-        case .sound: String(localized: "No Sound")
+        case .sound, .rings: String(localized: "No Sound")
         case .night where asked.rules.night.on: String(localized: "Turn On")
         case .alerts, .night, .alert, .alarm: String(localized: "Turn Off")
         case .source, .nightStart, .nightEnd, nil: String(localized: "Change")
@@ -393,7 +398,7 @@ nonisolated enum Words {
     }
 
     /// "Low at Night", "Mute Lows After Carbs", "Sensor End".
-    static func name(_ way: QuieterWay) -> String {
+    @MainActor static func name(_ way: QuieterWay) -> String {
         switch way.what {
         case .alert(let kind, .always): alert(kind)
         case .alert(let kind, .day): String(localized: "\(alert(kind)) by Day")
@@ -403,20 +408,30 @@ nonisolated enum Words {
         case .fewerReminders, .remindersWait: String(localized: "Sensor End")
         case .noAnswer(toFollowers: true): String(localized: .sharing("Tell My Followers"))
         case .noAnswer(toFollowers: false): String(localized: .sharing("Tell Me When They Don't Answer"))
+        case .waits(.low): String(localized: .settings("Low Alerts Wait"))
+        case .waits(.high): String(localized: .settings("High Alerts Wait"))
+        case .waits: ""
+        case .bounces: String(localized: .settings("Ignore Bounces Within"))
+        case .sensorEnded: String(localized: .history("Sensor Ended"))
+        case .pumpAlarms(let gone):
+            gone.sorted { $0.rawValue < $1.rawValue }.map { AlertText.preferred().pumpHeadline($0) }.formatted(
+                .list(type: .and))
         }
     }
 
     /// How it comes then, and how it does now where that is something else than "more".
-    static func change(_ way: QuieterWay, _ unit: GlucoseUnit) -> (then: String, now: String?) {
+    @MainActor static func change(_ way: QuieterWay, _ unit: GlucoseUnit) -> (then: String, now: String?) {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
-        case .alert, .mute, .noAnswer: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
+        case .alert, .mute, .noAnswer, .waits, .bounces, .sensorEnded, .pumpAlarms:
+            (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
         }
     }
 
     /// How it is, or will be: "Below 60 mg/dL · every 30 min".
-    private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String {
+    @MainActor private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String
+    {
         parts.map { part in
             switch (part, way.what) {
             case (.instead(let kind), _): alert(kind)
@@ -426,7 +441,10 @@ nonisolated enum Words {
             case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
             // where the range begins that glucose must be back in
             case (.level(let it), .mute): String(localized: "Below \(levelValue(.high, it, unit))")
-            case (.told(after: nil), _): String(localized: "Off")
+            case (.told(after: nil), _), (.wait(0), _), (.isOn(false), _): String(localized: "Off")
+            case (.isOn(true), _): String(localized: .history("On"))
+            case (.wait(let minutes), _): Durations.text(minutes)
+            case (.margin(let mgdl), _): "\(unit.cardText(mgdl)) \(unit.symbol)"  // card-ok: a setting's number
             case (.told(let minutes?), .noAnswer(toFollowers: true)): noAnswer(after: minutes)
             case (.told, _): String(localized: "On")
             case (.level, _), (.mute, _): ""

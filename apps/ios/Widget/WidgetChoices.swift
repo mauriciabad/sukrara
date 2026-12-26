@@ -13,7 +13,7 @@ nonisolated protocol WidgetChoices: WidgetConfigurationIntent {
     var ground: GroundChoice { get }
 }
 
-nonisolated struct GlucoseAndGraphChoices: WidgetConfigurationIntent, WidgetChoices {
+struct GlucoseAndGraphChoices: WidgetConfigurationIntent, WidgetChoices {
     static let title: LocalizedStringResource = "Glucose and graph"
     static let description = IntentDescription("Your glucose, its trend, time in range and the last hours.")
 
@@ -47,7 +47,7 @@ nonisolated struct GlucoseAndGraphChoices: WidgetConfigurationIntent, WidgetChoi
     }
 }
 
-nonisolated struct GlucoseOnlyChoices: WidgetConfigurationIntent, WidgetChoices {
+struct GlucoseOnlyChoices: WidgetConfigurationIntent, WidgetChoices {
     static let title: LocalizedStringResource = "Glucose only"
     static let description = IntentDescription("Your glucose, its trend and time in range.")
 
@@ -77,7 +77,7 @@ nonisolated struct GlucoseOnlyChoices: WidgetConfigurationIntent, WidgetChoices 
     var place: PlaceOverrides { PlaceOverrides(slots: metrics.count, ringRange: rings.range) }
 }
 
-nonisolated struct GraphOnlyChoices: WidgetConfigurationIntent, WidgetChoices {
+struct GraphOnlyChoices: WidgetConfigurationIntent, WidgetChoices {
     static let title: LocalizedStringResource = "Graph only"
     static let description = IntentDescription("The last hours, without your glucose value.")
 

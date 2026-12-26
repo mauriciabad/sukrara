@@ -55,6 +55,8 @@ final class PumpCare {
     @ObservationIgnored var changed: () -> Void = {}
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var hasHeardPump = false
+    /// What was kept is read: before that nobody can say what to tell, nor what was closed.
+    private var isLoaded = false
 
     init(
         kept: JSONFileStore<KeptPumpCare>, memory: JSONFileStore<PumpCareMemory>,
@@ -68,6 +70,7 @@ final class PumpCare {
     func load() async {
         kept = (await keptFile.load() ?? KeptPumpCare()).checked
         memory = await memoryFile.load() ?? PumpCareMemory()
+        isLoaded = true
     }
 
     private var seconds: Int64 { Int64(clock.now.timeIntervalSince1970) }
@@ -84,8 +87,8 @@ final class PumpCare {
 
     /// The person reads their own glucose here, so this iPhone reminds of their set.
     var isWearers: Bool { now.history != nil && !now.isTheirs && !now.isLinked }
-    /// They use a pump: one shows, or somebody said so.
-    var usesPump: Bool { now.pump.source != nil || now.use.isUsed == true }
+    /// They use a pump: one shows, or this iPhone's person said so of their own glucose. Of somebody followed only what they share counts: the pump this iPhone's person chose is their own.
+    var usesPump: Bool { now.pump.source != nil || !now.isTheirs && now.use.isUsed == true }
     var entries: [SiteEntry] { now.changes.compactMap(SiteEntry.init) }
     /// The pump's model id, when its source says it.
     var model: String? { now.pump.status?.model ?? now.pump.source?.model }
@@ -95,6 +98,19 @@ final class PumpCare {
         var params = look.pump.params(dayStartMin: now.night.to, zone: zone())
         params.sets = SetConfig(sets)
         return params
+    }
+
+    /// The pump as followers are told it (Android's `toldPump`): the set with the person's own type and days, which no follower's
+    /// device knows, and their usual and typical peak by their own settings, as of the pump's last word.
+    func told(_ look: GraphConfig) -> PumpState {
+        var pump = now.pump
+        guard let at = pump.status?.t else { return pump }
+        let params = params(look)
+        pump.parts = PumpSets.told(parts: pump.parts, entries: entries, now: seconds, config: params.sets)
+        let then = pump.now(at, params: params)
+        pump.status?.usual = then?.usual
+        pump.status?.peak = then?.peak
+        return pump
     }
 
     // MARK: the infusion set
@@ -190,8 +206,11 @@ final class PumpCare {
     func set(reminders: SetReminders) async -> Answer { await keep { $0.reminders = reminders } }
     func set(clockPrompt on: Bool) async -> Answer { await keep { $0.clockPrompt = on } }
     func set(clockApartMin minutes: Int) async -> Answer { await keep { $0.clockApartMin = minutes } }
+    /// All of it, of a settings file.
+    func set(_ new: KeptPumpCare) async -> Answer { await keep { $0 = new.checked } }
 
     private func keep(_ change: (inout KeptPumpCare) -> Void) async -> Answer {
+        guard isLoaded else { return .failure(.notStored) }
         var new = kept
         change(&new)
         guard new != kept else { return .success(()) }
@@ -205,11 +224,22 @@ final class PumpCare {
         return .success(())
     }
 
+    /// **+** has a side for the set: a pump is used, or a set was changed in the last month.
+    var offersSet: Bool {
+        usesPump || now.changes.contains { !$0.del && $0.t >= seconds - 31 * 86_400 }
+    }
+
+    /// The change logged a moment ago: **+** corrects it, so that it isn't logged twice; nil = a new one.
+    var correcting: Treatment? {
+        let known = now.changes.compactMap { one in SiteEntry(one).map { (one, $0) } }
+        return PumpSets.correct(known.map(\.1), now: seconds).map { known[$0].0 }
+    }
+
     // MARK: what is told outside
 
     /// What to tell now. Between two people, and at a start, nobody is open: what iOS has waits for who comes.
     func telling() -> PumpToTell {
-        guard now.history != nil else { return .unchanged }
+        guard isLoaded, now.history != nil else { return .unchanged }
         guard let rules, isWearers else {
             remember(PumpCareMemory())
             return .nothing
@@ -297,12 +327,21 @@ final class PumpCare {
         guard now.history != nil, !now.isTheirs else { return nil }
         return now.use.system
             ?? PumpSystem.inUse(
-                chosen: "", glucose: now.glucose?.inSharedRules, read: now.pump.source?.id)
+                chosen: "", glucose: now.glucose.map(PumpDesk.shared), read: now.pump.source?.id)
+    }
+
+    /// Home's *Choose your pump*: nobody said which, none shows, and this iPhone has signs of one: an account, a set of theirs, or
+    /// one changed in the last month.
+    func asksWhichPump(_ facts: PumpFacts, at time: Date) -> Bool {
+        guard isLoaded, isWearers, !facts.isAnswered, facts.pump == nil, now.pump.source == nil else { return false }
+        let month = Int64(time.timeIntervalSince1970) - 31 * 86_400
+        return facts.easyView != nil || !kept.sets.isEmpty || now.changes.contains { !$0.del && $0.t >= month }
     }
 
     /// Home asks once: a pump shows beside one's own glucose, nobody answered, and it wasn't closed for this pump.
     func asksWhereAlertsRing(_ settings: AlertSettings) -> Bool {
-        guard let alarmPump, now.pump.source != nil || alarmPump.unread, settings.on, settings.rings.isEmpty else {
+        guard isLoaded, let alarmPump, now.pump.source != nil || alarmPump.unread, settings.on, settings.rings.isEmpty
+        else {
             return false
         }
         return memory.ringsTipClosed != alarmPump.rawValue
@@ -315,9 +354,11 @@ final class PumpCare {
         remember(next)
     }
 
-    /// Whether the answer still holds (SPEC §2 "Alert sources"): only while that pump is heard.
-    func holds(_ settings: AlertSettings) -> Bool {
-        PumpRings.holds(answeredFor: settings.ringsPump, pump: alarmPump, read: now.pump, now: seconds)
+    /// Whether the answer holds at `t` (SPEC §2 "Alert sources"): only for one's own glucose, about the pump in use, while that
+    /// one is heard. In doubt it doesn't, and Sukrara rings. `t` may be to come: nothing new was heard until then.
+    func holds(_ settings: AlertSettings, at t: Date) -> Bool {
+        PumpRings.holds(
+            answeredFor: settings.ringsPump, pump: alarmPump, read: now.pump, now: Int64(t.timeIntervalSince1970))
     }
 
     /// The answer is about another pump, or about nobody's here: it goes. While nobody can say which pump is in use it only
@@ -338,18 +379,4 @@ nonisolated enum PumpAnswer: Equatable, Sendable {
     /// The new reservoir: the set was changed with it, or not.
     case refill(isSetToo: Bool)
     case clockSeen, clockOff
-}
-
-extension SourceKind {
-    /// The shared rules' name of it; the sensor this iPhone reads is no source there.
-    nonisolated var inSharedRules: SukraraCore.SourceKind? {
-        switch self {
-        case .sensor: nil
-        case .libreLinkUp: .libreLinkUp
-        case .dexcomShare: .dexcomShare
-        case .careLink: .miniMed
-        case .nightscout: .nightscout
-        case .sukrara: .sukrara
-        }
-    }
 }

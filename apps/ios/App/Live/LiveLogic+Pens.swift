@@ -118,16 +118,22 @@ final class PensPart: HubPart, PensAsks {
         return (PenThread(open(log.pens, Array(insulin), door.settings)), history.id)
     }
 
-    /// The record and its entries in one write, and only over what they were made from.
-    private func store(_ changes: PenChanges, in history: String) async -> PenTrouble? {
+    /// The record and its entries in one write, and only over what they were made from. `carbs`: of the same meal, in that write too, so that
+    /// nobody is left with a dose in the log and its carbs lost.
+    private func store(_ changes: PenChanges, carbs: PenChoices.Carbs? = nil, in history: String) async -> PenTrouble? {
         await hub.line.answer(.notStored) { [weak self] in
             guard let self, let open = hub.history, open.id == history, block == nil else { return .notAllowed }
             let kept = open.files.log
             guard kept.pens == changes.was,
                 changes.entries.allSatisfy({ kept.own.entries[$0.id]?.u == changes.versions[$0.id] })
             else { return .changed }
-            let entries = changes.entries.map {
+            var entries = changes.entries.map {
                 SharedEntry(treatment: $0, creator: kept.writers?[$0.id]?.creator)
+            }
+            if let carbs {
+                let u = Int64(hub.clock.now.timeIntervalSince1970 * 1000)
+                entries.append(
+                    SharedEntry(treatment: Treatment(k: .carbs, a: carbs.grams, t: carbs.t, u: u, o: .phone)))
             }
             guard case .success = await hub.store(entries, pens: changes.ledger) else { return .notStored }
             return nil
@@ -190,8 +196,9 @@ final class PensPart: HubPart, PensAsks {
         // what was answered is in the copy now: a second try begins with another scan
         defer { drop() }
         guard isDone else { return .changed }
-        guard let changes = await reading.pens.ask({ $0.changes }) else { return nil }
-        return await store(changes, in: reading.history)
+        // carbs come with a dose that is logged: without one the page showed another log
+        guard let changes = await reading.pens.ask({ $0.changes }) else { return choices.carbs == nil ? nil : .changed }
+        return await store(changes, carbs: choices.carbs, in: reading.history)
     }
 
     func drop() {

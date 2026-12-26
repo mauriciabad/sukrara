@@ -207,12 +207,32 @@
         }
       }
     },
+    "Add": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir"
+          }
+        }
+      }
+    },
     "Add a Widget": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Añadir un widget"
+          }
+        }
+      }
+    },
+    "Add Line": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir línea"
           }
         }
       }
@@ -297,6 +317,16 @@
         }
       }
     },
+    "Amount": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cantidad"
+          }
+        }
+      }
+    },
     "An Alert's Buttons": {
       "localizations": {
         "es": {
@@ -346,6 +376,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld imágenes como máximo"
+          }
+        }
+      }
+    },
+    "At the values you choose": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En los valores que elijas"
           }
         }
       }
@@ -423,6 +463,16 @@
         }
       }
     },
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
     "cannula, catheter, site, pod, patch, tubing": {
       "localizations": {
         "es": {
@@ -433,12 +483,22 @@
         }
       }
     },
+    "Carbs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidratos"
+          }
+        }
+      }
+    },
     "Change Start": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiar el inicio"
+            "value": "Cambiar inicio"
           }
         }
       }
@@ -603,6 +663,16 @@
         }
       }
     },
+    "Dashed, up to %lld. They are only to look at: alerts have their own levels.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discontinuas, hasta %lld. Son solo para mirar: las alertas tienen sus propios niveles."
+          }
+        }
+      }
+    },
     "days": {
       "localizations": {
         "es": {
@@ -733,12 +803,32 @@
         }
       }
     },
+    "For every graph, the widgets' too. Treatments close together share one label.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para todas las gráficas, también las de los widgets. Los tratamientos muy juntos comparten una etiqueta."
+          }
+        }
+      }
+    },
     "From %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "De %@"
+          }
+        }
+      }
+    },
+    "From %@ to %@ %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %@ a %@ %@"
           }
         }
       }
@@ -789,6 +879,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desde cuándo"
+          }
+        }
+      }
+    },
+    "How Long Ago": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto hace"
           }
         }
       }
@@ -948,7 +1048,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dura"
+            "value": "Duración"
           }
         }
       }
@@ -963,12 +1063,42 @@
         }
       }
     },
+    "Line": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Línea"
+          }
+        }
+      }
+    },
+    "Lines Across the Graph": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Líneas en la gráfica"
+          }
+        }
+      }
+    },
     "Live Activity": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Actividad en directo"
+          }
+        }
+      }
+    },
+    "Long-Acting Insulin": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insulina lenta"
           }
         }
       }
@@ -1023,6 +1153,16 @@
         }
       }
     },
+    "Mark": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marca"
+          }
+        }
+      }
+    },
     "MiniMed, Omnipod, Medtrum, basal, active insulin, IOB": {
       "localizations": {
         "es": {
@@ -1049,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Silenciar durante"
+          }
+        }
+      }
+    },
+    "Mute Line": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Línea de silencio"
           }
         }
       }
@@ -1093,6 +1243,16 @@
         }
       }
     },
+    "New Line": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Línea nueva"
+          }
+        }
+      }
+    },
     "Newest first. No glucose, no names and no keys are in it; its lines are in English.": {
       "localizations": {
         "es": {
@@ -1119,6 +1279,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alertas de noche"
+          }
+        }
+      }
+    },
+    "No Line Added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha añadido"
           }
         }
       }
@@ -1168,7 +1338,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se sabe"
+            "value": "Desconocido"
           }
         }
       }
@@ -1199,6 +1369,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se ha enviado"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
           }
         }
       }
@@ -1396,6 +1576,16 @@
         }
       }
     },
+    "Rapid Insulin": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insulina rápida"
+          }
+        }
+      }
+    },
     "Rarely needed: the standard suits most people.": {
       "localizations": {
         "es": {
@@ -1496,6 +1686,16 @@
         }
       }
     },
+    "Remove a line to add another": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quita una línea para añadir otra"
+          }
+        }
+      }
+    },
     "Remove picture %lld": {
       "localizations": {
         "es": {
@@ -1511,7 +1711,17 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitar el inicio"
+            "value": "Quitar inicio"
+          }
+        }
+      }
+    },
+    "Remove the line at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la línea de %@"
           }
         }
       }
@@ -1586,6 +1796,16 @@
         }
       }
     },
+    "Reset Treatments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer los tratamientos"
+          }
+        }
+      }
+    },
     "Send by Email": {
       "localizations": {
         "es": {
@@ -1641,7 +1861,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puesto por ti"
+            "value": "Indicado por ti"
           }
         }
       }
@@ -1651,7 +1871,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poner el inicio"
+            "value": "Indicar inicio"
           }
         }
       }
@@ -1826,6 +2046,16 @@
         }
       }
     },
+    "That line is already there": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa línea ya está"
+          }
+        }
+      }
+    },
     "The answer comes to your email, usually within a few days.": {
       "localizations": {
         "es": {
@@ -1876,12 +2106,32 @@
         }
       }
     },
+    "The site's show here, and what you log goes there": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los del sitio se ven aquí, y lo que apuntas va allí"
+          }
+        }
+      }
+    },
     "The waits near an alert level and what the buttons do go back to the standard.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Las esperas cerca de un nivel de alerta y lo que hacen los botones vuelven a lo estándar."
+          }
+        }
+      }
+    },
+    "Their mark, amount and time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su marca, cantidad y hora"
           }
         }
       }
@@ -1946,6 +2196,26 @@
         }
       }
     },
+    "Treatments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tratamientos"
+          }
+        }
+      }
+    },
+    "Treatments Both Ways": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tratamientos en ambos sentidos"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "es": {
@@ -1956,12 +2226,32 @@
         }
       }
     },
+    "Until its automatic mute ends": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta que acaba su silencio automático"
+          }
+        }
+      }
+    },
     "Version": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Versión"
+          }
+        }
+      }
+    },
+    "Waits near an alert level, and an alert's buttons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperas cerca de un nivel de alerta y los botones de una alerta"
           }
         }
       }
@@ -2052,6 +2342,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Qué mejoraría Sukrara para ti"
+          }
+        }
+      }
+    },
+    "What you log stays on this iPhone, and the site's no longer come": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que apuntas se queda en este iPhone y los del sitio ya no llegan"
           }
         }
       }

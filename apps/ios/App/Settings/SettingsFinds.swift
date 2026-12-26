@@ -18,9 +18,12 @@ enum SettingsFinds {
         .reliability: [
             "Notifications", "Alarms", "Sounds", "Banners", "Time Sensitive Notifications", "Background App Refresh",
         ],
-        .source: ["Change Source", "Whose Glucose", "Also Kept on This iPhone"],
+        .source: ["Change Source", "Whose Glucose", .settings("Treatments Both Ways"), "Also Kept on This iPhone"],
         .readings: ["Unit", "Ranges", "Very Good Up To"],
-        .graph: ["Time Shown", "Vertical Lines", "Time in Range Beside the Graph", "Sensor Time Left"],
+        .graph: [
+            "Time Shown", "Vertical Lines", "Time in Range Beside the Graph", "Sensor Time Left",
+            .settings("Lines Across the Graph"), .settings("Treatments"), .settings("Mute Line"),
+        ],
         .sensor: [
             "Scan New Sensor", .settings("Lasts"), .settings("Set Start"), "Sensor End", "Reminders",
             "Remind the Evening Before", "Sensor Log",

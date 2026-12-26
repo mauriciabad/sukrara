@@ -49,6 +49,8 @@ final class MadeUpIOS: SystemRings {
     /// How often it was asked to set an alarm, and how many that were there it was asked to end.
     private(set) var alarmsAsked = 0
     private(set) var alarmsEnded = 0
+    /// How often it was asked to end one, there or not.
+    var endsAsked = 0
     /// Questions of these kinds never get an answer; what was asked isn't done (before `answers`).
     var silent: Set<Question> = []
     /// `said`: it sets the alarm, and doesn't say so.
@@ -180,6 +182,7 @@ final class MadeUpIOS: SystemRings {
         given.append((alarm.title, clock.now))
     }
     func endAlarm(_ id: UUID) {
+        endsAsked += 1
         if alarmsToCome[id] != nil || ringing[id] != nil { alarmsEnded += 1 }
         alarmsToCome[id] = nil
         ringing[id] = nil
@@ -234,7 +237,7 @@ private final class KeptState: AlertStateStoring {
         let kept = settings
         let notifier = Notifier(
             center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true }
-        ) { made?.ringSettings ?? kept }
+        ) { made?.ringSettings(at: $0) ?? kept }
         alerts = AlertController(settings: settings, clock: clock, store: state, notifier: notifier, wake: NoWake())
         made = alerts
         alerts.plansAhead = true
@@ -339,6 +342,52 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.alarmsToCome.isEmpty)
         let repeats = p.ios.toCome.values.map(\.request.content).filter { $0.title == "Very low" }
         #expect(!repeats.isEmpty && repeats.allSatisfy { $0.sound != nil })
+    }
+
+    /// The other way round: allowed in iOS's settings since the last reading. Silent mode mutes a notification, so the alarm rings too.
+    @Test(arguments: [110, 65]) func anAlarmAllowedUnheardRingsInTheSameTurn(before: Int) async {
+        let p = await Pocket()
+        p.ios.alarmsAllowed = false
+        p.ios.answersLater = true
+        await p.read(before)
+        p.sleep(60)
+        p.ios.alarmsAllowed = true
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(p.ios.sounded.last == "alarm Very low" && p.shown == ["Very low"])
+        // and once it is stopped its repeats ring like it
+        await p.stopAlarm()
+        #expect(p.ios.alarmsToCome.values.contains { $0.title == "Very low" })
+        // over: nothing rings on
+        await p.read(110)
+        #expect(p.ios.ringing.isEmpty && p.ios.alarmsToCome.values.allSatisfy { $0.title != "Very low" })
+    }
+
+    /// Nobody stopped a very low's alarm, and 20 minutes later iOS rang the next one beside it: both go in the turn that says it is over.
+    @Test func anAlarmNobodyStoppedGoesWithItsAlertToo() async {
+        let p = await Pocket()
+        for _ in 0..<19 {
+            await p.read(50)
+            p.sleep(60)
+        }
+        #expect(p.ios.ringing.count == 1)
+        p.sleep(65)
+        #expect(p.ios.ringing.count == 2, "\(p.ios.sounded)")
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 110, sensorRate: 0))
+        #expect(p.ios.ringing.isEmpty)
+    }
+
+    /// Each end of an alarm keeps the main thread waiting for iOS, and what comes behind it: only those that are there are ended.
+    @Test func onlyAlarmsThatAreThereAreEnded() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(60)
+        let had = p.ios.alarmsToCome.count + p.ios.ringing.count
+        p.ios.endsAsked = 0
+        await p.read(110)
+        #expect(p.ios.endsAsked <= had, "\(p.ios.endsAsked) asked, \(had) there")
     }
 
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {

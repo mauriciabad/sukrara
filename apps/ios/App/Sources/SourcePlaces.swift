@@ -31,14 +31,15 @@ struct SourcePlaces {
 
     static var real: SourcePlaces {
         let crypto = NostrSDKCrypto()
+        let nearby: FollowerRuntime.NearbyFactory? =
+            ThisBluetooth.isThere ? { @Sendable in NearbyCentral(identity: $0, crypto: crypto, manner: .iPhone) } : nil
         return SourcePlaces(
             paths: .user, secrets: KeychainStore(), libreLinkUp: URLSessionLibreLinkUpHTTP(),
             libreViewStatus: URLSessionLibreLinkUpHTTP(), dexcomShare: URLSessionDexcomShareHTTP(),
             nightscout: URLSessionNightscoutHTTP(), careLink: URLSessionCareLinkHTTP(),
             easyView: URLSessionEasyViewHTTP(),
             relays: { relays, key in RelayPool(relays: relays, authKey: key, crypto: crypto) },
-            nearby: ThisBluetooth.isThere
-                ? { NearbyCentral(identity: $0, crypto: crypto, manner: .iPhone) } : nil)
+            nearby: nearby)
     }
 
     /// `real`, or in a debug build the made-up servers in tools/ on this computer, asked for at the start:

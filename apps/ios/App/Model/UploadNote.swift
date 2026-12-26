@@ -26,6 +26,8 @@ nonisolated struct UploadNote: Equatable, Sendable {
         case behind(since: Date)
         /// Glucose from before then is sent only when asked for.
         case waits(until: Date)
+        /// LibreView alone: the Libre app stopped uploading right after this iPhone signed in, so LibreLinkUp has nothing new either.
+        case stopped(since: Date)
     }
 
     let place: UploadPlace
@@ -56,7 +58,7 @@ nonisolated struct UploadNote: Equatable, Sendable {
         func has(_ note: UploadNote) -> Bool {
             guard let hidden = at[note.key] else { return false }
             return switch note.what {
-            case .behind: hidden == note.seconds
+            case .behind, .stopped: hidden == note.seconds
             case .waits: hidden >= note.seconds
             }
         }
@@ -68,11 +70,12 @@ nonisolated struct UploadNote: Equatable, Sendable {
         switch what {
         case .behind: "\(place.rawValue).behind"
         case .waits: "\(place.rawValue).waits"
+        case .stopped: "\(place.rawValue).stopped"
         }
     }
     private var seconds: Int {
         switch what {
-        case .behind(let at), .waits(let at): Int(at.timeIntervalSince1970)
+        case .behind(let at), .waits(let at), .stopped(let at): Int(at.timeIntervalSince1970)
         }
     }
 }
@@ -80,6 +83,7 @@ nonisolated struct UploadNote: Equatable, Sendable {
 nonisolated extension LibreViewFacts {
     var notes: [UploadNote] {
         [
+            state == .libreAppStopped ? at.map { UploadNote(place: .libreView, what: .stopped(since: $0)) } : nil,
             behind.map { UploadNote(place: .libreView, what: .behind(since: $0)) },
             offer == nil ? nil : from.map { UploadNote(place: .libreView, what: .waits(until: $0)) },
         ].compactMap(\.self)

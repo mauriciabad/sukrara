@@ -36,7 +36,10 @@ import Testing
 
     /// What only the person can put right stands above the switch, and isn't said again under it.
     @Test func whatNeedsThePerson() {
-        let needs: [LibreViewScene: UploadNeed] = [.noAccount: .signIn, .refused: .signInAgain, .other: .takeOver]
+        let needs: [LibreViewScene: UploadNeed] = [
+            .noAccount: .signIn, .refused: .signInAgain, .other: .takeOver, .besideOther: .takeOver,
+            .stopped: .sendAgain,
+        ]
         for scene in LibreViewScene.allCases {
             let facts = facts(scene)
             #expect(facts.need == needs[scene], "\(scene)")
@@ -54,8 +57,8 @@ import Testing
         #expect(Set(notes).count == notes.count)
         for note in notes { #expect(note.contains("by itself")) }
         #expect(Words.uploadNote(facts(.sent), mine, now: now)?.contains("is sent by itself") == true)
-        // off, it says what goes, and what doesn't yet
-        #expect(Words.uploadNote(facts(.off), mine, now: now)?.contains("Insulin, carbs and notes aren't") == true)
+        // off, it says what goes, and from when
+        #expect(Words.uploadNote(facts(.off), mine, now: now)?.contains("from the moment you turn this on") == true)
     }
 
     /// Only offered once this iPhone uploads: before, it would do nothing.
@@ -63,7 +66,7 @@ import Testing
         for scene in LibreViewScene.allCases {
             var facts = facts(scene)
             facts.earlier = now.addingTimeInterval(-7200)
-            let uploads = facts.isOn && facts.need == nil
+            let uploads = facts.isOn && facts.need == nil && scene != .unknownApp
             #expect((facts.offer != nil) == uploads, "\(scene)")
         }
         #expect(Words.earlier(now.addingTimeInterval(-86_400), now: now).contains("yesterday at "))
@@ -93,6 +96,40 @@ import Testing
         #expect(facts(.off).lock(mine) == nil)
     }
 
+    private let theirApp = SourceFacts(person: .yours, kind: .libreLinkUp)
+
+    /// Beside the Libre app: only the treatments go, and the page says as which device; the glucose's switch says who sends it.
+    @Test func besideTheLibreApp() {
+        let beside = facts(.beside, reads: false)
+        #expect(beside.lock(theirApp) == nil && beside.need == nil && beside.offer == nil)
+        #expect(Words.uploadLine(beside, now: now).hasPrefix("Last sent at "))
+        #expect(Words.choiceNote(beside).contains("FreeStyle LibreLink") && Words.choiceNote(beside).contains("twice"))
+        #expect(Words.uploadNote(beside, theirApp, now: now) == nil)
+        #expect(Words.title(.takeOver, beside: beside.beside) == "Another device sends as FreeStyle LibreLink")
+        #expect(Words.takesOver(beside: beside.beside).contains("goes on"))
+        var none = beside
+        none.sends.treatments = false
+        #expect(Words.upload(none, now: now) == "nothing is sent now", "glucose alone isn't sent from here")
+        // off, it says what would go
+        var off = beside
+        (off.isOn, off.state) = (false, .off)
+        #expect(Words.uploadNote(off, theirApp, now: now)?.contains("Beside it") == true)
+    }
+
+    /// An app that LibreLinkUp doesn't name could be ended by a sign-in: nothing is offered, and it says why.
+    @Test func aLibreAppNobodyKnows() {
+        let unknown = facts(.unknownApp, reads: false)
+        #expect(unknown.lock(theirApp) == .libreApp && unknown.need == nil)
+        #expect(Words.uploadNote(unknown, theirApp, now: now) == "LibreLinkUp doesn't say which Libre app you use")
+        #expect(Words.upload(unknown, now: now) == "nothing is sent now")
+    }
+
+    @Test func refusedTreatmentsAreSaid() {
+        #expect(Words.treatmentsLine(facts(.notTaken))?.contains("once you add or change one") == true)
+        #expect(Words.treatmentsLine(facts(.sent)) == nil)
+        #expect(Words.upload(facts(.notTaken), now: now)?.hasPrefix("last sent at ") == true, "glucose goes on")
+    }
+
     // MARK: What it asks for
 
     private func model(_ scene: LibreViewScene) -> AppModel {
@@ -116,6 +153,17 @@ import Testing
         #expect(model.libreView?.minutes == 15)
         #expect(await model.set(uploading: false) == nil)
         #expect(model.libreView?.state == .off && model.libreView?.email == "alex@example.org")
+    }
+
+    /// The Libre app stopped → signed in to it again → *Send Again*; and each part is chosen by itself.
+    @Test func theWayOutOfAStop() async {
+        let model = model(.stopped)
+        #expect(model.libreView?.need == .sendAgain)
+        #expect(await model.sendAgain() == nil)
+        #expect(model.libreView?.need == nil && model.libreView?.isOn == true)
+        #expect(await model.set(sends: .init(glucose: true, treatments: false)) == nil)
+        #expect(model.libreView?.sends == .init(glucose: true, treatments: false))
+        #expect(model.libreView?.sendsSomething == false)
     }
 
     /// Signing out leaves it off, not on without an account.

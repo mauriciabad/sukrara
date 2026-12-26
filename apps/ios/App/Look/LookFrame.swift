@@ -35,7 +35,7 @@ extension AppModel {
     }
 
     /// The sensor that gives this glucose, as far as somebody says which.
-    var worn: WornSensor { .of(source, link, history: glucose.history, wears: look.wears) }
+    var worn: WornKind { .of(source, link, history: glucose.history, wears: look.wears) }
 
     /// How the glucose arrives, for its map.
     var arrives: Arrives {

@@ -94,8 +94,8 @@ class LibreViewSendingTest {
     @Test
     fun whatAnotherPhoneMeasuredNeverGoesUp() =
         run {
-            phone.signIn()
             phone.sensor(ONE, age = 5000)
+            phone.signIn()
             phone.turn(true)
             // the sensor sends its last day at the first connection
             phone.answer(5000 - 1440)
@@ -187,6 +187,7 @@ class LibreViewSendingTest {
     @Test
     fun aRefusedPasswordIsNotKept() =
         run {
+            phone.sensor(ONE, age = 3000)
             assertEquals(UploadAnswer.WrongPassword, phone.signIn("mistyped"))
             assertEquals("", phone.now?.email)
             assertFalse(phone.secrets.values.any { "mistyped" in it })

@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemClock
+import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.AlertCodec
 import app.mauri.sukrara.protocol.event.Avatar
@@ -106,6 +107,9 @@ class WearerSharing(
     /** Not before the app said so ([nearby]). */
     private val overBluetooth = MutableStateFlow(false)
     private val sensor = MutableStateFlow<SensorLife?>(null)
+
+    /** The wearer's own pump, as it shows here; its usual and peak are in its status already. */
+    private val pump = MutableStateFlow(PumpState.None)
     private val settings = MutableStateFlow<WearerSettings?>(null)
     private val me = MutableStateFlow(Me())
 
@@ -156,6 +160,7 @@ class WearerSharing(
             nearby = nearby ?: OwnerNearby.None,
             relayPolicy = isOn.combine(interval) { on, min -> RelayPolicy(on, min) },
             sensor = sensor,
+            pump = pump,
             network = NetworkWatch { back -> network.watch(back).let { end -> AutoCloseable { end() } } },
             mine = { history.value != null },
         )
@@ -196,6 +201,7 @@ class WearerSharing(
             if (mine != history.value || !told.value) {
                 engine.stop()
                 sensor.value = null
+                pump.value = PumpState.None
                 hub.state.value = GlucoseState.Initial
                 history.value = mine
                 told.value = true
@@ -300,6 +306,10 @@ class WearerSharing(
     /** The sensor's life in epoch seconds; [start] 0 = none is known. */
     fun sensor(of: String, start: Long, end: Long, warmupEnd: Long) =
         next { if (of == history.value) sensor.value = if (start > 0) SensorLife(start, end, warmupEnd) else null }
+
+    /** The wearer's own pump (`PumpFromSwift`); empty = none. */
+    fun pump(of: String, said: String) =
+        next { if (of == history.value) pump.value = if (said.isEmpty()) PumpState.None else PumpFromSwift.state(said) }
 
     /** An entry of the log that was stored just now: new, changed or deleted. */
     fun entry(of: String, entry: Entry) = next { if (of == history.value) SwiftLog.record(entry)?.let { engine.publishTreatment(it) } }

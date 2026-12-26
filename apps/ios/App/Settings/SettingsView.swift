@@ -24,8 +24,10 @@ struct SettingsView: View {
                 ForEach(groups.here, id: \.first?.id) { rows in
                     Section { SettingsRows(found: rows.map { .init(row: $0) }, areHere: true) }
                 }
-                Section("Not in This Version Yet") {
-                    SettingsRows(found: groups.later.map { .init(row: $0) }, areHere: false)
+                if !groups.later.isEmpty {
+                    Section("Not in This Version Yet") {
+                        SettingsRows(found: groups.later.map { .init(row: $0) }, areHere: false)
+                    }
                 }
                 #if DEBUG
                     DebugSection()
@@ -139,14 +141,12 @@ private struct SettingsDestination: View {
         case .sensor: SensorView()
         case .sharing: SharingView()
         case .apps: AppsView()
-        case .pump: PumpView()
-        case .set: SetView()
         case .about: AboutView()
         case .files: FilesView()
         case .report: ReportPage()
         case .guides: GuidePage()
         // greyed in the list
-        case .profile, .pens, .backup, .advanced, .help: EmptyView()
+        case .profile, .pens, .pump, .set, .backup, .advanced, .help: EmptyView()
         }
     }
 }

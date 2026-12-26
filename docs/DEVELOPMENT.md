@@ -516,7 +516,7 @@ Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
 loopback (`tools/nightscout-fake/fake.py`: glucose, log and a pump); such a run keeps its accounts in memory, never the login Keychain.
 An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, Juggluco 8780 (`fake.py --port 8780`) as 192.168.1.23, a relay 7447 with
-`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`): files and secrets of
+`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`; the uploads go to made-up places with `NIGHTSCOUT_URL=http://127.0.0.1:8773` and `TIDEPOOL_URL=http://127.0.0.1:8774`, `tools/tidepool-fake/fake.py`, both in the environment): files and secrets of
 its own, *Example data* over every page, and no alert, widget or Live Activity.
 
 **The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine

@@ -87,6 +87,7 @@
             case .dexcomShare: "dexcom-share"
             case .careLink: "carelink"
             case .nightscout: "nightscout"
+            case .lanJuggluco: "juggluco"
             case .sukrara: "relay"
             }
         }
@@ -146,6 +147,7 @@
             let isToken = if case .token = NightscoutAuth.of(secret) { true } else { false }
             return await news.answer { engine.connect(site: site, secret: secret, isToken: isToken, answer: $0) }
         }
+        func test() async -> Answer { await news.answer { engine.test(answer: $0) } }
         func set(on: Bool) async -> Answer { await news.answer { engine.turn(on: on, answer: $0) } }
         func set(sends: NightscoutUploadFacts.Choice) async -> Answer {
             await news.answer {
@@ -171,7 +173,8 @@
 
     /// `TidepoolEngine` by Android's own uploader.
     final class KotlinTidepool: TidepoolEngine {
-        private let engine: TidepoolSending
+        /// The import of a history asks with its session too (`KotlinHistory`).
+        let engine: TidepoolSending
         private let news: Newest<TidepoolFacts>
 
         init(
@@ -225,7 +228,7 @@
     }
 
     /// `UploadHistories` as Android's uploaders ask it.
-    private nonisolated final class UploadFiles: NSObject, SukraraKotlin.Histories {
+    nonisolated final class UploadFiles: NSObject, SukraraKotlin.Histories {
         private let files: any UploadHistories
 
         init(_ files: any UploadHistories) { self.files = files }

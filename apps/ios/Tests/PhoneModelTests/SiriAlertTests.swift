@@ -25,7 +25,7 @@ import Testing
                     _ = await world.logic.log(entries)
                     return .success(LogChange(.added, entries))
                 },
-                undo: { _ in nil }, openForm: { _ in }),
+                undo: { _ in nil }, pens: { _ in [] }, openForm: { _ in }, openEntry: { _ in }),
             system: world.ios, clock: world.clock, paths: world.paths, languages: { ["en"] })
     }
 

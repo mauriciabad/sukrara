@@ -16,9 +16,9 @@ enum SettingsPage: String, Hashable, CaseIterable {
         case .sharing: shares
         case .apps: uploads
         case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
-            .report, .files, .pump, .set, .guides:
+            .report, .files, .guides:
             true
-        case .profile, .pens, .backup, .advanced, .help: false
+        case .profile, .pens, .pump, .set, .backup, .advanced, .help: false
         }
     }
 }
@@ -224,7 +224,7 @@ struct SettingsFacts: Equatable {
         shares = model.sharing != nil
         sharingLine = Words.row(model.sharing)
         uploads = model.libreView != nil
-        uploadLine = Words.row(model.libreView, now: model.now)
+        uploadLine = Words.apps(model.libreView, model.otherUploads, now: model.now)
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 

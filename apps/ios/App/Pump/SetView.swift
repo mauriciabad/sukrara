@@ -135,7 +135,7 @@ struct SetView: View {
     }
 }
 
-/// A set's drawing (App/Pump/SetLooks.xcassets, the Mac's); one nobody can name: the set's icon.
+/// A set's drawing (App/Looks.xcassets); one nobody can name: the set's icon.
 struct SetPicture: View {
     let id: String?
     let mine: [MySet]
@@ -144,7 +144,7 @@ struct SetPicture: View {
     var body: some View {
         Group {
             if let look = PumpSets.set(id)?.look ?? mine.first(where: { $0.id == id })?.look {
-                Image("set-" + look).resizable().scaledToFit()
+                Image("SetLooks/" + look).resizable().scaledToFit()
             } else {
                 Image("dia-set").resizable().scaledToFit().padding(side * 0.15).foregroundStyle(.secondary)
             }
@@ -351,7 +351,7 @@ private struct CustomSetSheet: View {
                             Button {
                                 look = one
                             } label: {
-                                Image("set-" + one).resizable().scaledToFit().padding(6)
+                                Image("SetLooks/" + one).resizable().scaledToFit().padding(6)
                                     .frame(width: 72, height: 72)
                                     .overlay {
                                         RoundedRectangle(cornerRadius: 14)
@@ -386,141 +386,6 @@ private struct CustomSetSheet: View {
         }
         .problemAlert($problem)
         .takesFiles()
-    }
-}
-
-/// *Log Set Change*, or one logged before to correct: when it went in, which set, and when the next one is due.
-struct SetChangeSheet: View {
-    let entry: Treatment?
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    /// nil = now, as of the tap on the check mark.
-    @State private var at: Date?
-    @State private var type: String?
-    @State private var problem: Problem?
-
-    init(entry: Treatment? = nil) {
-        self.entry = entry
-        at = entry.map { Date(timeIntervalSince1970: TimeInterval($0.t)) }
-        type = entry?.st
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if let care = model.pumpCare {
-                    let set = type ?? (entry == nil ? care.choice.next : nil)
-                    // the same set keeps the days it was logged with
-                    let days = set == entry?.st ? entry?.sd ?? care.choice.days(set) : care.choice.days(set)
-                    Section {
-                        DatePicker(
-                            selection: Binding {
-                                at ?? .now
-                            } set: {
-                                at = $0
-                            }, in: ...Date.now
-                        ) {
-                            Text(.pump("When"))
-                        }
-                        if at != nil, entry == nil {
-                            Button {
-                                at = nil
-                            } label: {
-                                Text(.pump("Now"))
-                            }
-                        }
-                    } footer: {
-                        if let days {
-                            let start = Int64((at ?? .now).timeIntervalSince1970)
-                            Text(.pump("Next change: \(PumpText.day(care.due(start, days: days)))"))
-                        }
-                    }
-                    Section {
-                        ForEach(care.choice.sets) { one in
-                            Button {
-                                type = one.id
-                            } label: {
-                                HStack(spacing: 12) {
-                                    SetPicture(id: one.id, mine: care.sets)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(verbatim: SetTypeLook.name(one.id, mine: care.sets))
-                                            .foregroundStyle(Color.primary)
-                                        Text(verbatim: SetTypeLook.days(one.days))
-                                            .font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if one.id == set { Image(systemName: "checkmark").fontWeight(.semibold) }
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(one.id == set ? .isSelected : [])
-                        }
-                        if !care.now.isTheirs, !care.now.isLinked {
-                            NavigationLink {
-                                AddSetPage()
-                            } label: {
-                                Text(.pump("Add Infusion Set"))
-                            }
-                        }
-                    } header: {
-                        Text(.pump("Set"))
-                    } footer: {
-                        if care.choice.sets.isEmpty {
-                            Text(.pump("Without a set Sukrara can’t say when the next change is due."))
-                        }
-                    }
-                    if let entry {
-                        Section {
-                            Button(role: .destructive) {
-                                Task {
-                                    problem = await model.delete(entry)
-                                    if problem == nil { dismiss() }
-                                }
-                            } label: {
-                                Text(.pump("Delete Set Change"))
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle(Text(entry == nil ? .pump("Log Set Change") : .pump("Edit Set Change")))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm, action: save) }
-            }
-        }
-        .sensoryFeedback(.selection, trigger: type)
-        .problemAlert($problem)
-        .takesFiles()
-    }
-
-    private func save() {
-        guard let care = model.pumpCare else { return }
-        let set = type ?? (entry == nil ? care.choice.next : nil)
-        let days = set == entry?.st ? entry?.sd ?? care.choice.days(set) : care.choice.days(set)
-        var new = care.change(at: at.map { Int64($0.timeIntervalSince1970) }, set: set, days: days)
-        if var same = entry {
-            (same.t, same.st, same.sd) = (new.t, set, days)
-            new = same
-        }
-        Task {
-            problem = await model.log(set: new, instead: entry)
-            if problem == nil { dismiss() }
-        }
-    }
-}
-
-/// The form of an entry: a set change has one of its own.
-struct TreatmentEditor: View {
-    let job: TreatmentJob
-
-    var body: some View {
-        if case .edit(let entry) = job, entry.k == .site {
-            SetChangeSheet(entry: entry)
-        } else {
-            AmountsEditor(job: job)
-        }
     }
 }
 

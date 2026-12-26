@@ -121,9 +121,12 @@ private struct StatisticsSection: View {
         }
         .task {
             // a made-up scene has nobody to ask
+            let hub = model.doors.settings.hub
             stored =
-                await model.doors.settings.hub?.stored()
-                ?? StoredHere(readings: model.readings.count, since: model.readings.first?.t)
+                await hub?.stored()
+                ?? StoredHere(
+                    readings: model.readings.count,
+                    since: model.readings.first.map { Date(timeIntervalSince1970: $0.t) })
         }
     }
 }

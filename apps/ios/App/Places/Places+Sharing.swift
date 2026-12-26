@@ -27,7 +27,7 @@ enum SharingPlaces: Places {
     }
 
     static let finds: [SettingsPage: [LocalizedStringResource]] = [
-        .alerts: [.sharing("Tell My Followers")], .sharing: [.sharing("Past Followers")],
+        .alerts: [.sharing("Tell My Followers")], .sharing: [.sharing("Past Followers"), .sharing("Upload Interval")],
     ]
 
     #if DEBUG
@@ -39,6 +39,7 @@ enum SharingPlaces: Places {
                     NavigationStack { BackupView() }.sheet(isPresented: .constant(true)) { RecoveryCodeSheet() }),
                 "bring": AnyView(NavigationStack { BringFollowersView() }),
                 "pastFollowers": AnyView(NavigationStack { PastFollowersView() }),
+                "uploadInterval": AnyView(NavigationStack { UploadIntervalView() }),
             ]
         }
     #endif

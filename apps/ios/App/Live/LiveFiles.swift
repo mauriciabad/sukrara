@@ -102,11 +102,11 @@ nonisolated struct LiveFiles: Sendable {
         JSONFileStore(url: file("sensor-end.json"), clock: clock)
     }
 
-    func pump(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
-        JSONFileStore(url: file("pump.json"), clock: clock)
-    }
-    func pumpCare(_ clock: any TimeSource) -> JSONFileStore<PumpCareMemory> {
+    func pumpCare(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
         JSONFileStore(url: file("pump-care.json"), clock: clock)
+    }
+    func pumpCareMemory(_ clock: any TimeSource) -> JSONFileStore<PumpCareMemory> {
+        JSONFileStore(url: file("pump-care-memory.json"), clock: clock)
     }
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).

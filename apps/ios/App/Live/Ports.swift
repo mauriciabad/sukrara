@@ -40,6 +40,8 @@ nonisolated enum SourceNews: Sendable {
     case said(SensorSaid, done: @Sendable () -> Void)
     /// It sent again all that it keeps from that minute of its life on (`SensorSource.resend`), and all of it was said.
     case resent(from: Int)
+    /// The glucose comes from LibreLinkUp: the app that uploads it to LibreView, at every answer. nil = none.
+    case libreApp(LibreApp?)
     /// Whose glucose it is, as the source says it (nil = yours).
     case name(String?)
     /// Entries that came with the glucose, and which of them can't be changed here.
@@ -68,6 +70,15 @@ nonisolated struct WornSensor: Equatable, Sendable {
     var end: Date
     /// When it was scanned here last; nil = with a version that didn't keep it. What it told before somebody else may have sent.
     var scanned: Date?
+}
+
+/// The app that uploads a person's glucose to LibreView while it comes from LibreLinkUp.
+nonisolated struct LibreApp: Equatable, Sendable {
+    /// Which one: LibreLinkUp's device type (`dtid`); nil = it doesn't say.
+    var type: Int?
+    /// Its newest reading there, and when LibreLinkUp last answered: whether its upload goes on.
+    var newest: Date?
+    var answered: Date?
 }
 
 /// Values as the sensor said them, each by the minute of its life that it was measured in.

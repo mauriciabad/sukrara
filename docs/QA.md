@@ -2647,7 +2647,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       *Undo* there brings it back. At a high *Log Rapid Insulin*, 4: *Save 4u rapid insulin?* first; swiped away, nothing is in the log. The same
       with Sukrara ended by iOS, and from an Apple Watch that shows the iPhone's notification.
 - [ ] *"Log carbs in Sukrara"*, *"Apunta hidratos en Sukrara"*, locked and not: Siri asks how many grams, says kind and amount back, and saves only after
-      *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* says what it took back.
+      *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* asks for the unlock and says what it took back;
+      corrected in Sukrara before that, it stays, and Siri offers to open it.
 - [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
       Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
 - [ ] **Before anybody can dictate: a very low rings as loud and as soon while the microphone is open** (Say a treatment; a build with `QuickLog.readsSentences` on). On a real iPhone, with *Try an
@@ -2658,7 +2659,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       Allow* first. A call, Siri, locking the iPhone and earphones taken out while it listens. Music goes on afterwards. VoiceOver is silent while it listens and then reads the amounts. ✓ while still
       speaking saves nothing.
 - [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
-      Sukrara ended by iOS: it speaks, with the age; a second press stops it. *Add Treatment*: Face ID, then the form.
+      Sukrara ended by iOS: it speaks, with the age; a second press stops it. Silent there but not in the open app: iOS wants the `audio` background
+      mode, which was left out until this is seen (docs/62; Apple asks what it is for). *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
 - [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 2½ min *What to Do*; the
@@ -2708,8 +2710,14 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] LibreView (test versions; only with the owner's word, their own account): Settings › Share with Apps › LibreView on, the account, *Take
       Over*, *Send Earlier Glucose* right there; an hour locked: *Last sent* moves on, no reading and no alert is late. Airplane Mode for 20
       minutes: it says so and goes on by itself. *Sign Out*: off. The day after, LibreView's *Download glucose data*: each 5 minutes once.
+      A dose, carbs with a note, a change and a deletion: LibreView shows each once, as it is in the log now.
+- [ ] LibreView beside the Libre app (the same; LibreLinkUp is the source): on, the account. LibreLinkUp's readings go on for a quarter of an
+      hour, a dose shows in LibreView under the device that the page names, and *Glucose* is greyed.
       Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
       ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
+- [ ] Nightscout and Tidepool on an iPhone (a site and an account of one's own): connect, and each has the last 30 days once and one arrow a
+      reading; a dose, a change and a deletion follow; another uploader turned on for the site makes Sukrara wait; with another
+      source chosen what waited goes too; the iPhone locked for an hour, and nothing is missing.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 - [ ] With an Apple Watch on, no app of ours on it: the Smart Stack has the glucose, with its time; how many minutes it is behind the iPhone,
       over a day; the iPhone out of reach for 10 minutes: the value is struck through; after its 8 hours it says to open Sukrara. In a car

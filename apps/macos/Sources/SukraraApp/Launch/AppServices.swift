@@ -161,7 +161,7 @@ final class AppServices: ServiceStarting {
                 unit: { DefaultsSettingsStore(defaults: defaults).unit },
                 throughFocus: { DefaultsSettingsStore(defaults: defaults).value(MacSettings.throughFocus) }
             ) {
-                controller?.ringSettings ?? settings
+                controller?.ringSettings(at: $0) ?? settings
             }
             notifier.eventLog = RotatingFileLog(directory: plan.data.paths.logs)
             // an alert macOS refused: the panel says so until one of its group is posted

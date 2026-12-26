@@ -75,6 +75,15 @@ import Testing
         }
     }
 
+    /// What went to another phone isn't called saved.
+    @Test func sentIsSaidInTheListsWords() throws {
+        let list = try Self.json("contracts/assistants/actions.json")
+        let error = try #require((list["errors"] as? [[String: String]])?.first { $0["id"] == "not_saved_yet" })
+        #expect(error["en"] == "Sent. " + QuickWords.notThereYet)
+        let table = try Self.table("apps/ios/App/Texts/Siri.xcstrings")
+        #expect(error["es"] == "Enviado. " + (table[QuickWords.notThereYet] ?? "-"))
+    }
+
     /// Apple takes no phrase without the app's name, and a phrase of the code that isn't in the table has no Spanish.
     @Test func everyPhraseHasTheAppsNameAndItsSpanish() throws {
         let strings = try #require(

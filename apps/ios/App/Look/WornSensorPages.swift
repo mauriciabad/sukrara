@@ -47,11 +47,11 @@ struct WornSensorSection: View {
         }
     }
 
-    private func name(_ worn: WornSensor) -> String {
+    private func name(_ worn: WornKind) -> String {
         worn.name ?? (model.isFollowing ? L10n.t("Their sensor") : L10n.t("Your sensor"))
     }
 
-    private func line(_ worn: WornSensor) -> String? {
+    private func line(_ worn: WornKind) -> String? {
         if worn.isAsked, worn.name == nil {
             return L10n.t("\(Words.name(model.source.kind)) doesn't say which one")
         }
@@ -99,7 +99,7 @@ struct ChooseSensorPage: View {
         .problemAlert($problem)
     }
 
-    private func row(_ sensor: CatalogSensor, _ worn: WornSensor) -> some View {
+    private func row(_ sensor: CatalogSensor, _ worn: WornKind) -> some View {
         let days = sensor.days.map { L10n.t("Lasts \(String($0)) days") }
         let ended = sensor.sale == .ended ? L10n.t("No longer made") : nil
         return ChoiceRow(

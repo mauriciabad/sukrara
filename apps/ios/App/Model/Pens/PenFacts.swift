@@ -187,14 +187,14 @@ nonisolated struct PenChanges: Codable, Sendable {
 
 /// *Automatic detection* (contracts/settings `pens.*`), kept in `live/pens.json`.
 nonisolated struct PenSettings: Codable, Equatable, Sendable {
-    var primeBelow = SettingsSpec.Numbers.penPrimeBelow.default
-    var cluster = SettingsSpec.Numbers.penCluster.default
-    var primeBefore = SettingsSpec.Numbers.penPrimeBefore.default
-    var pending = SettingsSpec.Numbers.penPending.default
-    var match = SettingsSpec.Numbers.penMatch.default
-    var matchUnits = SettingsSpec.Numbers.penMatchUnits.default
-    var matchShare = SettingsSpec.Numbers.penMatchShare.default
-    var offer = SettingsSpec.Numbers.penOffer.default
+    var primeBelow = SettingsSpec.penPrimeBelow.default
+    var cluster = SettingsSpec.penCluster.default
+    var primeBefore = SettingsSpec.penPrimeBefore.default
+    var pending = SettingsSpec.penPending.default
+    var match = SettingsSpec.penMatch.default
+    var matchUnits = SettingsSpec.penMatchUnits.default
+    var matchShare = SettingsSpec.penMatchShare.default
+    var offer = SettingsSpec.penOffer.default
 }
 
 /// Why no pen can be read here now.
@@ -234,4 +234,12 @@ nonisolated struct PenChoices: Equatable, Sendable {
     var answers: [String: PenAnswer] = [:]
     /// The small doses that wait, when one of them was an injection: which were priming.
     var waiting: Set<String>?
+    /// The meal's carbs, in the same write as the doses: both are in the log then, or neither.
+    var carbs: Carbs?
+
+    struct Carbs: Equatable, Sendable {
+        var grams: Double
+        /// The injection's time.
+        var t: Int64
+    }
 }

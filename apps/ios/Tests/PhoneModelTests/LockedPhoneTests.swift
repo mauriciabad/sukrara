@@ -58,7 +58,7 @@ private final class LockedPhone {
         let notifier = Notifier(
             center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true },
             zone: { utc }
-        ) { made?.alerts.ringSettings ?? kept }
+        ) { made?.alerts.ringSettings(at: $0) ?? kept }
         logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: nil, clock: clock, wake: wake, zone: { utc })
         made = logic

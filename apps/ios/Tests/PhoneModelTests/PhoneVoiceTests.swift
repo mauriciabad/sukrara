@@ -251,7 +251,7 @@ struct PhoneVoiceTests {
         #expect(!page.voice.isAlertSounding)
         page.press()
         try await page.heard("", "18")
-        try await page.until("closed before it rings") { !page.microphone.isOpen }
+        try await page.until("closed before it rings") { !page.microphone.isOpen && !page.voice.dictation.isOn }
         #expect(page.voice.isAlertSounding)
         page.voice.alarms([.init(rings: true, at: nil)])
         page.press()

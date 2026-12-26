@@ -32,7 +32,7 @@ struct GlucoseLiveActivity: Widget {
                         WaitingText(shown: shown)
                     } else if let shown {
                         VStack(spacing: 4) {
-                            AboutLine(shown: shown)
+                            ActivityAboutLine(shown: shown)
                             CardPicture(shown.inIsland, .graph).frame(height: shown.hasLine ? 58 : 76)
                         }
                         .accessibilityElement(children: .ignore)

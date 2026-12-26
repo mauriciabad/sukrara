@@ -5,7 +5,8 @@ import SukraraAlerts
 
 /// What a change of the alerts' settings makes quieter of the two that keep a person safe, a very low and no readings: asked
 /// before it holds (the owner, 2026-12-25). Whatever changed it: what would ring at each minute of a day is compared before
-/// and after. So is a low that would wait longer. Levels, repeats and the other alerts are no part of it.
+/// and after. So is a low that would wait longer, and one that only the pump would ring for. Levels, repeats and the other alerts
+/// are no part of it.
 nonisolated struct Quieter: Equatable, Sendable {
     /// One alert that comes more quietly then.
     struct Loss: Hashable, Sendable {
@@ -24,6 +25,8 @@ nonisolated struct Quieter: Equatable, Sendable {
     /// The switch of all alerts.
     var allOff = false
     var losses: [Loss]
+    /// *Alert sources* without Sukrara: a low that rang here comes without a sound, and so do highs and fast changes (SPEC §2).
+    var silencesLows = false
     /// A low alerts later than before: only after this many minutes in a row. nil = no later.
     var lowWaits: Int?
 
@@ -34,8 +37,11 @@ nonisolated struct Quieter: Equatable, Sendable {
         let losses = kinds.flatMap { losses($0, old, new, alarmsAllowed) }
         let allOff = old.on && !new.on
         let lowWaits = lowWaits(old, new)
-        return losses.isEmpty && !allOff && lowWaits == nil
-            ? nil : Quieter(allOff: allOff, losses: losses, lowWaits: lowWaits)
+        let silencesLows =
+            old.preset != .quiet && new.preset == .quiet
+            && [false, true].contains { new.reach(.low, atNight: $0, alarmsAllowed: alarmsAllowed) > .silent }
+        guard !losses.isEmpty || allOff || silencesLows || lowWaits != nil else { return nil }
+        return Quieter(allOff: allOff, losses: losses, silencesLows: silencesLows, lowWaits: lowWaits)
     }
 
     /// Only a low that comes at some time of the day, before and after, can come later.
@@ -96,6 +102,8 @@ nonisolated struct Quieter: Equatable, Sendable {
 /// What a person touches to change what rings: a question comes out of it.
 nonisolated enum AlertControl: Hashable, Sendable {
     case alerts, source, night, nightStart, nightEnd, sound
+    /// *Where should your alerts ring?*
+    case rings
     case alert(AlertKind, atNight: Bool)
     case alarm(AlertKind, atNight: Bool)
 }

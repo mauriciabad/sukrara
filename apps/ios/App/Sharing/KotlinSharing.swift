@@ -100,6 +100,8 @@
                 warmupEnd: Int64(life.warmupEnd))
         }
 
+        func pump(_ said: String?, of history: String) { engine.pump(of: history, said: said ?? "") }
+
         func alert(json: String, of history: String) { engine.alert(of: history, json: json) }
 
         func settings(graph: String, alerts: String) { engine.settings(graph: graph, alerts: alerts) }

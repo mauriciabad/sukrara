@@ -41,10 +41,18 @@ nonisolated final class OpenMicrophone: Sendable {
     private let state = Mutex(State())
     private let patience: TimeInterval
     private let longest: TimeInterval
+    private let onMain: @Sendable (@escaping @Sendable () -> Void) -> Void
 
-    init(patience: TimeInterval = OpenMicrophone.patience, longest: TimeInterval = OpenMicrophone.longest) {
+    /// `onMain`: does something on the main thread, at once when it is called there.
+    init(
+        patience: TimeInterval = OpenMicrophone.patience, longest: TimeInterval = OpenMicrophone.longest,
+        onMain: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = {
+            if Thread.isMainThread { $0() } else { DispatchQueue.main.async(execute: $0) }
+        }
+    ) {
         self.patience = patience
         self.longest = longest
+        self.onMain = onMain
     }
 
     /// From the tap on.
@@ -125,9 +133,7 @@ nonisolated final class OpenMicrophone: Sendable {
         state.withLock { $0.soundsUntil = max($0.soundsUntil, .now.addingTimeInterval(Self.sounding)) }
         guard isOpen else { return answer(options) }
         nonisolated(unsafe) let answer = answer
-        let once = Once {
-            if Thread.isMainThread { answer(options) } else { DispatchQueue.main.async { answer(options) } }
-        }
+        let once = Once { [onMain] in onMain { answer(options) } }
         Self.later(patience) { once() }
         close { once() }
     }

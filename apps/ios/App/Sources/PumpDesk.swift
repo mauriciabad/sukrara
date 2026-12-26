@@ -16,7 +16,7 @@ nonisolated struct PumpChoice: Codable, Equatable, Sendable {
 /// THE one place that knows of pumps: the shared `PumpHub` with every pump source an iPhone has (CareLink's, EasyView's, the
 /// Nightscout site's, the followed Sukrara's), their stores, which pump is used and whose it is. It hears the same news as the
 /// hub (`hears`), so what it tells is always about the glucose that shows; the rule of whose pump shows is `PumpPerson`'s.
-final class PumpDesk: Pumps {
+final class PumpDesk: Pumps, TakesPumpPasts {
     /// A source in the hub, until `leave`.
     private struct Feed {
         let mark: UUID
@@ -58,6 +58,8 @@ final class PumpDesk: Pumps {
     private var easyWork: Task<Void, Never>?
     private var isAsking = false
     private var asked = Date.distantPast
+    /// The pumps in the hub that came with imports.
+    private var pasted: Set<String> = []
     private var nightscout: (info: PumpSourceInfo, updates: Task<Void, Never>)?
     private var followed: (info: PumpSourceInfo, newest: PumpUpdate)?
 
@@ -151,7 +153,7 @@ final class PumpDesk: Pumps {
 
     nonisolated static func shared(_ kind: SourceKind) -> SukraraCore.SourceKind {
         switch kind {
-        case .sensor: .lanJuggluco
+        case .sensor, .lanJuggluco: .lanJuggluco
         case .libreLinkUp: .libreLinkUp
         case .dexcomShare: .dexcomShare
         case .careLink: .miniMed
@@ -311,10 +313,23 @@ final class PumpDesk: Pumps {
         return store
     }
 
+    // MARK: Imported
+
+    /// What imports have of the person's own pumps, only while their own glucose shows. The hub takes it for the time before what a
+    /// source says (`PumpHistory`), never for what the pump does now, and no alarm of it is ever told.
+    func imported(_ pasts: [(info: PumpSourceInfo, rows: PumpUpdate)]) {
+        let ids = Set(pasts.map(\.info.id))
+        guard !(ids.isEmpty && pasted.isEmpty) else { return }
+        for id in pasted.subtracting(ids) { hub.detach(id) }
+        pasted = ids
+        for past in pasts { hub.seed(past.info, past.rows, now: now) }
+        publish()
+    }
+
     // MARK: Nightscout
 
     /// `site`: the root of the one that is read; nil = none is.
-    func hears(nightscout snapshot: NightscoutSnapshot, of site: String?, _ source: NightscoutSource?) {
+    func hears(nightscout snapshot: NightscoutSnapshot, of site: String?, _ source: (any NightscoutSourcing)?) {
         self.site = site
         let info = site == nil ? nil : snapshot.pump
         defer { publish() }

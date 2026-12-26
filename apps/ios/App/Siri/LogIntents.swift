@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppIntents
+import Foundation
 import SukraraCore
 import SukraraIntents
 import SwiftUI
@@ -50,26 +51,38 @@ struct LogTreatmentIntent: AppIntent {
         guard let quick = QuickDoor.quick else { throw NotDone(QuickWords.notSaved) }
         if let why = await quick.refusal() { throw NotDone(why) }
         let doses = try await doses(quick)
-        let now = Int64(Date.now.timeIntervalSince1970)
+        let change = try await saved(doses, quick)
         let quiets = quick.quiets(doses)
-        try await requestConfirmation(
-            actionName: .custom(
-                acceptLabel: LocalizedStringResource("Save", table: "Siri"),
-                acceptAlternatives: [LocalizedStringResource("Yes, save it", table: "Siri")],
-                denyLabel: LocalizedStringResource("Don't Save", table: "Siri"),
-                denyAlternatives: [LocalizedStringResource("No, don't save it", table: "Siri")]),
-            dialog: "\(QuickWords.askAloud(doses, whose: quick.whose, now: now))"
-        ) {
-            DosesView(entries: doses.map(\.entry), whose: quick.whose, line: quiets)
-        }
-        switch await quick.save(doses) {
-        case .success(let change):
-            return .result(
-                dialog: "\(QuickWords.savedAloud(change.entries, quiets: quiets))",
-                snippetIntent: LoggedIntent(
-                    ids: change.entries.map(\.id),
-                    line: [quick.whose, quiets].compactMap(\.self).joined(separator: "\n")))
-        case .failure(let failure): throw NotDone(Words.title(failure.problem) + ". " + Words.text(failure.problem))
+        return .result(
+            dialog: "\(QuickWords.savedAloud(change.entries, isSent: quick.isSent, quiets: quiets))",
+            snippetIntent: LoggedIntent(
+                change.entries, line: [quick.whose, quiets].compactMap(\.self).joined(separator: "\n")))
+    }
+
+    /// Asks, and saves what was said yes to.
+    @MainActor private func saved(_ doses: [Dose], _ quick: QuickLog) async throws -> LogChange {
+        while true {
+            let question = quick.question(doses)
+            let words = QuickWords.askAloud(
+                doses, whose: quick.whose, pens: quick.pens(doses, aloud: true),
+                now: Int64(Date.now.timeIntervalSince1970))
+            let line = (quick.pens(doses) + [quick.quiets(doses)].compactMap(\.self)).joined(separator: "\n")
+            let shown = DosesView(entries: doses.map(\.entry), whose: quick.whose, line: line)
+            try await requestConfirmation(
+                actionName: .custom(
+                    acceptLabel: LocalizedStringResource("Save", table: "Siri"),
+                    acceptAlternatives: [LocalizedStringResource("Yes, save it", table: "Siri")],
+                    denyLabel: LocalizedStringResource("Don't Save", table: "Siri"),
+                    denyAlternatives: [LocalizedStringResource("No, don't save it", table: "Siri")]),
+                dialog: "\(words)"
+            ) { @Sendable in shown }
+            switch await quick.save(question) {
+            case .success(let change): return change
+            // asked again, with that dose named
+            case .failure(.newPen): continue
+            case .failure(.anotherLog): throw NotDone(QuickWords.notSaved + ". " + QuickWords.anotherLog)
+            case .failure(.problem(let problem)): throw NotDone(Words.title(problem) + ". " + Words.text(problem))
+            }
         }
     }
 
@@ -91,19 +104,46 @@ struct LogTreatmentIntent: AppIntent {
     }
 }
 
+/// A locked iPhone asks for Face ID or the code: whoever holds it may not take insulin out of the log.
 struct UndoLastIntent: AppIntent {
     static let title = LocalizedStringResource("Undo the last treatment", table: "Siri")
     static let description = IntentDescription(
         LocalizedStringResource(
             "Takes back what was last logged with Siri, a shortcut or an alert's text field.", table: "Siri"))
-    static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
+    static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
-        switch await QuickDoor.quick?.undoLast() {
+        guard let quick = QuickDoor.quick else { throw NotDone(QuickWords.nothingToUndo) }
+        switch await quick.undoLast() {
         case .done(let entries): return .result(dialog: "\(QuickWords.undoneAloud(entries))")
-        case .nothing, nil: throw NotDone(QuickWords.nothingToUndo)
+        case .nothing: throw NotDone(QuickWords.nothingToUndo)
+        case .changed(let now):
+            // it stays as it is; where it can be changed is opened once the person says so
+            let words = QuickWords.notUndone + ". " + QuickWords.changedSince(now)
+            try await continueInForeground("\(words)")
+            quick.open(now[0])
+            return .result(dialog: "\(words)")
         case .failed(let problem): throw NotDone(Words.title(problem) + ". " + Words.text(problem))
         }
+    }
+}
+
+/// *Undo* under Siri's answer: exactly what stands there.
+struct UndoShownIntent: AppIntent {
+    static let title = LocalizedStringResource("Undo", table: "Siri")
+    static let isDiscoverable = false
+    static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
+
+    @Parameter(title: LocalizedStringResource("Undo", table: "Siri")) var saved: String
+
+    init() {}
+    init(_ saved: String) { self.saved = saved }
+
+    /// What became of it is on the answer, which iOS draws again.
+    @MainActor func perform() async throws -> some IntentResult {
+        _ = await QuickDoor.quick?.undo(Saved.read(saved))
+        return .result()
     }
 }
 
@@ -113,15 +153,25 @@ struct LoggedIntent: SnippetIntent {
     static let isDiscoverable = false
     static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
-    @Parameter(title: LocalizedStringResource("Log a treatment", table: "Siri")) var ids: [String]
+    @Parameter(title: LocalizedStringResource("Log a treatment", table: "Siri")) var saved: String
     @Parameter(title: LocalizedStringResource("Log a treatment", table: "Siri")) var line: String?
 
     init() {}
-    init(ids: [String], line: String?) { (self.ids, self.line) = (ids, line) }
+    init(_ saved: [Treatment], line: String?) { (self.saved, self.line) = (Saved.text(saved), line) }
 
     @MainActor func perform() async throws -> some IntentResult & ShowsSnippetView {
-        let entries = QuickDoor.quick?.entries(ids) ?? []
-        return .result(view: LoggedView(entries: entries, line: line))
+        let shown = await QuickDoor.quick?.shown(Saved.read(saved)) ?? .changed
+        return .result(view: LoggedView(shown: shown, saved: saved, line: line))
+    }
+}
+
+/// The entries as they were saved, through iOS and back.
+nonisolated enum Saved {
+    static func text(_ entries: [Treatment]) -> String {
+        (try? JSONEncoder().encode(entries)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+    static func read(_ text: String) -> [Treatment] {
+        (try? JSONDecoder().decode([Treatment].self, from: Data(text.utf8))) ?? []
     }
 }
 
@@ -161,11 +211,23 @@ struct DosesView: View {
 }
 
 struct LoggedView: View {
-    let entries: [Treatment]
+    let shown: QuickLog.Shown
+    /// For *Undo* (`Saved`).
+    let saved: String
     let line: String?
 
     var body: some View {
-        if entries.isEmpty {
+        switch shown {
+        case .there(let entries):
+            VStack(alignment: .leading, spacing: 0) {
+                DosesView(entries: entries, line: line)
+                Button(intent: UndoShownIntent(saved)) {
+                    Text("Undo", tableName: "Siri").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .padding([.horizontal, .bottom])
+            }
+        case .undone:
             Label {
                 Text("Undone", tableName: "Siri")
             } icon: {
@@ -174,13 +236,10 @@ struct LoggedView: View {
             .font(.title3.weight(.semibold))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                DosesView(entries: entries, line: line)
-                Button(intent: UndoLastIntent()) { Text("Undo", tableName: "Siri").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .padding([.horizontal, .bottom])
-            }
+        case .changed:
+            Text(verbatim: QuickWords.otherNow)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
         }
     }
 }

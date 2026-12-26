@@ -14,12 +14,21 @@ extension QuickLog.App {
             lock: { [weak model] in model?.logLock },
             treatments: { [weak model] in model?.treatments ?? [] },
             alerts: { [weak model] in model?.alerts ?? AlertFacts() },
-            whose: { [weak model] in model.map { LogOwner(history: $0.glucose.history, followed: $0.followed) } },
+            whose: { [weak model] in
+                model.map { LogOwner(history: $0.glucose.history, followed: $0.followed, isSent: $0.source.isLinked) }
+            },
             add: { [weak model] in
                 await model?.add($0) ?? .failure(Problem.Error(problem: Problem(doing: .log, why: .noLogic)))
             },
             undo: { [weak model] in await model?.undo($0) },
-            openForm: { [weak model] in model?.answersAlert = $0 })
+            pens: { [weak model] doses in
+                guard let model else { return [] }
+                return Treatment.penDuplicates(
+                    of: doses.map { ($0.kind, $0.at) }, in: model.treatments,
+                    within: Int64(model.doors.pens.settings.match * 60))
+            },
+            openForm: { [weak model] in model?.answersAlert = $0 },
+            openEntry: { [weak model] in model?.doors.siri.opensEntry = $0 })
     }
 }
 
@@ -40,6 +49,8 @@ nonisolated struct LogOwner: Equatable, Sendable {
     /// As the hub names it: another one is another person's, or another account's.
     var history: String?
     var followed: Followed
+    /// Another phone keeps it: what is logged here goes there first.
+    var isSent = false
 
     /// "Ana's log"; nil = one's own.
     var line: String? { followed.whose == .theirs ? QuickWords.log(of: followed.name) : nil }
@@ -63,8 +74,12 @@ final class QuickLog {
         var whose: () -> LogOwner?
         var add: ([Dose]) async -> Result<LogChange, Problem.Error>
         var undo: (LogChange) async -> Problem?
+        /// The doses that a pen logged near these, and that these could be again (#389).
+        var pens: ([Dose]) -> [Treatment]
         /// Opens the form at this kind.
         var openForm: (TreatmentKind) -> Void
+        /// Opens an entry of the log, to be changed there.
+        var openEntry: (Treatment) -> Void
     }
 
     /// The person's answer to one of the notifications here, or to an alert's text field.
@@ -88,12 +103,32 @@ final class QuickLog {
     /// What a notification here is about, in its `userInfo`.
     nonisolated enum Note: Codable, Equatable, Sendable {
         /// *Save 4u rapid insulin?*
-        case asks([Dose], of: String?)
+        case asks(Question)
         /// Not understood: it can be typed again, at what the alert's field was for.
         case again(TreatmentKind)
-        /// Saved: the entries' ids.
-        case saved([String])
+        /// Saved: the entries as they were then.
+        case saved([Treatment])
+        /// Not taken back, for it is another one by now: its id.
+        case changed(String)
         case said
+    }
+
+    /// What is asked before it is saved. The yes is for exactly this.
+    nonisolated struct Question: Codable, Equatable, Sendable {
+        var doses: [Dose]
+        /// Whose log it was about (`LogOwner.history`).
+        var owner: String?
+        /// The pen's doses that the question named.
+        var pens: [String] = []
+    }
+
+    /// Why a yes saved nothing.
+    enum NotSaved: Error {
+        /// Sukrara shows another log by now.
+        case anotherLog
+        /// A pen's dose came meanwhile that this could be: it is asked again, with that one named.
+        case newPen
+        case problem(Problem)
     }
 
     enum Reading: Equatable {
@@ -234,60 +269,106 @@ final class QuickLog {
         return app.lock().map(Words.lock)
     }
 
-    /// The person said yes to these.
-    func save(_ doses: [Dose]) async -> Result<LogChange, Problem.Error> {
+    /// What is asked about `doses` now.
+    func question(_ doses: [Dose]) -> Question {
+        Question(doses: doses, owner: app.whose()?.history, pens: app.pens(doses).map(\.id))
+    }
+
+    /// Under the question: "The pen logged 4u rapid insulin at 14:00 already".
+    func pens(_ doses: [Dose], aloud: Bool = false) -> [String] {
+        app.pens(doses).map { QuickWords.pen($0, aloud: aloud) }
+    }
+
+    /// The person said yes to `question`.
+    func save(_ question: Question) async -> Result<LogChange, NotSaved> {
         let release = hold()
         defer { release() }
         await app.ready()
-        let answer = await app.add(doses)
-        if case .success(let change) = answer {
-            try? StoreFiles.write(JSONEncoder().encode(Last(ids: change.entries.map(\.id), at: now)), to: url)
+        // it may have waited for hours
+        guard app.whose()?.history == question.owner else { return .failure(.anotherLog) }
+        guard app.pens(question.doses).allSatisfy({ question.pens.contains($0.id) }) else { return .failure(.newPen) }
+        switch await app.add(question.doses) {
+        case .failure(let failure): return .failure(.problem(failure.problem))
+        case .success(let change):
+            keep(Last(entries: change.entries, at: now))
             await show(
-                .saved(change.entries.map(\.id)), title: QuickWords.saved(change.entries),
-                body: [whose, quiets(doses)].compactMap(\.self).joined(separator: "\n"))
+                .saved(change.entries), title: QuickWords.saved(change.entries, isSent: isSent),
+                body: [whose, isSent ? QuickWords.notThereYet : nil, quiets(question.doses)].compactMap(\.self)
+                    .joined(separator: "\n"))
+            return .success(change)
         }
-        return answer
     }
 
     /// What was saved here last.
     private struct Last: Codable {
-        var ids: [String]
+        var entries: [Treatment]
         var at: Int64
+        var isUndone = false
     }
+
+    private var last: Last? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Last.self, from: $0) } }
+    private func keep(_ last: Last) { try? StoreFiles.write(JSONEncoder().encode(last), to: url) }
 
     enum Undone: Equatable {
         case done([Treatment])
-        /// Nothing was logged this way, too long ago, or it isn't in the log as it was.
+        /// Nothing was logged this way, too long ago, or it isn't in the log any more.
         case nothing
+        /// They are in the log, and not as they were saved: corrected since, or a pen's by now. They stay.
+        case changed([Treatment])
         case failed(Problem)
     }
 
     /// Takes back what was saved here last.
     func undoLast() async -> Undone {
-        guard let last = (try? Data(contentsOf: url)).flatMap({ try? JSONDecoder().decode(Last.self, from: $0) }),
-            now - last.at <= Int64(Self.undoable)
-        else { return .nothing }
-        return await undo(last.ids)
+        guard let last, !last.isUndone, now - last.at <= Int64(Self.undoable) else { return .nothing }
+        return await undo(last.entries)
     }
 
-    private func undo(_ ids: [String]) async -> Undone {
+    /// Takes back `saved`, and nothing that is another one by now.
+    func undo(_ saved: [Treatment]) async -> Undone {
         let release = hold()
         defer { release() }
         await app.ready()
-        let entries = entries(ids)
-        guard !entries.isEmpty else { return .nothing }
+        let there = there(saved)
+        guard !there.isEmpty else { return .nothing }
+        let changed = there.filter { !$0.isStill }.map(\.now)
+        guard changed.isEmpty else { return .changed(changed) }
+        let entries = there.map(\.now)
         if let problem = await app.undo(LogChange(.added, entries)) { return .failed(problem) }
+        if var last, last.entries.map(\.id) == saved.map(\.id) {
+            last.isUndone = true
+            keep(last)
+        }
         await show(.said, title: QuickWords.undone(entries), body: "")
         return .done(entries)
     }
 
-    /// Those of `ids` that are in the log.
-    func entries(_ ids: [String]) -> [Treatment] {
-        ids.compactMap { id in app.treatments().first { $0.id == id } }
+    /// Those of `saved` that are in the log, as they are now. When it was stored doesn't count, all else does.
+    private func there(_ saved: [Treatment]) -> [(now: Treatment, isStill: Bool)] {
+        saved.compactMap { was in
+            app.treatments().first { $0.id == was.id }.map { now in
+                var same = now
+                same.u = was.u
+                return (now, same == was)
+            }
+        }
     }
+
+    /// What Siri's drawn answer shows of `saved`.
+    enum Shown: Equatable { case there([Treatment]), undone, changed }
+    func shown(_ saved: [Treatment]) async -> Shown {
+        await app.ready()
+        let there = there(saved)
+        if there.count == saved.count, there.allSatisfy(\.isStill) { return .there(there.map(\.now)) }
+        return there.isEmpty && last?.isUndone == true && last?.entries.map(\.id) == saved.map(\.id)
+            ? .undone : .changed
+    }
+
+    func open(_ entry: Treatment) { app.openEntry(entry) }
 
     /// "Ana's log": said with every question about what is logged; nil = one's own.
     var whose: String? { app.whose()?.line }
+    var isSent: Bool { app.whose()?.isSent ?? false }
 
     /// "Mutes lows for 15 min"; nil = nothing goes quiet.
     func quiets(_ doses: [Dose]) -> String? {
@@ -309,24 +390,25 @@ final class QuickLog {
         switch (answer.action, answer.note) {
         case (Self.typedAction, _):
             if let kind = answer.kind { await typed(answer.typed ?? "", at: kind) }
-        case (Self.saveAction, .asks(let doses, let owner)?):
-            await app.ready()
-            // the question may have waited for hours: the yes was for the log of then
-            guard app.whose()?.history == owner else {
-                return await show(.said, title: QuickWords.notSaved, body: QuickWords.anotherLog)
-            }
-            await saveAsked(doses)
-        case (Self.undoAction, .saved(let ids)?):
-            switch await undo(ids) {
+        case (Self.saveAction, .asks(let question)?): await saveAsked(question)
+        case (Self.undoAction, .saved(let saved)?):
+            switch await undo(saved) {
             case .done: break
             case .nothing:
                 await show(
-                    .said, title: Words.title(Problem(doing: .undo, why: .notFound)), body: QuickWords.changedSince)
+                    .said, title: Words.title(Problem(doing: .undo, why: .notFound)), body: QuickWords.goneSince)
+            case .changed(let now):
+                await show(
+                    .changed(now[0].id), title: QuickWords.notUndone,
+                    body: QuickWords.changedSince(now) + " " + QuickWords.tapToOpen)
             case .failed(let problem):
-                await show(.saved(ids), title: Words.title(problem), body: Words.text(problem))
+                await show(.saved(saved), title: Words.title(problem), body: Words.text(problem))
             }
-        case (UNNotificationDefaultActionIdentifier, .asks(let doses, _)?):
-            app.openForm(doses.first?.kind == .carbs ? .carbs : .rapidInsulin)
+        case (UNNotificationDefaultActionIdentifier, .changed(let id)?):
+            await app.ready()
+            if let entry = app.treatments().first(where: { $0.id == id }) { app.openEntry(entry) }
+        case (UNNotificationDefaultActionIdentifier, .asks(let question)?):
+            app.openForm(question.doses.first?.kind == .carbs ? .carbs : .rapidInsulin)
         case (UNNotificationDefaultActionIdentifier, .again(let kind)?): app.openForm(kind)
         default: break
         }
@@ -337,24 +419,36 @@ final class QuickLog {
         switch read(text, at: kind) {
         case .unclear(let why): await show(.again(kind), title: QuickWords.notSaved, body: why)
         case .understood(let doses):
-            // the field for carbs, and a number of grams in it: *Save Carbs* was the yes
-            if kind == .carbs, Self.number(text) != nil, doses.allSatisfy({ $0.kind == .carbs && $0.odd == nil }) {
-                await saveAsked(doses)
+            // the field for carbs, and a number of grams in it: *Save Carbs* was the yes. Not for another person: it is asked with their
+            // name first
+            if kind == .carbs, whose == nil, Self.number(text) != nil,
+                doses.allSatisfy({ $0.kind == .carbs && $0.odd == nil })
+            {
+                await saveAsked(question(doses))
             } else {
-                await show(
-                    .asks(doses, of: app.whose()?.history), title: QuickWords.ask(doses),
-                    body: QuickWords.details(doses, whose: whose, quiets: quiets(doses)))
+                await ask(doses)
             }
         }
     }
 
-    private func saveAsked(_ doses: [Dose]) async {
-        guard case .failure(let failure) = await save(doses) else { return }
-        // the question stays, to be tried again
+    private func ask(_ doses: [Dose]) async {
         await show(
-            .asks(doses, of: app.whose()?.history),
-            title: Words.title(failure.problem) + ": " + QuickWords.list(doses.map(\.entry)),
-            body: Words.text(failure.problem))
+            .asks(question(doses)), title: QuickWords.ask(doses),
+            body: QuickWords.details(doses, whose: whose, pens: pens(doses), quiets: quiets(doses)))
+    }
+
+    private func saveAsked(_ question: Question) async {
+        guard case .failure(let why) = await save(question) else { return }
+        switch why {
+        case .anotherLog: await show(.said, title: QuickWords.notSaved, body: QuickWords.anotherLog)
+        case .newPen: await ask(question.doses)
+        case .problem(let problem):
+            // the question stays, to be tried again
+            await show(
+                .asks(question),
+                title: Words.title(problem) + ": " + QuickWords.list(question.doses.map(\.entry)),
+                body: Words.text(problem))
+        }
     }
 
     // MARK: the notification
@@ -384,6 +478,7 @@ final class QuickLog {
         case .asks: id + ".asks"
         case .again(let kind): id + ".again." + kind.rawValue
         case .saved: id + ".saved"
+        case .changed: id + ".changed"
         case .said: id + ".said"
         }
     }
@@ -421,14 +516,17 @@ final class QuickLog {
                 UNNotificationCategory(identifier: Self.category(note), actions: actions, intentIdentifiers: []))
         }
         add(
-            .asks([], of: nil),
+            .asks(Question(doses: [])),
             [
                 UNNotificationAction(identifier: saveAction, title: QuickWords.save),
                 // it goes, and nothing was saved
                 UNNotificationAction(identifier: id + ".no", title: QuickWords.dontSave),
             ])
         for kind in fields { add(.again(kind), [field(kind)]) }
-        add(.saved([]), [UNNotificationAction(identifier: undoAction, title: QuickWords.undo)])
+        // whoever holds the locked iPhone may not take insulin out of the log
+        add(
+            .saved([]),
+            [UNNotificationAction(identifier: undoAction, title: QuickWords.undo, options: .authenticationRequired)])
         return all
     }
 

@@ -4,7 +4,7 @@
 import Foundation
 import SukraraCore
 
-/// What Sukrara remembers of the pump it reminds of (`live/pump-care.json`), epoch seconds, 0 = none (Android `SetCareMemory`).
+/// What Sukrara remembers of the pump it reminds of (`live/pump-care-memory.json`), epoch seconds, 0 = none (Android `SetCareMemory`).
 nonisolated struct PumpCareMemory: Codable, Equatable, Sendable {
     /// The set the reminders are planned for.
     var siteStart: Int64 = 0

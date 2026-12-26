@@ -24,6 +24,8 @@ final class FileDesk {
     private(set) var incoming: ImportRun?
     /// An alert rings: no sheet covers it, and `incoming` waits until it is asked for.
     private(set) var isAside = false
+    /// Android's import: CareLink's file and what accounts have. nil in a build without Android's Kotlin.
+    @ObservationIgnored var engine: (any HistoryEngine)?
     /// The page and the sheets over it that can show the file, the uppermost last (`TakesFiles`).
     var places: [UUID] = []
     /// Where the files wait for the share sheet: only the last one of each kind, and none after a start.
@@ -56,6 +58,37 @@ final class FileDesk {
         (incoming, isAside) = (run, aside)
         run.start()
     }
+
+    /// What an account has: shown and asked about as a file.
+    func fetch(_ fetching: Fetching) {
+        close()
+        let run = ImportRun(fetching, self)
+        (incoming, isAside) = (run, false)
+        run.start()
+    }
+
+    /// *Reset All Settings*: the standard ones come as a file's do, with all they change said first, *Undo* and *Put Back* after it.
+    func openStandard() async {
+        await logic.settled()
+        let file = outbox.appending(path: "standard/" + SettingsFile.name(clock.now))
+        var standard = OwnSettings()
+        // those that come with an account or a page of sharing begin with it
+        (standard.uploadsEvery, standard.libreViewEvery) = (
+            logic.ownSettings.uploadsEvery.map { _ in Int(SettingsSpec.nostrInterval.default) },
+            logic.ownSettings.libreViewEvery.map { _ in SettingsSpec.libreViewInterval.default }
+        )
+        guard let data = try? SettingsFile.write(standard, app: ""), (try? StoreFiles.write(data, to: file)) != nil
+        else {
+            return
+        }
+        close()
+        let run = ImportRun(file, self, isStandard: true)
+        (incoming, isAside) = (run, false)
+        run.start()
+    }
+
+    /// `found`, setting by setting, over those of now.
+    func filed(_ found: SettingsFile.Found) -> FiledSettings { FiledSettings(again(found), over: logic.ownSettings) }
 
     /// An alert came.
     func stepAside() {
@@ -94,11 +127,14 @@ final class FileDesk {
         if let refusal { throw refusal }
         guard let own = await logic.ownHistory() else { throw ImportRefusal.noSource }
         let shelf = shelf
+        if let engine, let head = await PickedFile.head(file), engine.isCareLink(head) {
+            let text = try await PickedFile.open(file) { try PickedFile.text($0) }
+            return try await shelf.fetch(engine.careLink(text), beside: Self.beside(own)) { progress($0.done ?? 0) }
+        }
         do {
             return try await PickedFile.open(file) {
                 try await shelf.read(
-                    $0, zone: .current, beside: .init(readings: own.readings, entries: own.log.entries),
-                    progress: progress)
+                    $0, zone: .current, beside: Self.beside(own), progress: progress)
             }
         } catch let problem as HistoryFile.Problem {
             throw switch problem {
@@ -108,6 +144,20 @@ final class FileDesk {
             case .unreadable: ImportRefusal.unreadable
             }
         }
+    }
+
+    /// As `read`, of an account.
+    func read(_ fetching: Fetching, step: @escaping @Sendable (FetchStep) -> Void) async throws -> ImportShelf.Waiting {
+        await logic.settled()
+        if let refusal { throw refusal }
+        guard let own = await logic.ownHistory() else { throw ImportRefusal.noSource }
+        return try await shelf.fetch(fetching, beside: Self.beside(own), step: step)
+    }
+
+    private nonisolated static func beside(_ own: OwnHistory) -> ImportShelf.Own {
+        .init(
+            readings: own.readings, entries: own.log.entries, reader: own.reader,
+            pumps: Set(own.log.locks.filter { $0.value == .pump }.keys))
     }
 
     func add(_ waiting: ImportShelf.Waiting) async -> Answer {
@@ -305,6 +355,8 @@ nonisolated struct OwnHistory: Sendable {
     var earlier: EarlierClock?
     /// It is the person's own: what was imported is part of it.
     var isWhole = false
+    /// Whose the readings are (contracts/sources).
+    var reader = ""
 
     func readings(from: Date, to: Date, with imports: ImportShelf?) async -> [Reading] {
         let stored = ((try? await readings.load(from: from, to: to)) ?? []).filter {
@@ -333,6 +385,34 @@ nonisolated enum PickedFile {
         }
         guard problem == nil, isThere else { throw ImportRefusal.unreadable }
         return try await body(file)
+    }
+
+    /// CareLink's export has 90 days at most: far bigger isn't one.
+    private static let mostText = 64 << 20
+
+    /// Its first characters; nil = it can't be read.
+    @concurrent static func head(_ file: URL) async -> String? {
+        try? await open(file) { url in
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            return decoded(try handle.read(upToCount: 1 << 16) ?? Data())
+        }
+    }
+
+    /// All of it.
+    static func text(_ file: URL) throws -> String {
+        let size = try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int
+        guard let size, size <= mostText else { throw ImportRefusal.notGlucoseData }
+        guard let data = try? Data(contentsOf: file) else { throw ImportRefusal.unreadable }
+        return decoded(data)
+    }
+
+    /// UTF-16 with its mark, else UTF-8.
+    private static func decoded(_ data: Data) -> String {
+        let isWide = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        // a part of a file may end in half a character
+        return isWide
+            ? String(data: data.prefix(data.count & ~1), encoding: .utf16) ?? "" : String(decoding: data, as: UTF8.self)
     }
 
     /// What it looks like from its first characters: a settings file is JSON.

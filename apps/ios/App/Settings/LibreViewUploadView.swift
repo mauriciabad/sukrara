@@ -4,8 +4,8 @@
 import SukraraCore
 import SwiftUI
 
-/// Settings › Share with Apps › LibreView: whether the sensor's glucose goes up, what keeps it, and the ways to begin and to
-/// end it. Turned on without an account it asks for one first.
+/// Settings › Share with Apps › LibreView: whether the glucose, insulin, carbs and notes go up, what keeps them, and the ways to begin
+/// and to end it. Turned on without an account it asks for one first.
 struct LibreViewUploadView: View {
     @Environment(AppModel.self) private var model
     @State private var signsIn = false
@@ -18,15 +18,16 @@ struct LibreViewUploadView: View {
     /// Another one = something was done.
     @State private var done = 0
 
-    private enum Question { case takeOver, earlier, signOut }
+    private enum Question { case takeOver, earlier, sendAgain, signOut }
 
     var body: some View {
         EveryMinute { now in
             List {
                 if let facts = model.libreView {
-                    if let need = facts.need { needed(need) }
+                    if let need = facts.need { needed(need, facts.beside) }
                     if let from = facts.offer { earlier(from, now) }
                     theSwitch(facts, now)
+                    if facts.isOn, facts.lock(model.source) == nil { choice(facts) }
                     if let email = facts.email { account(facts, email) }
                 }
             }
@@ -42,27 +43,39 @@ struct LibreViewUploadView: View {
 
     // MARK: What only the person can put right
 
-    private func needed(_ need: UploadNeed) -> some View {
+    private func needed(_ need: UploadNeed, _ beside: String?) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: Words.title(need)).font(.headline)
-                Text(verbatim: Words.text(need))
+                Text(verbatim: Words.title(need, beside: beside)).font(.headline)
+                Text(verbatim: Words.text(need, beside: beside))
             }
             .accessibilityElement(children: .combine)
             switch need {
             case .signIn, .signInAgain:
                 Button(need == .signIn ? "Sign In" : "Sign In Again") { signsIn = true }
             case .takeOver:
-                button("Take Over", .takeOver)
+                button(String(localized: "Take Over"), .takeOver)
                     .confirmationDialog(
                         "Upload from this iPhone?", isPresented: isAsking(.takeOver), titleVisibility: .visible
                     ) {
                         Button("Take Over") { ask(.takeOver) { await model.takeOverUpload() } }
                         Button("Cancel", role: .cancel) {}
                     } message: {
+                        Text(verbatim: Words.takesOver(beside: beside))
+                    }
+            case .sendAgain:
+                button(String(localized: .sending("Send Again")), .sendAgain)
+                    .confirmationDialog(
+                        Text(.sending("Send to LibreView again?")), isPresented: isAsking(.sendAgain),
+                        titleVisibility: .visible
+                    ) {
+                        Button(.sending("Send Again")) { ask(.sendAgain) { await model.sendAgain() } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
                         Text(
-                            "The device that uploads now, such as the Libre app or another phone, stops uploading to this account."
-                        )
+                            .sending(
+                                "Only once you are signed in to the Libre app again. If it stops another time, Sukrara stops too."
+                            ))
                     }
             }
         }
@@ -117,13 +130,36 @@ struct LibreViewUploadView: View {
         }
     }
 
+    // MARK: What goes up
+
+    private func choice(_ facts: LibreViewFacts) -> some View {
+        Section {
+            AskedToggle(isOn: facts.sends.glucose, problem: $problem) { isOn in
+                await model.set(sends: .init(glucose: isOn, treatments: facts.sends.treatments))
+            } label: {
+                Text("Glucose")
+            }
+            .greyed(facts.readsSensor ? nil : Greyed(reason: .sending("The Libre app sends it")))
+            AskedToggle(isOn: facts.sends.treatments, problem: $problem) { isOn in
+                await model.set(sends: .init(glucose: facts.sends.glucose, treatments: isOn))
+            } label: {
+                Text(.sending("Insulin, Carbs and Notes"))
+                if let line = Words.treatmentsLine(facts) { Text(verbatim: line) }
+            }
+        } header: {
+            Text(.sending("What Is Sent"))
+        } footer: {
+            Text(verbatim: Words.choiceNote(facts))
+        }
+    }
+
     // MARK: What waits for a word
 
     /// It isn't sent by itself, for LibreView may have it from another phone. Where *Take Over* was a moment ago, on top: with large
     /// text a row under the switch would be out of sight.
     private func earlier(_ from: Date, _ now: Date) -> some View {
         Section {
-            button("Send Earlier Glucose", .earlier)
+            button(String(localized: "Send Earlier Glucose"), .earlier)
                 .confirmationDialog("Send earlier glucose?", isPresented: isAsking(.earlier), titleVisibility: .visible)
             {
                 Button("Send") { ask(.earlier) { await model.sendEarlier() } }
@@ -146,7 +182,7 @@ struct LibreViewUploadView: View {
             Button(role: .destructive) {
                 asks = .signOut
             } label: {
-                label("Sign Out", .signOut)
+                label(String(localized: "Sign Out"), .signOut)
             }
             .confirmationDialog("Sign out of LibreView?", isPresented: isAsking(.signOut), titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { ask(.signOut) { await model.signOutOfUpload() } }
@@ -159,7 +195,7 @@ struct LibreViewUploadView: View {
 
     // MARK: Asking
 
-    private func button(_ title: LocalizedStringKey, _ question: Question) -> some View {
+    private func button(_ title: String, _ question: Question) -> some View {
         Button {
             asks = question
         } label: {
@@ -167,9 +203,9 @@ struct LibreViewUploadView: View {
         }
     }
 
-    private func label(_ title: LocalizedStringKey, _ question: Question) -> some View {
+    private func label(_ title: String, _ question: Question) -> some View {
         HStack {
-            Text(title)
+            Text(verbatim: title)
             Spacer()
             if asked == question { ProgressView() }
         }

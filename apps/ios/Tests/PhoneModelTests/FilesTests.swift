@@ -740,7 +740,9 @@ struct FilesTests {
                 as? [String: Any])
         for row in try #require(schema["settings"] as? [[String: Any]]) {
             guard let id = row["id"] as? String, row["iphone"] is [String: Any], row["type"] as? String != "secret",
-                !id.hasPrefix("alerts.")
+                row["type"] as? String != "state", row["android"] is [String: Any],
+                // the alerts' are one setting of the file
+                (row["iphone"] as? [String: Any])?["store"] as? String != "alerts"
             else { continue }
             #expect(SettingsFile.ids.contains(id) != kept.contains(id), "\(id)")
         }
@@ -748,15 +750,17 @@ struct FilesTests {
         // what an iPhone writes is the contract's, read by Android's test too
         let iphone = try #require(contract["iphone"] as? [String: Any])
         let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
-        #expect(mine.count == 33)
+        #expect(mine.count == 49)
         #expect(mine.unused == 0)
         let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
         #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 33)
-        #expect(found.unused == 1)
+        #expect(found.count == 49)
+        #expect(found.stays == ["update.automaticChecks"] && found.unused == 1)
+        #expect(found.settings.pump.sets.map(\.id) == ["minimed-mio-advance"] && !found.settings.pump.reminders.daily)
+        #expect(found.settings.pens.offer == 12 && found.settings.libreViewEvery == 15)
         #expect(found.settings.look.unit == .mmol)
         #expect(found.settings.look.config.bands.low == 75)
         #expect(found.settings.look.config.hours == 6)

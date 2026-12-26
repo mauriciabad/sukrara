@@ -21,8 +21,15 @@ final class SendingDoor {
     private static let hiddenKey = "homeUploadsHidden"
 
     #if DEBUG
-        /// The states of a made-up scene (`-scene low`).
-        func show(_ scene: DebugScene) {}
+        @ObservationIgnored private var script: ScriptedUploads?
+
+        /// The states of a made-up scene (`-scene low`); `-uploads beside` says which.
+        func show(_ scene: DebugScene) { show(UploadExample.atLaunch) }
+
+        func show(_ example: UploadExample) {
+            let script = ScriptedUploads(self, example)
+            (self.script, hub) = (script, script)
+        }
     #endif
 }
 

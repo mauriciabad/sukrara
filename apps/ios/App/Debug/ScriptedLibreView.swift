@@ -7,7 +7,7 @@
     /// The upload to LibreView in a made-up state: `-libreview other` beside `-scene`, or Settings › Debug.
     enum LibreViewScene: String, CaseIterable, Identifiable {
         case off, signedIn, noAccount, refused, other, waiting, sent, yesterday, earlier, behind, offline, maintenance,
-            busy, odd, later
+            busy, odd, notTaken, beside, besideOther, stopped, unknownApp, later
 
         var id: Self { self }
 
@@ -27,6 +27,11 @@
             case .maintenance: "Maintenance"
             case .busy: "Too busy"
             case .odd: "Refused by LibreView"
+            case .notTaken: "Treatments refused"
+            case .beside: "Beside the Libre app"
+            case .besideOther: "Beside it, another device sends"
+            case .stopped: "The Libre app stopped"
+            case .unknownApp: "A Libre app nobody knows"
             case .later: "As a build that can't"
             }
         }
@@ -35,10 +40,14 @@
             UserDefaults.standard.string(forKey: "libreview").flatMap(LibreViewScene.init) ?? .off
         }
 
+        /// The Libre app has the sensor, whatever the scene says.
+        private var isBeside: Bool { [.beside, .besideOther, .stopped, .unknownApp].contains(self) }
+
         /// `reads`: this iPhone reads a sensor of its own person.
         func facts(reads: Bool, now: Date) -> LibreViewFacts {
             var facts = LibreViewFacts()
-            facts.readsSensor = reads
+            facts.readsSensor = reads && !isBeside
+            facts.beside = isBeside && self != .unknownApp ? "FreeStyle LibreLink" : nil
             guard self != .off, self != .later else { return facts }
             facts.email = "alex@example.org"
             guard self != .signedIn else { return facts }
@@ -63,7 +72,13 @@
             case .maintenance: (facts.state, facts.trouble) = (.failing, .maintenance)
             case .busy: (facts.state, facts.trouble) = (.failing, .busy)
             case .odd: (facts.state, facts.trouble) = (.failing, .refused)
+            case .notTaken: (facts.state, facts.refusesTreatments) = (.sent, true)
+            case .beside: facts.state = .sent
+            case .besideOther: facts.state = .otherDevice
+            case .stopped: (facts.state, facts.at) = (.libreAppStopped, now.addingTimeInterval(-900))
+            case .unknownApp: facts.state = .libreAppUnknown
             }
+            if isBeside { return facts }
             // as Android's uploader says it of an iPhone without a sensor
             if !reads { (facts.state, facts.trouble, facts.earlier, facts.behind) = (.off, nil, nil, nil) }
             return facts
@@ -133,10 +148,22 @@
             }
         }
 
+        func set(sends: LibreViewFacts.Choice) async -> Answer {
+            await work()
+            facts.sends = sends
+            return done()
+        }
+
+        func sendAgain() async -> Answer {
+            await work()
+            facts.state = .waiting
+            return done()
+        }
+
         func takeOver() async -> Answer {
             await work()
             isTaken = true
-            facts.earlier = Date.now.addingTimeInterval(-3 * 3600)
+            if facts.beside == nil { facts.earlier = Date.now.addingTimeInterval(-3 * 3600) }
             go()
             return done()
         }

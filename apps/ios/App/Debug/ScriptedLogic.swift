@@ -24,6 +24,7 @@
             facts = DebugFacts(scene, now: .now)
             facts.link.nearby = .atLaunch
             doors.show(scene)
+            doors.pump.care?.log = { [weak self] in await self?.log($0) ?? .failure(.notStored) }
         }
 
         private lazy var scripted: ScriptedSharing? = {
@@ -35,18 +36,6 @@
         private lazy var scriptedPumps = ScriptedPumps { [weak self] in self?.tell($0) }
         var pumps: any Pumps { scriptedPumps }
 
-        private lazy var uploads: ScriptedLibreView? = {
-            guard upload != .later else { return nil }
-            let reads = facts.source.readsSensor && facts.source.pairing == .paired
-            return ScriptedLibreView(upload.facts(reads: reads, now: .now)) { [weak self] in self?.tell($0) }
-        }()
-        private lazy var none = NoLibreView()
-        var libreView: any LibreViewUpload { uploads ?? none }
-
-        private(set) lazy var pumpCare: PumpCare? = ScriptedPump.care { [weak self] in
-            await self?.log($0) ?? .failure(.notStored)
-        }
-
         /// The scene's pump, and its infusion set by the log.
         private func lookAtPump() {
             var now = PumpCare.Now()
@@ -55,13 +44,24 @@
             now.glucose = facts.source.kind
             now.changes = facts.treatments.filter { $0.k == .site }
             if [.pump, .pumpLate].contains(scene) {
+                let use = ScriptedPump.use(late: scene == .pumpLate, now: .now)
                 now.pump = ScriptedPump.state(late: scene == .pumpLate, now: .now)
-                now.use = ScriptedPump.use(late: scene == .pumpLate, now: .now)
+                now.use = PumpCare.PumpUse(use)
                 tell(.pump(now.pump))
+                tell(.pumpUse(use))
+            } else {
+                now.use = PumpCare.PumpUse(scriptedPumps.facts)
             }
-            pumpCare?.look(now)
-            _ = pumpCare?.telling()
+            doors.pump.care?.look(now)
+            _ = doors.pump.care?.telling()
         }
+        private lazy var uploads: ScriptedLibreView? = {
+            guard upload != .later else { return nil }
+            let reads = facts.source.readsSensor && facts.source.pairing == .paired
+            return ScriptedLibreView(upload.facts(reads: reads, now: .now)) { [weak self] in self?.tell($0) }
+        }()
+        private lazy var none = NoLibreView()
+        var libreView: any LibreViewUpload { uploads ?? none }
 
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell
@@ -87,8 +87,8 @@
             tell(.look(facts.look))
             tell(.sensorEnd(facts.sensorEnd))
             if let scripted { tell(.sharing(scripted.facts)) }
-            if let uploads { tell(.libreView(uploads.facts)) }
             lookAtPump()
+            if let uploads { tell(.libreView(uploads.facts)) }
         }
 
         /// The days before those the scene tells, made up as they are asked for: `-days 90`.

@@ -67,7 +67,21 @@ enum SettingsPlaces: Places {
                 "cover": AnyView(ReportPartPicture(part: .cover)),
                 "finishSetUp": AnyView(NavigationStack { FinishSetUpView() }),
                 "recentActivity": AnyView(NavigationStack { RecentActivityPage() }),
+                "graphLines": AnyView(NavigationStack { GraphLinesView() }),
+                "graphTreatments": AnyView(NavigationStack { GraphTreatmentsView() }),
                 "about": AnyView(NavigationStack { AboutView() }),
+                "fineTuning": AnyView(NavigationStack { FineTuningView(draft: AlertsDraft(model)) }),
+                "lowWaits": AnyView(LowWaitsPicture()),
+                "nightscoutSource": AnyView(
+                    NavigationStack { SourceView() }.task {
+                        _ = await model.signIn(.nightscout(address: "https://ana.example.com", token: ""))
+                        _ = await model.choose(.yours, .nightscout)
+                    }),
+                "sensorLife": AnyView(
+                    NavigationStack { SensorView() }.task {
+                        _ = await model.signIn(.dexcomShare(region: .ous, name: "example", password: "example"))
+                        _ = await model.choose(.yours, .dexcomShare)
+                    }),
                 "search": AnyView(NavigationStack { SettingsView(search: String(localized: .settings("night"))) }),
                 "recentSearches": AnyView(NavigationStack { SettingsView(isSearching: true) }),
             ]
@@ -76,6 +90,23 @@ enum SettingsPlaces: Places {
 }
 
 #if DEBUG
+    /// What a longer wait before a low asks.
+    private struct LowWaitsPicture: View {
+        @Environment(AppModel.self) private var model
+        @State private var draft: AlertsDraft?
+
+        var body: some View {
+            NavigationStack { if let draft { FineTuningView(draft: draft) } }.task {
+                let draft = AlertsDraft(model)
+                self.draft = draft
+                try? await Task.sleep(for: .seconds(1))
+                var rules = draft.rules
+                rules.persistence.lowMin = 15
+                draft.change(to: rules, by: nil)
+            }
+        }
+    }
+
     /// A part of a report by itself, for a picture.
     private struct ReportPartPicture: View {
         enum Part { case about, activity, cover }

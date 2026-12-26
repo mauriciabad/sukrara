@@ -75,8 +75,9 @@ internal class Whose(private val swift: Histories, private val cameFrom: suspend
     fun opens(history: String?, isYours: Boolean, kind: String, reader: String, before: List<Earlier> = emptyList()) {
         val person = if (isYours) Person.Yours else Person.Theirs
         val of = SourceKind.entries.firstOrNull { it.id == kind && person in it.persons }
+        val spec = of?.let { SourceSpec(person, it) }
         open.value =
-            if (history == null || of == null) null else Open(history, SourceSpec(person, of), SourceId(reader), if (isYours) before else emptyList())
+            if (history == null || spec == null) null else Open(history, spec, SourceId(reader), if (spec.owner) before else emptyList())
     }
 
     /** The answer, unless it came after the history had changed. */

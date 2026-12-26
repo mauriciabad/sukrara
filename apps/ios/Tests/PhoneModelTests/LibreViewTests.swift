@@ -16,6 +16,8 @@ import Testing
     final class HandEngine: LibreViewEngine {
         enum Told: Equatable {
             case reads(WornSensor)
+            case beside(LibreApp, String)
+            case logged
             case none(another: Bool)
             case said(SensorSaid, String)
             case resent(Int)
@@ -33,7 +35,22 @@ import Testing
         private func over(_ done: @escaping @Sendable () -> Void) {
             if answers { done() } else { waiting.append(done) }
         }
-        func reads(_ sensor: WornSensor) { told.append(.reads(sensor)) }
+        func reads(_ sensor: WornSensor, in history: String) {
+            told.append(.reads(sensor))
+            self.history = history
+        }
+        func goesBeside(_ app: LibreApp, in history: String, done: @escaping @Sendable () -> Void) {
+            told.append(.beside(app, history))
+            self.history = history
+            over(done)
+        }
+        func logged(done: @escaping @Sendable () -> Void) {
+            told.append(.logged)
+            over(done)
+        }
+        /// Whose log it may ask for, and the way to it.
+        var history: String?
+        var histories: (any UploadHistories)?
         func readsNone(another: Bool) { told.append(.none(another: another)) }
         func said(_ words: SensorSaid, by serial: String, done: @escaping @Sendable () -> Void) {
             atWords()
@@ -50,6 +67,8 @@ import Testing
         func set(on: Bool) async -> Answer { .success(()) }
         func takeOver() async -> Answer { .success(()) }
         func sendEarlier() async -> Answer { .success(()) }
+        func sendAgain() async -> Answer { .success(()) }
+        func set(sends: LibreViewFacts.Choice) async -> Answer { .success(()) }
         func set(minutes: Double) async -> Answer { .success(()) }
     }
 
@@ -64,9 +83,9 @@ import Testing
             let made = Made()
             self.made = made
             world = LiveWorld(uploads: { _ in
-                { telling, lacks in
+                { histories, telling, lacks in
                     let engine = HandEngine()
-                    (engine.tell, engine.lacks) = (telling, lacks)
+                    (engine.tell, engine.lacks, engine.histories) = (telling, lacks, histories)
                     made.engines.append(engine)
                     return engine
                 }
@@ -203,6 +222,65 @@ import Testing
         #expect(p.world.seen.libreView?.readsSensor == false)
     }
 
+    // MARK: Beside the Libre app
+
+    private let theirApp = SourceFacts(person: .yours, kind: .libreLinkUp)
+
+    /// Which app it is belongs to one person's glucose: said by LibreLinkUp, never before it answered, and never kept for the next
+    /// person. A sign-in as the app that uploads would end that upload.
+    @Test func theLibreAppBelongsToWhoseGlucoseItIs() async {
+        let p = Iphone()
+        await p.world.start(theirApp, "llu.a")
+        #expect(p.engine.told.last { $0 != .look } == .none(another: false), "LibreLinkUp said nothing yet")
+        let app = LibreApp(type: 40068, newest: p.world.clock.now, answered: p.world.clock.now)
+        await p.world.tell([.libreApp(app), .libreApp(app)])
+        #expect(p.engine.told.filter { $0 == .beside(app, "llu.a") }.count == 1)
+        #expect(p.world.seen.libreView?.readsSensor == false)
+        await p.world.tell(.history("llu.b"))
+        #expect(p.engine.told.last == .none(another: false), "the app of the one before")
+        let other = LibreApp(type: 40066, newest: nil, answered: p.world.clock.now)
+        await p.world.tell(.libreApp(other))
+        #expect(p.engine.told.last == .beside(other, "llu.b"))
+        // somebody else's account: nothing goes beside anything
+        await p.world.tell([
+            .source(SourceFacts(person: .theirs, kind: .libreLinkUp)), .history("llu.c"), .libreApp(app),
+        ])
+        #expect(p.engine.told.last == .none(another: true))
+        // back at a sensor, and at LibreLinkUp again: it says it anew
+        await p.world.tell([
+            .source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me"), .worn(p.sensor()),
+        ])
+        #expect(p.engine.told.last == .reads(p.sensor()))
+        await p.world.tell([.source(theirApp), .history("llu.a")])
+        #expect(p.engine.told.last == .none(another: false))
+        #expect(p.world.held.open == 0)
+    }
+
+    /// Something logged goes at once, on the disk by then; only the open history's own log is ever read.
+    @Test func whatIsLoggedGoesAtOnce() async throws {
+        let p = Iphone()
+        await p.world.start()
+        await p.world.tell(.worn(p.sensor()))
+        try await p.world.logic.log([p.world.entry(.rapid, 4)]).get()
+        #expect(!p.engine.told.contains(.logged), "it is off")
+        var facts = LibreViewFacts()
+        (facts.isOn, facts.state) = (true, .waiting)
+        p.engine.tell(facts)
+        let dose = p.world.entry(.rapid, 6)
+        try await p.world.logic.log([dose]).get()
+        #expect(p.engine.told.filter { $0 == .logged }.count == 1)
+        _ = await p.minute(120)
+        #expect(p.engine.told.filter { $0 == .logged }.count == 1, "a reading changes nothing in the log")
+        let histories = try #require(p.engine.histories)
+        #expect(p.engine.history == "me")
+        #expect(await histories.entries(in: "me", since: .distantPast).map(\.entry.treatment.a) == [4, 6])
+        #expect(await histories.entries(in: "somebody", since: .distantPast).isEmpty)
+        await p.world.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
+        await p.world.tell(.history("theirs"))
+        #expect(await histories.entries(in: "me", since: .distantPast).isEmpty)
+        #expect(p.world.held.open == 0)
+    }
+
     // MARK: What only the sensor has
 
     @Test func whatIsMissingIsAskedOfTheSensor() async {
@@ -274,6 +352,16 @@ extension Result<Void, Refusal> {
 
 /// Where it may go, and how it goes there.
 @Suite struct UploadWebTests {
+    /// One flag of the build closes the real one, whatever else holds; the made-up one stays for tests.
+    @Test func aBuildWithoutLibreViewAsksNobody() {
+        let here = "http://127.0.0.1:8766"
+        func place(_ isDebug: Bool, _ url: String?) -> LibreViewPlace {
+            .of(isMadeUp: false, isDebug: isDebug, isSimulator: false, isOpen: false, url: url)
+        }
+        #expect(place(false, nil) == .none && place(false, here) == .none)
+        #expect(place(true, here) == .only(URL(string: here)!))
+    }
+
     /// The one place that may name the real LibreView: a release build on a real iPhone, with real glucose.
     @Test(arguments: [false, true], [false, true])
     func onlyAPersonsOwnGlucoseReachesTheRealOne(isDebug: Bool, isSimulator: Bool) {

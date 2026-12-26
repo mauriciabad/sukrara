@@ -41,12 +41,13 @@ private struct PumpNowSection: View {
     var body: some View {
         let seconds = Int64(now.timeIntervalSince1970)
         let card = model.card(at: now).pump
-        let says = PumpSays.of(model.pump, card: card, user: care.usesPump, now: seconds)
+        let use = model.pumpUse
+        let says = PumpSays.of(model.pump, card: card, user: care.usesPump, chosen: chosen(use), now: seconds)
         Section {
             HStack(spacing: 14) {
-                IconTile(mark: .own("dia-pump"), colour: .tilePurple)
+                PumpPictureView(pump: use.pump, model: care.model)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: name(says)).font(.headline)
+                    Text(verbatim: name(says, use)).font(.headline)
                     if let state = state(says) { Text(verbatim: state) }
                     if let detail = detail(says) {
                         Text(verbatim: detail).font(.subheadline).foregroundStyle(.secondary)
@@ -60,7 +61,7 @@ private struct PumpNowSection: View {
                 } label: {
                     Text(.pump("Active Insulin"))
                     if let counts = model.pump.status?.iob?.counts {
-                        Text(verbatim: PumpText.sentence(PumpPageText.counts(counts)))
+                        Text(verbatim: SetWords.sentence(PumpPageText.counts(counts)))
                     }
                 }
             }
@@ -75,15 +76,40 @@ private struct PumpNowSection: View {
                     Image(systemName: "clock.badge.exclamationmark").foregroundStyle(Color.caution)
                 }
             }
+            if use.pump == .medtrum {
+                NavigationLink {
+                    MedtrumView()
+                } label: {
+                    Text(verbatim: "EasyView")
+                }
+            }
+            NavigationLink {
+                ChoosePumpView()
+            } label: {
+                Text(use.isAnswered || use.pump != nil ? .careLink("Change Pump") : .careLink("Choose Pump"))
+                    .foregroundStyle(.tint)
+            }
         } footer: {
-            if let source = model.pump.source {
+            if let why = Words.why(use) {
+                Text(verbatim: why)
+            } else if let source = model.pump.source {
                 Text(.pump("From \(PumpPageText.source(source.id)). Sukrara only reads the pump, it never changes it."))
             }
         }
     }
 
-    private func name(_ says: PumpSays) -> String {
+    /// The same as Settings › Source's: which pump, and why nothing of it is here.
+    private func chosen(_ use: PumpFacts) -> SourceNow {
+        var chosen = SourceNow(
+            kind: care.now.glucose.map(PumpDesk.shared), pumpState: model.pump, account: use.account)
+        chosen.pump = use.pump
+        return chosen
+    }
+
+    private func name(_ says: PumpSays, _ use: PumpFacts) -> String {
         if says == .none { return PumpText.t("No Insulin Pump") }
+        // one that nothing is heard of is called as it was chosen
+        if care.model == nil, !model.isFollowing, let pump = use.pump { return Words.name(pump) }
         let whose: String? = model.isFollowing ? model.glucose.name ?? "" : nil
         return PumpPaneText.name(care.model, whose: whose)
     }

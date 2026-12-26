@@ -18,7 +18,15 @@ nonisolated enum QuickWords {
     static var goOn: String { t(.siri("Continue")) }
     static var saveCarbs: String { t(.siri("Save Carbs")) }
     static var notSaved: String { t(.siri("Not Saved")) }
-    static var changedSince: String { t(.siri("It isn't in the log any more.")) }
+    static var goneSince: String { t(.siri("It isn't in the log any more.")) }
+    static var otherNow: String { t(.siri("This was changed or deleted since. See the log in Sukrara.")) }
+    static var notUndone: String { t(.siri("Not Undone")) }
+    static func changedSince(_ now: [Treatment]) -> String {
+        t(.siri("It was changed since, and is \(list(now)) now."))
+    }
+    static var tapToOpen: String { t(.siri("Tap to open it.")) }
+    /// contracts/assistants `not_saved_yet`, after "Sent".
+    static var notThereYet: String { t(.siri("The wearer's phone doesn't have it yet. Don't repeat it.")) }
 
     static func field(_ kind: TreatmentKind) -> String {
         kind == .carbs ? t(.siri("Log Carbs")) : t(.siri("Log Rapid Insulin"))
@@ -44,17 +52,26 @@ nonisolated enum QuickWords {
     /// "18u long-acting insulin and 4u rapid insulin".
     static func list(_ entries: [Treatment]) -> String { list(entries.map(Words.treatment)) }
     static func ask(_ doses: [Dose]) -> String { t(.siri("Save \(list(doses.map(\.entry)))?")) }
-    static func saved(_ entries: [Treatment]) -> String { t(.siri("Saved: \(list(entries))")) }
+    /// `isSent`: another phone keeps the log, and hasn't said that it has it.
+    static func saved(_ entries: [Treatment], isSent: Bool = false) -> String {
+        isSent ? t(.siri("Sent: \(list(entries))")) : t(.siri("Saved: \(list(entries))"))
+    }
     static func undone(_ entries: [Treatment]) -> String { t(.siri("Undone: \(list(entries))")) }
 
-    /// Under the question: whose log it goes to, what is odd about it, when it was, and what goes quiet.
-    static func details(_ doses: [Dose], whose: String?, quiets: String?) -> String {
+    /// A pen's dose that the typed one could be again.
+    static func pen(_ dose: Treatment, aloud: Bool = false) -> String {
+        t(.siri("The pen logged \(aloud ? spoken(dose) : Words.treatment(dose)) at \(Words.time(dose.t)) already"))
+    }
+
+    /// Under the question: whose log it goes to, the pen's doses near it, what is odd about it, when it was, and what goes quiet.
+    static func details(_ doses: [Dose], whose: String?, pens: [String], quiets: String?) -> String {
         let times = Set(doses.map(\.at))
         let when: [String?] =
             times.count == 1
             ? times.map { t(.siri("At \(Words.time($0))")) }
             : doses.map { "\(Words.treatment($0.entry)): \(Words.time($0.at))" }
-        return ([whose] + doses.map(odd) + when + [quiets]).compactMap(\.self).joined(separator: "\n")
+        return ([whose] + pens.map(Optional.some) + doses.map(odd) + when + [quiets]).compactMap(\.self).joined(
+            separator: "\n")
     }
 
     static func odd(_ dose: Dose) -> String? {
@@ -104,20 +121,22 @@ nonisolated enum QuickWords {
         }
     }
 
-    /// The question, with whose log it is and what is odd first: it is heard before the yes.
-    static func askAloud(_ doses: [Dose], whose: String?, now: Int64) -> String {
+    /// The question, with whose log it is, the pen's doses and what is odd first: it is heard before the yes.
+    static func askAloud(_ doses: [Dose], whose: String?, pens: [String] = [], now: Int64) -> String {
         let what = list(
             doses.map { dose in
                 // said when it isn't now
                 now - dose.at < 60
                     ? spoken(dose.entry) : t(.siri("\(spoken(dose.entry)) at \(Words.time(dose.at))"))
             })
-        return ([whose].compactMap(\.self) + Set(doses.compactMap(odd)).sorted() + [t(.siri("Save \(what)?"))])
+        return ([whose].compactMap(\.self) + pens + Set(doses.compactMap(odd)).sorted() + [t(.siri("Save \(what)?"))])
             .joined(separator: ". ")
     }
 
-    static func savedAloud(_ entries: [Treatment], quiets: String?) -> String {
-        [t(.siri("Saved: \(list(entries.map(spoken)))")), quiets].compactMap(\.self).joined(separator: ". ")
+    static func savedAloud(_ entries: [Treatment], isSent: Bool = false, quiets: String?) -> String {
+        let what = list(entries.map(spoken))
+        return [isSent ? t(.siri("Sent: \(what)")) + ". " + notThereYet : t(.siri("Saved: \(what)")), quiets]
+            .compactMap(\.self).joined(separator: ". ")
     }
 
     static func undoneAloud(_ entries: [Treatment]) -> String {
@@ -132,6 +151,7 @@ nonisolated enum QuickWords {
         }
     }
 
+    static var unlockFirst: String { t(.siri("Unlock the iPhone first: its Lock Screen shows no glucose.")) }
     static var nothingToUndo: String { t(.siri("This assistant hasn't logged anything it can change.")) }
     static var amountNotPossible: String { t(.siri("That amount isn't possible. Nothing was saved.")) }
 

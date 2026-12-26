@@ -15,7 +15,6 @@
         case apps, libreView, libreViewSignIn
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
-        case pump, set, rings, addSet, setChange, pumpLog
         case widgetsSmall, widgetsLock, widgetsLarge, widgetsPage, activityForms
         case files, imported, importing, importingSettings, importingOther, export, report
         case guide, trendArrow, metric, pumpStatus, lastTreatment, metricsShown, metricsOrder, ring,
@@ -48,7 +47,6 @@
                 .sharingNearby, .besideYou, .requestNearby, .nearbyCode,
                 .sharing, .follower, .invite, .inviteCode, .request,
                 .apps, .libreView, .libreViewSignIn,
-                .pump, .set, .rings, .addSet, .setChange, .pumpLog,
                 .widgetsSmall, .widgetsLock, .widgetsLarge, .widgetsPage, .activityForms,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report,
                 .guide, .trendArrow, .metric, .pumpStatus, .lastTreatment, .metricsShown, .metricsOrder,
@@ -96,12 +94,6 @@
                 case .following: HomeView(route: .following)
                 case .source: HomeView(route: .source)
                 case .sensor: NavigationStack { SensorView() }
-                case .pump: HomeView(route: .pump)
-                case .set: HomeView(route: .set)
-                case .rings: HomeView(route: .rings)
-                case .addSet: NavigationStack { AddSetPage() }
-                case .setChange: HomeView(route: .set).sheet(isPresented: .constant(true)) { SetChangeSheet() }
-                case .pumpLog: HomeView(route: .log)
                 case .readings: NavigationStack { ReadingsView() }
                 case .graph: NavigationStack { GraphView() }
                 case .metrics: NavigationStack { MetricsView() }

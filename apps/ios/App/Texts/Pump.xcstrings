@@ -483,23 +483,6 @@
         }
       }
     },
-    "all insulin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "all insulin"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "toda la insulina"
-          }
-        }
-      }
-    },
     "Angled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -675,23 +658,6 @@
         }
       }
     },
-    "boluses only" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "boluses only"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "solo bolos"
-          }
-        }
-      }
-    },
     "Change it on %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -699,23 +665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cámbialo el %@"
-          }
-        }
-      }
-    },
-    "change today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "change today"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "cambiar hoy"
           }
         }
       }
@@ -782,6 +731,17 @@
         }
       }
     },
+    "Choose Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir bomba"
+          }
+        }
+      }
+    },
     "Choose where its data comes from in Source." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -800,6 +760,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige tu equipo de infusión"
+          }
+        }
+      }
+    },
+    "Choose your pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu bomba"
           }
         }
       }
@@ -949,6 +920,17 @@
         }
       }
     },
+    "Do you use an insulin pump?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usas bomba de insulina?"
+          }
+        }
+      }
+    },
     "Drawing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1050,6 +1032,17 @@
         }
       }
     },
+    "For Your %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para tu %@"
+          }
+        }
+      }
+    },
     "For one that isn’t in the list." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1074,17 +1067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para la noche, como en las bombas Tandem"
-          }
-        }
-      }
-    },
-    "For Your %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para tu %@"
           }
         }
       }
@@ -1340,6 +1322,17 @@
         }
       }
     },
+    "Its days and reminders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus días y recordatorios"
+          }
+        }
+      }
+    },
     "Its maker says %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1351,19 +1344,13 @@
         }
       }
     },
-    "just now" : {
+    "Its state and alarms" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "just now"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ahora mismo"
+            "value" : "Su estado y sus alarmas"
           }
         }
       }
@@ -1436,6 +1423,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrar cambio de equipo"
+          }
+        }
+      }
+    },
+    "Logged at %@. Change it here, or delete it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrado a las %@. Corrígelo aquí o elimínalo."
           }
         }
       }
@@ -1540,23 +1538,6 @@
         }
       }
     },
-    "net of basal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "net of basal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "neta de basal"
-          }
-        }
-      }
-    },
     "New reservoir at %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1590,6 +1571,17 @@
         }
       }
     },
+    "No" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
     "No Insulin Pump" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1597,6 +1589,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin bomba de insulina"
+          }
+        }
+      }
+    },
+    "No Pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin bomba"
           }
         }
       }
@@ -1619,6 +1622,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no hay ningún cambio de equipo registrado"
+          }
+        }
+      }
+    },
+    "No sound for lows and highs?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Bajas y altas sin sonido?"
           }
         }
       }
@@ -1651,17 +1665,6 @@
         }
       }
     },
-    "Not chosen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin elegir"
-          }
-        }
-      }
-    },
     "Not Now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1673,6 +1676,17 @@
         }
       }
     },
+    "Not chosen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin elegir"
+          }
+        }
+      }
+    },
     "Not shown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1680,6 +1694,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se muestra"
+          }
+        }
+      }
+    },
+    "Note, such as where it went in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota, como dónde lo pusiste"
           }
         }
       }
@@ -1750,6 +1775,17 @@
         }
       }
     },
+    "Only your pump or its app rings for them, and for fast changes: Sukrara shows them without a sound. A very low, an extremely high and no readings still ring here. If your pump’s data stops, every alert rings as you set it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo suenan tu bomba o su app, también con los cambios rápidos: Sukrara los muestra sin sonido. Una muy baja, una extremadamente alta y sin lecturas siguen sonando aquí. Si dejan de llegar datos de tu bomba, cada alerta suena como la configuraste."
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1757,6 +1793,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Patch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parche"
           }
         }
       }
@@ -2206,6 +2253,17 @@
         }
       }
     },
+    "Something has to ring: turn on another one first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo tiene que sonar: activa antes otra opción"
+          }
+        }
+      }
+    },
     "Steel needle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2409,6 +2467,17 @@
         }
       }
     },
+    "Sukrara shows its active insulin beside your glucose and counts your infusion set’s days." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra su insulina activa junto a tu glucosa y cuenta los días de tu equipo de infusión."
+          }
+        }
+      }
+    },
     "Sukrara shows lows, highs and fast changes without a sound. Very low, extremely high and no data still ring as you set them. Your followers still get every alert. If your pump's data stops, Sukrara rings every alert as you set it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2476,23 +2545,6 @@
         }
       }
     },
-    "the test pump" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the test pump"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "la bomba de prueba"
-          }
-        }
-      }
-    },
     "Their Pump" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2532,13 +2584,13 @@
         }
       }
     },
-    "today, %@" : {
+    "Treatment" : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "hoy, %@"
+            "value" : "Tratamiento"
           }
         }
       }
@@ -2600,6 +2652,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe un nombre para guardarlo. Nunca sale de este iPhone."
+          }
+        }
+      }
+    },
+    "Until then its active insulin and your set’s days may be missing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta entonces pueden faltar su insulina activa y los días de tu equipo."
           }
         }
       }
@@ -2673,6 +2736,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De lo que te ocupas"
+          }
+        }
+      }
+    },
+    "What to Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué registrar"
           }
         }
       }
@@ -2783,6 +2857,17 @@
         }
       }
     },
+    "With the new reservoir at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el reservorio nuevo de las %@"
+          }
+        }
+      }
+    },
     "With the set you use, Sukrara counts its days on the card and reminds you to change it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2839,6 +2924,17 @@
         }
       }
     },
+    "Yes, choose it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí, elegirla"
+          }
+        }
+      }
+    },
     "Yes, the Set Too" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2846,6 +2942,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sí, también el equipo"
+          }
+        }
+      }
+    },
+    "You can change it later in Settings › Source." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiarlo después en Ajustes › Fuente."
           }
         }
       }
@@ -2906,6 +3013,17 @@
         }
       }
     },
+    "Your Pump’s App" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de tu bomba"
+          }
+        }
+      }
+    },
     "Your pump doesn't send these" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2945,17 +3063,6 @@
         }
       }
     },
-    "Your Pump’s App" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app de tu bomba"
-          }
-        }
-      }
-    },
     "Your pump’s clock is %@ ahead" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2974,6 +3081,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El reloj de tu bomba va %@ atrasado"
+          }
+        }
+      }
+    },
+    "all insulin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "all insulin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "toda la insulina"
+          }
+        }
+      }
+    },
+    "boluses only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "boluses only"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "solo bolos"
+          }
+        }
+      }
+    },
+    "change today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "change today"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cambiar hoy"
+          }
+        }
+      }
+    },
+    "just now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "just now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ahora mismo"
+          }
+        }
+      }
+    },
+    "net of basal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "net of basal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neta de basal"
+          }
+        }
+      }
+    },
+    "the test pump" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the test pump"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la bomba de prueba"
+          }
+        }
+      }
+    },
+    "today, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hoy, %@"
           }
         }
       }

@@ -11,6 +11,12 @@ public enum ImportSource: String, Codable, Sendable {
     case libreView = "libreview"
     /// A Sukrara export (contracts/export).
     case file
+    /// CareLink's *Data export (CSV)*: a MiniMed pump's glucose, boluses and meals. Its entries are the pump's: nobody changes them.
+    case careLink = "carelink"
+    /// A Tidepool account, all of it.
+    case tidepool
+    /// What a Tandem pump sent to Tandem Source.
+    case tandem
 }
 
 /// An entry a file brings, with the device that wrote it: two entries of one device are two events, those of two may be

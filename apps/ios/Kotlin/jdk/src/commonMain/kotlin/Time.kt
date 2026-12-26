@@ -5,6 +5,7 @@
 
 package java.time
 
+import java.time.format.DateTimeParseException
 import java.util.floorDiv
 import java.util.floorMod
 import platform.Foundation.NSDate
@@ -66,6 +67,9 @@ class Instant private constructor(val epochSecond: Long, val nano: Int) : Compar
 
         fun ofEpochSecond(s: Long): Instant = Instant(s, 0)
 
+        /** `2026-01-02T03:04:05.678Z`, or with its offset. */
+        fun parse(iso: CharSequence): Instant = OffsetDateTime.parse(iso).toInstant()
+
         fun ofEpochMilli(ms: Long): Instant = Instant(floorDiv(ms, 1000), floorMod(ms, 1000).toInt() * 1_000_000)
     }
 }
@@ -76,6 +80,8 @@ class Duration private constructor(val seconds: Long, val nano: Int) : Comparabl
     fun toMinutes(): Long = seconds / 60
 
     fun toHours(): Long = seconds / 3600
+
+    fun toDays(): Long = seconds / DAY
 
     val isNegative: Boolean get() = seconds < 0
 
@@ -100,6 +106,8 @@ class Duration private constructor(val seconds: Long, val nano: Int) : Comparabl
 
         fun ofMillis(ms: Long): Duration = Duration(floorDiv(ms, 1000), floorMod(ms, 1000).toInt() * 1_000_000)
 
+        fun between(from: LocalDateTime?, to: LocalDateTime?): Duration = Duration(to!!.toEpochSecond(ZoneOffset.UTC) - from!!.toEpochSecond(ZoneOffset.UTC), 0)
+
         fun between(from: Instant, to: Instant): Duration {
             val nanos = to.nano - from.nano
             val less = if (nanos < 0) 1 else 0
@@ -118,6 +126,9 @@ class ZoneId private constructor(private val zone: NSTimeZone) {
 
     inner class Rules {
         fun getOffset(at: Instant) = Offset(offset(at.epochSecond).toInt())
+
+        /** Of a wall clock's time: of an hour that is shown twice, the first pass's. */
+        fun getOffset(at: LocalDateTime) = at.toEpochSecond(ZoneOffset.UTC).let { wall -> Offset((wall - at.atZone(this@ZoneId).toEpochSecond()).toInt()) }
     }
 
     class Offset internal constructor(val totalSeconds: Int)
@@ -160,7 +171,12 @@ class LocalTime private constructor(private val second: Int) : Comparable<LocalT
     companion object {
         val MIDNIGHT = LocalTime(0)
 
-        fun of(hour: Int, minute: Int): LocalTime = ofSecondOfDay(hour * 3600L + minute * 60)
+        fun of(hour: Int, minute: Int): LocalTime = of(hour, minute, 0)
+
+        fun of(hour: Int, minute: Int, second: Int): LocalTime {
+            if (hour !in 0..23 || minute !in 0..59 || second !in 0..59) throw DateTimeException("not a time of day: $hour:$minute:$second")
+            return ofSecondOfDay(hour * 3600L + minute * 60 + second)
+        }
 
         fun ofSecondOfDay(s: Long): LocalTime {
             require(s in 0 until DAY) { "not a time of day: $s" }
@@ -177,6 +193,10 @@ class LocalDate private constructor(private val day: Long) : Comparable<LocalDat
     fun minusDays(d: Long): LocalDate = LocalDate(day - d)
 
     fun atTime(t: LocalTime): LocalDateTime = LocalDateTime(this, t)
+
+    fun atTime(hour: Int, minute: Int, second: Int): LocalDateTime = LocalDateTime(this, LocalTime.of(hour, minute, second))
+
+    fun atStartOfDay(zone: ZoneId): ZonedDateTime = atTime(LocalTime.MIDNIGHT).atZone(zone)
 
     fun isBefore(other: LocalDate): Boolean = day < other.day
 
@@ -212,13 +232,21 @@ class LocalDate private constructor(private val day: Long) : Comparable<LocalDat
 
         /** Throws for anything but a day that exists, as the JDK does. */
         fun parse(iso: CharSequence): LocalDate {
-            val (y, m, d) = requireNotNull(ISO.matchEntire(iso)) { "not a date" }.destructured.toList().map { it.toLong() }
-            val year = if (m <= 2) y - 1 else y
+            val (y, m, d) = (ISO.matchEntire(iso) ?: throw DateTimeParseException("not a date")).destructured
+            return day(y.toInt(), m.toInt(), d.toInt()) ?: throw DateTimeParseException("not a date")
+        }
+
+        /** Throws for a day that doesn't exist. */
+        fun of(year: Int, month: Int, day: Int): LocalDate = day(year, month, day) ?: throw DateTimeException("no such day: $year-$month-$day")
+
+        private fun day(y: Int, m: Int, d: Int): LocalDate? {
+            if (y !in 0..9999 || m !in 1..12 || d !in 1..31) return null
+            val year = (if (m <= 2) y - 1 else y).toLong()
             val doy = (153 * (if (m > 2) m - 3 else m + 9) + 2) / 5 + d - 1
             val yoe = floorMod(year, 400)
             val date = LocalDate(floorDiv(year, 400) * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468)
-            require(m in 1..12 && date.toString() == iso.toString()) { "not a date" }
-            return date
+            // 31 April is 1 May by this reckoning
+            return date.takeIf { it.toString().endsWith("-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}") }
         }
     }
 }
@@ -226,6 +254,15 @@ class LocalDate private constructor(private val day: Long) : Comparable<LocalDat
 class LocalDateTime internal constructor(private val date: LocalDate, private val time: LocalTime) {
     val hour: Int get() = time.hour
     val minute: Int get() = time.minute
+
+    /** As if the clock were [zone]'s. */
+    fun toEpochSecond(zone: ZoneId): Long = (date.toEpochDay() * DAY + time.toSecondOfDay()).let { if (zone == ZoneOffset.UTC) it else atZone(zone).toEpochSecond() }
+
+    fun plusDays(d: Long): LocalDateTime = LocalDateTime(date.plusDays(d), time)
+
+    fun isBefore(other: LocalDateTime): Boolean = toEpochSecond(ZoneOffset.UTC) < other.toEpochSecond(ZoneOffset.UTC)
+
+    fun isAfter(other: LocalDateTime): Boolean = other.isBefore(this)
 
     fun toLocalDate(): LocalDate = date
 
@@ -249,6 +286,25 @@ class LocalDateTime internal constructor(private val date: LocalDate, private va
     fun format(form: java.time.format.DateTimeFormatter): String = form.format(this)
 
     companion object {
+        private val ISO = Regex("""(\d{4}-\d\d-\d\d)[Tt](\d\d):(\d\d)(?::(\d\d)(?:[.]\d{0,9})?)?""")
+
+        fun of(date: LocalDate, time: LocalTime): LocalDateTime = LocalDateTime(date, time)
+
+        /** A time without a zone: `2026-01-02T03:04:05`. Parts of a second are left out. */
+        fun parse(iso: CharSequence): LocalDateTime {
+            val (day, hour, minute, second) = (ISO.matchEntire(iso) ?: throw DateTimeParseException("not a time")).destructured
+            val time =
+                try {
+                    LocalTime.of(hour.toInt(), minute.toInt(), second.ifEmpty { "0" }.toInt())
+                } catch (e: DateTimeException) {
+                    throw DateTimeParseException("not a time")
+                }
+            return LocalDateTime(LocalDate.parse(day), time)
+        }
+
+        @Suppress("UNUSED_PARAMETER")
+        fun ofEpochSecond(s: Long, nano: Int, zone: ZoneId): LocalDateTime = ofInstant(Instant.ofEpochSecond(s), zone)
+
         fun ofInstant(at: Instant, zone: ZoneId): LocalDateTime {
             val local = at.epochSecond + zone.offset(at.epochSecond)
             return LocalDateTime(LocalDate.ofEpochDay(floorDiv(local, DAY)), LocalTime.ofSecondOfDay(floorMod(local, DAY)))
@@ -268,10 +324,29 @@ class ZonedDateTime internal constructor(private val local: LocalDateTime, val z
 
     fun toEpochSecond(): Long = at
 
+    fun toInstant(): Instant = Instant.ofEpochMilli(at * 1000 + nano / 1_000_000)
+
+    /** Of an hour that the clock shows twice, the first pass. */
+    fun withEarlierOffsetAtOverlap(): ZonedDateTime = pass(-DAY) { it < at }
+
+    /** The second. */
+    fun withLaterOffsetAtOverlap(): ZonedDateTime = pass(DAY) { it > at }
+
+    private fun pass(way: Long, isIt: (Long) -> Boolean): ZonedDateTime {
+        val wall = at + zone.offset(at)
+        val offset = zone.offset(at + way)
+        val other = wall - offset
+        return if (isIt(other) && zone.offset(other) == offset) Instant.ofEpochSecond(other).atZone(zone) else this
+    }
+
+    companion object {
+        /** The JDK's preferred offset isn't here: nobody gives one. */
+        @Suppress("UNUSED_PARAMETER")
+        fun ofLocal(local: LocalDateTime, zone: ZoneId, preferred: Nothing?): ZonedDateTime = local.atZone(zone)
+    }
+
     /** Seconds east of Greenwich. */
     val offsetSeconds: Int get() = zone.offset(at).toInt()
-
-    companion object
 }
 
 /** A moment written with its offset, in ISO 8601: `2026-01-02T03:04:05.678+01:00`. */
@@ -282,9 +357,9 @@ class OffsetDateTime private constructor(private val at: Instant) {
         private val FORM = Regex("""(\d{4}-\d\d-\d\d)[Tt](\d\d):(\d\d)(?::(\d\d)(?:[.](\d{0,9}))?)?(?:[Zz]|([+-])(\d\d):?(\d\d)?)""")
 
         fun parse(iso: CharSequence): OffsetDateTime {
-            val m = requireNotNull(FORM.matchEntire(iso)) { "not a time: $iso" }
+            val m = FORM.matchEntire(iso) ?: throw DateTimeParseException("not a time")
             val (day, hour, minute, second, part, sign, hours, minutes) = m.destructured
-            require(hour.toInt() < 24 && minute.toInt() < 60 && second.ifEmpty { "0" }.toInt() < 60) { "not a time: $iso" }
+            if (hour.toInt() > 23 || minute.toInt() > 59 || second.ifEmpty { "0" }.toInt() > 59) throw DateTimeParseException("not a time")
             val offset = (hours.ifEmpty { "0" }.toInt() * 3600 + minutes.ifEmpty { "0" }.toInt() * 60) * if (sign == "-") -1 else 1
             val local = LocalDate.parse(day).toEpochDay() * DAY + hour.toInt() * 3600 + minute.toInt() * 60 + second.ifEmpty { "0" }.toInt()
             return OffsetDateTime(Instant.ofEpochMilli((local - offset) * 1000 + part.padEnd(3, '0').take(3).toInt()))

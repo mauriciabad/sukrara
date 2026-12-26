@@ -10,6 +10,7 @@ import SwiftUI
 enum HistoryPlaces: Places {
     static var finds: [SettingsPage: [LocalizedStringResource]] {
         [
+            .files: [.history("Reset All Settings")],
             .alerts: [.history("Last 24 Hours"), .history("Sensor Ended")],
             .sensor: [
                 .history("Add Sensor End to Calendar"), .history("Countdown Starts"), .history("Your Night"),
@@ -40,10 +41,29 @@ enum HistoryPlaces: Places {
     }
 
     #if DEBUG
+        /// A made-up file that changes a few settings, and one of each kind that stays out.
+        private static var filed: FiledSettings {
+            var new = OwnSettings()
+            new.look.unit = .mmol
+            (new.look.config.hours, new.alerts[.low].threshold, new.alerts.persistence.lowMin) = (12, 80, 10)
+            guard let file = try? SettingsFile.write(new, app: ""),
+                let found = try? SettingsFile.read(file, over: OwnSettings())
+            else { return FiledSettings() }
+            var filed = FiledSettings(found, over: OwnSettings())
+            filed.left = FiledSettings.Area.allCases.enumerated().map { .init(area: $1, count: $0 + 1) }
+            return filed
+        }
+
         static func pictures(_ model: AppModel) -> [String: AnyView] {
             [
+                "careLinkFile": AnyView(NavigationStack { CareLinkFileView() }),
+                "tidepoolImport": AnyView(NavigationStack { TidepoolImportView() }),
+                "tandemImport": AnyView(NavigationStack { TandemImportView() }),
                 "pastAlerts": AnyView(
                     NavigationStack { if let past = model.doors.history.pastAlerts { PastAlertsView(past: past) } }),
+                "filedLines": AnyView(
+                    NavigationStack { FiledLines(lines: filed.lines, isDone: false) }),
+                "filedLeft": AnyView(NavigationStack { FiledLeft(left: filed.left) }),
                 // with the switch on, as after iOS's yes
                 "calendarOn": AnyView(
                     NavigationStack { SensorEndView() }

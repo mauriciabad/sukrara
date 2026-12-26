@@ -97,8 +97,6 @@ final class AppModel {
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
     var answersAlert: TreatmentKind? { didSet { if answersAlert != nil { fileDesk?.stepAside() } } }
-    /// A notification about the pump was tapped: home opens its page.
-    var opensPump: PumpNotices.Subject? { didSet { if opensPump != nil { fileDesk?.stepAside() } } }
     /// *Forget This Sensor* was chosen on one: home asks, as wherever else it is chosen.
     var asksToForgetSensor = false { didSet { if asksToForgetSensor { fileDesk?.stepAside() } } }
 
@@ -132,8 +130,6 @@ final class AppModel {
     var fileDesk: FileDesk? { logic.fileDesk }
     /// What the packages add: `doors.pump`.
     var doors: Doors { logic.doors }
-    /// The infusion set, its reminders and the pump's clock.
-    var pumpCare: PumpCare? { logic.pumpCare }
     /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
     /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
     func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
@@ -145,7 +141,7 @@ final class AppModel {
     /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
     var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
     /// The alerts that ring now: a quiet one doesn't.
-    private var ringing: Set<AlertKind> {
+    var ringing: Set<AlertKind> {
         guard alerts.rules.on, alerts.muteAll?.isOver(at: now) ?? true else { return [] }
         return Set(alerts.active.map(\.kind).filter { alerts.quiet($0, at: now) == nil })
     }
@@ -282,7 +278,7 @@ final class AppModel {
         await add(doses.map { Treatment(k: $0.kind, a: $0.amount, t: $0.at, u: stamp, o: origin) })
     }
 
-    private func add(_ new: [Treatment]) async -> Result<LogChange, Problem.Error> {
+    func add(_ new: [Treatment]) async -> Result<LogChange, Problem.Error> {
         if let problem = problem(.log, await logic.log(new)) { return .failure(Problem.Error(problem: problem)) }
         let added = LogChange(.added, new)
         change = added
@@ -294,14 +290,6 @@ final class AppModel {
         let entry = Treatment(k: .carbs, a: grams, t: Int64(now.timeIntervalSince1970), u: stamp, o: origin)
         if let problem = problem(.log, await logic.log([entry])) { return problem }
         oneTap = LogChange(.added, [entry])
-        return nil
-    }
-
-    /// A set change, new or again as it was meant (`old`).
-    func log(set entry: Treatment, instead old: Treatment? = nil) async -> Problem? {
-        if let old { return await edit(old, to: entry) }
-        if let problem = problem(.log, await logic.log([entry])) { return problem }
-        change = LogChange(.added, [entry])
         return nil
     }
 
@@ -371,8 +359,6 @@ final class AppModel {
         }
     }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
-    /// What an answer of `pumpCare` says to the person.
-    func settingProblem(_ answer: Answer) -> Problem? { problem(.settings, answer) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
         problem(.settings, await logic.set(sensorEnd: sensorEnd))
@@ -459,7 +445,7 @@ final class AppModel {
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
 
-    // MARK: Your sensor's glucose, for your clinic
+    // MARK: Your glucose and treatments, for your clinic
 
     /// Signed in, it is on: that is what the person signs in for.
     func signInToUpload(email: String, password: String) async -> Problem? {
@@ -471,6 +457,10 @@ final class AppModel {
     func set(uploading isOn: Bool) async -> Problem? { problem(.uploading, await logic.libreView.set(on: isOn)) }
     func takeOverUpload() async -> Problem? { problem(.takeOver, await logic.libreView.takeOver()) }
     func sendEarlier() async -> Problem? { problem(.uploading, await logic.libreView.sendEarlier()) }
+    func sendAgain() async -> Problem? { problem(.uploading, await logic.libreView.sendAgain()) }
+    func set(sends: LibreViewFacts.Choice) async -> Problem? {
+        problem(.uploading, await logic.libreView.set(sends: sends))
+    }
     func set(uploadMinutes minutes: Double) async -> Problem? {
         problem(.uploading, await logic.libreView.set(minutes: minutes))
     }

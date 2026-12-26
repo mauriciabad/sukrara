@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import platform.Foundation.NSCondition
 
 /*
- * Of OkHttp the little that Android's Nightscout and Tidepool clients use, over whatever network Swift gives ([Way]): so those files
+ * Of OkHttp the little that Android's Nightscout, Tidepool and Tandem Source clients use, over whatever network Swift gives ([Way]): so those files
  * stay as they are, on Android and here. What it answers is what the services say; what it asks goes out as they wrote it.
  */
 
@@ -84,7 +84,7 @@ class Call internal constructor(private val way: Way, private val request: Reque
         fun clearTimeout() = Unit
     }
 
-    private fun ask(answer: (Got) -> Unit) = way.ask(request.method, request.url, request.headers, request.body?.text, answer)
+    private fun ask(answer: (Got) -> Unit) = way.ask(request.method, request.address, request.headers, request.body?.text, answer)
 
     private fun response(got: Got): Response {
         got.failure?.let { throw it }
@@ -100,10 +100,12 @@ interface Callback {
 
 class Request private constructor(
     internal val method: String,
-    internal val url: String,
+    internal val address: String,
     internal val headers: Map<String, String>,
     internal val body: RequestBody?,
 ) {
+    val url: HttpUrl get() = checkNotNull(HttpUrl.of(address))
+
     class Builder {
         private var url = ""
         private var method = "GET"
@@ -116,6 +118,8 @@ class Request private constructor(
         fun url(url: HttpUrl) = apply { this.url = url.toString() }
 
         fun header(name: String, value: String) = apply { headers[name] = value }
+
+        fun post(body: RequestBody) = method("POST", body)
 
         fun method(method: String, body: RequestBody?) =
             apply {
@@ -138,6 +142,37 @@ class RequestBody internal constructor(internal val text: String, internal val t
     }
 }
 
+/** A form's fields, as a web page sends them. */
+class FormBody private constructor() {
+    class Builder {
+        private val fields = ArrayList<String>()
+
+        fun add(name: String, value: String) = apply { fields += "${escaped(name)}=${escaped(value)}" }
+
+        fun build() = RequestBody(fields.joinToString("&"), "application/x-www-form-urlencoded")
+    }
+}
+
+/** Every byte but a letter, a digit and `-._~` as `%XX`. */
+private fun escaped(text: String): String =
+    buildString {
+        for (b in text.encodeToByteArray()) {
+            val c = b.toInt().toChar()
+            if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-._~") append(c) else append("%" + b.toUByte().toString(16).uppercase().padStart(2, '0'))
+        }
+    }
+
+private fun unescaped(text: String): String {
+    val out = ArrayList<Byte>()
+    var i = 0
+    while (i < text.length) {
+        val code = if (text[i] == '%' && i + 2 < text.length) text.substring(i + 1, i + 3).toIntOrNull(16) else null
+        if (code != null) out += code.toByte() else out += (if (text[i] == '+') ' ' else text[i]).toString().encodeToByteArray().toList()
+        i += if (code != null) 3 else 1
+    }
+    return out.toByteArray().decodeToString()
+}
+
 class MediaType private constructor(internal val text: String) {
     companion object {
         fun String.toMediaType() = MediaType(this)
@@ -145,6 +180,8 @@ class MediaType private constructor(internal val text: String) {
 }
 
 class Response internal constructor(val code: Int, val body: ResponseBody?, private val headers: Map<String, String>) : AutoCloseable {
+    val isSuccessful: Boolean get() = code in 200..299
+
     fun header(name: String): String? = headers[name.lowercase()]
 
     override fun close() = Unit
@@ -152,6 +189,14 @@ class Response internal constructor(val code: Int, val body: ResponseBody?, priv
 
 class ResponseBody internal constructor(private val text: String) {
     fun string() = text
+
+    fun source() = Source(text)
+
+    /** What came, whole: it is here before anybody asks. */
+    class Source internal constructor(private val text: String) {
+        /** Whether there are at least that many bytes. */
+        fun request(bytes: Long): Boolean = text.length >= bytes || (text.length * 3L >= bytes && text.encodeToByteArray().size >= bytes)
+    }
 }
 
 /** A web address, `http` or `https`: a query's brackets and dollars stay as they are written. */
@@ -160,18 +205,46 @@ class HttpUrl private constructor(
     val username: String,
     val password: String,
     val host: String,
-    private val port: String?,
+    private val given: String?,
     private val rest: String,
 ) {
+    val isHttps: Boolean get() = scheme == "https"
+    val port: Int get() = given?.toInt() ?: if (isHttps) 443 else 80
+    val encodedPath: String get() = rest.substringBefore('?').ifEmpty { "/" }
+
+    /** The first value of [name] in the query, as it was meant; null = it isn't there. */
+    fun queryParameter(name: String): String? =
+        rest.substringAfter('?', "").split('&').map { it.split('=', limit = 2) }.firstOrNull { unescaped(it[0]) == name }?.getOrNull(1)?.let(::unescaped)
+
+    fun newBuilder() = Builder(this)
+
+    class Builder internal constructor(private var of: HttpUrl) {
+        fun scheme(scheme: String) = apply { of = HttpUrl(scheme, of.username, of.password, of.host, of.given, of.rest) }
+
+        fun host(host: String) = apply { of = HttpUrl(of.scheme, of.username, of.password, host.lowercase(), of.given, of.rest) }
+
+        fun port(port: Int) = apply { of = HttpUrl(of.scheme, of.username, of.password, of.host, port.toString(), of.rest) }
+
+        fun addQueryParameter(name: String, value: String) =
+            apply {
+                val rest = of.rest.ifEmpty { "/" }
+                of = HttpUrl(of.scheme, of.username, of.password, of.host, of.given, "$rest${if ('?' in rest) "&" else "?"}${escaped(name)}=${escaped(value)}")
+            }
+
+        fun build() = of
+    }
+
     override fun toString(): String {
         val who = if (username.isEmpty() && password.isEmpty()) "" else "$username:$password@"
-        return "$scheme://$who$host${port?.let { ":$it" }.orEmpty()}${if (rest.startsWith("/")) rest else "/$rest"}"
+        return "$scheme://$who$host${given?.let { ":$it" }.orEmpty()}${if (rest.startsWith("/")) rest else "/$rest"}"
     }
 
     companion object {
         private val FORM = Regex("(https?)://(?:([^/?#@:]*)(?::([^/?#@]*))?@)?([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:.]+\\])(?::([0-9]{1,5}))?([/?][^#\\s]*)?", RegexOption.IGNORE_CASE)
 
         fun String.toHttpUrlOrNull(): HttpUrl? = of(this)
+
+        fun String.toHttpUrl(): HttpUrl = requireNotNull(of(this)) { "not a web address" }
 
         internal fun of(url: String): HttpUrl? =
             FORM.matchEntire(url.trim())?.let { m ->

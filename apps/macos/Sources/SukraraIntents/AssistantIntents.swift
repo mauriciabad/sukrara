@@ -13,7 +13,7 @@ public struct SukraraIntentsPackage: AppIntentsPackage {}
 
 /// Who answers: the app sets it at its start.
 @MainActor public enum AssistantDoor {
-    public static var answer: (AssistantQuestion) async -> AssistantReply = { question in
+    public static var answer: @MainActor (AssistantQuestion) async -> AssistantReply = { question in
         // the action opened the app, and its start isn't over
         for _ in 0..<100 where !isSet { try? await Task.sleep(for: .milliseconds(100)) }
         return isSet ? await answer(question) : .closed()
@@ -69,14 +69,14 @@ public struct GlucosePeriodIntent: AppIntent {
     #endif
 
     @Parameter(title: LocalizedStringResource("Period", table: "Assistants"), default: .today)
-    public var period: AssistantPeriod
+    public var period: AssistantPeriodChoice
 
     public static var parameterSummary: some ParameterSummary { Summary("Glucose: \(\.$period)", table: "Assistants") }
 
     public init() {}
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let text = try await said(.period(period))
+        let text = try await said(.period(period.asked))
         return .result(value: text, dialog: "\(text)")
     }
 }
@@ -111,10 +111,30 @@ public struct LastTreatmentsIntent: AppIntent {
     }
 }
 
-extension AssistantPeriod: AppEnum {
+/// `AssistantPeriod`, as a choice in Shortcuts and in Siri's phrases. Its own enum: Xcode writes no actions for one of another module.
+public enum AssistantPeriodChoice: String, AppEnum {
+    case lastNight = "last_night"
+    case today, yesterday
+    case days7 = "7_days"
+    case days14 = "14_days"
+    case days30 = "30_days"
+    case days90 = "90_days"
+
+    var asked: AssistantPeriod {
+        switch self {
+        case .lastNight: .lastNight
+        case .today: .today
+        case .yesterday: .yesterday
+        case .days7: .days7
+        case .days14: .days14
+        case .days30: .days30
+        case .days90: .days90
+        }
+    }
+
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(
         name: LocalizedStringResource("Period", table: "Assistants"))
-    public static let caseDisplayRepresentations: [AssistantPeriod: DisplayRepresentation] = [
+    public static let caseDisplayRepresentations: [AssistantPeriodChoice: DisplayRepresentation] = [
         .lastNight: DisplayRepresentation(title: LocalizedStringResource("Last night", table: "Assistants")),
         .today: DisplayRepresentation(title: LocalizedStringResource("Today", table: "Assistants")),
         .yesterday: DisplayRepresentation(title: LocalizedStringResource("Yesterday", table: "Assistants")),

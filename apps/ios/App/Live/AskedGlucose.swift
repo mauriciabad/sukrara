@@ -11,8 +11,18 @@ import SukraraGraph
 struct AskedGlucose {
     let logic: LiveLogic
     let model: AppModel
+    /// The iPhone is locked and nothing on its Lock Screen shows the glucose: nobody hears it there either.
+    var isHidden: () async -> Bool = { false }
+
+    /// What *Read Glucose Aloud* says.
+    func aloud() async -> String {
+        if await isHidden() { return QuickWords.unlockFirst }
+        await freshen()
+        return model.spokenGlucose
+    }
 
     func answer(_ question: AssistantQuestion) async -> AssistantReply {
+        if await isHidden() { return AssistantReply(QuickWords.unlockFirst, error: true) }
         await freshen()
         let readings: [Reading]
         if case .period(let period) = question { readings = await stored(period) } else { readings = [] }

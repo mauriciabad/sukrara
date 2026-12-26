@@ -26,7 +26,7 @@
             case .nightscout(let address, let token):
                 if address.hasPrefix("http://") { return .failure(.notSecure) }
                 if token == "wrong" { return .failure(.refused(again: false)) }
-                facts.known[.nightscout] = Account(login: address)
+                facts.known[.nightscout] = Account(login: address, bothWays: true)
             case .careLink(let country, _):
                 facts.known[.careLink] = Account(
                     login: "alex_example", people: people,
@@ -56,6 +56,11 @@
             return .success(())
         }
         func retry(_ kind: SourceKind) {}
+        func set(nightscoutTreatments isOn: Bool) async -> Answer {
+            facts.known[.nightscout]?.bothWays = isOn
+            tell(.accounts(facts))
+            return .success(())
+        }
         func signOut(_ kind: SourceKind) async -> Answer {
             facts.known[kind] = nil
             tell(.accounts(facts))

@@ -149,6 +149,9 @@ class TidepoolSending internal constructor(
             }
         }
 
+    /** Android's import of a history asks with this account; null = nobody is signed in. What waits to go up waits for it. */
+    internal suspend fun withAccount(block: suspend (TidepoolClient) -> Unit): Unit? = uploader.withAccount(block)
+
     private fun changes(answer: (UploadAnswer) -> Unit, what: suspend () -> Unit) =
         asks(answer) {
             what()

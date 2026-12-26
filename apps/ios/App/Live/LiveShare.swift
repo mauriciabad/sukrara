@@ -269,6 +269,7 @@ final class LiveShare: Sharing {
     func begin(_ id: String, _ kind: SourceKind, readings: [Reading]) {
         history = id
         self.kind = kind.contract
+        toldPump = nil
         engine.history(id, from: self.kind)
         whole(readings)
     }
@@ -307,6 +308,17 @@ final class LiveShare: Sharing {
         guard let history else { return }
         engine.sensor(life, of: history)
     }
+
+    /// One's own pump as it shows here: followers' devices draw it beside the glucose. Each state goes over once.
+    func pump(_ state: PumpState) {
+        guard let history else { return }
+        let said = SharedPump.text(state)
+        guard said != toldPump else { return }
+        toldPump = said
+        engine.pump(said, of: history)
+    }
+    /// What the engine has of it; nil = none, as each history begins.
+    private var toldPump: String?
 
     func alert(_ json: String) {
         guard let history else { return }
@@ -522,7 +534,7 @@ extension GraphConfig {
             "veryLow": bands.veryLow, "low": bands.low, "tight": bands.tight, "high": bands.high,
             "veryHigh": bands.veryHigh, "extremelyHigh": bands.extremelyHigh, "defaultHours": hours,
             "ringMarks": ringMarks, "side": side, "gridHours": gridHours, "last": lastOn,
-            "columnCrown": columnCrown,
+            "columnCrown": columnCrown, "countdownHours": countdownHours,
         ]
         func put(_ id: String, _ value: Any) {
             // one that is each device's own has no name there

@@ -140,6 +140,13 @@ struct ImportAmounts: View {
         if let days = FileWords.days(one) { LabeledContent("Days", value: days) }
         LabeledContent("New Readings", value: FileWords.count(one.readings))
         LabeledContent("New Treatments", value: FileWords.count(one.entries))
+        if one.hasPump == true {
+            LabeledContent {
+                Text(.history("Included"))
+            } label: {
+                Text(.history("The Pump's Own History"))
+            }
+        }
     }
 }
 
@@ -148,13 +155,20 @@ struct ImportLeftOut: View {
     let one: KeptImport
 
     var body: some View {
-        if one.alreadyHere + one.skipped + one.tooNew > 0 {
+        if one.alreadyHere + one.skipped + one.tooNew + (one.noClock ?? 0) > 0 {
             Section("Left Out") {
                 if one.alreadyHere > 0 { LabeledContent("Here Already", value: FileWords.count(one.alreadyHere)) }
                 if one.tooNew > 0 {
                     LabeledContent("From the Last 15 Minutes or Later", value: FileWords.count(one.tooNew))
                 }
                 if one.skipped > 0 { LabeledContent("Fingersticks and Others", value: FileWords.count(one.skipped)) }
+                if let noClock = one.noClock {
+                    LabeledContent {
+                        Text(verbatim: FileWords.count(noClock))
+                    } label: {
+                        Text(.history("From a Pump Whose Clock Isn't Known"))
+                    }
+                }
             }
         }
     }
@@ -180,7 +194,12 @@ private struct ImportPage: View {
                     case .asks(let one) where !one.isEmpty:
                         Button("Add", role: .confirm) { Task { await run.add() } }.tint(.prominent)
                     case .asksSettings(let found) where found.count > 0:
-                        Button("Use", role: .confirm) { Task { await run.takeSettings() } }.tint(.prominent)
+                        Button(role: .confirm) {
+                            Task { await run.takeSettings() }
+                        } label: {
+                            if run.isStandard { Text(.history("Reset")) } else { Text("Use") }
+                        }
+                        .tint(.prominent)
                     case .added, .tookSettings:
                         Button(role: .confirm) { close() }.tint(.prominent).accessibilityLabel("Done")
                     case .asks, .asksSettings, .refused, .reading, .over: EmptyView()
@@ -207,20 +226,35 @@ private struct ImportPage: View {
 
     @ViewBuilder private var content: some View {
         switch run.stage {
-        case .reading(let done):
+        case .reading(let done, let reached):
             VStack(spacing: 20) {
-                ProgressView(value: done) { Text("Reading the file…") }
-                Button("Stop", role: .cancel) { close() }.buttonStyle(.bordered)
+                if run.source == nil {
+                    ProgressView(value: done ?? 0) { Text("Reading the file…") }
+                } else {
+                    ProgressView(value: done) {
+                        Text(.history("Asking \(run.name)…"))
+                    } currentValueLabel: {
+                        if let reached {
+                            Text(.history("Back to \(reached.formatted(date: .abbreviated, time: .omitted))"))
+                        }
+                    }
+                    .progressViewStyle(.linear)
+                }
+                // an account's: what came until then is asked about
+                Button("Stop", role: .cancel) { if run.source == nil { close() } else { run.enough() } }
+                    .buttonStyle(.bordered)
             }
             .padding(32)
             .frame(maxHeight: .infinity)
         case .asks(let one): preview(one)
         case .added(let one): done("Added", FileWords.amounts(one))
         case .asksSettings(let found): settings(found)
-        case .tookSettings(let count): done("Settings in Use", String(localized: "\(count) settings"))
+        case .tookSettings(let filed): took(filed)
         case .refused(let why):
             let words = FileWords.refusal(why)
-            ContentUnavailableView(words.title, systemImage: "doc.badge.ellipsis", description: Text(words.text))
+            ContentUnavailableView(
+                words.title, systemImage: run.source == nil ? "doc.badge.ellipsis" : "exclamationmark.icloud",
+                description: Text(words.text))
         case .over: Color.clear
         }
     }
@@ -228,8 +262,29 @@ private struct ImportPage: View {
     private func preview(_ one: KeptImport) -> some View {
         List {
             if one.isEmpty {
-                Section { Text("Nothing new: everything in it is here already.") }
+                Section {
+                    if one.noClock == nil {
+                        Text("Nothing new: everything in it is here already.")
+                    } else {
+                        Text(
+                            .history(
+                                "Nothing was added: Sukrara can't tell what time the pump's clock showed, and guessing could add everything twice. Import a file that reaches until today."
+                            ))
+                    }
+                }
             } else {
+                if one.isPart == true {
+                    Section {
+                        Label {
+                            Text(
+                                .history(
+                                    "Not everything came. Add this, and import again later for the rest: nothing is added twice."
+                                ))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.caution)
+                        }
+                    }
+                }
                 Section {
                     ImportAmounts(one: one)
                 } footer: {
@@ -258,12 +313,8 @@ private struct ImportPage: View {
                     }
                 }
             }
-            Section {
-                LabeledContent("Settings for This iPhone", value: FileWords.count(found.count))
-                if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: FileWords.count(found.unused)) }
-            } footer: {
-                if found.count == 0 { Text("Nothing in this file is for this iPhone.") }
-            }
+            if found.count == 0 { Section { Text("Nothing in this file is for this iPhone.") } }
+            if let desk = model.fileDesk, found.count + found.unused > 0 { FiledRows(filed: desk.filed(found)) }
             if found.hasAlerts {
                 Section {
                     let now = model.fileDesk?.settings ?? found.settings
@@ -274,7 +325,7 @@ private struct ImportPage: View {
                         String(localized: "Night Alerts"), Words.night(now.alerts.night, until: nil),
                         Words.night(found.settings.alerts.night, until: nil))
                 } header: {
-                    Text("Alerts from the File")
+                    if run.isStandard { Text(.history("The Standard Alerts")) } else { Text("Alerts from the File") }
                 } footer: {
                     if model.alerts.settingsFromThem {
                         Text(
@@ -286,7 +337,24 @@ private struct ImportPage: View {
                 }
             }
         }
-        .navigationTitle("Settings File")
+        .navigationTitle(run.isStandard ? Text(.history("Standard Settings")) : Text("Settings File"))
+    }
+
+    /// What was done, setting by setting, and the way back.
+    private func took(_ filed: FiledSettings) -> some View {
+        List {
+            Section {
+                Label {
+                    Text("Settings in Use").font(.headline)
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+                Button("Undo", systemImage: "arrow.uturn.backward") { Task { await run.undo() } }
+            } footer: {
+                Text(.history("For 30 days you can put them back in Settings › Import and Export too."))
+            }
+            FiledRows(filed: filed, isDone: true)
+        }
     }
 
     /// An alert as in the file, and how it is now where that is something else.

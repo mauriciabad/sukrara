@@ -18,6 +18,8 @@ nonisolated struct Heard: Equatable, Sendable {
     var why = WhyFacts()
     var sensor: SensorInfo?
     var log = LogFacts()
+    /// LibreLinkUp: the Libre app that uploads the glucose, once it answered.
+    var libreApp: LibreApp?
 
     /// What to tell when `old` was told before. Another person: that it is one comes first, then everything.
     static func news(from old: Heard?, to new: Heard) -> [SourceNews] {
@@ -27,6 +29,7 @@ nonisolated struct Heard: Equatable, Sendable {
         if old == nil || old?.name != new.name { news.append(.name(new.name)) }
         if old == nil || old?.sensor != new.sensor { news.append(.sensor(new.sensor)) }
         if old == nil || old?.log != new.log { news.append(.treatments(new.log)) }
+        if old?.libreApp != new.libreApp { news.append(.libreApp(new.libreApp)) }
         let known = Set(old?.readings ?? [])
         let readings = new.readings.filter { !known.contains($0) }
         if !readings.isEmpty { news.append(.readings(readings)) }
@@ -125,7 +128,8 @@ nonisolated extension LibreLinkUpSnapshot {
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             // the one it says now, never one kept from the last time this account was read
             sensor: heard ? sensor.map { SensorInfo($0.sensor, renew: .libreApp) } : nil,
-            log: LogFacts(entries: treatments + deleted))
+            log: LogFacts(entries: treatments + deleted),
+            libreApp: monitoring ? LibreApp(type: deviceType, newest: readings.last?.t, answered: lastAnswer) : nil)
     }
 }
 
@@ -156,13 +160,11 @@ nonisolated extension DexcomShareSnapshot {
 
 nonisolated extension NightscoutSnapshot {
     func account(site: String, at now: Date) -> Account {
-        let site = NightscoutSite.parse(site)
-        let isRead = site.host == host
+        let isRead = NightscoutSite.parse(site).host == host
         return Account(
-            login: site.host, state: isRead ? state(at: now) : nil,
-            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil,
-            isReadOnly: isRead && readOnly,
-            address: site.root)
+            login: NightscoutSite.parse(site).host, state: isRead ? state(at: now) : nil,
+            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil, isReadOnly: isRead && readOnly
+        )
     }
 
     private func state(at now: Date) -> Account.State {
