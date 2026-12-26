@@ -483,6 +483,35 @@ normal notification and says a Focus can hold it back.
   - **Android that hangs:** a post and the alarm have a time limit (`TimedCalls`: 3 and 1 s). When a post's is over Sukrara rings at once; a
     post that lands late is made silent. Sukrara's own sound needs none: nothing waits inside its calls, and it waits neither for the
     music to stop (1.8 s on the bench) nor for the vibration.
+  - **While a speech recogniser listens (#200; measured 2026-12-26 on emulators with Android 14 and 16, Google's real recogniser):** Android plays no
+    notification's sound, an alarm's neither, while an app has the phone's sound to itself (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`), from Android 15 on
+    only if that app records too
+    ([`NotificationAttentionHelper.playSound`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/NotificationAttentionHelper.java),
+    [`AudioService.shouldNotificationSoundPlay`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/audio/AudioService.java)).
+    Google's recogniser (`com.google.android.tts`) takes it so for as long as it listens; Android's own on the phone (`com.google.android.as`) takes none.
+    The alert vibrates at once, and its sound is Sukrara's own, 3.0 to 3.4 s after the post instead of 0.8 to 1.0 s. A notice that isn't an alert has no
+    player behind it: *Sensor ended* made no sound at all.
+    - **`AboutToSound`** says that a sound is about to be asked of Android, so that Sukrara's own microphone (the treatment form's) can give way: first of
+      all in a ring (`AlertNotifier.awake`: before the phone is kept awake, the alarm, the turn, the drawing, the removal of the last one for a watch and
+      the post; a test alert too), and right before a notice that sounds (`SoundGap`). Never for a post that is meant without sound: the value now is
+      posted at every reading.
+    - It is a number put down. Who reads it does so on another thread: no ring waits for it or fails with it, and with nobody listening nothing
+      changes (`AlertWhileItListensTest`).
+    - **Said though nothing sounds:** for a ring that Do Not Disturb, its channel, *No sound* or *Vibrate only when unlocked* keeps quiet, for a second
+      alert that shows as a line, for a notice on a channel that only vibrates, and for *Sensor ended* where no data is off. What will sound is only
+      known later. The alert is the same; the microphone stops for nothing.
+    - **Not said, and without need:** *No data* before the first unlock (the form can't be open), *Sukrara isn't monitoring* (the app is ending, the form
+      with it), the sound picker's preview and Sukrara's own player (no focus keeps an app's own player quiet).
+    - **With it:** 0.8 to 1.1 s, played by Android itself, 1.05 and 1.24 s with the microphone opened right before; *Sensor ended* 0.8 to 0.9 s. On a phone
+      locked with a PIN 1.20 s (Android 14) and 1.45 s (16); with nobody listening it takes 1.0 to 1.25 s there. **Slower with it** in one case: the form
+      closed just before the alert, 1.20 instead of 0.92 s (Android 14) and 0.99 instead of 0.92 s (16). Each number is one ring, on an emulator
+      without a speaker, up to the player's start.
+    - **Told to stop, Google's recogniser beeps** (0.5 to 0.7 s, `USAGE_NOTIFICATION_EVENT`, as an alert at notification volume), from 0.7 s before the
+      post to 0.5 s after it. `RingProof` can take that beep for the alert's sound until System UI has asked Sukrara for one, and always where the person chose
+      the sound in Android's settings (#431). One low at notification volume made no sound at all that way, by the code and the times: Android 14, Sukrara
+      just started again, its own form listening, without `AboutToSound`; the beep was the one of a recogniser that ends by itself.
+    - **Another app that listens** through Google's recogniser can't be told, and there it is as it was (#432; an app made for this, Sukrara's form
+      never open): a very low came 3.1 to 3.2 s after its post, and *Sensor ended* made no sound.
   - **Not known:** whether the phone's speaker is heard in a car. The bench had Android Auto on an emulator, with a lab app; no real car.
   - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when
     the app dies after the post); only where a car is known (`CarConnection` says so 7 s late, and it misses calls, watches and
