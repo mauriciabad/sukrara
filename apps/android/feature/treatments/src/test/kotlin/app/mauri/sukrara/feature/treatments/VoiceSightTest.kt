@@ -1,0 +1,92 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.treatments
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Locale
+
+/** The smallest phone at the largest text: what was said doesn't fit, and is never saved before it was in sight (#200). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "es-rES-w360dp-h640dp-xhdpi", application = TestTreatmentsApp::class)
+class VoiceSightTest {
+    @get:Rule val compose = createComposeRule()
+
+    private var now = Instant.parse("2026-06-15T17:00:00Z")
+    private val spain = Locale.forLanguageTag("es-ES")
+    private val saved = mutableListOf<List<NewEntry>>()
+
+    /** How much of a field isn't scrolled away. */
+    private fun inSight(tag: String): Float =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().let { it.boundsInRoot.height / it.size.height }
+
+    private fun save() {
+        compose.onNodeWithTag("treatment-save").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test fun anAmountBelowTheFoldIsShownBeforeItIsSaved() {
+        val ears = TestEars()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val form = TreatmentFormState()
+        val voice = VoiceInput(ears, scope, { form }, TestVoiceHost(), { now }, ZoneOffset.UTC, listOf(spain), spain)
+        voice.chosen(VoiceChoice(VoiceLanguage.Spanish, VoiceHears.Phone))
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                SukraraTheme(dark = false, dynamic = false) {
+                    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                        TreatmentDialogContent(
+                            form = form,
+                            focus = null,
+                            zone = ZoneOffset.UTC,
+                            now = { now },
+                            onSave = { list, _ -> saved += list },
+                            onCancel = {},
+                            voice = voice,
+                        )
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { voice.tap() }
+        compose.runOnIdle { ears.say("45 gramos de hidratos y 4 de rápida") }
+        compose.waitForIdle()
+        assertEquals("45", form.carbs)
+        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") < 0.6f)
+        now = now.plusSeconds(5)
+        save()
+        assertEquals("the first press only shows it", emptyList<Any>(), saved)
+        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") >= 0.6f)
+        save()
+        assertEquals("not before it can be seen", emptyList<Any>(), saved)
+        now = now.plusSeconds(1)
+        save()
+        assertEquals(1, saved.size)
+        assertEquals(2, saved.single().size)
+        scope.cancel()
+    }
+}

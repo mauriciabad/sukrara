@@ -35,7 +35,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
@@ -113,33 +112,6 @@ class VoiceDialogTest {
             compose.waitForIdle()
             assertEquals(listOf(TreatmentKind.LongInsulin to 18.0, TreatmentKind.RapidInsulin to 6.0), log().sortedBy { it.first.name })
         }
-
-    /** The smallest phone at the largest text: the carbs stand below the fold, so the first press shows them and the next one saves. */
-    @Test
-    @Config(sdk = [36], qualifiers = "es-rES-w360dp-h640dp-xhdpi")
-    fun anAmountBelowTheFoldIsShownBeforeItIsSaved() {
-        RuntimeEnvironment.setFontScale(2f)
-        open {
-            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
-            aMomentLater()
-            assertTrue("${inSight("treatment-carbs")} of it is in sight", inSight("treatment-carbs") < 0.6f)
-            save()
-            compose.waitForIdle()
-            assertEquals(emptyList<Any>(), log())
-            assertTrue("${inSight("treatment-carbs")} of it is in sight", inSight("treatment-carbs") > 0.99f)
-            save()
-            compose.waitForIdle()
-            assertEquals("not before it can be seen", emptyList<Any>(), log())
-            aMomentLater()
-            save()
-            compose.waitForIdle()
-            assertEquals(2, log().size)
-        }
-    }
-
-    /** How much of a field isn't scrolled away. */
-    private fun inSight(tag: String): Float =
-        compose.onNodeWithTag(tag).fetchSemanticsNode().let { it.boundsInRoot.height / it.size.height }
 
     /** Whatever is said, understood or not, an order to save included. */
     @Test fun noSentenceSavesByItself() {

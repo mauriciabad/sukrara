@@ -625,7 +625,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **Measured** on an emulator with synthetic voices, not yet with people or on a real phone: [the numbers](evidence/69-assistants/google-android.md#the-microphone-on-android-measured);
   by hand: [QA.md](QA.md) Q42.
 - Tests: `VoiceInputTest` (what goes into the form, who hears, the limits), `VoiceDialogTest` (no sentence saves; *Save*, *Cancel*, back, the lock
-  screen, the shortcut, an alert), `VoiceTextsTest` (the texts are the shared ones), `VoiceGallery` (every state drawn, light and dark), `PhoneEarsTest` (it
+  screen, the shortcut, an alert), `VoiceSightTest` (nothing is saved below the fold), `VoiceTextsTest` (the texts are the shared ones), `VoiceGallery` (every state drawn, light and dark), `PhoneEarsTest` (it
   takes the phone's sound from the recogniser); in `:monitor` `AboutToSoundTest` and `AlertWhileItListensTest` (told before a ring is asked of Android). None uses a
   microphone.
 
