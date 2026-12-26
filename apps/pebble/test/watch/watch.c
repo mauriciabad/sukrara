@@ -125,11 +125,17 @@ void watch_runs(uint32_t ms) {
       s_ms = end;
       return;
     }
-    watch_clock += (int32_t)(t->due / 1000 - s_ms / 1000);
-    s_ms = t->due;
+    if (t->due > s_ms) {
+      watch_clock += (int32_t)(t->due / 1000 - s_ms / 1000);
+      s_ms = t->due;
+    }
     t->on = false;
     t->f(t->data);
   }
+}
+void watch_blocks(uint32_t ms) {
+  watch_clock += (int32_t)((s_ms + ms) / 1000 - s_ms / 1000);
+  s_ms += ms;
 }
 uint16_t time_ms(time_t *s, uint16_t *ms) {
   *s = watch_clock;

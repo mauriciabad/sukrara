@@ -181,6 +181,12 @@ static void select_up(ClickRecognizerRef r, void *x) {
   after(shown);
 }
 
+static void lets_go(void) {
+  s_holding = false;
+  st_let_go();
+  layer_mark_dirty(s_layer);
+}
+
 static void clicks(void *context) {
   window_single_click_subscribe(BUTTON_ID_UP, up);
   window_single_click_subscribe(BUTTON_ID_DOWN, down);
@@ -191,13 +197,23 @@ static void clicks(void *context) {
 }
 
 #ifdef PBL_TOUCH
-// a finger at the right edge is the button beside it
+// a finger at the right edge is the button beside it, as long as it stays there: slid away, it is neither a press nor a hold
+static bool beside(const TouchEvent *e, int zone, int slack) {
+  return e->x >= W - BAR - 8 - slack && e->y >= zone * H / 3 - slack && e->y < (zone + 1) * H / 3 + slack;
+}
 static void touched(const TouchEvent *e, void *context) {
   static int8_t zone = -1;
   if (e->type == TouchEvent_Touchdown) {
-    zone = !e->non_navigational && e->x >= W - BAR - 8 ? e->y * 3 / H : -1;
+    zone = -1;
+    for (int i = 0; i < 3 && !e->non_navigational; i++) {
+      if (beside(e, i, 0)) zone = i;
+    }
     if (zone == 1) select_down(NULL, NULL);
-  } else if (e->type == TouchEvent_Liftoff) {
+  } else if (e->type == TouchEvent_PositionUpdate) {
+    if (zone < 0 || beside(e, zone, 12)) return;
+    zone = -1;
+    lets_go();
+  } else {
     if (zone == 1) select_up(NULL, NULL);
     if (zone == 0) press(UP);
     if (zone == 2) press(DOWN);
@@ -207,7 +223,7 @@ static void touched(const TouchEvent *e, void *context) {
 #endif
 
 static void focus(bool in) {
-  if (!in) st_focus_lost();
+  if (!in) lets_go();
 }
 
 // ---- our line in the watch's list of apps: a dose that waits, else the glucose until it turns old

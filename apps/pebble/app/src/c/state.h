@@ -28,6 +28,7 @@ typedef struct {
 } Row;
 #define ROWS_MOST 24
 
+typedef enum { HOLD_NONE, HOLD_PRESS, HOLD_RUNS, HOLD_FULL } Hold; // Select on the amount: let go now it is a press, or nothing
 typedef struct {
   Screen stack[8];
   uint8_t n;
@@ -42,7 +43,8 @@ typedef struct {
   int8_t step;     // which way the number last went (it moves that way)
   int32_t tenths;
   int16_t ago;     // minutes before now
-  uint32_t held;   // since when Select is down, ms; 0 = it isn't
+  uint8_t hold;    // Hold: only the watch's own timers take it on, never its clock, which the phone sets
+  uint32_t held;   // since when, ms: for the picture alone
   // the answers: what goes, waits or is done
   SkItem it;
   uint8_t said;    // DONE: SK_SAID_…
@@ -64,13 +66,13 @@ void st_press(Button b);
 void st_long(Button b); // Up or Down held: the next usual amount
 void st_hold(bool down); // Select on the amount
 int st_held(void); // how far the hold has come, 0 to 100
-void st_focus_lost(void); // something came over the app
+void st_let_go(void); // something came over the app, or the finger went away: neither a press nor a hold
 void st_told(const SkNote *note);
 void st_rang(uint8_t kinds);
 void st_changed(void);
 void st_time(void); // called at least as often as st_wants says
 uint32_t st_wants(void); // ms until it wants st_time again, 0 = nothing moves
-uint32_t st_ms(void);
+uint32_t st_ms(void); // it only goes up, by the watch's clock: no measure for what can't be taken back
 
 const SkReading *st_reading(void); // of now
 int st_rows(Row *rows);      // the list

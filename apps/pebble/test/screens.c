@@ -87,6 +87,95 @@ static void chooses(uint8_t what) {
   while (st.sel > at) presses("U");
 }
 
+// A dose goes only when Select stayed down for the whole hold, whatever happens to the clock, the app or the button meanwhile.
+static void at_the_amount(void) { // on a watch where nothing waits
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  presses("S");
+  chooses(ROW_KIND);
+  presses("S");
+  ON("at the amount", AMOUNT);
+}
+static void logs_nothing(const char *what) {
+  is(what, pb_outbox()->n, 0);
+  is("and its screen stays", st_top(), AMOUNT);
+}
+static void holds(void) {
+  static const struct {
+    const char *what;
+    int32_t s;
+  } sets[] = {{"set 5 s forward", 5}, {"set 5 s back", -5}, {"set an hour forward", 3600}, {"set an hour back", -3600}};
+  uint16_t ms;
+  time_t t;
+
+  for (int first = 0; first < 4; first++) { // the first moments of a second, 0 ms among them
+    at_the_amount();
+    time_ms(&t, &ms);
+    runs((1000 - ms) / 50 * 50);
+    watch_runs((1000 - time_ms(&t, &ms)) % 1000 + first);
+    is("where the hold begins, ms", time_ms(&t, &ms), first);
+    st_hold(true);
+    st_time();
+    is("only begun, it isn't full", st_held(), 0);
+    logs_nothing("begun this very moment: no dose");
+    st_hold(false);
+    is("let go at once: a press", st.when, true);
+  }
+
+  for (unsigned i = 0; i < sizeof sets / sizeof *sets; i++) { // the phone sets the watch's clock
+    at_the_amount();
+    int32_t before = watch_clock;
+    st_hold(true);
+    runs(300);
+    watch_clock += sets[i].s;
+    st_time();
+    is(sets[i].what, st_held() < 100, true);
+    logs_nothing("in the middle of a hold: no dose");
+    runs(300);
+    logs_nothing("nor a moment later");
+    st_hold(false);
+    runs(1000);
+    logs_nothing("let go before its time: no dose");
+    st_hold(true);
+    runs(600);
+    watch_clock += sets[i].s;
+    runs(300);
+    is("held to the end it goes, whatever the clock did", pb_outbox()->n, 1);
+    st_hold(false);
+    watch_clock = before + 5;
+  }
+
+  at_the_amount(); // the app is busy: the button came up long ago, and the screen's own timer is due before anybody hears it
+  st_hold(true);
+  watch_blocks(1000);
+  st_time();
+  logs_nothing("busy for longer than a hold: no dose");
+  st_hold(false);
+  runs(1000);
+  logs_nothing("and none when the button is heard");
+
+  at_the_amount(); // the button never comes up: a notification took it
+  st_hold(true);
+  runs(300);
+  st_let_go();
+  runs(3000);
+  logs_nothing("the button never came up: no dose");
+  is("no hold runs on", st_wants(), 0);
+  st_hold(false);
+  is("its late end is no press", st.when, false);
+  presses("S");
+  is("and the next press is one", st.when, true);
+
+  at_the_amount(); // closed in the middle, and opened again
+  st_hold(true);
+  runs(500);
+  opens(false);
+  runs(3000);
+  is("closed in the middle: no dose", pb_outbox()->n, 0);
+  payload(NULL);
+}
+
 int main(void) {
   s_n = sk_keyed(s_p);
   memcpy(&watch_clock, s_p + 2, 4);
@@ -133,7 +222,7 @@ int main(void) {
   is("and back to the amount", st.when, false);
   st_hold(true);
   runs(600);
-  st_focus_lost();
+  st_let_go();
   runs(600);
   is("something over the app: no dose", pb_outbox()->n, 0);
   presses("L");
@@ -205,6 +294,8 @@ int main(void) {
   answers(SK_SAID_DONE);
   is("and unmuted", st_top() == DONE && st.it.act == SK_MUTE_DO_UNMUTE, true);
   presses("B");
+
+  holds();
 
   // an alert, of a case that rings: over whatever is there, and gone when it is over
   static uint8_t calm[SK_MESSAGE];
