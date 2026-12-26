@@ -1,0 +1,196 @@
+---
+title: Sukrara for Pebble
+description: Your FreeStyle Libre or Dexcom glucose on your Pebble. Two watch faces, an app with logging and alerts, and a plugin for other faces, on every Pebble, round or square. Free, no cloud.
+head:
+  - tag: title
+    content: Libre and Dexcom glucose on your Pebble · Sukrara
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import OnPebble from '../../components/pebble/OnPebble.astro';
+import PebbleScreens from '../../components/pebble/PebbleScreens.astro';
+import PebbleStage from '../../components/pebble/PebbleStage.astro';
+import PebbleStore from '../../components/pebble/PebbleStore.astro';
+import PebbleWatches from '../../components/pebble/PebbleWatches.astro';
+
+Your glucose on your Pebble, sent by [Sukrara for Android](/android/) within seconds of each reading. No cloud, no
+account, and Sukrara on the watch can't go online.
+
+<PebbleScreens
+  size="lg"
+  eager
+  show={[
+    { watch: 'emery', name: 'hills-in', title: 'Hills', note: 'A watch face, here on a Time 2', href: '#watch-faces' },
+    { watch: 'gabbro', name: 'tilt-low', title: 'Tilt', note: 'The other one, on a Round 2', href: '#watch-faces' },
+    { watch: 'emery', name: 'now', title: 'The watch app', note: 'Graph, numbers, logging and alerts', href: '#the-watch-app' },
+  ]}
+/>
+
+## Get it
+
+<PebbleStore />
+
+<Steps>
+
+1. Install [Sukrara for Android](/android/#get-it) on the phone your Pebble is paired to, with [the Pebble app or
+   Gravel](#which-phone-app).
+2. Install a watch face, the watch app, or all of them.
+3. In Sukrara, open **Settings › Share with apps › Pebble** and turn on **Send to your Pebble**.
+4. Open Sukrara on the watch. If it was open already, leave it and come back once.
+
+</Steps>
+
+## Watch faces
+
+**Hills**: your last three hours are the land, and the sun stands at the latest reading.
+**Tilt**: the largest number that fits, and a line that leans with your trend.
+
+<PebbleStage />
+
+These are pictures of the faces themselves, on each watch. A range is always said by its word, its shape and its colour, so it
+also reads in black and white, or if you mix up red and green.
+
+## The watch app
+
+<PebbleWatches />
+
+<PebbleScreens ids={['now', 'graph-12', 'range', 'avg']} />
+<PebbleScreens first ids={['one', 'one-12', 'one-low']} />
+
+<div data-pb-app>
+
+**Log from your wrist.** Rapid or long-acting insulin, or carbs, saved in the phone's log.
+
+<PebbleScreens ids={['list-0', 'amount-rapid', 'hold-46', 'logged-rapid']} />
+
+**Alerts and mute.** When Sukrara's alert rings on a locked phone, your Pebble has it too.
+
+<PebbleScreens ids={['alert-low', 'mute-lows', 'mute-lows-on', 'less']} />
+
+**Nothing looks done or current when it isn't.**
+
+<PebbleScreens ids={['now-old', 'queued', 'pen', 'now-warm']} />
+
+</div>
+
+## Alerts
+
+Your phone decides and rings every alert. The watch gets the ones that ring with the phone locked, one way at a time:
+
+- **A Sukrara face or the app is open:** it vibrates and says why.
+- **Something else is open:** the alert comes as a notification, with *Mute 30 min* and *Mute 1 h*.
+- **If you want**, your phone opens Sukrara on the watch for an alert. It closes what was open there, so it's off at first, as are
+  *Keep vibrating*, *Sound* and *Vibrate in Quiet Time*.
+
+A Pebble that lies still for 30 minutes turns off its Bluetooth until it moves (*Standby Mode*), and no alert reaches it
+meanwhile. Keep your phone's alerts on.
+
+## On other makers' watch faces
+
+Sukrara's plugin gives your glucose to any watch face that shows readings from plugins, with its trend arrow and its time. Install it,
+open its settings in the Pebble app and press **Connect**: Sukrara asks you once, with a number that both show.
+
+Look at the time beside the value: Sukrara stops giving an old one, but many faces keep showing the last they got.
+
+## Which phone app
+
+| | Gravel | Pebble's own app |
+|---|---|---|
+| Sukrara's watch faces and app | Yes | <OnPebble has="pebbleApp"><Fragment slot="before">Not yet</Fragment>Yes</OnPebble> |
+| Sukrara's alerts on the watch | Yes | <OnPebble has="pebbleApp"><Fragment slot="before">As notifications</Fragment>Yes</OnPebble> |
+| Your glucose on other makers' watch faces | No, it has no plugins | Yes |
+| Where to get it | [F-Droid](https://f-droid.org/en/packages/com.anopticlabs.gravel/) | [Google Play](https://play.google.com/store/apps/details?id=coredevices.coreapp&hl=en) |
+
+<OnPebble has="pebbleApp">
+<Fragment slot="before">
+
+Sukrara sends your glucose only to a phone app it can confirm is the real one. It can't confirm Pebble's own app yet.
+
+</Fragment>
+</OnPebble>
+
+Sukrara and that app have to be in the same profile of the phone. Gadgetbridge and microPebble get Sukrara's alerts as notifications
+only: turn on **Settings › Alerts › Separate alert notifications**.
+
+## Requirements
+
+- An Android phone with [Sukrara for Android](/android/). Not an iPhone.
+- **Any Pebble**: Time 2, Round 2, 2 Duo, Time, Time Steel, Time Round, Pebble 2, and the first Pebble and Pebble Steel. On those last two the
+  watch app is one page: glucose, trend and graph.
+
+## Questions
+
+<details>
+<summary>Does it work with an iPhone?</summary>
+
+No. On an iPhone, Pebble lets no other app send to the watch.
+
+</details>
+
+<details>
+<summary>Does it need the internet or an account?</summary>
+
+No. Readings go from Sukrara to the Pebble app or Gravel on the same phone, and from there to the watch over Bluetooth. Sukrara's watch faces and app
+ask for no permission but to talk to Sukrara. Only the plugin asks for the local network, to read from Sukrara on this same phone.
+
+</details>
+
+<details>
+<summary>What if my phone is out of reach?</summary>
+
+The value ages on the watch, is struck through, and after 20 minutes it goes. What you log waits on the watch, and it says so: open Sukrara there near your phone
+to send it.
+
+</details>
+
+<details>
+<summary>Does it update while another watch face is open?</summary>
+
+No. A Pebble gives data only to what is open on it. Sukrara gets the current reading as soon as you open it.
+
+</details>
+
+<details>
+<summary>How do I know my watch gets readings?</summary>
+
+On the phone, **Settings › Share with apps › Pebble** shows each watch with the reading it has, or what stands in the way.
+
+</details>
+
+<details>
+<summary>The watch says to update Sukrara</summary>
+
+The phone and the watch read different versions of what they send each other. Your glucose stays on the watch meanwhile. Update the one it names:
+[Sukrara for Android](/android/#versions), or the watch face or app in the store of the Pebble app or Gravel.
+
+</details>
+
+<details>
+<summary>Can I install it without Pebble's store?</summary>
+
+Yes. Each one's [release on GitHub](https://github.com/mauriciabad/sukrara/releases) has a `.pbw` file: open it on the phone with the Pebble app or
+Gravel. It doesn't update by itself.
+
+</details>
+
+<details>
+<summary>Has it been tried on a real watch?</summary>
+
+Every screen is checked on each kind of Pebble in the maker's own emulator. On real wrists it's new. If something isn't right on yours,
+[tell me](https://github.com/mauriciabad/sukrara/issues).
+
+</details>
+
+<details>
+<summary>Which languages?</summary>
+
+English and Spanish, as your watch is set.
+
+</details>
+
+<details>
+<summary>Is it a medical device?</summary>
+
+No, and no regulator has cleared or approved it. Check your sensor's app or a meter before you decide on a treatment.
+
+</details>

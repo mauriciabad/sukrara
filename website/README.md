@@ -29,6 +29,7 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 | `src/components/PumpList.astro` | The insulin pumps page's cards (`/pumps/`): each pump, through what, where, how recent, and whether it was tried with a real one. Only what a release has, in the pages' own words; a pump source that changes updates `pumps.mdx`, `es/pumps.mdx` and the repository README's table together |
 | `src/components/face-playground/` | Sukrara Aura drawn live by its reference implementation (`tools/watchface/aura.js` and `contracts/watchface/aura/cases.json`, read through `@repo`, never copied). The pages know a face only through `FaceAdapter` (`types.ts`); `aura/` is the only code that knows Aura (its inputs, its parts read from aura.js's markup template, its examples, which are reference cases with words in both languages). `FacePlayground` (the end of `/garmin/aura/`), `FaceTour` (the face living through the made-up day at a fixed 600× in the middle, every part named around it with its icon and a leader line to where it is now, `FaceAdapter.places()` from aura.js's `layout()`; pointing at one shows it alone; narrow, numbers on the screen's ring and the list under the face; its settings to try: each dial alone as a preview, the two sides and the last hours as cards with drawings, switches, the fields; a side's label names what its setting puts there; one ticker drives every face), `PlayBar` + `choices.ts` + `face-ui.css` (the play button and timeline, the setting cards, switches and lists, shared by the tour and the playground), `FaceGallery` (one group of examples, drawn as they come into view; the moving ones share one ticker), `FaceExample` (one example, for a features tile's dialog). Pure and tested (`npm test`): `clock.ts`, `ticker.ts`, `scenarios.ts`, `day/`, `tour-model.ts`, `svg-ids.ts`, `lines.ts`, `aura/places.ts` |
 | `src/components/garmin/` | The watch app's and the data field's screens, drawn at build time by their reference renderer (`tools/watchface/app.js`, through `@repo`) as inline SVG in the site's Atkinson: `screens.ts` (each screen: app.js's cfg, or one of a face's examples, with its name and one line in both languages), `WatchScreens` (a row of them, for the Garmin page), `render.ts` (one screen, also for a features tile's dialog: `<FeatureTile watch="glance">`). app.js draws English only, so the Spanish pages show its English words |
+| `src/components/pebble/`, `src/lib/pebble.ts` | The Pebble page: `PebbleStage` (both watch faces on the watch and at the moment a person picks), `PebbleWatches` (the watch alone, for the app's screens), `PebbleScreens` (a row; `show` on the home page), `PebbleScreen` (also for a features tile: `<FeatureTile pebble={['emery', 'hills-in']}>`), `PebbleStore` and `OnPebble` (what is true once `contracts/watchface/payload/pebble.json` has the store's ids, or the Pebble app's certificate: the pages change by themselves). `screens.json` names each screen, with its words in both languages. Only pictures: nothing here draws a watch ([Pebble](#pebble)) |
 | `src/components/face-playground/day/day.json` | The made-up day: 24 hours that loop, made by `node scripts/showcase-day.mjs <Sukrara or LibreView CSV>` from real episodes of the owner's export (a night low, meals, a high and its correction, calm hours; carbs made up where they weren't logged), around a written story (the sensor running out fast and a new one warming up, the phone left behind, a mute, Do Not Disturb for a short night, 23:00–23:45, so the tour shows it without spending a third of its loop on it). Only the JSON is committed, never the export |
 | `src/lib/screens.ts` | Every app picture by name, with its alt text in both languages (below) |
 | `src/lib/logos.ts`, `src/lib/apps.ts`, `src/assets/logos/` | Other brands' one-colour marks (Android, Apple, GitHub, Nostr…: Simple Icons, CC0) and the icons of the apps and services Sukrara works with (the Android app's own, plus AAPS's); sources in `src/assets/logos/README.md` |
@@ -48,7 +49,7 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 The apps and other systems open some of them, so they don't move: `/android/#versions` (Android: Settings › About ›
 *About the versions*), `/android/` and `/mac/` (each app's *Sukrara on other devices*), `/windows/` (the Windows app, when an update
 can't go in place) and `/windows/#back` (*What to do*, on its notice after an update that doesn't watch), `/garmin/` (the face's store
-listing), `/privacy` (both apps and the
+listing), `/pebble/` (the QR code on the watch, the listings) and `/pebble/connect/#<key>` (the plugin), `/privacy` (both apps and the
 store listings), `/join#<invite>` (every invite link; App Links and universal links claim `/join`), `/.well-known/*`,
 `/appcast.xml` (the SUFeedURL of every installed Mac app), `/appcast-windows.xml` (every installed Windows app). `npm run check` fails when a URL written in the apps' code
 doesn't exist on the site.
@@ -124,6 +125,16 @@ for l in en es; do for p in hero:hero grain-high:high glow-low:low lasers-very-h
   node tools/watchface/build.mjs --case ${p%%:*} --size 640 --cfg "{\"lang\":\"$l\"}" --out website/src/assets/garmin/$l/${p##*:}.webp
 done; done
 ```
+
+<a id="pebble"></a>**Pebble** (`src/assets/pebble/<watch>/<name>.webp`, one pixel a pixel): pictures of the watches' own software, in the colours their
+screens show. One script takes these and the store's from a folder with `<watch>/<name>.png`, the names in `src/components/pebble/screens.json`:
+
+```sh
+uv run apps/pebble/tools/pictures.py <folder>
+```
+
+A `<name>-es.png` beside a name shows on the Spanish pages; without it they show the English one. The page gets each as a PNG of three pixels
+for one (`src/pages/pebble/shots/`), so that they stay sharp at any size.
 
 Never a person's data or a real phone's screenshot (CLAUDE.md). A picture is shown by name: `<Screenshot name="card"
 width={360} />` shows the light or dark one with the viewer's theme, as JPEG XL (Chrome 155+, Firefox 158+, Safari

@@ -350,7 +350,20 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | `pebble publish` itself | it goes on without the screenshots when the store refuses them, doesn't look at what the store gives out, and brings over twenty packages into the one job that can publish as us |
 | Publishing at a push or a tag, as others do | the owner's word comes first; a tag's run is refused by the store anyway |
 | A feed of our own for test builds | not tried whether it updates without an account; one person, a link |
-| Pictures, icons, banner | the design isn't approved |
+| Icons | drawn with the solid-colour ones |
+
+**The words and pictures** (2026-12-26): the website's [Pebble page](https://sukrara.mauri.app/pebble/), its Features group and home page, the README, the privacy policy, four listings.
+
+| Brought in | |
+|---|---|
+| One script for every picture, [`pictures.py`](../apps/pebble/tools/pictures.py) | the website's and the store's come from one folder of pictures of the watches' own software, so nothing is drawn for either |
+| Both faces side by side, at the watch and the moment a person picks | shows all of it in one place without a wall of pictures; the app's screens follow the same watch |
+| What the pages say of the store and of Pebble's own app, read from `pebble.json` | they change by themselves with the listings' ids (`store`) and the certificate (`cert`) |
+
+| Left out | Why |
+|---|---|
+| **A live preview, as Sukrara Aura's** | it may only run the faces' own C. Looked at on 2026-12-26: they call 22 of Pebble's functions for shapes, text and fonts, and a picture equal to the watch's needs Pebble's own drawing code and Gothic fonts behind them, so either a second drawing of ours that drifts, or a port of a part of PebbleOS with a C compiler in the website's build. Pebble's whole software in a browser [exists](https://github.com/ericmigi/pebble-qemu-wasm): about 50 MB to load, and glucose reaches a face only from a phone app. To look at again as [those emulators](https://github.com/huntrontrakkr/pebble-browser-emulator) get smaller |
+| The plugin's picture on another maker's face | no real face of others is ours to show |
 
 ### On a real watch, first
 1. A night with *Standby Mode* on, one with it off: when is Bluetooth gone?

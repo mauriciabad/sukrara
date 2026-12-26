@@ -7,7 +7,7 @@
  *   - an internal link or picture that leads nowhere: every href / src of every page must be a file of the build,
  *     with a trailing slash for pages (trailingSlash: 'always'), and its #anchor must be an id on that page;
  *   - a page the apps open that the site doesn't have: every https://sukrara.mauri.app/… URL written in the apps'
- *     code (Android Kotlin, also as "$SITE_URL/…", Mac Swift and its bundle files, Windows C#, the Garmin apps' Monkey C:
+ *     code (Android Kotlin, also as "$SITE_URL/…", Mac Swift and its bundle files, Windows C#, the Garmin apps' Monkey C, the Pebble apps' C and JavaScript:
  *     the watch app's setup link) must exist, with its #anchor (an invite's #code excepted), and the anchor on the page's
  *     Spanish version too, where a browser in Spanish is offered to go. GitHub Pages redirects /privacy to /privacy/, so an
  *     app's URL may leave the slash out;
@@ -123,6 +123,7 @@ const appFiles = [
 	...sources(join(ROOT, 'apps/macos/Bundle'), /\.(plist|in|entitlements)$/),
 	...sources(join(ROOT, 'apps/windows/src'), /\.cs$/),
 	...sources(join(ROOT, 'apps/garmin'), /\/source\/.*\.mc$/),
+	...sources(join(ROOT, 'apps/pebble'), /\/src\/.*\.(c|h|js|html)$/),
 ];
 const appUrls = new Map();
 for (const file of appFiles) {
