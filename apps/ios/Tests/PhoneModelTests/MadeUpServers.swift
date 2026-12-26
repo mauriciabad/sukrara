@@ -87,13 +87,28 @@ final class MadeUpServers {
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }
 
-    func desk(sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock()) -> SourceDesk {
+    /// `reads`: seconds that the Keychain takes for each item, as at a start while the iPhone is busy.
+    func desk(
+        sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock(), reads: TimeInterval = 0
+    ) -> SourceDesk {
         SourceDesk(
             places: .fake(
-                host: "127.0.0.1", home: home, secrets: secrets, libreLinkUp: port(.libreLinkUp),
+                host: "127.0.0.1", home: home, secrets: SlowSecrets(kept: secrets, reads: reads),
+                libreLinkUp: port(.libreLinkUp),
                 dexcomShare: port(.dexcomShare), careLink: port(.careLink), easyView: port(.easyView),
                 relay: port(.relay), juggluco: port(.juggluco))!, sensor: sensor, clock: clock)
     }
+}
+
+nonisolated private struct SlowSecrets: SecretStoring {
+    let kept: InMemorySecretStore
+    let reads: TimeInterval
+    func read(account: String) throws -> Data? {
+        if reads > 0 { Thread.sleep(forTimeInterval: reads) }
+        return try kept.read(account: account)
+    }
+    func write(_ data: Data, account: String) throws { try kept.write(data, account: account) }
+    func delete(account: String) throws { try kept.delete(account: account) }
 }
 
 /// What the desk told, as the hub would keep it: everything goes with another history.

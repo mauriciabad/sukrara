@@ -22,6 +22,8 @@ final class MadeUpIOS: SystemRings {
     }
     private(set) var soundedAt: [Date] = []
     var delivered: [String: UNNotificationContent] = [:]
+    /// The ids of all that were shown, in order.
+    private(set) var shown: [String] = []
     var toCome: [String: Waiting] = [:]
     var alarmsToCome: [UUID: AlarmToSet] = [:]
     var ringing: [UUID: AlarmToSet] = [:]
@@ -104,6 +106,7 @@ final class MadeUpIOS: SystemRings {
 
     private func show(_ r: UNNotificationRequest) {
         delivered[r.identifier] = r.content
+        shown.append(r.identifier)
         // in the same second as its alarm: one ring
         let isOne = PhoneCenter.isBesideAlarm(r.content) && ringing.values.contains { $0.title == r.content.title }
         if r.content.sound != nil, !isOne { sounded.append("notification \(r.content.title)") }

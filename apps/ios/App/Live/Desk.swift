@@ -17,6 +17,8 @@ protocol Desk: AnyObject {
     func refresh(within seconds: Double) async
     /// iOS is about to put the app to sleep.
     func rest() async
+    /// It is known where the glucose comes from, and that source can keep an entry: iOS may have started the app for just one.
+    func begun() async
 
     // as in `Logic`
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
@@ -63,5 +65,6 @@ extension Desk {
 }
 
 extension Desk {
+    func begun() async {}
     func stored(of history: String) async -> (any ReadingsStoring)? { nil }
 }

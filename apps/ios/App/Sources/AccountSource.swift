@@ -33,6 +33,8 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     private var isFilling = false
     private var older: Task<Void, Never>?
     private var tasks: [Task<Void, Never>] = []
+    /// Until it knows whom it reads: before, it could keep no entry of theirs.
+    private var beginning: Task<Void, Never>?
     private var asked = Date.distantPast
 
     /// iOS wakes the app for more than one reason at once: they ask one time.
@@ -49,9 +51,11 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     func start(since: Date?, telling tell: @escaping (SourceNews) -> Void) {
         self.tell = tell
         asked = clock.now
+        let beginning = Task { [calls] in await calls.begin() }
+        self.beginning = beginning
         tasks = [
             Task { [weak self, calls, clock] in
-                await calls.begin()
+                await beginning.value
                 // what earlier runs stored, before anything of today. Older days may have come after newer ones, and iOS may
                 // have ended the app before they were told: the hub's newest says nothing of them
                 let all = clock.now.addingTimeInterval(-Self.span)
@@ -142,6 +146,7 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     }
 
     func log(_ entries: [Treatment]) async -> Answer? {
+        await beginning?.value
         var done: [Treatment] = []
         let before = Dictionary((heard?.log.entries ?? []).map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         for entry in entries {

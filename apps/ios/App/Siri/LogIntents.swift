@@ -79,6 +79,7 @@ struct LogTreatmentIntent: AppIntent {
             case .success(let change): return change
             // asked again, with that dose named
             case .failure(.newPen): continue
+            case .failure(.waits): throw NotDone(QuickWords.waitsAloud(doses.map(\.entry)))
             case .failure(.anotherLog): throw NotDone(QuickWords.notSaved + ". " + QuickWords.anotherLog)
             case .failure(.problem(let problem)): throw NotDone(Words.title(problem) + ". " + Words.text(problem))
             }
@@ -136,6 +137,7 @@ struct UndoLastIntent: AppIntent {
             try await continueInForeground("\(words)")
             quick.open(now[0])
             return .result(dialog: "\(words)")
+        case .notYet: throw NotDone(QuickWords.notUndone + ". " + QuickWords.stillStarting)
         case .failed(let problem): throw NotDone(Words.title(problem) + ". " + Words.text(problem))
         }
     }

@@ -18,10 +18,7 @@ import Testing
                 ready: { await world.settled() }, lock: { nil }, treatments: { world.seen.log.entries },
                 alerts: { world.seen.alerts },
                 whose: { LogOwner(history: "me", followed: Followed(whose: .yours, name: nil)) },
-                add: { doses in
-                    let entries = doses.map {
-                        Treatment(k: $0.kind, a: $0.amount, t: $0.at, u: $0.at * 1000, o: .phone)
-                    }
+                add: { entries in
                     _ = await world.logic.log(entries)
                     return .success(LogChange(.added, entries))
                 },

@@ -10,7 +10,7 @@ extension QuickLog.App {
     /// The real app's.
     init(_ logic: LiveLogic, _ model: AppModel) {
         self.init(
-            ready: { [weak logic] in await logic?.settled() },
+            ready: { [weak logic] in await logic?.begun() },
             lock: { [weak model] in model?.logLock },
             treatments: { [weak model] in model?.treatments ?? [] },
             alerts: { [weak model] in model?.alerts ?? AlertFacts() },
@@ -18,7 +18,7 @@ extension QuickLog.App {
                 model.map { LogOwner(history: $0.glucose.history, followed: $0.followed, isSent: $0.source.isLinked) }
             },
             add: { [weak model] in
-                await model?.add($0) ?? .failure(Problem.Error(problem: Problem(doing: .log, why: .noLogic)))
+                await model?.add(quick: $0) ?? .failure(Problem.Error(problem: Problem(doing: .log, why: .noLogic)))
             },
             undo: { [weak model] in await model?.undo($0) },
             pens: { [weak model] doses in
@@ -62,17 +62,22 @@ nonisolated struct LogOwner: Equatable, Sendable {
 /// - A field names its kind and takes a number and nothing else. Words are never read (`readsSentences`).
 /// - Nothing is saved before the person has seen or heard kind and amount and said yes. Carbs typed as a number at a low's own
 ///   field are that yes: the field is for grams of carbs, and *Save Carbs* is pressed beside the number. Insulin is asked for once more.
-/// - One silent notification says what became of it, with *Undo*: a newer one takes its place.
+/// - One silent notification says what became of it, with *Undo*: a newer one takes its place. A question has its own: it stays there until
+///   it is answered.
+/// - iOS may start Sukrara for just the yes. It is saved once it is known where the log is, which another phone or a site may keep; where that
+///   takes longer than iOS waits, it is kept here, that is said, and it is saved later, once (`finish`).
 final class QuickLog {
     /// What Sukrara does for it.
     struct App {
-        /// All that is kept has been read: iOS may have started Sukrara for just this.
+        /// All that is kept has been read, and where the log is and whether it may be added to is known: iOS may have started Sukrara for
+        /// just this.
         var ready: () async -> Void
         var lock: () -> LogLock?
         var treatments: () -> [Treatment]
         var alerts: () -> AlertFacts
         var whose: () -> LogOwner?
-        var add: ([Dose]) async -> Result<LogChange, Problem.Error>
+        /// The same entries again are still one.
+        var add: ([Treatment]) async -> Result<LogChange, Problem.Error>
         var undo: (LogChange) async -> Problem?
         /// The doses that a pen logged near these, and that these could be again (#389).
         var pens: ([Dose]) -> [Treatment]
@@ -128,7 +133,15 @@ final class QuickLog {
         case anotherLog
         /// A pen's dose came meanwhile that this could be: it is asked again, with that one named.
         case newPen
+        /// Sukrara hasn't begun yet: it is kept here, and saved once it has.
+        case waits
         case problem(Problem)
+    }
+
+    /// What was said yes to, as it is saved: its ids are from then, so that it is there once however often it is tried.
+    private struct Yes: Codable, Equatable {
+        var question: Question
+        var entries: [Treatment]
     }
 
     enum Reading: Equatable {
@@ -150,16 +163,32 @@ final class QuickLog {
     private let system: any SystemRings
     private let clock: any TimeSource
     private let url: URL
+    /// The yeses that wait.
+    private let yeses: URL
+    private var isFinishing = false
     private let languages: () -> [String]
     private let hold: () -> () -> Void
+    /// iOS waits about half a minute for what an answer does, and what became of it must be said by then.
+    private let patience: TimeInterval
 
     /// `languages`: those a sentence is tried in, the likeliest first.
     init(
         app: App, system: any SystemRings, clock: any TimeSource, paths: SukraraPaths,
-        languages: @escaping () -> [String] = { QuickLog.languages() }, hold: @escaping () -> () -> Void = { {} }
+        languages: @escaping () -> [String] = { QuickLog.languages() }, hold: @escaping () -> () -> Void = { {} },
+        patience: TimeInterval = 15
     ) {
         (self.app, self.system, self.clock, self.languages, self.hold) = (app, system, clock, languages, hold)
+        self.patience = patience
         url = paths.appSupport.appending(path: "quick.json", directoryHint: .notDirectory)
+        yeses = paths.appSupport.appending(path: "quick-yes.json", directoryHint: .notDirectory)
+    }
+
+    /// false = Sukrara hasn't begun in the time that iOS gives.
+    private func isReady() async -> Bool {
+        await atMost(patience) { [app] in
+            await app.ready()
+            return true
+        } ?? false
     }
 
     /// The app's language, then the person's others that the rules can read: a keyboard says nothing of its own.
@@ -265,7 +294,7 @@ final class QuickLog {
 
     /// Why nothing can be saved here now; nil = it can.
     func refusal() async -> String? {
-        await app.ready()
+        guard await isReady() else { return QuickWords.stillStarting }
         return app.lock().map(Words.lock)
     }
 
@@ -281,13 +310,35 @@ final class QuickLog {
 
     /// The person said yes to `question`.
     func save(_ question: Question) async -> Result<LogChange, NotSaved> {
+        let at = Int64(clock.now.timeIntervalSince1970 * 1000)
+        return await save(
+            Yes(
+                question: question,
+                entries: question.doses.map {
+                    var entry = $0.entry
+                    entry.u = at
+                    return entry
+                }))
+    }
+
+    private func save(_ yes: Yes) async -> Result<LogChange, NotSaved> {
         let release = hold()
         defer { release() }
-        await app.ready()
+        if await isReady() { return await store(yes) }
+        guard (try? keep(waiting + [yes])) != nil else {
+            return .failure(.problem(Problem(doing: .log, why: .notStored)))
+        }
+        Task { await finish() }
+        return .failure(.waits)
+    }
+
+    /// Once Sukrara has begun.
+    private func store(_ yes: Yes) async -> Result<LogChange, NotSaved> {
+        let question = yes.question
         // it may have waited for hours
         guard app.whose()?.history == question.owner else { return .failure(.anotherLog) }
         guard app.pens(question.doses).allSatisfy({ question.pens.contains($0.id) }) else { return .failure(.newPen) }
-        switch await app.add(question.doses) {
+        switch await app.add(yes.entries) {
         case .failure(let failure): return .failure(.problem(failure.problem))
         case .success(let change):
             keep(Last(entries: change.entries, at: now))
@@ -296,6 +347,28 @@ final class QuickLog {
                 body: [whose, isSent ? QuickWords.notThereYet : nil, quiets(question.doses)].compactMap(\.self)
                     .joined(separator: "\n"))
             return .success(change)
+        }
+    }
+
+    private var waiting: [Yes] {
+        (try? Data(contentsOf: yeses)).flatMap { try? JSONDecoder().decode([Yes].self, from: $0) } ?? []
+    }
+    private func keep(_ waiting: [Yes]) throws {
+        guard !waiting.isEmpty else { return try FileManager.default.removeItem(at: yeses) }
+        try StoreFiles.write(JSONEncoder().encode(waiting), to: yeses)
+    }
+    /// Saves the yeses that had to wait, as soon as that can be, and says what became of each. Also at every start: iOS may have ended
+    /// Sukrara before.
+    func finish() async {
+        guard !isFinishing, !waiting.isEmpty else { return }
+        isFinishing = true
+        defer { isFinishing = false }
+        let release = hold()
+        defer { release() }
+        await app.ready()
+        for yes in waiting {
+            await said(await store(yes), of: yes.question)
+            try? keep(waiting.filter { $0 != yes })
         }
     }
 
@@ -315,6 +388,8 @@ final class QuickLog {
         case nothing
         /// They are in the log, and not as they were saved: corrected since, or a pen's by now. They stay.
         case changed([Treatment])
+        /// Sukrara hasn't begun yet. They stay.
+        case notYet
         case failed(Problem)
     }
 
@@ -328,7 +403,7 @@ final class QuickLog {
     func undo(_ saved: [Treatment]) async -> Undone {
         let release = hold()
         defer { release() }
-        await app.ready()
+        guard await isReady() else { return .notYet }
         let there = there(saved)
         guard !there.isEmpty else { return .nothing }
         let changed = there.filter { !$0.isStill }.map(\.now)
@@ -357,7 +432,7 @@ final class QuickLog {
     /// What Siri's drawn answer shows of `saved`.
     enum Shown: Equatable { case there([Treatment]), undone, changed }
     func shown(_ saved: [Treatment]) async -> Shown {
-        await app.ready()
+        _ = await isReady()
         let there = there(saved)
         if !saved.isEmpty, there.count == saved.count, there.allSatisfy(\.isStill) { return .there(there.map(\.now)) }
         return there.isEmpty && last?.isUndone == true && last?.entries.map(\.id) == saved.map(\.id)
@@ -401,11 +476,12 @@ final class QuickLog {
                 await show(
                     .changed(now[0].id), title: QuickWords.notUndone,
                     body: QuickWords.changedSince(now) + " " + QuickWords.tapToOpen)
+            case .notYet: await show(.saved(saved), title: QuickWords.notUndone, body: QuickWords.stillStarting)
             case .failed(let problem):
                 await show(.saved(saved), title: Words.title(problem), body: Words.text(problem))
             }
         case (UNNotificationDefaultActionIdentifier, .changed(let id)?):
-            await app.ready()
+            _ = await isReady()
             if let entry = app.treatments().first(where: { $0.id == id }) { app.openEntry(entry) }
         case (UNNotificationDefaultActionIdentifier, .asks(let question)?):
             app.openForm(question.doses.first?.kind == .carbs ? .carbs : .rapidInsulin)
@@ -415,6 +491,9 @@ final class QuickLog {
     }
 
     private func typed(_ text: String, at kind: TreatmentKind) async {
+        guard await isReady() else {
+            return await show(.again(kind), title: QuickWords.notSaved, body: QuickWords.stillStarting)
+        }
         if let why = await refusal() { return await show(.said, title: QuickWords.notSaved, body: why) }
         switch read(text, at: kind) {
         case .unclear(let why): await show(.again(kind), title: QuickWords.notSaved, body: why)
@@ -437,11 +516,16 @@ final class QuickLog {
             body: QuickWords.details(doses, whose: whose, pens: pens(doses), quiets: quiets(doses)))
     }
 
-    private func saveAsked(_ question: Question) async {
-        guard case .failure(let why) = await save(question) else { return }
+    private func saveAsked(_ question: Question) async { await said(await save(question), of: question) }
+
+    /// Why a yes saved nothing. What was saved is said already.
+    private func said(_ outcome: Result<LogChange, NotSaved>, of question: Question) async {
+        guard case .failure(let why) = outcome else { return }
         switch why {
         case .anotherLog: await show(.said, title: QuickWords.notSaved, body: QuickWords.anotherLog)
         case .newPen: await ask(question.doses)
+        case .waits:
+            await show(.said, title: QuickWords.waits(question.doses.map(\.entry)), body: QuickWords.savedByItself)
         case .problem(let problem):
             // the question stays, to be tried again
             await show(
@@ -469,8 +553,14 @@ final class QuickLog {
         content.threadIdentifier = Self.id
         content.categoryIdentifier = Self.category(note)
         if let data = try? JSONEncoder().encode(note) { content.userInfo = [Self.noteKey: data] }
-        let request = UNNotificationRequest(identifier: Self.id, content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: Self.id(note), content: content, trigger: nil)
         _ = await atMost(PhoneCenter.patience) { [system] in await system.add(request) }
+    }
+
+    /// Each question by what it asks: only the same one again takes its place, for a dose that waits for its yes is in no log yet.
+    nonisolated private static func id(_ note: Note) -> String {
+        guard case .asks(let question) = note else { return id }
+        return category(note) + "." + question.doses.map { "\($0.kind.rawValue)-\($0.amount)" }.joined(separator: "+")
     }
 
     nonisolated private static func category(_ note: Note) -> String {

@@ -18,6 +18,15 @@ nonisolated enum QuickWords {
     static var goOn: String { t(.siri("Continue")) }
     static var saveCarbs: String { t(.siri("Save Carbs")) }
     static var notSaved: String { t(.siri("Not Saved")) }
+    /// A yes that waits until Sukrara has begun.
+    static func waits(_ entries: [Treatment]) -> String { t(.siri("Not saved yet: \(list(entries))")) }
+    static func waitsAloud(_ entries: [Treatment]) -> String {
+        t(.siri("Not saved yet: \(list(entries.map(spoken)))")) + ". " + savedByItself
+    }
+    static var savedByItself: String {
+        t(.siri("Sukrara is still starting. This is kept here and saved by itself. Don't repeat it."))
+    }
+    static var stillStarting: String { t(.siri("Sukrara is still starting. Try again in a moment.")) }
     static var goneSince: String { t(.siri("It isn't in the log any more.")) }
     static var otherNow: String { t(.siri("This was changed or deleted since. See the log in Sukrara.")) }
     static var notUndone: String { t(.siri("Not Undone")) }

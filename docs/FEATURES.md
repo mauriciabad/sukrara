@@ -7166,7 +7166,11 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
 - ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
   voice, a yes) opens it.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
-  Sukrara *Undo* is under the log's title too.
+  Sukrara *Undo* is under the log's title too. A question isn't replaced: each stays until it is answered, and only the same one typed again takes its place.
+- **iOS starts Sukrara for just the answer** when it had ended it: nothing is saved or said before Sukrara knows where the log is and whether it may be
+  added to, so that a dose for somebody you follow, or for the site you read, goes there and never stays on this iPhone alone. Where that takes
+  longer than iOS waits (15 s): *Not saved yet: 4u rapid insulin*, it is kept here and saved by itself, once, also after another start; then *Saved* or
+  *Sent* takes its place. Something typed then is asked for again.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
   account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. With this
   iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
@@ -7178,12 +7182,12 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
 - **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background: the app
   asks for no `audio` background mode until an iPhone shows that it needs one.
-- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`,
+- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriStartedTests` (iOS starts Sukrara for the yes), `SiriAskedTests`, `SiriTextsTests`,
   `GivenAwayTests` (nobody can ask yet).
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
 there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *Not Undone* → a tap opens the entry. *It couldn't be stored* → the question
-stays, *Save* tries again. *Siri asks which, or how much* → say it, or cancel Siri: nothing is saved. *Speaking* → it ends by itself, or press the control again.
+stays, *Save* tries again. *Not saved yet* → it is saved by itself and says so, with *Undo*. *Siri asks which, or how much* → say it, or cancel Siri: nothing is saved. *Speaking* → it ends by itself, or press the control again.
 
 ## Live Activity and widgets (iPhone)
 

@@ -1200,6 +1200,13 @@ final class LiveLogic: Logic {
         await parts.pump.care.settled()
     }
 
+    /// As `settled`, and it is known where the glucose comes from, whose it is and what may be added there.
+    func begun() async {
+        await settled()
+        await desk.begun()
+        await settled()
+    }
+
     // MARK: telling
 
     private func tellHistory() {

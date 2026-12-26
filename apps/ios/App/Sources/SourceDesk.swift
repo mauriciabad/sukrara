@@ -48,6 +48,8 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         var read: SourceChoice.Read
         let source: any LiveSource
         var newest: Date?
+        /// Until it was started.
+        var beginning: Task<Void, Never>?
         /// Stopped, maybe before it began.
         var isOver = false
         /// What it said while it waits, for the moment it takes over.
@@ -513,7 +515,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         // whose it is, before the first answer: *No data* counts from here
         hear(.history(id), from: running)
         // it holds the source no longer than until it has started; the source itself never holds `running`
-        Task { [weak self, running] in
+        running.beginning = Task { [weak self, running] in
             let since = await id.asyncFlatMap { await self?.newest($0) }
             guard let self, !running.isOver else { return }
             running.source.start(since: since) { [weak self, weak running] news in
@@ -879,8 +881,18 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     // MARK: The log
 
-    /// nil = the source keeps none: the hub's own is the log.
-    func log(_ entries: [Treatment]) async -> Answer? { await current?.source.log(entries) }
+    func begun() async {
+        await opening?.value
+        await current?.beginning?.value
+    }
+
+    /// nil = the source keeps none: the hub's own is the log. Never said before it is known where the glucose comes from: a dose for the
+    /// person who is followed would stay on this iPhone. The hub's line may wait for it: nothing that opens here waits for the line.
+    func log(_ entries: [Treatment]) async -> Answer? {
+        await begun()
+        if let current { return await current.source.log(entries) }
+        return isOpen && choice.current == nil ? nil : .failure(.notStored)
+    }
 
     // MARK: Accounts
 

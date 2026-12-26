@@ -24,6 +24,8 @@ enum QuickDoor {
             hold: { ThisApp.time.take("quick log") })
         self.quick = quick
         PhoneAlerts.shared.quick = quick
+        // what was said yes to and had to wait when iOS ended Sukrara
+        Task { await quick.finish() }
         ControlDoor.addTreatment = { [weak model] in
             // a press on the control is somebody there, as a tap on an alert
             PhoneAlerts.shared.opened?()

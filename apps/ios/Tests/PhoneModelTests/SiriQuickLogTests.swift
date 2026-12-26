@@ -51,7 +51,10 @@ import Testing
         quick = Self.quick(world, model, ios, languages)
     }
 
-    var note: UNNotificationContent? { ios.delivered[QuickLog.id] }
+    /// The one that came last: each question has its own, beside what became of the others.
+    var note: UNNotificationContent? {
+        ios.shown.last { $0.hasPrefix(QuickLog.id) }.flatMap { ios.delivered[$0] }
+    }
     var log: [String] { model.treatments.map(Words.treatment) }
     var rings: Set<AlertKind> { model.ringing }
 
@@ -61,6 +64,8 @@ import Testing
     }
     /// The person's answer to the notification that is up.
     func answer(_ action: String, _ typed: String? = nil) async { await take(action, note?.userInfo ?? [:], typed) }
+
+    func answer(_ action: String, of info: [AnyHashable: Any]) async { await take(action, info, nil) }
 
     private func take(_ action: String, _ info: [AnyHashable: Any], _ typed: String?) async {
         guard let answer = QuickLog.answer(action: action, info: info, typed: typed) else {
@@ -182,6 +187,27 @@ import Testing
         #expect(w.note?.title == "Save 18u rapid insulin?")
         #expect(w.note?.body.hasPrefix("You usually take this amount of the other insulin") == true)
         #expect(w.log.count == 20)
+    }
+
+    /// Insulin that waits for its yes is in no log: nothing that comes later takes its question away, and each yes is for its own.
+    @Test func aQuestionStaysUntilItIsAnswered() async {
+        let w = QuickWorld()
+        await w.start()
+        await w.type("4", at: .high)
+        let question = w.note?.userInfo ?? [:]
+        await w.type("15", at: .low)
+        #expect(w.log == ["15g carbs"])
+        await w.type("6", at: .high)
+        await w.type("six", at: .high)
+        #expect(
+            Set(w.ios.delivered.values.map(\.title)) == [
+                "Save 4u rapid insulin?", "Save 6u rapid insulin?", "Not Saved",
+            ])
+        await w.answer(QuickLog.saveAction, of: question)
+        #expect(Set(w.log) == ["15g carbs", "4u rapid insulin"])
+        // the same typed again is one question
+        await w.type("6", at: .high)
+        #expect(w.ios.delivered.values.filter { $0.title == "Save 6u rapid insulin?" }.count == 1)
     }
 
     @Test func aNoSavesNothing() async {

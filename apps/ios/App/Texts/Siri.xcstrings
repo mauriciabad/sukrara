@@ -471,6 +471,16 @@
         }
       }
     },
+    "Not saved yet: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin guardar: %@"
+          }
+        }
+      }
+    },
     "Not understood: “%@”. Check the amounts" : {
       "localizations" : {
         "es" : {
@@ -627,6 +637,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siri, centro de control, botón de acción"
+          }
+        }
+      }
+    },
+    "Sukrara is still starting. This is kept here and saved by itself. Don't repeat it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara aún se está abriendo. Queda aquí y se guardará solo. No lo repitas."
+          }
+        }
+      }
+    },
+    "Sukrara is still starting. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara aún se está abriendo. Vuelve a intentarlo dentro de un momento."
           }
         }
       }

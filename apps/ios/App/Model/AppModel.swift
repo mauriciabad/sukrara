@@ -282,9 +282,14 @@ final class AppModel {
         entries.map { Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin) }
     }
 
-    /// Those said to Siri or typed at an alert (`QuickLog`), each at its own time.
-    func add(_ doses: [Dose]) async -> Result<LogChange, Problem.Error> {
-        await add(doses.map { Treatment(k: $0.kind, a: $0.amount, t: $0.at, u: stamp, o: origin) })
+    /// Those said to Siri or typed at an alert (`QuickLog`), each at its own time and with its id from the yes on.
+    func add(quick entries: [Treatment]) async -> Result<LogChange, Problem.Error> {
+        await add(
+            entries.map {
+                var entry = $0
+                entry.o = origin
+                return entry
+            })
     }
 
     func add(_ new: [Treatment]) async -> Result<LogChange, Problem.Error> {
