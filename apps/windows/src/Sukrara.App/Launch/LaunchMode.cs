@@ -248,8 +248,8 @@ public sealed record LaunchPlan(
     /// <param name="localAppData">Their local app data folder.</param>
     /// <param name="exists">File check used to find a git checkout around the program.</param>
     /// <exception cref="LaunchException">The launch is refused.</exception>
-    /// <remarks>What Windows itself passes: a notification clicked while Sukrara wasn't running
-    /// (<see cref="FromNotification"/>), and that the person has just signed in (<see cref="AtSignIn"/>).</remarks>
+    /// <remarks>What Windows itself passes is understood: a notification clicked while Sukrara wasn't running
+    /// (<see cref="FromNotification"/>), and what the other version does (<see cref="AtSignIn"/>).</remarks>
     public static LaunchPlan Parse(
         IReadOnlyList<string> args, BuildInfo build, Func<string, string?> env, string home, string localAppData,
         Func<string, bool> exists)
@@ -275,7 +275,7 @@ public sealed record LaunchPlan(
             DataScope.Isolated(devHome), build.Distribution);
     }
 
-    /// <summary>What <i>Start with Windows</i> starts the website's version with (<see cref="RunKey"/>): nobody asked for a window,
+    /// <summary>What the website's version starts the Microsoft Store's with (<see cref="OtherVersion.LetIn"/>): nobody asked for a window,
     /// or for this very version.</summary>
     public const string AtSignIn = "--at-sign-in";
 

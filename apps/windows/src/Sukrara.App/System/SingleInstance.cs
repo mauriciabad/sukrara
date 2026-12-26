@@ -16,7 +16,8 @@ namespace Sukrara.App;
 /// for. A dev run has its own folder, so it runs beside the installed app.
 /// <para>The website's version and the Microsoft Store's are one Sukrara here, though each has its own data: what holds the mutex
 /// watches, so there are never two, nor none because each counts on the other. Opened by hand, the one that isn't running asks
-/// whether it is to be the one from now on. Where both start with Windows, the one that was used last stays, without asking.
+/// whether it is to be the one from now on. Where both start with Windows, the one that was used last stays, without asking, if it has a
+/// source.
 /// Either way the other one quits in order and starts with Windows no more.</para>
 /// <para>The first versions of the website know nothing of another one: they hear no wish for their place, and are closed as from
 /// their own menu. They go on starting with Windows.</para></summary>
@@ -29,21 +30,22 @@ sealed class SingleInstance : IDisposable
     static readonly Patience usual = new(Answer: 5, Starting: 60, Quitting: 30);
     /// <summary>A launch, to the one that runs: which version it is, whether Windows started it because the person signed in, when
     /// that version last ran, and what asks whether it is to take the other version's place from now on: nobody at a sign-in, and
-    /// while the other one still watches.</summary>
+    /// while the other one still watches. It is told whether the other one then starts with Windows no more; false = that one is a
+    /// version that doesn't know how.</summary>
     internal sealed record Newcomer(
-        Distribution Version, bool AtSignIn = false, DateTimeOffset LastUsed = default, Func<Change, bool>? TakesOver = null)
+        Distribution Version, bool AtSignIn = false, DateTimeOffset LastUsed = default, Func<bool, bool>? TakesOver = null)
     {
+        /// <summary>It has a source that should bring readings (<see cref="OtherVersion.IsSetUp"/>): without one it takes nobody's place
+        /// at a sign-in, or nobody would alert.</summary>
+        public bool IsSetUp { get; init; } = true;
+        /// <summary>It has all that the other version has. For 0.1.4 alone, which takes the time of use in <see cref="Is.LastUsed"/> for that, and
+        /// else asks before weeks of its own are replaced. Since then each keeps it with its data (<see cref="OtherVersion.HasAllOfThis"/>).</summary>
+        public bool HasItAll { get; init; }
         /// <summary>Whether Windows starts a version that can't say so itself.</summary>
         public Func<bool>? StartsWithWindows { get; init; }
         /// <summary>Closes the version that runs as this process, as its own menu does.</summary>
         public Action<int> Close { get; init; } = TrayIcon.Close;
     }
-
-    /// <summary>What it means that this version takes the other one's place.</summary>
-    /// <param name="StartsNoMore">The other one starts with Windows no more; false = it is one that doesn't know how.</param>
-    /// <param name="HasItAll">The other one has all that this one had. false = this one was used after the other began with what it has, so
-    /// each may have something that the other hasn't.</param>
-    internal readonly record struct Change(bool StartsNoMore, bool HasItAll);
 
     /// <summary>How long (ms) one that was ended may take to let go.</summary>
     const int Ending = 10_000;
@@ -62,8 +64,9 @@ sealed class SingleInstance : IDisposable
     readonly EventWaitHandle ready, quitting, updating;
     /// <summary>The other version is told to give its place up.</summary>
     readonly EventWaitHandle giveUp;
-    /// <summary>Which process it is: its number, and when it started; its version, up to when all that both versions had is in what it
-    /// has, and, once it gives up its place, whether it started with Windows. The first versions of the website write only the first two
+    /// <summary>Which process it is: its number, and when it started; its version, 0.1.4's word for when it was last used
+    /// (<see cref="Newcomer.HasItAll"/>), whether it started with Windows once it gives up its place, and when it was last used before this run,
+    /// or chosen in it. The first versions of the website write only the first two
     /// (<see cref="Said"/>).</summary>
     readonly MemoryMappedFile who;
     /// <summary>The link the asking launch was to open: its length in bytes, then UTF-8. It goes as soon as it is read, for
@@ -78,7 +81,10 @@ sealed class SingleInstance : IDisposable
     /// nobody's.</summary>
     public bool? TookOver { get; private set; }
 
-    /// <summary>What the other version had came over: from now on this one has it all (<see cref="Change"/>).</summary>
+    /// <summary>The person chose this one: it is the one used last, whatever starts after it.</summary>
+    public void IsUsedNow() => Write(Is.Used, DateTimeOffset.UtcNow.UtcTicks);
+
+    /// <summary>What the other version had came over (<see cref="Newcomer.HasItAll"/>).</summary>
     public void HasItAll() => Write(Is.LastUsed, DateTimeOffset.UtcNow.UtcTicks);
 
     /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its folder decides.</summary>
@@ -145,14 +151,16 @@ sealed class SingleInstance : IDisposable
         Write(Is.Id, process.Id);
         Write(Is.Started, process.StartTime.ToFileTimeUtc());
         Write(Is.Version, (long)me.Version);
-        Write(Is.LastUsed, me.LastUsed.UtcTicks);
+        Write(Is.LastUsed, me.HasItAll ? me.LastUsed.UtcTicks : 0);
         Write(Is.StartedWithWindows, 0);
         Write(Is.SaidBy, Read(Is.Started));
+        Write(Is.Used, me.LastUsed.UtcTicks);
+        Write(Is.SaidMoreBy, Read(Is.Started));
         return true;
     }
 
     /// <summary>The numbers in <see cref="who"/>, in their places.</summary>
-    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, All }
+    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, Used, SaidMoreBy, All }
 
     /// <summary>The one whose place is taken knows that there are two versions.</summary>
     bool knowsOfTwo;
@@ -162,6 +170,15 @@ sealed class SingleInstance : IDisposable
 
     /// <summary>0 = it didn't say: the website's, and nobody knows when it was used.</summary>
     long Said(Is what) => KnowsOfTwo ? Read(what) : 0;
+
+    /// <summary>When the one that runs was last used, or chosen since it started.</summary>
+    long ItsLastUse => Read(Is.SaidMoreBy) == Read(Is.Started) ? Read(Is.Used) : Said(Is.LastUsed);
+
+    /// <summary>The one that runs is the other version.</summary>
+    bool IsTheOther => Said(Is.Version) != (long)me.Version;
+
+    /// <summary>Nobody opened this one, and it takes the other version's place all the same.</summary>
+    bool TakesItUnasked => IsTheOther && me.IsSetUp && me.LastUsed.UtcTicks > ItsLastUse;
 
     long Read(Is what)
     {
@@ -184,19 +201,19 @@ sealed class SingleInstance : IDisposable
     /// <summary>Speaks to the running one; true = it is gone, and this one is it now.</summary>
     bool TakeOver(string? opens, Func<bool> endIt, Patience patience, Action<Process> end)
     {
-        var otherVersion = Said(Is.Version) != (long)me.Version;
-        var usedLast = me.LastUsed.UtcTicks > Said(Is.LastUsed);
         // nobody asked for a window
-        if (me.AtSignIn && !(otherVersion && usedLast)) return false;
+        if (me.AtSignIn && !TakesItUnasked) return false;
         // two launches at once: the other one is already asking, and this one has nothing to add, unless it has a link: that one
         // waits for its turn, however long a Sukrara that is still starting takes, or an invite would be lost without a word
         if (!Has(asking, opens is null ? (int)(patience.Answer * 1000) : Timeout.Infinite)) return false;
         try
         {
+            // while this one waited for its turn, another start of its version may have taken the place
+            if (me.AtSignIn && !TakesItUnasked) return false;
             heard.Reset(); // an answer that came too late for the last one who asked
             knowsOfTwo = KnowsOfTwo;
-            if (otherVersion && opens is null
-                && (me.AtSignIn || me.TakesOver?.Invoke(new(StartsNoMore: knowsOfTwo, HasItAll: !usedLast)) == true))
+            if (IsTheOther && opens is null
+                && (me.AtSignIn || me.TakesOver?.Invoke(knowsOfTwo) == true))
             {
                 TookOver = false; // until it has gone, which then says it
                 if (knowsOfTwo) giveUp.Set();

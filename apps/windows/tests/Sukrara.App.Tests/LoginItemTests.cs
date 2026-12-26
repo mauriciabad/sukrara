@@ -131,7 +131,7 @@ public class LoginItemTests
     // switched off in the Task Manager, or in Windows' settings
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", 0x03, 2)]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", 0x07, 2)]
-    // as 0.1.0 wrote it: Windows starts this one
+    // as this one writes it, and as 0.1.4 did above
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", null, 1)]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", 0x03, 2)]
     // another copy would start, not this one
@@ -141,43 +141,13 @@ public class LoginItemTests
             (LoginItem.Status)status,
             new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Of(command, approved is { } b ? [(byte)b, 0, 0, 0] : null));
 
-    /// <summary>Beside the Microsoft Store's version it has to know a sign-in from a person who opens it, or it asks them to choose between
-    /// the two each time. Alone it is started as 0.1.0 is, which refuses an argument: whoever goes back to that one has somebody
-    /// watching after the next sign-in. Only this copy's own entry is written anew.</summary>
+    /// <summary>Without an argument, which 0.1.0 and 0.1.1 refuse to start with: whoever goes back to one of them has somebody watching after
+    /// the next sign-in. 0.1.4 wrote one on a PC with both versions. Only this copy's own entry is written anew.</summary>
     [Theory]
-    [InlineData(true, @"""c:\apps\Sukrara\Sukrara.exe""", @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in")]
-    [InlineData(true, @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", null)]
-    [InlineData(false, @"""C:\Apps\Sukrara\Sukrara.exe""", null)]
-    [InlineData(false, @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", @"""C:\Apps\Sukrara\Sukrara.exe""")]
-    [InlineData(true, @"""D:\Old\Sukrara.exe""", null)]
-    [InlineData(false, @"""D:\Old\Sukrara.exe"" --at-sign-in", null)]
-    [InlineData(true, null, null)]
-    public void ItsEntryIsWrittenAsItHasToBe(bool besideTheStores, string? command, string? renewed) =>
-        Assert.Equal(renewed, new RunKey(@"C:\Apps\Sukrara\Sukrara.exe", () => besideTheStores).Renewed(command));
-
-    /// <summary>A version that doesn't watch is gone back from: it leaves the entry as the one before wrote it.</summary>
-    [Fact]
-    public async Task ItsEntryStaysUntilItWatches()
-    {
-        var (looks, renewed) = (0, 0);
-        await OtherVersion.StartAtSignIn(
-            () => looks == 3, () => renewed++,
-            (_, _) =>
-            {
-                Assert.Equal(0, renewed);
-                looks++;
-                return Task.CompletedTask;
-            }, CancellationToken.None);
-        Assert.Equal((3, 1), (looks, renewed));
-        using var stop = new CancellationTokenSource();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OtherVersion.StartAtSignIn(
-            () => false, () => renewed++,
-            (_, given) =>
-            {
-                stop.Cancel();
-                given.ThrowIfCancellationRequested();
-                return Task.CompletedTask;
-            }, stop.Token));
-        Assert.Equal(1, renewed);
-    }
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", null)]
+    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", @"""C:\Apps\Sukrara\Sukrara.exe""")]
+    [InlineData(@"""D:\Old\Sukrara.exe"" --at-sign-in", null)]
+    [InlineData(null, null)]
+    public void ItsEntryHasNoArgument(string? command, string? renewed) =>
+        Assert.Equal(renewed, new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Renewed(command));
 }

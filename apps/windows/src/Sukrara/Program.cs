@@ -29,31 +29,33 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
             var other = OtherVersion.Of(plan);
-            var atSignIn = args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn;
+            var helper = ParentProcess.IsTheHelper;
+            var (byHand, atSignIn) = OtherVersion.WhoOpened(
+                plan.Distribution, args, PackageIdentity.StartedAtSignIn, Native.StartedByShortcut,
+                installed: Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN") != null, helper, beside: other?.IsInstalled == true);
             var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
             var brings = false;
-            bool TakesOver(SingleInstance.Change change)
+            bool TakesOver(bool startsNoMore)
             {
-                if (other is null || !Ask(other.TakesOver(change))) return false;
-                brings = change.HasItAll || Ask(other.TakesItsHistory(lastUsed), no: true);
+                if (other is null || !Ask(other.TakesOver(startsNoMore))) return false;
+                brings = other.HasAllOfThis || Ask(other.TakesItsHistory, no: true);
                 return true;
             }
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
                 LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
-                { StartsWithWindows = () => RunKey.StartsTheWebsites });
-            if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
-            if (other != null)
+                { IsSetUp = other?.IsSetUp != false, HasItAll = other?.HasAllOfTheOther == true, StartsWithWindows = () => RunKey.StartsTheWebsites });
+            if (only is null)
             {
-                if (brings || other.IsWaiting && Ask(other.ComesAlong))
-                {
-                    if (other.BringOver(asksToStart: only.TookOver == null)) only.HasItAll();
-                    else Message.Show(other.StaysThere.Title, other.StaysThere.Text);
-                }
-                // not one that has just let this one in
-                if (atSignIn && only.TookOver == null) other.LetIn(lastUsed, PackageIdentity.StartAtSignIn);
+                // the running Sukrara opens its window, or the link, instead. The other version monitors: the helper has nothing left to open
+                if (helper) new StopFiles(plan.Data.Paths.Stops).TakeStop();
+                return 0;
             }
+            // behind the app, which monitors meanwhile
+            _ = other?.Begins(new(only.TookOver, only.IsUsedNow, only.HasItAll), brings, lastUsed, byHand, new(
+                Ask, Message.Tell, failed => Message.Show(failed.Title, failed.Text), () => AppServices.StartWithWindows(plan.Distribution),
+                PackageIdentity.Start, () => RunKey.StartsTheWebsites, seconds => Task.Delay(TimeSpan.FromSeconds(seconds))));
             settings = Settings(plan);
         }
         catch (LaunchException e)
