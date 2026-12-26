@@ -26,7 +26,7 @@ jobs:
           git diff > format.patch; wc -l format.patch
       - name: Tests
         working-directory: apps/android
-        run: ./gradlew --no-daemon --continue :feature:treatments:testDebugUnitTest
+        run: ./gradlew --no-daemon --continue :feature:treatments:testDebugUnitTest :core:model:test
       - name: The alerts' tests
         if: always()
         working-directory: apps/android
@@ -44,26 +44,7 @@ jobs:
           path: |
             apps/android/format.patch
             apps/android/feature/treatments/build/outputs/roborazzi/voice*.png
-            apps/android/feature/treatments/build/test-results/**/*Voice*.xml
+            apps/android/feature/treatments/build/test-results/**/*.xml
             apps/android/monitor/build/test-results/**/*Listens*.xml
-            apps/android/monitor/build/test-results/**/*RingAhead*.xml
             apps/android/monitor/build/test-results/**/*SoundGap*.xml
           if-no-files-found: ignore
-  # the debug app of this commit, for the emulator: does an alert sound at once while the microphone listens?
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/gradle
-        with:
-          cache: test
-      - name: Debug app
-        working-directory: apps/android
-        run: ./gradlew --no-daemon :app:assembleFullDebug
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: apk
-          path: apps/android/app/build/outputs/apk/full/debug/*.apk
-          if-no-files-found: error
-          retention-days: 1

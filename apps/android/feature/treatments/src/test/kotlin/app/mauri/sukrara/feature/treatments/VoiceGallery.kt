@@ -173,8 +173,8 @@ class VoiceGallery {
         size: String,
         only: List<String> = listOf(""),
     ) {
-        val shots = shots.filter { s -> only.any(s.name::startsWith) }
-        var shot by mutableStateOf(shots.first())
+        val chosen = shots.filter { s -> only.any(s.name::startsWith) }
+        var shot by mutableStateOf(chosen.first())
         var dark by mutableStateOf(false)
         val scopes = mutableListOf<CoroutineScope>()
         compose.setContent {
@@ -207,7 +207,7 @@ class VoiceGallery {
             }
         }
         try {
-            for (s in shots) {
+            for (s in chosen) {
                 for (isDark in listOf(false, true)) {
                     shot = s
                     dark = isDark
