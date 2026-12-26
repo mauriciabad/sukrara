@@ -18,17 +18,18 @@ def clean(line):
 def build(lines):
     seen, out = set(), []
     for n, line in enumerate(lines):
-        if not re.search(r"(^|[ :])(fatal )?error: ", line) or line in seen:
+        # what only repeats that something failed, and the drawing under a line of code
+        if not re.search(r"(^|[ :])(fatal )?error: ", line) or line in seen or re.match(r"\s*\d* *\||error: (SwiftCompile|SwiftEmitModule|SwiftDriver|Build failed)", line):
             continue
         seen.add(line)
         out.append(line[:400])
-        # the line it is about, as the compiler shows it, unless the message says it all
         for more in lines[n + 1 : n + 12]:
-            if re.search(r"(error|warning): ", more) and not re.match(r"\s*\d* *\|", more):
+            if re.search(r": (error|warning): ", more):
                 break
-            if re.match(r"\s*\| +[|`]- note", more):
-                out.append("    " + more.strip()[:300])
-    return out[:120] or ["(no line with an error; the end of the log:)"] + [x[:300] for x in lines[-40:]]
+            note = re.match(r"\s*\| +[|`]- (note: .*)", more)
+            if note and "    " + note.group(1)[:300] != out[-1]:
+                out.append("    " + note.group(1)[:300])
+    return out[:200] or ["(no line with an error; the end of the log:)"] + [x[:300] for x in lines[-40:]]
 
 
 def tests(lines):
