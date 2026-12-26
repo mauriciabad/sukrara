@@ -136,7 +136,7 @@ struct SaidRow: View {
         case .some(let problem): Said(problem, dictation.language)
         case nil:
             if let unclear = dictation.form?.unclear, unclear.why != .odd {
-                SaidLine(text: SaidWords.why(unclear, in: dictation.language))
+                SaidLine(text: SaidWords.why(unclear.why, unclear.words, in: dictation.language))
             }
             ForEach(dictation.form?.otherTime ?? [], id: \.kind) { SaidLine(text: SaidWords.otherTime($0)) }
         }

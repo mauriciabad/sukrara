@@ -11,7 +11,7 @@ nonisolated extension LocalizedStringResource {
     }
 }
 
-/// What the form says about dictation, in App/Texts/Voice.xcstrings. Why a sentence isn't clear: `QuickWords.why`.
+/// What the form says about dictation, in App/Texts/Voice.xcstrings.
 enum SaidWords {
     private static func t(_ text: LocalizedStringResource) -> String { String(localized: text) }
 
@@ -34,10 +34,9 @@ enum SaidWords {
     }
 
     /// Why a sentence isn't clear as a whole: contracts/assistants' words, with an example in the language that is listened to.
-    static func why(_ unclear: Unclear, in language: String) -> String {
-        let words = unclear.words
+    static func why(_ why: Why, _ words: String, in language: String) -> String {
         let sentence = SpokenLanguage.example(language), carbs = SpokenLanguage.example(language, carbs: true)
-        return switch unclear.why {
+        return switch why {
         case .nothing: t(.voice("No treatment heard. Say, for example: “\(sentence)”"))
         case .question: t(.voice("That sounds like a question. Say what you took"))
         case .denied: t(.voice("There was a “no” in it. Say only what you took"))
@@ -82,7 +81,7 @@ enum SaidWords {
         }
         let time =
             form.when.pick == .now ? nil : Words.time(form.when.shown(now: Int64(Date.now.timeIntervalSince1970)))
-        let why = form.unclear.flatMap { $0.why == .odd ? nil : why($0, in: dictation.language) }
+        let why = form.unclear.flatMap { $0.why == .odd ? nil : self.why($0.why, $0.words, in: dictation.language) }
         let odd = form.odd.map { kind, odd in self.odd(odd, kind, text(kind, form.fields)) }
         return ([problem] + amounts + [time] + odd + form.otherTime.map(otherTime) + [why])
             .compactMap(\.self).joined(separator: ". ")
