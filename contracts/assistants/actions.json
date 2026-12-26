@@ -1,0 +1,212 @@
+{
+ "about": "THE list of what an assistant can ask of Sukrara or do in it (docs/69-assistants.md 'One list, one door'): Siri, Gemini, ChatGPT, Claude, the microphone, all of them. An assistant's tools, intents and functions are named, described and limited by this list, never by hand. `does`: read (changes nothing) or write. `switch`: which of the two switches it needs, both off until the person turns them on: ask or change. `title`: its name for a person. `model`: its description for a language model. `parameters`: `type` amount (a number of `unit`s, `step`s apart from `min` to `max`), integer, choice (one of `values`) or text; not `required` = may be left out, then `default`. `atLeastOne`: of these parameters one must be there. `answers`: what is said back. `errors`: the reasons in `errors` below it can fail with; an error never carries a glucose value or an amount. Order: the order a person sees them in.",
+ "actions": [
+  {
+   "id": "glucose_now", "does": "read", "switch": "ask",
+   "title": {"en": "Glucose now", "es": "Glucosa ahora"},
+   "model": {
+    "en": "The latest glucose of the person who wears the sensor: value, unit, trend, range and how long ago it was measured. Call it again for every question about now: an earlier answer is old within minutes. Say the age and, when the answer names a person, whose glucose it is. If it fails there is no current value: say so, and give no number. Never suggest insulin, a dose or a change of therapy.",
+    "es": "La última glucosa de la persona que lleva el sensor: valor, unidad, tendencia, rango y hace cuánto se midió. Pídela de nuevo para cada pregunta sobre ahora: una respuesta anterior queda vieja en minutos. Di la antigüedad y, si la respuesta nombra a una persona, de quién es. Si falla, no hay valor actual: dilo, sin ningún número. No sugieras nunca insulina, una dosis ni un cambio de tratamiento."
+   },
+   "parameters": [],
+   "answers": {
+    "en": "The value, its trend, its range and its age as a finished sentence; whose it is when it isn't one's own.",
+    "es": "El valor, su tendencia, su rango y su antigüedad en una frase terminada; de quién es cuando no es la propia."
+   },
+   "errors": ["no_value", "off"]
+  },
+  {
+   "id": "glucose_period", "does": "read", "switch": "ask",
+   "title": {"en": "Glucose over a period", "es": "Glucosa en un periodo"},
+   "model": {
+    "en": "A summary of the glucose over a period, already worked out: average, time in range, the lowest and the highest value with their times, and how many lows there were. Repeat its numbers as they are: don't work out others from them. Never suggest insulin, a dose or a change of therapy.",
+    "es": "Un resumen de la glucosa en un periodo, ya calculado: media, tiempo en rango, el valor más bajo y el más alto con su hora, y cuántas bajas hubo. Repite sus números tal cual: no calcules otros con ellos. No sugieras nunca insulina, una dosis ni un cambio de tratamiento."
+   },
+   "parameters": [
+    {
+     "name": "period", "type": "choice", "required": false, "default": "today",
+     "title": {"en": "Period", "es": "Periodo"},
+     "values": [
+      {"id": "last_night", "title": {"en": "Last night", "es": "Anoche"}},
+      {"id": "today", "title": {"en": "Today", "es": "Hoy"}},
+      {"id": "yesterday", "title": {"en": "Yesterday", "es": "Ayer"}},
+      {"id": "7_days", "title": {"en": "Last 7 days", "es": "Últimos 7 días"}},
+      {"id": "14_days", "title": {"en": "Last 14 days", "es": "Últimos 14 días"}},
+      {"id": "30_days", "title": {"en": "Last 30 days", "es": "Últimos 30 días"}},
+      {"id": "90_days", "title": {"en": "Last 90 days", "es": "Últimos 90 días"}}
+     ]
+    }
+   ],
+   "answers": {
+    "en": "The period, the average, the time in range, the lowest and the highest value with their times, the number of lows, and how much of the period has readings.",
+    "es": "El periodo, la media, el tiempo en rango, el valor más bajo y el más alto con su hora, el número de bajas y cuánto del periodo tiene lecturas."
+   },
+   "errors": ["no_readings", "off"]
+  },
+  {
+   "id": "last_treatments", "does": "read", "switch": "ask",
+   "title": {"en": "Last treatments", "es": "Últimos tratamientos"},
+   "model": {
+    "en": "The treatments logged in the last hours, newest first: rapid insulin, long-acting insulin and carbs, with amounts and times. What isn't in it may still have been taken: it only wasn't logged. Never suggest insulin, a dose or a change of therapy.",
+    "es": "Los tratamientos apuntados en las últimas horas, primero el más reciente: insulina rápida, insulina lenta e hidratos, con cantidad y hora. Lo que no está puede haberse tomado igual: solo es que no se apuntó. No sugieras nunca insulina, una dosis ni un cambio de tratamiento."
+   },
+   "parameters": [
+    {
+     "name": "hours", "type": "integer", "unit": "h", "min": 1, "max": 72, "required": false, "default": 24,
+     "title": {"en": "Hours back", "es": "Horas atrás"}
+    },
+    {
+     "name": "kind", "type": "choice", "required": false,
+     "title": {"en": "Kind", "es": "Tipo"},
+     "values": [
+      {"id": "rapid", "title": {"en": "Rapid insulin", "es": "Insulina rápida"}},
+      {"id": "long", "title": {"en": "Long-acting insulin", "es": "Insulina lenta"}},
+      {"id": "carbs", "title": {"en": "Carbs", "es": "Hidratos"}}
+     ]
+    }
+   ],
+   "answers": {
+    "en": "Each treatment's kind, amount and time; that there is none in those hours.",
+    "es": "El tipo, la cantidad y la hora de cada tratamiento; que no hay ninguno en esas horas."
+   },
+   "errors": ["off"]
+  },
+  {
+   "id": "log", "does": "write", "switch": "change",
+   "title": {"en": "Log a treatment", "es": "Apuntar un tratamiento"},
+   "model": {
+    "en": "Logs what the person says they have already taken or eaten: units of rapid insulin, units of long-acting insulin, grams of carbs. Only amounts the person said, never one you worked out, estimated or suggested. Grams are carbs, not the weight of food. A plan, a question or something not taken isn't logged. If the kind or the amount isn't clear, ask first. Logging can quiet alerts. It is saved only when the answer says so: repeat the kind and the amount from the answer.",
+    "es": "Apunta lo que la persona dice que ya se ha puesto o ha comido: unidades de insulina rápida, unidades de insulina lenta, gramos de hidratos. Solo cantidades que ha dicho la persona, nunca una que tú hayas calculado, estimado o sugerido. Los gramos son de hidratos, no el peso de la comida. Un plan, una pregunta o algo que no se ha tomado no se apunta. Si el tipo o la cantidad no están claros, pregunta antes. Apuntar puede silenciar alertas. Está guardado solo cuando la respuesta lo dice: repite el tipo y la cantidad de la respuesta."
+   },
+   "parameters": [
+    {
+     "name": "rapid", "type": "amount", "unit": "u", "min": 0.1, "max": 100, "step": 0.1, "required": false,
+     "title": {"en": "Rapid insulin", "es": "Insulina rápida"}
+    },
+    {
+     "name": "long", "type": "amount", "unit": "u", "min": 0.1, "max": 100, "step": 0.1, "required": false,
+     "title": {"en": "Long-acting insulin", "es": "Insulina lenta"}
+    },
+    {
+     "name": "carbs", "type": "amount", "unit": "g", "min": 1, "max": 500, "step": 1, "required": false,
+     "title": {"en": "Carbs", "es": "Hidratos"}
+    },
+    {
+     "name": "minutes_ago", "type": "integer", "unit": "min", "min": 0, "max": 720, "required": false, "default": 0,
+     "title": {"en": "Minutes ago", "es": "Minutos atrás"}
+    },
+    {
+     "name": "request", "type": "text", "max": 64, "required": false,
+     "title": {"en": "This request's own id: the same one sent twice is logged once", "es": "Identificador de esta petición: la misma enviada dos veces se apunta una vez"}
+    }
+   ],
+   "atLeastOne": ["rapid", "long", "carbs"],
+   "answers": {
+    "en": "That it is saved, whose it is, each kind with its amount and time, and what goes quiet until when.",
+    "es": "Que está guardado, de quién es, cada tipo con su cantidad y hora, y qué se silencia y hasta cuándo."
+   },
+   "errors": ["off", "not_allowed", "amount", "not_saved_yet"]
+  },
+  {
+   "id": "correct_last", "does": "write", "switch": "change",
+   "title": {"en": "Correct the last treatment", "es": "Corregir el último tratamiento"},
+   "model": {
+    "en": "Changes the amount of the last treatment this same assistant logged, when the person says it was another. Other treatments are changed in Sukrara.",
+    "es": "Cambia la cantidad del último tratamiento que apuntó este mismo asistente, cuando la persona dice que era otra. Los demás se cambian en Sukrara."
+   },
+   "parameters": [
+    {
+     "name": "kind", "type": "choice", "required": false,
+     "title": {"en": "Kind", "es": "Tipo"},
+     "values": [
+      {"id": "rapid", "title": {"en": "Rapid insulin", "es": "Insulina rápida"}},
+      {"id": "long", "title": {"en": "Long-acting insulin", "es": "Insulina lenta"}},
+      {"id": "carbs", "title": {"en": "Carbs", "es": "Hidratos"}}
+     ]
+    },
+    {
+     "name": "amount", "type": "amount", "limitsOf": "the kind's in `log`", "required": true,
+     "title": {"en": "Amount", "es": "Cantidad"}
+    }
+   ],
+   "answers": {
+    "en": "The kind, the amount it was and the amount it is now.",
+    "es": "El tipo, la cantidad que era y la que es ahora."
+   },
+   "errors": ["off", "not_allowed", "amount", "nothing_to_change", "not_saved_yet"]
+  },
+  {
+   "id": "undo_last", "does": "write", "switch": "change",
+   "title": {"en": "Undo the last treatment", "es": "Deshacer el último tratamiento"},
+   "model": {
+    "en": "Deletes what this same assistant logged last, when the person says it is wrong or didn't happen.",
+    "es": "Borra lo último que apuntó este mismo asistente, cuando la persona dice que está mal o que no ha pasado."
+   },
+   "parameters": [],
+   "answers": {
+    "en": "What was deleted: the kind, the amount and the time.",
+    "es": "Qué se ha borrado: el tipo, la cantidad y la hora."
+   },
+   "errors": ["off", "not_allowed", "nothing_to_change", "not_saved_yet"]
+  },
+  {
+   "id": "mute", "does": "write", "switch": "change",
+   "title": {"en": "Mute alerts", "es": "Silenciar alertas"},
+   "model": {
+    "en": "Mutes one side's alerts on this device for some minutes, only when the person asks for it. It always ends by itself, and there is no way to mute all of them.",
+    "es": "Silencia las alertas de un lado en este dispositivo durante unos minutos, solo cuando la persona lo pide. Siempre termina sola, y no hay forma de silenciarlas todas."
+   },
+   "parameters": [
+    {
+     "name": "side", "type": "choice", "required": true,
+     "title": {"en": "Alerts", "es": "Alertas"},
+     "values": [
+      {"id": "low", "title": {"en": "Low", "es": "Bajas"}},
+      {"id": "high", "title": {"en": "High", "es": "Altas"}}
+     ]
+    },
+    {
+     "name": "minutes", "type": "integer", "unit": "min", "min": 1, "max": 720, "required": true,
+     "title": {"en": "Minutes", "es": "Minutos"}
+    }
+   ],
+   "answers": {
+    "en": "Which alerts are muted, on which device and until what time.",
+    "es": "Qué alertas se silencian, en qué dispositivo y hasta qué hora."
+   },
+   "errors": ["off"]
+  },
+  {
+   "id": "unmute", "does": "write", "switch": "change",
+   "title": {"en": "Unmute alerts", "es": "Reactivar alertas"},
+   "model": {
+    "en": "Turns the muted alerts of one side back on, on this device.",
+    "es": "Vuelve a activar las alertas silenciadas de un lado en este dispositivo."
+   },
+   "parameters": [
+    {
+     "name": "side", "type": "choice", "required": true,
+     "title": {"en": "Alerts", "es": "Alertas"},
+     "values": [
+      {"id": "low", "title": {"en": "Low", "es": "Bajas"}},
+      {"id": "high", "title": {"en": "High", "es": "Altas"}}
+     ]
+    }
+   ],
+   "answers": {
+    "en": "Which alerts sound again, on which device.",
+    "es": "Qué alertas vuelven a sonar, en qué dispositivo."
+   },
+   "errors": ["off"]
+  }
+ ],
+ "errors": [
+  {"id": "no_value", "en": "Sukrara has no current glucose value.", "es": "Sukrara no tiene un valor de glucosa actual."},
+  {"id": "no_readings", "en": "There are no readings in that period.", "es": "No hay lecturas en ese periodo."},
+  {"id": "off", "en": "This is turned off in Sukrara.", "es": "Esto está desactivado en Sukrara."},
+  {"id": "not_allowed", "en": "This device can't add treatments. Nothing was saved.", "es": "Este dispositivo no puede añadir tratamientos. No se ha guardado nada."},
+  {"id": "amount", "en": "That amount isn't possible. Nothing was saved.", "es": "Esa cantidad no es posible. No se ha guardado nada."},
+  {"id": "nothing_to_change", "en": "This assistant hasn't logged anything it can change.", "es": "Este asistente no ha apuntado nada que pueda cambiar."},
+  {"id": "not_saved_yet", "en": "Sent. The wearer's phone doesn't have it yet. Don't repeat it.", "es": "Enviado. El móvil de quien lleva el sensor aún no lo tiene. No lo repitas."}
+ ]
+}
