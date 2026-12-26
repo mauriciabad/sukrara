@@ -3,6 +3,13 @@
 Each release of Sukrara for Windows (GitHub tag `windows-v<version>`), newest first: `tools/release/release.py` writes each entry
 from the [change files](../../changes/README.md) that name it.
 
+## 0.1.1 — 2026-12-26
+
+- **More of a damaged history comes back.** When your saved readings are damaged, Sukrara begins a new history and brings back everything it
+  can still read. If a backup or a virus scanner had a part of the damaged one locked at that moment, Sukrara took that part for damaged too
+  and gave it up. Now it tries again. Some damage it didn't notice at all; now it does. And if you had stopped following somebody, what they
+  had logged comes back as theirs, never as yours.
+
 ## 0.1.0 — 2026-12-26
 
 - **Sukrara for Windows**: your glucose, or that of someone you follow, on the taskbar of a PC or floating over the other windows, with its
