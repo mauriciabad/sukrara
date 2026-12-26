@@ -81,6 +81,8 @@ final class LiveLogic: Logic {
     private var outsideDue: (() -> Void)?
     private let hold: (String) -> @Sendable () -> Void
     private let line = Line()
+    /// Something in the log isn't on the disk yet (`keepLogAfterwards`).
+    private var isLogDue = false
     private var beat: Task<Void, Never>?
     /// Where iOS says that the clock or the time zone was changed.
     private let changes: NotificationCenter
@@ -204,7 +206,7 @@ final class LiveLogic: Logic {
         case .answered(let at):
             answered = at
             // that it knew of no other sensor holds after a restart too: No data doesn't ring before its next answer
-            if let sensor, sensor.isOver(at: clock.now) { await keepLog { $0.answered = at } }
+            if let sensor, sensor.isOver(at: clock.now) { keepLogAfterwards { $0.answered = at } }
             sensorAfterwards()
         case .why(let now):
             let said = alertWhy
@@ -215,7 +217,7 @@ final class LiveLogic: Logic {
         case .sensor(let now):
             sensor = now
             share?.sensor(now)
-            await keepLog { $0.sensor = now }
+            keepLogAfterwards { $0.sensor = now }
             tell(.sensor(sensor))
             sensorAfterwards()
             if now != nil { alerts.sourceAnswered() }
@@ -313,6 +315,7 @@ final class LiveLogic: Logic {
             return
         }
         endSharing()
+        if isLogDue { await keepLog { _ in } }
         if history != nil || state.history != nil {
             alerts.resetMonitoring()
             toldSensor = nil
@@ -595,7 +598,21 @@ final class LiveLogic: Logic {
     private func keepLog(_ change: (inout KeptLog) -> Void) async {
         guard let history else { return }
         change(&self.history!.files.log)
+        isLogDue = false
         try? await history.files.file.save(self.history!.files.log)
+    }
+
+    /// Known at once, and written once what came with it is done: a reading that comes behind it may ring, and doesn't wait for a file.
+    private func keepLogAfterwards(_ change: (inout KeptLog) -> Void) {
+        guard history != nil else { return }
+        change(&history!.files.log)
+        guard !isLogDue else { return }
+        isLogDue = true
+        let release = hold("log")
+        line.add { [weak self] in
+            defer { release() }
+            if let self, isLogDue { await keepLog { _ in } }
+        }
     }
 
     func log(_ entries: [Treatment]) async -> Answer {
@@ -928,7 +945,7 @@ final class LiveLogic: Logic {
 
     /// All that came so far is handled and on the disk.
     func settled() async {
-        repeat { await line.answer(()) {} } while isSensorDue
+        repeat { await line.answer(()) {} } while line.isBusy
     }
 
     // MARK: telling
@@ -1121,42 +1138,53 @@ final class LiveLogic: Logic {
     }
 }
 
-/// One thing after the other, in the order they came.
+/// One thing after the other, in the order they came. It begins in the turn after the first one came, with all that came by then.
 final class Line {
-    private let work: AsyncStream<@MainActor () async -> Void>
-    private let into: AsyncStream<@MainActor () async -> Void>.Continuation
-    private var task: Task<Void, Never>?
+    private var work: [@MainActor () async -> Void] = []
+    /// The one being done counts too.
     private var waiting = 0
+    private var idle: (() -> Void)?
+    private var isGoing = false
+    private var isStopped = false
 
-    init() { (work, into) = AsyncStream.makeStream() }
+    /// Something is being done, or waits for it.
+    var isBusy: Bool { waiting > 0 }
 
     /// `idle`: each time nothing waits any more.
     func start(idle: @escaping () -> Void) {
-        guard task == nil else { return }
-        task = Task { [work, weak self] in
-            for await one in work {
-                await one()
-                self?.waiting -= 1
-                if self?.waiting == 0 { idle() }
-            }
-        }
+        guard self.idle == nil else { return }
+        self.idle = idle
+        go()
     }
 
     func add(_ one: @escaping @MainActor () async -> Void) {
+        guard !isStopped else { return }
         waiting += 1
-        into.yield(one)
+        work.append(one)
+        go()
+    }
+
+    private func go() {
+        guard let idle, !isGoing, !work.isEmpty else { return }
+        isGoing = true
+        Task {
+            while !work.isEmpty {
+                await work.removeFirst()()
+                waiting -= 1
+                if waiting == 0 { idle() }
+            }
+            isGoing = false
+        }
     }
 
     /// Waits for its turn, does `one` and gives what it said; `stopped` when the line ended before.
     func answer<T: Sendable>(_ stopped: T, _ one: @escaping @MainActor () async -> T) async -> T {
-        await withCheckedContinuation { said in
-            waiting += 1
-            let done = into.yield { said.resume(returning: await one()) }
-            if case .terminated = done { said.resume(returning: stopped) }
-        }
+        guard !isStopped else { return stopped }
+        return await withCheckedContinuation { said in add { said.resume(returning: await one()) } }
     }
 
-    func stop() { into.finish() }
+    /// What came before is still done.
+    func stop() { isStopped = true }
 }
 
 extension SourceKind {

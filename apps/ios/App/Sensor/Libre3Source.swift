@@ -94,7 +94,7 @@ final class Libre3Source: SensorSource {
             // no reading is of a time to come: that one is from before the clock was set back
             newest = max(min(newest ?? .distantPast, .now), readings.map(\.t).max() ?? .distantPast)
             // the wake doesn't end before they are on the disk and judged
-            let release = ThisApp.time.take("reading")
+            let release = ThisApp.time.take("reading", anew: true)
             guard let tell else { return release() }
             tell(.readings(readings))
             tell(.stored { release() })
