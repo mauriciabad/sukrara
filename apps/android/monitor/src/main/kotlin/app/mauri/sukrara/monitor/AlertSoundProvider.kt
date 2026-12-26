@@ -105,8 +105,8 @@ class AlertSoundProvider : ContentProvider() {
          * Who plays the notifications' sounds (AOSP `NotificationPlayer`), so that its request means "it sounds now": System UI, under
          * this name on every phone, and Android vouches for a caller's name. Anybody may open an alert's sound: a sound picker for its
          * preview, an app that reads the other apps' notifications, Android's system process that looks at it. Taken for Android's,
-         * that would keep an alert silent. A phone that plays them in another package just never asks ([RingProof] then goes by the
-         * sounds that start).
+         * that would keep an alert silent. On a phone that plays them in another package, or without asking anew, every alert would sound
+         * twice, Android's and 3 s later Sukrara's (`RingProof`). None is known; Android 13 to 17 all do it like this.
          */
         const val ANDROIDS_PLAYER = "com.android.systemui"
     }

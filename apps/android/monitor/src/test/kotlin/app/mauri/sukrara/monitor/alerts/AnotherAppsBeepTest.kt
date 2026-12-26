@@ -11,12 +11,14 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * #431: Android withholds an alert's sound while another app listens, and that app beeps itself: Google's recogniser for 0.3 to 0.7 s, as
- * it ends, with the usage of a notification's sound (measured on Android 14 and 16). A beep is no alert, whenever Sukrara started and
- * whatever kept Android quiet.
+ * it starts and as it ends, with the usage of a notification's sound (measured on Android 14 and 16). A beep is no alert, whenever Sukrara
+ * started, whatever kept Android quiet and wherever in the wait it comes.
  */
 class AnotherAppsBeepTest {
     private val phone = FakeRingPhone()
@@ -29,8 +31,11 @@ class AnotherAppsBeepTest {
             DueRing("no_data", AlertKind.NO_DATA, alarm = false),
         )
 
-    /** When the beep begins, from the post on (ms): told to stop for an alert, the recogniser beeps from right before it to right after. */
-    private val beeps = listOf(-500L, -100L, 0L, 200L, 300L, 500L, 900L)
+    /**
+     * When the beep begins, from the post on (ms): told to stop for an alert, the recogniser beeps from right before it to right after;
+     * ending by itself at any moment (the low that stayed silent: 1.6 s). The wait is over after 3 s, or 4.
+     */
+    private val beeps = listOf(-700L, -100L, 0L, 200L, 300L, 500L, 900L, 1_600L, 2_500L, 2_900L, 3_500L, 3_900L)
 
     private val silencers = listOf(null, Silencer.UNLOCKED, Silencer.CAR)
 
@@ -47,12 +52,12 @@ class AnotherAppsBeepTest {
     ): Rang {
         phone.played.clear()
         launch {
-            delay(at + 500)
+            delay(at + 700)
             phone.sounds++
             delay(ms)
             phone.sounds--
         }
-        delay(500)
+        delay(700)
         proof.expect(alert)
         return proof.prove(listOf(alert)).single().also { delay(60_000) }
     }
@@ -91,9 +96,14 @@ class AnotherAppsBeepTest {
             }
         }
 
+    /** A sound that nothing asks Sukrara for: all there is of it is that it plays. */
+    private fun chosenInAndroidsSettings() {
+        phone.chosen = { kind, alarm -> RingFacts(kind, alarm, asksUs = false, usage = if (alarm) 4 else 10) }
+    }
+
     @Test fun `nor does a beep pass for a sound the person chose in Android's settings`() =
         runTest {
-            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, asksUs = false, usage = if (alarm) 4 else 10) }
+            chosenInAndroidsSettings()
             for (alert in alerts) {
                 for (why in silencers) {
                     phone.silencer = why
@@ -101,6 +111,127 @@ class AnotherAppsBeepTest {
                         ours(alert, beside(proof(), alert, at, ms), "${alert.kind}, $why, a beep of $ms ms, $at ms from the post")
                     }
                 }
+            }
+        }
+
+    /** An app that dictates again and again: a beep as it starts to listen, and another as it ends. */
+    @Test fun `nor do many beeps, one after the other`() =
+        runTest {
+            for (chosen in listOf(false, true)) {
+                if (chosen) chosenInAndroidsSettings()
+                for (alert in alerts) {
+                    phone.played.clear()
+                    val proof = proof()
+                    proof.expect(alert)
+                    val beeps =
+                        launch {
+                            repeat(20) {
+                                phone.sounds = 1
+                                delay(700)
+                                phone.sounds = 0
+                                delay(200)
+                            }
+                        }
+                    val from = currentTime
+                    ours(alert, proof.prove(listOf(alert)).single(), "${alert.kind}, chosen: $chosen")
+                    assertTrue("${currentTime - from} ms", currentTime - from <= RingProof.PLAYS_MS + RingProof.ENOUGH_MS)
+                    beeps.join()
+                    delay(60_000)
+                }
+            }
+        }
+
+    /** From the first ring on, and with a beep before it or none. */
+    @Test fun `where Android plays the sound the person chose it is heard once`() =
+        runTest {
+            chosenInAndroidsSettings()
+            for (length in listOf(null, 400L, 4_000L)) {
+                phone.length = length
+                val lasts = length ?: 2_000
+                for (alert in alerts) {
+                    for (beep in listOf(0L, 700L)) {
+                        val proof = proof()
+                        repeat(2) {
+                            val from = currentTime
+                            proof.expect(alert)
+                            launch {
+                                phone.players += "a beep"
+                                delay(beep)
+                                phone.players -= "a beep"
+                            }
+                            launch {
+                                delay(900)
+                                phone.players += "Android"
+                                delay(lasts)
+                                phone.players -= "Android"
+                            }
+                            val rang = proof.prove(listOf(alert)).single()
+                            assertEquals("${alert.kind}, $length ms long, a beep of $beep ms: ${rang.words}", By.ANDROID, rang.by)
+                            assertTrue("${currentTime - from} ms", currentTime - from <= 900 + minOf(lasts, RingProof.ENOUGH_MS))
+                            delay(60_000)
+                        }
+                    }
+                }
+            }
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    @Test fun `a sound that is over before the one the person chose would be isn't that one`() =
+        runTest {
+            chosenInAndroidsSettings()
+            for ((length, ms) in listOf(700L to 400L, 1_500L to 1_200L, 30_000L to 1_300L)) {
+                phone.length = length
+                for (alert in alerts) ours(alert, beside(proof(), alert, 900, ms), "${alert.kind}, $ms ms of $length")
+            }
+        }
+
+    /** System UI lets go of the last alert's player as the new one's starts. */
+    @Test fun `the sound of an alert that takes the last one's place is the new one's`() =
+        runTest {
+            chosenInAndroidsSettings()
+            val proof = proof()
+            val alert = alerts.first()
+            phone.players = setOf("the last alert's")
+            proof.expect(alert)
+            launch {
+                delay(900)
+                phone.players = setOf("the new one's")
+            }
+            assertEquals(By.ANDROID, proof.prove(listOf(alert)).single().by)
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    @Test fun `answered while it is listened to, nothing of Sukrara's sounds`() =
+        runTest {
+            chosenInAndroidsSettings()
+            val alert = alerts.first()
+            val proof = proof()
+            proof.expect(alert)
+            launch {
+                delay(900)
+                phone.sounds = 1
+                delay(300)
+                proof.stop(alert.slot)
+                phone.sounds = 0
+            }
+            assertEquals(By.QUIET, proof.prove(listOf(alert)).single().by)
+            assertTrue("at once: $currentTime ms", currentTime <= 1_250)
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** A phone that is slow right after a start: one sound at a time, and the first alert is heard. */
+    @Test fun `the first ring after a start that Android plays late is handed over to it`() =
+        runTest {
+            for (alert in alerts) {
+                phone.played.clear()
+                val proof = proof()
+                assertEquals(By.SUKRARA, proof.run { expect(alert); prove(listOf(alert)) }.single().by)
+                assertTrue(phone.sounding)
+                delay(400)
+                assertTrue("Android gets its sound", proof.asked(alert.kind))
+                assertFalse("and Sukrara's stops", phone.sounding)
+                assertEquals(1, phone.played.size)
+                delay(60_000)
             }
         }
 }

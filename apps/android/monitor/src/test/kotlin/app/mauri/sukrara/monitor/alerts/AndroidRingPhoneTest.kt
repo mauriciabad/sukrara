@@ -142,6 +142,22 @@ class AndroidRingPhoneTest {
         assertFalse(facts.asksUs)
     }
 
+    /** #431: Google's recogniser beeps with the usage of an alert at notification volume, as music. */
+    @Test fun `what plays as the channel does is told from another app's beep`() {
+        fun sounds(
+            usage: Int,
+            content: Int,
+        ) = AudioAttributes.Builder().setUsage(usage).setContentType(content).build()
+
+        val beep = sounds(AudioAttributes.USAGE_NOTIFICATION_EVENT, AudioAttributes.CONTENT_TYPE_MUSIC)
+        val clock = sounds(AudioAttributes.USAGE_ALARM, AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(beep, clock))
+        assertEquals("a clock's alarm looks like an alert's", 1, phone.playing(facts(alarm = true)).size)
+        assertEquals(emptySet<Any>(), phone.playing(facts(alarm = false)))
+        shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(beep, AlertChannels.audioAttributes(alarm = false)))
+        assertEquals(1, phone.playing(facts(alarm = false)).size)
+    }
+
     /** Whatever a phone refuses to say, the rest of the choices holds. */
     @Test
     @Config(sdk = [36], shadows = [NoEffect::class, NoGroup::class])

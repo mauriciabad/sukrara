@@ -22,7 +22,17 @@ import java.util.concurrent.CountDownLatch
 class FakeRingPhone : RingPhone {
     var chosen: (AlertKind, Boolean) -> RingFacts = { kind, alarm -> RingFacts(kind, alarm, usage = if (alarm) 4 else 10) }
     var silencer: Silencer? = null
-    var sounds = 0
+
+    /** Who plays on the phone what sounds as the ring does, and how many they are. */
+    var players: Set<Any> = emptySet()
+    var sounds
+        get() = players.size
+        set(n) {
+            players = (0 until n).toSet()
+        }
+
+    /** How long the ring's sound is, null = Sukrara can't read it. */
+    var length: Long? = null
 
     /** Whether a sound starts: it vibrates all the same. */
     var works = true
@@ -62,7 +72,9 @@ class FakeRingPhone : RingPhone {
         alarm: Boolean,
     ) = chosen(kind, alarm)
 
-    override fun playing(usage: Int) = sounds
+    override fun playing(ring: RingFacts) = players
+
+    override fun length(ring: RingFacts) = length
 
     override fun inCall() = silencer == Silencer.CALL
 
@@ -272,6 +284,7 @@ class RingProofTest {
                 phone.sounds = 2
             }
             assertEquals(By.ANDROID, proof.prove(listOf(low)).single().by)
+            assertTrue("once it has gone on: $currentTime ms", currentTime in 1_200 + RingProof.BEEP_MS - 100..1_200 + RingProof.BEEP_MS)
             assertEquals(emptyList<Any>(), phone.played)
             // the older one ends and Android's starts: as many as before, and still a new one
             proof.expect(low)
@@ -291,7 +304,8 @@ class RingProofTest {
             assertEquals(listOf(own()), phone.played)
         }
 
-    @Test fun `a phone that keeps a copy of our sound and never asks doesn't ring twice`() =
+    /** A clock that rings at that moment. No phone is known that plays Sukrara's sound without asking for it: there it would ring twice. */
+    @Test fun `Sukrara's own sound that nobody asked for isn't the one that plays, however long`() =
         runTest {
             val proof = proof()
             proof.expect(low)
@@ -299,17 +313,8 @@ class RingProofTest {
                 delay(900)
                 phone.sounds = 1
             }
-            assertEquals(By.ANDROID, proof.prove(listOf(low)).single().by)
-            phone.sounds = 0
-            // one that does ask is believed on that alone: a clock that rings at that moment isn't the alert
-            proof.asked(AlertKind.LOW)
-            delay(60_000)
-            proof.expect(low)
-            launch {
-                delay(900)
-                phone.sounds = 1
-            }
             assertEquals(By.SUKRARA, proof.prove(listOf(low)).single().by)
+            assertEquals(listOf(own()), phone.played)
         }
 
     @Test fun `a post that never returned rings at once, by what the person chose last`() =
@@ -1106,17 +1111,18 @@ class RingProofTest {
             for ((ms, due) in listOf(RingProof.ENOUGH_MS - 100 to setOf(low.slot), RingProof.ENOUGH_MS + 100 to emptySet<String>())) {
                 phone.sounds = 0
                 val proof = proof()
+                val from = currentTime
                 launch {
                     delay(900)
                     phone.sounds = 1
                 }
                 assertEquals(By.ANDROID, proof.ring().by)
-                delay(ms)
+                delay(from + 900 + ms - currentTime)
                 assertEquals("$ms ms", due, proof.close(low.slot))
             }
         }
 
-    /** Until System UI has asked once, a new alarm sound on the phone is the sign, and Sukrara's own is one too. */
+    /** Sukrara's own sound is a new alarm sound on the phone too. */
     @Test fun `Sukrara's own sound, stopped by an answer as it starts, never passes for Android's`() =
         runTest {
             phone.silencer = Silencer.CAR

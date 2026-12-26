@@ -361,11 +361,31 @@ normal notification and says a Focus can hold it back.
   second, the cooldown, an app that records. The same request blocks an app's own sounds and vibrations of a notification's
   usage (`ZenModeHelper.applyRestrictions`); `USAGE_ALARM` gets through, and plays on the phone's speaker.
   - **`RingProof` is the one answer.** Every alert's sound is served by Sukrara (`AlertSoundProvider`), so System UI asking for
-    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone). For a sound the person
-    chose in Android's settings the sign is a new playback of its usage. No sign in 3 s (4 s for a chosen one; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
+    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone), and the only one (#431, below). For a
+    sound the person chose in Android's settings the sign is a new playback like it that outlasts a beep. No sign in 3 s (4 s for a chosen
+    one, and what has begun by then is listened to; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
     the channel's sound and vibration itself, once, by the choices it read right before the post (channel, Do Not Disturb,
     silent mode, volume, Sukrara's notifications). Android's sound after all: Sukrara's stops; and Android gets none for 10 s
     after Sukrara's was heard to its end.
+  - **Another app's beep is no alert (#431, 26 December 2026).** While an app listens through Google's recogniser Android withholds every
+    notification's sound, and the recogniser beeps as it starts and as it ends: an `AudioTrack` of `USAGE_NOTIFICATION_EVENT`, the usage of
+    an alert at notification volume, 0.3 to 0.7 s long, at any moment around the post (Android 14 and 16, Android's audio log). Until then
+    a new playback of the usage was proof for Sukrara's own sounds too, until System UI had asked once since the app's start, so that a
+    phone whose System UI never asks wouldn't ring twice. So the first alert after a start could stay silent, and with a sound chosen in
+    Android's settings any alert.
+    - *Sukrara's own sound:* only the asking counts, from the first ring on. Nothing is remembered: a phone where System UI asks needs no
+      memory for it, and one where it doesn't isn't known (AOSP 13 to 17 has one player,
+      [`NotificationPlayer`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/NotificationPlayer.java),
+      which opens the sound anew each time). There every alert would sound twice, 2 s apart, which is heard and can be reported. Left out: to
+      remember that System UI asks (it changes nothing where an unknown phone is treated the same), and to learn that a phone never does
+      (what would teach it is a sound that nobody asked for, which is just what a beep beside a withheld alert is).
+    - *A sound chosen in Android's settings:* Android tells an app neither whose a playback is nor when a notification sounded. It tells
+      usage and content type, which are the channel's for Android's player (the recogniser's content type is music, the channel's
+      sonification); which playback is the same one as before (`AudioPlaybackConfiguration.equals`), and so how long it goes on. It counts
+      once it has gone on as long as the chosen sound lasts, or 1.4 s of a longer one; 0.9 s where Sukrara can't read the file. Guessed: that
+      a beep is over by then. What still passes: another app's sound with the same usage and content type that lasts as long, such as a
+      clock's alarm beside a *Very low*. What it costs: a file of the person's own that is shorter than 0.9 s and that Sukrara can't read
+      rings twice, by Android and 3 s later by Sukrara.
   - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:

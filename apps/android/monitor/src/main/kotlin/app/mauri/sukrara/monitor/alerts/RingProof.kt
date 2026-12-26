@@ -22,8 +22,9 @@ data class RingFacts(
     val vibration: VibrationEffect? = null,
     /** [sound] is one of Sukrara's, which System UI asks Sukrara for each time it plays it. */
     val asksUs: Boolean = true,
-    /** The channel's `AudioAttributes` usage, null = not known. */
+    /** The channel's `AudioAttributes`: usage and content type, null = not known. */
     val usage: Int? = null,
+    val content: Int? = null,
     /** How loud the phone is, for the log. */
     val phone: String = "volume unknown",
 ) {
@@ -74,8 +75,11 @@ interface RingPhone {
         alarm: Boolean,
     ): RingFacts
 
-    /** How many sounds of [usage] play on the phone now, whoever plays them. */
-    fun playing(usage: Int): Int
+    /** Who plays on the phone now what sounds as [ring] does by its channel. Android doesn't say whose it is, only which is the same one. */
+    fun playing(ring: RingFacts): Set<Any>
+
+    /** How long [ring]'s sound lasts (ms), null = this app can't read it. */
+    fun length(ring: RingFacts): Long?
 
     /**
      * Whether somebody is on the phone, or it rings with a call: why Android may play nothing. Apart from [silencer], whose answer may come
@@ -109,7 +113,7 @@ interface RingPhone {
  * sound without a word: connected to Android Auto, in a call, for a watch's app that asks for quiet, a second within the last
  * one, or because it hangs. So a ring counts as rung only once
  * - System UI has asked for its sound ([asked]: every alert's sound is served by Sukrara, `AlertSoundProvider`), or, for a sound
- *   the person chose in Android's settings, a sound of its usage started; or else
+ *   the person chose in Android's settings, a new one like it went on for longer than another app's beep ([signOf]); or else
  * - Sukrara has played it itself, and it came out ([OwnRing.HEARD]).
  *
  * [expect] runs right before the post and reads what the person chose: what they silenced stays silent. [prove] waits for the
@@ -126,8 +130,8 @@ interface RingPhone {
  *
  * What can't be seen: whether Android vibrated. A ring that only vibrates is vibrated by Sukrara too in a call or a car (which
  * Android Auto tells some seconds late), and trusted otherwise: a second vibration with every alert would be worse. Nor, for a
- * sound the person chose, whether the sound that started is that one: another app's of the same usage in those seconds passes
- * for it.
+ * sound the person chose, whether the one that sounds is that one: another app's in those seconds passes for it if it has the same usage
+ * and content type and goes on as long.
  */
 class RingProof(
     private val phone: RingPhone,
@@ -143,11 +147,17 @@ class RingProof(
     private class Expected(
         val facts: RingFacts,
         val at: Long,
-        /** The fewest sounds of its usage playing since: one more is a new one. */
-        var playing: Int,
+        /** Who sounded like it before its post and hasn't stopped since: none of them plays it. */
+        var before: Set<Any>,
         /** Only a line on the notification that another alert rings by: Android plays nothing for it. */
         val line: Boolean = false,
-    )
+    ) {
+        /** Since when somebody else does, without a break. */
+        var since: Long? = null
+
+        /** How long that has to go on (ms), known once somebody does. */
+        var enough: Long? = null
+    }
 
     /** Sukrara's own ring: the last one, on its way, playing or heard to its end. */
     private class Own(
@@ -208,9 +218,6 @@ class RingProof(
     private val beganAt = HashMap<String, Long>()
 
     private val askedAt = HashMap<AlertKind, Long>()
-
-    /** System UI does ask on this phone: then a sound that merely plays isn't taken for the alert's. */
-    private var asks = false
     private var own: Own? = null
 
     /** The sound that Android plays: the last one it asked for, or that was seen to start. */
@@ -249,7 +256,7 @@ class RingProof(
     ) {
         // a phone that can't say its settings still gets its alert, by the alert's own sound
         val facts = runCatching { phone.facts(channelId, kind, alarm) }.getOrDefault(RingFacts(kind, alarm))
-        val playing = facts.usage?.let { runCatching { phone.playing(it) }.getOrNull() } ?: 0
+        val before = if (facts.asksUs) emptySet() else runCatching { phone.playing(facts) }.getOrDefault(emptySet())
         synchronized(this) {
             // one time for all: an answer or *Close* comes before the ring or after it, never in between
             val now = clock()
@@ -257,7 +264,7 @@ class RingProof(
             posts[kind] = Post(slot, now, late = slot in hanging)
             // one that was given up before it came this far has had its ring
             if (slot in hanging) return
-            expected[slot] = Expected(facts, now, playing, line)
+            expected[slot] = Expected(facts, now, before, line)
             beganAt[slot] = now
             if (own?.let { it.endedAt != null && !it.cameFor(now) } == true) own = null
         }
@@ -279,7 +286,6 @@ class RingProof(
     fun asked(kind: AlertKind): Boolean {
         val late =
             synchronized(this) {
-                asks = true
                 val post = posts[kind]
                 if (post != null && (post.late || (stopped(post.slot, post.at) != null && clock() - post.at < LATE_MS))) return false
                 val ours = own
@@ -607,7 +613,7 @@ class RingProof(
         how: String,
     ): Rang {
         synchronized(this) {
-            val sound = theirs?.takeIf { it.at >= ring.since } ?: Theirs(at = clock(), from = clock())
+            val sound = theirs?.takeIf { it.at >= ring.since } ?: (ring.seen?.since ?: clock()).let { Theirs(at = it, from = it) }
             val closed = closedAt[ring.due.slot] ?: Long.MIN_VALUE
             if (stopped(ring.due.slot, ring.since) == CLOSED && closed < sound.from + ENOUGH_MS) return CLOSED
             theirs = sound
@@ -629,7 +635,10 @@ class RingProof(
             else -> PLAYS_MS
         }
 
-    /** Whether there is a sign that Android plays the ring [seen] being posted, looked for [until] then (at least once) or its [end]. */
+    /**
+     * Whether there is a sign that Android plays the ring [seen] being posted, looked for [until] then (at least once) or its [end]. A
+     * sound that has begun by then is listened to until it is the alert's or over.
+     */
     private suspend fun sounded(
         seen: Expected,
         until: Long,
@@ -637,23 +646,35 @@ class RingProof(
     ): Boolean {
         while (true) {
             if (signOf(seen)) return true
-            if (end() != null || clock() >= until) return false
+            if (end() != null || clock() >= until + (if (seen.since == null) 0 else ENOUGH_MS)) return false
             delay(STEP_MS)
         }
     }
 
+    /**
+     * Whether Android plays the ring [seen]. Of Sukrara's own sound only [asked] says so, from the first ring on: while another app listens
+     * Android withholds an alert's sound, and that app's beep, of the same usage, isn't it (#431). Nothing asks for a sound the person
+     * chose, so there a new player like its channel's is the sign, once it has gone on for all of that sound or, of a longer one, for
+     * longer than any beep.
+     */
     private suspend fun signOf(seen: Expected): Boolean {
-        val byAsking =
-            synchronized(this) {
-                if (askedAt[seen.facts.kind]?.let { it >= seen.at } == true) return true
-                seen.facts.asksUs && asks
+        val facts = seen.facts
+        if (synchronized(this) { askedAt[facts.kind]?.let { it >= seen.at } == true }) return true
+        if (facts.asksUs) return false
+        val now = questions.runOr(null) { phone.playing(facts) } ?: return false
+        val at = clock()
+        seen.before = seen.before intersect now
+        if (now.size == seen.before.size) {
+            seen.since = null
+            return false
+        }
+        val since = seen.since ?: at.also { seen.since = it }
+        val enough =
+            seen.enough ?: run {
+                val length = others.runOr(null) { phone.length(facts) } ?: BEEP_MS
+                (minOf(length, ENOUGH_MS) - 2 * STEP_MS).also { seen.enough = it }
             }
-        if (byAsking) return false
-        val usage = seen.facts.usage ?: return false
-        val now = questions.runOr(seen.playing) { phone.playing(usage) }
-        if (now > seen.playing) return true
-        seen.playing = now
-        return false
+        return at - since >= enough
     }
 
     companion object {
@@ -678,6 +699,12 @@ class RingProof(
 
         /** How much of a ring has to come out (ms), of Sukrara's own also all of one that is shorter: half of its sounds are. */
         const val ENOUGH_MS = 1_500L
+
+        /**
+         * Another app's beep is over by then (ms): Google's recogniser's last 0.3 to 0.7 s (Android's audio log, #431). For a sound whose
+         * length Sukrara can't read, a file of the person's own: a shorter one rings twice, by Android and then by Sukrara.
+         */
+        const val BEEP_MS = 1_000L
 
         /**
          * How long after asking for a sound System UI plays it (ms): it waits for the music to go down, also when there is none, 0.7 s for

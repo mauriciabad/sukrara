@@ -11,6 +11,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
@@ -107,6 +108,7 @@ class AndroidRingPhone(
             vibration = vibration(channel),
             asksUs = asksUs,
             usage = usage,
+            content = channel.audioAttributes?.contentType,
             phone = phone,
         )
     }
@@ -125,7 +127,20 @@ class AndroidRingPhone(
     private fun groupOn(channel: NotificationChannel) =
         read { channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } } != true
 
-    override fun playing(usage: Int): Int = audio.activePlaybackConfigurations.count { it.audioAttributes.usage == usage }
+    /**
+     * Android plays a channel's sound with the channel's own attributes (AOSP `NotificationPlayer`). It keeps from an app whose players
+     * these are, but not which is which: they are equal by a number each has for life (on Android 13 also by where it plays).
+     */
+    override fun playing(ring: RingFacts): Set<Any> =
+        audio.activePlaybackConfigurations
+            .filter { it.audioAttributes.usage == ring.usage && it.audioAttributes.contentType == ring.content }
+            .toSet()
+
+    override fun length(ring: RingFacts): Long? =
+        MediaMetadataRetriever().use {
+            it.setDataSource(ctx, ring.sound)
+            it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.takeIf { ms -> ms > 0 }
+        }
 
     override fun silencer(): Silencer? =
         when {
@@ -156,12 +171,14 @@ class AndroidRingPhone(
             else -> inCall()
         }
 
-    private fun talking() =
-        audio.activeRecordingConfigurations.isNotEmpty() || playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0
+    private fun talking() = audio.activeRecordingConfigurations.isNotEmpty() || voiceSounds()
+
+    private fun voiceSounds() =
+        audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
 
     /** Whether some app has a call's sound or microphone. Not any microphone: a ringing phone may listen for *answer*. */
     private fun voices() =
-        playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0 ||
+        voiceSounds() ||
             audio.activeRecordingConfigurations.any { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
 
     /**

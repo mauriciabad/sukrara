@@ -3,11 +3,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import android.content.Context
 import android.net.Uri
+import android.os.UserManager
+import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.SoundSettings
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.monitor.AlertSoundProvider
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -70,6 +75,28 @@ class AlertSoundFilesTest {
         assertNull("RingProof says no", provider.openAssetFile(uri, "r"))
         assertEquals(listOf(AlertKind.LOW), asked)
     }
+
+    /** #431: nothing about the phone has to be remembered or read for it, so the first ring after a restart is told apart as any. */
+    @Test fun beforeTheFirstUnlockTheFirstRingIsKnownByTheAskingToo() =
+        runTest {
+            val ctx = ApplicationProvider.getApplicationContext<Context>()
+            shadowOf(ctx.getSystemService(UserManager::class.java)).setUserUnlocked(false)
+            val provider = Robolectric.setupContentProvider(AlertSoundProvider::class.java, "test.alertsound")
+            shadowOf(provider).setCallingPackage(AlertSoundProvider.ANDROIDS_PLAYER)
+            for (alert in listOf(DueRing("level", AlertKind.LOW, alarm = false), DueRing("no_data", AlertKind.NO_DATA, alarm = true))) {
+                for (androidPlays in listOf(true, false)) {
+                    val phone = FakeRingPhone()
+                    val proof = RingProof(phone, clock = { currentTime })
+                    provider.asked = proof::asked
+                    proof.expect(alert.slot, "channel", alert.kind, alert.alarm)
+                    // another app's beep, which is all that sounds where Android withholds the alert's
+                    phone.sounds = 1
+                    if (androidPlays) assertNotNull(provider.openAssetFile(Uri.parse("content://test.alertsound/${alert.kind.wire}"), "r"))
+                    assertEquals(if (androidPlays) Rang.By.ANDROID else Rang.By.SUKRARA, proof.prove(listOf(alert)).single().by)
+                    assertEquals(if (androidPlays) 0 else 1, phone.played.size)
+                }
+            }
+        }
 
     @Test fun theProviderOnlyReads() {
         val provider = Robolectric.setupContentProvider(AlertSoundProvider::class.java, "test.alertsound")
