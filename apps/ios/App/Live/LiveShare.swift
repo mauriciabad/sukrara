@@ -176,7 +176,7 @@ final class LiveShare: Sharing {
     }
 
     private func keyIsKept() async -> Bool {
-        let (cloud, name, isInCloud, done) = (cloud, facts.name, isInCloud, Done())
+        let (cloud, name, isInCloud, done) = (self.cloud, facts.name, self.isInCloud, Done())
         await engine.key { id, key in
             do {
                 if isInCloud { try cloud.keep(key, as: id, name: name) } else { try cloud.forget(id) }

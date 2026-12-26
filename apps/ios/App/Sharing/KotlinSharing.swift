@@ -170,8 +170,11 @@
             defer { tellNews() }
             return await withCheckedContinuation { done in
                 engine.restore(code: code, password: password, replaces: replaces) { @Sendable brought, followers in
-                    let why = Self.notBrought(brought)
-                    done.resume(returning: why.map { .failure($0) } ?? .success(followers.intValue))
+                    if let why = Self.notBrought(brought) {
+                        done.resume(returning: .failure(why))
+                    } else {
+                        done.resume(returning: .success(followers.intValue))
+                    }
                 }
             }
         }

@@ -2656,6 +2656,12 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the
       first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
       too; off again: it goes there at once.
+- [ ] A second iPhone with the same Apple Account, its own glucose there: Sharing offers the followers from iCloud Keychain; *Bring Them Here*, and
+      they get its readings without doing anything; the first iPhone says *Another phone shares as you*. The same with a recovery code from an Android
+      phone, and an iPhone's there. With *iCloud Keychain* off in Backup nothing is offered.
+- [ ] An iPhone put back from its backup of before somebody was removed and somebody else allowed (#410): only the second gets the glucose.
+- [ ] With VoiceOver, a very low, the iPhone opened by the icon: touch nothing for 6 min → the follower's phone says *no response*. The same, moving
+      through home with some swipes → it doesn't (#411).
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 
 ## Q29 Website
