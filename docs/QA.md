@@ -1318,7 +1318,8 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
       goes on where it was after a silence. Permission not given: *Speak* asks to unlock first. Leave a filled form until the time is over: nothing in the log, and the notification
       offers the draft.
 - [ ] **TalkBack**, without headphones: silent while it listens, the haptic says when to speak, then one sentence with what was filled in, what was heard and what needs a look. With headphones:
-      does its voice get into the sentence? Back, *Stop listening*, the options and the greyed reasons all by touch exploration.
+      does its voice get into the sentence? Back, *Stop listening*, the options and the greyed reasons all by touch exploration. Where its focus is once
+      the microphone has moved into the box, and back.
 - [ ] **Aeroplane mode**: with Google, *No connection to Google*, and the form as it was. On this phone: it hears as always. The network lost in the middle of a sentence: nothing filled in.
 - [ ] **Android's own microphone switch off** (Quick Settings › *Mic access*): what the person sees, Android's question or *Nothing was heard*. Write it down.
 - [ ] **Earphones**, wired and Bluetooth: which microphone hears; a sentence comes in whole from the first word, after the haptic.
