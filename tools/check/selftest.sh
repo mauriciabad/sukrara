@@ -199,6 +199,11 @@ let v = UserDefaults.standard.integer(forKey: \"graphHours\")"
 case_ "a sensor drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_sensor_other.xml "<vector/>"
 case_ "an insulin pen drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_pen_other.xml "<vector/>"
 case_ "an infusion set drawing edited by hand fails" fail looks apps/android/core/graph/src/main/res/drawable/pump_look_round.xml "<vector/>"
+case_ "a file of the Pebble apps edited by hand, which their generator writes, fails" fail pebble apps/pebble/gen/sk_contract.h "#define SK_OLD_S 360"
+case_ "JavaScript in the Pebble face fails" fail pebble apps/pebble/face/src/pkjs/index.js "Pebble.addEventListener();"
+case_ "a log line in the Pebble app fails" fail pebble apps/pebble/app/src/c/value.c "APP_LOG(APP_LOG_LEVEL_INFO, \"%d\", v);"
+case_ "the tests' readings in the Pebble app fail" fail pebble apps/pebble/app/src/c/demo.c "#include <sk_cases.h>"
+case_ "the log in the Pebble apps' tests is fine" pass pebble apps/pebble/test/more.c "printf(1);"
 case_ "a Stepper in a Mac settings pane fails" fail settings apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let s = Stepper(\"x\", value: \$v, in: 1...9)"
 case_ "a Mac setting's label in a second settings file fails" fail reused apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
