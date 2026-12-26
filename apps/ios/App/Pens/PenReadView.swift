@@ -15,7 +15,6 @@ struct PenReadView: View {
     @State private var isBusy = false
     @State private var done = 0
     @State private var trouble: PenTrouble?
-    @State private var problem: Problem?
     /// ✓ with an amount of carbs that can't be.
     @State private var wantsMore = false
 
@@ -61,10 +60,8 @@ struct PenReadView: View {
         .interactiveDismissDisabled(hasSomething)
         .sensoryFeedback(.success, trigger: done)
         .penTroubleAlert($trouble)
-        .problemAlert($problem)
         // what was open is gone by then: the pen is read again, or it is in the log
         .onChange(of: trouble) { if trouble == nil { dismiss() } }
-        .onChange(of: problem) { if problem == nil { dismiss() } }
         .onDisappear { model.doors.pens.hub?.drop() }
     }
 
@@ -285,15 +282,15 @@ struct PenReadView: View {
         guard !isBusy, let hub = model.doors.pens.hub else { return }
         let typed = TreatmentForm.Fields(carbs: logs ? carbs : "")
         guard !typed.hasInvalidAmount else { return wantsMore = true }
+        var choices = choices
+        if let newest, let grams = typed.entries?.first(where: { $0.kind == .carbs })?.amount {
+            choices.carbs = .init(grams: grams, t: newest)
+        }
         isBusy = true
-        Task {
+        Task { [choices] in
             defer { isBusy = false }
             trouble = await hub.save(choices)
             guard trouble == nil else { return }
-            if let entries = typed.entries, !entries.isEmpty, let newest {
-                problem = await model.add(entries, at: newest)
-            }
-            guard problem == nil else { return }
             done += 1
             dismiss()
             saved()

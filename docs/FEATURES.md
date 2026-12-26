@@ -7920,8 +7920,8 @@ Kotlin compiled for Apple (`apps/ios/Kotlin`: `PenBook`; Android's own tests of 
 - **Nothing is logged before the person has seen it** (Android logs a read at once, with *Undo*). The read's page shows what ✓ will log: each injection on its
   own, large, never a sum, with its time, what was primed, its doses when it had several (*2 doses within 7 min: one injection*), the dose typed by hand whose
   place it takes, and what it was before when an injection only grew. *Also took* logs the meal's carbs at the injection's time. ✕ logs nothing and the pen
-  keeps its doses, so the next read brings them again. ✓ writes the treatments and what is known of the pen in one file, or neither (`KeptLog.pens`,
-  `PensPart.store`); if the log changed meanwhile, nothing is written and the page says so.
+  keeps its doses, so the next read brings them again. ✓ writes the doses, the carbs and what is known of the pen in one write, all of it or nothing
+  (`KeptLog.pens`, `PensPart.store`): if iPhone can't store it, or the log changed meanwhile, nothing is logged and the page says so.
 - **A pen never seen before**: its model and serial number, *Rapid* or *Long-acting*, and its last injection (under *Last injection of a new pen*, 24 h) with a
   switch, on at first. *Add it only if it's yours*: ✕ keeps nothing of somebody else's pen. Doses from before are left out.
 - **Questions** are on the same page: *Priming or injected?* and *Same injection?* (each typed dose it may be, or *Another injection*). One that isn't answered
