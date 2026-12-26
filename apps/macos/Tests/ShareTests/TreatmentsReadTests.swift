@@ -72,8 +72,9 @@ import Testing
             }
         }
 
-        /// `writers`: whether the roster held already lets the other follower add.
-        init(writers: Bool = true) throws {
+        /// `writers`: whether the roster held already lets the other follower add; `relays`: where the wearer sends to, nil = the one
+        /// relay of the fixture's roster.
+        init(writers: Bool = true, relays: [String]? = nil) throws {
             let fixture = loadJSON("protocol/sync/other-version.json")
             let keys = fixture["keys"] as! [String: [String: String]]
             var state = FollowerState(
@@ -92,7 +93,7 @@ import Testing
             #expect(
                 reader.receive(try #require(told["roster-1"]), now: fixture["now"] as! Int).verdict
                     == .accepted("roster"))
-            state.relays = reader.state.relays
+            state.relays = relays ?? reader.state.relays
             let secrets = InMemorySecretStore()
             secrets.write(try state.encoded(), account: KeychainStore.followerAccount)
             let h = RuntimeHarness(now: fixture["now"] as! Int, secrets: secrets)
@@ -133,7 +134,7 @@ import Testing
     }
 
     @Test func theFollowerSaysWhenTheyAreAllHere() async throws {
-        let f = try Following()
+        let f = try Following(relays: Wire.defaultRelays)
         await f.runtime.start()
         // the glucose is here, a relay that has nothing has ended
         f.gives("live-readable", "a", as: "live")
