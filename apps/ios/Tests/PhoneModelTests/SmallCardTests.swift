@@ -13,7 +13,7 @@ import Testing
 struct SmallCardTests {
     static let now: TimeInterval = 1_800_000_000
 
-    struct Form: CustomTestStringConvertible, Sendable {
+    nonisolated struct Form: CustomTestStringConvertible, Sendable {
         let name: String
         let size: CGSize
         var testDescription: String { name }
@@ -26,11 +26,11 @@ struct SmallCardTests {
         }
     }
 
-    static let watches = [
+    nonisolated static let watches = [
         Form("40 mm", 152, 69.5), Form("41 mm", 165, 72.5), Form("42 mm", 176, 72.5), Form("44 mm", 173, 76.5),
         Form("45 mm", 184, 80.5), Form("46 mm", 194, 80.5), Form("Ultra 3", 198, 81.5), Form("Ultra 1, 2", 191, 81.5),
     ]
-    static let cars = [Form("car 170", 170, 78), Form("car 240", 240, 78), Form("car, tall", 240, 100)]
+    nonisolated static let cars = [Form("car 170", 170, 78), Form("car 240", 240, 78), Form("car, tall", 240, 100)]
 
     /// The last readings end at `last`, `age` seconds ago, with everything a card can have beside them.
     private static func snapshot(_ last: Int, age: TimeInterval = 0, unit: GlucoseUnit = .mgdl, name: String? = nil)

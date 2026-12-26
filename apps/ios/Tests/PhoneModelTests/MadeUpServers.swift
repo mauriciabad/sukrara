@@ -147,7 +147,7 @@ final class Told {
         case .forgotten(let id): forgotten.append(id)
         case .scanned: scans.append(history)
         case .olderStored: olderStored += 1
-        case .answered, .worn, .resent: break
+        case .answered, .worn, .resent, .libreApp: break
         case .said(_, let done): done()
         }
     }

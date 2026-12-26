@@ -122,7 +122,7 @@ struct LookTests {
         #expect(picture(.sensor, .sensorQuiet).links == [.sensor: .broken])
         #expect(picture(.sensor, .bluetoothOff, reads: false).links == [.sensor: .broken])
         #expect(picture(.sensor, .connecting(FirstLink())).links == [.sensor: .waiting])
-        #expect(picture(.libreLinkUp, .account(.silent)).links == [.account: .broken])
+        #expect(picture(.libreLinkUp, .account(.silent(never: false))).links == [.account: .broken])
         #expect(picture(.careLink, .offline).links == [.careLink: .broken])
         #expect(picture(nil).source == nil)
     }
@@ -156,7 +156,7 @@ struct LookTests {
         let states: [WhyFacts.State] = [
             .live, .connecting(FirstLink()), .sensorQuiet, .sensorEnded, .warmUp, .wearerQuiet,
             .theirSource(status),
-            .offline, .maintenance, .account(.silent),
+            .offline, .maintenance, .account(.silent(never: false)),
         ]
         var maps = [FlowMap.of(picture(nil))]
         for kind in PhoneModel.SourceKind.allCases {

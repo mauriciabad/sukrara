@@ -73,7 +73,7 @@ struct WidgetsTests {
             }
             #expect(at == read)
         }
-        for age in [1200.0, 3600, 10 * 3600] { #expect(line(age) == .noReading(since: read)) }
+        for age in [1200, 3600, 10 * 3600] as [TimeInterval] { #expect(line(age) == .noReading(since: read)) }
     }
 
     @Test func aLineWithoutAValueSaysWhy() {

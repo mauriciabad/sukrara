@@ -109,8 +109,8 @@ import Testing
     }
 
     @Test(arguments: [
-        (SourceKind.sukrara, PenBlock.otherPhone), (.nightscout, .site),
-    ]) func whereTheLogIsKeptElsewhereNoPenIsRead(kind: SourceKind, why: PenBlock) async {
+        (PhoneModel.SourceKind.sukrara, PenBlock.otherPhone), (.nightscout, .site),
+    ]) func whereTheLogIsKeptElsewhereNoPenIsRead(kind: PhoneModel.SourceKind, why: PenBlock) async {
         let world = await world(SourceFacts(person: .yours, kind: kind))
         #expect(world.logic.doors.pens.block == why)
     }
@@ -152,7 +152,7 @@ import Testing
 
     private static let hasRules = LiveWorld().logic.parts.pens.open != nil
 
-    @Test(.enabled(if: hasRules)) func fromThePenIntoTheLog() async throws {
+    @Test(.enabled { await hasRules }) func fromThePenIntoTheLog() async throws {
         let world = await world(), pens = world.logic.parts.pens, door = world.logic.doors.pens
         // typed by hand five minutes ago: the pen's own takes its place and keeps the note
         let typed = Treatment(id: "typed", k: .rapid, a: 3, t: now - 300, n: "Dinner", u: (now - 300) * 1000, o: .phone)
@@ -186,12 +186,13 @@ import Testing
         // its one dose was priming after all: it leaves the log
         let known = try #require(await pens.entry("typed"))
         #expect(known.replacedUnits == 3)
-        #expect(await pens.correct(known, primed: Set(known.doses.map(\.key))) == nil)
-        #expect(world.seen.log.entries.allSatisfy(\.del))
+        let all = Set(known.doses.map(\.key))
+        #expect(await pens.correct(known, primed: all) == nil)
+        #expect(world.seen.log.entries.filter { !$0.del }.isEmpty)
         #expect(await pens.sessions(RecordedPen.serial).contains { $0.status == .priming })
     }
 
-    @Test(.enabled(if: hasRules)) func whatBrokeOffLeavesNothing() async throws {
+    @Test(.enabled { await hasRules }) func whatBrokeOffLeavesNothing() async throws {
         let world = await world(), pens = world.logic.parts.pens
         let whole = try RecordedPen()
         _ = await pens.scan(by: HandScanner(whole))
@@ -204,7 +205,7 @@ import Testing
         #expect(world.logic.history?.files.log.pens == nil)
     }
 
-    @Test(.enabled(if: hasRules)) func aPenThatDoesNotMatchItsDisplayIsNeverLogged() async throws {
+    @Test(.enabled { await hasRules }) func aPenThatDoesNotMatchItsDisplayIsNeverLogged() async throws {
         let world = await world(), pens = world.logic.parts.pens
         let read = try await pens.scan(by: HandScanner(try RecordedPen())).get()
         #expect(await pens.doesNotMatch(try #require(read.pen)) == nil)

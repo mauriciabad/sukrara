@@ -9,7 +9,7 @@ import Testing
 /// Somebody who listens to Sukrara with VoiceOver answers a very low for the followers; VoiceOver by itself doesn't (#411).
 struct SharingVoiceOverTests {
     @Test func twoMovesApartAreAPerson() {
-        var focus = FocusMoves()
+        let focus = Moves()
         #expect(!focus.moved(at: 5), "not in front yet")
         focus.changed(at: 10)
         // where it lands by itself
@@ -20,7 +20,7 @@ struct SharingVoiceOverTests {
     }
 
     @Test func movesOfOneCauseAreNobody() {
-        var focus = FocusMoves()
+        let focus = Moves()
         focus.changed(at: 0)
         #expect(!focus.moved(at: 5))
         #expect(!focus.moved(at: 5.3))
@@ -29,7 +29,7 @@ struct SharingVoiceOverTests {
 
     /// Each minute's reading may take what VoiceOver was on.
     @Test func oneMoveWithEachReadingIsNobody() {
-        var focus = FocusMoves()
+        let focus = Moves()
         focus.changed(at: 0)
         for minute in 1...30 {
             let at = Double(minute) * 60
@@ -41,7 +41,7 @@ struct SharingVoiceOverTests {
     }
 
     @Test func movesFarApartAreNobody() {
-        var focus = FocusMoves()
+        let focus = Moves()
         focus.changed(at: 0)
         for time in stride(from: 5.0, to: 300, by: 20) { #expect(!focus.moved(at: time)) }
     }
@@ -96,4 +96,11 @@ struct SharingVoiceOverTests {
         await pass(7, world)
         #expect(engines.engine.alerts.contains { $0.esc != nil })
     }
+}
+
+/// `FocusMoves` that `#expect` can ask: each question changes it.
+private final class Moves {
+    private var it = FocusMoves()
+    func changed(at time: Double) { it.changed(at: time) }
+    func moved(at time: Double) -> Bool { it.moved(at: time) }
 }

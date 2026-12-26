@@ -196,13 +196,6 @@ struct NightLines: View {
     }
 }
 
-extension AlertKind {
-    /// As Settings › Alerts lists them: the levels from the top down, the trend, the readings.
-    static let asListed: [AlertKind] = [
-        .extremelyHigh, .veryHigh, .high, .low, .veryLow, .risingFast, .fallingFast, .noData,
-    ]
-}
-
 extension Binding<Int> {
     /// Minutes after midnight, as iOS's time picker wants them.
     var timeOfDay: Binding<Date> {

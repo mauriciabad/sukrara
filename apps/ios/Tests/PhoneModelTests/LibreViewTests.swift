@@ -467,7 +467,7 @@ extension Result<Void, Refusal> {
     }
 }
 
-extension Result<(code: Int, body: String), UploadWeb.Failure> {
+extension Result<UploadWeb.Said, UploadWeb.Failure> {
     fileprivate var why: UploadWeb.Failure? { if case .failure(let why) = self { why } else { nil } }
 }
 

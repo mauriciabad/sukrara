@@ -48,7 +48,7 @@ final class SimplePumpRules: PumpCareRules {
 struct PumpCareTests {
     /// Monday, 09:00 UTC.
     private static let monday = Date(
-        timeIntervalSince1970: 1_800_003_600 - 1_800_003_600 % 86_400 + 9 * 3600)
+        timeIntervalSince1970: TimeInterval(1_800_003_600 - 1_800_003_600 % 86_400 + 9 * 3600))
     private static var set: MySet { MySet(id: "minimed-extended", days: 7) }
     private let day: Int64 = 86_400
 

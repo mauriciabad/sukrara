@@ -115,3 +115,10 @@ enum SoundChoice {
         return name
     }
 }
+
+nonisolated extension AlertKind {
+    /// As Settings › Alerts lists them: the levels from the top down, the trend, the readings.
+    static let asListed: [AlertKind] = [
+        .extremelyHigh, .veryHigh, .high, .low, .veryLow, .risingFast, .fallingFast, .noData,
+    ]
+}
