@@ -1,0 +1,198 @@
+# 69 · Assistants: asking and logging by voice, and from AI chats
+
+Issues #200, #201. Checked 2026-12-26: makers' docs, SDKs and source, forums, and small tests on a Mac with made-up sentences and
+synthetic voices. **Nothing was tried on a phone, a speaker or with a real account**, and nothing is built. The meal log and dose advice
+are out of scope. Reviewed by an agent that had no part in it.
+
+**Marks:** **C** read in the docs or the source · **M** measured here · **R** reported by someone · **?** unknown.
+Sources, with their links: [evidence/69-assistants](evidence/69-assistants). Tests: [investigations/200-assistants](../investigations/200-assistants).
+
+## In half a page
+
+- ***"18 de lenta y 4 de rápida"* in one breath works today in Spain through no phone's assistant.** Gemini takes only the apps Google
+  picks. The iPhone in the EU still has the old Siri, which can't take two numbers in a phrase.
+- **It can work inside Sukrara**: a microphone where treatments are added. The phone turns speech into words, Sukrara understands them. It needs no
+  company's approval and no server.
+- **Plain rules on the device understand most of it, in Spanish, Catalan and English.** Of 204 new sentences they read 157 right, asked about the
+  rest and **logged nothing wrong**; every logging sentence in the original note works. A small language model read 202: an option for free conversation, not a need.
+- **No server is needed for most of it.** Assistants on the phone or computer ask the app itself. Only Alexa, and ChatGPT and Claude
+  on a phone, need an address on the internet.
+- **One list of actions and one place that answers** serve all of them, so what they can do and say can't drift apart.
+- **People ask far more than they log.** Among the reasons they gave up: an old value said as if it were new (**R**). Asking comes first, always with its age.
+- **Something nobody asked for**: a phone can speak an alert on a Google, Cast or Sonos speaker over the home Wi-Fi by itself (**C**, untried).
+
+Sugar Sense ([docs/46](46-sugar-sense.md)) has Siri, Alexa, AI chats and Home Assistant. All of them only read, and all but Siri go through its server.
+
+## What works in Spain today
+
+| | Asking | Logging | What it needs | |
+|---|---|---|---|---|
+| **ChatGPT, Claude on a computer** | yes | yes | a small server inside the Mac app, for that Mac only | **now** |
+| **Spotlight on the Mac** | yes | typed: *18 lenta 4 rapida* | the app's actions, declared to Apple (*App Intents*). Siri there only through a shortcut the person names | **now** |
+| **Sukrara's own microphone** | yes | **yes, one breath**; locked: untried | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **now**, Android first |
+| **Siri on the iPhone** | fixed phrases with *Sukrara* in them, also locked; the Watch with our watch app | two turns: *"¿Qué apunto?"*. It forgets between requests, so a correction needs a phrase of its own | the same App Intents | with the iPhone app |
+| **Gemini on Android** | not yet. Two untried ways round: *"Pon mi glucosa en Sukrara"* in the car, *"Abre Glucosa"*, an icon that speaks | not yet; one action would take both amounts | Google's admission. Our side is ready to be built (*AppFunctions*) | **prepare** |
+| **Pebble** | by dictation in our watch app | a press saves | our watch app's first release | after it |
+| **ChatGPT, Claude on the phone, by voice** | Spanish; Claude lists Catalan too, and people report it asks for a tap even to read | a tap on the screen each time | an https address | Q4 |
+| **Home Assistant** | Spanish and Catalan, offline too | if the wearer allows it | an integration of ours: a follower like any other | later |
+| **Alexa** | Spanish, not Catalan | possible; Amazon decides on health in Europe | a server of ours that can read the glucose. Without one: a private skill on the person's own Nightscout site, about 15 steps, asking only | Q4 |
+| **Google's speakers** | no way in found since 2023 | no | | no |
+| **Garmin** | apps get the microphone since October: sound, not words | same | the phone's recogniser | later |
+| **Windows** | a key combination says it | a box that takes a sentence, with Windows' own dictation | | with the Windows app |
+
+Small and useful with the microphone: a **link** that opens Sukrara with the sentence filled in and never saves by itself (`say?text=…`, for Raycast, PowerToys and the like),
+and an **answer inside Sukrara's own notification**, typed or dictated, on Wear OS and Pebble too.
+
+### What would change it
+
+- **Android 18, by 1 August 2027**: in the EU Google must open AppFunctions to other companies' assistants, which may need certification (**C**,
+  [European Commission](https://digital-markets-act.ec.europa.eu/businesses-portal/interoperability/alphabet-specification-proceedings-interoperability-ai-services_en)).
+  ChatGPT or Claude could then ask Sukrara on the phone, if they build it. It doesn't make Gemini admit us.
+- **Gemini**: "currently limited to selected production-ready apps in supported categories"
+  (**C**, [Android, November](https://developer.android.com/blog/posts/android-intelligence-system-in-app-agents-ads)). Health isn't among the published ones, though the same page recommends this way for
+  "end-to-end encryption or sensitive local device data".
+- **Siri AI**: in the EU on the Mac and Vision Pro only, no date for the iPhone (**C**,
+  [Apple, December](https://www.apple.com/newsroom/2026/12/apple-expands-siri-ai-to-be-even-more-helpful-with-27-3-software-updates/)).
+  Free wording for an app like ours is a developer preview: Apple offers no health or logging category.
+
+## How it understands a sentence
+
+240 new made-up sentences: 204 with something to log, and 36 that mustn't be logged without asking (questions, plans, *"no me he puesto…"*) (**M**).
+
+| Reader | Right (204) | Asks (204) | Wrong (204) | Logged anyway (36) |
+|---|---|---|---|---|
+| Rules, 400 lines and the words as data | 157 | 47 | **0** | **0** |
+| A small language model | 202 | 2 | 0 | 1 |
+
+They were typed, and written by a language model: real voices will be worse. As an answer to *"¿Qué apunto?"* the rules read 87 of 102, out of nowhere 70 of 102. Catalan: 44 of 51.
+
+- **Food isn't carbs**: *"100 gramos de pasta"* was the model's one mistake: it logged 100 g of carbs. The rules ask.
+- **Speech recognition has traps of its own** (**M**, Apple's offline Spanish, synthetic voices): *"cuatro y media"* came back as **4:30**, 10 times of 10.
+  With noise 28 became 20 and 10 became 70. A number said alone was heard worst: 63 of 90. Android's recogniser wasn't measured.
+- **A lost word can't be noticed**: without *never*, *"I never took the 6 units"* is a dose. That is why everything logged is said back.
+- **The kind matters more than the number**: any amount of rapid insulin quiets the highs for the same 60 minutes. Rapid taken instead of long is also the usual mix-up with the pens
+  themselves: 77.5 % of an estimated 5,636 US emergency visits a year (**C**, [study](https://pubmed.ncbi.nlm.nih.gov/33625786/)).
+
+**So, whichever way the words arrive:**
+
+1. **Rules on the device**: free, offline, the same on every platform. They log only a sentence they explain whole. *"9 unidades"* is rapid, unless 9 is this person's usual long dose.
+2. **A language model, if the person turned it on**, for what the rules can't read and for a real conversation: *"ay perdón, eran 9"*, *"¿y ayer?"*.
+3. **The form, filled in with what was understood**, when neither is sure. Never a guess.
+
+**Which model.** An open-source app that runs on the person's own device may use their own ChatGPT plan, with our actions, no key and no server
+(**C**, preview, [OpenAI](https://developers.openai.com/siwc/token-sharing-open-source)). It counts against that plan's limits, takes no audio, and its examples are laptops: phones are neither allowed nor excluded.
+OpenAI also wants a person's review in sensitive areas, medicine included ([policy](https://openai.com/policies/usage-policies/)): our notice and *Undo* have to be that. Else, the person's own API key.
+Google's model on the phone: as we read its [terms](https://developers.google.com/ml-kit/genai-terms), no, for its medical clause and because children wear sensors. Apple's has no Catalan.
+
+### Who hears it
+
+Android's recogniser is "likely to stream audio to remote servers" (**C**, [docs](https://developer.android.com/reference/android/speech/SpeechRecognizer)). An on-device one exists, but the
+next Android replaces it with *prefer offline*. A phone without Google, such as GrapheneOS, has none: there Sukrara would have to bring its own. So the microphone's page says who hears the voice, and prefers offline.
+**Catalan**: Apple has dictation for it; offline on Android: **?**. Sukrara's own texts are in English and Spanish, so a Catalan sentence would be answered in Spanish until they exist in Catalan.
+
+## Without a server
+
+| Way | Who can read the glucose besides the assistant's company | What we'd run | |
+|---|---|---|---|
+| **The app answers on the device** (AppFunctions, App Intents, our microphone, the Mac's small server) | nobody | nothing | **the base** |
+| **Sukrara calls the model**, not the other way round | nobody | nothing | **prototype** |
+| **Home Assistant** as a follower; for people who have it, it also opens Claude and ChatGPT | nobody | nothing | later |
+| **A blind box** that passes encrypted bytes to the phone, which answers | nobody. It sees who asks and when | a small machine, for years | Q4 |
+| **A bridge that keeps nothing**: the follower's key travels in the chat's token | our code, while it answers | a small service | Q4, the only one for a public Alexa skill |
+| The person's **Nightscout site** with other people's connectors | their host | nothing | works today |
+
+- The blind box was tried on this Mac (**M**): a very small program, 0.34 s with pretended distances. It saw neither the glucose nor the key. A real phone, asleep, wasn't tried.
+- The privacy page says *"No account, no server"*. The bridge, and probably the box too, would make the project responsible for health data under the GDPR
+  ([evidence](evidence/69-assistants/ai-chats-no-server.md)).
+- The phone already answers followers' requests over Nostr. One more kind, *ask* → a finished sentence, would serve what doesn't run our code: Home Assistant, or a bridge.
+
+## One list, one door
+
+Most of it exists: the [spoken sentence](../contracts/graph/spoken), and the way a treatment comes from a Garmin watch, with its checks, *Already logged by your pen?*, undo and mute
+([payload](../contracts/watchface/payload/README.md)).
+
+| Piece | Shared | By hand |
+|---|---|---|
+| **The list** (`contracts/assistants/`): *glucose now, a period, last treatments, log, correct the last, undo, mute, unmute*, with limits, descriptions, answers in mg/dL and mmol/L, and cases | generates or checks everything below | – |
+| **The door**: an action in, an answer and what is stored out | once in Kotlin (Android, Windows, iPhone), once in Swift (Mac), the same cases | about 400 lines each |
+| **The rules**: words and patterns as data, in Spanish, Catalan and English | one small engine in each of the two | 400 lines, twice; about 90 lines of words per language |
+| Gemini, Siri, the chats, Pebble's plugin, Home Assistant | names, descriptions, phrases, limits | a thin layer each, 100 to 500 lines |
+
+Assistants that send **words** (our microphone, Siri's answer, Pebble, a link) go through the rules; those that send **fields** (Gemini, ChatGPT, Claude) skip them. Both meet the same checks. Sizes are estimates.
+
+## Rules for every assistant
+
+From what people report and what went wrong elsewhere ([evidence](evidence/69-assistants/people-safety.md)):
+
+1. **Asking and logging are two switches**, off until turned on. Each says who hears it.
+2. **The answer says the range and the age**, and whose glucose it is when it isn't your own. Once Sukrara itself shows no value, an assistant gets an error *without a number*: models misreported unusable data 45 % of the time when the tool said *ok*, 0 % when it said *error* (**C**, [study](https://arxiv.org/abs/2609.14758)).
+3. **Never a dose, a ratio or "take insulin".** The spoken sentence says *Ponte insulina* when high: assistants get it without that part. EU guidance counts software that recommends insulin doses as a medical device (**C**, MDCG 2019-11).
+4. **Save each thing as it is said**, then say back whose it is, the kind, the amount and what goes quiet: *"Guardado: 9 de rápida. Altas en silencio hasta las 15:32"*.
+5. **Quieting an alert needs a press of yours** (Q2).
+6. **Ask only when it doesn't fit this person**: far over their usual, or the amount of their other insulin. Unanswered, it stays in the list as *to check*, quiets nothing and goes nowhere else until someone keeps, changes or deletes it. That is a new state, to be designed.
+7. **"Saved" only when the wearer's phone has it.** If it is off: *"Enviado. El móvil de Anna aún no lo tiene. No lo repitas"*. One request, one treatment, also when it is sent twice.
+8. **The next sentence corrects, *undo* takes back**, only what that assistant wrote. The phone shows a silent notice: *9u rapid, by voice · Undo*.
+9. **Mutes always end**, and never *all* from a speaker or a chat.
+
+## In what order
+
+S: days · M: one to two weeks · L: more. Estimates, for one agent.
+
+| | What | Why there | |
+|---|---|---|---|
+| **1** | The list and the door, asking first | everything stands on it | M |
+| **2** | **The Mac: ChatGPT, Claude and Spotlight, asking only** | the assistants named in #200, soonest, and nothing there can silence an alert | S |
+| | meanwhile: real voices, on a phone (proof 1) | decides step 3 | S |
+| **3** | **Android's microphone**: the rules, then logging and correcting | the wish itself, in one breath | M |
+| **4** | Prototype: the conversation on the person's own ChatGPT plan | any wording, several turns | S, then M |
+| **5** | AppFunctions, off by default | ready for Gemini and for 2027; testable from a computer now | S |
+| **6** | Siri, with the iPhone app · Pebble's dictation, after its first release | small on top of the list | S each |
+| **7** | Home Assistant | below | L |
+| – | Alerts spoken on a home speaker, as an issue of its own | | M |
+
+**Home Assistant waits** for the sharing format: it changed three times in December, and there an update needs the person and a restart, so each change would silence those homes. Freezing the few parts it needs would free it. About 0.3 % of its homes
+read a glucose sensor today, very roughly 250 in Spain. Its own strength is a house that speaks up by itself.
+
+## Decisions
+
+| | Question | Options, the recommended one first |
+|---|---|---|
+| **Q1** | What comes first? | **Recommended: the list, then asking on the Mac** (Claude, ChatGPT, Spotlight), **while real voices are tested; then Android's microphone.** Small, safe, and assistants you named. · Android's microphone at once: your sentence soonest, on a recogniser nobody has measured with doses |
+| **Q2** | A spoken treatment is always logged at once. When does it quiet alerts? | **Recommended: at once if it began with a press on your own phone or watch, as when you type it. From anywhere else (*Hey Siri*, a speaker, a chat), when you tap the notice on your phone.** A guest, the TV or a text the chat reads can then never silence a low. The price: after a hands-free *Hey Siri*, highs go on ringing until the tap. · Always at once: no taps, and that risk. · Never before a tap: what most of the research proposed; one tap more with our microphone, whose screen already shows it. The first and third need a new alert scenario |
+| **Q3** | May Sukrara use an outside language model for free wording? | **Recommended: yes, as an option that is off**, on the person's own ChatGPT plan or key, after a prototype. OpenAI then reads the sentence and the answer. · No, rules only: private and offline. They asked about 47 of 204, and hold no conversation |
+| **Q4** | Does the project run anything on the internet? | **Recommended: no, for now.** Alexa for everybody waits, and so do ChatGPT and Claude on the phone. · The blind box: both chats, nobody else reads anything, a machine to keep for years. · A bridge that can read: Alexa too, and the promise *no server* ends |
+| **Q5** | Apply for Google's preview? | **Recommended: yes**, in your name. It costs a form, nothing waits for the answer, and admitted testers can use it without a review. · No: Gemini stays closed |
+| **Q6** | Alerts on a home speaker? | **Recommended: an hour's test first** on a real speaker: does it sound in Do Not Disturb? If it does: an extra voice, off by default, never *the* alarm. · No |
+
+## To prove before building
+
+| | Question | How |
+|---|---|---|
+| 1 | How often are the kind and the number wrong with real voices? | 60 sentences each in Spanish and Catalan, three people, quiet and in a kitchen, on the phone, offline and not |
+| 2 | Does the microphone work over the lock screen? Does a held headset button open it? | a throwaway app, a phone, earphones |
+| 3 | Do declared Spanish phrases start Siri on iOS 27? Developers report failures in Italian and Dutch (**R**) | a throwaway app, 20 tries |
+| 4 | Does signing in with ChatGPT work from an Android app? | half a day, a ChatGPT account |
+| 5 | Does a model pick the right AppFunction? | an emulator, `adb shell cmd app_function` |
+| 6 | *"Pon mi glucosa en Sukrara"* and *"Abre Glucosa"* with Gemini | 20 tries each. The first worked in about 70 % of 56 tries with a music app (**R**), and Google Play may refuse it |
+| 7 | Does a speaker play an alert in Do Not Disturb? | an hour, a real speaker |
+
+## Discarded
+
+| | Why |
+|---|---|
+| App Actions, Google Assistant | closed to new apps; the Assistant left phones, watches and Android Auto in September |
+| Siri through notes, a calendar, Gemini reading a chat-style notification | a dose dressed as something else, unconfirmed, in a company's cloud |
+| Doses as a fixed list in Siri's phrases | one breath, but *seis* and *dieciséis* sound alike and Siri picks the nearest |
+| Pebble's Bobby, Windows' list of AI servers and App Actions, Even G2 glasses | closed, a preview no assistant for everybody uses, or no way to the phone |
+| Meta's and Google's glasses | speech for apps can't be published yet; not usable with a Spanish account |
+| Bixby, Telegram, WhatsApp, Signal | dormant; the company reads it, or no official way |
+| MCP over Nostr (ContextVM) | no chat speaks it, so it would still need an https address |
+| MQTT, webhooks, a container for Home Assistant | more to set up, and less than a follower gets |
+| An always-listening *"Hey Sukrara"* | only preinstalled apps may |
+
+## Found on the way
+
+- **Home Assistant's own Nightscout integration shows the last reading whatever its age** (**C**, [source](https://github.com/home-assistant/core/blob/dev/homeassistant/components/nightscout/coordinator.py)): a sensor that stopped at 140 still says 140 hours later.
+  People who point it at Sukrara's Nightscout API should be told.
+- GlucoScout, which hosts Nightscout sites, closes on 31 January 2027 (**R**).
+- Someone with Google Health Premium and a Pixel Watch or Fitbit can probably already ask Google's coach about the glucose Sukrara writes to Health Connect (**?**).
