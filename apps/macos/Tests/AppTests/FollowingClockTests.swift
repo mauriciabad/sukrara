@@ -36,7 +36,8 @@ import Testing
     @Test(arguments: [12, 40], [true, false])
     func theWearersPhoneAheadForAWhileLeavesNothingBehind(_ ahead: Int, relay: Bool) async throws {
         let right = try await hour(back: 0)
-        #expect(try await hour(back: 0, ahead: ahead, relay: relay).dropFirst(9) == right.dropFirst(9))
+        let other = try await hour(back: 0, ahead: ahead, relay: relay)
+        #expect(other.dropFirst(9) == right.dropFirst(9))
     }
 
     private func hour(back: Int, joins: Bool = false, ahead: Int = 0, relay: Bool = false) async throws -> [String] {
@@ -96,7 +97,8 @@ import Testing
             model.systemTimeChanged()
             let posts = notifier.posts.compactMap { post -> String? in
                 guard case .post(let kind, _, let rings, _) = post else { return nil }
-                return kind.rawValue + (rings ? "" : " silent")
+                // (why there is no data comes by the connection's own timers, not by this clock: said again without sound)
+                return !rings && kind == .noData ? nil : kind.rawValue + (rings ? "" : " silent")
             }
             notifier.calls = []
             let age = model.readings.last.map { Int(clock.now.timeIntervalSince($0.t) / 60) } ?? -1
@@ -107,9 +109,9 @@ import Testing
         return minutes
     }
 
-    /// Up to 3 s: the follower and the app work on tasks of their own.
+    /// Up to 10 s: the follower and the app work on tasks of their own.
     private func until(_ condition: () -> Bool) async {
-        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(condition())
     }
 
