@@ -102,6 +102,11 @@ struct HistoryPastAlertsTests {
         #expect(lines(world) == ["fired low 60"])
         world.clock.advance(by: 25 * 3600)
         #expect(lines(world).isEmpty)
+        // another low: the one before is over once the glucose has stayed in range
+        for _ in 0..<8 {
+            await world.reading(120)
+            await world.pass(minutes: 5)
+        }
         await world.reading(60)
         #expect(!lines(world).isEmpty)
         await world.tell(.source(SourceFacts(person: .theirs, kind: .libreLinkUp)))
