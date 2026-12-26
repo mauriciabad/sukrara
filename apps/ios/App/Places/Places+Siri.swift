@@ -12,12 +12,20 @@ enum SiriPlaces: Places {
             SettingsRow(
                 "siri", .after(.widgets), title: .siri("Siri and Controls"),
                 line: .siri("Siri, Control Center, Action button"), mark: .symbol("waveform"), colour: .tileGrey,
-                inside: [
-                    .siri("Ask Siri"), .siri("Log with Siri"), .siri("On an Alert"), .siri("Controls"),
-                    .siri("Control Center"), .siri("Lock Screen"), .siri("Action button"),
-                    .siri("With the iPhone Locked"),
-                ]
+                inside: inside
             ) { SiriPage() }
+        ]
+    }
+
+    private static var inside: [LocalizedStringResource] {
+        #if ASKS_YES
+            let asks: [LocalizedStringResource] = [.siri("Ask Siri")]
+        #else
+            let asks: [LocalizedStringResource] = []
+        #endif
+        return asks + [
+            .siri("Log with Siri"), .siri("On an Alert"), .siri("Controls"), .siri("Control Center"),
+            .siri("Lock Screen"), .siri("Action button"), .siri("With the iPhone Locked"),
         ]
     }
 

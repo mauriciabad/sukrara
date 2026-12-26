@@ -96,9 +96,6 @@
           "product-name": "SukraraGraph",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "SukraraIntents",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
           "product-name": "SukraraSensor",
           "build-phase": { "build-phase": "frameworks" },
         }, {

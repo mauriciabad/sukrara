@@ -4,7 +4,6 @@
 import AppIntents
 import Foundation
 import SukraraCore
-import SukraraIntents
 import SwiftUI
 
 // `log` and `undo_last` of contracts/assistants/actions.json for Siri, Shortcuts, the Action button and Spotlight: their names,
@@ -37,9 +36,9 @@ struct LogTreatmentIntent: AppIntent {
     /// What a phrase names, *Log carbs in Sukrara*: then Siri asks for that amount. In Shortcuts each kind has its field instead, so the
     /// summary leaves it out.
     @Parameter(
-        title: LocalizedStringResource("Kind", table: "Assistants"),
+        title: LocalizedStringResource("Kind", table: "Siri"),
         requestValueDialog: IntentDialog(LocalizedStringResource("What did you take?", table: "Siri")))
-    var kind: AssistantKind?
+    var kind: SiriKind?
 
     static var parameterSummary: some ParameterSummary {
         Summary("Log \(\.$rapid) of rapid, \(\.$long) of long-acting insulin, \(\.$carbs) of carbs", table: "Siri") {
@@ -102,6 +101,19 @@ struct LogTreatmentIntent: AppIntent {
         }
         return doses
     }
+}
+
+/// What can be logged by its name. Of this module: Xcode reads a choice only from the one that has the action.
+enum SiriKind: String, AppEnum {
+    case rapid, long, carbs
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(
+        name: LocalizedStringResource("Kind", table: "Siri"))
+    static let caseDisplayRepresentations: [SiriKind: DisplayRepresentation] = [
+        .rapid: DisplayRepresentation(title: LocalizedStringResource("Rapid insulin", table: "Siri")),
+        .long: DisplayRepresentation(title: LocalizedStringResource("Long-acting insulin", table: "Siri")),
+        .carbs: DisplayRepresentation(title: LocalizedStringResource("Carbs", table: "Siri")),
+    ]
 }
 
 /// A locked iPhone asks for Face ID or the code: whoever holds it may not take insulin out of the log.

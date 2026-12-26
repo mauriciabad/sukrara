@@ -5,9 +5,12 @@ import ActivityKit
 import Foundation
 import SukraraAlerts
 import SukraraCore
-import SukraraIntents
 import UIKit
 import WidgetKit
+
+#if ASKS_YES
+    import SukraraIntents
+#endif
 
 /// Where Siri, Shortcuts, the controls and an alert's text field reach the real app: set once at its start, on the screen or not.
 enum QuickDoor {
@@ -30,12 +33,14 @@ enum QuickDoor {
             guard let logic, let model else { return }
             try await voice.toggle { await AskedGlucose(logic: logic, model: model, isHidden: isHidden).aloud() }
         }
-        AssistantDoor.answer = { [weak logic, weak model] question in
-            guard let logic, let model else { return .closed() }
-            let release = ThisApp.time.take("question")
-            defer { release() }
-            return await AskedGlucose(logic: logic, model: model, isHidden: isHidden).answer(question)
-        }
+        #if ASKS_YES
+            AssistantDoor.answer = { [weak logic, weak model] question in
+                guard let logic, let model else { return .closed() }
+                let release = ThisApp.time.take("question")
+                defer { release() }
+                return await AskedGlucose(logic: logic, model: model, isHidden: isHidden).answer(question)
+            }
+        #endif
     }
 
     /// Whoever holds the locked iPhone hears what its Lock Screen shows them anyway, and nothing more.

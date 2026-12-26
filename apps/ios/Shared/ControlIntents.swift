@@ -12,8 +12,8 @@ import Foundation
     static var addTreatment: () -> Void = {}
 }
 
-/// Says the glucose with its age; pressed again while it speaks, it stops. The answer to *What's my glucose?* is another
-/// (`GlucoseNowIntent`): there Siri speaks.
+/// Says the glucose with its age; pressed again while it speaks, it stops. *What's my glucose?* is asked of Siri
+/// instead, once that is on (SUKRARA_ASKS): there Siri speaks.
 struct ReadAloudIntent: AudioPlaybackIntent {
     static let title = LocalizedStringResource("Read Glucose Aloud", table: "Controls")
     static let description = IntentDescription(

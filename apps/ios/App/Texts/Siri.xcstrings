@@ -101,6 +101,16 @@
         }
       }
     },
+    "Add Treatment, which opens Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir tratamiento, que abre Sukrara"
+          }
+        }
+      }
+    },
     "Ask Siri" : {
       "localizations" : {
         "es" : {
@@ -277,6 +287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se ha cambiado desde entonces, y ahora es %@."
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
           }
         }
       }

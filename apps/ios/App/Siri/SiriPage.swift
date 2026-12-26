@@ -8,26 +8,30 @@ import SwiftUI
 struct SiriPage: View {
     var body: some View {
         List {
-            Section {
-                Phrase(.siri("“What's my glucose in Sukrara?”"), .siri("The value, its trend and how old it is."))
-                Phrase(
-                    .siri("“Glucose last night in Sukrara”"),
-                    .siri(
-                        "The average, the time in range and the lows. Also today, yesterday, or the last 7, 14, 30 or 90 days."
-                    ))
-                Phrase(
-                    .siri("“Last treatments in Sukrara”"),
-                    .siri("The insulin and carbs of the last 24 hours, with their totals."))
-            } header: {
-                Text(.siri("Ask Siri"))
-            }
+            #if ASKS_YES
+                Section {
+                    Phrase(.siri("“What's my glucose in Sukrara?”"), .siri("The value, its trend and how old it is."))
+                    Phrase(
+                        .siri("“Glucose last night in Sukrara”"),
+                        .siri(
+                            "The average, the time in range and the lows. Also today, yesterday, or the last 7, 14, 30 or 90 days."
+                        ))
+                    Phrase(
+                        .siri("“Last treatments in Sukrara”"),
+                        .siri("The insulin and carbs of the last 24 hours, with their totals."))
+                } header: {
+                    Text(.siri("Ask Siri"))
+                }
+            #endif
             Section {
                 Phrase(
                     .siri("“Log carbs in Sukrara”"),
                     .siri(
                         "Or rapid insulin, or long-acting insulin. Siri asks how much, and saves it once you say yes."))
                 Phrase(.siri("“Undo in Sukrara”"), .siri("Takes back what was last logged without opening Sukrara."))
-                Phrase(.siri("“Read my pen in Sukrara”"), .siri("Opens Sukrara and scans your NovoPen."))
+                #if PENS_YES
+                    Phrase(.siri("“Read my pen in Sukrara”"), .siri("Opens Sukrara and scans your NovoPen."))
+                #endif
             } header: {
                 Text(.siri("Log with Siri"))
             }
@@ -57,12 +61,20 @@ struct SiriPage: View {
                 Text(.siri("Look for Sukrara there."))
             }
             Section {
-                Locked(.siri("Ask for your glucose now"), asks: false)
+                #if ASKS_YES
+                    Locked(.siri("Ask for your glucose now"), asks: false)
+                #endif
                 Locked(.siri("Read Glucose Aloud"), asks: false)
                 Locked(.siri("Log, by Siri or on an alert"), asks: false)
                 Locked(.siri("Undo"), asks: true)
-                Locked(.siri("Ask for past glucose or treatments"), asks: true)
-                Locked(.siri("Add Treatment and Read Insulin Pen, which open Sukrara"), asks: true)
+                #if ASKS_YES
+                    Locked(.siri("Ask for past glucose or treatments"), asks: true)
+                #endif
+                #if PENS_YES
+                    Locked(.siri("Add Treatment and Read Insulin Pen, which open Sukrara"), asks: true)
+                #else
+                    Locked(.siri("Add Treatment, which opens Sukrara"), asks: true)
+                #endif
             } header: {
                 Text(.siri("With the iPhone Locked"))
             } footer: {

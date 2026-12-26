@@ -3413,7 +3413,7 @@ reachable from Help, the right-click menu and Settings › General. *Window open
 - Why (#159): the value, its trend and how old it is without looking at a screen: cooking, driving to the side of the road, in the dark, with low vision, or with a screen reader that would otherwise have to find the value first. What is said is THE spoken sentence ("Spoken sentence"), in Sukrara's language, with the age and what the status pill shows (*112 milligrams per decilitre, falling, in range, 2 min ago. Eat carbs*); past the sensor's end that too (*… 2 min ago. Sensor 9 min past its end. Replace sensor*); without a value its reason (*Glucose: no reading since 9:50*, *Sensor ended. Replace sensor*).
 - Android: the app shortcut *Read glucose aloud* (`:monitor` `readaloud/ReadAloud`, surface `read-aloud`): in the launcher's long-press menu on the Sukrara icon, as an action on the icon for TalkBack (its *Actions* menu), and pinnable to the home screen as its own one-tap icon (a speaker on the app icon's ground); published at start and renamed when the language changes. It opens nothing (a no-screen, non-exported activity), says the sentence with the phone's text-to-speech voice in Sukrara's language on the accessibility stream (TalkBack's volume) and lets the voice go when done. Not on the Quick Settings tile: its long-press is the platform's way to the tile's settings and System UI owns its TalkBack actions; the tile's state already says the sentence when TalkBack reaches it. No text-to-speech voice for the language: a toast says so and where to add one (Settings › Accessibility › Text-to-speech output).
 - Mac: *Read Glucose Aloud*, first in the status item's right-click menu, the status item's VoiceOver action (VO-Command-Space on the value) and the system-wide keys ⌃⇧⌘G from any app (`GlobalShortcut`, Carbon `RegisterEventHotKey`: no Accessibility permission; not ⌃⌥⌘G, which is VoiceOver's VO-Command-G). It says what VoiceOver says for the menu bar value (`MenubarTitle.accessibilityLabel`: the sentence, then the mute or why the Mac isn't monitoring): with VoiceOver on, in VoiceOver's own voice (an announcement), else with the system voice in the Mac's language (`ReadAloud`). Settings › General › *Read glucose aloud with ⌃⇧⌘G* (`general.readAloudShortcut`, Mac only, on by default) turns the keys off when another app needs them; the menu item shows the keys only while they're on. Only the real app takes the keys (never a snapshot, synthetic or offline dev run).
-- iPhone: a control and Siri ([Logging and reading aloud without opening Sukrara](#logging-and-reading-aloud-without-opening-sukrara-iphone)).
+- iPhone: a control, also as an action in Shortcuts ([Logging and reading aloud without opening Sukrara](#logging-and-reading-aloud-without-opening-sukrara-iphone)).
 - Tests: Android `ReadAloudTest` (the sentence in English, Spanish and mmol/L, start / stop, the shortcut), Mac `ReadAloudTests` (who says it, the language, the menu item and its keys, the setting).
 
 **States and exits**: *Speaking* (a few seconds): ends by itself; asking again stops it at once (Android: the shortcut again; Mac: the menu item, ⌃⇧⌘G or the VoiceOver action again; with VoiceOver, Control stops VoiceOver's speech as always); volume keys lower it. *No voice for the language* (Android): the toast says so and where to add one; nothing else changes. *Shortcut keys off* (Mac): Settings › General switch back on; the right-click menu item and the VoiceOver action keep working meanwhile. *Keys taken by another app* (Mac): the switch shows on but the system gives the keys to that app; turn it off, Read Glucose Aloud stays in the menu. The Android shortcut is the launcher's: unpin it or ignore it; nothing in Sukrara changes. All of it reachable with TalkBack / VoiceOver (the icon's actions, the menu, the status item's action).
@@ -7158,26 +7158,28 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
   too, and their carbs are asked for like insulin; a yes that comes once Sukrara shows another log saves nothing. A pen's dose near a typed one is named
   (*The pen logged 4u rapid insulin at 14:00 already*); one that comes while the question is up has it asked again.
-- **Asking**: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last treatments in
-  Sukrara"*: finished sentences (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) from the card, the Glucose
-  Report's readings and the log, with the age and, for somebody you follow, their name. *Last night* is THE night window. Never something to do, never a site's
-  address, never a note. No value → why, and no glucose.
+- **Asking is off in every build** (`SUKRARA_ASKS`, `Config/Shared.xcconfig`): the review found answers that could be wrong, such as an old value told as
+  current with the clock behind, or *none logged* where nothing had arrived (#200). Siri, Shortcuts and Spotlight have no such action, no phrase works and the
+  page names none. Built for it: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last
+  treatments in Sukrara"*, each a finished sentence (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) with its age and, for somebody you
+  follow, their name.
 - ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
   voice, a yes) opens it.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
-  account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. For somebody
-  you follow their name comes first.
+  account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. With this
+  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
-- **With the iPhone locked**: the glucose now and logging work. *Undo*, *Add Treatment*, a past period and the last treatments ask for Face ID or the code. With
+- **With the iPhone locked**: *Read Glucose Aloud* and logging work. *Undo* and *Add Treatment* ask for Face ID or the code. With
   neither a Live Activity nor a Lock Screen widget, the glucose isn't said either until it is unlocked. The rule is the Lock Screen's: what it
-  shows anyway, anybody there can ask for. Whether Siri answers a locked iPhone is iOS's own switch.
+  shows anyway, anybody there can hear. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
 - **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background: the app
   asks for no `audio` background mode until an iPhone shows that it needs one.
-- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`.
+- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`,
+  `GivenAwayTests` (nobody can ask yet).
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
 there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *Not Undone* → a tap opens the entry. *It couldn't be stored* → the question

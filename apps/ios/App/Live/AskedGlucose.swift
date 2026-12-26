@@ -8,6 +8,7 @@ import SukraraGraph
 
 /// What Siri, Shortcuts and Spotlight ask (`AssistantQuestion`), answered from what the card, the log and the Glucose Report show.
 /// The sentences are the assistants' own (`AssistantAnswer`), the same as on the Mac. It needs no screen.
+/// **No build asks yet** (SUKRARA_ASKS, Config/Shared.xcconfig); only `aloud`, the control's, is used.
 struct AskedGlucose {
     let logic: LiveLogic
     let model: AppModel
