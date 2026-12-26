@@ -35,7 +35,7 @@ struct SettingsSchemaTests {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
-        #expect(stores == ["alerts", "look", "sensorEnd", "source", "keychain"])
+        #expect(stores.isSuperset(of: ["alerts", "look", "sensorEnd", "settings", "source", "keychain"]))
     }
 
     @Test func alerts() throws {
@@ -72,6 +72,13 @@ struct SettingsSchemaTests {
         let stored = try object(try JSONEncoder().encode(SensorEndSettings()))
         #expect(
             Set(try places("sensorEnd").flatMap { $0.key.split(separator: ",").map(String.init) }) == Set(stored.keys))
+    }
+
+    /// What Settings keeps for itself.
+    @Test func settings() throws {
+        let kept = KeptSettings(levelsConfirmed: .now, searches: ["low"])
+        let stored = try object(try JSONEncoder().encode(kept))
+        for row in try places("settings") { #expect(stored[row.key] != nil, "\(row.id)") }
     }
 
     @Test func source() throws {

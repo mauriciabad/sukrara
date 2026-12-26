@@ -3,8 +3,93 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-// Its places on the screens, each a function or list of `Places` written here: rows of Settings, what the search finds, cards of home, steps of
-// the first start, pages for `-page`. Example: `static func settings(_ model: AppModel) -> [SettingsRow] { [SettingsRow("settings", …)] }`.
-
 /// Settings, first start, help: on the screens.
-enum SettingsPlaces: Places {}
+enum SettingsPlaces: Places {
+    static func settings(_ model: AppModel) -> [SettingsRow] {
+        let left = model.setUpFacts().open
+        return
+            (left.isEmpty
+            ? []
+            : [
+                SettingsRow(
+                    "finishSetUp", .after(.profile), title: .settings("Finish Setting Up"), line: Self.names(left),
+                    mark: .symbol("checklist"), colour: .tileRed
+                ) { FinishSetUpView() }
+            ]) + [
+                SettingsRow(
+                    "help", .at(.help), title: .settings("Help and Feedback"),
+                    line: .settings("Report a problem, ideas"),
+                    mark: .symbol("questionmark.circle.fill"), colour: .tileBlue,
+                    inside: [
+                        .settings("Report a Problem"), .settings("Suggest an Idea"), .settings("Recent Activity"),
+                        .settings("Last Crash"),
+                    ]
+                ) { HelpView() }
+            ]
+    }
+
+    /// The first two by name: "Check Your Alert Levels, Night Alerts, and 2 more".
+    private static func names(_ left: [SetUpItem]) -> LocalizedStringResource {
+        let first = String(localized: left[0].title)
+        guard left.count > 1 else { return .settings("\(first)") }
+        let second = String(localized: left[1].title)
+        return left.count == 2
+            ? .settings("\(first), \(second)") : .settings("\(first), \(second), and \(left.count - 2) more")
+    }
+
+    static func home(_ model: AppModel, now: Date) -> [HomeCard] {
+        let door = model.doors.settings
+        guard door.isKnown, model.isReady, model.setUpFacts().asksOnHome(at: now) else { return [] }
+        return [HomeCard("levels", .afterBlocks) { LevelsCard() }]
+    }
+
+    #if DEBUG
+        static func pictures(_ model: AppModel) -> [String: AnyView] {
+            [
+                "reportProblem": AnyView(NavigationStack { WriteReportPage(kind: .problem) }),
+                "suggestIdea": AnyView(NavigationStack { WriteReportPage(kind: .idea) }),
+                "aboutPart": AnyView(ReportPartPicture(part: .about)),
+                "activityPart": AnyView(ReportPartPicture(part: .activity)),
+                "cover": AnyView(ReportPartPicture(part: .cover)),
+                "finishSetUp": AnyView(NavigationStack { FinishSetUpView() }),
+            ]
+        }
+    #endif
+}
+
+#if DEBUG
+    /// A part of a report by itself, for a picture.
+    private struct ReportPartPicture: View {
+        enum Part { case about, activity, cover }
+
+        let part: Part
+        @Environment(AppModel.self) private var model
+        @State private var desk: ReportDesk?
+
+        var body: some View {
+            NavigationStack {
+                if part == .cover, let picture {
+                    CoverPage(picture: picture) { _ in }
+                } else if let desk {
+                    if part == .about { AboutPart(desk: desk) } else { ActivityPart(desk: desk) }
+                }
+            }
+            .task {
+                desk = Help.desk(.problem, model)
+                desk?.readActivity()
+            }
+        }
+
+        private var picture: CGImage? {
+            ImageRenderer(
+                content: VStack(alignment: .leading, spacing: 24) {
+                    Text(verbatim: "Example data").font(.title.bold())
+                    Text(verbatim: "112 mg/dL").font(.system(size: 60, weight: .bold))
+                    Text(verbatim: "Somebody's name").font(.title2)
+                }
+                .padding(40).frame(width: 390, height: 700, alignment: .topLeading).background(.white)
+                .foregroundStyle(.black)
+            ).cgImage
+        }
+    }
+#endif

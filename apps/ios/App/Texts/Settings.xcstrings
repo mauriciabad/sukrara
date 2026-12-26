@@ -1,12 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@": {
+      "shouldTranslate": false
+    },
     "%@ at %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ a las %@"
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "shouldTranslate": false
+    },
+    "%@, %@, and %lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@ y %lld más"
           }
         }
       }
@@ -71,6 +87,16 @@
         }
       }
     },
+    "Add a Widget": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un widget"
+          }
+        }
+      }
+    },
     "Add picture": {
       "localizations": {
         "es": {
@@ -121,6 +147,26 @@
         }
       }
     },
+    "All of this is in Settings too. Swipe left on what you don't need.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo está también en Ajustes. Desliza a la izquierda lo que no necesites."
+          }
+        }
+      }
+    },
+    "All Set Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo configurado"
+          }
+        }
+      }
+    },
     "Another Sukrara": {
       "localizations": {
         "es": {
@@ -140,6 +186,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld imágenes como máximo"
+          }
+        }
+      }
+    },
+    "At what glucose this iPhone alerts you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con qué glucosa te alerta este iPhone"
           }
         }
       }
@@ -177,12 +233,52 @@
         }
       }
     },
+    "Bring Your History Back": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperar tu historial"
+          }
+        }
+      }
+    },
+    "Check": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar"
+          }
+        }
+      }
+    },
     "Check That It Was Sent": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Comprueba que se ha enviado"
+          }
+        }
+      }
+    },
+    "Check Your Alert Levels": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa tus niveles de alerta"
+          }
+        }
+      }
+    },
+    "Choose yours, for reminders to change it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige el tuyo para que te recuerde cambiarlo"
           }
         }
       }
@@ -287,12 +383,32 @@
         }
       }
     },
+    "Everything can be changed in Settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes cambiarlo todo en Ajustes."
+          }
+        }
+      }
+    },
     "Everything Sukrara still has noted": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Todo lo que Sukrara tiene registrado"
+          }
+        }
+      }
+    },
+    "Finish Setting Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar de configurar"
           }
         }
       }
@@ -313,6 +429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ayuda y comentarios"
+          }
+        }
+      }
+    },
+    "Hold a pen to the iPhone to log its doses": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acerca una pluma al iPhone para registrar sus dosis"
           }
         }
       }
@@ -343,6 +469,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ideas en GitHub"
+          }
+        }
+      }
+    },
+    "Infusion Set": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equipo de infusión"
+          }
+        }
+      }
+    },
+    "Insulin Pens": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plumas de insulina"
           }
         }
       }
@@ -447,6 +593,16 @@
         }
       }
     },
+    "Night Alerts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas de noche"
+          }
+        }
+      }
+    },
     "Not chosen yet": {
       "localizations": {
         "es": {
@@ -473,6 +629,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No está en esta versión de desarrollo"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
           }
         }
       }
@@ -540,6 +706,16 @@
     "OK": {
       "shouldTranslate": false
     },
+    "Older readings, from a file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecturas anteriores, desde un archivo"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
         "es": {
@@ -556,6 +732,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otra app"
+          }
+        }
+      }
+    },
+    "Other levels and alarms while you sleep": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otros niveles y alarmas mientras duermes"
           }
         }
       }
@@ -640,6 +826,16 @@
         }
       }
     },
+    "Report a problem, ideas": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informar de un problema, ideas"
+          }
+        }
+      }
+    },
     "Send by Email": {
       "localizations": {
         "es": {
@@ -676,6 +872,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviar estos datos"
+          }
+        }
+      }
+    },
+    "Share with Someone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir con alguien"
           }
         }
       }
@@ -816,6 +1022,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "They see your glucose, and get its alerts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ven tu glucosa y reciben sus alertas"
+          }
+        }
+      }
+    },
+    "This iPhone alerts below %@ and from %@. Nobody has confirmed it yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone alerta por debajo de %@ y a partir de %@. Aún no lo has confirmado."
           }
         }
       }
@@ -999,6 +1225,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Puedes tapar lo privado"
+          }
+        }
+      }
+    },
+    "Your glucose on the Home Screen and the Lock Screen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu glucosa en la pantalla de inicio y en la de bloqueo"
           }
         }
       }

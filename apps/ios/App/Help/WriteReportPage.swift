@@ -128,7 +128,9 @@ private struct ReportForm: View {
                 Button(.settings("Delete Draft"), systemImage: "trash", role: .destructive) { desk.delete() }
             }
         }
-        .safeAreaBar(edge: .bottom) { if desk.isDeleted { deleted } }
+        .safeAreaBar(edge: .bottom) {
+            if desk.isDeleted { UndoneBar(text: Text(.settings("Draft deleted"))) { desk.undoDelete() } }
+        }
         .animation(.default, value: desk.isDeleted)
         .task(id: desk.isDeleted) {
             guard desk.isDeleted else { return }
@@ -323,20 +325,6 @@ private struct ReportForm: View {
                 }
             }
         }
-    }
-
-    private var deleted: some View {
-        HStack {
-            Text(.settings("Draft deleted"))
-            Spacer()
-            Button(.settings("Undo")) { desk.undoDelete() }.fontWeight(.semibold)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal)
-        .padding(.bottom, 8)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private var words: Binding<String> {

@@ -96,12 +96,14 @@ nonisolated enum StartStep: Hashable, Sendable {
     static func afterSource(_ source: SourceFacts, _ phone: PhoneFacts) -> StartStep? {
         if !phone.setUp { return .silentLow }
         if source.readsSensor, phone.bluetooth == .notAsked { return .permissions }
-        return afterPermissions(source)
+        return afterPermissions(source, phone)
     }
 
-    /// What comes when the permissions are settled: the scan's page is read before iOS's sheet covers it. nil = home, for someone who follows is done.
-    static func afterPermissions(_ source: SourceFacts) -> StartStep? {
-        source.readsSensor ? .sensor(.scan(atOnce: false)) : nil
+    /// What comes when the permissions are settled: the scan's page is read before iOS's sheet covers it; with an account, the
+    /// alert levels. nil = home: someone who follows another Sukrara has the levels from there.
+    static func afterPermissions(_ source: SourceFacts, _ phone: PhoneFacts) -> StartStep? {
+        if source.readsSensor { return .sensor(.scan(atOnce: false)) }
+        return phone.setUp || source.isLinked ? nil : .levels
     }
 
     /// Where a first start that iOS ended goes on: at the step the facts say. Empty = its first page; nil = nothing is
@@ -122,7 +124,9 @@ nonisolated enum StartStep: Hashable, Sendable {
         if source.readsSensor {
             return phone.bluetooth == .notAsked ? [.permissions] : [.sensor(.scan(atOnce: false))]
         }
-        return phone.setUp || phone.canAlert(readsSensor: false) ? nil : [.permissionsOff]
+        if phone.setUp { return nil }
+        if !phone.canAlert(readsSensor: false) { return [.permissionsOff] }
+        return source.isLinked ? nil : [.levels]
     }
 }
 

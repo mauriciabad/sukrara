@@ -54,8 +54,13 @@ struct PlacePage: Hashable { let id: String }
 struct PlacePageView: View {
     let page: PlacePage
     @Environment(AppModel.self) private var model
+    /// Its row may go while the page is open: the page stays.
+    @State private var last: (() -> AnyView)?
 
-    var body: some View { AllPlaces.settings(model).first { $0.id == page.id }?.view?() }
+    var body: some View {
+        let view = AllPlaces.settings(model).first { $0.id == page.id }?.view
+        (view ?? last)?().onAppear { last = view }
+    }
 }
 
 /// A card or a banner of home, as its blocks are drawn (`Block`).

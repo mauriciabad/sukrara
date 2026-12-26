@@ -13,14 +13,42 @@ final class SettingsDoor {
     /// nil = nobody is there to ask: a made-up scene.
     @ObservationIgnored weak var hub: (any SettingsAsks)?
 
+    fileprivate(set) var kept = KeptSettings()
+    /// The file was read: until then nobody is asked anything.
+    fileprivate(set) var isKnown = false
+
+    func tell(_ kept: KeptSettings) {
+        self.kept = kept
+        isKnown = true
+    }
+
+    /// Changed at once, and stored; a made-up scene only shows it.
+    private func change(_ change: (inout KeptSettings) -> Void) {
+        var new = kept
+        change(&new)
+        guard new != kept else { return }
+        kept = new
+        hub?.keep(new)
+    }
+
+    func confirmLevels(at now: Date) { change { $0.levelsConfirmed = now } }
+    /// Home asks again tomorrow; Settings keeps the row.
+    func askLater(at now: Date) { change { $0.asksAgain = now.addingTimeInterval(24 * 3600) } }
+    func close(_ item: SetUpItem) { if item.canClose { change { $0.closed.insert(item.rawValue) } } }
+    func bringBack(_ item: SetUpItem) { change { $0.closed.remove(item.rawValue) } }
+    func searched(_ text: String) { change { $0.searched(text) } }
+    func forgetSearches() { change { $0.searches = [] } }
+
     #if DEBUG
         /// The states of a made-up scene (`-scene low`).
-        func show(_ scene: DebugScene) {}
+        func show(_ scene: DebugScene) { tell(KeptSettings()) }
     #endif
 }
 
 /// What a person can ask of it.
-protocol SettingsAsks: AnyObject {}
+protocol SettingsAsks: AnyObject {
+    func keep(_ kept: KeptSettings)
+}
 
 nonisolated extension LocalizedStringResource {
     static func settings(_ text: String.LocalizationValue) -> LocalizedStringResource {
