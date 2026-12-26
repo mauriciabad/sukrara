@@ -1,23 +1,91 @@
 ---
 title: Sukrara para Windows
-description: Tu glucosa y tu bomba de insulina en la barra de tareas de Windows, o flotando sobre las demás ventanas, con las alarmas, los tratamientos y el informe de glucosa del móvil. Sigue a Sukrara para Android por Bluetooth o por internet. Windows 10 y 11, gratis.
+description: Tu glucosa y tu bomba de insulina en la barra de tareas de Windows, o flotando sobre las demás ventanas, con las alertas, los tratamientos y el informe de glucosa del móvil. Sigue a Sukrara para Android por Bluetooth o por internet. Windows 10 y 11, gratis.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 import Download from '../../../components/Download.astro';
 import Gallery from '../../../components/Gallery.astro';
 import OnWindows from '../../../components/OnWindows.astro';
+import PictureGrid from '../../../components/PictureGrid.astro';
 import VersionBefore from '../../../components/VersionBefore.astro';
 import WindowsSources from '../../../components/WindowsSources.astro';
 
-Tu glucosa en la barra de tareas, junto al reloj, con las mismas alarmas que el móvil. Sigue a un móvil con
-[Sukrara para Android](/es/android/): el tuyo, o el de la persona a la que cuidas.
+Tu glucosa en la barra de tareas, junto al reloj, con las mismas alertas que el móvil. Sigue a un móvil con
+[Sukrara para Android](/es/android/): el tuyo, o el de la persona a la que cuidas. Si no hay ninguno, puede leer
+[otra fuente](#de-dónde-viene-tu-glucosa). Es gratis: [descárgala](#descarga).
 
 <OnWindows>
   <p slot="before"><strong>Sukrara para Windows aún no ha salido.</strong> Esta página cuenta qué hará y cómo la conseguirás. Hasta entonces puedes seguir a alguien en un [móvil Android](/es/android/) o en [un Mac](/es/mac/).</p>
 </OnWindows>
 
-<Gallery shots={[['winPanel', 300], ['winHome', 460]]} />
+<Gallery shots={[['winPanel', 244], ['winHome', 460]]} />
+
+El panel se abre con un clic en tu glucosa. En la ventana está todo, más grande.
+
+## Dónde ves tu glucosa
+
+Hay tres sitios. Eliges el tuyo en la configuración inicial, y lo cambias cuando quieras en **Ajustes › Barra de tareas**.
+
+<PictureGrid
+  rows
+  width={432}
+  pictures={[
+    ['winBarTaskbar', 'En la barra de tareas', 'Empiezas con esta. Junto al reloj, o antes de Inicio si tus apps abiertas dejan más sitio ahí. Arrástrala fuera y flota.'],
+    ['winBarFloating', 'Flotante', 'Sobre las demás ventanas, donde la dejes. Arrástrala de vuelta a la barra de tareas cuando quieras.'],
+    ['winBarSizes', 'Flotante, en tres tamaños', 'Clic derecho en ella › <strong>Tamaño</strong>: pequeño, mediano o grande. También puede ir en otra pantalla, aunque nadie lo ha probado aún.'],
+    ['winBarIcon', 'Solo el icono', 'El número en el icono de Sukrara, con unos triángulos pequeños encima si sube y debajo si baja. Windows lo pone al principio detrás de la <strong>^</strong>: arrástralo fuera.'],
+  ]}
+/>
+
+- **¿Poco sitio?** Desaparece primero la minigráfica, luego la flecha, nunca el número.
+- **Deja el ratón encima** para ver su rango y la hora de la lectura.
+- **Un número antiguo nunca parece nuevo.** Tras unos 5 minutos sin lecturas se ve en gris y tachado. Tras 20 dice *Sin lecturas*.
+
+### Cómo se ve ahí
+
+También en **Ajustes › Barra de tareas**. Se ve igual en la barra que flotando; el icono solo tiene su propio aspecto. Cada opción te
+enseña allí cómo quedará, en tu unidad y con tus rangos.
+
+#### Tendencia
+
+La minigráfica son las últimas 3 horas, y la más reciente es la más ancha.
+
+<PictureGrid
+  tall={44}
+  pictures={[
+    ['winBarArrowSparkRight', 'Flecha y minigráfica a la derecha', 'Empiezas con esta.'],
+    ['winBarArrowSparkLeft', 'Flecha, minigráfica a la izquierda', 'Lo mismo, al revés.'],
+    ['winBarArrow', 'Flecha', 'Solo hacia dónde va.'],
+    ['winBarSparkRight', 'Minigráfica a la derecha', 'La punta de la línea dice hacia dónde va.'],
+    ['winBarSparkLeft', 'Minigráfica a la izquierda', 'Lo mismo, antes del número.'],
+  ]}
+/>
+
+#### Valor
+
+Fuera de rango, tu glucosa toma el color de su rango. Las cuatro primeras la muestran muy baja, baja, en rango y muy alta.
+
+<PictureGrid
+  rows
+  tall={44}
+  pictures={[
+    ['winBarMixed', 'Píldora si está muy baja o muy alta', 'Empiezas con esta. En rango se ve como el resto de la barra.'],
+    ['winBarText', 'Texto', 'Nunca una píldora, ni cuando está muy baja.'],
+    ['winBarPill', 'Píldora', 'Siempre una píldora, también en rango.'],
+    ['winBarNoColor', 'Color según el rango, desactivado', 'El color de la barra de tareas, esté como esté tu glucosa. Más discreto.'],
+    ['winBarCorners', 'Esquinas de la píldora', 'Cuadradas, redondeadas o redondas.'],
+    ['winBarInsulin', 'Insulina activa', 'Junto a tu glucosa, si usas una bomba de insulina. No sale hasta que la activas.'],
+  ]}
+/>
+
+### Ocultarla
+
+- **En una reunión, o si compartes la pantalla:** clic derecho en ella › **Ocultar 1 h**, u **Ocultar hasta mañana** a las 6:00. Vuelve
+  sola. Si la quieres antes, clic derecho en el icono de Sukrara › **Volver a mostrar la glucosa**.
+- **Con una película, un juego o una presentación a pantalla completa** se oculta sola.
+
+Mientras está oculta, [las alertas](#cuando-te-avisa) siguen llegando, así que una puede salir en una pantalla que compartes.
 
 ## Descarga
 
@@ -29,9 +97,13 @@ Tu glucosa en la barra de tareas, junto al reloj, con las mismas alarmas que el 
    te lo dice en **Configuración › Sistema › Información**.
 2. Compara su suma de comprobación (abre **Comprueba que es la Sukrara de verdad**, bajo el botón) y abre el archivo.
    [Windows te avisará](#windows-te-avisará).
-3. Abre Sukrara y sigue a alguien: pega su enlace de invitación, escanea su código QR o empareja por Bluetooth cerca. O haz
-   que lea [otra fuente](#qué-hace).
-4. Confirma tus niveles de alerta y elige dónde quieres ver tu glucosa.
+3. Abre Sukrara y dile de dónde viene tu glucosa.
+   - **De un móvil con Sukrara:** en la Sukrara de ese móvil, pulsa **Compartir con alguien › Crear invitación**. Manda su enlace al PC y
+     pégalo allí, o pon su código QR delante de la cámara del PC. Pulsa **Seguir**, y después **Permitir** en el móvil. Si lo tienes al
+     lado, con **Ajustes › Compartir › Emparejar cerca** en el móvil se hace por Bluetooth, sin invitación.
+   - **Sin Sukrara en un móvil:** elige [otra fuente](#de-dónde-viene-tu-glucosa) e inicia sesión.
+4. Revisa tus niveles de alerta, elige [dónde ves tu glucosa](#dónde-ves-tu-glucosa) y deja que Sukrara muestre notificaciones, o no podrá
+   avisarte. Deja también que se inicie con Windows, o tras un reinicio estará callada hasta que la abras.
 
 </Steps>
 
@@ -49,22 +121,44 @@ carácter, elimina el archivo. Las actualizaciones siguientes las comprueba la p
 En algunos PC, *Control inteligente de aplicaciones* la bloquea sin ese botón: allí Sukrara no se puede instalar. No
 recomendamos desactivar esa protección.
 
-## Qué hace
+## De dónde viene tu glucosa
 
-- Tu glucosa, su flecha y las últimas 3 horas en la barra de tareas. O flotando sobre las demás ventanas, en tres tamaños.
-  O solo el icono de Sukrara.
-- Un clic abre el panel: tu glucosa, la gráfica y tus tratamientos. En la ventana lo tienes todo más grande.
-- Se ve y suena como el móvil, con las mismas alertas. Una muy baja se queda en pantalla y suena hasta que respondes.
-- Añade insulina, hidratos y notas al registro de quien lleva el sensor, si lo permite.
-- Un informe de glucosa de 1 a 90 días, con exportación CSV.
-- [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil, o directamente de CareLink, Nightscout o Medtrum EasyView.
-- Tu glucosa leída en voz alta con Ctrl+Alt+Mayús+G, desde cualquier app.
+De un móvil con [Sukrara para Android](/es/android/), el tuyo o el de la persona a la que cuidas: por Bluetooth cerca, o por internet
+desde cualquier sitio, cifrado de extremo a extremo. Con la glucosa llegan los tratamientos y los niveles de alerta.
 
 <WindowsSources />
 
 Con una MiniMed 780G y Sukrara en tu móvil, sigue al móvil: un usuario de CareLink solo mantiene la sesión en un dispositivo.
 
-<Gallery shots={[['winTreatment', 380], ['winReport', 380]]} />
+## Qué hace
+
+- **El panel, a un clic:** tu gráfica, lo que pide tu atención, y botones para añadir un tratamiento, silenciar todas las alertas y ver
+  el informe.
+- **La ventana**, en Inicio › Sukrara: la gráfica tan grande como quieras, tus tratamientos, el informe y tu bomba. Si la cierras,
+  Sukrara sigue junto al reloj. **Salir de Sukrara**, con clic derecho en su icono, la cierra del todo, y con ella sus alertas.
+- Insulina, hidratos y notas, registrados desde el PC, si el móvil al que sigues lo permite.
+- Un informe de glucosa de 1 a 90 días, con exportación CSV.
+- [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil, o directamente de CareLink, Nightscout o Medtrum EasyView.
+- Tu glucosa leída en voz alta con Ctrl+Alt+Mayús+G, desde cualquier app.
+- En mg/dL o mmol/L, con tema claro u oscuro, en español o inglés.
+
+<Gallery shots={[['winTreatment', 352], ['winReport', 352]]} />
+
+## Cuando te avisa
+
+Una notificación de Windows con tu glucosa en grande, lo que está pasando y los [sonidos](/es/sounds/) del móvil.
+
+- **La muy baja y la extremadamente alta suenan como una alarma:** se quedan en pantalla y suenan hasta que respondes. Las demás salen,
+  suenan una vez y se repiten mientras duran. Tú eliges cuáles suenan así.
+- **Responde ahí mismo:** **Tratamiento** para registrar lo que te pones o tomas, **Repetir menos**, o **Silenciar** el tiempo que
+  elijas. Con las alertas silenciadas, junto a tu glucosa hay una campana pequeña tachada.
+- **Se callan cuando ya has actuado:** las altas tras la insulina y las bajas tras los hidratos, durante un rato.
+- **Tus niveles, sonidos y alertas de noche** están en **Ajustes › Alertas**: los tuyos, o los de la persona a la que sigues. **Enviar
+  alerta de prueba**, en la página de cada alerta, te deja oírla en tu PC y dice qué la retendría.
+- **Durante *No molestar* solo llegan las que suenan como una alarma**, y Windows puede activarlo por su cuenta, con un juego por
+  ejemplo. Para las demás, activa **Ajustes › Alertas › Dejar pasar a Sukrara** y acéptalo cuando Windows pregunte. Necesita Windows 11.
+
+Una muy baja de verdad [aún no se ha probado](#aún-sin-probar). Deja activadas las alertas de tu móvil.
 
 ## Qué no puede hacer
 
@@ -86,17 +180,16 @@ Sukrara**.
 
 ## Ajustes
 
-Ordenados como en el móvil y en el Mac, con una página para la barra de tareas.
+Ordenados como en el móvil y en el Mac, con una página más para la barra de tareas.
 
-<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />
+<Gallery pages={['winSetMetrics', 'winSetSet']} />
 
 [Ver la galería de ajustes, también con los del móvil y los del Mac](/es/gallery/)
 
 ## Requisitos
 
 - Windows 10 (versión 1809 o posterior) o Windows 11, de 64 bits, con procesador Intel, AMD o ARM.
-- Un móvil con [Sukrara para Android](/es/android/) al que seguir, u otra fuente: Juggluco en la misma red, un sitio de
-  Nightscout, LibreLinkUp, Dexcom Share o CareLink.
+- Un móvil con [Sukrara para Android](/es/android/) al que seguir, u [otra fuente](#de-dónde-viene-tu-glucosa).
 
 ## Aún sin probar
 
@@ -161,22 +254,6 @@ alarmas de la app Dexcom.
 Se oculta con la pantalla completa, y cuando eliges **Ocultar 1 h** u **Ocultar hasta mañana**: clic derecho en el icono de
 Sukrara › **Volver a mostrar la glucosa**. Windows pone los iconos nuevos detrás de la **^**, junto al reloj: arrastra el de
 Sukrara desde ahí a la barra de tareas.
-
-</details>
-
-<details>
-<summary>¿Puedo ocultarla mientras comparto la pantalla?</summary>
-
-Sí: clic derecho en la glucosa › **Ocultar 1 h**. Vuelve sola, y las alertas siguen.
-
-</details>
-
-<details>
-<summary>¿Suenan las alertas durante No molestar?</summary>
-
-Las que suenan como una alarma: al principio, la muy baja y la extremadamente alta. Para las demás, activa **Ajustes ›
-Alertas › Sukrara avisa durante No molestar** (necesita Windows 11). **Enviar alerta de prueba**, en la página de cada alerta,
-te deja oír una en tu PC y dice qué la retendría.
 
 </details>
 

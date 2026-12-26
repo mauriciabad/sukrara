@@ -1,23 +1,92 @@
 ---
 title: Sukrara for Windows
-description: Your glucose and insulin pump on the Windows taskbar, or floating over your other windows, with the phone's alarms, treatments and glucose report. Follows Sukrara for Android over Bluetooth or the internet. Windows 10 and 11, free.
+description: Your glucose and insulin pump on the Windows taskbar, or floating over your other windows, with the phone's alerts, treatments and glucose report. Follows Sukrara for Android over Bluetooth or the internet. Windows 10 and 11, free.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 import Download from '../../components/Download.astro';
 import Gallery from '../../components/Gallery.astro';
 import OnWindows from '../../components/OnWindows.astro';
+import PictureGrid from '../../components/PictureGrid.astro';
 import VersionBefore from '../../components/VersionBefore.astro';
 import WindowsSources from '../../components/WindowsSources.astro';
 
-Your glucose on the taskbar, beside the clock, with the same alarms as the phone. It follows a phone with
-[Sukrara for Android](/android/): yours, or the person you look after.
+Your glucose on the taskbar, beside the clock, with the same alerts as the phone. It follows a phone with
+[Sukrara for Android](/android/): yours, or the person you look after. Without one, it can read
+[another source](#where-your-glucose-comes-from). It's free: [get it](#get-it).
 
 <OnWindows>
   <p slot="before"><strong>Sukrara for Windows isn’t out yet.</strong> This page says what it will do and how you will get it. Until then you can follow someone on an [Android phone](/android/) or [a Mac](/mac/).</p>
 </OnWindows>
 
-<Gallery shots={[['winPanel', 300], ['winHome', 460]]} />
+<Gallery shots={[['winPanel', 244], ['winHome', 460]]} />
+
+The panel opens with a click on your glucose. The window has everything, larger.
+
+## Where you see your glucose
+
+There are three places. Setup asks you for yours, and **Settings › Taskbar** changes it any time.
+
+<PictureGrid
+  rows
+  width={432}
+  pictures={[
+    ['winBarTaskbar', 'On the taskbar', 'You start with this one. Beside the clock, or before Start when your open apps leave more room there. Drag it off and it floats.'],
+    ['winBarFloating', 'Floating', 'Over your other windows, wherever you leave it. Drag it back to the taskbar when you like.'],
+    ['winBarSizes', 'Floating, in three sizes', 'Right-click it › <strong>Size</strong>: small, medium or large. It can go on another screen too, but nobody has tried that yet.'],
+    ['winBarIcon', 'Only the icon', 'The number on Sukrara’s icon, with small triangles over it when it rises and under it when it falls. Windows puts it behind the <strong>^</strong> at first: drag it out.'],
+  ]}
+/>
+
+- **Little room?** The mini graph goes first, then the arrow, never the number.
+- **Rest the mouse on it** to see its range and the time of the reading.
+- **An old number never looks new.** After about 5 minutes without a reading it's grey, with a line through it. After 20 it says
+  *No readings*.
+
+### How it looks there
+
+In **Settings › Taskbar** too. It looks the same on the taskbar and floating; the icon has only its own look. Each choice there shows
+what you'd get, in your unit and with your ranges.
+
+#### Trend
+
+The mini graph is the last 3 hours, and the newest hour is the widest.
+
+<PictureGrid
+  tall={44}
+  pictures={[
+    ['winBarArrowSparkRight', 'Arrow and mini graph to the right', 'You start with this one.'],
+    ['winBarArrowSparkLeft', 'Arrow, mini graph to the left', 'The same, the other way round.'],
+    ['winBarArrow', 'Arrow', 'Only where it’s going.'],
+    ['winBarSparkRight', 'Mini graph to the right', 'The tip of the line says where it’s going.'],
+    ['winBarSparkLeft', 'Mini graph to the left', 'The same, before the number.'],
+  ]}
+/>
+
+#### Value
+
+Out of range, your glucose takes the colour of its range. The first four show it very low, low, in range and very high.
+
+<PictureGrid
+  rows
+  tall={44}
+  pictures={[
+    ['winBarMixed', 'Pill when very low or very high', 'You start with this one. In range it looks like the rest of the taskbar.'],
+    ['winBarText', 'Text', 'Never a pill, not even when very low.'],
+    ['winBarPill', 'Pill', 'Always a pill, in range too.'],
+    ['winBarNoColor', 'Colour by range, off', 'The taskbar’s own colour, whatever your glucose. More discreet.'],
+    ['winBarCorners', 'Pill corners', 'Square, rounded or round.'],
+    ['winBarInsulin', 'Active insulin', 'Beside your glucose, if you use an insulin pump. Off until you turn it on.'],
+  ]}
+/>
+
+### Hiding it
+
+- **In a meeting, or sharing your screen:** right-click it › **Hide for 1 h**, or **Hide until tomorrow** at 6:00. It comes back by
+  itself. For sooner, right-click Sukrara's icon › **Show glucose again**.
+- **With a film, a game or a presentation in full screen** it hides by itself.
+
+[Alerts](#when-it-alerts-you) still come while it's hidden, so one can show on a screen you share.
 
 ## Get it
 
@@ -29,9 +98,13 @@ Your glucose on the taskbar, beside the clock, with the same alarms as the phone
    which in **Settings › System › About**.
 2. Compare its checksum (open **Check it's the real Sukrara**, under the button), then open the file.
    [Windows will warn you](#windows-will-warn-you).
-3. Open Sukrara and follow someone: paste their invite link, scan their QR code, or pair over Bluetooth nearby. Or have it
-   read [another source](#what-it-does).
-4. Confirm your alert levels and choose where you want to see your glucose.
+3. Open Sukrara and say where your glucose comes from.
+   - **A phone with Sukrara:** in Sukrara on that phone, press **Share with someone › Create invite**. Send its link to the PC and paste
+     it there, or hold its QR code up to the PC's camera. Press **Follow**, and then **Allow** on the phone. With the phone beside you,
+     its **Settings › Sharing › Pair nearby** does it over Bluetooth, without an invite.
+   - **No Sukrara on a phone:** choose [another source](#where-your-glucose-comes-from) and sign in.
+4. Check your alert levels, choose [where you see your glucose](#where-you-see-your-glucose), and let Sukrara show notifications,
+   or it can't alert you. Let it start with Windows too, or after a restart it's silent until you open it.
 
 </Steps>
 
@@ -49,22 +122,43 @@ Updates after that are checked by Sukrara itself.
 On some PCs *Smart App Control* blocks it with no such button: Sukrara can't be installed there. We don't recommend turning
 that protection off.
 
-## What it does
+## Where your glucose comes from
 
-- Your glucose, its arrow and the last 3 hours on the taskbar. Or floating over your other windows, in three sizes. Or
-  only Sukrara's icon.
-- One click opens the panel: your glucose, the graph and your treatments. The window has it all larger.
-- It looks and sounds like the phone, with the same alerts. A very low stays on screen and rings until you answer.
-- Add insulin, carbs and notes to the wearer's log, if they allow it.
-- A glucose report over 1 to 90 days, with a CSV export.
-- [Your insulin pump](/pumps/): the one your phone shows, or straight from CareLink, Nightscout or Medtrum EasyView.
-- Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
+A phone with [Sukrara for Android](/android/), yours or that of the person you look after: over Bluetooth nearby, or over the internet
+from anywhere, end-to-end encrypted. The treatments and the alert levels come with it.
 
 <WindowsSources />
 
 With a MiniMed 780G and Sukrara on your phone, follow the phone: a CareLink login stays signed in on one device only.
 
-<Gallery shots={[['winTreatment', 380], ['winReport', 380]]} />
+## What it does
+
+- **The panel, one click away:** your graph, what needs your attention, and buttons to add a treatment, mute all alerts and see the report.
+- **The window**, in Start › Sukrara: the graph as large as you like, your treatments, the report and your pump. Close it and Sukrara
+  goes on beside the clock. **Quit Sukrara**, with a right-click on its icon, ends it, and its alerts.
+- Insulin, carbs and notes, logged from the PC, if the phone you follow allows it.
+- A glucose report over 1 to 90 days, with a CSV export.
+- [Your insulin pump](/pumps/): the one your phone shows, or straight from CareLink, Nightscout or Medtrum EasyView.
+- Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
+- In mg/dL or mmol/L, light or dark, English or Spanish.
+
+<Gallery shots={[['winTreatment', 352], ['winReport', 352]]} />
+
+## When it alerts you
+
+A Windows notification with your glucose in large, what is happening, and the phone's [sounds](/sounds/).
+
+- **Very low and extremely high ring like an alarm:** they stay on screen and ring until you answer. The others show, sound once and
+  repeat while they last. You choose which ones ring like that.
+- **Answer right there:** **Treatment** to log what you take, **Repeat less**, or **Mute** for as long as you pick. While alerts are
+  muted, a small crossed-out bell stands beside your glucose.
+- **Quiet once you've acted:** highs after insulin and lows after carbs, for a while.
+- **Your levels, sounds and night alerts** are in **Settings › Alerts**: your own, or those of the person you follow. **Send test
+  alert**, on each alert's page, lets you hear it on your PC and says what would hold it back.
+- **During *Do not disturb* only the ones like an alarm come**, and Windows can turn it on by itself, over a game for example. For the
+  others, turn on **Settings › Alerts › Let Sukrara through** and allow it when Windows asks. It needs Windows 11.
+
+A real very low [hasn't been tried yet](#not-tried-yet). Keep your phone's alerts on.
 
 ## What it can't do
 
@@ -85,17 +179,16 @@ alert would have rung. It doesn't if you turned that alert off, or closed Sukrar
 
 ## Settings
 
-Laid out as on the phone and the Mac, with a page for the taskbar.
+Laid out as on the phone and the Mac, with one more page for the taskbar.
 
-<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />
+<Gallery pages={['winSetMetrics', 'winSetSet']} />
 
 [See the settings gallery, with the phone’s and the Mac’s too](/gallery/)
 
 ## Requirements
 
 - Windows 10 (version 1809 or newer) or Windows 11, 64-bit, with an Intel, AMD or ARM processor.
-- A phone with [Sukrara for Android](/android/) to follow, or another source: Juggluco on the same network, a
-  Nightscout site, LibreLinkUp, Dexcom Share or CareLink.
+- A phone with [Sukrara for Android](/android/) to follow, or [another source](#where-your-glucose-comes-from).
 
 ## Not tried yet
 
@@ -156,22 +249,6 @@ only glucose, needs internet, and stops when Dexcom changes something; Sukrara t
 
 It hides over a full screen, and when you choose **Hide for 1 h** or **Hide until tomorrow**: right-click Sukrara's icon ›
 **Show glucose again**. Windows puts new icons behind the **^**, beside the clock: drag Sukrara's from there onto the taskbar.
-
-</details>
-
-<details>
-<summary>Can I hide it while I share my screen?</summary>
-
-Yes: right-click the glucose › **Hide for 1 h**. It comes back by itself, and alerts go on.
-
-</details>
-
-<details>
-<summary>Do alerts ring during Do not disturb?</summary>
-
-The ones set to ring like an alarm, very low and extremely high at first. For the others, turn on **Settings › Alerts ›
-Sukrara alerts during Do not disturb** (it needs Windows 11). **Send test alert**, on an alert's page, lets you hear one on
-your PC and says what would hold it back.
 
 </details>
 
