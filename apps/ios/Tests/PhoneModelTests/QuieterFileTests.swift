@@ -112,7 +112,7 @@ struct QuieterFileTests {
             rules.night.on = self != .nightOff
             rules.night[.low].threshold = 75
             rules.night[.veryHigh].alarm = true
-            rules.night[.high].alarm = false
+            rules.night[.high].alarm = self == .nightOff
             if self == .mildOnly {
                 for kind in [AlertKind.veryLow, .veryHigh, .extremelyHigh] {
                     rules[kind].on = false

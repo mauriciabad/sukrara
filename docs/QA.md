@@ -2641,6 +2641,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
 - [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
       alerts by them; what was imported before never shows on their phone.
+- [ ] Used on the iPhone of somebody who follows, *Settings From* the followed person: the sheet says what gets quieter now, and under *Quieter
+      Later* what does once they turn on Night Alerts; they do, and it is so. A file whose own level alerts at once: no *A file is waiting*.
 - [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
       and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one

@@ -198,8 +198,11 @@ struct SettingsFileTests {
         #expect(all == ["Low by Day: Below 60 mg/dL · every 30 min, now Below 70 mg/dL · every 5 min"])
     }
 
-    @Test func fewerReminders() {
+    @Test func fewerReminders() throws {
         let old = SensorEndSettings()
+        // all there is of them: one that is added has to be compared as well
+        let parts = try JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any]
+        #expect(parts?.keys.sorted() == ["endedRepeatHours", "evening", "reminders"])
         func isSaid(_ change: (inout SensorEndSettings) -> Void) -> Bool {
             var new = old
             change(&new)
