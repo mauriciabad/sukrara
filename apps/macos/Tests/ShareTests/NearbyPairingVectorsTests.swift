@@ -9,7 +9,7 @@ import Testing
 /// contracts/protocol/ble/nearby-pairing.json (PROTOCOL-v2 "Nearby pairing"), the same file Android's
 /// `NearbyPairingVectorsTest` makes and reads: commitment, pairing code, offer expiry, the messages, and a follower
 /// sequence of real signed gift wraps.
-struct NearbyPairingVectorsTests {
+@Suite(.endsInTime) struct NearbyPairingVectorsTests {
     let fx = loadJSON("protocol/ble/nearby-pairing.json")
     let crypto = NostrSDKCrypto()
 
@@ -43,6 +43,16 @@ struct NearbyPairingVectorsTests {
         #expect(offer.invite.token == fx["token"] as? String)
         #expect(offer.invite.identity == key("I")["pub"])
         #expect(offer.wearerName == "Alex")
+        // no invite token: not listed, as on Android (#385)
+        for token in ["", "short", String(repeating: "a", count: 65), "C_TX2IzrmRf7hg8 ATyckQ"] {
+            var fake = fx["info"] as! [Any]
+            var body = fake[1] as! [String: Any]
+            var pair = body["pair"] as! [String: Any]
+            pair["t"] = token
+            body["pair"] = pair
+            fake[1] = body
+            #expect(try #require(info(fake)).offer(now: now) == nil, "\(token)")
+        }
         // the wearer's INFO reads back as the same JSON
         let encoded = try JSONSerialization.jsonObject(with: BleMessage.info(parsed).encoded())
         #expect((encoded as! NSArray) == (fx["info"] as! NSArray))

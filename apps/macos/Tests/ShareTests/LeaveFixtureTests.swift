@@ -41,7 +41,7 @@ actor AnsweringRelays: RelayLink {
 /// contracts/protocol/sync/leave.json (PROTOCOL-v2 "Leave"), the Mac's side: the `leave` body and lifetime, the real
 /// wraps (who sealed them, to whom, when), the outbox rule, and *Stop following* sending it until two relays keep it.
 /// The wearer's side (`wearer`) is the Android phone's (`LeaveWearerTest`).
-struct LeaveFixtureTests {
+@Suite(.endsInTime) struct LeaveFixtureTests {
     let fixture = loadJSON("protocol/sync/leave.json")
     let crypto = NostrSDKCrypto()
     let v = OgsVectors.shared

@@ -7,7 +7,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
  * offers *Same as in Settings (…)* first, with the value the Widgets place has in Settings.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [33, 36], qualifiers = "w411dp-h891dp-xxhdpi")
 class WidgetSettingsTest {
     @get:Rule val compose = createComposeRule()
 

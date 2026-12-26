@@ -28,14 +28,17 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        minSdk = 36
+        minSdk = 33
     }
 
-    // AOSP's layout (src/, res/, AndroidManifest.xml at the module root), so a diff against upstream stays a diff
-    sourceSets.getByName("main") {
-        kotlin.directories.add("src")
-        res.directories.add("res")
-        manifest.srcFile("AndroidManifest.xml")
+    // AOSP's layout (src/, res/, AndroidManifest.xml at the module root), so a diff against upstream stays a diff.
+    // getByName inside the block: see :monitor's build file.
+    sourceSets {
+        getByName("main") {
+            kotlin.directories.add("src")
+            res.directories.add("res")
+            manifest.srcFile("AndroidManifest.xml")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

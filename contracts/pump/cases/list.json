@@ -12,8 +12,8 @@
     "auto basal pulses never) grouped as [from, to, count, units]: a new run starts after a gap over run_gap_s, at any",
     "listed row (an entry or a pile) between two doses, and at local midnight in zone. A run never counts as a bolus she",
     "gave (no treatment, never in the alerts' inputs).",
-    "near: the pump bolus within near_s of a dose she logs at t (Add treatment asks before logging it twice): the",
-    "nearest (a tie: the later), as [t, units]; null = none.",
+    "near: every pump bolus within near_s of a dose she logs at t (Add treatment names them all before it logs one of",
+    "them twice), oldest first: [[t, units]…].",
     "given: her boluses for the reservoir's daily use (insulin time left): with bolus details from the pump, the pump's",
     "boluses only (a dose she injected never came from the reservoir; an unconfirmed one counts as programmed, the safe",
     "side); with none, the rapid insulin she logged. [[t, units]…]."
@@ -108,13 +108,13 @@
     }
   ],
   "near": [
-    {"name": "nothing from the pump", "t": 0, "boluses": [], "expect": null},
-    {"name": "her pump bolus 10 min before", "t": 0, "boluses": [["b", -10, "a", 3, 3, null, null, "completed", false]], "expect": [-10, 3]},
-    {"name": "stopped short: what went in", "t": 0, "boluses": [["b", -10, "a", 2.1, 4, null, null, "cancelled", false]], "expect": [-10, 2.1]},
-    {"name": "an unconfirmed bolus counts: the programmed dose", "t": 0, "boluses": [["u", 5, null, 0.5, 1.5, null, null, null, true]], "expect": [5, 1.5]},
-    {"name": "30 min is still near", "t": 0, "boluses": [["b", -30, "a", 3, 3, null, null, "completed", false]], "expect": [-30, 3]},
-    {"name": "over 30 min is not", "t": 0, "boluses": [["b", -31, "a", 3, 3, null, null, "completed", false]], "expect": null},
-    {"name": "the nearest; a tie: the later", "t": 0, "boluses": [["b1", -20, "a", 1, 1, null, null, "completed", false], ["b2", -10, "c", 2, 2, null, null, "completed", false], ["b3", 10, "d", 3, 3, null, null, "completed", false]], "expect": [10, 3]}
+    {"name": "nothing from the pump", "t": 0, "boluses": [], "expect": []},
+    {"name": "her pump bolus 10 min before", "t": 0, "boluses": [["b", -10, "a", 3, 3, null, null, "completed", false]], "expect": [[-10, 3]]},
+    {"name": "stopped short: what went in", "t": 0, "boluses": [["b", -10, "a", 2.1, 4, null, null, "cancelled", false]], "expect": [[-10, 2.1]]},
+    {"name": "an unconfirmed bolus counts: the programmed dose", "t": 0, "boluses": [["u", 5, null, 0.5, 1.5, null, null, null, true]], "expect": [[5, 1.5]]},
+    {"name": "30 min is still near", "t": 0, "boluses": [["b", -30, "a", 3, 3, null, null, "completed", false]], "expect": [[-30, 3]]},
+    {"name": "over 30 min is not", "t": 0, "boluses": [["b", -31, "a", 3, 3, null, null, "completed", false]], "expect": []},
+    {"name": "two before and one after: all of them, oldest first", "t": 0, "boluses": [["b1", -20, "a", 1, 1, null, null, "completed", false], ["b2", -10, "c", 2, 2, null, null, "completed", false], ["b3", 10, "d", 3, 3, null, null, "completed", false]], "expect": [[-20, 1], [-10, 2], [10, 3]]}
   ],
   "given": [
     {"name": "no pump details: the rapid insulin she logged", "rapid": [[-600, 4], [-100, 2]], "boluses": [], "expect": [[-600, 4], [-100, 2]]},

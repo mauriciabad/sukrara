@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.sensor.newsensor
 
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.feature.sensor.OtherApp
 import app.mauri.sukrara.feature.sensor.anyRunning
 import app.mauri.sukrara.feature.sensor.fightingFor
@@ -41,7 +42,39 @@ data class SensorEnv(
      * next to Sukrara takes the sensor too, and both lose it ([OtherApp], re-read at every gate).
      */
     val otherApps: List<OtherApp> = emptyList(),
+    /** The sensor Sukrara reads now, whose readings a new pairing would end (#375); null = nothing would be lost. */
+    val working: WorkingSensor? = null,
 )
+
+/**
+ * A sensor that still gives readings: when it ends (null = not known), or that it is [pastEnd] already. [juggluco]: read
+ * through Juggluco, which goes on with it; a pairing here ends Sukrara's readings all the same.
+ */
+data class WorkingSensor(
+    val endsAt: Instant?,
+    val pastEnd: Boolean = false,
+    val juggluco: Boolean = false,
+)
+
+/**
+ * The sensor a new pairing would end, from the source's status and the newest reading ([latest]); null when it gives none
+ * any more (it ended, fell off, was forgotten, failed, warms up) or the source is an online one (the takeover's page says it).
+ */
+fun workingSensor(
+    detail: SensorStatus,
+    state: SensorState,
+    latest: Instant?,
+    now: Instant,
+): WorkingSensor? {
+    val juggluco = detail is SensorStatus.Juggluco
+    if (!juggluco && (detail !is SensorStatus.Direct || detail.link is LinkStatus.Failed)) return null
+    if (latest == null || Duration.between(latest, now).seconds > SensorTiming.STOPPED_AFTER_S) return null
+    return when (state) {
+        is SensorState.Active -> WorkingSensor(state.endsAt, juggluco = juggluco)
+        is SensorState.PastEnd -> WorkingSensor(state.endedAt, pastEnd = true, juggluco = juggluco)
+        else -> null
+    }
+}
 
 enum class NfcFailure {
     /** The tap didn't complete (moved away too soon, no answer). Scanning again is safe. */
@@ -110,6 +143,15 @@ sealed interface NewSensorStep {
     data object NoNfc : NewSensorStep
 
     data object NfcOff : NewSensorStep
+
+    /**
+     * The sensor read now still gives readings, and the new pairing would end that at once: about [warmupMin] minutes
+     * without glucose or a low alert follow (#375). *Wait* leaves, *Pair now* goes on.
+     */
+    data class StillWorking(
+        val sensor: WorkingSensor,
+        val warmupMin: Int,
+    ) : NewSensorStep
 
     /** No LibreView receiver ID: nothing is sent to the sensor until the person signs in. */
     data object NeedsLibreViewSignIn : NewSensorStep
@@ -198,6 +240,9 @@ sealed interface NewSensorEvent {
 
     data object Cancel : NewSensorEvent
 
+    /** *Wait*: the sensor that works stays, the flow is left. */
+    data object Wait : NewSensorEvent
+
     /** A family picked on the choice step. */
     data class Choose(val profile: SensorProfile) : NewSensorEvent
 
@@ -235,6 +280,8 @@ data class NewSensorState(
     val env: SensorEnv? = null,
     val officialAcknowledged: Boolean = false,
     val notificationsSkipped: Boolean = false,
+    /** *Pair now*: the sensor that still gives readings may be ended. */
+    val endsWorking: Boolean = false,
     /** The flow opened on the choice: *Cancel* before the tap goes back to it (#267), not out. */
     val listed: Boolean = false,
 )
@@ -272,7 +319,11 @@ object NewSensorMachine {
 
     private fun NewSensorStep.isGate() =
         this in GATES || this is NewSensorStep.SensorSetupStep || this is NewSensorStep.TakeoverFromLibreApp ||
-            this is NewSensorStep.StopOtherApps
+            this is NewSensorStep.StopOtherApps || this is NewSensorStep.StillWorking
+
+    /** Whether Cancel (and Back) ends the flow from [state], instead of going back a step or being ignored. */
+    fun cancelLeaves(state: NewSensorState): Boolean =
+        !state.step.isFinal && reduce(state, NewSensorEvent.Cancel, Instant.EPOCH).step.isFinal
 
     fun reduce(state: NewSensorState, event: NewSensorEvent, now: Instant): NewSensorState {
         val step = state.step
@@ -305,6 +356,10 @@ object NewSensorMachine {
                         state.copy(step = NewSensorStep.Cancelled)
                     }
                 }
+            }
+
+            NewSensorEvent.Wait -> {
+                if (step is NewSensorStep.StillWorking) state.copy(step = NewSensorStep.Cancelled) else state
             }
 
             NewSensorEvent.UseJuggluco -> {
@@ -383,6 +438,10 @@ object NewSensorMachine {
                         gate(state.copy(officialAcknowledged = true))
                     }
 
+                    is NewSensorStep.StillWorking -> {
+                        gate(state.copy(endsWorking = true))
+                    }
+
                     NewSensorStep.NeedsNotifications -> {
                         gate(state.copy(notificationsSkipped = true))
                     }
@@ -416,7 +475,8 @@ object NewSensorMachine {
     }
 
     /**
-     * The gates in order, all before anything is sent to a sensor: core → NFC → LibreView account → the other
+     * The gates in order, all before anything is sent to a sensor: core → NFC → the sensor that still gives readings
+     * (before the chores: who waits needn't do them) → NFC on → LibreView account → the other
      * reader apps stopped → Bluetooth permission → Bluetooth on → notifications (skippable) → tap.
      */
     private fun gate(state: NewSensorState): NewSensorState {
@@ -431,6 +491,10 @@ object NewSensorMachine {
 
                 !env.nfcAvailable -> {
                     NewSensorStep.NoNfc
+                }
+
+                stillWorking(state, env) -> {
+                    NewSensorStep.StillWorking(checkNotNull(env.working), profile.warmupMin)
                 }
 
                 !env.nfcOn -> {
@@ -468,6 +532,9 @@ object NewSensorMachine {
         return state.copy(step = next)
     }
 
+    /** A new pairing would end a sensor that gives readings, and the person hasn't said *Pair now*. */
+    private fun stillWorking(state: NewSensorState, env: SensorEnv): Boolean = env.working != null && !state.endsWorking
+
     /**
      * *Stop the other app first* is due: an app that could take [profile]'s sensor runs (never when none is installed,
      * or all are force-stopped), or the page is already shown (its rows tick there, it doesn't vanish), until *Continue*.
@@ -483,7 +550,7 @@ object NewSensorMachine {
     }
 
     /**
-     * A scanned family: Bluetooth (permission incl. scanning, on) → notifications (skippable) → the other apps stopped
+     * A scanned family: the sensor that still gives readings → Bluetooth (permission incl. scanning, on) → notifications (skippable) → the other apps stopped
      * → its setup.
      */
     private fun scannedGate(
@@ -492,6 +559,10 @@ object NewSensorMachine {
         profile: SensorProfile,
     ): NewSensorStep =
         when {
+            stillWorking(state, env) -> {
+                NewSensorStep.StillWorking(checkNotNull(env.working), profile.warmupMin)
+            }
+
             !env.bluetoothPermission || !env.scanPermission -> {
                 NewSensorStep.NeedsBluetoothPermission
             }

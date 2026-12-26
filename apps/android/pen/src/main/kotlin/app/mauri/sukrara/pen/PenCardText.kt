@@ -211,7 +211,8 @@ class PenCardText(
             PenReadState.Stage.Ask -> {
                 return PenCard(
                     s(R.string.pen_ask_title),
-                    listOf(st.read?.let { PenProfiles.identify(it).name } ?: PenProfiles.ECHO_PLUS.name),
+                    // *Turn on* is what stops the phone paying: said here, not only in setup and Settings
+                    listOf(st.read?.let { PenProfiles.identify(it).name } ?: PenProfiles.ECHO_PLUS.name, s(R.string.pen_ask_paying)),
                     actions = listOf(PenAction.No, PenAction.TurnOn),
                 )
             }

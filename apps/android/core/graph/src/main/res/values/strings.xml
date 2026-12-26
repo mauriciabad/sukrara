@@ -16,6 +16,8 @@
     </plurals>
     <string name="badge_replace_sensor">Replace sensor</string>
     <string name="badge_replace_sensor_short">Sensor</string>
+    <!-- "Replace sensor" where only one word fits beside the value in the notification: the action, next to the sensor's icon -->
+    <string name="badge_replace_sensor_verb">Replace</string>
     <string name="badge_sensor_ended">Ended · Replace sensor</string>
     <string name="badge_sensor_ended_short">Ended</string>
     <!-- The ended sensor's pill when a new one is started in another app: %1$s = card_app_* ("Libre app") -->
@@ -26,6 +28,7 @@
     <string name="badge_sensor_ended_on_pump">Ended · Replace on your pump</string>
     <!-- Where a new sensor is started: the Libre app behind LibreLinkUp, Juggluco, a Nightscout site's uploader -->
     <string name="card_app_libre">Libre app</string>
+    <string name="card_app_dexcom">Dexcom app</string>
     <string name="card_app_juggluco">Juggluco</string>
     <string name="card_app_its">its app</string>
     <string name="chart_back_to_now">Now</string>
@@ -128,11 +131,15 @@
         <item quantity="one">Sensor warming up, %1$s left</item>
         <item quantity="other">Sensor warming up, %1$s left</item>
     </plurals>
+    <!-- The source doesn't say until when (MiniMed's notification) -->
+    <string name="a11y_warming_up_only">Sensor warming up</string>
     <string name="a11y_almost_ready">Sensor almost ready, waiting for the first reading</string>
     <string name="a11y_sensor_ended">Sensor ended. Replace sensor</string>
     <!-- %1$s = card_app_* ("Libre app") -->
     <string name="a11y_sensor_ended_in">Sensor ended. Replace it in %1$s</string>
     <string name="a11y_sensor_ended_on_pump">Sensor ended. Replace it on your pump</string>
+    <!-- A sensor past its end that still sends readings: %1$s = the time since its end (9 min, 2 days) -->
+    <string name="a11y_sensor_past_end">Sensor %1$s past its end</string>
     <string name="a11y_sensor_ends">Sensor ends in %1$s</string>
     <plurals name="a11y_muted_left">
         <item quantity="one">Alerts muted, %1$s left</item>

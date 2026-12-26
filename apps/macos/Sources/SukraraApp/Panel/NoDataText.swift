@@ -1,9 +1,95 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import Foundation
+import AppKit
 import SukraraCore
 import SukraraGraph
+import SukraraShare
+
+/// What is wrong on this Mac with its own online source, whichever it is (#353), for the panel and Settings › Source.
+enum SourceTrouble {
+    static func keychain(_ service: String) -> String {
+        L10n.t("Can't read your \(service) account from the Keychain. Retrying…")
+    }
+
+    static func refused(_ service: String) -> String {
+        L10n.t("Sukrara isn't allowed to read your \(service) account")
+    }
+
+    static var refusedWhy: String { L10n.t("Choose Try Again and allow it when macOS asks.") }
+
+    static func lost(_ service: String) -> String { L10n.t("Sukrara no longer has your \(service) account") }
+
+    static var lostWhy: String { L10n.t("It is missing from the Keychain or damaged. Sign in again.") }
+
+    static func clock(minutes: Int) -> String {
+        L10n.t(
+            "Readings arrive \(Durations.text(minutes)) ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic."
+        )
+    }
+
+    static func of(_ s: NightscoutSnapshot) -> NoDataReason? {
+        of("Nightscout", unreadable: s.keychainUnreadable, refused: s.keychainRefused, behind: s.clockBehind)
+    }
+
+    static func of(_ s: LibreLinkUpSnapshot) -> NoDataReason? {
+        of(
+            "LibreLinkUp", unreadable: s.keychainUnreadable, refused: s.keychainRefused, lost: s.accountLost,
+            behind: s.clockBehind)
+    }
+
+    static func of(_ s: DexcomShareSnapshot) -> NoDataReason? {
+        of(
+            "Dexcom Share", unreadable: s.keychainUnreadable, refused: s.keychainRefused, lost: s.accountLost,
+            behind: s.clockBehind)
+    }
+
+    static func of(_ s: CareLinkSnapshot) -> NoDataReason? {
+        of("CareLink", unreadable: s.keychainUnreadable, refused: s.keychainRefused, lost: s.accountLost)
+    }
+
+    private static func of(
+        _ service: String, unreadable: Bool, refused: Bool, lost: Bool = false, behind: TimeInterval? = nil
+    ) -> NoDataReason? {
+        if refused { return .accountRefused(service: service) }
+        if unreadable { return .accountUnreadable(service: service) }
+        if lost { return .accountLost(service: service) }
+        return behind.map { .clockBehind(minutes: Int($0 / 60)) }
+    }
+
+    /// The status line of Settings › Source for `trouble`, its symbol and whether *Try Again* helps; nil = nothing wrong on
+    /// this Mac.
+    static func status(_ trouble: NoDataReason?) -> (text: String, symbol: String, tryAgain: Bool)? {
+        guard let trouble, let symbol = trouble.troubleSymbol else { return nil }
+        switch trouble {
+        case .accountUnreadable(let service): return (keychain(service), symbol, true)
+        case .accountRefused(let service): return (refused(service) + ". " + refusedWhy, symbol, true)
+        case .accountLost(let service): return (lost(service) + ". " + lostWhy, symbol, false)
+        case .clockBehind(let minutes):
+            return (L10n.t("This Mac's clock is behind") + ". " + clock(minutes: minutes), symbol, false)
+        default: return nil
+        }
+    }
+
+    /// System Settings › General › Date & Time.
+    static func openClockSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Date-Time-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+extension NoDataReason {
+    /// The symbol of what is wrong on this Mac, the same in the panel and in Settings › Source; nil = another reason.
+    var troubleSymbol: String? {
+        switch self {
+        case .accountUnreadable: "arrow.triangle.2.circlepath"
+        case .accountRefused, .accountLost: "lock"
+        case .clockBehind: "clock.badge.exclamationmark"
+        default: nil
+        }
+    }
+}
 
 /// A `NoDataReason` in the panel's words (String Catalog, en + es; Android's `reason_*` strings): the reason in a
 /// line, why in a sentence, and the action's title. The widgets say the same reason in fewer words (`WidgetWords`).
@@ -32,7 +118,7 @@ struct NoDataText: Equatable {
             return NoDataText(
                 title: L10n.t("Not monitoring: no source"),
                 body: L10n.t(
-                    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
+                    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp, Dexcom Share or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
                 ),
                 action: L10n.t("Pick a Source…"))
         case .notFollowing:
@@ -73,6 +159,19 @@ struct NoDataText: Equatable {
         case .broken(let problem):
             return NoDataText(
                 title: L10n.t("Not monitoring: \(problem.text)"), action: L10n.t("Following Settings…"))
+        case .accountUnreadable(let service):
+            return NoDataText(
+                title: SourceTrouble.keychain(service), body: L10n.t("Sukrara keeps trying while the Mac is unlocked."))
+        case .accountRefused(let service):
+            return NoDataText(
+                title: SourceTrouble.refused(service), body: SourceTrouble.refusedWhy, action: L10n.t("Try Again"))
+        case .accountLost(let service):
+            return NoDataText(
+                title: SourceTrouble.lost(service), body: SourceTrouble.lostWhy, action: L10n.t("Sign In Again…"))
+        case .clockBehind(let minutes):
+            return NoDataText(
+                title: L10n.t("This Mac's clock is behind"), body: SourceTrouble.clock(minutes: minutes),
+                action: L10n.t("Date & Time Settings…"))
         case .updateToFollow(let thisApp):
             let name = wearer
             if thisApp {
@@ -103,6 +202,11 @@ struct NoDataText: Equatable {
                     action: settings)
             case .firstReading:
                 return NoDataText(title: L10n.t("Waiting for the first reading from Juggluco"))
+            case .another:
+                return NoDataText(
+                    title: L10n.t("Another Juggluco answers on this network"),
+                    body: L10n.t("It has none of the sensors this Mac has read. Say if it's the same person's."),
+                    action: L10n.t("Answer…"))
             case .unreachable(let host):
                 return NoDataText(
                     title: L10n.t("Not monitoring: can't reach Juggluco at \(host)"),
@@ -198,6 +302,39 @@ struct NoDataText: Equatable {
                     body: L10n.t(
                         "Abbott is servicing LibreView, so LibreLinkUp sends no glucose. It comes back by itself when that ends. To get glucose meanwhile, change the source."
                     ), action: L10n.t("Change Source…"))
+            }
+        case .dexcomShare(let wait):
+            let settings = L10n.t("Dexcom Share Settings…")
+            switch wait {
+            case .notSignedIn:
+                return NoDataText(title: L10n.t("Not signed in to Dexcom Share"), action: L10n.t("Sign In…"))
+            case .connecting:
+                return NoDataText(title: L10n.t("Connecting to Dexcom Share…"))
+            case .noGlucose:
+                return NoDataText(
+                    title: L10n.t("Dexcom Share has no glucose"),
+                    body: L10n.t("In the Dexcom app, Connections › Share must be on with at least one follower."),
+                    action: settings)
+            case .silent(let since):
+                let ago = NightscoutStatus.ago(max(1, Int(now - since) / 60))
+                return NoDataText(
+                    title: L10n.t("Nothing new from Dexcom Share"),
+                    body: L10n.t("Its last reading was \(ago).") + " "
+                        + L10n.t("Check that the phone with the Dexcom app is on and has internet."))
+            case .offline:
+                return NoDataText(title: L10n.t("No internet"), body: L10n.t("Sukrara catches up when you're back."))
+            case .unreachable:
+                return NoDataText(title: L10n.t("Dexcom doesn't answer"), body: L10n.t("It tries again by itself."))
+            case .signedOut:
+                return NoDataText(title: L10n.t("Dexcom refused the password"), action: L10n.t("Sign In Again…"))
+            case .rateLimited:
+                return NoDataText(
+                    title: L10n.t("Dexcom asked Sukrara to wait after too many sign-ins"),
+                    body: L10n.t("It tries again by itself."))
+            case .stopped:
+                return NoDataText(
+                    title: L10n.t("Dexcom Share stopped answering Sukrara"),
+                    body: L10n.t("Dexcom changed it. An update of Sukrara may bring it back."), action: settings)
             }
         case .careLink(let wait):
             let settings = L10n.t("CareLink Settings…")

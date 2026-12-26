@@ -122,16 +122,27 @@ public struct SideSnoozes: Codable, Equatable, Sendable {
         }
     }
 
-    /// Drops what a restored snapshot can't be trusted with: Mutes already over, Mutes longer than the longest a Mute
-    /// accepts (clamped), relax intervals outside the schema.
+    /// Drops what a restored snapshot can't be trusted with: Mutes longer than the longest a Mute accepts (clamped), relax
+    /// intervals outside the schema. A Mute that ended meanwhile keeps its end until the next look: what it held back is due (#406).
     mutating func sanitize(at t: Date) {
         let longest = t.addingTimeInterval(SettingsSpec.actionMute.max * 60)
         for side in Array(bySide.keys) {
             guard var sn = bySide[side] else { continue }
-            if let u = sn.until { sn.until = u <= t ? nil : min(u, longest) }
+            if let u = sn.until { sn.until = min(u, longest) }
             if sn.relaxMin != 0 { sn.relaxMin = Int(SettingsSpec.actionRelax.coerce(Double(sn.relaxMin))) }
             if let b = sn.backSince, b > t { sn.backSince = nil }
             put(side, sn)
+        }
+    }
+
+    /// Nothing of `side` is kept here.
+    mutating func drop(_ side: AlertSide) { bySide[side] = nil }
+
+    /// Every side of `other` but no data moves here; one already here stays as it is.
+    mutating func take(from other: inout SideSnoozes) {
+        for (side, sn) in other.bySide where side != .noData {
+            if bySide[side] == nil { bySide[side] = sn }
+            other.bySide[side] = nil
         }
     }
 
@@ -187,6 +198,19 @@ public func isBackByMargin(_ side: AlertSide, _ reading: GlucoseSample, _ s: Ale
     case .fallingFast: return !s[.fallingFast].on ? true : reading.held.map { $0 > -s[.fallingFast].threshold }
     case .risingFast: return !s[.risingFast].on ? true : reading.held.map { $0 < s[.risingFast].threshold }
     case .noData: return true
+    }
+}
+
+/// What the wearer's phone said with an alert of `kind` that rang at `threshold` still holds at `reading`, a newer one: its side is
+/// out of range by the rules here (`s`, in force) or by that threshold, as the wearer's settings may have changed on their way here
+/// (SPEC §4). nil = `reading` can't tell: a fast change without a held trend.
+public func stillHolds(_ kind: AlertKind, _ threshold: Double, at reading: GlucoseSample, _ s: AlertSettings) -> Bool? {
+    let byRules = isBackByMargin(kind.side, reading, s, margin: 0) == false
+    switch kind.side {
+    case .low, .high: return byRules || kind.reaches(reading.mgdl, threshold)
+    case .fallingFast: return reading.held.map { $0 <= -threshold || byRules }
+    case .risingFast: return reading.held.map { $0 >= threshold || byRules }
+    case .noData: return nil
     }
 }
 

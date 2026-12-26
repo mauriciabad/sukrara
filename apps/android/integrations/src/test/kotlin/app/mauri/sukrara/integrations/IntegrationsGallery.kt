@@ -17,7 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import app.mauri.sukrara.core.model.SourceId
@@ -620,7 +621,10 @@ class IntegrationsGallery {
         var current by mutableStateOf(pages.first().second)
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) {
                     Column(
                         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState()),
@@ -641,8 +645,6 @@ class IntegrationsGallery {
             if (!dark && fontScale == 1f && prefix.isEmpty()) {
                 compose.repeatedRowIcons().takeIf { it.isNotEmpty() }?.let { repeats += "$name repeats $it" }
             }
-            // app icons load off the main thread
-            Thread.sleep(150)
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/integrations-$prefix$name-$theme-$font.png")
         }

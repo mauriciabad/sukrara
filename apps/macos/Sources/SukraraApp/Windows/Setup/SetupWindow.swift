@@ -207,6 +207,10 @@ public struct SetupView: View {
                         page(.follow, L10n.t("Sign in to LibreLinkUp"), service: .libreLinkUp) {
                             LibreLinkUpConnect(model: model.settings.libreLinkUp)
                         }
+                    } else if model.runningKind == .dexcomShare {
+                        page(.follow, L10n.t("Sign in to Dexcom Share"), service: .dexcom) {
+                            DexcomShareConnect(model: model.settings.dexcomShare)
+                        }
                     } else if model.runningKind == .miniMed {
                         page(.follow, L10n.t("Sign in to CareLink"), service: .careLink) {
                             CareLinkConnect(model: model.settings.careLink)
@@ -214,6 +218,7 @@ public struct SetupView: View {
                     } else if model.runningKind == .lanJuggluco {
                         page(.follow, L10n.t("Connect Juggluco"), service: .juggluco) {
                             Form { JugglucoRows(model: model.settings.juggluco) }.formStyle(.grouped)
+                                .modifier(JugglucoWhose(model: model.settings.juggluco))
                                 .onAppear(perform: model.settings.juggluco.load)
                                 .onDisappear {
                                     model.settings.juggluco.saveAddress()
@@ -439,6 +444,11 @@ public struct SetupView: View {
             let llu = model.settings.libreLinkUp
             return llu.mode == .connected && llu.snapshot().monitoring
         }
+        if model.runningKind == .dexcomShare {
+            // connected: Dexcom took the account, and it is the one read
+            let dexcom = model.settings.dexcomShare
+            return dexcom.mode == .connected && dexcom.snapshot().monitoring
+        }
         if model.runningKind == .miniMed {
             // connected: CareLink answered for the person read
             let careLink = model.settings.careLink
@@ -509,7 +519,7 @@ struct PhoneChoice: View {
             card(
                 false, symbol: "globe", title: L10n.t("No · Read it here"),
                 means: L10n.t(
-                    "LibreLinkUp, Nightscout or Juggluco read on this Mac, treatments logged here: no Sukrara on the phone"
+                    "LibreLinkUp, Dexcom Share, Nightscout or Juggluco read on this Mac, treatments logged here: no Sukrara on the phone"
                 ))
         }
     }

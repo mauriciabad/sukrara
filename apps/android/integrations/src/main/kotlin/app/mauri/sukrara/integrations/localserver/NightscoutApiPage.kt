@@ -37,6 +37,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.appInfo
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.openPage
@@ -53,7 +54,6 @@ import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.ui.SecretClipboard
-import app.mauri.sukrara.integrations.ui.ago
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -363,7 +363,7 @@ fun nsApiStatusText(
             listOfNotNull(
                 stringResource(R.string.in_nsapi_on),
                 state.lan?.let { stringResource(R.string.in_nsapi_also_lan, it) },
-                state.lastAsked?.let { stringResource(R.string.in_apps_xdrip_last_asked, ago(it, now)) }
+                state.lastAsked?.let { stringResource(R.string.in_apps_xdrip_last_asked, agoText(it, now)) }
                     ?: stringResource(R.string.in_apps_xdrip_not_asked),
             ).joinToString(" · ")
         }
@@ -537,7 +537,7 @@ private fun lanStatusText(
         is LanState.Listening -> {
             val last =
                 if (lan.lastCaller != null && lan.lastAsked != null) {
-                    stringResource(R.string.in_nsapi_lan_last_caller, lan.lastCaller, ago(lan.lastAsked, now))
+                    stringResource(R.string.in_nsapi_lan_last_caller, lan.lastCaller, agoText(lan.lastAsked, now))
                 } else {
                     stringResource(R.string.in_nsapi_lan_not_read)
                 }

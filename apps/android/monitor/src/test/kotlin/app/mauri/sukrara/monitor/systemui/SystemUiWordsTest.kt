@@ -107,6 +107,17 @@ class SystemUiWordsTest {
         assertEquals(true, h.spoken.size <= HookState.MAX_SPOKEN)
     }
 
+    /** #343: the bar shows the value alone, and once the app is silent the reading's age, never the sensor's end. */
+    @Test fun `a sensor past its end is its reading, on the icons and in the text`() {
+        val s = state(sensor = SensorState.PastEnd(now.minusSeconds(540)))
+        assertEquals("Sukrara: 112 milligrams per decilitre, falling, in range", icons(s, en).desc)
+        val bare = hook(s)
+        val h = bare.copy(spoken = SystemUiWords.text(s, bare, Bands(), nowS, es))
+        assertEquals("Sukrara: 112 miligramos por decilitro, bajando, en rango", said(h, nowS))
+        val since = Freshness.timeText(nowS - 30, nowS + 25 * 60)
+        assertEquals("Sukrara. Glucosa: sin lecturas desde $since", said(h, nowS + 25 * 60))
+    }
+
     @Test fun `the module's text in mmol per litre and a warm-up's minutes`() {
         val s = state()
         val mmol = hook(s, GlucoseUnit.MMOL)
@@ -117,6 +128,13 @@ class SystemUiWordsTest {
         val wh = w.copy(spoken = SystemUiWords.text(warming, w, Bands(), nowS, en))
         assertEquals("Sukrara. Sensor warming up, 40 min left", said(wh, nowS))
         assertEquals("Sukrara. Sensor warming up, 39 min left", said(wh, nowS + 60))
+        // MiniMed's notification doesn't say until when
+        val unknown = state(sensor = SensorState.WarmingUp(readyAt = null, saidAt = now))
+        val u = hook(unknown)
+        val uh = u.copy(spoken = SystemUiWords.text(unknown, u, Bands(), nowS, en))
+        assertEquals("Sukrara. Sensor warming up", said(uh, nowS + 3600))
+        val spanish = u.copy(spoken = SystemUiWords.text(unknown, u, Bands(), nowS, es))
+        assertEquals("Sukrara. Sensor calentando", said(spanish, nowS))
     }
 
     @Test fun `the sentences reach System UI unchanged`() {

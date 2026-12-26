@@ -55,8 +55,7 @@ import Testing
     func model(_ http: FakeLibreLinkUpHTTP, alerts: AlertController? = nil) -> (AppModel, LibreLinkUpSource, URL) {
         let dir = FileManager.default.temporaryDirectory.appending(path: "llu-app-\(UUID().uuidString)")
         let source = LibreLinkUpSource(
-            http: http, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
-            state: JSONFileStore(url: dir.appending(path: "state.json")), secrets: InMemorySecretStore(),
+            http: http, directory: dir, kept: dir.appending(path: "kept"), secrets: InMemorySecretStore(),
             clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         return (AppModel(plan: plan, clock: clock, alerts: alerts, libreLinkUp: source), source, dir)
@@ -88,11 +87,13 @@ import Testing
         #expect(model.noDataReason == nil)
         #expect(model.onlinePath?.site == "LibreLinkUp" && model.onlinePath?.path == .internet)
         #expect(!alerts.mirroring && alerts.nextWake != nil)
-        // the sensor LibreLinkUp says, with the default warm-up and wear
+        // the sensor LibreLinkUp says, with the default warm-up and wear; its readings are awaited from now (#343)
         let start = clock.now.timeIntervalSince1970 - 2 * 86_400
         #expect(
             model.sensor
-                == SensorInfo(start: start, end: start + 15 * 86_400, warmupEnd: start + 3600, renew: .libreApp))
+                == SensorInfo(
+                    start: start, end: start + 15 * 86_400, warmupEnd: start + 3600, renew: .libreApp,
+                    sourceStart: clock.now.timeIntervalSince1970))
         // this Mac's own treatment log
         let carbs = Treatment(
             id: UUID().uuidString.lowercased(), k: .carbs, a: 30, t: Int64(clock.now.timeIntervalSince1970), n: "",
@@ -115,10 +116,10 @@ import Testing
         model.sourceKind = .libreLinkUp
         #expect(await source.connect(email: "alex@example.com", password: "wrong") == .badCredentials)
         model.libreLinkUpConfig = LibreLinkUpConfig(patient: Self.ana)
-        // no account saved: nothing to read
+        // someone is picked and no account is saved: there is nothing to read them with
         await until { model.libreLinkUpSnapshot.outcome != nil }
         #expect(model.readings.isEmpty)
-        #expect(model.noDataReason == .libreLinkUp(.notSignedIn))
+        #expect(model.noDataReason == .accountLost(service: "LibreLinkUp"))
         await model.stop()
     }
 

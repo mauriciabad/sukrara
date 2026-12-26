@@ -66,11 +66,15 @@ public enum NightscoutApi {
     /// GET `/api/v1/profile/current`: the newest profile (its basal, targets, Loop's closed loop switch).
     public static func profile(_ root: URL) -> URLRequest { request(root, "api/v1/profile/current") }
 
-    /// GET the site's documents with this `identifier` (an upsert deletes moved or retyped copies first).
+    /// GET the site's documents with this `identifier`, whatever their time: a query that names none only gets the last
+    /// four days (Nightscout's `lib/server/query.js`).
     public static func treatments(_ root: URL, identifier: String) -> URLRequest {
         request(
             root, "api/v1/treatments.json",
-            query: [.init(name: "find[identifier]", value: identifier), .init(name: "count", value: "10")])
+            query: [
+                .init(name: "find[identifier]", value: identifier),
+                .init(name: "find[created_at][$gte]", value: NightscoutTime.iso(0)), .init(name: "count", value: "10"),
+            ])
     }
 
     public static func post(_ root: URL, treatment: Data) -> URLRequest {
@@ -126,11 +130,21 @@ public enum NightscoutApi {
     /// `Retry-After` in seconds (a number; a date is read as from now).
     public static func retryAfter(_ headers: [String: String], now: Date) -> TimeInterval? {
         guard let v = headers.first(where: { $0.key.lowercased() == "retry-after" })?.value else { return nil }
-        if let s = Double(v.trimmingCharacters(in: .whitespaces)) { return max(0, s) }
+        if let s = Double(v.trimmingCharacters(in: .whitespaces)) { return AnswerNumber.sane(s).map { max(0, $0) } }
+        return date(v).map { max(0, $0.timeIntervalSince(now)) }
+    }
+
+    /// How far ahead of `now` the service's own clock is: its answer's `Date` header (RFC 9110 §6.6.1); nil without one.
+    public static func ahead(_ headers: [String: String], now: Date) -> TimeInterval? {
+        headers.first { $0.key.lowercased() == "date" }.flatMap { date($0.value) }?.timeIntervalSince(now)
+    }
+
+    /// An HTTP date ("Wed, 23 Dec 2026 14:05:00 GMT").
+    private static func date(_ text: String) -> Date? {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-        return f.date(from: v).map { max(0, $0.timeIntervalSince(now)) }
+        return f.date(from: text)
     }
 }
 

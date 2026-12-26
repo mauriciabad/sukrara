@@ -6,7 +6,7 @@ import SukraraShare
 import Testing
 
 /// The chunk backfill window (FEATURES: 1 h before the newest stored reading, at least 13 h, at most 7 days back).
-@Suite struct ChunkWindowTests {
+@Suite(.endsInTime) struct ChunkWindowTests {
     let now = 1_800_000_000
 
     @Test func anEmptyStoreAsksForTheLast13Hours() {
@@ -28,7 +28,7 @@ import Testing
 }
 
 /// BLE framing and the per-connection protocol against the OGS `ble` vectors and a fake peripheral.
-struct NearbyTests {
+@Suite(.endsInTime) struct NearbyTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
     var ble: [String: Any] { v.raw["ble"] as! [String: Any] }
@@ -155,7 +155,7 @@ struct NearbyTests {
 /// contracts/protocol/ble/default-mtu.json: this Mac and an Android wearer at ATT MTU 23 (no MTU exchange). Every
 /// write fits one ATT Write Request (never a long write), and the wearer's INFO frames prove our wearer. Android
 /// `NearbyDefaultMtuTest` replays the wearer side of the same file.
-struct NearbyDefaultMtuTests {
+@Suite(.endsInTime) struct NearbyDefaultMtuTests {
     let fx = loadJSON("protocol/ble/default-mtu.json")
     let crypto = NostrSDKCrypto()
     var mtu: Int { fx["att_mtu"] as! Int }

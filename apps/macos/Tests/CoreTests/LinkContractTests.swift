@@ -22,14 +22,14 @@ import Testing
     @Test func pickingASourceAsksWhatTheContractSays() throws {
         var checked = 0
         for c in try cases("pick") {
-            // the sensor is Android's own
+            // the sensor and the Dexcom app are Android's own
             guard let picked = SourceKind(rawValue: c["picked"] as? String ?? "") else { continue }
             let linked = try #require(LinkRules.State(rawValue: c["linked"] as? String ?? ""))
             #expect(
                 LinkRules.pickAsks(linked: linked, picked: picked)?.rawValue == c["asks"] as? String, "\(c["name"]!)")
             checked += 1
         }
-        #expect(checked == 9)
+        #expect(checked == 10)
     }
 
     @Test func aFollowFoundBehindAnotherSourceIsAskedAboutWhileLive() throws {

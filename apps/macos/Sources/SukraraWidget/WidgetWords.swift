@@ -36,6 +36,12 @@ struct WidgetWords: Sendable {
             case .inviteExpired: return ("The invite expired before they answered", follow)
             case .revoked: return ("They stopped sharing", follow)
             case .broken: return ("Following stopped", why)
+            case .accountUnreadable(let service): return ("Can't read your \(service) account", why)
+            case .accountRefused(let service):
+                return ("Sukrara isn't allowed to read your \(service) account", "Open Sukrara to try again")
+            case .accountLost(let service):
+                return ("Sukrara no longer has your \(service) account", "Open Sukrara to sign in again")
+            case .clockBehind: return ("This Mac's clock is behind", "Set the date and time to automatic")
             case .wearer(let quiet): return Self.wearer(quiet, .en)
             case .updateToFollow(let thisApp):
                 return thisApp
@@ -58,6 +64,11 @@ struct WidgetWords: Sendable {
                     "LibreView maintenance", until.map { "Until \(Self.clock($0))" } ?? "Glucose comes back by itself"
                 )
             case .libreLinkUp: return ("No reading from LibreLinkUp", why)
+            case .dexcomShare(.notSignedIn): return ("Not signed in to Dexcom Share", "Open Sukrara to sign in")
+            case .dexcomShare(.connecting): return ("Connecting to Dexcom Share", "Over the internet")
+            case .dexcomShare(.offline): return ("No internet", "Sukrara catches up when you're back")
+            case .dexcomShare(.signedOut): return ("Dexcom refused the password", "Open Sukrara to sign in again")
+            case .dexcomShare: return ("No reading from Dexcom Share", why)
             case .careLink(.notSignedIn): return ("Not signed in to CareLink", "Open Sukrara to sign in")
             case .careLink(.connecting): return ("Connecting to CareLink", "Over the internet")
             case .careLink(.offline): return ("No internet", "Sukrara catches up when you're back")
@@ -76,7 +87,7 @@ struct WidgetWords: Sendable {
             let follow = "Abre Sukrara para seguir con una invitación"
             let why = "Abre Sukrara para ver por qué"
             switch r {
-            case .offlineBuild: return ("Sin vigilancia", "Versión de desarrollo")
+            case .offlineBuild: return ("Sin monitorizar", "Versión de desarrollo")
             case .noSource: return ("Sin fuente", "Abre Sukrara para elegir una")
             case .nightscout(.noSite): return ("Sin conexión con Nightscout", "Abre Sukrara para conectar")
             case .notFollowing: return ("Aún no sigues a nadie", follow)
@@ -87,6 +98,13 @@ struct WidgetWords: Sendable {
             case .inviteExpired: return ("La invitación caducó sin respuesta", follow)
             case .revoked: return ("Ha dejado de compartir", follow)
             case .broken: return ("Se dejó de seguir", why)
+            case .accountUnreadable(let service): return ("No se puede leer tu cuenta de \(service)", why)
+            case .accountRefused(let service):
+                return ("Sukrara no tiene permiso para leer tu cuenta de \(service)", "Abre Sukrara para reintentarlo")
+            case .accountLost(let service):
+                return ("Sukrara ya no tiene tu cuenta de \(service)", "Abre Sukrara para volver a iniciar sesión")
+            case .clockBehind:
+                return ("El reloj de este Mac va atrasado", "Pon la fecha y la hora en automático")
             case .wearer(let quiet): return Self.wearer(quiet, .es)
             case .updateToFollow(let thisApp):
                 return thisApp
@@ -112,6 +130,13 @@ struct WidgetWords: Sendable {
                     until.map { "Hasta las \(Self.clock($0))" } ?? "La glucosa vuelve sola"
                 )
             case .libreLinkUp: return ("Sin lecturas de LibreLinkUp", why)
+            case .dexcomShare(.notSignedIn):
+                return ("No has iniciado sesión en Dexcom Share", "Abre Sukrara para iniciar sesión")
+            case .dexcomShare(.connecting): return ("Conectando con Dexcom Share", "Por internet")
+            case .dexcomShare(.offline): return ("Sin internet", "Sukrara se pone al día cuando vuelva")
+            case .dexcomShare(.signedOut):
+                return ("Dexcom rechazó la contraseña", "Abre Sukrara para volver a iniciar sesión")
+            case .dexcomShare: return ("Sin lecturas de Dexcom Share", why)
             case .careLink(.notSignedIn):
                 return ("No has iniciado sesión en CareLink", "Abre Sukrara para iniciar sesión")
             case .careLink(.connecting): return ("Conectando con CareLink", "Por internet")

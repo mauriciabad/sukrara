@@ -24,6 +24,12 @@ enum GraphFixtures {
         return JSON(root)
     }
 
+    /// The places registered for apps that draw with this renderer (surfaces.json): the Mac's first, then the iPhone's.
+    static func surfaces(_ platforms: [String] = ["mac", "iphone"]) -> [[String: Any]] {
+        let reg = object("surfaces/surfaces.json")
+        return platforms.flatMap { reg.child($0)["surfaces"] as? [[String: Any]] ?? [] }
+    }
+
     /// The `cases` of every `*.json` in `folder` (or of one file when `folder` ends in `.json`), named "file: case".
     static func cases(_ folder: String) -> [JSON] {
         let files: [String]
@@ -59,4 +65,13 @@ struct JSON: @unchecked Sendable, CustomTestStringConvertible {
     func bool(_ key: String) -> Bool? { object[key] as? Bool }
     func child(_ key: String) -> JSON { JSON(object[key] as? [String: Any] ?? [:]) }
     var expect: JSON { child("expect") }
+}
+
+/// Whether both draw the same picture, tried again while they don't. Tests run beside each other, and CoreGraphics mixes up what is
+/// drawn at the same time into two bitmaps of one process: the antialiased sides of a fill come out in the colour another thread
+/// paints with just then (macOS 27.0.1; so without any of Sukrara's code too). A picture that really is another one stays so. The
+/// apps and their widgets draw on the main thread alone.
+func drawTheSame<T: Equatable>(_ a: () throws -> T, _ b: () throws -> T) rethrows -> Bool {
+    for _ in 0..<8 where try a() == b() { return true }
+    return false
 }

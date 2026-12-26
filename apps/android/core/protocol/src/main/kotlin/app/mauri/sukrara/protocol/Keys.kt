@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol
 
+import kotlin.jvm.JvmInline
+
 /** An x-only secp256k1 public key as 64 lowercase hex characters (the Nostr wire form). */
 @JvmInline
 value class PublicKeyHex(val hex: String) {

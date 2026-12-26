@@ -155,13 +155,34 @@
    }
   },
   {
+   "name": "past its end: the time since, where the time left was",
+   "card": {
+    "graph": true,
+    "value": true
+   },
+   "sensor": "past_end",
+   "age": 60,
+   "chart": {
+    "w": 300,
+    "h": 150
+   },
+   "expect": {
+    "spot": "graph",
+    "box": [
+     0,
+     139.4,
+     10
+    ]
+   }
+  },
+  {
    "name": "ended: Sensor ended instead",
    "card": {
     "graph": true,
     "value": true
    },
    "sensor": "ended",
-   "age": 60,
+   "age": 1000,
    "expect": {
     "spot": "none"
    }

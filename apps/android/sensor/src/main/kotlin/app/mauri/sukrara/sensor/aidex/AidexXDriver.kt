@@ -23,15 +23,16 @@ import java.util.UUID
  * 0x21 start time → 0x11 glucose → every [POLL_MS].
  *
  * Times: a record counts minutes from the sensor's start. The start is derived once (phone time − minutes) and kept
- * with the pairing, so a record the sensor repeats keeps its old time (history, not the current value). Values in the
- * sensor's advertisement are used only once that start is known.
+ * with the pairing, so a record the sensor repeats keeps its old time (history, not the current value); it moves only
+ * with the phone's clock ([BrandDriver.timeOfAnswer]). Values in the sensor's advertisement are used only once it is known.
  */
 internal class AidexXDriver(
     pairing: Pairing,
     events: SensorEvents,
     clockMs: () -> Long = System::currentTimeMillis,
+    elapsedMs: () -> Long = clockMs,
     log: (String) -> Unit = {},
-) : BrandDriver(pairing, events, clockMs, log) {
+) : BrandDriver(pairing, events, clockMs, elapsedMs, log) {
     private val serial = pairing.serial.uppercase()
     private val iv = AidexX.iv(serial)
     private var notifiedKey: ByteArray? = null
@@ -171,7 +172,7 @@ internal class AidexXDriver(
         if (advertised && (g.warmingUp || !g.valid || g.status !in AidexX.Glucose.KNOWN_GOOD_STATUS)) {
             return log("Aidex: advertised record without a value (status ${g.status}): link unchanged")
         }
-        val start = sessionStart(now() - g.minutesSinceStart * 60L, authoritative = false)
+        val at = timeOfAnswer(g.minutesSinceStart, polled = !advertised)
         if (g.warmingUp) return events.onStatus(LinkStatus.WarmingUp((profile.warmupMin - g.minutesSinceStart).coerceAtLeast(0)))
         if (!g.valid) return events.onStatus(LinkStatus.NoValue(NoValueReason.Missing))
         // No public map of the status byte: Juggluco leaves it a TODO (`aidexx/java.cpp` aidexXscanBytes), its
@@ -182,8 +183,9 @@ internal class AidexXDriver(
             return events.onStatus(LinkStatus.NoValue(NoValueReason.SensorError))
         }
         if (g.minutesSinceStart == lastMinute) return
+        if (at == null) return log("Aidex: a value that doesn't fit the sensor's start: waiting for the next one")
         lastMinute = g.minutesSinceStart
-        reading(start + g.minutesSinceStart * 60L, g.mgdl, g.trend.toDouble())
+        reading(at, g.mgdl, g.trend.toDouble())
     }
 
     override fun onDisconnected() {

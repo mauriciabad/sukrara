@@ -61,8 +61,8 @@ internal fun DirectReadContent(
     onDirect: () -> Unit,
     onLlu: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Screenshots: the explainer's drops held mid-way. */
-    dropAt: Float? = null,
+    /** Screenshots: the explainer's drops held this many ms after they left. */
+    stillAt: Float? = null,
 ) {
     val haptics = rememberHaptics()
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -71,7 +71,7 @@ internal fun DirectReadContent(
             Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
         )
-        DirectReadExplainer(libreAppPackage = libreApp, dropAt = dropAt)
+        DirectReadExplainer(libreAppPackage = libreApp, stillAt = stillAt)
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 {

@@ -15,12 +15,15 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.at
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.nextPhaseAt
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.CompletableDeferred
@@ -33,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -40,6 +44,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -92,6 +97,15 @@ class GlucoseHubImpl(
     private val names = MutableStateFlow<Map<SourceKind, String>>(emptyMap())
     private val bluetoothOn = MutableStateFlow(true)
 
+    /**
+     * When the source last started ([attach]; for a sensor read here, Bluetooth back on): a sensor past its end isn't said to
+     * have ended before its readings had the time to come ([SensorState.PastEnd.sourceStart], #343).
+     */
+    private val sourceStart = MutableStateFlow<Instant?>(null)
+
+    /** The source [sourceStart] is of. */
+    private var startOf: SourceSpec? = null
+
     // serial dispatcher only
     private var attachedJob: Job? = null
 
@@ -107,6 +121,16 @@ class GlucoseHubImpl(
 
     /** Counts [resetMonitoring]: each is followed by a look at whether a source still reads. */
     private val resets = MutableStateFlow(0)
+
+    /** Counts [reread]s, and the last one whose readings are in [state]. */
+    private val asked = MutableStateFlow(0)
+    private val read = MutableStateFlow(0)
+
+    /** Reads the stored readings anew: once this returns, [state] holds none that was deleted before the call. */
+    suspend fun reread() {
+        val n = asked.updateAndGet { it + 1 }
+        read.first { it >= n }
+    }
 
     /** Completes once the source and the record have been read (after [start]). */
     suspend fun awaitInputs() = inputsLoaded.await()
@@ -141,14 +165,22 @@ class GlucoseHubImpl(
                     if (reads != null && spec.first() == reads) arm(reads) { expected.value == reads }
                 }
             }
-            launch { windowStarts().flatMapLatest { from -> readings.window(from) }.collect(::applyWindow) }
+            launch {
+                combine(windowStarts(), asked, ::Pair)
+                    .flatMapLatest { (from, n) -> readings.window(from).map { n to it } }
+                    .collect { (n, stored) ->
+                        applyWindow(stored)
+                        read.value = n
+                    }
+            }
             launch {
                 // your glucose read here: its sensor needs Bluetooth (a stream has its own Bluetooth state; an online source
                 // needs none)
-                val wearer = state.map { s -> s.spec?.let { it.owner && it.kind.offline } == true }.distinctUntilChanged()
-                combine(sourceSensor, bluetoothOn, wearer) { sensor, on, isWearer ->
-                    if (isWearer && !on) SensorState.BluetoothOff else sensor
-                }.collect { shown -> mutableState.update { it.copy(sensor = shown) } }
+                val wearer = state.map(::readsSensor).distinctUntilChanged()
+                val latest = state.map { it.latest?.t?.epochSecond }.distinctUntilChanged()
+                combine(sourceSensor, bluetoothOn, wearer, latest, sourceStart) { sensor, on, isWearer, latestS, start ->
+                    Triple(if (isWearer && !on) SensorState.BluetoothOff else sensor, latestS, start?.epochSecond)
+                }.collectLatest { (sensor, latestS, startS) -> showSensor(sensor, latestS, startS) }
             }
         }
 
@@ -162,6 +194,14 @@ class GlucoseHubImpl(
             val self = coroutineContext[Job]
             attachedJob = self
             attachedSource = source
+            sourceStarts()
+            // what was shown while nothing was read (its readings stopped with the source) never passes for this one's word
+            sourceSensor.value = source.sensor.value
+            mutableState.update {
+                val sensor = if (readsSensor(it) && !bluetoothOn.value) SensorState.BluetoothOff else sourceSensor.value
+                val now = clock.now().epochSecond
+                it.copy(sensor = sensor.at(it.latest?.t?.epochSecond, now, sourceStart.value?.epochSecond), sensorOf = it.spec)
+            }
             // a source attached while Bluetooth is off hears it now, not only at the next change
             if (!bluetoothOn.value) source.onBluetoothOff()
             try {
@@ -205,7 +245,7 @@ class GlucoseHubImpl(
     /**
      * A pump is used here and nothing is heard of it (none chosen yet after an update, its data never came): it may correct
      * highs by itself, so no surface asks for insulin (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer
-     * answers, `StatusBadge.automatic`). The alerts themselves ring as always.
+     * answers, `StatusBadge.shown`). The alerts themselves ring as always.
      */
     fun setPumpUnheard(on: Boolean) {
         pumpUnheard.value = on
@@ -289,11 +329,36 @@ class GlucoseHubImpl(
         if (record.data.first().startedAtEpochMs != null) resetMonitoring(fence = true)
     }
 
+    /**
+     * The phone's clock or its zone changed: what a clock set back leaves out goes from the state at once ([readings]), not
+     * only with the next reading (#355).
+     */
+    suspend fun onClockChanged() = readings.clockChanged()
+
     fun setService(service: ServiceState) = mutableState.update { it.copy(service = service) }
+
+    /**
+     * The source starts: its readings get their time to come from now. Not again while the same source's last start still
+     * waits for one: starts a few minutes apart would keep a sensor that has ended past its end for ever.
+     */
+    private fun sourceStarts() {
+        val now = clock.now()
+        val s = state.value
+        val waits =
+            sourceStart.value?.let { was ->
+                startOf == s.spec &&
+                    s.latest?.t.let { it == null || it < was } &&
+                    Duration.between(was, now).seconds in 0..SensorTiming.STOPPED_AFTER_S
+            } == true
+        if (waits) return
+        startOf = s.spec
+        sourceStart.value = now
+    }
 
     /** Bluetooth power changed (the service's receiver): the wearer sees "Bluetooth off"; the source reconnects. */
     fun onBluetoothChanged(on: Boolean) {
         if (bluetoothOn.value == on) return
+        if (on && readsSensor(state.value)) sourceStarts()
         bluetoothOn.value = on
         attachedSource?.let { if (on) it.onBluetoothOn() else it.onBluetoothOff() }
     }
@@ -373,6 +438,24 @@ class GlucoseHubImpl(
         }
     }
 
+    /**
+     * [sensor] in the state, and again by itself at its end and when its readings have stopped after it (#343: a source that
+     * polls, or a wearer's phone, says nothing at those moments). The source started at [startS].
+     */
+    private suspend fun showSensor(
+        sensor: SensorState,
+        latestS: Long?,
+        startS: Long?,
+    ) {
+        // running → past its end → ended: two moments at most
+        repeat(3) {
+            val now = clock.now().epochSecond
+            mutableState.update { it.copy(sensor = sensor.at(latestS, now, startS)) }
+            val next = sensor.nextPhaseAt(latestS, now, startS) ?: return
+            delay((next - now) * 1000)
+        }
+    }
+
     private fun onSourceSensor(sensor: SensorState) {
         sourceSensor.value = sensor
     }
@@ -401,6 +484,9 @@ class GlucoseHubImpl(
             val spec = s.spec ?: return false
             return if (spec.stream) s.link?.active == true else s.source !is SourceStatus.NotStarted
         }
+
+        /** Your glucose read on this phone: its sensor needs Bluetooth. */
+        private fun readsSensor(s: GlucoseState): Boolean = s.spec?.let { it.owner && it.kind.offline } == true
 
         /** [MonitorRecord.source]: whose glucose and where from. */
         private fun sourceId(s: SourceSpec) = "${s.person.id}:${s.kind.id}"

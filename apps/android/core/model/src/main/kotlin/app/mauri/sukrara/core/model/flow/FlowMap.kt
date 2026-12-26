@@ -33,6 +33,8 @@ enum class FlowSource(
     Nightscout("nightscout"),
     LibreLinkUp("libreLinkUp"),
     MiniMed("miniMed"),
+    DexcomApp("dexcomApp"),
+    DexcomShare("dexcomShare"),
     Sukrara("sukrara"),
     ;
 
@@ -102,7 +104,10 @@ enum class FlowLink(
     /** CareLink to Sukrara. */
     CareLink("careLink"),
 
-    /** LibreLinkUp or the Nightscout site to Sukrara. */
+    /** The Dexcom app's notification to Sukrara. */
+    DexcomApp("dexcomApp"),
+
+    /** LibreLinkUp, Dexcom Share or the Nightscout site to Sukrara. */
     Account("account"),
 
     /** Into that account, when it is known to have only old data. */
@@ -359,6 +364,10 @@ private class Drawing(
                 miniMed()
             }
 
+            FlowSource.DexcomApp, FlowSource.DexcomShare -> {
+                dexcom(own)
+            }
+
             FlowSource.Sukrara -> {
                 other(own == FlowPump.Sukrara)
             }
@@ -373,8 +382,7 @@ private class Drawing(
 
     private fun direct(pump: FlowPump?) {
         val app = s.sensor == FlowSensor.DexcomG7
-        // an Omnipod 5 and a Tandem take a Dexcom's glucose themselves, beside Sukrara
-        val heard = (app || s.sensor == FlowSensor.DexcomG6) && (pump == FlowPump.Omnipod5 || pump == FlowPump.Tandem) && !FlowMap.held(s)
+        val heard = (app || s.sensor == FlowSensor.DexcomG6) && hearsDexcom(pump)
         if (app) way(FlowPlace.Sensor, FlowPlace.DexcomApp, FlowVia.Bluetooth)
         way(FlowPlace.Sensor, FlowPlace.Sukrara, FlowVia.Bluetooth, now(FlowLink.Sensor))
         when (now(FlowLink.Sensor)) {
@@ -395,9 +403,39 @@ private class Drawing(
                 }
             }
         }
-        if (!heard) return
+        if (heard) dexcomPump(pump)
+    }
+
+    /** An Omnipod 5 and a Tandem take a Dexcom's glucose themselves, beside Sukrara. */
+    private fun hearsDexcom(pump: FlowPump?) = (pump == FlowPump.Omnipod5 || pump == FlowPump.Tandem) && !FlowMap.held(s)
+
+    /** The pump that hears the Dexcom ([hearsDexcom]), and what comes from it. */
+    private fun dexcomPump(pump: FlowPump?) {
         way(FlowPlace.Sensor, FlowPlace.Pump, FlowVia.Bluetooth)
         if (pump == FlowPump.Omnipod5) pumpApp(FlowPlace.Omnipod5, FlowWord.TheOmnipod5App) else say(FlowSay.PumpNotLive, this.pump)
+    }
+
+    /** A Dexcom through its app: the notification on this phone, or the account it shares to (docs/56). */
+    private fun dexcom(pump: FlowPump?) {
+        val heard = hearsDexcom(pump)
+        way(FlowPlace.Sensor, FlowPlace.DexcomApp, FlowVia.Bluetooth)
+        if (s.source == FlowSource.DexcomShare) {
+            way(FlowPlace.DexcomApp, FlowPlace.DexcomShare, FlowVia.Internet, now(FlowLink.Upload))
+            way(FlowPlace.DexcomShare, FlowPlace.Sukrara, FlowVia.Internet, now(FlowLink.Account))
+            when {
+                accountStopped(FlowWord.DexcomShare) -> Unit
+                heard -> say(FlowSay.DexcomSharePump, sensor, this.pump)
+                else -> say(FlowSay.DexcomShare, sensor)
+            }
+        } else {
+            way(FlowPlace.DexcomApp, FlowPlace.Sukrara, FlowVia.Phone, now(FlowLink.DexcomApp))
+            when (now(FlowLink.DexcomApp)) {
+                FlowNow.Broken -> say(FlowSay.GlucoseStopped, word(FlowWord.TheDexcomApp))
+                FlowNow.Waiting -> say(FlowSay.GlucoseWaiting)
+                else -> if (heard) say(FlowSay.DexcomOnPhonePump, sensor, this.pump) else say(FlowSay.DexcomOnPhone, sensor)
+            }
+        }
+        if (heard) dexcomPump(pump)
     }
 
     private fun juggluco(via: FlowVia) {
@@ -544,7 +582,7 @@ private class Drawing(
         stop(FlowPlace.Other, name)
         sukrara()
         // the other phone reads the sensor or an app on it: by Bluetooth. Any other source: it may come by the internet
-        val near = s.otherSource == FlowSource.Sensor || s.otherSource == FlowSource.PhoneApp
+        val near = s.otherSource in listOf(FlowSource.Sensor, FlowSource.PhoneApp, FlowSource.DexcomApp)
         val via = if (near) FlowVia.Bluetooth else FlowVia.Either
         way(FlowPlace.Sensor, FlowPlace.Other, via, now(FlowLink.OtherSource))
         if (withPump) way(FlowPlace.Pump, FlowPlace.Other, via)
@@ -775,7 +813,7 @@ private class Drawing(
     private fun ownWay() {
         val via =
             when (s.source) {
-                FlowSource.Sensor, FlowSource.PhoneApp -> FlowVia.Bluetooth
+                FlowSource.Sensor, FlowSource.PhoneApp, FlowSource.DexcomApp -> FlowVia.Bluetooth
                 FlowSource.LanJuggluco -> FlowVia.Network
                 else -> FlowVia.Either
             }

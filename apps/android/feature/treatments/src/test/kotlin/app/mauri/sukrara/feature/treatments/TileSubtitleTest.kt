@@ -51,9 +51,12 @@ class TileSubtitleTest {
     @Test fun `the sensor's words and since when, nothing before a first reading`() {
         assertEquals(true, subtitle(state(25 * 60))!!.startsWith("since "))
         assertEquals("ended", subtitle(state(6 * 60, SensorState.Ended)))
-        // past its end but still sending (#3): the value, as the card shows it
+        // past its end and still sending (#343), or just ended (#3): the value, as the card shows it
+        assertEquals(true, subtitle(state(30, SensorState.PastEnd(Instant.ofEpochSecond(nowS - 540))))!!.startsWith("123 "))
         assertEquals(true, subtitle(state(30, SensorState.Ended))!!.startsWith("123 "))
         assertEquals(true, subtitle(state(null, SensorState.WarmingUp(Instant.ofEpochSecond(nowS + 600))))!!.startsWith("warming "))
+        // MiniMed's notification: no time to say
+        assertEquals("warming null", subtitle(state(6 * 60, SensorState.WarmingUp(readyAt = null))))
         assertNull(subtitle(state(null)))
     }
 }

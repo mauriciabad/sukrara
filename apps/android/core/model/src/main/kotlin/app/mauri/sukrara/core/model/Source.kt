@@ -119,6 +119,15 @@ enum class SourceKind(
      * channels that bring it ([offline] etc. with a person).
      */
     val channels: List<SourceChannel> = emptyList(),
+    /** How often its readings come, declared (sources.json `start_every_s`), as [SourceChannel.startEverySeconds]. */
+    val startEverySeconds: Int? = null,
+    /** This app reads it already: a source that isn't is known (a followed phone may use it) but never [offered]. */
+    val built: Boolean = true,
+    /**
+     * Its account, site or person is connected before it replaces another source of the same person (setup keeps the old one
+     * until then), so what it reads is already the new person's when the one before's history goes.
+     */
+    val connectsFirst: Boolean = false,
 ) {
     /** Sukrara reads the sensor itself (a Libre 3 by NFC + Bluetooth, the other families by Bluetooth). */
     Sensor(
@@ -163,6 +172,7 @@ enum class SourceKind(
         readings = setOf(SourceId.Nightscout),
         life = SourceLife.MaybeStart,
         wear = SettingsSpec.Keys.NIGHTSCOUT_WEAR,
+        connectsFirst = true,
     ),
 
     /**
@@ -182,6 +192,7 @@ enum class SourceKind(
         readings = setOf(SourceId.LibreLinkUp, SourceId.LibreLinkUpGraph),
         life = SourceLife.Start,
         wear = SettingsSpec.Keys.LIBRE_LINK_UP_WEAR,
+        connectsFirst = true,
     ),
 
     /**
@@ -203,6 +214,45 @@ enum class SourceKind(
         channels = listOf(SourceChannel.Notification, SourceChannel.CareLink),
     ),
 
+    /**
+     * The Dexcom app's always-on notification on this phone (docs/56): your glucose only, offline. Known here for the
+     * phones followed and the shared rules; this app doesn't read it yet ([built]).
+     */
+    DexcomApp(
+        "dexcomApp",
+        setOf(Person.Yours),
+        firstHand = true,
+        offline = true,
+        group = SourceGroup.Offline,
+        delaySeconds = 60,
+        backfill = false,
+        readings = setOf(SourceId.DexcomApp),
+        life = SourceLife.None,
+        wear = SettingsSpec.Keys.DEXCOM_WEAR,
+        startEverySeconds = 300,
+        built = false,
+    ),
+
+    /**
+     * Dexcom Share (docs/56): the account the wearer's Dexcom app uploads to, read with the wearer's own sign-in (yours, or
+     * a child's). Online, a reading every 5 minutes with 24 h back; it says nothing of the sensor's life, brings no
+     * treatments, and nothing ever goes back to Dexcom.
+     */
+    DexcomShare(
+        "dexcomShare",
+        setOf(Person.Yours, Person.Theirs),
+        firstHand = true,
+        offline = false,
+        group = SourceGroup.Online,
+        delaySeconds = 90,
+        backfill = true,
+        readings = setOf(SourceId.DexcomShare),
+        life = SourceLife.None,
+        wear = SettingsSpec.Keys.DEXCOM_WEAR,
+        startEverySeconds = 300,
+        connectsFirst = true,
+    ),
+
     /** Sukrara on another phone or Mac shares it (over the internet, or Bluetooth nearby): a Sukrara stream. */
     Sukrara(
         "sukrara",
@@ -219,10 +269,10 @@ enum class SourceKind(
     ;
 
     /**
-     * The picker and setup offer it for [person]: a source of one way always; a source with channels when one that brings
+     * The picker and setup offer it for [person]: a source of one way when it is [built]; a source with channels when one that brings
      * [person]'s glucose is [SourceChannel.built] (a stored answer still reads).
      */
-    fun offered(person: Person): Boolean = person in persons && (channels.isEmpty() || channelsFor(person).any { it.built })
+    fun offered(person: Person): Boolean = built && person in persons && (channels.isEmpty() || channelsFor(person).any { it.built })
 
     /** The channels that bring [person]'s glucose (all of them for a source of one way: none listed). */
     fun channelsFor(person: Person): List<SourceChannel> = channels.filter { person in it.persons }
@@ -265,14 +315,14 @@ enum class SourceKind(
             ).toLong()
 
         /**
-         * How often readings of [id] come, declared (s, sources.json `start_every_s`: its channel's), null = none: the
+         * How often readings of [id] come, declared (s, sources.json `start_every_s`: its channel's, else its source's), null = none: the
          * cadence [ReadingCadence] uses until the readings show it.
          */
         fun startEveryOf(id: SourceId): Long? =
-            SourceChannel.entries
-                .firstOrNull { id in it.readings }
-                ?.startEverySeconds
-                ?.toLong()
+            (
+                SourceChannel.entries.firstOrNull { id in it.readings }?.startEverySeconds
+                    ?: entries.firstOrNull { id in it.readings }?.startEverySeconds
+            )?.toLong()
 
         /** [delayOf] a reading no source brings. */
         private const val DEFAULT_DELAY_S = 60
@@ -318,7 +368,7 @@ data class SourceSpec(
     val officialAppUploads: Boolean get() = person == Person.Yours && kind == SourceKind.LibreLinkUp
 
     /**
-     * An online source (a Nightscout site, LibreLinkUp, someone else's MiniMed through CareLink): needs internet,
+     * An online source (a Nightscout site, LibreLinkUp, Dexcom Share, someone else's MiniMed through CareLink): needs internet,
      * readings a few minutes late, no Bluetooth of its own.
      */
     val online: Boolean get() = kind.group(person) == SourceGroup.Online

@@ -35,7 +35,7 @@ public struct GlucoseSample: Codable, Equatable, Sendable, TrendSample {
 }
 
 /// A logged treatment that can quiet alerts (deleted entries are never passed in).
-public struct AlertTreatment: Equatable, Sendable {
+public struct AlertTreatment: Hashable, Sendable {
     public var kind: TreatmentKind
     public var at: Date
 
@@ -51,14 +51,27 @@ public struct SensorWindow: Codable, Equatable, Sendable {
     /// The warm-up state lasts until the first reading, at most this long past the warm-up's end.
     public static let warmupGrace = SensorTiming.warmupGrace
 
+    /// What stands behind a sensor's end once it has passed (SPEC §1 "A source that must be asked").
+    public enum Word: Codable, Equatable, Sendable {
+        /// Whoever reads the sensor says so: nothing more is expected of it.
+        case holds
+        /// The source has to be asked, and last answered then (nil = not in this run): only that it still knows no other
+        /// sensor keeps no data quiet, so its silence never passes for "no sensor".
+        case asked(Date?)
+    }
+
     public var start: Date
     public var end: Date
     public var warmupEnd: Date
+    public var word: Word
+    /// Another sensor is on, although nobody has said so: this end quiets nothing any more (`SensorEndedNotice.disproves`).
+    public var disproved = false
 
-    public init(start: Date, end: Date, warmupEnd: Date) {
+    public init(start: Date, end: Date, warmupEnd: Date, word: Word = .holds) {
         self.start = start
         self.end = end
         self.warmupEnd = warmupEnd
+        self.word = word
     }
 
     public func hasEnded(at t: Date) -> Bool { t >= end }
@@ -70,9 +83,26 @@ public struct SensorWindow: Codable, Equatable, Sendable {
             latest: latestReading?.timeIntervalSince1970, now: t.timeIntervalSince1970)
     }
 
-    /// No reading is expected: the sensor has ended or is warming up.
+    /// No reading is expected: the sensor has ended for sure, or is warming up.
     public func expectsNoReading(at t: Date, latestReading: Date?) -> Bool {
-        hasEnded(at: t) || isWarmingUp(at: t, latestReading: latestReading)
+        (hasEnded(at: t) && word == .holds) || isWarmingUp(at: t, latestReading: latestReading)
+    }
+
+    /// A reading this long past the end (s) is another sensor's, which the source doesn't know of: none sends on for so long.
+    public static let outlivedAfter: TimeInterval = 24 * 3600
+
+    /// Its end is over as a reason for quiet: disproved, or the newest `reading` is another sensor's.
+    public func isOutlived(by reading: Date?) -> Bool {
+        disproved || reading.map { $0.timeIntervalSince(end) > Self.outlivedAfter } ?? false
+    }
+
+    /// The sensor has ended by its time, and that is the source's to confirm.
+    func mustAsk(at t: Date) -> Bool { hasEnded(at: t) && word != .holds }
+
+    /// When the source last said that it has ended (nil = not since its end).
+    var saidEnded: Date? {
+        guard case .asked(let at?) = word, at >= end else { return nil }
+        return at
     }
 }
 

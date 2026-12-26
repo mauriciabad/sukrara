@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.advanced
 
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -11,16 +12,23 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.rows.CardRow
@@ -75,11 +83,21 @@ data class AdvancedStats(
     val skipped: Int = 0,
 )
 
-/** What a settings file import did. */
+/** What a settings file import did ([Done.unused]: how many of the file's settings this version can't use). */
 sealed interface SettingsImport {
-    data class Done(val count: Int, val alertsChanged: Boolean = false) : SettingsImport
+    data class Done(val count: Int, val alertsChanged: Boolean = false, val unused: Int = 0) : SettingsImport
 
     data object NotSettings : SettingsImport
+}
+
+/** "42 settings imported", "39 settings imported. 3 couldn't be used". */
+internal fun importedText(
+    res: Resources,
+    done: SettingsImport.Done,
+): String {
+    val imported = res.getQuantityString(R.plurals.st_adv_imported, done.count, done.count)
+    if (done.unused <= 0) return imported
+    return res.getQuantityString(R.plurals.st_adv_import_unused, done.unused, imported, done.unused)
 }
 
 /**
@@ -160,8 +178,8 @@ fun AdvancedScreen(
 /**
  * Settings › Import and export with its file pickers (docs/35 §7: the settings file left Advanced; it isn't an advanced
  * feature): Export data and Import history ([dataRows], `:integrations`' rows the app draws), the settings file (export,
- * import, reset; results show as a snackbar, new alert settings open the threshold review: [openReview]) and *See
- * also* the other data pages ([links]).
+ * import, reset; results show as a snackbar, new alert settings open the threshold review ([openReview]) and the result waits
+ * for the way back: [rememberSay]) and *See also* the other data pages ([links]).
  */
 @Composable
 fun ImportExportScreen(
@@ -177,10 +195,7 @@ fun ImportExportScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val res = context.resources
-
-    fun say(text: String) {
-        scope.launch { snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Short) }
-    }
+    val say = rememberSay(snackbar)
     val exporter =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
             uri ?: return@rememberLauncherForActivityResult
@@ -216,7 +231,7 @@ fun ImportExportScreen(
                     when (result) {
                         null -> res.getString(R.string.st_adv_read_failed)
                         SettingsImport.NotSettings -> res.getString(R.string.st_adv_not_settings)
-                        is SettingsImport.Done -> res.getQuantityString(R.plurals.st_adv_imported, result.count, result.count)
+                        is SettingsImport.Done -> importedText(res, result)
                     }
                 say(message)
                 if (result is SettingsImport.Done && result.alertsChanged) openReview()
@@ -239,6 +254,24 @@ fun ImportExportScreen(
         dataRows,
         links,
     )
+}
+
+/**
+ * Says a result in [snackbar] once the page is at rest on top, and again after a page that covered it before its time was over:
+ * the threshold review opens at once over an import's *42 settings imported*, which waits for the person to come back.
+ */
+@Composable
+internal fun rememberSay(snackbar: SnackbarHostState): (String) -> Unit {
+    var result by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(result, page) {
+        val text = result ?: return@LaunchedEffect
+        page.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Short)
+            result = null
+        }
+    }
+    return { result = it }
 }
 
 /** The settings file's three actions. */

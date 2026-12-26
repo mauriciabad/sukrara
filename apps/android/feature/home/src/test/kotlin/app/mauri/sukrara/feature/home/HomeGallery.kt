@@ -8,8 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -44,6 +45,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.feature.home.Samples.from
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
@@ -99,7 +101,7 @@ class HomeGallery {
             glucose = glucose,
             now = NOW,
             look = look,
-            reason = NoDataReason.of(glucose, look, phoneApp, moveOffered),
+            reason = NoDataReason.of(glucose, look, NOW, phoneApp, moveOffered),
             banner = banner,
             firstProblem = AlertReadiness(setOf(AlertRequirement.ExactAlarm)).firstProblem,
             nextSetupStep = "Alert thresholds",
@@ -135,12 +137,14 @@ class HomeGallery {
             // a new sensor's first 12 h: the note under the card
             "sensor-early" to ui(Samples.wearer(sensor = SensorState.Active(NOW.plus(Duration.ofDays(15)).minus(Duration.ofHours(3))))),
             "sensor-ended" to ui(Samples.wearer(ageMin = 25, sensor = SensorState.Ended)),
-            // past its end but still sending (#3): the value with the Ended · Replace sensor pill
+            // past its end and still sending (#343): the value with Replace sensor, how long under the card
+            "sensor-past-end" to ui(Samples.wearer(sensor = SensorState.PastEnd(NOW.minus(Duration.ofMinutes(9))))),
+            // it has just said that it ended: its last value with the Ended · Replace sensor pill
             "sensor-ended-sending" to ui(Samples.wearer(sensor = SensorState.Ended)),
             "bluetooth-off" to ui(Samples.wearer(ageMin = 25, sensor = SensorState.BluetoothOff)),
             // Juggluco as the source: its own reasons, never the sensor's
-            "juggluco-missing" to ui(Samples.wearer(ageMin = 25).copy(spec = juggluco), phoneApp = PhoneAppProblem.Missing),
-            "juggluco-silent" to ui(Samples.wearer(ageMin = 25).copy(spec = juggluco)),
+            "juggluco-missing" to ui(Samples.wearer(ageMin = 25).from(juggluco), phoneApp = PhoneAppProblem.Missing),
+            "juggluco-silent" to ui(Samples.wearer(ageMin = 25).from(juggluco)),
             // LibreLinkUp's sensor ended: replaced in the Libre app
             "sensor-ended-librelinkup" to ui(Samples.wearer(ageMin = 25, sensor = SensorState.Ended).copy(spec = libreLinkUp)),
             "core-missing" to ui(Samples.wearer(sensor = SensorState.CoreMissing)),
@@ -199,6 +203,7 @@ class HomeGallery {
             "choose-pump-banner" to
                 ui(Samples.wearer(), banner = BannerKind.ChoosePump).copy(choosePump = PumpTip(PumpSystem.Omnipod5)),
             "guide-banner" to ui(Samples.wearer(), banner = BannerKind.LearnTheCard),
+            "car-banner" to ui(Samples.wearer(), banner = BannerKind.AndroidAuto),
             "updates-banner" to ui(Samples.wearer(), banner = BannerKind.TurnOnUpdates),
             // a watch app of another payload version: the update notice (the Garmin page's own); "Sukrara" is the watch app
             "garmin-update-banner" to
@@ -219,6 +224,7 @@ class HomeGallery {
                 ui(Samples.wearer(), withTreatments = true).copy(marks = mapOf("a" to UploadMark.Uploaded, "b" to UploadMark.Pending)),
             "libreview-behind" to
                 ui(Samples.wearer(), banner = BannerKind.ClinicUploadBehind).copy(clinicBehind = NOW.minus(Duration.ofHours(3))),
+            "libreview-waits" to ui(Samples.wearer(), banner = BannerKind.EarlierGlucoseWaits),
             "libreview-stopped" to ui(Samples.wearer(), withTreatments = true).copy(marks = mapOf("a" to UploadMark.Stopped)),
             // #213: LibreLinkUp is the source and the Libre app uploads: the entry waits, nothing is wrong
             "libreview-waits-libre-app" to
@@ -227,8 +233,7 @@ class HomeGallery {
             // MoveRules allow it), and a window ahead under the card
             "maintenance" to
                 ui(
-                    Samples.wearer(ageMin = 25).copy(
-                        spec = libreLinkUp,
+                    Samples.wearer(ageMin = 25).from(libreLinkUp).copy(
                         source =
                             SourceStatus.Interrupted(
                                 NOW.minus(Duration.ofMinutes(25)),
@@ -240,8 +245,7 @@ class HomeGallery {
                 ),
             "maintenance-open" to
                 ui(
-                    Samples.wearer(ageMin = 25).copy(
-                        spec = libreLinkUp,
+                    Samples.wearer(ageMin = 25).from(libreLinkUp).copy(
                         source = SourceStatus.Interrupted(NOW.minus(Duration.ofMinutes(25)), SourceProblem.Maintenance),
                     ),
                 ),
@@ -273,7 +277,10 @@ class HomeGallery {
         compose.mainClock.autoAdvance = true
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) { HomeContent(current, HomeCallbacks()) }
             }
         }
@@ -297,6 +304,10 @@ class HomeGallery {
     @Test
     @Config(qualifiers = "es")
     fun spanishInRange() = gallery(dark = true, fontScale = 1f, only = listOf("in-range", "no-sensor-yet"), prefix = "es-")
+
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h891dp-xxhdpi")
+    fun spanishTips() = gallery(dark = true, fontScale = 1f, only = listOf("car-banner", "libreview-waits"), prefix = "es-")
 
     @Test
     @Config(qualifiers = "es")

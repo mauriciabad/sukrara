@@ -116,6 +116,12 @@ import Testing
         var failed = m
         failed.failures = 2
         #expect(HistoryFill.wholeDone(failed) == FillMemory(account: "s", whole: true))
+        // its failures are forgotten once it got further, never by a start where it was
+        let at = Date(timeIntervalSince1970: m.wholeTo)
+        #expect(HistoryFill.reached(failed, at).failures == 2)
+        #expect(HistoryFill.reached(failed, at.addingTimeInterval(-60)).failures == 0)
+        failed.wholeTo = 0
+        #expect(HistoryFill.reached(failed, at).failures == 2)
     }
 
     @Test func whichDaysAnAskSettles() {

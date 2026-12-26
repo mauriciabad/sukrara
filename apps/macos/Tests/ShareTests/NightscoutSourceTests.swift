@@ -9,7 +9,7 @@ import Synchronization
 import Testing
 
 /// The Nightscout source's loop over a fake site (no network): sign-in, glucose, health and treatments both ways.
-@Suite struct NightscoutSourceTests {
+@Suite(.endsInTime) struct NightscoutSourceTests {
     let clock = FakeClock()
     static let site = "https://ns.example.org"
     static let token = "sukrara-0123456789abcdef"
@@ -33,6 +33,17 @@ import Testing
         static func list(_ d: Data) -> [[String: Any]] {
             (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] ?? []
         }
+        /// The site's clock, epoch s.
+        let clock = Mutex<@Sendable () -> TimeInterval>({ 1_800_000_000 })
+        /// The question by identifier gets a page that isn't JSON, with status 200 (a proxy's).
+        let errorPage = Mutex(false)
+
+        /// An id as MongoDB makes one: the second it is made comes first.
+        func objectId(at t: TimeInterval? = nil) -> String {
+            let made = Int64(t ?? clock.withLock { $0 }())
+            return String(made, radix: 16) + UUID().uuidString.lowercased().replacing("-", with: "").prefix(16)
+        }
+
         /// The status every write gets (200, or 403 for a token that can only read).
         let writes = Mutex(200)
         /// The status entries get (200, 401, 429…).
@@ -65,7 +76,10 @@ import Testing
 
         func answer(_ r: FakeNightscoutHTTP.Request) -> FakeNightscoutHTTP.Answer? {
             guard r.url.host() == "ns.example.org" else { return nil }
-            let path = r.path
+            // two more sites of the same server, each under its own path
+            let path =
+                ["/leo", "/new"].first { r.path.hasPrefix($0 + "/") }.map { String(r.path.dropFirst($0.count)) }
+                ?? r.path
             if path.hasPrefix("/api/v2/authorization/request/") {
                 guard path.hasSuffix(NightscoutSourceTests.token) else { return (401, Data(), [:]) }
                 let n = jwts.withLock {
@@ -95,18 +109,26 @@ import Testing
                     let newest = treatments.filter { $0["eventType"] as? String == event }.suffix(1)
                     return (200, json(Array(newest)), [:])
                 }
-                if let id = r.query("find[identifier]") {
-                    return (200, json(treatments.filter { $0["identifier"] as? String == id }), [:])
+                if errorPage.withLock({ $0 }), r.query("find[identifier]") != nil {
+                    return (200, Data("<html>Application error</html>".utf8), [:])
                 }
-                return (200, treatmentsJSON.withLock { $0 }, [:])
+                // as the real one: from the time asked for (four days without one), the newest first, no more than `count`
+                let since =
+                    r.query("find[created_at][$gte]") ?? NightscoutTime.iso(clock.withLock { $0 }() - 4 * 86_400)
+                func at(_ d: [String: Any]) -> String { d["created_at"] as? String ?? "~" }
+                var found = treatments.filter { at($0) >= since }.sorted { at($0) > at($1) }
+                if let id = r.query("find[identifier]") { found.removeAll { $0["identifier"] as? String != id } }
+                return (200, json(Array(found.prefix(r.query("count").flatMap(Int.init) ?? 1000))), [:])
             case ("POST", "/api/v1/treatments"):
                 let status = writes.withLock { $0 }
                 guard status == 200 else { return (status, Data(), [:]) }
                 let docs = (try? JSONSerialization.jsonObject(with: r.body ?? Data())) as? [[String: Any]] ?? []
                 var list = treatments
                 for var d in docs {
-                    d["_id"] = UUID().uuidString
-                    list.append(d)
+                    // the real one replaces the document with the same identifier (from 15.0.7)
+                    let had = list.firstIndex { $0["identifier"] as? String == d["identifier"] as? String }
+                    d["_id"] = had.flatMap { list[$0]["_id"] } ?? objectId()
+                    if let had { list[had] = d } else { list.append(d) }
                 }
                 treatments = list
                 return (200, Data("[]".utf8), [:])
@@ -128,10 +150,17 @@ import Testing
     struct Rig {
         let source: NightscoutSource
         let http: FakeNightscoutHTTP
-        let store: InMemoryReadingsStore
         let dir: URL
         /// Each pause between two read-back pages (s), taken at once.
         let pauses: Pauses
+        var kept: URL { dir.appending(path: "kept") }
+
+        /// The site's own log, as on the disk.
+        func state(_ site: String) throws -> NightscoutState {
+            let folder = KeptHistory.folder(KeptHistory.id(.nightscout, site), in: kept)
+            return try JSONDecoder().decode(
+                NightscoutState.self, from: Data(contentsOf: folder.appending(path: "state.json")))
+        }
     }
 
     final class Pauses: Sendable {
@@ -153,19 +182,17 @@ import Testing
         func go() { gate.continuation.yield() }
     }
 
-    func rig(_ site: Site, offline: Bool = false, kept: Bool = false) -> Rig {
+    func rig(_ site: Site, offline: Bool = false) -> Rig {
         let http = FakeNightscoutHTTP(unanswered: offline ? URLError(.notConnectedToInternet) : URLError(.timedOut)) {
             offline ? nil : site.answer($0)
         }
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-test-\(UUID().uuidString)")
-        let store = InMemoryReadingsStore()
         let pauses = Pauses()
         let source = NightscoutSource(
-            http: http, store: store, state: JSONFileStore(url: dir.appending(path: "state.json")),
-            kept: kept ? dir.appending(path: "kept") : nil, clock: clock,
+            http: http, kept: dir.appending(path: "kept"), clock: clock,
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) },
             pause: { s in await pauses.take(s) })
-        return Rig(source: source, http: http, store: store, dir: dir, pauses: pauses)
+        return Rig(source: source, http: http, dir: dir, pauses: pauses)
     }
 
     /// The first snapshot that satisfies `ok` (nil after 15 s: a busy CI runner).
@@ -197,7 +224,8 @@ import Testing
         _ source: NightscoutSource, started: @escaping @Sendable () -> Bool,
         _ ok: @escaping @Sendable (NightscoutSnapshot) -> Bool
     ) async -> NightscoutSnapshot? {
-        let deadline = ContinuousClock.now + .seconds(15)
+        // real time: on GitHub all suites share the machine, and tests that do nothing took 16 s there (run 51874283656)
+        let deadline = ContinuousClock.now + .seconds(90)
         while ContinuousClock.now < deadline {
             if started() {
                 // a new subscription's first value is the snapshot now
@@ -236,10 +264,9 @@ import Testing
         // learn this install's device name from the log it made
         await r.source.set(NightscoutConfig(site: Self.site, secret: "long-api-secret", treatments: false))
         _ = await wait(r.source) { $0.outcome == .ok }
-        let device = try #require(
-            try JSONDecoder().decode(
-                NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json"))
-            ).device)
+        // (it is saved with the round, a moment after its outcome)
+        for _ in 0..<500 where (try? r.state(Self.site)) == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let device = try r.state(Self.site).device
         site.entries = [entry(60, 150, device: device), entry(120, 149, device: "Sukrara-9f8e7d")]
         await r.source.retry()
         let s = try #require(await wait(r.source) { !$0.readings.isEmpty })
@@ -277,8 +304,7 @@ import Testing
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-test-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let source = NightscoutSource(
-            http: http, store: InMemoryReadingsStore(), state: JSONFileStore(url: dir.appending(path: "state.json")),
-            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: http, kept: dir, clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         await source.set(NightscoutConfig(site: Self.site, secret: "long-api-secret", treatments: false))
         let s = try #require(await wait(source) { $0.outcome != nil })
         #expect(s.health(at: clock.now) == .unreachable)
@@ -358,7 +384,7 @@ import Testing
     @Test func anotherSiteIsKeptApartAndComesBack() async throws {
         let site = Site()
         site.entries = [entry(60, 120)]
-        let r = rig(site, kept: true)
+        let r = rig(site)
         let kept = r.dir.appending(path: "kept")
         defer { try? FileManager.default.removeItem(at: r.dir) }
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
@@ -369,7 +395,7 @@ import Testing
         await r.source.set(NightscoutConfig(site: "https://other.example.org", secret: Self.token, treatments: false))
         let other = try #require(await wait(r.source) { $0.host == "other.example.org" })
         #expect(other.readings.isEmpty && other.treatments.isEmpty)
-        #expect(await r.store.load(since: .distantPast).isEmpty)
+        #expect(await r.source.readings(since: .distantPast).isEmpty)
         let first = KeptHistory.id(.nightscout, "https://ns.example.org")
         #expect(KeptHistory.list(in: kept).map(\.id) == [first])
         #expect(KeptHistory.info(first, in: kept)?.name == "ns.example.org")
@@ -380,12 +406,12 @@ import Testing
         await r.source.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
         let back = try #require(await wait(r.source) { $0.host == "ns.example.org" })
         #expect(back.treatments.map(\.id) == [carbs.id] && back.readings.map(\.mgdl) == [120])
-        #expect(KeptHistory.list(in: kept).isEmpty)  // the other site held nothing
+        #expect(KeptHistory.notShown(with: first, in: kept).isEmpty)  // the other site held nothing
         // Forget with another source: kept apart, listed
         await r.source.set(nil)
         await r.source.forget()
         #expect(KeptHistory.list(in: kept).map(\.id) == [first])
-        #expect(await r.store.load(since: .distantPast).isEmpty)
+        #expect(await r.source.readings(since: .distantPast).isEmpty)
     }
 
     /// The same person's site at another address: the readings and the log go on there, nothing is kept aside, and an entry
@@ -399,7 +425,7 @@ import Testing
                 "created_at": NightscoutTime.iso(clock.now.timeIntervalSince1970 - 600),
             ]
         ]
-        let r = rig(site, kept: true)
+        let r = rig(site)
         let kept = r.dir.appending(path: "kept")
         defer { try? FileManager.default.removeItem(at: r.dir) }
         // the old address is another host of the same fake: only ns.example.org answers
@@ -415,9 +441,8 @@ import Testing
         try await Task.sleep(for: .milliseconds(300))
         let now = try #require(await wait(r.source) { $0.readings.count == 1 })
         #expect(now.treatments.map(\.a).sorted() == [15, 20])
-        #expect(KeptHistory.list(in: kept).isEmpty)
-        let saved = try JSONDecoder().decode(
-            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        #expect(KeptHistory.list(in: kept).map(\.id) == [KeptHistory.id(.nightscout, moved)])
+        let saved = try r.state(moved)
         #expect(saved.site == moved)
         await r.source.set(nil)
     }
@@ -451,7 +476,7 @@ import Testing
     func aSiteStillAnsweringNeverComesIntoTheNextOne(_ late: String) async throws {
         let site = Site()
         site.entries = [entry(60, 120)]
-        let r = rig(site, kept: true)
+        let r = rig(site)
         let kept = r.dir.appending(path: "kept")
         defer { try? FileManager.default.removeItem(at: r.dir) }
         let gate = Gate()
@@ -470,8 +495,7 @@ import Testing
             await gate.wait()
         }
         let again = NightscoutSource(
-            http: r.http, store: r.store, state: JSONFileStore(url: r.dir.appending(path: "state.json")), kept: kept,
-            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: r.http, kept: kept, clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         await again.set(NightscoutConfig(site: Self.site, secret: Self.token, treatments: false))
         for await _ in asked.stream { break }
         // the next one, read while the earlier one still thinks
@@ -481,8 +505,11 @@ import Testing
         try await Task.sleep(for: .milliseconds(200))
         let other = try #require(await wait(again) { $0.host == "other.example.org" })
         #expect(other.readings.isEmpty && other.treatments.isEmpty && other.sensor == nil)
-        #expect(await r.store.load(since: .distantPast).isEmpty)
-        #expect(KeptHistory.list(in: kept).map(\.id) == [first])
+        #expect(await again.readings(since: .distantPast).isEmpty)
+        // what came late for it is the earlier site's, or nobody's
+        #expect(
+            KeptHistory.notShown(with: KeptHistory.id(.nightscout, "https://other.example.org"), in: kept).map(\.id)
+                == [first])
         await again.set(nil)
     }
 
@@ -505,8 +532,7 @@ import Testing
         #expect(s.sensor == WearerSensor(start: start, end: start + 15 * 86_400, warmupEnd: start + 3600))
         #expect(r.http.requests.contains { $0.query("find[eventType]") == "Sensor Start" })
         #expect(r.http.requests.contains { $0.query("find[eventType]") == "Sensor Change" })
-        let saved = try JSONDecoder().decode(
-            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        let saved = try r.state(Self.site)
         #expect(saved.sensor?.id == "sensor-1")
         await r.source.set(nil)
     }
@@ -587,11 +613,10 @@ import Testing
             asked.first?.query("find[date][$lt]") == String(Int64((clock.now.timeIntervalSince1970 - 86_400) * 1000)))
         #expect(asked.count == Int((119.0 * 288 / 1000).rounded(.up)))
         #expect(r.pauses.taken.withLock { $0 } == Array(repeating: NightscoutSource.pagePause, count: asked.count - 1))
-        let all = try await r.store.load(since: .distantPast)
+        let all = await r.source.readings(since: .distantPast)
         #expect(try #require(all.first).t < clock.now.addingTimeInterval(-119 * 86_400))
         #expect(all.count >= 119 * 288)
-        let state = try JSONDecoder().decode(
-            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        let state = try r.state(Self.site)
         #expect(state.fill?.whole == true && state.fill?.wholeTo == 0)
         #expect((state.fill?.settled.count ?? 0) >= 88)
         let oldest = HistoryFill.shift(
@@ -621,17 +646,14 @@ import Testing
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(r.pauses.taken.withLock { $0.count } == 25)
-        let cut = try JSONDecoder().decode(
-            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json"))
-        ).fill
+        let cut = try r.state(Self.site).fill
         let to = try #require(cut?.wholeTo)
         #expect(to > 0 && cut?.whole == false && cut?.off == false)
         let read = pulls(r).count
         // the same files, a new process
         let pauses = Pauses()
         let again = NightscoutSource(
-            http: r.http, store: r.store, state: JSONFileStore(url: r.dir.appending(path: "state.json")),
-            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) },
+            http: r.http, kept: r.kept, clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) },
             pause: { s in await pauses.take(s) })
         clock.advance(by: 10 * 60)
         site.nowMs.withLock { $0 = clock.now.timeIntervalSince1970 * 1000 }
@@ -644,7 +666,7 @@ import Testing
         await again.retry()
         _ = try #require(await waitReadBack(again, started: { pulls(r).count > read }) { $0.fill == .fills })
         #expect(pulls(r)[read].query("find[date][$lt]") == String(Int64(to * 1000)))
-        let all = try await r.store.load(since: .distantPast)
+        let all = await again.readings(since: .distantPast)
         #expect(try #require(all.first).t < clock.now.addingTimeInterval(-119 * 86_400))
         await again.set(nil)
         await r.source.set(nil)
@@ -716,8 +738,7 @@ import Testing
         #expect(asked.allSatisfy { $0.query("find[date][$gte]") == "0" })
         #expect(asked.count == filled)
         #expect(r.pauses.taken.withLock { $0 } == Array(repeating: NightscoutSource.pagePause, count: asked.count - 1))
-        let state = try JSONDecoder().decode(
-            NightscoutState.self, from: Data(contentsOf: r.dir.appending(path: "state.json")))
+        let state = try r.state(Self.site)
         #expect(state.fill?.whole == true && state.fill?.wholeTo == 0)
         #expect((state.fill?.settled.count ?? 0) <= NightscoutSource.fillDays)
         await r.source.set(nil)
@@ -738,7 +759,7 @@ import Testing
         r.pauses.go()
         let stopped = try #require(await wait(r.source) { $0.fill == .stopped })
         #expect(stopped.bringingBackTo == nil)
-        let kept = try await r.store.load(since: .distantPast)
+        let kept = await r.source.readings(since: .distantPast)
         #expect(try #require(kept.first).t < far)
         #expect(try #require(kept.first).t > clock.now.addingTimeInterval(-399 * 86_400))
         await r.source.set(nil)

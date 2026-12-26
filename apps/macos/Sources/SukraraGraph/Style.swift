@@ -78,13 +78,24 @@ public struct ChartView: Equatable, Sendable {
     public var plotInset: CGFloat? = nil
     /// The window's length while the surface is zoomed (`minSpan`…`maxSpan`; nil = the place's "time shown", `GraphStyle.window`).
     public var span: TimeInterval? = nil
+    /// How far past `end` the chart is pulled for a moment (a finger's rubber band at now, s; 0 = none): nothing is there.
+    public var beyond: TimeInterval = 0
+    /// Says in the plot which day it looks at and how long ago that ends, while `end` isn't now.
+    public var saysDay = false
+    /// The chart stays however old the newest reading is: somebody can go back in it (the value's place says how old;
+    /// elsewhere it goes after 3 h, `Freshness.showGraph`).
+    public var looksBack = false
+    /// The moment a finger or VoiceOver reads (`GlucoseCard.drawMoment`); nil = none.
+    public var reading: MomentLook? = nil
     /// The narrowest and widest window a pinch zooms to (GlucoseGraph.kt `ChartView.MIN_SPAN_S` / `MAX_SPAN_S`).
     public static let minSpan: TimeInterval = 2 * 3600, maxSpan: TimeInterval = 31 * 86400
 
     public init(
         end: TimeInterval, y: ClosedRange<Double>? = nil, now: CGFloat = 0, plotInset: CGFloat? = nil,
-        span: TimeInterval? = nil
+        span: TimeInterval? = nil, saysDay: Bool = false, reading: MomentLook? = nil
     ) {
+        self.saysDay = saysDay
+        self.reading = reading
         self.end = end
         self.y = y
         self.now = now
@@ -156,6 +167,8 @@ public struct MarkShow: Codable, Equatable, Sendable {
     func withoutLabels() -> MarkShow {
         MarkShow.kinds.reduce(self) { $0.with($1, MarkShow.amount, false).with($1, MarkShow.time, false) }
     }
+    /// The same without how long ago each was: a picture that isn't drawn again would make them look new.
+    func withoutTimes() -> MarkShow { MarkShow.kinds.reduce(self) { $0.with($1, MarkShow.time, false) } }
     func with(_ k: String, _ part: String, _ v: Bool) -> MarkShow {
         var m = on; var p = m[k] ?? []
         if v { p.insert(part) } else { p.remove(part) }

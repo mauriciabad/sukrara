@@ -9,7 +9,7 @@ import Testing
 
 /// The pump event and the chunk's pump rows as a follower reads them (PROTOCOL-v2 "Pump", sharing 4), and what the
 /// follow hands the app's pump hub (`FollowerPumpFeed`). Synthetic values only.
-struct PumpPayloadTests {
+@Suite(.endsInTime) struct PumpPayloadTests {
     static let t = 1_792_086_400
     static let event = """
         {"v":5,"type":"pump",

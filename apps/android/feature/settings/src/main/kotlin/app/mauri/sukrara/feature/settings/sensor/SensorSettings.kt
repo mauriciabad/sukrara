@@ -45,6 +45,23 @@ data class LifeRows(
     val wearSetting: String,
 )
 
+/**
+ * The hub's state of an online source's sensor, completed with the life the page knows: while the source isn't read (signed
+ * out) the hub still says an end it doesn't know, and a start just set by hand looked lost.
+ */
+fun SensorState.knowing(
+    life: LifeRows?,
+    now: Instant,
+): SensorState {
+    val end = life?.end
+    return when {
+        end == null || (this as? SensorState.Active)?.endsAt != null -> this
+        this !is SensorState.Active && this != SensorState.None -> this
+        now.isBefore(end) -> SensorState.Active(end)
+        else -> SensorState.Ended
+    }
+}
+
 /** The current sensor as the page shows it. */
 data class SensorSummary(val serial: String, val startedAt: Instant, val endsAt: Instant)
 
@@ -156,6 +173,8 @@ data class SensorSettingsState(
     val conflict: SensorConflict? = null,
     /** The way back to the Libre app (*Continue moving* / *Take it back*), null = none. */
     val moveBack: MoveProgress? = null,
+    /** Juggluco reads two sensors now: whose readings Sukrara takes, and the other (#374). */
+    val two: TwoSensorsNow? = null,
 ) {
     /**
      * The glucose comes from an online source (a Nightscout site, LibreLinkUp) or a MiniMed pump ([pump]): no sensor is
@@ -166,6 +185,12 @@ data class SensorSettingsState(
     /** A MiniMed pump reads the sensor (docs/51): it is started on the pump, never paired here. */
     val pump: Boolean get() = spec?.kind == SourceKind.MiniMed
 }
+
+/** Two sensors on at once, by their serial: [counts]'s readings are Sukrara's until they stop, then [other]'s. */
+data class TwoSensorsNow(
+    val counts: String,
+    val other: String,
+)
 
 /** The tap switch: [on], and [blocked] = Android stops Sukrara's tag intents (Settings › Apps › Sukrara). */
 data class OpenOnScan(val on: Boolean, val blocked: Boolean = false)
@@ -215,6 +240,9 @@ interface SensorSettingsPort {
 
     /** When your sensor started (a manual start, [LifeRows.canSetStart]); null removes it. */
     fun setStart(start: Instant?) = Unit
+
+    /** The other of two sensors ([SensorSettingsState.two]), by its serial: its readings count from now on. */
+    fun useOther(serial: String) = Unit
 }
 
 class SensorSettingsViewModel(private val port: SensorSettingsPort) : ViewModel() {
@@ -242,6 +270,8 @@ class SensorSettingsViewModel(private val port: SensorSettingsPort) : ViewModel(
     fun setSensor(id: String?) = port.setSensor(id)
 
     fun setStart(start: Instant?) = port.setStart(start)
+
+    fun useOther(serial: String) = port.useOther(serial)
 
     companion object {
         fun factory(

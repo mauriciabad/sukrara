@@ -8,10 +8,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.history.FillStatus
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
@@ -42,6 +44,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.storage.UploadHold
+import app.mauri.sukrara.core.model.storage.outgoing
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.graph.GraphSettings
@@ -50,6 +53,10 @@ import app.mauri.sukrara.integrations.broadcasts.Broadcaster
 import app.mauri.sukrara.integrations.broadcasts.BroadcastsViewModel
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
 import app.mauri.sukrara.integrations.broadcasts.PlatformApps
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.export.ExportPeriod
 import app.mauri.sukrara.integrations.export.ExportViewModel
 import app.mauri.sukrara.integrations.export.Exporter
@@ -190,6 +197,10 @@ class IntegrationsModule(
     libreLinkUpState: StateStore<LluSourceState>,
     /** Whom the LibreLinkUp source reads (kept with whose glucose and where from). */
     libreLinkUpConfig: LluSourceConfig,
+    /** Whose Dexcom Share readings this phone holds, and what its refusals and locks left. */
+    dexcomShareState: StateStore<DexcomShareState>,
+    /** The Dexcom Share account read (kept with whose glucose and where from). */
+    dexcomShareConfig: DexcomShareConfig,
     /** The MiniMed source's checks of MiniMed's versions, its newest post and the pump's grid. */
     miniMedState: StateStore<MiniMedSourceState>,
     /** What the MiniMed source's CareLink channel keeps: whose glucose, the sensor, the pump's entries. */
@@ -229,6 +240,10 @@ class IntegrationsModule(
     libreLive: Flow<LiveReading>,
     /** THE LibreView account (one per app, signed in once; the sensor uses it too): the upload's and the import's. */
     private val libreViewLogin: LibreViewLogin,
+    /**
+     * Whose glucose and where from, for what leaves this phone: null (nobody's) also while a change of whose glucose isn't finished
+     * (#402). Every sender below goes by it.
+     */
     role: Flow<SourceSpec?>,
     jugglucoIsSource: Flow<Boolean>,
     http: OkHttpClient,
@@ -243,6 +258,8 @@ class IntegrationsModule(
     connectIq: ConnectIqPort = ConnectIq(context, log),
     /** A debug build's fake LibreLinkUp (scheme to host:port, every region), null = Abbott's hosts (release: always). */
     libreLinkUpServer: Pair<String, String>? = null,
+    /** A debug build's fake Dexcom Share (`tools/dexcom-share-fake`; each region at `/<region>` of it), null = Dexcom's hosts (release: always). */
+    dexcomShareServer: () -> String? = { null },
     /** A debug build's MiniMed Mobile stand-in (tools/minimed-fake), read without Medtronic's pin; null = MiniMed's only. */
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
@@ -272,6 +289,8 @@ class IntegrationsModule(
     private val answerPump: suspend (pump: String, same: Boolean) -> Unit = { _, _ -> },
     /** A pump source reads another person's pump: its rows go and it starts again (`PumpHubImpl.restart`). */
     restartPump: suspend (String) -> Unit = {},
+    /** A pump source's rows go on under another id (the person's Nightscout site moved, `PumpHubImpl.moved`); false = not now. */
+    movePump: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
     /** A debug build's choice: CareLink's sign-in in the WebView even where an Auth Tab could open (release: never). */
     val careLinkWebView: Boolean = false,
     /** A debug build's `LIBREVIEW_WEB` fake page instead of LibreView's site in Import history (release: always null). */
@@ -286,6 +305,10 @@ class IntegrationsModule(
     garminWatches: StateStore<GarminWatches>? = null,
     /** The pump hub's state: Sukrara on the watch shows its active insulin and state (docs/54 P3). */
     pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> = emptyFlow(),
+    /** false = a change of whose glucose isn't finished: the stores still hold the person's before (#402). */
+    settled: Flow<Boolean> = flowOf(true),
+    /** false = the phone's storage refuses what comes now (full, failing). */
+    stores: suspend () -> Boolean = { true },
 ) {
     /** Your glucose read first-hand here: what uploads and outputs may send (docs/44 keying). */
     val wearer: Flow<Boolean> = role.map { it?.owner == true }
@@ -293,11 +316,21 @@ class IntegrationsModule(
     /** A source is chosen (setup answered). */
     private val setUp: Flow<Boolean> = role.map { it != null }
 
+    /** The stores as every sender below reads them: empty while not [settled]. */
+    private val outReadings = readings.outgoing(settled)
+    private val outTreatments = treatments.outgoing(settled)
+
     /** A CSV opened with Sukrara (MainActivity, [OpenedFile]), until Import history takes it. */
     val openedFile = MutableStateFlow<Uri?>(null)
 
     val exporter =
-        Exporter(storedReadings, treatments, sensor, clock, settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of))
+        Exporter(
+            storedReadings.outgoing(settled),
+            outTreatments,
+            sensor,
+            clock,
+            settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of),
+        )
 
     private val network = AndroidNetworkState(context)
 
@@ -315,8 +348,8 @@ class IntegrationsModule(
             settings,
             secure,
             nightscoutState,
-            readings,
-            treatments,
+            outReadings,
+            outTreatments,
             sensor,
             role,
             ::battery,
@@ -347,6 +380,9 @@ class IntegrationsModule(
             slots = historyImport::slotsPerHour,
             wakes = wakes,
             lowLimit = lowLimit,
+            movePump = movePump,
+            settled = { settled.first() },
+            stores = stores,
         )
 
     /** The LibreLinkUp source's account (apart from THE LibreView account) and *Connect*. */
@@ -377,6 +413,24 @@ class IntegrationsModule(
                 } ?: LibreViewStatus.URL,
             ),
             maintenanceAhead,
+            wakes,
+            lowLimit,
+        )
+
+    /** The Dexcom Share source's account (the secure store only) and Dexcom's client (https, its three hosts only). */
+    val dexcomShareAccount = DexcomShareAccount(secure, DexcomShare(http, dexcomShareServer), clock, log)
+
+    /** Glucose from Dexcom Share, when it is the source (docs/56). */
+    val dexcomShareSource =
+        DexcomShareSource(
+            dexcomShareConfig,
+            dexcomShareAccount,
+            dexcomShareState,
+            network,
+            clock,
+            dispatchers.io,
+            sensorLife(SourceKind.DexcomShare),
+            log,
             wakes,
             lowLimit,
         )
@@ -465,6 +519,7 @@ class IntegrationsModule(
             onNews = careLinkChannel::news,
             onChanged = careLinkChannel::changed,
             wakes = wakes,
+            elapsed = SystemClock::elapsedRealtime,
         ).also {
             MiniMedApp.extra = miniMedPackage
         }
@@ -488,7 +543,7 @@ class IntegrationsModule(
             secure,
             libreViewState,
             libreViewUnsent,
-            treatments,
+            outTreatments,
             libreReadings,
             sensor,
             libreViewLogin,
@@ -499,19 +554,19 @@ class IntegrationsModule(
             dispatchers.io,
             log,
             uploadHold,
-            readings.latest(),
+            outReadings.latest(),
             libreLinkUpSource.uploader,
         )
 
-    val xdrip = XdripServer(settings, readings, sensor, jugglucoIsSource, clock, dispatchers.io)
+    val xdrip = XdripServer(settings, outReadings, sensor, jugglucoIsSource, clock, dispatchers.io)
 
     val tidepool =
         TidepoolUploader(
             settings,
             secure,
             tidepoolState,
-            readings,
-            treatments,
+            outReadings,
+            outTreatments,
             role,
             http,
             appVersion,
@@ -527,8 +582,8 @@ class IntegrationsModule(
         NightscoutApiServer(
             settings,
             secure,
-            readings,
-            treatments,
+            outReadings,
+            outTreatments,
             role,
             clock,
             dispatchers.io,
@@ -551,8 +606,8 @@ class IntegrationsModule(
         GarminLink(
             settings,
             glucose,
-            treatments,
-            readings,
+            outTreatments,
+            outReadings,
             connectIq,
             clock,
             dispatchers.io,
@@ -564,11 +619,11 @@ class IntegrationsModule(
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
             pump =
-                pump.onStart {
-                    emit(
+                settled.flatMapLatest { open ->
+                    val none =
                         app.mauri.sukrara.core.model.pump
-                            .PumpState(),
-                    )
+                            .PumpState()
+                    if (open) pump.onStart { emit(none) } else flowOf(none)
                 },
             words = {
                 app.mauri.sukrara.graph.CardWords
@@ -580,7 +635,7 @@ class IntegrationsModule(
 
     private val health = PlatformHealth(context)
 
-    val healthConnect = HealthConnectSync(settings, healthState, readings, role, health, clock, dispatchers.io, log)
+    val healthConnect = HealthConnectSync(settings, healthState, outReadings, role, health, clock, dispatchers.io, log)
 
     /**
      * Import history: the last 90 days from Tidepool (its signed-in account), LibreView's file, CareLink's export or a
@@ -673,7 +728,8 @@ class IntegrationsModule(
 
     /**
      * Another person's glucose from now on: an import under way ends before the history goes, and the sign-ins that stay
-     * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, [except] the source that reads the
+     * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, and Dexcom Share's, one person's by
+     * nature, goes, [except] the source that reads the
      * new person already. Call it before the delete.
      */
     suspend fun leavePerson(except: SourceKind? = null) {
@@ -682,7 +738,9 @@ class IntegrationsModule(
         miniMedSource.leavePerson()
         careLinkTreatments.settle()
         if (except != SourceKind.LibreLinkUp) libreLinkUpSource.forgetPick()
+        dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
+        libreView.leavePerson()
     }
 
     /**
@@ -748,6 +806,7 @@ class IntegrationsModule(
                 "carelink" to { careLinkAccount.load() },
                 "nightscout source" to { nightscoutAccount.load() },
                 "librelinkup" to { libreLinkUpAccount.load() },
+                "dexcom share" to { dexcomShareAccount.load() },
                 "easyview" to { medtrumPump.load() },
                 "nightscout" to { nightscout.load() },
                 "libreview" to { libreView.load() },

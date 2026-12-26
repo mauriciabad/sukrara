@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.banner.NoticeDefaults
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
@@ -66,8 +67,8 @@ class RootActions(
 )
 
 /**
- * Why an option that needs root can't be used, null = it can: the phone shows no root, or *Use root* ([on]) is off. Many
- * people don't know what root is, so a tap on it opens the page that says it ([open]) at once.
+ * Why an option that needs root can't be used, null = it can: Android is older than 14, the phone shows no root, or *Use root* ([on])
+ * is off. Many people don't know what root is, so a tap on it opens the page that says it ([open]) at once.
  */
 @Composable
 fun rootNeeds(
@@ -75,6 +76,7 @@ fun rootNeeds(
     access: SystemAccessState,
     open: () -> Unit,
 ): Greyed? {
+    NeedsAndroid.root()?.let { return it }
     if (on && access.phoneHasRoot) return null
     val why = if (access.phoneHasRoot) R.string.st_root_turn_on else R.string.st_needs_root
     return Greyed(stringResource(why), GreyedFix(stringResource(R.string.st_root_open), open, atOnce = true))
@@ -140,19 +142,22 @@ fun RootContent(
         if (wasAsking && !access.asking && access.granted) haptics.confirm()
         wasAsking = access.asking
     }
+    val needsAndroid = NeedsAndroid.root()
     SettingsPage(stringResource(R.string.st_root), onBack, modifier) {
-        MainSwitchRow(stringResource(R.string.st_root_use), ui.on, actions.setOn)
+        MainSwitchRow(stringResource(R.string.st_root_use), ui.on, actions.setOn, greyed = needsAndroid)
         FooterText(stringResource(R.string.st_root_what))
-        AccessStepBanner(
-            accessStep(access, ui.on) ?: lockAccessStep(access, ui.on),
-            access,
-            ui.busy,
-            ui.problem,
-            actions.checkRoot,
-            actions.requestScope,
-            actions.restart,
-            Modifier.padding(NoticeDefaults.PageMargins),
-        )
+        if (needsAndroid == null) {
+            AccessStepBanner(
+                accessStep(access, ui.on) ?: lockAccessStep(access, ui.on),
+                access,
+                ui.busy,
+                ui.problem,
+                actions.checkRoot,
+                actions.requestScope,
+                actions.restart,
+                Modifier.padding(NoticeDefaults.PageMargins),
+            )
+        }
         SettingsGroup(title = stringResource(R.string.st_root_phone)) {
             InfoRow(stringResource(R.string.st_root), summary = stringResource(rootFound(access)), icon = DsR.drawable.ds_ic_lock_open)
             InfoRow(
@@ -161,7 +166,7 @@ fun RootContent(
                 icon = DsR.drawable.ds_ic_apps,
             )
         }
-        GreyedBelow(greyedBySwitch(ui.on)) {
+        GreyedBelow(needsAndroid ?: greyedBySwitch(ui.on)) {
             SettingsGroup(
                 title = stringResource(R.string.st_root_needs),
                 greyed = greyedUnless(access.phoneHasRoot, stringResource(R.string.st_needs_root)),

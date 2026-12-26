@@ -43,6 +43,13 @@ public enum CareLinkConnectResult: Equatable, Sendable {
 public struct CareLinkSnapshot: Sendable, Equatable {
     /// The signed-in account's username ("" = none).
     public var username: String
+    /// Whose history the source reads and writes (`CareLinkState.whose`; "" = nobody's yet): THE answer to whose data this
+    /// is. Never put together from `username`, `role` and `patient`: without the account the role isn't known, and a care
+    /// partner is not the person they read (#323).
+    public var whose: String
+    /// Nobody is signed in (nobody ever was, or *Sign Out*): this source reads nothing. False while it isn't known yet, and
+    /// for an account that can't be read or is lost.
+    public var nobody = false
     public var role: CareLinkRole?
     /// CareLink signed Sukrara out (another sign-in with the login, a release): the username stays for *Sign In Again*.
     public var signInAgain: Bool
@@ -60,8 +67,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var online: Bool
     /// The last 24 hours of its readings, oldest first.
     public var readings: [Reading]
-    /// CareLink answered at least once since it was switched on: from then on its readings are monitored and losing
-    /// it rings the no-data alert.
+    /// CareLink answered at least once since it was switched on: from then on its readings are the card's. *No data* counts
+    /// from before that, from the moment the source is set up (`AppModel.countNoData`).
     public var monitoring: Bool
     /// This Mac's own treatment log (live entries, oldest first).
     public var treatments: [Treatment]
@@ -77,15 +84,31 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     /// answer that had one, so the app feeds each once.
     public var pump: PumpUpdate?
     public var pumpSeq: Int
+    /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
+    /// and on Try Again.
+    public var keychainUnreadable = false
+    /// It won't because the person said no when macOS asked: only they (Try Again) or the next start ask again.
+    public var keychainRefused = false
+    /// An account was signed in, and it is no longer in the Keychain or is damaged: sign in again. Never after *Sign Out*.
+    public var accountLost = false
+
+    /// An answer since it was switched on had a reading or a sensor in it: from then on the sensor known is now's, not one
+    /// kept from the last time this source was read (#353). An answer with neither says nothing about the sensor.
+    public var heard = false
 
     public init(
         username: String = "", role: CareLinkRole? = nil, signInAgain: Bool = false, patients: [CareLinkPatient] = [],
         patient: String = "", name: String = "", running: Bool = false, outcome: SourceHealth.Outcome? = nil,
         online: Bool = true, readings: [Reading] = [], monitoring: Bool = false, treatments: [Treatment] = [],
         fromPump: [CareLinkTreatment] = [], lastAnswer: Date? = nil, sensor: CareLinkSensor? = nil,
-        blank: Bool = false, lastUpload: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0
+        blank: Bool = false, lastUpload: Date? = nil, pump: PumpUpdate? = nil, pumpSeq: Int = 0, whose: String? = nil
     ) {
         self.username = username
+        // (what tests and pictures mean: the source always says it)
+        self.whose =
+            whose
+            ?? (username.isEmpty || role == .carepartner && patient.isEmpty
+                ? "" : CareLinkState.whose(account: username, patient: role == .carepartner ? patient : nil))
         self.role = role
         self.signInAgain = signInAgain
         self.patients = patients
@@ -130,10 +153,11 @@ public struct CareLinkSnapshot: Sendable, Equatable {
 }
 
 /// The MiniMed source's CareLink channel as the app sees it (`CareLinkSource`; tests use it over a fake HTTP).
-public protocol CareLinkSourcing: Sendable {
+public protocol CareLinkSourcing: HistoryKeeping {
     /// Each call is one subscriber: the current snapshot first, then every change (only the newest is buffered).
     func snapshots() async -> AsyncStream<CareLinkSnapshot>
-    /// Switches it on with `config`, or off (nil). The same config again changes nothing.
+    /// Switches it on with `config`, or off (nil). The same config again changes nothing. Another person: their own
+    /// history is opened, the one before's stays in its folder (`KeptHistory`).
     func set(_ config: CareLinkConfig?) async
     /// Discovery and the sign-in page for `country` (an ISO code): the page to open in the browser.
     func begin(country: String) async -> CareLinkBegin
@@ -144,13 +168,19 @@ public protocol CareLinkSourcing: Sendable {
     func recheck(saved: String?) async -> CareLinkConnectResult
     /// Signs out: the session ended at CareLink (revoked), the Keychain item deleted (readings and logs stay).
     func signOut() async
-    /// Try Again (and the network came back): ask now instead of after the wait.
-    func retry() async
+    /// Try Again (`byPerson`), or the network or the Mac came back: ask now instead of after the wait. A Keychain the
+    /// person refused is asked again only by them.
+    func retry(byPerson: Bool) async
     func network(online: Bool) async
     /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
+}
+
+extension CareLinkSourcing {
+    /// Try Again.
+    public func retry() async { await retry(byPerson: true) }
 }
 
 /// Reads CareLink for the MiniMed source on the Mac (docs/51 "Mac (CareLink only)", contracts/sources/carelink;
@@ -159,16 +189,30 @@ public protocol CareLinkSourcing: Sendable {
 /// sign-in is Medtronic's page in the system browser (`begin` / `finish`, Auth0 with PKCE and the CareLink Connect
 /// app's public client): Sukrara never sees the password. The tokens live only in the Keychain
 /// (`source.careLinkSecret`); every refresh goes through one task, and a rotated refresh token is written there before
-/// the new access token is used (a reused one ends the session). Readings go into its own store (all kept), the logs into
-/// `state.json`; one person's at a time, the others kept aside (`KeptHistory`). HTTPS to Medtronic's hosts only (from
-/// discovery), redirects never followed; nothing is ever uploaded.
+/// the new access token is used (a reused one ends the session). Each person's readings (all kept) and logs live in their
+/// own folder under `kept` (`Histories`). HTTPS to Medtronic's hosts only (from discovery), redirects never followed;
+/// nothing is ever uploaded.
 public actor CareLinkSource: CareLinkSourcing {
     private let http: any CareLinkHTTP
-    private let live: any ReadingsStoring
-    private let state: JSONFileStore<CareLinkState>
-    private var cached: CareLinkState?
+    /// The histories opened in this run, by `CareLinkState.whose`, and the one read now.
+    private var histories = Histories<CareLinkState>()
+    /// Where every person's folder is (`SukraraPaths.kept`).
+    private let kept: URL
+    /// Whom it reads and whom a care partner account follows, for the next start.
+    private let accountFile: JSONFileStore<Reads>
+    private var reads = Reads()
     private let secrets: any SecretStoring
-    private let kept: URL?
+
+    struct Reads: Codable, Sendable, Equatable {
+        /// Whose history was read last (`CareLinkState.whose`, "" = nobody's).
+        var whose = ""
+        /// The people a care partner account followed at the last links answer.
+        var patients: [CareLinkPatient] = []
+        /// An account was signed in the last time and nobody signed out since (nil = no): without its tokens in the Keychain
+        /// it is lost, never "nobody signed in" (#353).
+        var signedIn: Bool?
+    }
+
     private let clock: any TimeSource
     private let sleep: @Sendable (Double) async throws -> Void
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "carelink")
@@ -182,7 +226,8 @@ public actor CareLinkSource: CareLinkSourcing {
     /// Bumped by every config change, sign-in, sign-out and Try Again: a run of an older generation publishes nothing.
     private var generation = 0
     private var online = true
-    private var loaded = false
+    /// The reading of what the last run left (`load`): one, that every call waits for.
+    private var loading: Task<Void, Never>?
     private var linksChecked: Date?
     /// CareLink asked to wait (429): nothing calls it before then.
     private var holdUntil: Date?
@@ -191,33 +236,35 @@ public actor CareLinkSource: CareLinkSourcing {
     /// The account as last read or written (the Keychain is the truth).
     private var account: Account?
     private var accountRead = false
+    /// The Keychain wouldn't give the account the last time: read again (`readAgain`), never "signed out".
+    private var unreadable = false
+    /// It wouldn't because the person said no: only they ask again.
+    private var refused = false
+    /// The Keychain has an account that can't be decoded: one was signed in.
+    private var damaged = false
     /// The one refresh under way: every caller waits for it (a second refresh would reuse the rotated token).
     private var refreshing: Task<Session, Never>?
 
     private var holding: Bool { holdUntil.map { clock.now < $0 } ?? false }
 
     public init(
-        http: any CareLinkHTTP, live: any ReadingsStoring, state: JSONFileStore<CareLinkState>,
-        secrets: any SecretStoring, kept: URL? = nil, clock: any TimeSource = SystemClock(),
+        http: any CareLinkHTTP, directory: URL, kept: URL, secrets: any SecretStoring,
+        clock: any TimeSource = SystemClock(),
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
-        self.live = live
-        self.state = state
+        self.accountFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
         self.sleep = sleep
     }
 
-    /// The source over the files under `directory` (`readings.csv`, `state.json`), other people under `kept`.
+    /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
         directory: URL, kept: URL, secrets: any SecretStoring, http: any CareLinkHTTP = URLSessionCareLinkHTTP()
     ) -> CareLinkSource {
-        CareLinkSource(
-            http: http, live: ReadingsFileStore(directory: directory),
-            state: JSONFileStore(url: directory.appending(path: KeptHistory.stateFile, directoryHint: .notDirectory)),
-            secrets: secrets, kept: kept)
+        CareLinkSource(http: http, directory: directory, kept: kept, secrets: secrets)
     }
 
     public func snapshots() async -> AsyncStream<CareLinkSnapshot> {
@@ -238,17 +285,82 @@ public actor CareLinkSource: CareLinkSourcing {
         guard config != self.config else { return }
         self.config = config
         stop()
-        guard let config, let a = saved() else {
+        await openSaved()
+    }
+
+    /// The saved account's person opened and read. The Keychain won't give the account now: the source stays on, says so
+    /// and reads it again after 5 s, doubling to 5 min, and whenever something asks (Try Again, the network back); after a
+    /// refusal only when the person asks. An account that was signed in and is gone or damaged is said too (`accountLost`):
+    /// the source is still the one that should bring glucose (#353).
+    private func openSaved(attempt: Int = 0) async {
+        let a = config == nil ? nil : saved()
+        let lost = config.map { a == nil && accountGone(picked: $0.patient) } ?? false
+        guard let config, a != nil || unreadable || lost else {
             var s = current
             s.running = false
             s.outcome = nil
             s.monitoring = false
+            s.keychainUnreadable = false
+            s.keychainRefused = false
+            s.accountLost = false
+            if config != nil { s.nobody = true }
             publish(s)
             return
         }
+        guard let a else {
+            // whose account it was, from the last time; the person picked now may be another one of theirs
+            let account = CareLinkState.account(of: reads.whose)
+            let nobody = account.isEmpty || config.patient.isEmpty && !Self.patient(of: reads.whose).isEmpty
+            let gen = generation
+            guard
+                await read(
+                    nobody ? nil : CareLinkState.whose(account: account, patient: config.patient), config: config,
+                    overtaken: { gen != generation })
+            else { return }
+            let day = await Self.readings(histories.current, since: clock.now.addingTimeInterval(-86_400))
+            guard gen == generation else { return }
+            var s = current
+            if s.username.isEmpty { s.username = account }
+            s.whose = histories.key
+            s.patient = Self.patient(of: histories.key)
+            Self.fill(&s, histories.current?.log ?? CareLinkState())
+            s.running = true
+            s.nobody = false
+            s.outcome = lost ? .refused : nil
+            s.signInAgain = lost
+            s.monitoring = false
+            s.heard = false
+            s.online = online
+            s.keychainUnreadable = unreadable
+            s.keychainRefused = refused
+            s.accountLost = lost
+            s.readings = day
+            publish(s)
+            guard unreadable, !refused else { return }
+            task = Task { [weak self] in
+                do {
+                    try await self?.sleep(FollowerRuntime.keychainBackoff.delay(attempt: attempt, jitter: 1))
+                } catch { return }
+                guard !Task.isCancelled else { return }
+                await self?.openAgain(gen: gen, attempt: attempt + 1)
+            }
+            return
+        }
         linksChecked = nil
-        await open(a, patient: config.patient)
-        start(config)
+        // `restart`: the network may have come back while the history opened, and started a loop of its own
+        if await open(a, config) { restart() }
+    }
+
+    /// There is no account to read with, and there was one: it was signed in the last time, what the Keychain has is damaged,
+    /// or somebody is `picked` (*Sign Out* clears the pick).
+    private func accountGone(picked: String) -> Bool {
+        !unreadable && (reads.signedIn == true || damaged || !picked.isEmpty)
+    }
+
+    private func openAgain(gen: Int, attempt: Int) async {
+        guard gen == generation else { return }
+        readAgain()
+        await openSaved(attempt: attempt)
     }
 
     // MARK: - the sign-in
@@ -342,9 +454,22 @@ public actor CareLinkSource: CareLinkSourcing {
         holdUntil = nil
         linksChecked = nil
         var snap = current
+        if snap.username != signedIn.username {
+            // another account: what the one before read is never shown or alerted on as this one's, and it is nobody's until
+            // its person is opened
+            leave()
+            histories.readNobody()
+            snap.whose = ""
+            snap.monitoring = false
+            snap.readings = []
+        }
         snap.username = signedIn.username
+        snap.nobody = false
         snap.role = role
         snap.signInAgain = false
+        snap.keychainUnreadable = false
+        snap.keychainRefused = false
+        snap.accountLost = false
         publish(snap)
         let result: CareLinkConnectResult
         if role == .carepartner {
@@ -358,6 +483,7 @@ public actor CareLinkSource: CareLinkSourcing {
 
     public func recheck(saved: String?) async -> CareLinkConnectResult {
         if holding { return .rateLimited }
+        readAgain(byPerson: true)
         stop()
         let result: CareLinkConnectResult
         switch await session(gen: generation) {
@@ -377,13 +503,12 @@ public actor CareLinkSource: CareLinkSourcing {
         guard let url = URL(string: a.region.careLink + "/links/patients") else { return .stopped }
         let (r, body) = await call(a, gen: generation) { CareLinkApi.get(url, access: $0) }
         guard r == .ok else { return Self.result(r) }
-        let patients = CareLink.patients(body)
+        guard let patients = CareLink.patients(body) else { return Self.result(.changed) }
         linksChecked = clock.now
         var p = CareLink.pick(patients, saved: saved)
         if p.why == .gone { p = CareLink.pick(patients, saved: nil) }
-        var s = await log()
-        s.patients = patients
-        await save(s)
+        reads.patients = patients
+        await saveReads()
         var snap = current
         snap.patients = patients
         publish(snap)
@@ -412,6 +537,7 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     public func signOut() async {
+        await load()
         let running = config != nil
         stop()
         pending = nil
@@ -419,14 +545,19 @@ public actor CareLinkSource: CareLinkSourcing {
         try? secrets.delete(account: MacSettings.careLinkSecretAccount)
         account = nil
         accountRead = true
+        unreadable = false
+        refused = false
+        damaged = false
         linksChecked = nil
-        var s = await log()
-        s.patients = []
-        if !running, !s.whose.isEmpty {
-            // signed out while another source is read (*Also saved on this Mac*): the person read is kept apart
-            await shelve(s)
-            s = CareLinkState()
+        reads.patients = []
+        reads.signedIn = nil
+        if !running {
+            // signed out while another source is read (*Also saved on this Mac*): the person's history is listed there
+            leave()
+            histories.readNobody()
+            reads.whose = ""
             var snap = current
+            snap.whose = ""
             snap.patient = ""
             snap.name = ""
             snap.treatments = []
@@ -435,16 +566,20 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.readings = []
             current = snap
         }
-        await save(s)
+        await saveReads()
         // the config stays: a new sign-in reads on at once
         var snap = current
         snap.username = ""
+        snap.nobody = true
         snap.role = nil
         snap.signInAgain = false
         snap.patients = []
         snap.running = false
         snap.outcome = nil
         snap.monitoring = false
+        snap.keychainUnreadable = false
+        snap.keychainRefused = false
+        snap.accountLost = false
         publish(snap)
     }
 
@@ -454,9 +589,14 @@ public actor CareLinkSource: CareLinkSourcing {
         _ = try? await http.send(CareLinkApi.form(url, ["client_id": a.signIn.clientId, "token": a.refresh]))
     }
 
-    public func retry() async {
+    /// Now instead of after the wait: the Keychain when it was the Keychain that failed, else CareLink.
+    public func retry(byPerson: Bool) async {
         guard !holding else { return }
-        restart()
+        guard unreadable else { return restart() }
+        guard byPerson || !refused else { return }
+        readAgain(byPerson: byPerson)
+        stop()
+        await openSaved()
     }
 
     public func network(online: Bool) async {
@@ -468,26 +608,58 @@ public actor CareLinkSource: CareLinkSourcing {
             s.online = online
             publish(s)
         }
-        if back && !holding { restart() }
+        if back { await retry(byPerson: false) }
     }
 
-    public func readings(since: Date) async -> [Reading] { (try? await live.load(since: since)) ?? [] }
+    public func readings(since: Date) async -> [Reading] { await Self.readings(histories.current, since: since) }
+
+    private static func readings(_ history: OpenHistory<CareLinkState>?, since: Date) async -> [Reading] {
+        (try? await history?.readings.load(since: since)) ?? []
+    }
+
+    public func deleted(_ id: String) async {
+        let keys = histories.keys(of: id, .miniMed)
+        guard !keys.isEmpty else { return }
+        let read = config != nil && keys.contains(histories.key)
+        if read { stop() }
+        for key in keys {
+            histories.setLog(CareLinkState(whose: key), of: key)
+            await histories[key]?.empty()
+        }
+        // what a round still wrote after the app took the folder
+        KeptHistory.delete(id, in: kept)
+        if keys.contains(current.whose) {
+            current.readings = []
+            current.pump = nil
+            Self.fill(&current, CareLinkState())
+        }
+        // the person read is read on, into a new one
+        if read { await openSaved() }
+    }
 
     public func write(_ treatment: Treatment) async -> Bool {
-        guard config != nil, saved() != nil else { return false }
-        var s = await log()
+        // only into the log of whoever is read (another person's may still be opening)
+        let whose = histories.key
+        guard let config, saved().map({ self.whose($0, config) == whose }) ?? (unreadable || current.accountLost),
+            let history = histories.current
+        else { return false }
+        var s = history.log
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
-        t.o = .mac
+        t.o = .here
         let before = s.entries[t.id]
         s.entries[t.id] = t
         // in memory first: another write meanwhile goes on from this one
-        cached = s
-        do { try await state.save(s) } catch {
+        histories.setLog(s, of: whose)
+        do { try await history.file.save(s) } catch {
             // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
-            cached?.entries[t.id] = before
+            if var now = histories[whose]?.log {
+                now.entries[t.id] = before
+                histories.setLog(now, of: whose)
+            }
             return false
         }
+        guard histories.key == whose else { return true }
         var snap = current
         snap.treatments = s.live
         publish(snap)
@@ -509,11 +681,14 @@ public actor CareLinkSource: CareLinkSourcing {
 
     /// After a sign-in or Try Again: the loop again for the config the app holds (`set` opens another person's).
     private func resume() async {
-        guard let config, let a = saved(), !a.signedOut else { return }
+        guard let config, let a = saved(), !a.signedOut else {
+            // the Keychain still won't give it: go on asking for it (what called stopped that)
+            if config != nil, unreadable { await openSaved() }
+            return
+        }
         stop()
-        // another account or person: theirs opened (the other one kept aside)
-        await open(a, patient: config.patient)
-        start(config)
+        // another account or person: their own history is opened
+        if await open(a, config) { restart() }
     }
 
     private func start(_ config: CareLinkConfig, after delay: TimeInterval = 0) {
@@ -523,21 +698,28 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     private func load() async {
-        guard !loaded else { return }
-        loaded = true
-        let s = await log()
+        if loading == nil { loading = Task { await self.readBack() } }
+        await loading?.value
+    }
+
+    private func readBack() async {
+        reads = await accountFile.load() ?? Reads()
         var snap = current
-        snap.patient = Self.patient(of: s.whose)
-        snap.name = s.name
-        snap.patients = s.patients
-        snap.treatments = s.live
-        snap.fromPump = s.pumpEntries
-        snap.sensor = s.sensor
+        snap.patients = reads.patients
+        if !reads.whose.isEmpty {
+            let history = await opened(reads.whose)
+            histories.read(reads.whose, history)
+            snap.patient = Self.patient(of: reads.whose)
+            Self.fill(&snap, history.log)
+        }
         if let a = saved() {
             snap.username = a.username
             snap.role = a.role
             snap.signInAgain = a.signedOut
+        } else {
+            snap.nobody = !unreadable && !accountGone(picked: "")
         }
+        snap.whose = histories.key
         current = snap
     }
 
@@ -548,81 +730,102 @@ public actor CareLinkSource: CareLinkSourcing {
         return parts[1]
     }
 
-    /// The readings and logs of the account's `patient` ("" = its own): another person's kept aside first.
-    private func open(_ a: Account, patient: String) async {
-        var s = await log()
-        let carePartner = a.role == .carepartner
-        if !(carePartner && patient.isEmpty) {
-            let whose = CareLinkState.whose(account: a.username, patient: carePartner ? patient : nil)
-            if s.whose != whose {
-                await shelve(s)
-                s = await unshelve(whose, patients: s.patients, name: carePartner ? patient : "")
-                await save(s)
-            }
+    /// Whose glucose `a` reads with `config`: its own, or a care partner's pick (nil = nobody picked yet).
+    private func whose(_ a: Account, _ config: CareLinkConfig) -> String? {
+        guard a.role == .carepartner else { return CareLinkState.whose(account: a.username, patient: nil) }
+        return config.patient.isEmpty ? nil : CareLinkState.whose(account: a.username, patient: config.patient)
+    }
+
+    /// The person's own history from now on (nobody's before a care partner picks one); false = another person or a
+    /// sign-out came meanwhile.
+    private func open(_ a: Account, _ config: CareLinkConfig) async -> Bool {
+        let whose = whose(a, config)
+        let another = histories.key != whose ?? ""
+        func overtaken() -> Bool { self.config != config || saved().flatMap { self.whose($0, config) } != whose }
+        guard await read(whose, config: config, overtaken: overtaken) else { return false }
+        if reads.signedIn != true {
+            reads.signedIn = true
+            await saveReads()
         }
+        let day = await Self.readings(histories.current, since: clock.now.addingTimeInterval(-86_400))
+        guard !overtaken() else { return false }
         var snap = current
         snap.username = a.username
+        snap.nobody = false
         snap.role = a.role
         snap.signInAgain = a.signedOut
-        snap.patient = carePartner ? patient : ""
-        snap.name = s.name
-        snap.patients = s.patients
-        snap.sensor = s.sensor
-        snap.treatments = s.live
-        snap.fromPump = s.pumpEntries
+        snap.keychainUnreadable = false
+        snap.keychainRefused = false
+        snap.accountLost = false
+        snap.whose = whose ?? ""
+        snap.patient = a.role == .carepartner ? config.patient : ""
+        snap.patients = reads.patients
+        Self.fill(&snap, histories.current?.log ?? CareLinkState())
+        // the pump of the one before says nothing of this one's
+        if another { snap.pump = nil }
         snap.running = true
         snap.outcome = holding ? .rateLimited : (a.signedOut ? .refused : nil)
         snap.monitoring = false
+        snap.heard = false
         snap.online = online
         snap.blank = false
         snap.lastUpload = nil
-        snap.readings = await day()
+        snap.readings = day
         publish(snap)
+        return true
     }
 
-    private func log() async -> CareLinkState {
-        if let cached { return cached }
-        let s = await state.load() ?? CareLinkState()
-        if let cached { return cached }
-        cached = s
-        return s
-    }
-
-    private func save(_ s: CareLinkState) async {
-        cached = s
-        try? await state.save(s)
-    }
-
-    private func shelve(_ s: CareLinkState) async {
-        guard !s.whose.isEmpty else { return }
-        guard let kept else {
-            try? await live.removeAll()
-            return
+    /// `whose` history is the one read from now on (nil = nobody's), named as the account's people are; false = `overtaken`
+    /// by another person or a sign-out meanwhile.
+    private func read(_ whose: String?, config: CareLinkConfig, overtaken: () -> Bool) async -> Bool {
+        if let whose {
+            let history = await opened(whose)
+            guard !overtaken() else { return false }
+            if histories.key != whose { leave() }
+            histories.read(whose, history)
+            KeptHistory.reading(KeptHistory.id(.miniMed, whose), in: kept)
+            if var log = histories[whose]?.log, log.name.isEmpty,
+                let name = reads.patients.first(where: { $0.username == config.patient })?.name
+            {
+                log.name = name
+                histories.setLog(log, of: whose)
+            }
+            if reads.whose != whose {
+                reads.whose = whose
+                await saveReads()
+            }
+        } else {
+            leave()
+            histories.readNobody()
         }
-        let person = CareLinkState(
-            whose: s.whose, name: s.name, sensor: s.sensor, fromPump: s.fromPump, entries: s.entries)
-        let log = s.entries.isEmpty && s.fromPump.isEmpty ? nil : try? JSONEncoder().encode(person)
-        await KeptHistory.shelve(
+        return !overtaken()
+    }
+
+    private static func fill(_ snap: inout CareLinkSnapshot, _ log: CareLinkState) {
+        snap.name = log.name
+        snap.sensor = log.sensor
+        snap.treatments = log.live
+        snap.fromPump = log.pumpEntries
+    }
+
+    /// `whose` history: open already in this run, else its folder's.
+    private func opened(_ whose: String) async -> OpenHistory<CareLinkState> {
+        if let history = histories[whose] { return history }
+        return await .open(KeptHistory.id(.miniMed, whose), new: CareLinkState(whose: whose), in: kept, clock: clock)
+    }
+
+    /// Whoever was read stays in their folder, listed from now on.
+    private func leave() {
+        guard let log = histories.current?.log else { return }
+        KeptHistory.left(
             KeptHistory.Info(
-                id: KeptHistory.id(.miniMed, s.whose), name: s.name.isEmpty ? nil : s.name,
+                id: KeptHistory.id(.miniMed, histories.key), name: log.name.isEmpty ? nil : log.name,
                 keptAt: Int(clock.now.timeIntervalSince1970)),
-            readings: [("", live)], log: log, in: kept)
+            logged: log.holds, in: kept)
     }
 
-    private func unshelve(_ whose: String, patients: [CareLinkPatient], name: String) async -> CareLinkState {
-        let known = patients.first { $0.username == name }?.name
-        var fresh = CareLinkState(whose: whose, name: known ?? "", patients: patients)
-        guard let kept,
-            let data = await KeptHistory.unshelve(KeptHistory.id(.miniMed, whose), readings: [("", live)], in: kept)
-        else { return fresh }
-        if let back = try? JSONDecoder().decode(CareLinkState.self, from: data) {
-            fresh.name = known ?? back.name
-            fresh.sensor = back.sensor
-            fresh.fromPump = back.fromPump
-            fresh.entries = back.entries
-        }
-        return fresh
-    }
+    /// Best effort: whom it reads comes with `set` again, whom the account follows with the next answer.
+    private func saveReads() async { try? await accountFile.save(reads) }
 
     private func run(_ config: CareLinkConfig, gen: Int, after first: TimeInterval) async {
         if first > 0 {
@@ -706,8 +909,10 @@ public actor CareLinkSource: CareLinkSourcing {
         let body = CareLink.displayBody(role: a.role, username: a.username, patient: patient)
         let (r, data) = await call(a, gen: gen) { CareLinkApi.post(url, json: body, access: $0) }
         guard r == .ok else { return Cycle(outcome: Self.outcome(r)) }
-        guard gen == generation else { return Cycle(outcome: .ok) }
-        var s = await log()
+        // the answer goes into the history of the person it was asked for
+        let whose = CareLinkState.whose(account: a.username, patient: patient)
+        guard gen == generation, let history = histories[whose] else { return Cycle(outcome: .ok) }
+        var s = history.log
         var pumpUpdate: PumpUpdate?
         let display = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
             .flatMap { CareLink.display($0, previous: s.sensor, clocks: s.clocks ?? CareLinkClocks()) }
@@ -716,11 +921,14 @@ public actor CareLinkSource: CareLinkSourcing {
             if let first = batch.first {
                 // an answer placed another way than what is stored (the log lost, the pump's clock read anew) never
                 // doubles it: one value in one 5-minute slot is one reading (THE rank rule)
-                let held = (try? await live.load(since: first.t.addingTimeInterval(-ReadingRank.slot))) ?? []
+                let held =
+                    (try? await history.readings.load(since: first.t.addingTimeInterval(-ReadingRank.slot))) ?? []
                 batch = ReadingRank.freshSlots(stored: held, incoming: batch)
             }
-            if !batch.isEmpty { try? await live.correct(batch) }
-            guard gen == generation else { return Cycle(outcome: .ok) }
+            if !batch.isEmpty { try? await history.readings.correct(batch) }
+            // the log as it is now, with no wait before it is set: a treatment written meanwhile stays
+            guard gen == generation, let now = histories[whose]?.log else { return Cycle(outcome: .ok) }
+            s = now
             if let sensor = d.sensor { s.sensor = sensor }
             // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
             s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
@@ -741,13 +949,16 @@ public actor CareLinkSource: CareLinkSourcing {
                 pumpUpdate = u
             }
             s.clocks = d.clocks
-            if let patient, let n = s.patients.first(where: { $0.username == patient })?.name, !n.isEmpty {
+            if let patient, let n = reads.patients.first(where: { $0.username == patient })?.name, !n.isEmpty {
                 s.name = n
             }
-            await save(s)
+            histories.setLog(s, of: whose)
+            try? await history.file.save(s)
         }
+        let day = await Self.readings(history, since: clock.now.addingTimeInterval(-86_400))
+        guard gen == generation else { return Cycle(outcome: .ok) }
         var snap = current
-        snap.readings = await day()
+        snap.readings = day
         snap.sensor = s.sensor
         snap.fromPump = s.pumpEntries
         snap.name = s.name
@@ -755,6 +966,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.online = true
         online = true
         snap.monitoring = true
+        snap.heard = snap.heard || display.map { $0.sensor != nil || !$0.readings.isEmpty } ?? false
         snap.lastAnswer = clock.now
         snap.blank = display?.blank ?? false
         snap.lastUpload = display.map { Date(timeIntervalSince1970: TimeInterval($0.lastUpload)) }
@@ -800,13 +1012,27 @@ public actor CareLinkSource: CareLinkSourcing {
         case failed(offline: Bool)
     }
 
+    /// Nil: none saved, one that can't be decoded, or (`unreadable`) the Keychain won't give it now.
+    /// Read once: macOS may ask the person each time, so one it wouldn't give is read again only after `readAgain`.
     private func saved() -> Account? {
-        if accountRead { return account }
-        accountRead = true
-        account = (try? secrets.read(account: MacSettings.careLinkSecretAccount)).flatMap { $0 }.flatMap {
-            try? JSONDecoder().decode(Account.self, from: $0)
+        if accountRead || unreadable { return account }
+        let data: Data?
+        do { data = try secrets.read(account: MacSettings.careLinkSecretAccount) } catch {
+            unreadable = true
+            refused = KeychainError.isRefusal(error)
+            return nil
         }
+        accountRead = true
+        account = data.flatMap { try? JSONDecoder().decode(Account.self, from: $0) }
+        damaged = data != nil && account == nil
         return account
+    }
+
+    /// The next `saved` reads an account the Keychain wouldn't give; one the person refused only when they ask.
+    private func readAgain(byPerson: Bool = false) {
+        guard unreadable, byPerson || !refused else { return }
+        unreadable = false
+        refused = false
     }
 
     /// Written to the Keychain, then kept in memory (the Keychain first: a rotated token must survive a crash).
@@ -816,6 +1042,9 @@ public actor CareLinkSource: CareLinkSourcing {
         }
         account = a
         accountRead = true
+        unreadable = false
+        refused = false
+        damaged = false
     }
 
     /// An access token that works now: the saved one, or one refresh (`force`: the saved one was refused early).
@@ -927,6 +1156,4 @@ public actor CareLinkSource: CareLinkSourcing {
         current = snapshot
         for c in subscribers.values { c.yield(snapshot) }
     }
-
-    private func day() async -> [Reading] { await readings(since: clock.now.addingTimeInterval(-86_400)) }
 }

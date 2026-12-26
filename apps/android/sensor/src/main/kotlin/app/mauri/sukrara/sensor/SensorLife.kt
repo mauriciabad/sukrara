@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.sensor
 
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import java.time.Instant
@@ -17,6 +18,8 @@ data class SensorInfo(
     val endEpoch: Long,
     val warmupEndEpoch: Long,
     val wearMin: Int = ((endEpoch - startEpoch) / 60).toInt(),
+    /** When this phone scanned a Libre 3 last, to start it or to take it (0 = not known, or not scanned). */
+    val scannedEpoch: Long = 0,
 )
 
 /**
@@ -43,13 +46,18 @@ object SensorLife {
     fun warming(info: SensorInfo, latestT: Long?, now: Long): Boolean =
         SensorTiming.warming(info.startEpoch, info.warmupEndEpoch, latestT, now)
 
-    fun ended(info: SensorInfo, now: Long): Boolean = now >= info.endEpoch
-
-    /** The hub's sensor state for a running sensor at [now]. */
-    fun state(info: SensorInfo, latestT: Long?, now: Long): SensorState =
-        when {
-            ended(info, now) -> SensorState.Ended
-            warming(info, latestT, now) -> SensorState.WarmingUp(Instant.ofEpochSecond(info.warmupEndEpoch), info.serial)
-            else -> SensorState.Active(Instant.ofEpochSecond(info.endEpoch), info.serial)
+    /**
+     * The hub's sensor state for a running sensor at [now] ([SensorTiming.phase]); [endedAt] = when the sensor itself said
+     * it ended (epoch s, null = it hasn't). Without that it is never [SensorState.Ended]: no reading of this run says nothing
+     * about the ones before, so the hub decides it from the stored readings.
+     */
+    fun state(info: SensorInfo, latestT: Long?, now: Long, endedAt: Long? = null): SensorState {
+        val end = Instant.ofEpochSecond(info.endEpoch)
+        return when (SensorTiming.phase(info.startEpoch, info.warmupEndEpoch, info.endEpoch, latestT, now, endedAt)) {
+            SensorPhase.WARMING -> SensorState.WarmingUp(Instant.ofEpochSecond(info.warmupEndEpoch), info.serial)
+            SensorPhase.ACTIVE -> SensorState.Active(end, info.serial)
+            SensorPhase.PAST_END -> SensorState.PastEnd(end, info.serial)
+            SensorPhase.ENDED -> if (endedAt != null) SensorState.Ended else SensorState.PastEnd(end, info.serial)
         }
+    }
 }

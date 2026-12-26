@@ -98,7 +98,7 @@ class AppAdvanced(
 
     override suspend fun importSettings(text: String): SettingsImport =
         when (val r = transfer.import(text)) {
-            is ImportResult.Done -> SettingsImport.Done(r.count, r.alertsChanged)
+            is ImportResult.Done -> SettingsImport.Done(r.count, r.alertsChanged, r.unused)
             ImportResult.NotSettings -> SettingsImport.NotSettings
         }
 

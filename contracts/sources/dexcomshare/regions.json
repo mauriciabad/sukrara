@@ -1,0 +1,101 @@
+{
+ "_about": [
+  "Written by generate.py: the rules are there. Synthetic, never a real account's.",
+  "Where Dexcom Share is asked, by the account's region (what the person says their country of residence is); the region offered first by the device's country; the name as sent."
+ ],
+ "service": {
+  "path": "/ShareWebServices/Services/",
+  "authenticate": "General/AuthenticatePublisherAccount",
+  "login": "General/LoginPublisherAccountById",
+  "read": "Publisher/ReadPublisherLatestGlucoseValues",
+  "method": "POST",
+  "headers": {
+   "Content-Type": "application/json",
+   "Accept": "application/json",
+   "User-Agent": "Sukrara/{version}"
+  },
+  "timeout_s": 30
+ },
+ "regions": {
+  "us": {
+   "host": "share2.dexcom.com",
+   "applicationId": "d89443d2-327c-4a6f-89e5-496bbb0317db"
+  },
+  "ous": {
+   "host": "shareous1.dexcom.com",
+   "applicationId": "d89443d2-327c-4a6f-89e5-496bbb0317db"
+  },
+  "jp": {
+   "host": "share.dexcom.jp",
+   "applicationId": "d8665ade-9673-4e27-9ff6-92db4ce13d13"
+  }
+ },
+ "countries": [
+  {
+   "country": "US",
+   "region": "us"
+  },
+  {
+   "country": "PR",
+   "region": "us"
+  },
+  {
+   "country": "ES",
+   "region": "ous"
+  },
+  {
+   "country": "GB",
+   "region": "ous"
+  },
+  {
+   "country": "CA",
+   "region": "ous"
+  },
+  {
+   "country": "AU",
+   "region": "ous"
+  },
+  {
+   "country": "BR",
+   "region": "ous"
+  },
+  {
+   "country": "JP",
+   "region": "jp"
+  },
+  {
+   "country": null,
+   "region": "ous"
+  }
+ ],
+ "names": [
+  {
+   "typed": "ana_example",
+   "sent": "ana_example"
+  },
+  {
+   "typed": " ana_example ",
+   "sent": "ana_example"
+  },
+  {
+   "typed": "ana@example.com ",
+   "sent": "ana@example.com"
+  },
+  {
+   "typed": "+34 600 000 000",
+   "sent": "+34600000000"
+  },
+  {
+   "typed": "+1 (555) 010-0000",
+   "sent": "+15550100000"
+  },
+  {
+   "typed": "600 000 000",
+   "sent": "600 000 000"
+  },
+  {
+   "typed": "ana.example-2",
+   "sent": "ana.example-2"
+  }
+ ]
+}

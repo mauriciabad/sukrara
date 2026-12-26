@@ -11,7 +11,7 @@ import Testing
 /// called twice (the pong, then an error when the connection closes or is cancelled) or never (a half-open
 /// connection): the first call answers, later ones are dropped, and the caller can always stop waiting.
 /// 2026-11-12: a checked continuation resumed by the second call trapped and quit the Mac follower overnight.
-struct WebSocketPingTests {
+@Suite(.endsInTime) struct WebSocketPingTests {
     @Test func aPongThenTheCloseAnswersOnce() async throws {
         try await RelayWebSocket.pong { handler in
             handler(nil)

@@ -275,6 +275,8 @@ class CardLayoutTest {
             Shape("sensor-ready", GraphPlace.APP, listOf(CardPart.VALUE to 0f), sizes("sensor-ready")) {
                 sensorReadyCardStyle(it)
             },
+            // the alarm page's real style (WidgetStyle.kt alarmCardStyle, what :feature:home's AlarmCard draws with)
+            Shape("alarm", GraphPlace.NOTIFICATION, listOf(CardPart.ALL to 0f), sizes("alarm")) { alarmCardStyle(it) },
             // the lock-screen widget's real style and boxes (WidgetStyle.kt lockWidgetCardStyle / lockWidgetBoxes, what
             // :widgets draws with), around a centred 76 dp lock icon, with the default background (frosted glass: boxed)
             Shape(
@@ -298,6 +300,15 @@ class CardLayoutTest {
                     )
                 },
             ) { it.appPanelStyle() },
+            // the song's cover (GlucoseCover.kt): the parts the card itself draws on it, in their boxes with an old reading and
+            // the graph; the rest of it is GlucoseCoverTest's
+            Shape(
+                "music-cover",
+                GraphPlace.APP,
+                listOf(CardPart.VALUE to 0f, CardPart.GRAPH to 0f),
+                sizes("music-cover"),
+                boxes = { w, _ -> GlucoseCover.cardBoxes(w * d) },
+            ) { GlucoseCover.style(it, CoverOptions(CoverLook.GRAPH)) },
             // the settings' example (ExampleCard.kt): the app panel's style, the whole card
             Shape("settings-example", GraphPlace.APP, listOf(CardPart.ALL to 0f), sizes("settings-example")) { it.appPanelStyle() },
             // Layout coverage only, not a registered surface (not in the app; surfaces.json "about"): the shape the Mac
@@ -307,6 +318,12 @@ class CardLayoutTest {
                 full(it, GraphPlace.WIDGETS)
             },
         )
+
+    /**
+     * The surfaces only Android has whose style no other surface shares: they keep every rule, but the answers they alone
+     * give aren't the Mac's to follow, so expect.json leaves them out.
+     */
+    private val androidOnly = setOf("music-cover")
 
     /** The shapes that are layout coverage only, not surfaces of the app (see [shapes]). */
     private val coverageOnly = setOf("lockscreen-shape", "value-only-shape")
@@ -623,6 +640,8 @@ class CardLayoutTest {
         val chart = r.layouts.firstNotNullOfOrNull { l -> l.first("chart")?.box }
         val slots = r.layouts.firstOrNull { it.first("slots") != null }
         val slotsBox = slots?.first("slots.box")?.box
+        // a low, narrow card whose chart gave way to words (rules.json `lowCard`) is a card without one
+        val graph = st.graph?.takeIf { r.layouts.none { l -> l.first("chart.gone") != null } }
         return mapOf(
             "scene" to r.scene,
             "settings" to r.settings,
@@ -630,10 +649,11 @@ class CardLayoutTest {
             "arrows" to st.arrows.key,
             "face" to "${st.value || (st.graph != null && chart == null && r.layouts.any { it.part == CardPart.ALL })}",
             "value" to "${st.value}",
-            "graph" to "${st.graph != null}",
-            "labels" to "${st.graph?.axisLabels ?: "-"}",
-            "side" to "${st.graph?.side ?: "-"}",
-            "hours" to "${st.graph?.windowS?.div(3600) ?: "-"}",
+            // a chart without treatments (the song's cover) has its own answers for what the treatments decide
+            "graph" to (if (graph?.treatments == false) "bare" else "${graph != null}"),
+            "labels" to "${graph?.axisLabels ?: "-"}",
+            "side" to "${graph?.side ?: "-"}",
+            "hours" to "${graph?.windowS?.div(3600) ?: "-"}",
             "sensorTime" to "${st.sensorTime}",
             "badge" to "${st.badge}",
             // what the pills sit on (a colourised notification's range colour) and whether the title says the range
@@ -801,7 +821,9 @@ class CardLayoutTest {
                         }
                         ds.first().second
                     }
-                if (rule["shared"].bool() == true) answers["$name|$key"] = answer.joinToString(" | ")
+                if (rule["shared"].bool() == true && rs.any { it.shape !in androidOnly }) {
+                    answers["$name|$key"] = answer.joinToString(" | ")
+                }
             }
         }
 
@@ -1185,6 +1207,68 @@ class CardLayoutTest {
             }
         }
         if (problems.isNotEmpty()) fail("${problems.size} of ${cases.size} PoC widget cases differ:\n  " + problems.joinToString("\n  "))
+    }
+
+    /**
+     * A card in little height (rules.json `lowCard`: a widget one row tall, the iPhone's Lock Screen): its line is there
+     * whatever was logged, instead of an empty strip, and words in the value's place never stand beside a metric's number.
+     */
+    @Test
+    fun aLowCardKeepsItsLine() {
+        val rule = rulesFile["lowCard"]!!.jsonObject
+        val besideDp = rule["beside"].double()!!.toFloat()
+        val minPlot = rule["minPlot"].double()!!.toFloat()
+        assertEquals(GlucoseCard.BESIDE_CHART_DP, besideDp)
+        assertEquals(GlucoseGraph.MIN_PLOT_DP, minPlot)
+        val words = Scenes.words()
+        val problems = ArrayList<String>()
+        for (c in rule["cases"]!!.jsonArray.map { it.jsonObject }) {
+            val w = c["w"].double()!!.toFloat()
+            val h = c["h"].double()!!.toFloat()
+            val beside = c["beside"].bool()!!
+            val narrow = beside && w * 0.32f < besideDp
+            var withValue = 0
+            var withWords = 0
+            for (sc in scenes()) {
+                val model =
+                    CardModel(
+                        readings = sc.readings,
+                        treatments = sc.treatments,
+                        nowS = now,
+                        words = words,
+                        status = standInStatus(sc),
+                        muteRule = defaultMutes,
+                        sensor = sc.sensor,
+                        pause = sc.pause,
+                        pump = sc.pump,
+                    )
+                val bmp = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
+                val st = widgetCardStyle(CardSurface.WIDGET_COMBINED, GraphConfig())
+                val l = GlucoseCard.draw(Canvas(bmp), w * d, h * d, model, st, GraphPalette.of(false), d, CardSurface.TEST, CardPart.ALL)
+                bmp.recycle()
+                val at = "${c["name"].str()} · ${sc.id}"
+                val chart = l.first("chart")?.box
+                val slots = l.all("slot").size
+                if (chart != null) {
+                    val plot = l.first("chart.plot")?.box?.height() ?: 0f
+                    if (plot < minPlot * d - 0.01f) problems += "$at: a plot of $plot"
+                    val inPlace = if (beside) chart.left >= besideDp * d else chart.left == 0f
+                    if (!inPlace) problems += "$at: the chart begins at ${chart.left}"
+                    if (beside && slots > 0) problems += "$at: metrics beside the value and the chart"
+                }
+                if (l.first("value.number") != null) {
+                    withValue++
+                    if (chart == null) problems += "$at: a value without its chart"
+                } else if (narrow) {
+                    withWords++
+                    if (chart != null || slots > 0) problems += "$at: words beside a chart ($chart) or $slots metrics"
+                }
+            }
+            if (withValue <= 10 || (narrow && withWords <= 2)) {
+                problems += "${c["name"].str()}: $withValue with a value, $withWords with words"
+            }
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
     /** What contracts/graph/widgets/poc.json compares, from one card's layout. */

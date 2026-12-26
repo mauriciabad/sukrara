@@ -74,15 +74,30 @@ internal class ValueFace(
             }
         val face = GlucoseCard.face(model.latest, nowS, sensor, rec.surface, rec.style.unit, w.locale)
         when (face.state) {
-            GlucoseLook.State.WARMING_UP -> drawWarmup(cv, box, checkNotNull(sensor), small)
+            GlucoseLook.State.WARMING_UP -> {
+                drawWarmup(cv, box, checkNotNull(sensor), small)
+            }
 
-            // an ended sensor says so as soon as it has ended, instead of a value or "No reading since" (not an error)
-            GlucoseLook.State.ENDED -> drawEnded(cv, box, face.renew)
+            // an ended sensor says so once its last value is old, instead of "No reading since" (not an error)
+            GlucoseLook.State.ENDED -> {
+                drawEnded(cv, box, face.renew)
+            }
 
-            GlucoseLook.State.NO_READINGS, GlucoseLook.State.NONE -> drawNone(cv, box, face, small)
+            GlucoseLook.State.NO_READINGS, GlucoseLook.State.NONE -> {
+                drawNone(cv, box, face, small)
+            }
 
-            // a sensor past its end whose readings keep arriving: the value, and its pill when no alert's takes the place
-            GlucoseLook.State.VALUE -> drawNumber(cv, box, face, look ?: StatusBadge.sensor(face, w), ink, small)
+            // a sensor past its end that still sends, or has just ended: the value, and its pill when no alert's takes the place
+            GlucoseLook.State.VALUE -> {
+                drawNumber(
+                    cv,
+                    box,
+                    face,
+                    look ?: StatusBadge.sensor(face, w, verb = rec.surface == CardSurface.NOTIFICATION),
+                    ink,
+                    small,
+                )
+            }
         }
     }
 
@@ -132,7 +147,8 @@ internal class ValueFace(
 
     /**
      * A new sensor warming up, labelled so it can never pass for a value (#27): the sensor's disc filling over the warm-up
-     * and "Warming up · 42m" ("Almost ready" past the warm-up's end) at the size of "Sensor ended" (at most
+     * and "Warming up · 42m" ("Almost ready" past the warm-up's end; "Warming up" alone, the disc empty, when the source
+     * doesn't say until when) at the size of "Sensor ended" (at most
      * [WARMUP_TEXT_DP], never the number's), with "Ready at 19:45" / "Waiting for the first reading" under it when
      * there is room. Two layouts (#226, the owner: "left aligned … not artistic nor information hierarchy"):
      * - **stacked**, wherever it fits (every widget, the lock screen; the owner: small widgets "should center too"): the
@@ -151,7 +167,7 @@ internal class ValueFace(
     ) {
         val s = look.warmup ?: return
         val waiting = look.waiting(nowS)
-        val title = if (waiting) w.almostReady else "${w.warmingUp} · $s"
+        val title = look.warmupTitle(nowS, w)
         val line = look.warmupLine(nowS, w)
         val p =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -161,7 +177,8 @@ internal class ValueFace(
         val sub = Paint(small).apply { textSize = min(small.textSize, 15 * d) }
         if (drawWarmupStacked(cv, box, look, s, title, line, waiting, p, sub)) return
         val subH = sub.textSize * 1.3f
-        val withSub = box.height() - subH >= 20 * d
+        val under = line?.takeIf { box.height() - subH >= 20 * d }
+        val withSub = under != null
         val textBox = if (withSub) RectF(box.left, box.top, box.right, box.bottom - subH) else box
         p.textSize = min(textBox.height() * 0.5f, WARMUP_TEXT_DP * d)
 
@@ -169,7 +186,7 @@ internal class ValueFace(
         fun iconW() = p.textSize * 1.3f
         val one = iconW() + p.measureText(title)
         val lines =
-            if (one <= box.width() || waiting || box.width() / one >= 0.6f) {
+            if (one <= box.width() || waiting || s.isEmpty() || box.width() / one >= 0.6f) {
                 if (one > box.width()) p.textSize *= (box.width() / one).coerceAtLeast(0.45f)
                 listOf(title)
             } else {
@@ -190,9 +207,9 @@ internal class ValueFace(
         val ds = if (big) tall else p.textSize * 1.05f
         val indent = if (big) ds + gap else iconW()
         val room = box.width() - indent
-        if (withSub && sub.measureText(line) > room) sub.textSize *= room / sub.measureText(line)
+        if (under != null && sub.measureText(under) > room) sub.textSize *= room / sub.measureText(under)
         // the disc and its lines as one group, centred in the box (#226, the owner: small widgets "should center too")
-        val groupW = indent + max(textW, if (withSub) sub.measureText(line) else 0f)
+        val groupW = indent + max(textW, if (under != null) sub.measureText(under) else 0f)
         val left = box.left + ((box.width() - groupW) / 2).coerceAtLeast(0f)
         val x = left + indent
         val groupH = lines.size * lh + if (withSub) sub.textSize * 1.3f else 0f
@@ -203,9 +220,9 @@ internal class ValueFace(
         lines.forEachIndexed { i, t -> cv.drawText(t, x, base + i * lh, p) }
         rec.add("value.warmup", RectF(left, base - p.textSize, x + textW, base), s)
         rec.add("value.warmup.text", info = title)
-        if (withSub) {
-            cv.drawText(line, x, top + lines.size * lh + sub.textSize * 1.05f, sub)
-            if (!waiting) rec.add("time.text", info = line)
+        if (under != null) {
+            cv.drawText(under, x, top + lines.size * lh + sub.textSize * 1.05f, sub)
+            if (!waiting) rec.add("time.text", info = under)
         }
     }
 
@@ -220,7 +237,7 @@ internal class ValueFace(
         look: SensorBadge.Look,
         s: String,
         title: String,
-        line: String,
+        line: String?,
         waiting: Boolean,
         p: Paint,
         sub: Paint,
@@ -230,8 +247,8 @@ internal class ValueFace(
         p.textSize = max
         // the line under the words keeps its share of their size
         val subShare = sub.textSize / max
-        val subUnit = sub.measureText(line) / sub.textSize * subShare
-        val options = if (waiting) listOf(listOf(title)) else listOf(listOf(title), listOf(w.warmingUp, s))
+        val subUnit = sub.measureText(line.orEmpty()) / sub.textSize * subShare
+        val options = if (waiting || s.isEmpty()) listOf(listOf(title)) else listOf(listOf(title), listOf(w.warmingUp, s))
 
         fun size(
             lines: List<String>,
@@ -242,7 +259,7 @@ internal class ValueFace(
             return minOf(max, box.width() / wUnit, box.height() / hUnit, if (withSub) box.width() / subUnit else Float.MAX_VALUE)
         }
         val (lines, withSub, t) =
-            listOf(true, false)
+            listOfNotNull(true.takeIf { line != null }, false)
                 .firstNotNullOfOrNull { withSub ->
                     options
                         .map { Triple(it, withSub, size(it, withSub)) }
@@ -263,7 +280,7 @@ internal class ValueFace(
         val titleW = p.measureText(lines.first())
         rec.add("value.warmup", RectF(cx - titleW / 2, base - t, cx + titleW / 2, base), s)
         rec.add("value.warmup.text", info = title)
-        if (withSub) {
+        if (withSub && line != null) {
             cv.drawText(line, cx - sub.measureText(line) / 2, base + (lines.size - 1) * lh + sub.textSize * 1.45f, sub)
             if (!waiting) rec.add("time.text", info = line)
         }
@@ -334,7 +351,7 @@ internal class ValueFace(
      * number keeps [PILL_KEEP] of its size without the pill or more, in this order: a row right under the number's
      * baseline when the number keeps its whole size (the digits have no descent: the gap is [ROW_GAP] of the pill), else
      * beside the arrow when its words fit there, else the row under a number made smaller down to [PILL_KEEP], else
-     * beside with its icon (the number down to [PILL_KEEP] if needed), else under a number as large as the row allows
+     * beside with its icon (the number down to [PILL_KEEP] if needed; the sensor's pill in the notification: with its word), else under a number as large as the row allows
      * (while its box keeps [MIN_ROW_NUMBER_DP]), else it is left out.
      */
     private fun drawNumber(
@@ -389,12 +406,21 @@ internal class ValueFace(
         // what is left beside the number + arrow at [size] for the pill's icon at least
         val iconH = min((box.height() - timeRow) * 0.5f, 24 * d)
 
-        // beside: the pill's icon at least, or the range word alone
-        val besideNeed = if (look != null) iconH else rangeText?.let { RangeTag.width(it, min(iconH, 20 * d)) } ?: Float.MAX_VALUE
-
         fun besideRoom(size: Float) = box.width() - (num.apply { textSize = size }.measureText(s) + size * ValueGlyphs.MARK_BOX * 1.2f)
+        val rangeNeed = rangeText?.let { RangeTag.width(it, min(iconH, 20 * d)) } ?: Float.MAX_VALUE
         // beside with words: the pill's short words (a range word alone is words)
-        val wordsNeed = look?.let { StatusBadge.width(it, iconH, pal.dark, short = true) } ?: besideNeed
+        val wordsNeed = look?.let { StatusBadge.width(it, iconH, pal.dark, short = true) } ?: rangeNeed
+        // past the sensor's end the notification's row says what to do: the number gives its word room within PILL_KEEP
+        // (where the pill starts, after the arrow's gaps, is a little right of [besideRoom]'s)
+        val askNeed = wordsNeed + full * (ValueGlyphs.MARK_GAP - ValueGlyphs.MARK_BOX * 0.05f).coerceAtLeast(0f) + 1f
+        val asks = look?.kind == "sensor" && rec.surface == CardSurface.NOTIFICATION && besideRoom(full * PILL_KEEP) >= askNeed
+        // beside: the pill's icon at least, or the range word alone
+        val besideNeed =
+            when {
+                look == null -> rangeNeed
+                asks -> askNeed
+                else -> iconH
+            }
         val rowFits = rowSize >= MIN_ROW_NUMBER_DP * 1.18f * d
         val mode =
             when {
@@ -404,7 +430,7 @@ internal class ValueFace(
                 rowFits && rowSize >= full * 0.999f -> PillMode.ROW
 
                 // the number as without the pill: beside it, with words
-                besideRoom(full) >= wordsNeed -> PillMode.BESIDE
+                besideRoom(full) >= (if (asks) askNeed else wordsNeed) -> PillMode.BESIDE
 
                 // the number a little smaller (never under PILL_KEEP): under it
                 rowFits && rowSize >= full * PILL_KEEP * 0.999f -> PillMode.ROW

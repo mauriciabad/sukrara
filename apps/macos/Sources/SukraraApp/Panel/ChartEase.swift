@@ -81,6 +81,8 @@ struct ChartEase: Equatable {
     private var back = Glide(1)
     private var backEnd: TimeInterval = 0
     private var backSpan: TimeInterval = 0
+    /// That way leads to where the chart looks now, away or not (`travel`), not only to now.
+    private var travels = false
     /// 0 → 1 from `pumpFrom` to the pump card now (`CardMotion`, docs/54 G7): the number counting, the slots moving.
     private var pump = Glide(1)
     private var pumpFrom: PumpCard?
@@ -131,9 +133,20 @@ struct ChartEase: Equatable {
         guard !instant else { return }
         backEnd = end
         backSpan = span
+        travels = false
         back = Glide(0)
         back.retarget(1, at: t, instant: false)
     }
+
+    /// The chart went from `end` / `span` to where the scroll looks now without a finger (two taps, a step): it glides
+    /// there (reduced motion: at once).
+    mutating func travel(from end: TimeInterval, span: TimeInterval, at t: TimeInterval, instant: Bool) {
+        goBack(from: end, span: span, at: t, instant: instant)
+        travels = !instant
+    }
+
+    /// A finger takes the chart on its way: it is where the scroll says.
+    mutating func stop() { (back, travels) = (Glide(1), false) }
 
     /// Everything has arrived at `t` (the panel stops redrawing every frame).
     func settled(at t: TimeInterval) -> Bool {
@@ -146,12 +159,14 @@ struct ChartEase: Equatable {
         let p = CGFloat(min(max(pill.value(at: t), 0), 1))
         let lo = low.value(at: t)
         let y = hasY ? lo...max(high.value(at: t), lo + 1) : nil
-        if scroll.away { return ChartView(end: scroll.end ?? now, y: y, now: p, span: scroll.span) }
+        if scroll.away, !travels || back.settled(at: t) {
+            return ChartView(end: scroll.end ?? now, y: y, now: p, span: scroll.span)
+        }
         if !back.settled(at: t) {
             let k = min(max(back.value(at: t), 0), 1)
-            let span = backSpan + (def - backSpan) * k
+            let span = backSpan + (scroll.span(def) - backSpan) * k
             return ChartView(
-                end: min(backEnd + (now - backEnd) * k, now), y: y, now: p,
+                end: min(backEnd + ((scroll.end ?? now) - backEnd) * k, now), y: y, now: p,
                 span: abs(span - def) < ChartScroll.sameSpan ? nil : span)
         }
         guard !settled(at: t) || p > 0.001 else { return nil }

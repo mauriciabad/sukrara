@@ -37,6 +37,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         self.services = services
         store = DefaultsSettingsStore(defaults: services.defaults)
         model = services.model()
+        model.stops = services.stops
         model.unit = store.unit
         model.graph = GraphConfig.load(from: store, wearer: nil)
         model.menubarStyle = MenubarStyle(store: store)
@@ -46,21 +47,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // 0.22's switch, left behind by the update: only a reason to ask, never an answer
         model.pumpAsked = services.defaults.bool(forKey: "pumpUser") /* settings-ok: 0.22's, no setting any more */
         if model.lan != nil || model.nightscout != nil {
-            secrets = services.secrets
-            lanSecret = JugglucoModel.secret(secrets)
-            nightscoutSecret = NightscoutModel.secret(secrets)
+            let secrets = services.secrets
+            self.secrets = secrets
+            lanSecret = KeptSecret { try JugglucoModel.readSecret(secrets) }
+            nightscoutSecret = KeptSecret { try NightscoutModel.readSecret(secrets) }
         }
     }
 
-    /// The Nightscout source's token or API secret, read once from the Keychain and kept as the windows change it.
-    private var nightscoutSecret = ""
+    /// The Nightscout source's token or API secret (nil when this run has no source of its own).
+    private var nightscoutSecret: KeptSecret?
 
     /// The site, token and treatments switch while Nightscout is the source with a site, else nil.
     private var nightscoutConfig: NightscoutConfig? {
         let site = store.value(MacSettings.nightscoutURL)
         guard storedKind == .nightscout, !site.isEmpty else { return nil }
         return NightscoutConfig(
-            site: site, secret: nightscoutSecret, treatments: store.value(MacSettings.nightscoutTreatments))
+            site: site, secret: nightscoutSecret?.value ?? "",
+            treatments: store.value(MacSettings.nightscoutTreatments),
+            unreadable: nightscoutSecret?.unreadable ?? false,
+            refused: nightscoutSecret?.refused ?? false)
     }
 
     /// Whom LibreLinkUp reads while it is the source and someone is picked, else nil (its account is the source's own,
@@ -69,6 +74,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let patient = store.value(MacSettings.libreLinkUpPatient)
         guard storedKind == .libreLinkUp, !patient.isEmpty else { return nil }
         return LibreLinkUpConfig(patient: patient)
+    }
+
+    /// The Dexcom account read while Dexcom Share is the source, else nil (its name and password are the source's own, in
+    /// the Keychain).
+    private var dexcomShareConfig: DexcomShareConfig? {
+        let account = store.value(MacSettings.dexcomShareAccount)
+        guard storedKind == .dexcomShare, !account.isEmpty else { return nil }
+        return DexcomShareConfig(account: account)
     }
 
     /// Whom CareLink reads while MiniMed is the source ("" = the account's own, or no one picked yet: the source
@@ -80,13 +93,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The Keychain holding Juggluco's API secret (nil when this run has no Juggluco source).
     private var secrets: (any SecretStoring)?
-    /// Juggluco's API secret, read once from the Keychain and kept as the Settings window changes it.
-    private var lanSecret = ""
+    /// Juggluco's API secret (nil when this run has no source of its own).
+    private var lanSecret: KeptSecret?
 
     /// Juggluco's address and secret while it is the source (`source.kind` lanJuggluco), else nil.
     private var lanConfig: LanConfig? {
         storedKind == .lanJuggluco
-            ? LanConfig(address: store.value(MacSettings.jugglucoAddress), secret: lanSecret) : nil
+            ? LanConfig(address: store.value(MacSettings.jugglucoAddress), secret: lanSecret?.value ?? "") : nil
     }
 
     /// The source as answered (nil = not answered yet).
@@ -99,16 +112,24 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.windows = windows
         windows.follow.makeCamera = services.scannerCamera
+        // the Keychain gave a source's secret after all, or the person refused it: the source hears it
+        for secret in [lanSecret, nightscoutSecret] { secret?.onChange = { [weak self] in self?.settingsChanged() } }
+        model.readSecrets = { [weak self] byPerson in
+            self?.lanSecret?.readNow(byPerson: byPerson)
+            self?.nightscoutSecret?.readNow(byPerson: byPerson)
+        }
         let juggluco = windows.settings.juggluco
         juggluco.secrets = secrets
         juggluco.available = { [weak model] in model?.lan != nil }
         juggluco.state = { [weak model] in model?.lanSnapshot.state ?? .off }
         juggluco.snapshot = { [weak model] in model?.lanSnapshot ?? .off }
         juggluco.retry = { [weak model] in model?.retryLan() }
+        juggluco.useOther = { [weak model] in model?.useOtherLanSensor($0) }
+        juggluco.answer = { [weak model] in model?.answerLan($0, host: $1) }
         juggluco.bringBack = { [weak model] in model?.bringBackLan() }
         juggluco.stopBringingBack = { [weak model] in model?.stopLanBringBack() }
         juggluco.secretChanged = { [weak self] secret in
-            self?.lanSecret = secret
+            self?.lanSecret?.set(secret)
             self?.settingsChanged()
         }
         let nightscout = windows.settings.nightscout
@@ -120,7 +141,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         nightscout.stopBringingBack = { [weak model] in model?.stopNightscoutBringBack() }
         nightscout.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
         nightscout.secretChanged = { [weak self] secret in
-            self?.nightscoutSecret = secret
+            self?.nightscoutSecret?.set(secret)
             self?.settingsChanged()
         }
         let libreLinkUp = windows.settings.libreLinkUp
@@ -132,6 +153,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         libreLinkUp.recheckSource = { [weak model] saved in await model?.recheckLibreLinkUp(saved: saved) }
         libreLinkUp.signOutSource = { [weak model] in model?.signOutLibreLinkUp() }
+        let dexcomShare = windows.settings.dexcomShare
+        dexcomShare.available = { [weak model] in model?.dexcomShare != nil }
+        dexcomShare.snapshot = { [weak model] in model?.dexcomShareSnapshot ?? .off }
+        dexcomShare.sensor = { [weak model] in model?.dexcomShareSensor }
+        dexcomShare.retry = { [weak model] in model?.retryDexcomShare() }
+        dexcomShare.signIn = { [weak model] region, name, password in
+            await model?.connectDexcomShare(region: region, name: name, password: password)
+        }
+        dexcomShare.checkSource = { [weak model] in await model?.checkDexcomShare() }
+        dexcomShare.settle = { [weak model] same in await model?.settleDexcomShare(same: same) }
+        dexcomShare.signOutSource = { [weak model] in model?.signOutDexcomShare() }
         let careLink = windows.settings.careLink
         careLink.available = { [weak model] in model?.careLink != nil }
         careLink.snapshot = { [weak model] in model?.careLinkSnapshot ?? .off }
@@ -151,6 +183,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             windows?.openSettings(pane: .source)
         }
         windows.settings.sensorLife.sensor = { [weak model] in model?.sourceSensor }
+        windows.settings.sensorLife.latest = { [weak model] in model?.readings.last?.t.timeIntervalSince1970 }
+        windows.settings.sensorLife.sourceStart = { [weak model] in model?.sourceStart }
+        model.onWearerSettings = { [weak self, weak windows] snapshot in
+            let theirs = WindowCoordinator.wearerSettings(snapshot)
+            windows?.settings.settleNight(snapshot.link, theirs)
+            self?.services.wearerSettings(theirs)
+        }
         model.onSnapshot = { [weak self, weak windows] snapshot in
             windows?.apply(snapshot)
             self?.wearerChanged(WindowCoordinator.wearerSettings(snapshot))
@@ -227,6 +266,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.firstUse = GuideTip.firstUse(model.plan.data.paths)
         model.onGuideTipClosed = { [weak self] in self?.store.set(true, for: MacSettings.guideTipClosed) }
         windows.settings.showQuietWarning = { [weak model] in model?.hideQuietWarning(false) }
+        windows.settings.checkNotifications = { [weak self] in self?.refreshNotificationPermission() }
         services.permissionChanged = { [weak self] in self?.refreshNotificationPermission() }
         observeSystemTime()
         observeClockStyle()
@@ -236,6 +276,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lanConfig = lanConfig
         model.nightscoutConfig = nightscoutConfig
         model.libreLinkUpConfig = libreLinkUpConfig
+        model.dexcomShareConfig = dexcomShareConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.alerts?.ringsHold = { [weak model] s in
@@ -297,6 +338,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !quitting else { return .terminateLater }
         quitting = true
+        services.stops?.quit()
         network.cancel()
         Task { [weak self] in
             await self?.model.stop()
@@ -367,6 +409,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in Clock.changeNotifications {
             observers.append(
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    NSTimeZone.resetSystemTimeZone()  // Foundation may keep the zone it read first
                     Task { @MainActor in
                         self?.model.clockStyleChanged()
                         self?.windows?.treatments.clockStyle += 1
@@ -379,7 +422,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private func observeNetwork() {
         guard
             model.follower != nil || model.lan != nil || model.nightscout != nil || model.libreLinkUp != nil
-                || model.careLink != nil
+                || model.dexcomShare != nil || model.careLink != nil
         else {
             return
         }
@@ -411,6 +454,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A defaults change (Settings window, another process): the alert rules, the unit and the card follow.
     private func settingsChanged() {
         services.settingsChanged()
+        windows?.settings.alerts.reload()
         var graph = GraphConfig.load(from: store, wearer: wearer)
         var widgetGraph = GraphConfig.load(from: store, wearer: wearer, place: .widget)
         graph.pumpArrows = model.pumpArrows
@@ -426,6 +470,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lanConfig = lanConfig
         model.nightscoutConfig = nightscoutConfig
         model.libreLinkUpConfig = libreLinkUpConfig
+        model.dexcomShareConfig = dexcomShareConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
         model.setConfig = SetConfig(store: store)
@@ -447,7 +492,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             let permission = await center.refresh()
             model.notificationPermission = permission
             windows?.settings.timeSensitive = center.timeSensitive
-            windows?.settings.quietDown = permission.down
+            windows?.settings.notifications = permission
+            windows?.settings.macSoundOff = MacSound.isOff
             // what came back up leaves the hidden warning, so turning it down again later warns again
             let kept = QuietWarning.kept(down: permission.down, hidden: model.quietHidden)
             if kept != model.quietHidden {

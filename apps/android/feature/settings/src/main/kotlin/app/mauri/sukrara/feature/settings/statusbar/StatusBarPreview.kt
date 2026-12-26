@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.settings.statusbar
 
 import android.content.Context
 import android.graphics.Paint
+import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,11 +51,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -73,6 +76,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.designsystem.icons.NotificationAppIcon
+import app.mauri.sukrara.feature.settings.LocalExampleQuiet
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.BarInsulin
@@ -80,6 +84,8 @@ import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ChipFace
+import app.mauri.sukrara.graph.ChipRoom
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphConfig
@@ -105,12 +111,20 @@ data class BarScene(
     /** The pump's active insulin; null = none sent. */
     val insulin: BarInsulin?,
     val config: GraphConfig,
+    /** When the reading is from and when it is looked at (epoch s): an old one's time is what the chip shows. */
+    val at: Long = 0,
+    val now: Long = at,
+    /** The end of the warm-up the notification counts down to (epoch s): its chip is the timer; null = none. */
+    val warmupEnd: Long? = null,
 ) {
     val arrows: ArrowStyle get() = config.arrows
     val unit: GlucoseUnit get() = config.unit
 
     /** The words as [shows] orders them. */
     fun parts(shows: BarText): BarParts? = look?.let { BarParts.of(it, insulin, shows, arrows) }
+
+    /** The chip as the notification posts it with [shows] ([ChipFace], the notification's own); null = none (no value). */
+    fun chip(shows: BarText): ChipFace? = look?.let { ChipFace.of(it, at, insulin, shows, unit) }
 
     /** The arrow alone, as the chip's icon is. */
     val rate: Double? get() = look?.rate?.takeIf { look.trend == TrendMark.ARROW }
@@ -133,16 +147,21 @@ data class BarScene(
 /**
  * Android's Live Update chip with Sukrara's icon and text in it: System UI draws it (`OngoingActivityChip`: 24 dp, the
  * small icon in a 22 dp box, labelLargeEmphasized; surfaceDim, onSurface, a 2 px outlineVariant), so only the icon and
- * the text are ours, never a colour. Checked by eye on each Android version.
+ * the text are ours, never a colour, and the icon is always first. Both are [ChipFace]'s, as the notification posts them
+ * with [shows] on this phone; nothing without a value, as there. Checked by eye on each Android version.
  */
 @Composable
 internal fun ChipPicture(
     scene: BarScene,
-    insulin: Boolean,
+    shows: BarText,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
-    val glucose = scene.look?.text ?: BarParts.NO_DATA
+    val look = scene.look ?: return
+    val face = scene.chip(shows) ?: return
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val text = remember(context, configuration, face, scene.now) { face.fit(context, scene.now) }
     val line = with(LocalDensity.current) { 2f.toDp() }
     Row(
         modifier
@@ -150,24 +169,56 @@ internal fun ChipPicture(
             .clip(CircleShape)
             .background(c.surfaceDim)
             .border(line, c.outlineVariant, CircleShape)
-            .padding(start = 2.dp, end = 8.dp)
-            .clearAndSetSemantics {},
+            .padding(start = 2.dp, end = if (text == null) 2.dp else 8.dp)
+            .clearAndSetSemantics { this[ChipShown] = listOfNotNull(face.mark.name, text) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            BarSign(scene, if (scene.rate == null) BarParts.Mark.RING else BarParts.Mark.ARROW, c.onSurface, Modifier.size(15.dp))
+            if (text == null) {
+                val number = remember(look, scene.arrows) { ChipRoom.icon(look, scene.arrows).asImageBitmap() }
+                Image(number, null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(c.onSurface))
+            } else {
+                BarSign(scene, face.mark, c.onSurface, Modifier.size(15.dp))
+            }
         }
-        Text(
-            BarParts.chip(glucose, scene.insulin.takeIf { insulin }),
-            color = c.onSurface,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
-        )
+        if (text != null) {
+            Text(
+                text,
+                color = c.onSurface,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
+
+/** The chip while a new sensor warms up: the timer to [BarScene.warmupEnd], its icon alone once that is over. */
+@Composable
+private fun WarmupChipPicture(left: Long) {
+    val c = MaterialTheme.colorScheme
+    val line = with(LocalDensity.current) { 2f.toDp() }
+    val text = left.takeIf { it > 0 }?.let(DateUtils::formatElapsedTime)
+    Row(
+        Modifier
+            .height(24.dp)
+            .clip(CircleShape)
+            .background(c.surfaceDim)
+            .border(line, c.outlineVariant, CircleShape)
+            .padding(start = 5.dp, end = if (text == null) 5.dp else 8.dp)
+            .clearAndSetSemantics { this[ChipShown] = listOfNotNull("WARMUP", text) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(painterResource(DsR.drawable.ds_ic_timer), null, Modifier.size(16.dp), tint = c.onSurface)
+        text?.let { Text(it, color = c.onSurface, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    }
+}
+
+/** What a [ChipPicture] shows, its icon first, for the tests that hold it to the posted chip (no screen reader reads it). */
+internal val ChipShown = SemanticsPropertyKey<List<String>>("ChipShown")
 
 /** The status bar text as the System UI module writes it ([BarParts]), the glucose in its range's colour on this bar ([colour]). */
 @Composable
@@ -293,6 +344,21 @@ internal fun IconPicture(
     }
 }
 
+/** The notification's icon without a value, as it is posted. */
+@Composable
+private fun StateIcon(
+    look: GlucoseLook?,
+    ink: Color,
+) {
+    val sign =
+        when (look?.state) {
+            GlucoseLook.State.NO_READINGS -> GraphR.drawable.monitor_ic_no_readings
+            GlucoseLook.State.ENDED -> GraphR.drawable.monitor_ic_sensor_ended
+            else -> DsR.drawable.ds_ic_status_sukrara
+        }
+    Icon(painterResource(sign), null, Modifier.size(16.dp), tint = ink)
+}
+
 /** What the pictures of the phone's top show: the choices of the page. */
 data class BarChoice(
     val style: NotificationStyle,
@@ -328,9 +394,15 @@ internal fun StatusBarStrip(
         at(HookPosition.BEFORE_CLOCK)
         Text("19:00", color = ink, fontSize = BAR_TEXT, lineHeight = 20.sp, fontWeight = FontWeight.Medium) // i18n-ok: a clock
         at(HookPosition.AFTER_CLOCK)
-        if (choice.style == NotificationStyle.Chip) ChipPicture(scene, choice.shows.insulin)
-        if (!all && (choice.style == NotificationStyle.Icon || inText) && choice.icon != NotificationIcon.None) {
-            IconPicture(choice.icon, scene, 16.dp)
+        // the warm-up's countdown is a chip whatever the choice (#344)
+        val warmup = scene.warmupEnd?.takeIf { scene.look?.state == GlucoseLook.State.WARMING_UP }
+        if (warmup != null) WarmupChipPicture(warmup - scene.now)
+        if (warmup == null && choice.style == NotificationStyle.Chip) {
+            // no value, no chip: the notification's icon alone
+            if (scene.chip(choice.shows) == null) StateIcon(scene.look, ink) else ChipPicture(scene, choice.shows)
+        }
+        if (warmup == null && !all && (choice.style == NotificationStyle.Icon || inText) && choice.icon != NotificationIcon.None) {
+            if (scene.look?.shown == false) StateIcon(scene.look, ink) else IconPicture(choice.icon, scene, 16.dp)
         }
         Spacer(Modifier.weight(1f))
         at(HookPosition.LEFT_OF_ICONS)
@@ -536,8 +608,9 @@ internal fun exampleNotification(
 ): NotificationPicture {
     val context: Context = LocalContext.current
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return remember(context, config, pump, coloured, dark) {
-        ExampleCard.notification(context, pump, config, coloured, dark, CARD_DP)
+    val quiet = LocalExampleQuiet.current
+    return remember(context, config, pump, coloured, dark, quiet) {
+        ExampleCard.notification(context, pump, config, coloured, dark, CARD_DP, quiet)
     }
 }
 

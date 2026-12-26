@@ -7,7 +7,8 @@ import SukraraCore
 /// When the widget's picture changes without the app: the dates of its WidgetKit timeline entries. The app reloads the
 /// widget only when the shown value changes (`WidgetReloadPolicy`), so between readings the timeline alone has to age
 /// the card honestly: the time appears at 90 s, the value is struck through at 5 min, hidden at 20 min, the graph goes
-/// at 3 h, the time gains its day at 12 h (`Freshness`, contracts/graph/freshness), a mute's countdown ticks and ends,
+/// at 3 h, the time gains its day at 12 h (`Freshness`, contracts/graph/freshness), the time since a dose goes on
+/// (*6u 12m*), a mute's countdown ticks and ends,
 /// a sensor's warm-up or life ends, a pump card's data turns old or lost or one of its states ends
 /// (`PumpCard.nextChangeAt`).
 /// Each entry redraws the same snapshot with `now` = the entry's date (`WidgetSnapshot.data(at:)`).
@@ -25,6 +26,9 @@ public enum WidgetTimeline {
         Array(1...15) + stride(from: 20, through: minutes, by: 5)
     }
 
+    /// The entries that only move the doses' times on, from now.
+    static let doseTicks: [TimeInterval] = (1...12).map { Double($0) * 300 } + (7...18).map { Double($0) * 600 }
+
     /// The entry dates for `snapshot` seen at `now`: `now` first, then every later moment the card's picture changes,
     /// ascending. Without a snapshot only `now` (the "Open Sukrara" state, which nothing ages).
     public static func dates(_ snapshot: WidgetSnapshot?, now: Date) -> [Date] {
@@ -40,6 +44,11 @@ public enum WidgetTimeline {
             changes.append(next)
             at = next
         }
+        // the time since each dose (*6u 12m*): with the app asleep it would stand still, and an old dose look like one just
+        // taken. The first hour every 5 min, then every 10, for as long as the graph shows
+        if let latest, data.marks.contains(where: { $0.t > t0 - TimeInterval(snapshot.config.hours * 3600) }) {
+            changes += doseTicks.map { t0 + $0 }.filter { $0 <= latest + Freshness.goneS }
+        }
         // mute ends, each with its countdown
         for end in muteEnds(data.alerts) where end > t0 && end <= t0 + horizon {
             changes.append(end)
@@ -52,6 +61,11 @@ public enum WidgetTimeline {
             if SensorLife.warming(sensor, latest: latest, now: t0) {
                 for k in countdownTicks(through: 120) { changes.append(sensor.warmupEnd - TimeInterval(k * 60)) }
                 changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
+            }
+            // past its end without a new reading (#343): the badge's minutes (each of the first 15, then every 5), then ended
+            if let heard = sensor.heard(latest: latest), heard + SensorTiming.stoppedAfter >= sensor.end {
+                for k in countdownTicks(through: 60) { changes.append(sensor.end + TimeInterval(k * 60)) }
+                changes.append(heard + SensorTiming.stoppedAfter + 1)
             }
         }
 

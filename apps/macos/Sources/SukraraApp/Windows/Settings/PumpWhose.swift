@@ -63,20 +63,18 @@ struct PumpWhoseAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         let asked = quiet ? nil : model.pumpQuestion(asking: asking)
-        let words = asked.map(PumpQuestion.init)
-        content
-            .alert(
-                words?.title ?? "", isPresented: Binding(get: { asked != nil }, set: { if !$0 { close(asked) } }),
-                presenting: asked
-            ) { p in
-                let words = PumpQuestion(p)
-                Button(words.same) { answer(p, same: true) }
-                Button(words.another) { answer(p, same: false) }
-                // the safe way out: Return and Escape both leave the pump hidden
-                Button(L10n.t("Cancel"), role: .cancel) { close(p) }.keyboardShortcut(.defaultAction)
-            } message: { p in
-                Text(PumpQuestion(p).text)
-            }
+        // closing it leaves the pump hidden
+        let question = asked.map { p in
+            let words = PumpQuestion(p)
+            return Question(
+                title: words.title, text: words.text,
+                answers: [
+                    .init(title: words.same) { answer(p, same: true) },
+                    .init(title: words.another) { answer(p, same: false) },
+                ])
+        }
+        return content.question(
+            question, isPresented: Binding(get: { asked != nil }, set: { if !$0 { close(asked) } }))
     }
 
     private func answer(_ pump: AccountPump, same: Bool) {

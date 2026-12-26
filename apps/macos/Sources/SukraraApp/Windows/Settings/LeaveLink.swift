@@ -8,7 +8,7 @@ import SukraraGraph
 import SwiftUI
 
 /// One person, one link (docs/44 Appendix G; contracts/sources/link.json): picking another source while this Mac
-/// follows a Sukrara asks *Keep following {name}?* first (an alert: two answers, nothing to fill in), and leaving asks
+/// follows a Sukrara asks *Keep following {name}?* first (a `Question`: two answers, nothing to fill in), and leaving asks
 /// only the questions whose answers differ (a sheet: a short task with choices, HIG "Sheets"), then applies them in
 /// the SPEC's order: the settings, the history kept or deleted, the link left through `AppModel.leaveLink`, the new
 /// source (or none: the panel's *Pick a Source…*). Settings › Source and setup's source step share it.
@@ -169,6 +169,7 @@ public final class LeaveLinkModel {
         case .lanJuggluco: "Juggluco"
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
         case .miniMed: "MiniMed CareLink"
         case .sukrara: "Sukrara"
         }
@@ -227,19 +228,17 @@ struct LeaveLinkPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(
-                model.keepTitle,
+            .question(
+                // the safe answer, *Keep Following*, is what closing does
+                Question(
+                    title: model.keepTitle, text: model.keepText,
+                    answers: [
+                        .init(title: L10n.t("Stop Following…"), destructive: true) { model.stopInstead() }
+                    ], cancel: L10n.t("Keep Following")),
                 isPresented: Binding(
                     get: { model.askingKeepFollowing && model.origin == origin },
                     set: { if !$0 && model.askingKeepFollowing { model.keepFollowing() } })
-            ) {
-                // the safe answer: Return and Escape both keep the link
-                Button(L10n.t("Keep Following"), role: .cancel) { model.keepFollowing() }
-                    .keyboardShortcut(.defaultAction)
-                Button(L10n.t("Stop Following…"), role: .destructive) { model.stopInstead() }
-            } message: {
-                Text(model.keepText)
-            }
+            )
             .sheet(
                 isPresented: Binding(
                     get: { model.askingLeave && model.origin == origin },

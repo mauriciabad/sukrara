@@ -27,6 +27,7 @@ enum FlowTexts {
     static func english(_ word: FlowWord) -> String? {
         switch word {
         case .anApp: "an app"
+        case .dexcomApp: "Dexcom app"
         case .itsAccount: "Its account"
         case .itsApp: "Its app"
         case .libreApp: "Libre app"
@@ -34,6 +35,7 @@ enum FlowTexts {
         case .otherPhone: "Other phone"
         case .pump: "Pump"
         case .sensor: "Sensor"
+        case .theDexcomApp: "the Dexcom app"
         case .thePump: "the pump"
         case .theSensor: "the sensor"
         case .thisMac: "This Mac"
@@ -46,6 +48,10 @@ enum FlowTexts {
         case .bothOnline: "Sukrara gets them through %1$@, on the internet."
         case .bothStopped: "Nothing new arrives from %1$@: neither the glucose nor the pump."
         case .chooseGlucose: "Choose where your glucose comes from."
+        case .dexcomShare:
+            "%1$@ sends the glucose to the Dexcom app by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet."
+        case .dexcomSharePump:
+            "%1$@ sends the glucose to the Dexcom app and to %2$@, by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet."
         case .glucoseStopped: "Nothing new arrives from %1$@, so there is no glucose."
         case .glucoseWaiting: "No glucose has arrived yet."
         case .libreLinkUp:
@@ -59,6 +65,7 @@ enum FlowTexts {
             "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet."
         case .listOther:
             "Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet."
+        case .listSensor: "The sensor sends your glucose to Sukrara by Bluetooth."
         case .listTogetherOnline:
             "The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them through its online account."
         case .nothing: "Nothing is connected yet. Choose where your glucose comes from."
@@ -70,6 +77,7 @@ enum FlowTexts {
         case .otherStopped: "%1$@ doesn't reach this device, so nothing arrives."
         case .pumpHeld: "%1$@ isn't shown."
         case .pumpLost: "%1$@ lost %2$@, so neither the glucose nor the pump arrive."
+        case .pumpNotLive: "Nothing arrives live from %1$@."
         case .pumpNothing: "Nothing arrives from %1$@."
         case .pumpOnline: "%1$@ sends its data to %2$@, and Sukrara reads it through %3$@."
         case .pumpStopped: "%1$@ doesn't arrive: nothing comes from %2$@."

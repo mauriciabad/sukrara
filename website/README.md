@@ -25,7 +25,7 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 | `src/content/docs/*.md(x)` | The pages, English, at their path: `android.mdx` → `/android/`. Spanish: the same file in `es/` → `/es/android/` |
 | `../docs/*.md` | The repository's docs, read where they live (`src/lib/repo-docs.ts`): `FEATURES.md` → `/developers/features/`, `09-brand.md` → `/research/09-brand/`, `docs/img` → `/img/`. Written for GitHub; their links are rewritten at build time (other docs → their page, the rest of the repo → GitHub at this commit). A new report appears by itself, in the sidebar and in `/developers/` |
 | `src/content/i18n/{en,es}.json` | The components' words (`site.*`): every English key must exist in Spanish, or the build fails |
-| `src/components/` | `Download` (the newest release's button, then one row of store-style badges: Google Play / Mac App Store as the stores give them, F-Droid, Obtainium, Homebrew and GitHub drawn to match; Homebrew's copies `brew install …` and shows it to paste into Terminal, as no link can install; *Check it's the real Sukrara*; `app="garmin"`: the face's way to the Garmin page's Get it, Garmin's Connect IQ store badge and the steps), `ConnectIqBadge` (Garmin's store badge, linking the listing), `Screenshot` / `Gallery` (a row of pictures, or an app's pages in groups with their names, strips to swipe on a phone, each opening large in a dialog that goes through them all), `Logo` / `AppIcon` (brands' marks, apps' icons), `DsIcon` (the Android app's own icons), `Invite` (`/join`), `SoundBoard`, `landing/*` (home page: `Sharing` is the drawing of how a reading travels), `features/*` (the Features page, for people deciding to install and for links shared in communities: every feature worth knowing as a tile, icon, name and one line, grouped; a tile with an app picture shows it in a dialog, so nobody leaves the page; each group a `##` heading the home page's sections link, `/features/#alerts`), `overrides/*` (Starlight's hero, header links, banner, footer, and the sidebar: `SidebarList` is Starlight's list plus pages that are also groups, a group whose first item has `data-group-page`, as Sukrara for Garmin over Sukrara Aura) |
+| `src/components/` | `Download` (the newest release's button, then one row of store-style badges: Google Play / Mac App Store as the stores give them, F-Droid, Obtainium, Homebrew and GitHub drawn to match; Homebrew's copies `brew install …` and shows it to paste into Terminal, as no link can install; *Check it's the real Sukrara*; `app="garmin"`: the face's way to the Garmin page's Get it, Garmin's Connect IQ store badge and the steps; `app="windows"`: an installer per kind of processor with its checksum in sight, *Coming to Windows* until there is a release), `OnWindows` / `WindowsSources` / `VersionBefore` ([Windows](#windows) below), `ConnectIqBadge` (Garmin's store badge, linking the listing), `Screenshot` / `Gallery` (a row of pictures, or an app's pages, small and whole, with their names, each opening large in a dialog that scrolls a long page and goes through them all; it closes with `src/lib/close-dialog.ts`, so with the same motion in every browser), `Logo` / `AppIcon` (brands' marks, apps' icons), `DsIcon` (the Android app's own icons), `Invite` (`/join`), `SoundBoard`, `landing/*` (home page: `Sharing` is the drawing of how a reading travels), `features/*` (the Features page, for people deciding to install and for links shared in communities: every feature worth knowing as a tile, icon, name and one line, grouped; a tile with an app picture shows it in a dialog, so nobody leaves the page; each group a `##` heading the home page's sections link, `/features/#alerts`), `overrides/*` (Starlight's hero, header links, banner, footer, and the sidebar: `SidebarList` is Starlight's list plus pages that are also groups, a group whose first item has `data-group-page`, as Sukrara for Garmin over Sukrara Aura) |
 | `src/components/PumpList.astro` | The insulin pumps page's cards (`/pumps/`): each pump, through what, where, how recent, and whether it was tried with a real one. Only what a release has, in the pages' own words; a pump source that changes updates `pumps.mdx`, `es/pumps.mdx` and the repository README's table together |
 | `src/components/face-playground/` | Sukrara Aura drawn live by its reference implementation (`tools/watchface/aura.js` and `contracts/watchface/aura/cases.json`, read through `@repo`, never copied). The pages know a face only through `FaceAdapter` (`types.ts`); `aura/` is the only code that knows Aura (its inputs, its parts read from aura.js's markup template, its examples, which are reference cases with words in both languages). `FacePlayground` (the end of `/garmin/aura/`), `FaceTour` (the face living through the made-up day at a fixed 600× in the middle, every part named around it with its icon and a leader line to where it is now, `FaceAdapter.places()` from aura.js's `layout()`; pointing at one shows it alone; narrow, numbers on the screen's ring and the list under the face; its settings to try: each dial alone as a preview, the two sides and the last hours as cards with drawings, switches, the fields; a side's label names what its setting puts there; one ticker drives every face), `PlayBar` + `choices.ts` + `face-ui.css` (the play button and timeline, the setting cards, switches and lists, shared by the tour and the playground), `FaceGallery` (one group of examples, drawn as they come into view; the moving ones share one ticker), `FaceExample` (one example, for a features tile's dialog). Pure and tested (`npm test`): `clock.ts`, `ticker.ts`, `scenarios.ts`, `day/`, `tour-model.ts`, `svg-ids.ts`, `lines.ts`, `aura/places.ts` |
 | `src/components/garmin/` | The watch app's and the data field's screens, drawn at build time by their reference renderer (`tools/watchface/app.js`, through `@repo`) as inline SVG in the site's Atkinson: `screens.ts` (each screen: app.js's cfg, or one of a face's examples, with its name and one line in both languages), `WatchScreens` (a row of them, for the Garmin page), `render.ts` (one screen, also for a features tile's dialog: `<FeatureTile watch="glance">`). app.js draws English only, so the Spanish pages show its English words |
@@ -34,22 +34,36 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 | `src/lib/logos.ts`, `src/lib/apps.ts`, `src/assets/logos/` | Other brands' one-colour marks (Android, Apple, GitHub, Nostr…: Simple Icons, CC0) and the icons of the apps and services Sukrara works with (the Android app's own, plus AAPS's); sources in `src/assets/logos/README.md` |
 | `src/lib/ds-icons.ts` | The Android app's icons (`apps/android/core/designsystem/src/main/res/drawable/ds_ic_*.xml`: Material Symbols and Sukrara's diabetes icons) as SVG at build time, so the site shows a thing with the icon the app gives it: `<DsIcon name="dia_sensor" />` |
 | `src/lib/image-service.ts` | Astro's image service with JPEG XL: every picture is served as JPEG XL, then AVIF, then PNG (never WebP). Sharp resizes; libjxl (WebAssembly, `@jsquash/jxl`) encodes the JPEG XL |
-| `src/lib/release.ts` | Each app's newest GitHub release (each app has its own: the newest carrying the APK / the dmg), looked up at build time: the download buttons download its APK / dmg directly and show its version, size and the SHA-256 GitHub recorded; the hero names both versions (the deploy fails without them: `SUKRARA_RELEASE=required`) |
+| `src/lib/release.ts`, `src/lib/releases.ts` | Each app's newest GitHub release (each app has its own: the newest carrying the APK / the dmg / the Windows installer), looked up at build time: the download buttons download the file directly and show its version, size and the SHA-256 GitHub recorded; the hero names the versions (the deploy fails without Android's and the Mac's: `SUKRARA_RELEASE=required`; Windows may have none). `releases.ts` is the pure part, tested |
+| `src/lib/windows.ts` | Which sources Sukrara for Windows reads so far ([Windows](#windows) below) |
 | `src/site.ts` | Domain (from `assets/brand/sukrara/brand.json`), repository, the store listings (`CONNECT_IQ_APP_ID`: Sukrara Aura's Connect IQ listing, a placeholder until its id is known), what a download is checked against (the APK certificate from `tools/release/android-cert.sha256`, the Mac's Developer ID) |
 | `src/assets/badges/` | The stores' official badges, black, en / es (Google Play: Google's PNG with its transparent margin trimmed; Mac App Store: Apple's SVG; Connect IQ: Garmin's *Available on the Connect IQ Store* SVG from its [brand assets](https://developer.garmin.com/brand-guidelines/connect-iq/), English only as Garmin gives it). Otherwise unmodified, as their guidelines ask; the trademark lines are in the footer. Not Garmin Connect's *works with* / *download the app* badges: those are for apps that connect to the Garmin Connect APIs |
 | `src/styles/theme.css` | The brand on Starlight: the icon's cyan-to-navy gradient, navy greys, the lime "now" dot; Nunito (self-hosted) for headings |
 | `src/pages/og/` | Each page's link preview (`/og/<page>.png`), rendered at build time; `src/route-data.ts` sets `og:image` |
-| `public/` | Served as is: `appcast.xml` (the Mac update feed, written by `tools/release/mac-release.sh`), `.well-known/` (App Links, universal links), `sounds/` (the alert sounds as m4a), `robots.txt` |
+| `public/` | Served as is: `appcast.xml` (the Mac update feed, written by `tools/release/mac-release.sh`), `appcast-windows.xml` (Windows', by `tools/release/windows-release.py sign`; empty until its first release), `.well-known/` (App Links, universal links), `sounds/` (the alert sounds as m4a), `robots.txt` |
 | `scripts/check.mjs` | The post-build check (below) |
 
 ## URLs
 
 The apps and other systems open some of them, so they don't move: `/android/#versions` (Android: Settings › About ›
-*About the versions*), `/android/` and `/mac/` (each app's *Sukrara on other devices*), `/garmin/` (the face's store
+*About the versions*), `/android/` and `/mac/` (each app's *Sukrara on other devices*), `/windows/` (the Windows app, when an update
+can't go in place) and `/windows/#back` (*What to do*, on its notice after an update that doesn't watch), `/garmin/` (the face's store
 listing), `/privacy` (both apps and the
 store listings), `/join#<invite>` (every invite link; App Links and universal links claim `/join`), `/.well-known/*`,
-`/appcast.xml` (the SUFeedURL of every installed Mac app). `npm run check` fails when a URL written in the apps' code
+`/appcast.xml` (the SUFeedURL of every installed Mac app), `/appcast-windows.xml` (every installed Windows app). `npm run check` fails when a URL written in the apps' code
 doesn't exist on the site.
+
+## Windows
+
+Sukrara for Windows isn't released yet, and nothing has to be edited the day it is: `release.ts` finds the first release that
+carries `Sukrara-<version>-x64-Setup.exe`, and every page changes by itself with the build that release starts.
+
+- `<OnWindows>` holds words that are true from then on (`slot="before"`: until then). In a sentence, a space goes before the tag
+  and one inside at its end, so it reads well with and without. Never a heading in it: the table of contents would link it.
+- **What it doesn't do yet is never named.** A source goes on every page, in both languages, once its line in
+  `src/lib/windows.ts` says `true`.
+- `SUKRARA_RELEASE=example npm run build` builds the site as it is once every app is out, from made-up releases: look at it and
+  run `npm run check` on it before the first release. Never deploy it.
 
 ## Pictures
 
@@ -79,13 +93,25 @@ for l in en es; do for t in light dark; do
 done; done; done; rm -rf $R
 ```
 
-**The settings' galleries** (`/android/#settings`, `/mac/#settings`; names, captions and alt texts in
-`src/lib/settings-screens.ts`): the app's own pages from its screenshot tests (synthetic data, roborazzi's
-`*-en-light.png` and `*-es-dark.png` in `apps/android/feature/{settings,sharing}/build/outputs/roborazzi`), cut to a
-phone's shape from the top (411 × 880 dp), 822 px wide, in `src/assets/settings/{en,es}`; the Mac's windows
-(`sukrara-snap windows`) in `src/assets/mac/{en,es}/settings-*`, cut to 93 : 105. English pages show the light ones,
-Spanish pages the dark ones, in both themes. They are copies: when a page changes visibly, cut its picture again
-(`tools/img/webp.py` encodes it).
+**Windows** (`src/assets/windows/{en,es}`): the app's own windows living the same example day, as `tools/windows/ui.ps1` pictures
+them (`-Open panel`, `home`, `report`, `add`, `settings/taskbar`…, `-Theme light|dark`), cropped to the window. The app has no
+twin of `ShowcaseSnapshots.swift` yet, so they came from a throwaway debug build whose made-up person (`FixtureModel`) was given
+that day, at 19:00, with plain window backgrounds: Windows' see-through ones let the PC's own desktop shine in. `panel` has the
+floating glucose under it. The language is Windows' own; a .NET startup hook that sets the culture gave the other one.
+
+**Android Auto's card** (`src/assets/car/{en,es}`, by day and by night): cut out of the test head unit's screen, made-up glucose, only the card
+([docs/58](../docs/58-android-auto.md#the-websites-pictures) says how).
+
+**The settings gallery** (`/gallery/`, a few of its pages on `/android/#settings` and `/mac/#settings`; names, captions
+and alt texts in `src/lib/settings-screens.ts`): each page of the apps' settings as one picture from top to bottom,
+never cut, synthetic data, in `src/assets/settings/{en,es}` and, the Mac's and Windows' windows,
+`src/assets/{mac,windows}/{en,es}/settings-*`.
+English pages show English light pictures, Spanish pages Spanish dark ones, in both themes. A page goes in once it has
+both. They were cut from the review sheets of the settings redesign (2026-12-17), so most are 300 px wide; draw a page
+again when it changes visibly, or to have it sharper (822 px): the gallery tests (`OtherPagesGallery`, `GraphGallery`,
+`MetricsGallery`, `PumpGallery`, `SourceGallery`… in `apps/android`) write `*-en-light.png` and `*-es-dark.png` to each
+module's `build/outputs/roborazzi`, `sukrara-snap windows` / `windows-es` the Mac's. Cut only the empty foot and encode
+with `tools/img/webp.py`; the overview and the large view take the sizes they need from the one file.
 
 Sukrara Aura's pictures (`src/assets/garmin/{en,es}`, synthetic data) are renders of its reference implementation at
 640 px without the bezel: the bezel drawing prints Garmin's name, which Garmin allows only with its written
@@ -119,8 +145,8 @@ Store (`/es/`), F-Droid (`/es/`), Homebrew (`brew.sh/es/`), the Connect IQ store
 
 Every internal link and picture of every page leads to a file of the build, with its `#anchor` on the target page;
 every `https://sukrara.mauri.app/…` the apps' code opens exists; `assetlinks.json` names the release key
-(`tools/release/android-cert.sha256`); `apple-app-site-association` gives `/join` to the Mac app; the appcast has a
-release; the sitemap, `robots.txt`, favicon and 404 exist; every link to a site with pages per language opens the
+(`tools/release/android-cert.sha256`); `apple-app-site-association` gives `/join` to the Mac app; the Mac's appcast has a
+release, and every item of Windows' (none until its first release) its version, processor, package and signature; the sitemap, `robots.txt`, favicon and 404 exist; every link to a site with pages per language opens the
 page's language (above). CI (`checks.yml`, job `website`) builds, checks and runs `npm test` on every change to
 `website/`, `docs/`, `assets/`, `contracts/`, `apps/` or `tools/watchface/`; the deploy runs the same check before
 publishing.
@@ -131,6 +157,9 @@ The site loads nothing from another host: fonts, search (Pagefind), pictures, lo
 analytics, no cookies. The download buttons link GitHub. The privacy policy says so (*This website*): keep it true.
 
 ## Trust
+
+Windows' installers have no certificate ([docs/66](../docs/66-windows-distribution.md)): their checksums are open on `/windows/`, with
+what Windows warns about and how to compare them, and the home page's button leads there, not to the file.
 
 Under each download, *Check it's the real Sukrara*: the APK's signing certificate in AppVerifier's format (the same for
 the GitHub and the Google Play version; Android refuses an update with another one) and the `apksigner` command, or the

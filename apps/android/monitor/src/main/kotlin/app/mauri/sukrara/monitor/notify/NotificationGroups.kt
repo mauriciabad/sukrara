@@ -6,8 +6,10 @@ package app.mauri.sukrara.monitor.notify
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.monitor.R
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Glucose alerts are never bundled with other notifications (0.11.53 lesson). Android 16+ force-groups an app's
@@ -18,7 +20,8 @@ import app.mauri.sukrara.monitor.R
  * and its countdowns, status). One group per alert would be sparse groups and get merged with anything (measured on
  * API 36/37). The ongoing glucose notification is the one ungrouped notification: a second one (a sensor countdown,
  * #156) and Android bundles both. A group child can still be a Live Update (only a group summary can't). A post in
- * [Group.INFO] that would sound waits for [SoundGap], so it never mutes an alert.
+ * [Group.INFO] that would sound waits for [SoundGap], so it never mutes an alert. It is also the one place that knows what
+ * every info notice says, so a new language reaches them all here ([retell]).
  */
 object NotificationGroups {
     enum class Group(val key: String, val summaryId: Int, private val nameRes: Int) {
@@ -29,24 +32,88 @@ object NotificationGroups {
         fun name(ctx: Context): String = ctx.getString(nameRes)
     }
 
+    /** A notice as last posted, so [retell] can build it again. */
+    private class Told(
+        val group: Group,
+        val channelId: String,
+        val build: () -> Notification.Builder,
+    ) {
+        /** When it was last handed to Android (elapsed ms): its timeout counts from there. */
+        @Volatile var postedAt = 0L
+    }
+
+    /** THE app's info notices by id, each until it is cancelled ([retell] looks at what Android still shows). */
+    private val told = ConcurrentHashMap<Int, Told>()
+
     /**
-     * Posts [n] (built with `setGroup(group.key)`) after its group's summary: an alert at once, an info notification that
-     * would sound after [SoundGap]'s wait (a failure then is logged: the caller has moved on).
+     * Posts an info notification after its group's summary; one that would sound after [SoundGap]'s wait (a failure is
+     * logged: the caller has moved on). [build] reads its words itself, every time: it runs as the notice is posted, and
+     * again when the app's language changes ([retell]).
      */
-    fun post(ctx: Context, id: Int, n: Notification, group: Group, channelId: String) {
-        check(n.group == group.key) { "notification $id is not in ${group.key}" }
-        if (group == Group.ALERTS) return notify(ctx, id, n, group, channelId)
-        SoundGap.shared.submit(id, SoundGap.sounds(ctx, channelId)) {
-            runCatching { notify(ctx, id, n, group, channelId) }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
-        }
+    fun post(ctx: Context, id: Int, channelId: String, build: () -> Notification.Builder) {
+        val t = tell(id, channelId, build)
+        SoundGap.shared.submit(id, SoundGap.sounds(ctx, channelId)) { posted(ctx, id, t) }
     }
 
     /** [post] for an info notification that can't wait for its turn to sound; the next alert waits instead. */
-    fun postNow(ctx: Context, id: Int, n: Notification, group: Group, channelId: String) {
-        check(n.group == group.key) { "notification $id is not in ${group.key}" }
-        SoundGap.shared.postNow(id, SoundGap.sounds(ctx, channelId)) {
-            runCatching { notify(ctx, id, n, group, channelId) }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
+    fun postNow(ctx: Context, id: Int, channelId: String, build: () -> Notification.Builder) {
+        val t = tell(id, channelId, build)
+        SoundGap.shared.postNow(id, SoundGap.sounds(ctx, channelId)) { posted(ctx, id, t) }
+    }
+
+    /** An alert ([n] built with `setGroup(ALERTS.key)`), at once; a failure throws. The alert runtime tells it again. */
+    fun postAlert(ctx: Context, id: Int, n: Notification, channelId: String) {
+        check(n.group == Group.ALERTS.key) { "notification $id is not in ${Group.ALERTS.key}" }
+        notify(ctx, id, n, Group.ALERTS, channelId)
+    }
+
+    /** Whether info notice [id] was posted by this process and not cancelled since: it may be up, or still wait to be. */
+    fun holds(id: Int): Boolean = told.containsKey(id)
+
+    private fun tell(id: Int, channelId: String, build: () -> Notification.Builder) =
+        Told(Group.INFO, channelId, build).also { synchronized(told) { told[id] = it } }
+
+    /**
+     * Hands [t] to Android, unless it was cancelled or posted anew meanwhile. [cancel] may come at any moment of it (a post holds
+     * no lock, [SoundGap]): one that comes while Android takes the post would be undone by it, so it is done again.
+     */
+    private fun posted(ctx: Context, id: Int, t: Told) {
+        runCatching {
+            val n = t.build().setGroup(t.group.key).build()
+            if (told[id] !== t) return
+            notify(ctx, id, t, n)
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            val cancelled = synchronized(told) { (!holds(id)).also { if (it) nm.cancel(id) } }
+            if (cancelled) tidy(ctx, t.group, except = id)
+        }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
+    }
+
+    /**
+     * The app's language changed: every info notice that is up says the same in the new one, in place, without a sound, with
+     * the time it had and what was left of its timeout. One posted before this process started isn't known here: it changes
+     * with its next post.
+     */
+    fun retell(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val up = runCatching { nm.activeNotifications.associateBy { it.id } }.getOrDefault(emptyMap())
+        for ((id, t) in told.toMap()) {
+            val shown = up[id] ?: continue
+            runCatching {
+                val b = t.build().setGroup(t.group.key).setWhen(shown.notification.`when`)
+                // an update that never sounds, also when it was swiped away this moment
+                b.setOnlyAlertOnce(true).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                val timeout = shown.notification.timeoutAfter
+                if (timeout > 0) b.setTimeoutAfter((t.postedAt + timeout - SystemClock.elapsedRealtime()).coerceAtLeast(1))
+                val n = b.build()
+                // cancelled or posted anew meanwhile: that stands
+                synchronized(told) { if (told[id] === t) notify(ctx, id, t, n) }
+            }.onFailure { Log.w(TAG, "retell $id: ${it.javaClass.simpleName}") }
         }
+    }
+
+    private fun notify(ctx: Context, id: Int, t: Told, n: Notification) {
+        t.postedAt = SystemClock.elapsedRealtime()
+        notify(ctx, id, n, t.group, t.channelId)
     }
 
     private fun notify(ctx: Context, id: Int, n: Notification, group: Group, channelId: String) {
@@ -62,7 +129,10 @@ object NotificationGroups {
     fun cancel(ctx: Context, id: Int, group: Group) {
         SoundGap.shared.cancel(id)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.cancel(id)
+        synchronized(told) {
+            told.remove(id)
+            nm.cancel(id)
+        }
         tidy(ctx, group, except = id)
     }
 

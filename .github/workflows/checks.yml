@@ -49,7 +49,12 @@ jobs:
     outputs:
       rules: ${{ steps.plan.outputs.rules }}
       android: ${{ steps.plan.outputs.android }}
+      iphone: ${{ steps.plan.outputs.iphone }}
+      iphone-restarts: ${{ steps.plan.outputs.iphone-restarts }}
       mac: ${{ steps.plan.outputs.mac }}
+      windows: ${{ steps.plan.outputs.windows }}
+      windows-logic: ${{ steps.plan.outputs.windows-logic }}
+      windows-release: ${{ steps.plan.outputs.windows-release }}
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
       garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
@@ -88,6 +93,8 @@ jobs:
         run: tools/check/run.sh --selftest
       - name: Which jobs a run needs (tools/ci/changes.py)
         run: python3 tools/ci/test_changes.py
+      - name: The list of the Mac files' Windows twins (tools/windows/twins.py)
+        run: python3 tools/windows/test_twins.py
       - name: Which caches are superseded (tools/ci/caches.py)
         run: python3 tools/ci/test_caches.py
       - name: The Garmin job's SDK setup without credentials (skips cleanly, offline)
@@ -100,6 +107,8 @@ jobs:
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)
         run: python3 tools/release/test_release.py
+      - name: Windows release script (tools/release/windows-release.py)
+        run: python3 tools/release/test_windows_release.py
       - name: The shared formats' release check (a format change releases every app that speaks it, the watch apps first)
         run: python3 tools/formats/test_release_check.py
       # The independent Python reference (poc/spec/reference, frozen) with PROTOCOL-v2's rules: every sync sequence
@@ -122,8 +131,8 @@ jobs:
       - name: The Connect IQ upload against a local stand-in of Garmin's pages (nothing leaves the runner)
         run: |
           sudo apt-get install -y -qq --no-install-recommends libarchive-tools >/dev/null
-          pipx run uv==0.13.1 lock --check --script tools/release/garmin-upload.py
-          pipx run uv==0.13.1 run tools/release/test_garmin_upload.py
+          pipx run uv==0.13.17 lock --check --script tools/release/garmin-upload.py
+          pipx run uv==0.13.17 run tools/release/test_garmin_upload.py
 
   # `./gradlew check` runs as two jobs side by side: `android` is all of it but Android Lint (`check -x lint`: unit +
   # contract tests, spotlessCheck, the screenshot goldens' verifyGoldens), `android-lint` is `lint`; together exactly
@@ -148,6 +157,11 @@ jobs:
         # `check` includes spotlessCheck (ktlint + Compose rules + GPL header; QualityConventionPlugin). --continue: every
         # module's failures (and goldens report) in one run, not only the first module's.
         run: ./gradlew --no-daemon --continue check -x lint
+      # Lint doesn't look into the modules without Android, and their tests run on the JDK's Java: LocalDate.ofInstant, Android
+      # 14's, passed both (#371).
+      - name: What the plain Kotlin modules call is on the oldest Android
+        if: success() || failure()
+        run: tools/android/oldest-android.py
       # Room exports each schema version while compiling; one the build changed but nobody committed would ship a
       # database that old installs can't open (tools/check room-schema keeps committed versions unchanged).
       - name: Room schemas the build exported are committed
@@ -237,6 +251,47 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/caches.py
 
+  # The iPhone app (apps/ios), on the scarce Mac runners the `mac` job needs too: four ran at once on 2026-12-25, none for some
+  # 45 minutes later that day, and GitHub cancels a job that has waited about 15 for one (`gh run rerun --failed`). So it runs
+  # only when something changed that the app is built from, once the free machine's `rules` passed (the format of its Swift
+  # files is among them), and the timelines with restarts only when they go through what changed (changes.py). Its tests need
+  # no simulator: what the screens say, the sources, the sensor, the alerts up to the notification and every alert timeline
+  # run as Mac programs, built once. The Release build shows that what a person gets compiles, and that no debug code is in
+  # it; it isn't signed and nobody can install it. Its minutes: docs/DEVELOPMENT.md, iPhone.
+  iphone:
+    needs: [changes, rules]
+    if: needs.changes.outputs.iphone == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      NSUnbufferedIO: "YES" # as in `mac`: the log of a run that hangs shows every test that ended
+      SUKRARA_KOTLIN: "1" # its tests with Android's sharing engine in it, as the app has it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The packages it links, as downloaded: 285 MB, some 15 seconds less (a checkout's files are always newer than kept
+      # compiled code, which would be built again)
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      - name: A JDK 21 for Android's Kotlin, the runner's own or Homebrew's
+        run: |
+          home="$JAVA_HOME_21_arm64"
+          [ -x "$home/bin/java" ] || { brew install --quiet openjdk@21; home=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home; }
+          "$home/bin/java" -version
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+      - name: Android's sharing engine, for this Mac
+        run: apps/ios/Tests/sharing.sh --build
+      - name: Its tests and the sensor's, every alert timeline and the whole way of sharing among them
+        working-directory: apps/ios
+        run: swift test --skip timelineWithARestartAfterEveryMoment
+      - name: The alert timelines, the app ended after each moment
+        if: needs.changes.outputs.iphone-restarts == 'true'
+        run: tools/ci/iphone-restarts.sh
+      - name: Release build for the simulator, unsigned, without debug code
+        run: tools/release/iphone-release-build.sh "$RUNNER_TEMP/iphone"
+
   mac:
     needs: changes
     if: needs.changes.outputs.mac == 'true'
@@ -249,8 +304,13 @@ jobs:
       - name: swift format lint --strict (apps/macos/.swift-format)
         working-directory: apps/macos
         run: swift format lint --strict --recursive Sources Tests
+      # Unbuffered, so the log of a run that hangs shows every test that ended: through a pipe the tests write in blocks,
+      # and the last ones never come (#306).
       - name: swift build + swift test (contract tests over contracts/)
         working-directory: apps/macos
+        timeout-minutes: 30
+        env:
+          NSUnbufferedIO: "YES"
         run: |
           xcodebuild -version
           swift build
@@ -267,6 +327,149 @@ jobs:
           Bundle/bundle.sh --unsigned --app-store
           Bundle/smoke.sh
 
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/windows
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: dotnet format (apps/windows/.editorconfig)
+        run: dotnet format whitespace --verify-no-changes
+      - name: Contract tests over contracts/
+        timeout-minutes: 15
+        run: ../../tools/windows/test.sh
+      # what people run: a release build of each architecture, warnings are errors
+      - name: Release build (x64, arm64)
+        run: |
+          # a folder each, as in a release: in one, the second would take the first's libraries, of the other processor
+          for platform in x64 ARM64; do
+            dotnet build src/Sukrara -c Release -p:Platform=$platform -p:ArtifactsPath="$PWD/artifacts/$platform"
+          done
+
+  # The Windows app's other half (docs/67): Android's Kotlin as a process of its own, with its own tests, and then every
+  # alert timeline of contracts/alerts/scenarios over the two of them together, played by the app's own driver.
+  windows-logic:
+    needs: changes
+    if: needs.changes.outputs.windows-logic == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+          jdk: microsoft
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: The logic compiles, with its tests; its folder says what it is
+        run: |
+          (cd apps/windows/logic && ./gradlew testClasses kit phone)
+          python tools/release/windows-release.py logic apps/windows/logic/build/logic
+      # a test build, for a dev run on a PC (docs/DEVELOPMENT.md "Over the real logic")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logic-windows-x64
+          path: apps/windows/logic/build/logic
+          retention-days: 30
+      - name: Every alert timeline, the app over the real logic
+        working-directory: apps/windows
+        run: |
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
+          dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicTimeline*'
+      # as a person walks them: connect, another person, away and back, opened again, signed out; following by invite and by Bluetooth
+      - name: Every source and both ways of following, the app over the real logic and the made-up servers of tools/
+        if: success() || failure()
+        working-directory: apps/windows
+        run: |
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
+          dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicSourceWalkTests'
+
+  # its own tests and Android's own over it, on three machines at once: each waits for processes most of the time
+  windows-logic-tests:
+    needs: changes
+    if: needs.changes.outputs.windows-logic == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+          jdk: microsoft
+      - name: The logic's own tests, a third of them
+        working-directory: apps/windows/logic
+        run: ./gradlew --continue test -Ppart=${{ matrix.part }}/3
+
+  # A new version of the Windows app: the files people download, built from the release commit by its own run, because no
+  # Mac can build them. Nothing is signed here: release.py fetches them, signs them on the owner's Mac and publishes them.
+  windows-release:
+    needs: [changes, windows, windows-logic, windows-logic-tests]
+    if: needs.changes.outputs.windows-release == 'true' && github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # windows-release.py asks which commit is the version's
+          filter: blob:none
+      - name: Is this commit a release's?
+        id: ready
+        run: python tools/release/windows-release.py ready
+      - uses: ./.github/actions/gradle
+        if: steps.ready.outputs.release == 'true'
+        with:
+          cache: windows-logic
+          jdk: microsoft
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.ready.outputs.release == 'true'
+        with:
+          global-json-file: apps/windows/global.json
+      - name: The logic with the real servers and nothing made up, started once
+        if: steps.ready.outputs.release == 'true'
+        run: |
+          (cd apps/windows/logic && ./gradlew kit -Prelease)
+          python tools/release/windows-release.py logic apps/windows/logic/build/logic
+          python tools/windows/logic_start.py apps/windows/logic/build/logic contracts/windows/logic.json
+      - name: The installers and the updates, for x64 and arm64
+        if: steps.ready.outputs.release == 'true'
+        run: python tools/release/windows-release.py build --logic apps/windows/logic/build/logic --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.ready.outputs.release == 'true'
+        with:
+          name: windows-release # release.py's WINDOWS_ARTIFACT
+          path: ${{ runner.temp }}/release
+          retention-days: 90
+
   # The website (website/, published by website.yml from main): built without the GitHub API (SUKRARA_RELEASE=offline:
   # a pull request never depends on it), then every internal link and anchor, every site URL an app opens, App Links,
   # universal links and the update feed checked (website/scripts/check.mjs), and the site's unit tests (npm test).
@@ -276,7 +479,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: website/.node-version
           cache: npm
@@ -357,6 +560,16 @@ jobs:
       - name: The face's memory
         if: steps.sdk.outputs.ready == 'true'
         run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_memory.py
+      # Its pictures in the graphics memory of every watch of its manifest: room for two looks at once, else the face stops
+      # when it is shown and dimmed right away (#365). Measured on one watch of each kind (screen and memory), every watch
+      # held to its own; garmin-all measures each
+      - name: Two looks of the face in every watch's graphics memory
+        if: steps.sdk.outputs.ready == 'true'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_pool.py
+      # What the phone, the watch or the storage may hand it (260 cases): nothing stops the face (#365)
+      - name: The face on data it doesn't expect
+        if: steps.sdk.outputs.ready == 'true'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_odd.py
       # SPEC.md §10 on a fixed set of cases, so the gate stays inside its timeout (the full set takes 1–2 h: garmin-all):
       # the safety states, one case per dial, always-on, private, Spanish. Their numbers against expect.json (fails the
       # job), the battery label against every row, a screenshot of each diffed with aura.js's picture of it, drawn in the run
@@ -400,6 +613,9 @@ jobs:
           username: ${{ secrets.GARMIN_CI_USERNAME }}
           password: ${{ secrets.GARMIN_CI_PASSWORD }}
           token: ${{ secrets.GARMIN_CI_TOKEN }}
+      - name: Two looks of the face in this watch's graphics memory (${{ matrix.device }})
+        if: steps.sdk.outputs.ready == 'true'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_pool.py --device ${{ matrix.device }}
       - name: The face's tests in the simulator (${{ matrix.device }})
         if: steps.sdk.outputs.ready == 'true'
         env:
@@ -424,7 +640,8 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, website, garmin, garmin-upload]
+    needs: [changes, rules, android, android-lint, android-release, android-play, iphone, mac, windows, windows-logic, windows-logic-tests,
+            windows-release, website, garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -438,13 +655,17 @@ jobs:
           android = out.get("android") == "true"
           wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
-                    "mac": out.get("mac") == "true", "website": out.get("website") == "true",
+                    "mac": out.get("mac") == "true", "iphone": out.get("iphone") == "true",
+                    "windows": out.get("windows") == "true",
+                    "windows-logic": out.get("windows-logic") == "true",
+                    "windows-logic-tests": out.get("windows-logic") == "true",
+                    "windows-release": out.get("windows-release") == "true", "website": out.get("website") == "true",
                     "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
           bad = []
           for job, should in wanted.items():
               r = needs.get(job, {}).get("result")
               ok = r == "success" or (r == "skipped" and not should)
-              print("%-15s %-9s %s" % (job, r, "ok" if ok else "FAILED"))
+              print("%-20s %-9s %s" % (job, r, "ok" if ok else "FAILED"))
               if not ok:
                   bad.append(job)
           sys.exit(1 if bad else 0)

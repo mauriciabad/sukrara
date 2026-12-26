@@ -5,6 +5,8 @@ package app.mauri.sukrara
 
 import android.content.Intent
 import android.net.Uri
+import android.nfc.Tag
+import android.nfc.tech.NfcV
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,10 +19,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
+import app.mauri.sukrara.core.data.nfc.ReaderMode
+import app.mauri.sukrara.core.data.nfc.ReaderModeHost
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.designsystem.dialog.LocalGlucoseUnit
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.SettingsRoute
@@ -29,17 +36,31 @@ import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.help.HelpActivity
 import app.mauri.sukrara.integrations.history.OpenedFile
 import app.mauri.sukrara.monitor.service.StartReason
+import app.mauri.sukrara.pen.PenPageRead
+import app.mauri.sukrara.pen.PenReadingHere
+import app.mauri.sukrara.pen.PenSearch
+import app.mauri.sukrara.pen.PenTag
 import app.mauri.sukrara.sensor.pairing.PairingLoad
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /**
  * The one activity: launcher, invite links (`sukrara:` / `https://sukrara.mauri.app/join`), the Garmin watch app's setup
  * link (`https://sukrara.mauri.app/garmin/setup/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
  * [OpenedFile], Import history imports it).
  */
-class MainActivity : ComponentActivity() {
+class MainActivity :
+    OpenedByPersonActivity(),
+    ReaderModeHost {
+    /** THE owner of this activity's reader mode: insulin pens on any page, a sensor alone on the new-sensor page. */
+    override val readerMode = ReaderMode.of(this)
+
+    /** Reads a pen held to the phone on any page. */
+    private val penRead by lazy { PenPageRead(this, graph.pens) }
+
     private var deepLink by mutableStateOf<Uri?>(null)
 
     /** A request to open the new-sensor flow, until the navigation has opened it. */
@@ -55,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private var openAbout by mutableStateOf(false)
     private var openPump by mutableStateOf(false)
     private var openSet by mutableStateOf(false)
+    private var openGlucose by mutableStateOf(false)
 
     /** Settings or Help and feedback, asked for from outside (the icon's shortcut, App info), until it is open. */
     private var openSettings by mutableStateOf<SettingsRoute?>(null)
@@ -75,10 +97,12 @@ class MainActivity : ComponentActivity() {
             openAbout = intent?.action == NavTargets.ACTION_ABOUT_PAGE
             openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
             openSet = intent?.action == NavTargets.ACTION_INFUSION_SET
+            openGlucose = intent?.action == NavTargets.ACTION_GLUCOSE
             openSettings = settingsPage(intent)
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
         }
+        lookForPens()
         val graph = graph
         setContent {
             // the person's glucose unit: every number the screens show and every number input follows it
@@ -109,9 +133,12 @@ class MainActivity : ComponentActivity() {
                         onPumpShow = { openPump = false },
                         openSet = openSet,
                         onSetShow = { openSet = false },
+                        openGlucose = openGlucose,
+                        onGlucoseShow = { openGlucose = false },
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
+                    if (penRead.reading) PenReadingHere(graph.pens)
                 }
             }
         }
@@ -127,6 +154,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == NavTargets.ACTION_ABOUT_PAGE) openAbout = true
         if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
         if (intent.action == NavTargets.ACTION_INFUSION_SET) openSet = true
+        if (intent.action == NavTargets.ACTION_GLUCOSE) openGlucose = true
         settingsPage(intent)?.let { openSettings = it }
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
@@ -140,9 +168,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The new-sensor flow for [i] (a notification, a widget, a sensor tap), only when Sukrara asked for it
-     * ([SensorSetupGate]: another app's intent just opens the app). A tap only when no sensor is being read: resting
-     * the phone on the running sensor must not re-pair it (a new pairing would interrupt its readings); then the app
-     * just opens.
+     * ([SensorSetupGate]: another app's intent just opens the app). A tap only when no sensor is being read
+     * ([SensorSetupGate.tapOpensPairing]); else the app just opens.
      */
     private fun askNewSensor(i: Intent?) {
         val request = SensorSetupGate.request(i) ?: return
@@ -150,10 +177,49 @@ class MainActivity : ComponentActivity() {
             openNewSensor = true
             return
         }
+        askForTappedSensor()
+    }
+
+    /** A sensor tapped, *Open Sukrara when you scan a sensor* on: its flow, only when no sensor is being read. */
+    private fun askForTappedSensor() {
         lifecycleScope.launch {
             val current = (graph.sensor.pairings.load() as? PairingLoad.Ok)?.pairing
-            if (current == null || current.ended || current.failed != null) openNewSensor = true
+            val shown = graph.monitor.hub.state.value
+            val reads = shown.source != SourceStatus.NotStarted
+            if (SensorSetupGate.tapOpensPairing(current, shown.sensor.takeIf { reads })) openNewSensor = true
         }
+    }
+
+    /**
+     * Whoever reads pens has them read by whatever page is open (#234): Android's own way, which opens Sukrara, first
+     * runs a check that a NovoPen fails by timing out. Paying with the phone is off meanwhile (reader mode turns card
+     * emulation off), so for anyone else it is never asked for. Tapping a sensor keeps opening its flow.
+     */
+    private fun lookForPens() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.ready.await()
+                launch { penRead.showResults() }
+                combine(graph.pens.readable, graph.sensor.tapLaunch.on, ::Pair).collect { (pens, sensors) ->
+                    readerMode.always(PenSearch.flags(pens, sensors)?.let { ReaderMode.Search(it, onTag = ::onTag) })
+                    if (pens) graph.pens.looking()
+                }
+            }
+        }
+    }
+
+    private fun onTag(tag: Tag) =
+        runOnUiThread {
+            when {
+                NfcV.get(tag) != null -> askForTappedSensor()
+                PenTag.isPen(tag) -> penRead.read(tag)
+            }
+        }
+
+    override fun onPause() {
+        readerMode.paused()
+        penRead.paused()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -163,6 +229,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        readerMode.resumed()
         // *Use 24-hour format* or the time zone changed while Sukrara was away (#166): every time shown redraws now
         clockLook = ClockText.signature()
         // permissions and the checklist change outside the app
@@ -170,9 +237,19 @@ class MainActivity : ComponentActivity() {
         // opening the app is an allowed foreground-service start: (re)start monitoring if something is set up; not
         // once the app has gone to the background again (Android would refuse and "Monitoring stopped" would show)
         onceOnScreen({ graph.ready.await() }) { graph.startMonitoring(StartReason.App) }
-        // opening the app while a very low rings is an answer on this phone: the followers' escalation is withdrawn (#39)
-        lifecycleScope.launch { graph.alerts.runtime.acknowledge() }
     }
+
+    /**
+     * An answer to what is up on this phone: its sound stops, and the followers aren't told that a very low has none (#39). It
+     * waits for the alerts' turn also when the phone is turned meanwhile: the screen made again doesn't answer a second time.
+     */
+    override fun opened(at: Instant?): Boolean {
+        if (at != null && graph.alerts.runtime.begunSince(at)) return false
+        graph.scope.launch { graph.alerts.runtime.acknowledge() }
+        return true
+    }
+
+    override val carMayTap get() = graph.car.port.carMayTap
 }
 
 /**

@@ -8,7 +8,9 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.WearerSource
@@ -112,6 +114,10 @@ sealed interface FollowState {
         val pairing: PairingCheck? = null,
         /** What the wearer's phone last said about its source (#265); null = nothing yet. */
         val source: WearerSource? = null,
+        /** The wearer's identity key (hex): the same person's in every follow of theirs; null = a nearby join not confirmed yet. */
+        val identity: String? = null,
+        /** How this phone told them it is called. */
+        val me: Profile? = null,
     ) : FollowState
 }
 
@@ -231,6 +237,11 @@ class FollowerEngine(
     private val _sensor = MutableStateFlow<SensorState>(SensorState.None)
     override val sensor: StateFlow<SensorState> = _sensor.asStateFlow()
 
+    private val _sensorLife = MutableStateFlow<SensorLife?>(null)
+
+    /** The dates of the wearer's sensor, as their phone last said them; null = none known. */
+    val sensorLife: StateFlow<SensorLife?> = _sensorLife.asStateFlow()
+
     private val _status = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = _status.asStateFlow()
 
@@ -345,7 +356,8 @@ class FollowerEngine(
         follower = StreamFollower(crypto, r.stream)
         persistedAt = now()
         latestSettings.value = r.settings
-        _sensor.value = sensorState(r.sensor)
+        _sensor.value = sensorState(r)
+        _sensorLife.value = r.sensor
         render()
     }
 
@@ -610,6 +622,27 @@ class FollowerEngine(
             JoinResult.Joined
         }
 
+    /** This phone is called [me] from now on: the wearer is told (PROTOCOL-v2 "Profiles"). False = nobody is followed, or it couldn't be saved. */
+    suspend fun changeMe(me: Profile): Boolean =
+        locked {
+            loadLocked()
+            val r = record ?: return@locked false
+            val identity = r.stream.identity
+            if (r.me == me) return@locked true
+            if (!commit(r.copy(me = me), force = true)) {
+                // the next start would have the old name, so the wearer isn't told of the new one
+                record = r
+                render()
+                return@locked false
+            }
+            // a request that waits is sent again with it at the next connection
+            if (identity != null && r.stream.status == FollowStatus.Active) {
+                send(events.gift(r.stream.follower, identity, Rumor.ProfileUpdate(me), now(), now() + Wire.TTL_REQUEST))
+            }
+            render()
+            true
+        }
+
     private suspend fun canJoin() = locked { canJoinLocked() }
 
     private suspend fun canJoinLocked(): Boolean {
@@ -652,6 +685,7 @@ class FollowerEngine(
                 follower = null
                 setSettings(null)
                 _sensor.value = SensorState.None
+                _sensorLife.value = null
                 _status.value = SourceStatus.NotStarted
                 _state.value = FollowState.NotFollowing
                 setLink(null)
@@ -709,7 +743,10 @@ class FollowerEngine(
 
     // ------------------------------------------------------------------------------------------------ the source
 
-    /** Collected by the hub while the monitoring service runs: connected exactly that long. */
+    /**
+     * Collected by the hub while the monitoring service runs: connected exactly that long. The last to collect has the connection: one
+     * that goes as another came already leaves it alone.
+     */
     override val readings: Flow<List<Reading>> =
         channelFlow {
             locked { connect(this) }
@@ -720,7 +757,7 @@ class FollowerEngine(
                     locked {
                         // what changed since the last save (last heard, alerts seen) survives the stop
                         record?.let { commit(it, force = true) }
-                        disconnect()
+                        if (sink === this@channelFlow) disconnect()
                     }
                 }
             }
@@ -742,6 +779,7 @@ class FollowerEngine(
 
     private suspend fun connect(out: ProducerScope<List<Reading>>) {
         loadLocked()
+        if (sink != null && sink !== out) disconnect()
         sink = out
         val r = record
         if (r == null) {
@@ -752,6 +790,7 @@ class FollowerEngine(
             }
             return
         }
+        safely { forgetUnstored() }
         val urls = r.stream.relays.ifEmpty { Wire.DEFAULT_RELAYS }
         val t = transports.create(urls) { record?.stream?.follower }
         transport = t
@@ -1046,7 +1085,6 @@ class FollowerEngine(
                         item.live.reading?.let { next = heard(next, listOf(it), relay, ev.createdAt) }
                         if (item.sensorChanged) {
                             next = next.copy(sensor = item.live.sensor)
-                            _sensor.value = sensorState(item.live.sensor)
                         }
                     }
 
@@ -1055,7 +1093,14 @@ class FollowerEngine(
                     }
 
                     is Item.Treatment -> {
-                        storeTreatment(item, relay)
+                        var stored = false
+                        try {
+                            storeTreatment(item, relay)
+                            stored = true
+                        } finally {
+                            // a full phone: never heard, so the relay's or the wearer's next copy of it is taken (#324)
+                            if (!stored) follower = StreamFollower(crypto, before)
+                        }
                     }
 
                     is Item.Settings -> {
@@ -1101,6 +1146,8 @@ class FollowerEngine(
         val trustChanged =
             before.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0) !=
                 f.state.copy(seen = emptyMap(), rekeyAt = emptyMap(), alertsSeen = emptyMap(), sensorCreatedAt = 0)
+        _sensor.value = sensorState(next)
+        _sensorLife.value = next.sensor
         commit(
             next,
             force =
@@ -1167,9 +1214,30 @@ class FollowerEngine(
         return r.copy(lastHeardAt = maxOf(r.lastHeardAt ?: 0, minOf(now(), newest.epochSecond)))
     }
 
+    /**
+     * An entry of the last days whose held version isn't what the log has (a set change an earlier version dropped, #324; an
+     * edit or a delete a full phone refused, the log still with the version before) counts as never heard: the wearer's
+     * phone sends its last 30 days again when it starts, and "already held" would refuse it for good. The log takes only a
+     * newer version than its own, so nothing goes back or doubles. Who made it stays known.
+     */
+    private suspend fun forgetUnstored() {
+        val r = record ?: return
+        val s = follower?.state ?: return
+        val since = (now() - Wire.TTL_TREATMENT) * 1000
+        val gone =
+            s.held
+                .filter { (id, version) ->
+                    version.first >= since &&
+                        treatments.get(id).let { it == null || it.treatment.modifiedAt.toEpochMilli() < version.first }
+                }.keys
+        if (gone.isEmpty()) return
+        val stream = s.copy(held = s.held - gone)
+        follower = StreamFollower(crypto, stream)
+        commit(r.copy(stream = stream), force = true)
+    }
+
     private suspend fun storeTreatment(item: Item.Treatment, relay: String) {
         val p = item.treatment
-        if (p.kind !in TREATMENT_KINDS) return
         val stored = treatments.get(p.id)
         val record =
             TreatmentRecord(
@@ -1357,13 +1425,14 @@ class FollowerEngine(
         }.onFailure { if (it is CancellationException) throw it }
             .getOrNull()
 
-    /** The record in memory at once; on disk when what it trusts changed, or every [PERSIST_EVERY] otherwise. */
-    private suspend fun commit(r: FollowerRecord, force: Boolean) {
+    /** The record in memory at once; on disk when what it trusts changed, or every [PERSIST_EVERY] otherwise. False = the disk refused it. */
+    private suspend fun commit(r: FollowerRecord, force: Boolean): Boolean {
         record = r
-        if (force || now() - persistedAt >= PERSIST_EVERY) {
-            if (store.save(r)) persistedAt = now()
-        }
+        val due = force || now() - persistedAt >= PERSIST_EVERY
+        val saved = due && store.save(r)
+        if (saved) persistedAt = now()
         render()
+        return saved || !due
     }
 
     private fun render() {
@@ -1382,6 +1451,8 @@ class FollowerEngine(
                         ?.takeIf { r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested }
                         ?.let { PairingCheck(it.code, it.confirmed) },
                 source = r.status?.let(::wearerSource),
+                identity = r.stream.identity?.hex,
+                me = r.me,
             )
         val update =
             when (r.stream.update) {
@@ -1428,13 +1499,25 @@ class FollowerEngine(
         send(events.gift(r.stream.follower, identity, Rumor.Version, now, now + Wire.TTL_VERSION))
     }
 
-    private fun sensorState(life: SensorLife?): SensorState =
-        when {
-            life == null -> SensorState.None
-            now() < life.warmupEnd -> SensorState.WarmingUp(Instant.ofEpochSecond(life.warmupEnd))
-            now() >= life.end -> SensorState.Ended
-            else -> SensorState.Active(Instant.ofEpochSecond(life.end))
+    /**
+     * The wearer's sensor as [r] knows it. Past its end it ends when the wearer's readings stop coming, or at once when the
+     * wearer's phone said it ended (its status `ended`) and no reading is newer (contracts/sensor/life.json `phases`). Only the
+     * second is said here: [said] is empty after each start, so the hub decides the first, from the stored readings.
+     */
+    private fun sensorState(r: FollowerRecord): SensorState {
+        val life = r.sensor ?: return SensorState.None
+        val now = now()
+        if (now < life.warmupEnd) return SensorState.WarmingUp(Instant.ofEpochSecond(life.warmupEnd))
+        val newest = said.lastEntry()?.key
+        // before the end only the dates count: a sensor that failed early sends its new end
+        val endedAt = r.status?.takeIf { it.status.st == "ended" && now >= life.end }?.at
+        val phase = SensorTiming.phase(life.start, life.start, life.end, newest, now, endedAt)
+        return when (phase) {
+            SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(life.end))
+            SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(life.end))
+            SensorPhase.ENDED -> if (endedAt != null) SensorState.Ended else SensorState.PastEnd(Instant.ofEpochSecond(life.end))
         }
+    }
 
     companion object {
         const val JOIN_TIMEOUT_MS = 25_000L
@@ -1462,7 +1545,6 @@ class FollowerEngine(
         private const val RETRY_FIRST_MS = 5_000L
         private const val RETRY_MAX_MS = 300_000L
         private val ENDED = setOf(FollowStatus.Declined, FollowStatus.InviteUsed, FollowStatus.Revoked, FollowStatus.Expired)
-        private val TREATMENT_KINDS = setOf("rapid", "long", "carbs", "note")
 
         const val NEARBY_VIA = "ble"
 

@@ -14,8 +14,9 @@ import SwiftUI
 /// broken link, what isn't on the card ends at a crossed-out eye, and a faint line carries nothing. When a name doesn't
 /// fit the map turns, top to bottom. Apps keep the Mac's icon shape; what the Mac has no icon for is the apps' sign.
 ///
-/// VoiceOver reads one element, the sentences of `FlowPicture.says`. When it appears a drop leaves each device once; a
-/// change slides and redraws only what changed. Reduce Motion: neither.
+/// VoiceOver reads one element, the sentences of `FlowPicture.says`. When it appears a drop leaves each device, again
+/// after a rest (`FlowBeat`) while the map can be seen; a change slides and redraws only what changed. Reduce Motion:
+/// neither.
 struct FlowLine: View {
     let picture: FlowPicture
     /// Snapshots only: no motion, as after it all ran.
@@ -26,9 +27,24 @@ struct FlowLine: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var before: FlowPicture?
     @State private var progress = 1.0
+    /// When the drops left; nil = the map rests, and nothing is drawn anew.
     @State private var left: Date?
-    /// Only what changed has a drop: the map before it, nil = the page just opened.
+    /// Only what changed has a drop: the map before it, nil = every way has.
     @State private var since: FlowPicture?
+    /// The change from `before` is still on.
+    @State private var changing = false
+    @State private var width = 0.0
+    /// In a window that can be seen, and not scrolled away.
+    @State private var inWindow = false
+    @State private var onScreen = true
+
+    private var moves: Bool { !still && !reduceMotion && inWindow && onScreen && width > 0 }
+
+    /// The drops start over when one of these changes.
+    private struct Loop: Equatable {
+        let picture: FlowPicture
+        let on: Bool
+    }
 
     var body: some View {
         let ink = Ink(size: size)
@@ -47,28 +63,57 @@ struct FlowLine: View {
                 }
             }
         }
+        .onGeometryChange(for: Double.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
+        .onScrollVisibilityChange(threshold: 0.01) { onScreen = $0 }
+        .background {
+            // told while the window is being built, when no state may change
+            if !still { WindowVisibility { seen in Task { inWindow = seen } } }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(FlowTexts.says(picture))
-        .onAppear { if !still, !reduceMotion { left = Date() } }
         .onChange(of: picture) { old, _ in change(from: old) }
-        .task(id: left) {
-            guard left != nil else { return }
-            try? await Task.sleep(for: .seconds(FlowRuns.longest))
-            if !Task.isCancelled { left = nil }
+        .task(id: Loop(picture: picture, on: moves && !changing)) {
+            left = nil
+            guard moves else {
+                // back in sight, every drop runs
+                since = nil
+                return
+            }
+            guard !changing else { return }
+            @MainActor func ran(since: FlowPicture?) -> Double {
+                let to = plan(picture, width)
+                return FlowRuns.end(of: to, since: since.map { plan($0, width) })
+            }
+            await FlowRuns.loop(
+                new: since.map { ran(since: $0) }, all: { ran(since: nil) }, clock: ContinuousClock()
+            ) { step in
+                if step == .all { since = nil }
+                left = step == .rest ? nil : Date()
+            }
         }
     }
 
     private func change(from old: FlowPicture) {
         left = nil
-        guard !still, !reduceMotion else { return }
+        guard moves else {
+            before = nil
+            since = nil
+            progress = 1
+            return
+        }
         before = old
         since = old
+        changing = true
         progress = 0
         withAnimation(.smooth(duration: 0.35)) {
             progress = 1
         } completion: {
             before = nil
-            left = Date()
+            changing = false
         }
     }
 
@@ -99,11 +144,48 @@ nonisolated private struct FlowHeight: Layout {
     }
 }
 
-/// When the drop runs: on opening everywhere, after a change only where something new goes through.
+/// When the drops run: everywhere, or right after a change only where something new goes through; and their loop.
 enum FlowRuns {
-    /// After this the drop has stopped in every map (s).
-    static let longest = 5.0
     static let pop = 320.0
+
+    enum Step { case new, all, rest }
+
+    /// What a map does while it can be seen: after a change, what is `new` (its ms, nil = the page just opened); then every
+    /// drop, each time for `all` ms, with `FlowBeat`'s rest after it. It ends with the task, or when nothing moves.
+    static func loop(
+        new: Double?, all: () -> Double, clock: some _Concurrency.Clock<Duration>, show: (Step) -> Void
+    ) async {
+        func once(_ step: Step, _ ran: Double) async throws {
+            if ran > 0 {
+                show(step)
+                try await clock.sleep(for: .milliseconds(ran))
+                show(.rest)
+            }
+            try await clock.sleep(for: .milliseconds(FlowBeat.rest(after: ran)))
+        }
+        do {
+            if let new { try await once(.new, new) }
+            while true {
+                let ran = all()
+                guard ran > 0 else { return }
+                try await once(.all, ran)
+            }
+        } catch {}
+    }
+
+    /// When the last drop has stopped and Sukrara has popped (ms); 0 = nothing moves.
+    static func end(of to: FlowPlan, since: FlowPlan?) -> Double {
+        let runs = of(to, since: since)
+        return max(runs.map(\.end).max() ?? 0, lands(runs, in: to).map { $0 + pop } ?? 0)
+    }
+
+    /// When the first drop reaches Sukrara.
+    static func lands(_ runs: [FlowRun], in plan: FlowPlan) -> Double? {
+        runs.filter { r in
+            let w = plan.tracks[r.track].way
+            return w.to == .sukrara && w.now == .works
+        }.map(\.end).min()
+    }
 
     static func of(_ to: FlowPlan, since: FlowPlan?) -> [FlowRun] {
         let all = to.runs()
@@ -217,11 +299,7 @@ private struct FlowCanvas: View, Animatable {
 
     /// Sukrara pops when the first drop reaches it.
     private var pop: Double {
-        let lands = runs.filter { r in
-            let w = to.tracks[r.track].way
-            return w.to == .sukrara && w.now == .works
-        }.map(\.end).min()
-        guard let lands, clock >= lands, clock <= lands + FlowRuns.pop else { return 0 }
+        guard let lands = FlowRuns.lands(runs, in: to), clock >= lands, clock <= lands + FlowRuns.pop else { return 0 }
         return sin(.pi * (clock - lands) / FlowRuns.pop)
     }
 
@@ -259,7 +337,8 @@ private struct FlowCanvas: View, Animatable {
         for r in runs where clock >= r.start && clock < r.end {
             let x = (clock - r.start) / (r.end - r.start)
             let p = to.tracks[r.track].points
-            let at = x * x * (3 - 2 * x) * Double(r.until)
+            // at one speed, as it goes on through the stops
+            let at = x * Double(r.until)
             let i = min(Int(at), p.count - 2)
             let c = p[i] + (p[i + 1] - p[i]) * (at - Double(i))
             g.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(.accentColor))
@@ -411,7 +490,7 @@ private struct FlowCircle: View {
         }
     }
 
-    /// The app's or the account's own icon; nil = a sign in a disc (Android's apps too: a Mac's map has none of them).
+    /// The app's or the account's own icon; nil = a sign in a disc (Android's other apps too: a Mac's map has none of them).
     static func service(_ place: FlowPlace) -> AppService? {
         switch place {
         case .juggluco: .juggluco
@@ -420,10 +499,11 @@ private struct FlowCircle: View {
         case .easyPatch: .easyPatch
         case .careLink: .careLink
         case .libreLinkUp: .libreLinkUp
+        case .dexcomApp, .dexcomShare: .dexcom
         case .nightscout: .nightscout
         case .easyView: .easyView
         case .other, .sukrara: .sukrara
-        case .sensor, .pump, .app, .account, .dexcomApp, .omnipod5, .aaps, .libreView, .tidepool: nil
+        case .sensor, .pump, .app, .account, .omnipod5, .aaps, .libreView, .tidepool: nil
         }
     }
 }

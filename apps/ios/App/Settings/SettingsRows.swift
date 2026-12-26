@@ -1,0 +1,194 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SwiftUI
+
+/// A page of Settings.
+enum SettingsPage: String, Hashable, CaseIterable {
+    case profile, alerts, reliability, source, readings, graph, metrics, report, liveActivity, widgets, sensor, pens,
+        pump, set
+    case sharing, apps, backup, files, advanced, guides, help, about
+
+    /// Its page is written. `shares`: this version can share your glucose.
+    func isHere(shares: Bool) -> Bool {
+        switch self {
+        case .sharing: shares
+        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
+            .report, .files:
+            true
+        case .profile, .pens, .pump, .set, .apps, .backup, .advanced, .guides, .help: false
+        }
+    }
+}
+
+/// One row of Settings' first page.
+struct SettingsRow: Identifiable, Equatable {
+    let page: SettingsPage
+    let title: LocalizedStringResource
+    let line: LocalizedStringResource
+    let mark: IconTile.Mark
+    let colour: Color
+
+    var id: SettingsPage { page }
+
+    /// Whether the search finds it, by its title or its line.
+    func matches(_ search: String) -> Bool {
+        String(localized: title).localizedStandardContains(search)
+            || String(localized: line).localizedStandardContains(search)
+    }
+
+    /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows between the
+    /// others would hide what works.
+    static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
+        let all = all(facts)
+        func isHere(_ row: SettingsRow) -> Bool { row.page.isHere(shares: facts.shares) }
+        return (all.map { $0.filter(isHere) }.filter { !$0.isEmpty }, all.joined().filter { !isHere($0) })
+    }
+
+    private static func all(_ facts: SettingsFacts) -> [[SettingsRow]] {
+        [
+            [
+                SettingsRow(
+                    page: .profile, title: "How You Appear", line: "Your name and picture for the others",
+                    mark: .symbol("person.crop.circle.fill"), colour: .tileTeal)
+            ],
+            [
+                SettingsRow(
+                    page: .alerts, title: "Alerts",
+                    line: facts.alertsAreOn ? "On · levels, night, sounds" : "Off · levels, night, sounds",
+                    mark: .symbol("bell.fill"), colour: .tileRed),
+                SettingsRow(
+                    page: .reliability, title: "Alert Reliability",
+                    line: facts.reachLine,
+                    mark: .symbol(facts.reach == .all ? "checkmark" : "exclamationmark"),
+                    colour: facts.reachColour),
+            ],
+            [
+                SettingsRow(
+                    page: .source, title: "Source", line: facts.sourceLine, mark: .symbol("drop.fill"),
+                    colour: .tileTeal)
+            ],
+            [
+                SettingsRow(
+                    page: .readings, title: "Readings", line: "Unit, ranges", mark: .own("dia-range"),
+                    colour: .tileGreen),
+                SettingsRow(
+                    page: .graph, title: "Graph", line: "Time shown, lines",
+                    mark: .symbol("chart.xyaxis.line"), colour: .tileTeal),
+                SettingsRow(
+                    page: .metrics, title: "Metrics", line: "How many, last treatment, rewards",
+                    mark: .own("metric-main"), colour: .tileNavy),
+                SettingsRow(
+                    page: .report, title: "Glucose Report", line: "1 to 90 days, to share or print",
+                    mark: .symbol("doc.text.fill"), colour: .tileBlue),
+            ],
+            [
+                SettingsRow(
+                    page: .liveActivity, title: "Live Activity", line: "Dynamic Island, Lock Screen",
+                    mark: .symbol("iphone"), colour: .tileGrey),
+                SettingsRow(
+                    page: .widgets, title: "Widgets", line: "Home Screen, Lock Screen",
+                    mark: .symbol("square.grid.2x2.fill"), colour: .tileBlue),
+            ],
+            [
+                SettingsRow(
+                    page: .sensor, title: "Sensor", line: "Its life, reminders", mark: .own("dia-sensor"),
+                    colour: .tileNavy),
+                SettingsRow(
+                    page: .pens, title: "Insulin Pens", line: "Hold a NovoPen to the iPhone", mark: .own("dia-pen"),
+                    colour: .tileBlue),
+                SettingsRow(
+                    page: .pump, title: "Insulin Pump", line: "Its state and alarms", mark: .own("dia-pump"),
+                    colour: .tilePurple),
+                SettingsRow(
+                    page: .set, title: "Infusion Set", line: "Its days and reminders", mark: .own("dia-set"),
+                    colour: .tileGrey),
+            ],
+            [
+                SettingsRow(
+                    page: .sharing, title: "Sharing", line: "\(facts.sharingLine)", mark: .symbol("person.2.fill"),
+                    colour: .tileGreen),
+                SettingsRow(
+                    page: .apps, title: "Share with Apps", line: "Apple Health, Nightscout, your clinic",
+                    mark: .symbol("square.and.arrow.up"), colour: .tileTeal),
+                SettingsRow(
+                    page: .backup, title: "Backup", line: "A new phone keeps your followers",
+                    mark: .symbol("rectangle.stack.fill"), colour: .tileNavy),
+                SettingsRow(
+                    page: .files, title: "Import and Export", line: "History, settings file",
+                    mark: .symbol("arrow.up.arrow.down"), colour: .tileGrey),
+            ],
+            [
+                SettingsRow(
+                    page: .advanced, title: "Advanced", line: "Relays, recent activity, statistics",
+                    mark: .symbol("ellipsis"), colour: .tileGrey),
+                SettingsRow(
+                    page: .guides, title: "Guides", line: "Learn what everything means", mark: .symbol("book.fill"),
+                    colour: .tileOrange),
+                SettingsRow(
+                    page: .help, title: "Help and Feedback", line: "Report a problem, ideas, symbols",
+                    mark: .symbol("questionmark.circle.fill"), colour: .tileBlue),
+                SettingsRow(
+                    page: .about, title: "About", line: "\(facts.version) · links", mark: .symbol("info.circle.fill"),
+                    colour: .tileGrey),
+            ],
+        ]
+    }
+}
+
+/// What the rows' lines say of now.
+struct SettingsFacts: Equatable {
+    var alertsAreOn = true
+    var reach = PhoneFacts.Reach.all
+    var source = SourceFacts()
+    var name: String?
+    var version = ""
+    /// This version can share your glucose.
+    var shares = false
+    var sharingLine = ""
+
+    init(_ model: AppModel) {
+        alertsAreOn = model.alerts.rules.on
+        reach = model.knowsPhone ? model.phone.reach(model.source) : .unknown
+        source = model.source
+        name = model.glucose.name
+        shares = model.sharing != nil
+        sharingLine = Words.row(model.sharing)
+        version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var reachLine: LocalizedStringResource {
+        switch reach {
+        case .unknown: "What iPhone lets through"
+        case .mayNotRing: "Alerts may not ring"
+        case .mayNotShow: "Alerts sound, but don't show"
+        case .whileOpen: "Alerts come only while Sukrara is open"
+        case .all: "Everything alerts need is on"
+        }
+    }
+
+    var reachColour: Color {
+        switch reach {
+        case .unknown, .whileOpen: .tileGrey
+        case .mayNotRing, .mayNotShow: .tileOrange
+        case .all: .tileGreen
+        }
+    }
+
+    var sourceLine: LocalizedStringResource {
+        // an account may not say whose it is: then only what is read
+        if source.person == .theirs, let name {
+            return source.isLinked ? "Following \(name)" : "\(name) · \(Words.name(source.kind))"
+        }
+        return switch source.kind {
+        case .sensor: "Sukrara reads your sensor"
+        case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
+        case .careLink: "MiniMed CareLink"
+        case .nightscout: "Nightscout"
+        case .sukrara: source.person == .yours ? "Your other phone" : "Another Sukrara"
+        case nil: "Not chosen yet"
+        }
+    }
+}

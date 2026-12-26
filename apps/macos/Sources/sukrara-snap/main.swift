@@ -30,6 +30,7 @@ import Foundation
         FileHandle.standardError.write(Data("sukrara-snap: \(error.message)\n".utf8))
         exit(error.exitCode)
     }
+    AlertBeep.follow(plan.mode)
     // Surfaces are registered by the chunks that build them; `…-es` renders the same surface in Spanish.
     var surface = args[0]
     if surface.hasSuffix("-es") {

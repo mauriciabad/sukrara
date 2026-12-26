@@ -70,6 +70,7 @@ import Testing
             t("source.nightscoutUrl", MacSettings.nightscoutURL),
             t("source.nightscoutTreatments", MacSettings.nightscoutTreatments),
             t("source.libreLinkUpPatient", MacSettings.libreLinkUpPatient),
+            t("source.dexcomShareAccount", MacSettings.dexcomShareAccount), n(MacSettings.dexcomWear),
             t("source.careLinkCountry", MacSettings.careLinkCountry),
             t("source.careLinkPatient", MacSettings.careLinkPatient),
             n(MacSettings.libreLinkUpWear), n(MacSettings.nightscoutWear), n(MacSettings.jugglucoWear),
@@ -281,6 +282,7 @@ import Testing
             "source.jugglucoSecret": MacSettings.jugglucoSecretAccount,
             "source.nightscoutSecret": MacSettings.nightscoutSecretAccount,
             "source.libreLinkUpSecret": MacSettings.libreLinkUpSecretAccount,
+            "source.dexcomShareSecret": MacSettings.dexcomShareSecretAccount,
             "source.careLinkSecret": MacSettings.careLinkSecretAccount,
             "pump.easyViewSecret": MacSettings.easyViewSecretAccount,
         ]

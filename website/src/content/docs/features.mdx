@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. Android, Mac and Garmin, free and open source.
+description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. On your phone, your computer and your Garmin watch, free and open source.
 editUrl: false
 lastUpdated: false
 ---
@@ -8,6 +8,8 @@ lastUpdated: false
 import FeatureGrid from '../../components/features/FeatureGrid.astro';
 import FeatureLead from '../../components/features/FeatureLead.astro';
 import FeatureTile from '../../components/features/FeatureTile.astro';
+import OnWindows from '../../components/OnWindows.astro';
+import WindowsSources from '../../components/WindowsSources.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
 {/* For people deciding to install and for links shared in communities: everything worth asking "does it do X?" about, at
@@ -18,10 +20,11 @@ import guide from '@repo/contracts/guide/guide.json';
 ## Glucose at a glance
 
 <FeatureGrid>
-  <FeatureTile icon="status_bar_notification" title="Status bar" shot="statusBar" shotWidth={400}>A Live Update chip, an icon, or with root, text next to the clock. With your pump's active insulin too.</FeatureTile>
+  <FeatureTile icon="status_bar_notification" title="Status bar" shot="statusBar" shotWidth={400}>A Live Update chip from Android 16 on, an icon, or with root, text next to the clock. With your pump's active insulin too.</FeatureTile>
   <FeatureTile icon="widgets" title="Home screen widgets" shot="widget">Glucose, chart and time in range, without opening the app.</FeatureTile>
   <FeatureTile icon="screen_lock_portrait" title="Lock screen" shot="lockscreen">A widget around the fingerprint sensor, with root. No duplicate notification under it.</FeatureTile>
   <FeatureTile icon="notifications" title="Notification">Your glucose with its graph, on the lock screen too. Or none at all.</FeatureTile>
+  <FeatureTile icon="music_note" title="Android Auto" shot="carCard" shotWidth={246}>Your glucose in the car, on the cover of the music that plays. It needs a wide screen and notification access. Tried in one real car so far.</FeatureTile>
   <FeatureTile icon="trending_up" title="A trend arrow you can trust">From your readings, minutes sooner than the sensor's. With a MiniMed pump, the pump's own arrows.</FeatureTile>
   <FeatureTile icon="keyboard_double_arrow_up" title="Arrow styles">As on your pump or in your sensor's app, or yours: a precise angle, the number of arrows like a MiniMed pump, or 45° steps like a FreeStyle Libre.</FeatureTile>
   <FeatureTile icon="donut_large" title="Beside the glucose" shot="card">Three metrics you choose: your pump's active insulin, time in range, GMI, average or variability. Your pump's status and your last treatment join them while they last, and you say how many show and in which order.</FeatureTile>
@@ -34,7 +37,7 @@ import guide from '@repo/contracts/guide/guide.json';
 
 <FeatureGrid>
   <FeatureTile icon="dia_pump" title="Which pumps">MiniMed 780G and any pump AAPS, Loop, Trio or OpenAPS runs. Omnipod 5 on the same phone, not yet tried with a real one. Tandem, history only. <a href="/pumps/">How each one connects</a></FeatureTile>
-  <FeatureTile icon="dia_insulin_rapid" title="Active insulin" shot="pumpCard">Beside your glucose, with the insulin going in now, and as a graph under your glucose. In the status bar and the menu bar too, if you like.</FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Active insulin" shot="pumpCard">Beside your glucose, with the insulin going in now, and as a graph under your glucose. In the menu bar, <OnWindows>the taskbar </OnWindows>or the status bar too, if you like.</FeatureTile>
   <FeatureTile icon="sync_alt" title="What the pump is doing">Auto mode, temporary targets, and insulin suspended or stopped, beside your glucose and in the Live Update.</FeatureTile>
   <FeatureTile icon="timer" title="Infusion set, reservoir, battery">How long each one lasts. Pick the infusion sets you use from a list with drawings. Log a set change from the widget, the notification or the menu bar, without opening Sukrara. Android reminds you when it is due, and every day until you change it.</FeatureTile>
   <FeatureTile icon="receipt_long" title="Boluses in your treatments">Read-only, with what the pump really gave. Automatic doses are kept apart and never quiet an alert.</FeatureTile>
@@ -53,6 +56,7 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="bedtime" title="Night alerts">Their own thresholds and rules at night.</FeatureTile>
   <FeatureTile icon="snooze" title="Remind less or mute">Right on the alert. Mute them all for up to 8 hours.</FeatureTile>
   <FeatureTile icon="notifications_active" title="Through Do Not Disturb">If you let Sukrara through.</FeatureTile>
+  <FeatureTile icon="screen_lock_portrait" title="Over the lock screen">On Android, an alarm shows your glucose with *Treatment* and *Mute* in big buttons. The rest stays locked.</FeatureTile>
   <FeatureTile icon="notification_add" title="On your watch">Alerts as notifications of their own, if you want.</FeatureTile>
   <FeatureTile icon="group" title="Followers are told">When a very low gets no answer.</FeatureTile>
 </FeatureGrid>
@@ -63,11 +67,11 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="share" title="Invite with a link or QR code" shot="share" shotWidth={300}>Single use. You approve each person.</FeatureTile>
   <FeatureTile icon="key" title="End-to-end encrypted">Over public Nostr relays. No account, no server to host.</FeatureTile>
   <FeatureTile icon="bluetooth" title="Bluetooth nearby">No internet needed when you're close.</FeatureTile>
-  <FeatureTile icon="person" title="Follow someone">On Android or a Mac, with alerts of your own.</FeatureTile>
+  <FeatureTile icon="person" title="Follow someone">On a Mac, <OnWindows>a PC </OnWindows>or another Android phone, with alerts of your own.</FeatureTile>
   <FeatureTile icon="water_drop" title="Yours or someone else's">One app wears or follows: pick it in setup, change it any time in Settings › Source. The Mac only asks where it comes from.</FeatureTile>
   <FeatureTile icon="edit_note" title="Followers can log">Insulin and carbs, if you allow them.</FeatureTile>
   <FeatureTile icon="person_remove" title="Told when someone stops">Your phone says who stopped following, even if their phone was offline then.</FeatureTile>
-  <FeatureTile icon="smartphone" title="Where the readings stopped">Followers see your source and sensor. With no readings they know if it's your phone or, say, LibreLinkUp.</FeatureTile>
+  <FeatureTile icon="smartphone" title="Where the readings stopped">Followers see your source and sensor. With no readings they know if it's your phone or, say, LibreLinkUp, and they hear when the sensor ended.</FeatureTile>
   <FeatureTile icon="history" title="Stop following, keep the history">Follow a Sukrara or read another source, never both: another source asks first, and leaving asks which settings and history stay.</FeatureTile>
   <FeatureTile icon="backup" title="New phone">Your followers come with you, from a recovery code or your password manager.</FeatureTile>
 </FeatureGrid>
@@ -77,7 +81,7 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="dia_insulin_rapid" title="Insulin, carbs and notes" shot="treatments" shotWidth={300}>Rapid and long-acting insulin in one form, now or earlier.</FeatureTile>
   <FeatureTile icon="lock_open" title="Without unlocking" shot="lockTreatment" shotWidth={300}>From the notification, a widget, an alert or Quick Settings.</FeatureTile>
-  <FeatureTile icon="dia_pen" title="NovoPen Echo® Plus">Tap it to the phone: the dose shows big, priming apart. Add carbs right there.</FeatureTile>
+  <FeatureTile icon="dia_pen" title="NovoPen Echo® Plus">Tap it to the phone: the dose shows big, priming apart. Add carbs right there. Each pen in its model and colour.</FeatureTile>
   <FeatureTile icon="receipt_long" title="Your log">31 days with the glucose at the time. Edit, add a note or undo.</FeatureTile>
 </FeatureGrid>
 
@@ -86,7 +90,7 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="bar_chart" title="Glucose report" shot="macReport" shotWidth={400}>Time in ranges, average, GMI and variability, over 1 to 90 days.</FeatureTile>
   <FeatureTile icon="crown" title="Rewards">A laurel from 90 % in range, flowers from 95 %, a crown at 100 %.</FeatureTile>
-  <FeatureTile icon="history" title="Your whole history">Every reading and treatment stays, with no time limit, on the phone and the Mac. Just as fast after years.</FeatureTile>
+  <FeatureTile icon="history" title="Your whole history">Every reading and treatment stays, with no time limit, on the phone, <OnWindows>the PC </OnWindows>and the Mac. Just as fast after years.</FeatureTile>
   <FeatureTile icon="file_upload" title="Import your history">Everything from LibreView, Tidepool (your pump's history too), Tandem Source, your Nightscout site or a CSV file you open with Sukrara, years of it; CareLink's 90 days, all it keeps, with the pump's set changes, suspensions and alarms. Offered on home in your first days. LibreView opens inside Sukrara: sign in, tap its download, and the file comes straight in. Your own Nightscout site brings back everything by itself once; with it or your own CareLink, missing days come back by themselves.</FeatureTile>
   <FeatureTile icon="file_export" title="Export">A CSV in LibreView's format, without your name.</FeatureTile>
 </FeatureGrid>
@@ -97,9 +101,10 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="dia_sensor" title="FreeStyle Libre 3 / 3 Plus">Read directly. Start one with a tap of the phone.</FeatureTile>
   <FeatureTile app="juggluco" title="Through Juggluco">FreeStyle Libre 2 / 2 Plus, Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide, Aidex X.</FeatureTile>
   <FeatureTile icon="science" title="Directly, not yet tested">Dexcom G6, G7 / ONE+, G7 15 Day / Stelo, Accu-Chek SmartGuide, Aidex X / LinX.</FeatureTile>
+  <FeatureTile icon="cloud" title="Through Dexcom Share, not yet tested">Dexcom G6, G7, G7 15 Day and ONE+, with the Dexcom app on any phone, iPhone too.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Through a MiniMed 780G">Instinct, Simplera Sync or Guardian 4, the sensor your pump reads. Without internet, with MiniMed Mobile on the same Android phone.</FeatureTile>
   <FeatureTile icon="dia_sensor" title="Your sensor, drawn">Settings opens with your sensor and the days it has left. If the source doesn't say which one you wear, choose it from 30, by brand: that also sets how long it lasts. On Android.</FeatureTile>
-  <FeatureTile icon="timer" title="Sensor end">A countdown, reminders, and your calendar if you want. From any source: set the start and the length where it doesn't say them. Once it ends, a button opens the app that starts the next one.</FeatureTile>
+  <FeatureTile icon="timer" title="Sensor end">A countdown, reminders, and your calendar if you want. From any source: set the start and the length where it doesn't say them. If it goes on after its end, so does the countdown, and you see for how long. Once it stops, a button opens the app that starts the next one.</FeatureTile>
 </FeatureGrid>
 
 ## Works with
@@ -116,6 +121,7 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="sync_alt" title="Direct or LibreLinkUp, side by side">Picking LibreLinkUp for your own Libre 3 first shows both paths drawn: reading the sensor directly is every minute, needs no internet, still uploads to LibreView, and you can go back to the Libre app any day.</FeatureTile>
   <FeatureTile icon="schedule" title="LibreView maintenance">LibreLinkUp stops while Abbott services LibreView: Sukrara says so and until when, warns you before a planned window, and the no-data alert says why.</FeatureTile>
   <FeatureTile app="libreview" title="Treatments beside the Libre app">While the Libre app uploads your glucose, Sukrara sends your insulin, carbs and notes to LibreView too, as a second device. Log each one in one app only.</FeatureTile>
+  <FeatureTile icon="cloud" title="Keep the Dexcom app">Reads your glucose, or someone else's, from Dexcom Share, through the internet, while the Dexcom app keeps the sensor and its alarms. Not yet tested with a real Dexcom, and it can stop any day. Dexcom's terms don't allow other apps to sign in, and Dexcom could suspend the account: it's yours, so you decide. <a href="/android/#dexcom">What it needs</a></FeatureTile>
   <FeatureTile icon="cloud" title="MiniMed CareLink">Your 780G's glucose, boluses and meals, and your last 90 days. With MiniMed Mobile on an iPhone too, or to follow someone with a care partner account. Sukrara never sees your password.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Tandem Source">Brings back a t:slim X2 or Mobi's history: its sensor readings, boluses and carbs. Tandem's terms don't allow other apps, so Sukrara warns you first.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Omnipod 5">On Android, with the Omnipod 5 app on the same phone, your pump shows beside your own glucose, from its notifications, offline: the mode, active insulin and its alarms, in the app's own words in any language. Never tried with a real Omnipod 5.</FeatureTile>
@@ -138,9 +144,32 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile app="juggluco" title="Juggluco on your network">Reads it on your home Wi-Fi, with alerts of its own.</FeatureTile>
   <FeatureTile app="nightscout" title="No phone app needed">Reads a Nightscout site: glucose in the menu bar, alerts and treatments, and its whole history comes back by itself.</FeatureTile>
   <FeatureTile app="libreview" title="LibreLinkUp on the Mac">Reads the Libre app's glucose, yours or someone else's with your own account, about 30 seconds late: no phone app needed. Your treatments stay on the Mac.</FeatureTile>
+  <FeatureTile icon="cloud" title="Dexcom Share on the Mac">Your Dexcom's glucose in the menu bar, with alerts, from the Dexcom app on any phone: no Sukrara on the phone needed. Not yet tested. Your treatments stay on the Mac. <a href="/mac/#dexcom">Before you sign in</a></FeatureTile>
   <FeatureTile icon="dia_pump" title="MiniMed CareLink on the Mac">A 780G's glucose, boluses and meals, about 2 minutes late: no phone app needed, or someone's with a care partner account. If your phone runs Sukrara, the Mac follows it.</FeatureTile>
   <FeatureTile icon="volume_up" title="Read aloud">⌃⇧⌘G, from any app.</FeatureTile>
 </FeatureGrid>
+
+## On your Windows PC
+
+<OnWindows>
+  <p slot="before">Sukrara for Windows isn’t out yet. This is what it will do.</p>
+</OnWindows>
+
+<FeatureGrid>
+  <FeatureTile icon="status_bar_notification" title="On the taskbar" shot="winPanel" shotWidth={300}>Your glucose or someone else's beside the clock, with its arrow and the last 3 hours. The panel is a click away.</FeatureTile>
+  <FeatureTile icon="open_in_new" title="Or floating">Drag it off the taskbar and it stays over your other windows, on any screen, in three sizes. Drag it back when you like.</FeatureTile>
+  <FeatureTile icon="palette" title="Your taskbar, your way">A pill when very low or very high, or always; your range's colour or the taskbar's; the arrow, the last 3 hours, or both.</FeatureTile>
+  <FeatureTile icon="monitoring" title="One window for the rest" shot="winHome" shotWidth={400}>The graph as large as you like, your treatments, the report and your insulin pump.</FeatureTile>
+  <FeatureTile icon="notifications_active" title="The same alarms">The phone's sounds, automatic mute and repeats. A very low rings until you answer. On a PC that sleeps or is off, nothing rings.</FeatureTile>
+  <FeatureTile icon="edit_note" title="Log and report" shot="winTreatment" shotWidth={360}>Treatments and the glucose report, with a CSV export.</FeatureTile>
+  <FeatureTile icon="restart_alt" title="It says so if it stops">It opens again by itself after a crash. If it can't, Windows tells you that Sukrara may have stopped.</FeatureTile>
+  <FeatureTile icon="visibility_off" title="Hidden while you share your screen">For an hour or until tomorrow, with a right-click. Over a film or a game it hides by itself.</FeatureTile>
+  <FeatureTile icon="volume_up" title="Read aloud">Ctrl+Alt+Shift+G, from any app.</FeatureTile>
+</FeatureGrid>
+
+<WindowsSources />
+
+[How to get it, and what it can't do](/windows/)
 
 ## On your Garmin watch
 
@@ -179,11 +208,13 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="privacy" title="No account, no tracking">No ads or analytics. Your data stays on your phone.</FeatureTile>
   <FeatureTile icon="code" title="Free and open source">GPL-3.0, on GitHub.</FeatureTile>
-  <FeatureTile icon="restart_alt" title="Keeps working">Restarts itself, and monitors even before you unlock.</FeatureTile>
+  <FeatureTile icon="restart_alt" title="Keeps working">Restarts itself, on the phone, <OnWindows>the PC </OnWindows>and the Mac, and monitors even before you unlock the phone.</FeatureTile>
   <FeatureTile icon="mail" title="Report a problem">By email, from the app. You see everything that goes, and can cover what's private in a picture. Never a glucose value or a name. Android.</FeatureTile>
   <FeatureTile icon="warning" title="Nothing fails silently">A blocked feature says so, with the fix.</FeatureTile>
   <FeatureTile icon="update" title="Says which app to update">Phone, watch or follower on another version: the one you look at names the app to update, with its button, and the older one is told too. The watch keeps your glucose.</FeatureTile>
   <FeatureTile icon="battery_full" title="Easy on the battery">Made to run all day in the background.</FeatureTile>
-  <FeatureTile icon="settings" title="Settings explained">Organized, searchable, with good defaults.</FeatureTile>
+  <FeatureTile icon="settings" title="Settings explained">Organized, searchable, with good defaults. <a href="/gallery/">See the gallery</a></FeatureTile>
   <FeatureTile icon="public" title="English and Spanish">With your clock and number format.</FeatureTile>
 </FeatureGrid>
+
+Sukrara for iPhone is in development.

@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.banner.LocalNoticeContainer
+import app.mauri.sukrara.designsystem.motion.LocalPageBack
+import app.mauri.sukrara.designsystem.motion.ScreenHost
 import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.compose.NavControllerWrapper
 import com.android.settingslib.spa.framework.theme.SettingsTheme
@@ -59,7 +61,7 @@ fun SettingsChrome(content: @Composable () -> Unit) =
 /**
  * One settings page, SPA's SettingsScaffold in [SettingsChrome]: the large [title] (it matches the row that opened
  * it) expanded on open and collapsing into the top bar as the page scrolls, the expressive round back button
- * ([onBack]), the page in surfaceContainer. [content] scrolls in a column laid out like SPA's RegularScaffold: SPA's
+ * (what the back gesture does in a [ScreenHost], [onBack] outside one), the page in surfaceContainer. [content] scrolls in a column laid out like SPA's RegularScaffold: SPA's
  * widgets bring their own 16 dp side margin, other content adds it. [scroll] false: the content scrolls itself (a page
  * from another feature) and fills the space below the bar. [snackbar]: the page's own messages, above the navigation bar;
  * why something is greyed ([Greyed]) shows in it too. [actions]: icon buttons at the top bar's end (delete a
@@ -76,8 +78,9 @@ fun SettingsScaffoldPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SettingsChrome {
-        val back by rememberUpdatedState(onBack)
-        // SPA's back button asks its navigation for "back": ours is the caller's. Its rows' HighlightBox asks it once
+        // the arrow does what the back gesture does ([ScreenHost]); a page outside one, or an activity's first: [onBack]
+        val back by rememberUpdatedState(LocalPageBack.current ?: onBack)
+        // SPA's back button asks its navigation for "back". Its rows' HighlightBox asks it once
         // per row whether that row is the one a search result opened ([SettingsHighlight]).
         val nav =
             remember {

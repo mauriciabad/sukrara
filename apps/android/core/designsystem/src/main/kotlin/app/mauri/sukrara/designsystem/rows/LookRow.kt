@@ -29,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.Hyphens
@@ -60,7 +61,8 @@ fun lookTag(
 /**
  * An option of a list told apart by its drawing (which sensor, which infusion set): a button, as [ChoiceRow], whose
  * picture is 56 dp (SPA's row gives an icon 40). [tag] stands beside the [title], or under it when the line is full;
- * [tagDescription] is what TalkBack says for it. [inUse]: the one in effect. Put the rows in a [SettingsGroup].
+ * [tagDescription] is what TalkBack says for it. [inUse]: the one in effect. [spoken]: what TalkBack calls it where the
+ * [title] needs its group's to be told apart ("Blue"). Put the rows in a [SettingsGroup].
  */
 @Composable
 fun LookRow(
@@ -72,6 +74,7 @@ fun LookRow(
     tag: String? = null,
     tagDescription: String? = tag,
     inUse: Boolean = false,
+    spoken: String? = null,
 ) {
     val haptics = rememberHaptics()
     val state = listOfNotNull(stringResource(R.string.ds_in_use).takeIf { inUse }, tagDescription).joinToString()
@@ -85,8 +88,10 @@ fun LookRow(
                     .clickable(role = Role.Button) {
                         haptics.tick()
                         onClick()
-                    }.semantics(mergeDescendants = true) { if (state.isNotEmpty()) stateDescription = state }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    }.semantics(mergeDescendants = true) {
+                        if (state.isNotEmpty()) stateDescription = state
+                        spoken?.let { contentDescription = it }
+                    }.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -97,7 +102,7 @@ fun LookRow(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SettingsTitle(title)
+                        if (spoken == null) SettingsTitle(title) else Box(Modifier.clearAndSetSemantics {}) { SettingsTitle(title) }
                         tag?.let { RowTag(it, Modifier.clearAndSetSemantics {}) }
                     }
                     summary?.let { SettingsBody(it) }

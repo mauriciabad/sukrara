@@ -32,9 +32,15 @@ data class WearerSource(
         now: Instant,
     ): Boolean = Companion.connected(heardAt, every, now)
 
+    /**
+     * Until when what this status says of the sensor stands, as a moment a computer's No data can count from (alerts SPEC §1 "A source
+     * that must be asked"): for as long as the phone counts as connected, less [quietS], the silence No data itself allows.
+     */
+    fun saidAt(quietS: Long): Instant = at.plusSeconds(maxOf(0, 2 * every.coerceIn(60L, 3600L) + 120 - quietS))
+
     companion object {
         /** The sources a wearer shares from (status.json `sources`). */
-        val SHARED = setOf(SourceKind.Sensor, SourceKind.PhoneApp, SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed)
+        val SHARED = SourceKind.entries.filter { it.firstHand }.toSet()
 
         val FINE = setOf("live", "late", "connecting", "warmingUp")
 
@@ -68,6 +74,10 @@ data class WearerSource(
                     "pumpOutOfRange",
                     "pumpAppQuiet",
                     "pumpAppChanged",
+                    "dexcomAccess",
+                    "dexcomMissing",
+                    "dexcomQuiet",
+                    "dexcomChanged",
                 )
 
         /** The sensor families a follower names (status.json `sensors`: brand names, the same in every language). */

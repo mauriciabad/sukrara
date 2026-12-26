@@ -22,6 +22,21 @@ import app.mauri.sukrara.monitor.alerts.AlertChannels
  * ([AlertChannels.setDndBypass], `alert_alarm.<kind>.<generation>`).
  */
 object Channels {
+    /** Whether Android shows what is posted on [id]: the person hasn't turned the channel or its group off (a missing one counts as on). */
+    fun on(
+        nm: NotificationManager,
+        id: String,
+    ): Boolean =
+        runCatching {
+            val channel = nm.getNotificationChannel(id) ?: return@runCatching true
+            val groupOff = channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true
+            channel.importance != NotificationManager.IMPORTANCE_NONE && !groupOff
+        }.getOrDefault(true)
+
+    /** The glucose notification is up now: another that says the same can go. */
+    fun glucoseShown(nm: NotificationManager): Boolean =
+        runCatching { nm.activeNotifications.any { it.notification.channelId == GLUCOSE } }.getOrDefault(false)
+
     enum class Group(
         val id: String,
         @param:StringRes val nameRes: Int,
@@ -55,7 +70,7 @@ object Channels {
     const val STATUS = "status"
     const val REQUESTS = "requests"
     const val SENSOR = "sensor"
-    const val SENSOR_COUNTDOWN = "sensor.countdowns"
+    const val SENSOR_COUNTDOWN = app.mauri.sukrara.core.model.CountdownChannel.ID
     const val PEN_RESULTS = "pen.results"
     const val PEN_CHECK = "pen.check"
     const val TREATMENT_DRAFT = "treatment.draft"
@@ -309,6 +324,9 @@ object NotificationIds {
     const val SENSOR_ENDED = 12
     const val SENSOR_WARMUP = 13
     const val SENSOR_READY = 14
+
+    /** *Sensor ended* on a phone that doesn't read your own glucose (contracts/alerts/SPEC.md §10). */
+    const val SENSOR_ENDED_THERE = 15
     const val PEN_RESULTS = 20
 
     /** The set's reminder and the reservoir prompt (`pumpcare`). */

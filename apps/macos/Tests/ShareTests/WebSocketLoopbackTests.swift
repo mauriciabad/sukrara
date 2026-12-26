@@ -11,7 +11,7 @@ import Testing
 /// The production WebSocket factory against a relay on this Mac's loopback (127.0.0.1, plain ws://): never a real
 /// relay. #263: a relay that answers and then closes, met every 2 s for a day and a half, left 62,134 sockets in
 /// memory (4.7 GB): every `URLSessionWebSocketTask` stayed alive after it ended, with its connection and TLS chain.
-@Suite(.serialized)
+@Suite(.serialized, .endsInTime)
 struct WebSocketLoopbackTests {
     let factory = RelayWebSocketFactory()
 
@@ -48,6 +48,10 @@ struct WebSocketLoopbackTests {
         defer { socket.cancel() }
         try await socket.send("hi")
         _ = try await socket.receive()
+        // Someone goes on receiving, as `RelayPool` always does: Network.framework may read a pong only for a receive,
+        // so without one this waited forever now and then, every thread idle, and with it the whole run (#306).
+        let receiving = Task { while true { _ = try await socket.receive() } }
+        defer { receiving.cancel() }
         try await socket.ping()
     }
 

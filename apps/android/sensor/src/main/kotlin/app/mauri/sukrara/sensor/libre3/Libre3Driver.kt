@@ -5,6 +5,7 @@ package app.mauri.sukrara.sensor.libre3
 
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.sensor.SensorStart
 import app.mauri.sukrara.sensor.ble.BleLink
 import app.mauri.sukrara.sensor.ble.LinkStatus
 import app.mauri.sukrara.sensor.ble.SensorDriver
@@ -53,8 +54,12 @@ internal class Libre3Driver(
     private val log: (String) -> Unit = {},
     /** The newest life count already reported for this sensor (by an earlier driver; -1 = none). */
     lastLifeCount: Int = -1,
+    elapsedMs: () -> Long = clockMs,
 ) : SensorDriver {
     private var link: BleLink? = null
+
+    /** The start the stored values are timed from: the scan's, moved by the sensor's own count ([runs]). */
+    private val start = SensorStart(pairing.startEpoch, clockMs, elapsedMs) { events.onSessionStart(it) }
 
     // security session
     private var ctx = 0L
@@ -76,6 +81,7 @@ internal class Libre3Driver(
     private var outSeq = 1 // outgoing CCM sequence, restarts at 1 each session
     private var backfillRequested = false
     private var endedSeen = false // the patch status said the sensor has ended (PatchState)
+    private var patchLifeCount = 0 // the newest patch status's life count (min)
     private var rejections = 0 // authorization rejections in a row (another app took the sensor over)
     private val glucoseTimeout = Runnable { onGlucoseTimeout() }
 
@@ -324,6 +330,7 @@ internal class Libre3Driver(
 
         link?.cancel(glucoseTimeout)
         if (lifeCount == lastLifeCount) return
+        if (lifeCount > lastLifeCount) runs(lifeCount)
         lastLifeCount = lifeCount
         events.onStatus(LinkStatus.Live)
         events.onReading(current)
@@ -333,12 +340,37 @@ internal class Libre3Driver(
         val hist = u16(12)
         val histPoint =
             if (hist in VALID_MGDL && histLifeCount in 1..lifeCount) {
-                SensorGlucose(histLifeCount, hist, pairing.startEpoch + 60L * (histLifeCount + 1))
+                SensorGlucose(histLifeCount, hist, timeOf(histLifeCount))
             } else {
                 null
             }
-        histPoint?.let { events.onHistory(listOf(reading(it.epochSec, it.mgdl, null))) }
+        histPoint?.let { stored(listOf(it)) }
         events.onSensorGlucose(sensorGlucose, listOfNotNull(histPoint))
+    }
+
+    /**
+     * The sensor is in its minute [lifeCount] now (its patch status, a new live value): the saved start is on the clock from
+     * before when the phone's clock was changed since, or was wrong at the scan (#358). Nothing else says so: the stored
+     * values come after one of the two, and carry only their minute. [counting] = false: it was in that minute, maybe a
+     * while ago.
+     */
+    private fun runs(
+        lifeCount: Int,
+        counting: Boolean = true,
+    ) {
+        val ageS = 60L * (lifeCount + 1)
+        val earlyS = 60 + SensorStart.JITTER_S
+        if (counting) start.says(ageS, lateS = 60, earlyS = earlyS) else start.measured(ageS, earlyS)
+    }
+
+    /** When the value of [lifeCount] was measured (epoch s; Juggluco's `lifeCount2time`). */
+    private fun timeOf(lifeCount: Int): Long = (start.epochS ?: 0) + 60L * (lifeCount + 1)
+
+    /** The sensor's stored 5-minute values: never one later than now, which would pass for newer than the live reading (#355). */
+    private fun stored(values: List<SensorGlucose>) {
+        val now = clockMs() / 1000
+        val past = values.filter { it.epochSec <= now }.map { reading(it.epochSec, it.mgdl, null) }
+        if (past.isNotEmpty()) events.onHistory(past)
     }
 
     /** Encrypts a command and writes it to PatchControl (same framing as incoming packets). */
@@ -374,14 +406,17 @@ internal class Libre3Driver(
         val currentLifeCount = (d[8].toInt() and 0xFF) or ((d[9].toInt() and 0xFF) shl 8)
         val state = d[7].toInt() and 0xFF
         log("patch status: state=$state currentLifeCount=$currentLifeCount")
-        if (PatchState.ended(state, currentLifeCount, pairing.wearMin)) {
+        // an ended sensor's count may have stopped. The start first: one that moves says that the sensor goes on
+        if (currentLifeCount > 0) runs(currentLifeCount, counting = !PatchState.ended(state))
+        if (PatchState.ended(state)) {
             if (!endedSeen) {
                 endedSeen = true
                 events.onSensorEnded(pairing.serial)
             }
             if (PatchState.stopNow(state)) return stopForGood("patch state $state")
-            events.onStatus(LinkStatus.SensorEnded) // an expired sensor gets one glucose wait (grace period)
+            events.onStatus(LinkStatus.SensorEnded) // an expired sensor gets one glucose wait
         }
+        patchLifeCount = currentLifeCount
         if (currentLifeCount in 0 until pairing.warmupMin) {
             // no glucose yet: wait for the end of the warm-up instead of reconnecting every 2 minutes
             events.onStatus(LinkStatus.WarmingUp(pairing.warmupMin - currentLifeCount))
@@ -408,20 +443,20 @@ internal class Libre3Driver(
         var lifeCount = start
         while (i + 1 < d.size) {
             val v = u16(i)
-            if (v in VALID_MGDL) out += SensorGlucose(lifeCount, v, pairing.startEpoch + 60L * (lifeCount + 1))
+            if (v in VALID_MGDL) out += SensorGlucose(lifeCount, v, timeOf(lifeCount))
             i += 2
             lifeCount += HISTORY_STEP
         }
         if (out.isNotEmpty()) {
             log("history: ${out.size} values from lifeCount $start")
-            events.onHistory(out.map { reading(it.epochSec, it.mgdl, null) })
+            stored(out)
             events.onSensorGlucose(null, out)
         }
     }
 
-    /** Authorized but no glucose: reconnect. */
+    /** Authorized but no glucose: reconnect, also past the wear length (it may still send), until it says it ended. */
     private fun onGlucoseTimeout() {
-        if (endedSeen) return stopForGood("no glucose after the sensor's end")
+        if (endedSeen || PatchState.giveUp(patchLifeCount, pairing.wearMin)) return stopForGood("no glucose after the sensor's end")
         fail("no glucose data after authorizing")
     }
 

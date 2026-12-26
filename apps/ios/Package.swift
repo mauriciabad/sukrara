@@ -1,0 +1,70 @@
+// swift-tools-version: 6.2
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import PackageDescription
+
+// Tests without a simulator (`swift test` here, on the Mac): what the screens show in which state and how it is worded.
+// The app itself is built by Sukrara.xcodeproj, which compiles the same files; no product comes from this package.
+let mainActorByDefault: [SwiftSetting] = [
+    .defaultIsolation(MainActor.self),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+]
+
+// `SUKRARA_KOTLIN=1 swift test --filter PhoneSharing` (Tests/sharing.sh builds it first): the hub with Android's engine in it, over a
+// relay of its own, against the Mac's follower. Without it nobody needs Kotlin here.
+let kotlin = Context.environment["SUKRARA_KOTLIN"] != nil
+
+let package = Package(
+    name: "SukraraPhone",
+    platforms: [.macOS(.v26), .iOS(.v26)],
+    dependencies: [.package(path: "../macos"), .package(path: "Sensor")],
+    targets: [
+        .target(
+            name: "PhoneModel",
+            dependencies: [
+                .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
+                .product(name: "SukraraGraph", package: "macos"), .product(name: "SukraraShare", package: "macos"),
+            ] + (kotlin ? ["SukraraKotlin"] : []),
+            path: "App",
+            // the app puts the parts together with what only iOS has
+            exclude: ["Live/Live.swift"],
+            sources: [
+                "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/SensorNotices.swift",
+                "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
+                "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
+                "Outside/BackgroundTime.swift",
+                "Debug/DebugScene.swift",
+                "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
+                "Debug/ExampleDesk.swift",
+            ],
+            // what `canImport` said is compiled in: another flag has it asked again
+            swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN")] : [])),
+        .testTarget(
+            name: "PhoneModelTests",
+            dependencies: [
+                "PhoneModel", .product(name: "SukraraShare", package: "macos"),
+                .product(name: "SukraraTesting", package: "macos"),
+            ],
+            path: "Tests/PhoneModelTests",
+            swiftSettings: mainActorByDefault + [.define("PHONE")]),
+        // the sensor's own (Sensor/Package.swift has them too), built here so that one `swift test` runs everything
+        .testTarget(
+            name: "SukraraSensorTests", dependencies: [.product(name: "SukraraSensor", package: "Sensor")],
+            path: "Sensor/Tests/SukraraSensorTests", swiftSettings: mainActorByDefault),
+    ]
+        + (kotlin
+            ? [
+                // a link to what Kotlin/ builds
+                .binaryTarget(name: "SukraraKotlin", path: "Kotlin/SukraraKotlin.xcframework"),
+                .testTarget(
+                    name: "PhoneSharingTests",
+                    dependencies: [
+                        "PhoneModel", .product(name: "SukraraShare", package: "macos"),
+                        .product(name: "SukraraTesting", package: "macos"),
+                    ],
+                    path: "Tests/PhoneSharingTests", swiftSettings: mainActorByDefault),
+            ] : []),
+    swiftLanguageModes: [.v6]
+)

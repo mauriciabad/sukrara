@@ -25,6 +25,9 @@ class CardWords private constructor(
     val muted: String = r.getString(R.string.badge_muted_short)
     val replaceSensor: String = r.getString(R.string.badge_replace_sensor)
     val replaceSensorShort: String = r.getString(R.string.badge_replace_sensor_short)
+
+    /** The pill's short words where the card is a notification's one row: what to do, the pill's icon says with what. */
+    val replaceSensorVerb: String = r.getString(R.string.badge_replace_sensor_verb)
     val sensorEndedPill: String = r.getString(R.string.badge_sensor_ended)
     val sensorEndedPillShort: String = r.getString(R.string.badge_sensor_ended_short)
     val backToNow: String = r.getString(R.string.chart_back_to_now)
@@ -134,6 +137,7 @@ class CardWords private constructor(
         when (renew) {
             SensorRenew.HERE, SensorRenew.PUMP -> null
             SensorRenew.LIBRE_APP -> r.getString(R.string.card_app_libre)
+            SensorRenew.DEXCOM_APP -> r.getString(R.string.card_app_dexcom)
             SensorRenew.JUGGLUCO -> r.getString(R.string.card_app_juggluco)
             SensorRenew.ITS_APP -> r.getString(R.string.card_app_its)
         }

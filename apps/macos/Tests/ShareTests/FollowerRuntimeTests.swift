@@ -54,7 +54,7 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
     return false
 }
 
-struct FollowerRuntimeTests {
+@Suite(.endsInTime) struct FollowerRuntimeTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 
@@ -96,6 +96,48 @@ struct FollowerRuntimeTests {
             break
         }
         #expect(shown)
+        await h.runtime.stop()
+    }
+
+    /// #408: after a start the relays bring back what the wearer's phone sent before its own update. Neither the person nor
+    /// the wearer's phone hears of it; a phone that really is older is told at its next message (contracts/protocol/sync/
+    /// other-version.json, over the relays).
+    @Test func anOldMessageAfterAStartTellsNobodyToUpdate() async throws {
+        let fixture = loadJSON("protocol/sync/other-version.json")
+        let keys = fixture["keys"] as! [String: [String: String]]
+        let events = fixture["events"] as! [String: Any]
+        let now = fixture["now"] as! Int
+        var state = FollowerState(
+            follower: SecretKeyHex(keys["F"]!["sec"]!)!, identity: keys["I"]!["pub"]!, token: "t", code: "0000",
+            pair: nil, me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
+        state.status = .active
+        state.sid = fixture["sid"] as? String
+        state.epochs = [.init(n: 1, g: SecretKeyHex(keys["G1"]!["sec"]!)!)]
+        state.devices = [keys["D"]!["pub"]!]
+        state.writers = [keys["W"]!["pub"]!]
+        let secrets = InMemorySecretStore()
+        secrets.write(try state.encoded(), account: KeychainStore.followerAccount)
+        let h = RuntimeHarness(now: now, secrets: secrets)
+        func push(_ name: String) async throws {
+            await h.hub.push(try #require(SignedEvent.decode(json: JSONText.encode(events[name]!))))
+        }
+        let identity = SecretKeyHex(keys["I"]!["sec"]!)!
+        let notice = JSONText.encode(FollowerMessages.versionBody())
+        @Sendable func notices() async -> Int {
+            await h.hub.published().filter { (try? crypto.unwrap($0, with: identity))?.content == notice }.count
+        }
+        await h.runtime.start()
+        try await push("treatment-old")
+        try await push("writer-readable")  // events are read in order: once this one is stored, the old one was judged
+        #expect(await eventually { (try? await h.stores.treatments.load().entries.count) == 1 })
+        #expect(await notices() == 0)
+
+        try await push("live-older")
+        for await snapshot in await h.runtime.snapshots() where snapshot.update != nil {
+            #expect(snapshot.update == .wearer)
+            break
+        }
+        #expect(await eventually { await notices() == 1 })
         await h.runtime.stop()
     }
 
@@ -489,7 +531,7 @@ final class HistoryGate: @unchecked Sendable {
 
 /// PROTOCOL-v2 "Missing history" on a fake clock: 90 s after the backfill the runtime asks once for the empty hours
 /// of a live stream, checks again 90 s later without asking twice, and asks again only 30 min after its last request.
-struct FollowerRuntimeHistoryTests {
+@Suite(.endsInTime) struct FollowerRuntimeHistoryTests {
     static let historyDelay: Double = 90
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
@@ -586,7 +628,7 @@ final class FlakySecretStore: SecretStoring, @unchecked Sendable {
 
 /// r-code-mac H2: an unreadable Keychain at start is retried (backoff and every reconnect) and the snapshot says this
 /// Mac still follows, so the app keeps alerting on the stored readings.
-struct KeychainRetryTests {
+@Suite(.endsInTime) struct KeychainRetryTests {
     let v = OgsVectors.shared
     let requested = LinkState.requested(code: "0000", wearer: nil, pairing: nil)
 

@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.LifeFrom
 import app.mauri.sukrara.core.model.LifeSettings
 import app.mauri.sukrara.core.model.SaidSensor
 import app.mauri.sukrara.core.model.SensorLives
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceKind
@@ -35,24 +36,26 @@ data class NsSensor(
     /** The end: the start plus the source's wear length. */
     val end: Instant get() = start.plusSeconds(wearMin * 60L)
 
-    /** The hub's state of this sensor at [now], the newest reading taken at [latest]: warming, active or ended. */
+    /** The hub's state of this sensor at [now], the newest reading taken at [latest] ([SensorTiming.phase]). */
     fun state(
         latest: Instant?,
         now: Instant,
     ): SensorState =
-        when {
-            !now.isBefore(end) -> {
-                SensorState.Ended
-            }
-
-            SensorTiming.warming(start.epochSecond, warmupEnd.epochSecond, latest?.epochSecond, now.epochSecond) -> {
-                SensorState.WarmingUp(warmupEnd, id)
-            }
-
-            else -> {
-                SensorState.Active(end, id)
-            }
+        when (SensorTiming.phase(start.epochSecond, warmupEnd.epochSecond, end.epochSecond, latest?.epochSecond, now.epochSecond)) {
+            SensorPhase.WARMING -> SensorState.WarmingUp(warmupEnd, id)
+            SensorPhase.ACTIVE -> SensorState.Active(end, id)
+            SensorPhase.PAST_END -> SensorState.PastEnd(end, id)
+            SensorPhase.ENDED -> SensorState.Ended
         }
+
+    /**
+     * What a source says of this sensor: [state], but never that it ended. The newest reading it knows ([latest]) is gone at
+     * each start, and a site or an account doesn't say when a sensor ends: the hub decides, from the stored readings.
+     */
+    fun said(
+        latest: Instant?,
+        now: Instant,
+    ): SensorState = state(latest, now).let { if (it == SensorState.Ended) SensorState.PastEnd(end, id) else it }
 }
 
 /**

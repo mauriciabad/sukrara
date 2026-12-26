@@ -129,7 +129,7 @@ class UpdateModuleTest {
                         channel = "app.updates",
                         channelGroup = "info",
                         group = "app.mauri.sukrara.INFO",
-                        post = { posted += it },
+                        post = { posted += it().build() },
                         cancel = { cancelled++ },
                         openAbout = { Intent("app.mauri.sukrara.action.ABOUT_PAGE").setPackage(app.packageName) },
                     ),

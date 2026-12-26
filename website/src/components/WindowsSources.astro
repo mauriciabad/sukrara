@@ -1,0 +1,14 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A paragraph with the sources Sukrara for Windows reads instead of a phone (lib/windows.ts); nothing while it reads none.
+import { windowsGlucoseSources } from '../lib/windows';
+
+const t = Astro.locals.t;
+const lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
+const names = windowsGlucoseSources.map((source) => t(`site.windows.source.${source}`));
+const list = new Intl.ListFormat(lang, { type: 'disjunction' }).format(names);
+---
+
+{names.length > 0 && <p>{t('site.windows.sources', { list })}</p>}

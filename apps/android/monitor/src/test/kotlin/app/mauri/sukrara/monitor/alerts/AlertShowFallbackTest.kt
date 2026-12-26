@@ -57,9 +57,9 @@ class AlertShowFallbackTest {
             inner.showPlain(firing, settings, silent, who)
         }
 
-        override fun showProblem(group: AlertGroup, silent: Boolean) {
+        override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
             if (group in problemFails) throw IllegalArgumentException("no channel")
-            inner.showProblem(group, silent)
+            inner.showProblem(group, kind, silent)
         }
     }
 
@@ -193,6 +193,23 @@ class AlertShowFallbackTest {
             runtime.reshow(AlertKind.LOW.wire)
             assertEquals(listOf("show low", "plain resume low"), rig.presenter.log)
             assertTrue("Show:level IllegalStateException" in rig.published.failedSteps)
+        }
+
+    /** The app's language changed: what is up is said again silently; one swiped away stays away. */
+    @Test fun aNewLanguageSaysAgainOnlyWhatIsUp() =
+        runTest {
+            val runtime = runtime()
+            runtime.onState(rig.wearerState(latest = rig.reading(60)))
+            runtime.retell()
+            assertEquals(listOf("show low", "resume low"), rig.presenter.log)
+            runtime.dismissed(
+                AlertKind.LOW.wire,
+                rig.presenter.posts
+                    .last()
+                    .id,
+            )
+            runtime.retell()
+            assertEquals(listOf("show low", "resume low"), rig.presenter.log)
         }
 
     @Test fun failureLinesCarryNoGlucoseValues() =

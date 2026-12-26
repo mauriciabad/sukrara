@@ -111,6 +111,9 @@ class InMemoryReadingsRepository : ReadingsRepository {
     /** The kept history's fence, as Room's ([ReadingRank.plan]); null = none. */
     var fence: Instant? = null
 
+    /** The readings of the clock from before it was set back, as Room's; none by default. */
+    var earlier: (Reading) -> Boolean = { false }
+
     override fun window(from: Instant): Flow<List<Reading>> = readings.map { all -> all.filter { it.t >= from } }
 
     override fun latest(): Flow<Reading?> = readings.map { it.lastOrNull() }
@@ -123,7 +126,7 @@ class InMemoryReadingsRepository : ReadingsRepository {
     override suspend fun upsert(readings: List<Reading>) {
         // as in Room: THE rank rule, one reading per measurement
         this.readings.update { current ->
-            val plan = ReadingRank.plan(current, readings, fence)
+            val plan = ReadingRank.plan(current.filterNot(earlier), readings, fence)
             val gone = plan.remove.map { it.t to it.source }.toSet()
             (current.filterNot { (it.t to it.source) in gone } + plan.upsert).associateBy { it.t to it.source }.values.sortedBy { it.t }
         }
@@ -152,10 +155,10 @@ class InMemoryReadingsRepository : ReadingsRepository {
             StoredSpan(t.size, t.minOrNull(), t.maxOrNull(), t.map { Math.floorDiv(it.epochSecond, GLUCOSE_SLOT_S) }.distinct().size)
         }
 
-    override suspend fun deleteAll(): Int {
-        val before = readings.value.size
-        readings.value = emptyList()
-        return before
+    override suspend fun deleteAll(before: Instant?): Int {
+        val had = readings.value.size
+        readings.update { all -> if (before == null) emptyList() else all.filter { it.t >= before } }
+        return had - readings.value.size
     }
 }
 
@@ -195,6 +198,18 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
             .filter { it.treatment.modifiedAt > since }
             .sortedBy { it.treatment.modifiedAt }
 
+    override suspend fun recent(
+        since: Instant,
+        newest: Int,
+    ): List<TreatmentRecord> {
+        val logged = records.value.values.filterNot { it.imported || it.fromLink }
+        val changed = logged.sortedByDescending { it.treatment.modifiedAt }.take(newest)
+        val dated = logged.sortedByDescending { it.treatment.at }.take(newest)
+        return records.value.values
+            .filter { it.treatment.modifiedAt > since || it.treatment.at > since || it in changed || it in dated }
+            .sortedBy { it.treatment.modifiedAt }
+    }
+
     override suspend fun replace(record: TreatmentRecord) = records.update { it + (record.treatment.id to record) }
 
     override suspend fun span(
@@ -215,7 +230,13 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
             .filter { !it.treatment.deleted && it.treatment.at >= from && it.treatment.at < to }
             .sortedBy { it.treatment.at }
 
-    override suspend fun deleteAll() = records.update { emptyMap() }
+    /** As Room's: with [before], what was logged here since then stays. */
+    override suspend fun deleteAll(before: Instant?) =
+        records.update { all ->
+            all.filterValues { r ->
+                before != null && r.treatment.modifiedAt >= before && r.creator == null && !r.imported && (r.via == null || r.fromWatch)
+            }
+        }
 
     /** Everything stored, tombstones included (the import fake reads it). */
     val all: List<TreatmentRecord> get() = records.value.values.toList()

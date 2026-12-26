@@ -33,6 +33,10 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
     /// `channels`: on the Mac only its `careLink` channel): about 90 s late, 24 h back, boluses, meals and the sensor's
     /// time left (life `maybeEnd`).
     case miniMed
+    /// Dexcom Share, the server the Dexcom app uploads to for its followers (https, the Dexcom account of the phone with the
+    /// sensor): glucose every 5 minutes, about 90 s late, the last 24 hours; nothing of the sensor or treatments (this Mac
+    /// keeps its own).
+    case dexcomShare
 
     /// The picker offers it (every source the Mac reads).
     public var offered: Bool { true }
@@ -46,19 +50,19 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         switch self {
         case .sukrara: .sukrara
         case .lanJuggluco: .network
-        case .nightscout, .libreLinkUp, .miniMed: .online
+        case .nightscout, .libreLinkUp, .miniMed, .dexcomShare: .online
         }
     }
     public var delaySeconds: Int {
         switch self {
         case .nightscout: 120
-        case .libreLinkUp, .miniMed: 90
+        case .libreLinkUp, .miniMed, .dexcomShare: 90
         case .sukrara, .lanJuggluco: 60
         }
     }
     /// How often its readings come, declared (sources.json `start_every_s`; MiniMed: its `careLink` channel's), nil =
     /// none: the cadence a value turns old by until its readings show it (`Freshness.withStale`).
-    public var startEverySeconds: Int? { self == .miniMed ? 300 : nil }
+    public var startEverySeconds: Int? { self == .miniMed || self == .dexcomShare ? 300 : nil }
     public var backfill: Bool { true }
     public var readings: Set<String> {
         switch self {
@@ -67,6 +71,7 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .nightscout: ["nightscout"]
         case .libreLinkUp: [LibreLinkUp.liveId, LibreLinkUp.graphId]
         case .miniMed: ["carelink"]
+        case .dexcomShare: [DexcomShare.readingId]
         }
     }
 
@@ -78,6 +83,7 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .lanJuggluco, .libreLinkUp: .start
         case .nightscout: .maybeStart
         case .miniMed: .maybeEnd
+        case .dexcomShare: .none
         }
     }
 
@@ -89,6 +95,7 @@ public enum SourceKind: String, CaseIterable, Sendable, Codable {
         case .nightscout: MacSettings.nightscoutWear
         case .libreLinkUp: MacSettings.libreLinkUpWear
         case .miniMed: MacSettings.miniMedWear
+        case .dexcomShare: MacSettings.dexcomWear
         }
     }
 }
@@ -151,8 +158,8 @@ public struct SourceSpec: Equatable, Sendable {
 
 /// THE rank rule (contracts/sources/dedup.json; Android `ReadingRank`): one reading per measurement whichever sources
 /// brought it. Readings of two sources within `window` (either way) are the same measurement, and so are two of a
-/// MiniMed pump's (`fiveMinutes`: one reading every 5 minutes) within `slot` with one value (`sameMgdl`), also of one same
-/// source: its clock is set by hand, so one reading can be minutes apart (#315). Another value is another reading: the
+/// MiniMed pump's or a Dexcom's (`fiveMinutes`: one reading every 5 minutes) within `slot` with one value (`sameMgdl`), also
+/// of one same source: a pump's clock is set by hand, so one reading can be minutes apart (#315). Another value is another reading: the
 /// newest is never dropped for an older one. The higher rank wins; equal ranks keep what is stored first; a
 /// source re-sending its own time replaces itself, or goes when a better one has that measurement; any other source never merges with itself. A lower reading only
 /// fills gaps: none between two better ones at most `gap` apart.
@@ -160,7 +167,9 @@ public enum ReadingRank {
     public static let window: TimeInterval = 120
     /// dedup.json `slot_s` and `slotSources`.
     public static let slot: TimeInterval = 150
-    public static let fiveMinutes: Set<String> = ["minimed", "carelink", "import-carelink"]
+    public static let fiveMinutes: Set<String> = [
+        "minimed", "carelink", "import-carelink", "dexcom-app", DexcomShare.readingId,
+    ]
     /// dedup.json `slot_mgdl`: one value, whatever unit it was shown in (mmol/L rounds to this).
     public static let sameMgdl = 1
     /// dedup.json `gap_s`.
@@ -176,8 +185,10 @@ public enum ReadingRank {
 
     private static let ranks: [String: Rank] = [
         "libre3": .sensor, "dexcom-g7": .sensor, "dexcom-g6": .sensor, "accu-chek-smartguide": .sensor,
-        "aidex-x": .sensor, "juggluco": .phoneApp, "minimed": .phoneApp, "juggluco-lan": .network,
-        "nightscout": .online, "librelinkup": .online, "carelink": .online, "librelinkup-graph": .onlineHistory,
+        "aidex-x": .sensor, "juggluco": .phoneApp, "minimed": .phoneApp, "dexcom-app": .phoneApp,
+        "juggluco-lan": .network,
+        "nightscout": .online, "librelinkup": .online, "carelink": .online, "dexcom-share": .online,
+        "librelinkup-graph": .onlineHistory,
         "relay": .sukrara, "nearby": .sukrara,
         "import-libreview": .imported, "import-tidepool": .imported, "import-file": .imported,
         "import-carelink": .imported, "import-tandem": .imported,
@@ -257,7 +268,7 @@ public enum ReadingRank {
         return pool.sorted { ($0.t, $0.source) < ($1.t, $1.source) }
     }
 
-    /// The readings of `incoming` (one MiniMed source's, oldest first) that aren't in `stored` (the same source's) yet: a
+    /// The readings of `incoming` (one `fiveMinutes` source's, oldest first) that aren't in `stored` (the same source's) yet: a
     /// reading read again on a clock placed another way stays the one stored, another value is another reading. A re-send
     /// of a stored time passes.
     public static func freshSlots(stored: [Reading], incoming: [Reading]) -> [Reading] {

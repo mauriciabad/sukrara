@@ -19,6 +19,7 @@ import app.mauri.sukrara.sensor.libre3.Libre3Protocol.CH_HISTORIC
 import app.mauri.sukrara.sensor.libre3.Libre3Protocol.CH_PATCH_STATUS
 import app.mauri.sukrara.sensor.pairing.Pairing
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,7 +44,9 @@ class Libre3DriverTest {
 
     private val pin = hex("9A948F6E")
     private val start = 1_700_000_000L
-    private val nowMs = 1_700_001_000_000L
+
+    /** The sensor's minute 1000, the packets'. */
+    private val nowMs = (start + 60L * 1001) * 1000
     private val savedAuth = ByteArray(149) { 7 }
     private val kEnc = ByteArray(16) { 0x11 }
     private val ivEnc = ByteArray(8) { 0x22 }
@@ -104,6 +107,15 @@ class Libre3DriverTest {
         val endedForGood = ArrayList<String>()
         val lost = ArrayList<String>()
         val pairingState = ArrayList<ByteArray>()
+        val starts = ArrayList<Long>()
+
+        /** What came first: the start that moved, or the end. */
+        val order = ArrayList<String>()
+
+        override fun onSessionStart(startEpoch: Long) {
+            starts += startEpoch
+            order += "start"
+        }
 
         override fun onStatus(status: LinkStatus) {
             statuses += status
@@ -123,6 +135,7 @@ class Libre3DriverTest {
 
         override fun onSensorEnded(serial: String) {
             ended += serial
+            order += "ended"
         }
 
         override fun onEndedForGood(serial: String) {
@@ -195,6 +208,15 @@ class Libre3DriverTest {
         val events = FakeEvents()
         val security = FakeSecurity()
         var clockMs = nowMs
+
+        /** The phone's monotonic clock: it goes on with [pass], never when [clockMs] is set. */
+        var elapsedMs = 5_000_000L
+
+        fun pass(minutes: Int) {
+            clockMs += minutes * 60_000L
+            elapsedMs += minutes * 60_000L
+        }
+
         val driver =
             Libre3Driver(
                 pairing(kAuth),
@@ -204,6 +226,7 @@ class Libre3DriverTest {
                 random = { it.fill(0xAB.toByte()) },
                 lastLifeCount = lastLifeCount,
                 log = { SentLog.line(it) },
+                elapsedMs = { elapsedMs },
             )
         val allChars =
             setOf(
@@ -355,6 +378,135 @@ class Libre3DriverTest {
         )
     }
 
+    /** #355: a stored value timed later than now never passes for the newest. */
+    @Test
+    fun aStoredValueLaterThanNowIsNoHistory() {
+        val s = Session()
+        s.connect()
+        s.challenge()
+        s.elapsedMs -= 45_000
+        s.clockMs = nowMs - 45_000 // the start still fits, and the stored value of this very minute would be 45 s ahead
+        s.live(1000, 121, storedAt = 1000)
+        assertEquals(listOf(nowMs / 1000 - 45), s.events.readings.map { it.t.epochSecond })
+        assertTrue(s.events.history.isEmpty())
+        assertEquals("LibreView counts by the sensor's minute", 1, s.events.sensorGlucose.size)
+    }
+
+    private fun le16(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte())
+
+    /** The sensor's live value of its minute [lifeCount], with the stored 118 of [storedAt]. */
+    private fun Session.live(lifeCount: Int, mgdl: Int, storedAt: Int = lifeCount - 5) =
+        packet(
+            CH_GLUCOSE,
+            le16(lifeCount) + le16(mgdl) + le16(0) + ByteArray(4) + le16(storedAt) + le16(118) + ByteArray(1) + le16(mgdl) + ByteArray(12),
+            33,
+            5,
+        )
+
+    private fun Session.patchStatus(lifeCount: Int, state: Int = 4) =
+        packet(CH_PATCH_STATUS, le16(lifeCount) + ByteArray(5) + byteArrayOf(state.toByte()) + le16(lifeCount) + ByteArray(2), 12, 7)
+
+    /** What the sensor kept of [from] and the 5 minutes after. */
+    private fun Session.stored(from: Int, a: Int, b: Int) = packet(CH_HISTORIC, le16(from) + le16(a) + le16(b), 6, 8)
+
+    private fun Session.storedTimes() =
+        events.history
+            .flatten()
+            .map { it.t.epochSecond }
+
+    /**
+     * #358: the phone's clock changed since the scan, or wrong when the sensor started; the app was closed since, so only the
+     * sensor's count can tell. It reconnects: what it kept is as old as it is, whichever message comes first.
+     */
+    @Test
+    fun storedValuesAreAsOldAsTheyAreWhateverTheClockDid() {
+        for (by in listOf(-3600L, 3600L, -86_400L, 40 * 86_400L)) {
+            for (liveFirst in listOf(true, false)) {
+                val s = Session()
+                s.clockMs += by * 1000
+                val now = s.clockMs / 1000
+                s.connect()
+                s.challenge()
+                if (liveFirst) s.live(1000, 121) else s.patchStatus(1000)
+                s.events.history.clear()
+                s.stored(970, 62, 63)
+                assertEquals("clock $by s, live first $liveFirst", listOf(now - 30 * 60, now - 25 * 60), s.storedTimes())
+                assertEquals(
+                    "LibreView's too",
+                    listOf(now - 30 * 60, now - 25 * 60),
+                    s.events.sensorGlucose
+                        .last()
+                        .second
+                        .map { it.epochSec },
+                )
+                assertEquals("the sensor's life counts from there too", listOf(start + by), s.events.starts)
+            }
+        }
+    }
+
+    /** #358, the issue's case: set back an hour while it runs, an hour passes, then the link is lost for 20 minutes. */
+    @Test
+    fun setBackWhileRunningThenAGap() {
+        for (by in listOf(-3600L, 3600L)) {
+            val s = Session()
+            s.connect()
+            s.challenge()
+            s.live(1000, 110)
+            s.clockMs += by * 1000
+            for (m in 1..60) {
+                s.pass(1)
+                s.live(1000 + m, 110)
+            }
+            assertEquals(listOf(start + by), s.events.starts)
+            s.driver.onDisconnected()
+            s.pass(20)
+            s.events.history.clear()
+            s.connect()
+            s.challenge()
+            s.patchStatus(1080)
+            s.stored(1060, 62, 63)
+            val now = s.clockMs / 1000
+            assertEquals("clock $by s", listOf(now - 20 * 60, now - 15 * 60), s.storedTimes())
+        }
+    }
+
+    /** The network's corrections of seconds, and a message that comes some seconds late, move nothing: no value gets a second time. */
+    @Test
+    fun aSmallCorrectionMovesNothing() {
+        val s = Session()
+        s.connect()
+        s.challenge()
+        s.patchStatus(1000)
+        for (m in 0..20) {
+            s.live(1000 + m, 110)
+            s.pass(1)
+            s.clockMs += if (m % 2 == 0) 9_000 else -9_000
+        }
+        assertTrue(s.events.starts.isEmpty())
+        assertEquals("one time per stored value", 21, s.storedTimes().distinct().size)
+    }
+
+    /** An ended sensor's count may have stopped: it never makes its last values look new, and one ahead of the clock is moved. */
+    @Test
+    fun anEndedSensorsCountNeverMakesItsValuesNewer() {
+        val late = Session()
+        late.pass(600)
+        late.connect()
+        late.challenge()
+        late.patchStatus(1000, state = 5)
+        late.stored(995, 62, 63)
+        assertEquals(listOf(start + 60L * 996, start + 60L * 1001), late.storedTimes())
+
+        val back = Session()
+        back.clockMs -= 3_600_000
+        back.connect()
+        back.challenge()
+        back.patchStatus(1000, state = 5)
+        back.stored(970, 62, 63)
+        assertEquals(listOf(start - 3600 + 60L * 971, start - 3600 + 60L * 976), back.storedTimes())
+        assertEquals("the end stays said", listOf("start", "ended"), back.events.order)
+    }
+
     /** A restarted driver (watchdog, Bluetooth on) doesn't report the last life count again as a new reading. */
     @Test
     fun aRestartedDriverDoesNotRepeatTheLastValue() {
@@ -394,6 +546,9 @@ class Libre3DriverTest {
         return s
     }
 
+    /** The sensor's minute of that packet: its live value's. */
+    private fun minuteOf(label: String) = libre3Trace[label].let { (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8) }
+
     /** A LO: the capped word's below-range flag (Juggluco's 8231) or, without it, uncapped and capped both below 40. */
     @Test
     fun belowRangeIsALoWithoutRateOrLibreViewValue() {
@@ -416,7 +571,11 @@ class Libre3DriverTest {
             assertEquals(label, listOf("cancel"), s.link.take()) // a LO is data: the glucose timer stops
             assertEquals(label, LinkStatus.Live, s.events.lastStatus())
             // no number for LibreView; the 5-minute point (42) still goes
-            assertEquals(label, listOf(null to listOf(SensorGlucose(2985, 42, start + 60L * 2986))), s.events.sensorGlucose)
+            assertEquals(
+                label,
+                listOf(null to listOf(SensorGlucose(2985, 42, now - 60L * (minuteOf(label) - 2985)))),
+                s.events.sensorGlucose,
+            )
         }
     }
 
@@ -441,7 +600,7 @@ class Libre3DriverTest {
                     .sensorRate,
             )
             assertEquals(label, listOf("cancel"), s.link.take())
-            val lifeCount = libre3Trace[label].let { (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8) }
+            val lifeCount = minuteOf(label)
             assertEquals(
                 label,
                 SensorGlucose(lifeCount, kept, now, 2.5),
@@ -524,6 +683,22 @@ class Libre3DriverTest {
         assertEquals(listOf("3MH0001"), s.events.endedForGood)
         assertEquals(listOf("close"), s.link.take())
         assertEquals(LinkStatus.SensorEnded, s.events.lastStatus())
+    }
+
+    /** #343: at its wear length in state 4 the sensor still sends: no end said, and a lost link is tried again. */
+    @Test
+    fun aSensorPastItsWearLengthIsReadUntilItSaysItEnded() {
+        val s = Session()
+        s.connect()
+        s.challenge()
+        s.link.take()
+        // state 4, currentLifeCount 21605 = 0x5465
+        s.packet(CH_PATCH_STATUS, hex("6554" + "0000" + "0000" + "00" + "04" + "6554" + "0000"), cipherLen = 12, seq = 9)
+        assertTrue(s.events.ended.isEmpty())
+        s.link.take()
+        s.link.fire() // no glucose in 2 min: reconnect, never given up
+        assertTrue(s.events.endedForGood.isEmpty())
+        assertFalse("close" in s.link.take())
     }
 
     @Test

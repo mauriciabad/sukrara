@@ -68,11 +68,12 @@ class SensorLivesContractTest {
                     SensorState.Ended -> "ended"
                     is SensorState.WarmingUp -> "warming"
                     is SensorState.Active -> "active"
+                    is SensorState.PastEnd -> "past_end"
                     else -> "?"
                 }
             assertEquals(name, expect.getValue("state").jsonPrimitive.content, state)
         }
-        assertEquals("every case ran", 29, cases.size)
+        assertEquals("every case ran", 35, cases.size)
     }
 
     @Test

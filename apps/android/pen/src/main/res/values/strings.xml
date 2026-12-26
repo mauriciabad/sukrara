@@ -65,6 +65,7 @@
         <item quantity="other">%1$d earlier doses left out</item>
     </plurals>
     <string name="pen_ask_title">Log this pen in Sukrara?</string>
+    <string name="pen_ask_paying">If you turn it on, you can\'t pay with the phone while Sukrara is on the screen.</string>
     <string name="pen_turn_on">Turn on</string>
     <string name="pen_no">No</string>
     <string name="pen_read_failed_tip">Touch the phone where the circle is, take cards out of the case, and check the counter shows 0.</string>
@@ -91,7 +92,7 @@
     <string name="pen_undo_failed_text">Something changed since that read. Check your treatments in Sukrara.</string>
     <!-- The pen read's full-screen moment (PenMomentScreen) -->
     <string name="pen_moment_logged_rapid">Rapid insulin logged</string>
-    <string name="pen_moment_logged_long">Long insulin logged</string>
+    <string name="pen_moment_logged_long">Long-acting insulin logged</string>
     <plurals name="pen_moment_latest_of">
         <item quantity="one">Latest of %1$d injection logged</item>
         <item quantity="other">Latest of %1$d injections logged</item>

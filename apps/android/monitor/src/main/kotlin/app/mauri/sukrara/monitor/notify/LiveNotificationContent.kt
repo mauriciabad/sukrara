@@ -10,19 +10,23 @@ import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.graph.ArrowStyle
-import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.ChipFace
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.RangeState
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.Bands
 import app.mauri.sukrara.monitor.R
+import app.mauri.sukrara.monitor.sensorend.SensorEndPlan
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Text from resources, resolved when the notification is built (so this model stays testable on the JVM). */
 data class UiText(
@@ -52,7 +56,7 @@ data class NotificationPrefs(
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
     /** How the small icon and the chip draw the trend arrow (`graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
-    /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = private, a public "Monitoring" there. */
+    /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = in its place only "Monitoring" ([LiveNotificationContent.kept]). */
     val lockScreen: Boolean = true,
     /**
      * The lock-screen widget is on and *Hide the notification* too (`lock.widget`, `lock.hideNotification`): the posts
@@ -66,6 +70,8 @@ data class NotificationPrefs(
     val pump: PumpGlance? = null,
     /** *What the text shows* in the chip (`pump.iobBeside`, "124 2.4u"). */
     val shows: BarText = BarText.GLUCOSE,
+    /** The new sensor's warm-up countdown this notification carries ([WarmupCarrier]); null = none (off, swiped away). */
+    val warmup: WarmupCountdown? = null,
 )
 
 /**
@@ -90,11 +96,9 @@ data class LiveNotificationContent(
     val text: UiText?,
     /** The value is struck through (5–20 min old). */
     val strike: Boolean,
-    /** The Live Update chip's text ("138"; its icon is the arrow); null = icon only. */
-    val chip: UiText?,
+    /** The Live Update's chip while it has a value ("138"; its icon is the arrow); null = none. */
+    val chip: ChipFace?,
     val icon: Icon,
-    /** The widest [chip] gets with active insulin: without room for it the chip says the glucose alone; null without it. */
-    val chipWidest: String? = null,
     /** The trend's rate (mg/dL/min) the [Icon.TREND] arrow turns by and its band (doubled at ±3; contracts/trend). */
     val trendRate: Double? = null,
     val trendBand: Int? = null,
@@ -117,7 +121,7 @@ data class LiveNotificationContent(
      * role; null with none of it.
      */
     val sharing: SharingLine? = null,
-    /** [NotificationPrefs.lockScreen]: public on the lock screen, else private with a public "Monitoring". */
+    /** [NotificationPrefs.lockScreen]: public on the lock screen, else a locked phone gets [kept] in place of a value or an alert. */
     val lockScreen: Boolean = true,
     /**
      * The value's range in words for the Live Update's title on Android 17 (*In range*, *Low*, *High*…: the big value
@@ -141,12 +145,42 @@ data class LiveNotificationContent(
      * "1h 12m", which is cut): a different content, so crossing the hour posts again.
      */
     val pumpLong: Boolean = false,
+    /** The warm-up's bar and timer ([Layout.WARMUP]); null = none. */
+    val warmup: Warmup? = null,
 ) {
+    /**
+     * What a locked phone gets in place of a value or an alert while the person keeps the glucose off the lock screen: that
+     * Sukrara is monitoring, nothing it measured, not in its icon either. Its tap and buttons stay.
+     */
+    fun kept(): LiveNotificationContent =
+        LiveNotificationContent(
+            UiText(R.string.monitor_notif_public_title),
+            UiText(R.string.monitor_notif_public_text),
+            strike = false,
+            chip = null,
+            icon = Icon.APP,
+            readingAt = null,
+            tap = tap,
+            actions = actions,
+            lockScreen = lockScreen,
+            hideUnderWidget = hideUnderWidget,
+        )
+
+    /**
+     * The bar at [perMille]; [until] = the warm-up's end, null = over; [timed] = with the timer counting down to it. Not in
+     * its last minute, so it never runs below zero (the chip then says it in words).
+     */
+    data class Warmup(
+        val until: Instant?,
+        val perMille: Int,
+        val timed: Boolean = until != null,
+    )
+
     /**
      * [TREND] = the renderer's arrow for [trendRate]; [NUMBER] = the value and its trend, [VALUE] = the value alone,
      * [INSULIN] = the pump's active insulin ([pump]); the others are the states' icons.
      */
-    enum class Icon { TREND, NO_TREND, NUMBER, VALUE, INSULIN, NO_READINGS, SENSOR_ENDED, APP }
+    enum class Icon { TREND, NO_TREND, NUMBER, VALUE, INSULIN, NO_READINGS, SENSOR_ENDED, WARMUP, APP }
 
     enum class Layout {
         /** A promoted Live Update: the chip (arrow + value), MetricStyle expanded on Android 17. */
@@ -154,6 +188,9 @@ data class LiveNotificationContent(
 
         /** Colorized in the range colour with the renderer's header row and chart (no chip). */
         CARD,
+
+        /** The new sensor's warm-up: a Live Update with a bar and a timer, which is the chip too. */
+        WARMUP,
 
         /** Title and text only (no value, or nothing better allowed). */
         TEXT,
@@ -216,6 +253,52 @@ data class LiveNotificationContent(
             val detail = detail(state)
             // no value on the card: MiniMed's notification channel says why (home's reason in fewer words)
             val why = miniMed(state) ?: detail
+            val shown = shown(state, look, detail, why, prefs, now)
+            // a value always shows, and a sensor that ended: the countdown takes only the place of the states that wait
+            val waits = !look.shown && look.state != GlucoseLook.State.ENDED
+            return prefs.warmup?.takeIf { waits }?.let { warmingUp(shown, it, now) } ?: shown
+        }
+
+        /**
+         * [state]'s notification with the warm-up countdown [w] in it: one notification for the warm-up (#344), whatever the
+         * chip setting (there is no value for the chip until the first reading). Null once Sukrara gave up on the first
+         * reading, so a countdown nobody took back never hides what is wrong.
+         */
+        private fun warmingUp(
+            state: LiveNotificationContent,
+            w: WarmupCountdown,
+            now: Instant,
+        ): LiveNotificationContent? {
+            if (now.epochSecond >= w.until + SensorTiming.WARMUP_GRACE_S) return null
+            val over = now.epochSecond >= w.until
+            val timed = w.timed && SensorEndPlan.timed(w.until, now.epochSecond)
+            return state.copy(
+                title =
+                    if (over) {
+                        UiText(R.string.sensor_waiting_first_reading)
+                    } else {
+                        UiText(R.string.sensor_warmup_title, listOf(ClockText.time(w.until)))
+                    },
+                icon = Icon.WARMUP,
+                readingAt = null,
+                tap = Target.OpenApp,
+                actions = emptyList(),
+                layout = Layout.WARMUP,
+                warmup = Warmup(Instant.ofEpochSecond(w.until).takeUnless { over }, if (over) 1000 else w.perMille, timed),
+            )
+        }
+
+        private fun shown(
+            state: GlucoseState,
+            look: GlucoseLook,
+            detail: UiText?,
+            why: UiText?,
+            prefs: NotificationPrefs,
+            now: Instant,
+        ): LiveNotificationContent {
+            val last = state.latest
+            // the notice beside it doesn't say that the sensor ended either (SPEC §10)
+            if (look.state == GlucoseLook.State.ENDED && !state.alerts.sensorEndSure && last != null) return noReadings(last.t, why)
             return when (look.state) {
                 GlucoseLook.State.ENDED -> {
                     plain(
@@ -233,7 +316,14 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.WARMING_UP -> {
-                    plain(UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty())), detail, Icon.APP, Target.OpenApp)
+                    val ready = (state.sensor as? SensorState.WarmingUp)?.readyAt
+                    val title =
+                        when {
+                            ready == null -> UiText(DsR.string.ds_minimed_warming)
+                            !now.isBefore(ready) -> UiText(R.string.sensor_waiting_first_reading)
+                            else -> UiText(R.string.monitor_notif_warming_up, listOf(look.warmup.orEmpty()))
+                        }
+                    plain(title, detail, Icon.APP, Target.OpenApp)
                         .copy(hideUnderWidget = true)
                 }
 
@@ -246,18 +336,7 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.NO_READINGS -> {
-                    val at = state.latest!!.t
-                    LiveNotificationContent(
-                        title = UiText(R.string.monitor_notif_no_readings_since, listOf(at)),
-                        text = why,
-                        strike = false,
-                        chip = null,
-                        icon = Icon.NO_READINGS,
-                        readingAt = at,
-                        tap = Target.QuickTreatment(),
-                        actions = emptyList(),
-                        hideUnderWidget = true,
-                    )
+                    noReadings(state.latest!!.t, why)
                 }
 
                 GlucoseLook.State.VALUE -> {
@@ -267,6 +346,21 @@ data class LiveNotificationContent(
                 }
             }
         }
+
+        private fun noReadings(
+            at: Instant,
+            why: UiText?,
+        ) = LiveNotificationContent(
+            title = UiText(R.string.monitor_notif_no_readings_since, listOf(at)),
+            text = why,
+            strike = false,
+            chip = null,
+            icon = Icon.NO_READINGS,
+            readingAt = at,
+            tap = Target.QuickTreatment(),
+            actions = emptyList(),
+            hideUnderWidget = true,
+        )
 
         /**
          * A value: a Live Update when the chip is wanted and allowed and the root value isn't in the bar, else the card
@@ -285,14 +379,7 @@ data class LiveNotificationContent(
             val reading = state.latest!!
             val live = prefs.chip && prefs.promotionAllowed && !prefs.rootValue
             val insulin = prefs.pump?.insulin
-            // beside it when chosen; with no data from the pump, or old data a chip can't strike, a dash
-            val beside = insulin?.takeIf { prefs.shows.insulin && live && !look.strike }
-            val chip =
-                when {
-                    !live -> null
-                    look.strike -> UiText(R.string.monitor_chip_stale, listOf(reading.t))
-                    else -> UiText(R.string.monitor_chip_value, listOf(BarParts.chip(look.text!!, beside)))
-                }
+            val chip = if (live) ChipFace.of(look, reading.t.epochSecond, insulin, prefs.shows, prefs.unit) else null
             val trend = if (look.trend == TrendMark.ARROW) Icon.TREND else Icon.NO_TREND
             val icon =
                 when {
@@ -322,10 +409,12 @@ data class LiveNotificationContent(
                 title =
                     range?.let { UiText(R.string.monitor_notif_value_range, listOf(look.text!!, look.arrowText!!, UiText(it.words))) }
                         ?: UiText(R.string.monitor_notif_value, listOf(look.text!!, look.arrowText!!)),
-                // a sensor past its end whose readings keep arriving (#3): the value, and under it that it has ended
+                // a sensor past its end that still sends (#343), or has just ended (#3): the value, and under it that
                 text =
                     when {
-                        look.ended -> UiText(R.string.monitor_notif_sensor_ended_line)
+                        look.ended && state.alerts.sensorEndSure -> UiText(R.string.monitor_notif_sensor_ended_line)
+
+                        look.pastEnd -> UiText(R.string.monitor_notif_sensor_past_end_line)
 
                         // LibreView's maintenance says why the value ages (the value's age is struck already)
                         state.source.maintenance != null -> detail
@@ -336,14 +425,13 @@ data class LiveNotificationContent(
                     },
                 strike = look.strike,
                 chip = chip,
-                chipWidest = beside?.let { BarParts.chipWidest(prefs.unit, it) },
                 icon = icon,
                 trendRate = look.rate.takeIf { look.trend == TrendMark.ARROW },
                 trendBand = look.band.takeIf { look.trend == TrendMark.ARROW },
                 arrows = prefs.arrows,
                 readingAt = if (look.fresh.showTime) reading.t else null,
                 tap = Target.QuickTreatment(),
-                actions = if (look.ended && state.spec?.owner == true) listOf(REPLACE_SENSOR) else emptyList(),
+                actions = if (look.sensorOver && state.spec?.owner == true) listOf(REPLACE_SENSOR) else emptyList(),
                 layout = if (live) Layout.LIVE_UPDATE else Layout.CARD,
                 look = look,
                 mgdl = reading.mgdl,

@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.tidepool
 
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -601,6 +603,20 @@ class TidepoolUploaderTest {
                     .deviceId
                     .ifEmpty { "none" },
             )
+        }
+
+    @Test
+    fun `a Dexcom's glucose goes up unless its own switch is off, whatever a site's switch says`() =
+        runBlocking {
+            signedInAndOn()
+            role.value = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+            readings.upsert(listOf(Reading(now, 112, null, SourceId.DexcomShare)))
+            uploader.change { it.copy(fromSource = false, fromDexcom = false) }
+            uploader.cycle()
+            assertEquals(0, data().size)
+            uploader.change { it.copy(fromDexcom = true) }
+            uploader.cycle()
+            assertEquals(listOf("cbg"), data().map { it["type"]!!.jsonPrimitive.content })
         }
 
     @Test

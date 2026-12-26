@@ -51,6 +51,7 @@ module AuraData {
         Toybox.WatchUi.requestUpdate();
     }
 
+    const SLOTS = 36; // the history the face draws: 3 hours
     var _cache as AuraReading? = null;
     var _cacheAt as Number = -1;
     var _cacheOf as Dictionary? = null;
@@ -75,7 +76,8 @@ module AuraData {
             r.readAt = x.readAt;
             r.rate = x.rate;
             r.doubled = x.doubled;
-            r.history = x.history.size() > 0 ? x.history : null;
+            var n = x.history.size();
+            r.history = n > SLOTS ? x.history.slice(n - SLOTS, null) : n > 0 ? x.history : null;
         }
         r.status = x.status;
         r.statusUntil = x.left != null ? now + (x.left as Number) : null;
@@ -83,8 +85,11 @@ module AuraData {
         if (items != null) {
             var out = [] as Array;
             for (var i = 0; i < items.size(); i++) {
-                var it = items[i] as Dictionary;
-                out.add([it.get("k"), (it.get("a") as Numeric).toFloat()]);
+                var it = items[i];
+                var a = it instanceof Dictionary ? it.get("a") : null;
+                if ((a instanceof Number || a instanceof Float || a instanceof Double) && it.get("k") instanceof String) {
+                    out.add([it.get("k"), a.toFloat()]);
+                }
             }
             r.lastItems = out;
             r.lastAt = x.lastAt;

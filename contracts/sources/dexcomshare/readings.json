@@ -1,0 +1,527 @@
+{
+ "_about": [
+  "Written by generate.py: the rules are there. Synthetic, never a real account's.",
+  "One answer of ReadPublisherLatestGlucoseValues -> the readings [t, mg/dL, rate], oldest first (source id dexcom-share). 'asks' = how much a call asks for at 'now'. Rows and none with a time and a number = 'odd', never an answer without readings; a number of 1e15 or more is none."
+ ],
+ "now": 1797940800,
+ "read": {
+  "minutes_max": 1440,
+  "count_max": 288,
+  "full_every_s": 3600,
+  "minutes_min": 60,
+  "minutes_slack": 10,
+  "double_s": 30,
+  "lowest": 13
+ },
+ "rates": {
+  "doubleup": 3.5,
+  "singleup": 2.5,
+  "fortyfiveup": 1.5,
+  "flat": 0.0,
+  "fortyfivedown": -1.5,
+  "singledown": -2.5,
+  "doubledown": -3.5
+ },
+ "cases": [
+  {
+   "name": "newest first from Share, oldest first here",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940140817)\", \"ST\": \"Date(1797940140817)\", \"DT\": \"Date(1797940140817+0100)\", \"Value\": 104, \"Trend\": \"FortyFiveUp\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940140,
+      104,
+      1.5
+     ],
+     [
+      1797940440,
+      110,
+      0.0
+     ],
+     [
+      1797940740,
+      112,
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "every arrow by its name",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 150, \"Trend\": \"DoubleUp\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 150, \"Trend\": \"SingleUp\"}, {\"WT\": \"Date(1797940140817)\", \"ST\": \"Date(1797940140817)\", \"DT\": \"Date(1797940140817+0100)\", \"Value\": 150, \"Trend\": \"FortyFiveUp\"}, {\"WT\": \"Date(1797939840817)\", \"ST\": \"Date(1797939840817)\", \"DT\": \"Date(1797939840817+0100)\", \"Value\": 150, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797939540817)\", \"ST\": \"Date(1797939540817)\", \"DT\": \"Date(1797939540817+0100)\", \"Value\": 150, \"Trend\": \"FortyFiveDown\"}, {\"WT\": \"Date(1797939240817)\", \"ST\": \"Date(1797939240817)\", \"DT\": \"Date(1797939240817+0100)\", \"Value\": 150, \"Trend\": \"SingleDown\"}, {\"WT\": \"Date(1797938940817)\", \"ST\": \"Date(1797938940817)\", \"DT\": \"Date(1797938940817+0100)\", \"Value\": 150, \"Trend\": \"DoubleDown\"}, {\"WT\": \"Date(1797938640817)\", \"ST\": \"Date(1797938640817)\", \"DT\": \"Date(1797938640817+0100)\", \"Value\": 150, \"Trend\": \"NotComputable\"}, {\"WT\": \"Date(1797938340817)\", \"ST\": \"Date(1797938340817)\", \"DT\": \"Date(1797938340817+0100)\", \"Value\": 150, \"Trend\": \"RateOutOfRange\"}, {\"WT\": \"Date(1797938040817)\", \"ST\": \"Date(1797938040817)\", \"DT\": \"Date(1797938040817+0100)\", \"Value\": 150, \"Trend\": \"None\"}, {\"WT\": \"Date(1797937740817)\", \"ST\": \"Date(1797937740817)\", \"DT\": \"Date(1797937740817+0100)\", \"Value\": 150, \"Trend\": \"\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797937740,
+      150,
+      null
+     ],
+     [
+      1797938040,
+      150,
+      null
+     ],
+     [
+      1797938340,
+      150,
+      null
+     ],
+     [
+      1797938640,
+      150,
+      null
+     ],
+     [
+      1797938940,
+      150,
+      -3.5
+     ],
+     [
+      1797939240,
+      150,
+      -2.5
+     ],
+     [
+      1797939540,
+      150,
+      -1.5
+     ],
+     [
+      1797939840,
+      150,
+      0.0
+     ],
+     [
+      1797940140,
+      150,
+      1.5
+     ],
+     [
+      1797940440,
+      150,
+      2.5
+     ],
+     [
+      1797940740,
+      150,
+      3.5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "every arrow by its number, the time between slashes (older servers)",
+   "code": 200,
+   "text": "[{\"WT\": \"/Date(1797940740817)/\", \"ST\": \"/Date(1797940740817)/\", \"DT\": \"/Date(1797940740817+0100)/\", \"Value\": 150, \"Trend\": 0}, {\"WT\": \"/Date(1797940440817)/\", \"ST\": \"/Date(1797940440817)/\", \"DT\": \"/Date(1797940440817+0100)/\", \"Value\": 150, \"Trend\": 1}, {\"WT\": \"/Date(1797940140817)/\", \"ST\": \"/Date(1797940140817)/\", \"DT\": \"/Date(1797940140817+0100)/\", \"Value\": 150, \"Trend\": 2}, {\"WT\": \"/Date(1797939840817)/\", \"ST\": \"/Date(1797939840817)/\", \"DT\": \"/Date(1797939840817+0100)/\", \"Value\": 150, \"Trend\": 3}, {\"WT\": \"/Date(1797939540817)/\", \"ST\": \"/Date(1797939540817)/\", \"DT\": \"/Date(1797939540817+0100)/\", \"Value\": 150, \"Trend\": 4}, {\"WT\": \"/Date(1797939240817)/\", \"ST\": \"/Date(1797939240817)/\", \"DT\": \"/Date(1797939240817+0100)/\", \"Value\": 150, \"Trend\": 5}, {\"WT\": \"/Date(1797938940817)/\", \"ST\": \"/Date(1797938940817)/\", \"DT\": \"/Date(1797938940817+0100)/\", \"Value\": 150, \"Trend\": 6}, {\"WT\": \"/Date(1797938640817)/\", \"ST\": \"/Date(1797938640817)/\", \"DT\": \"/Date(1797938640817+0100)/\", \"Value\": 150, \"Trend\": 7}, {\"WT\": \"/Date(1797938340817)/\", \"ST\": \"/Date(1797938340817)/\", \"DT\": \"/Date(1797938340817+0100)/\", \"Value\": 150, \"Trend\": 8}, {\"WT\": \"/Date(1797938040817)/\", \"ST\": \"/Date(1797938040817)/\", \"DT\": \"/Date(1797938040817+0100)/\", \"Value\": 150, \"Trend\": 9}, {\"WT\": \"/Date(1797937740817)/\", \"ST\": \"/Date(1797937740817)/\", \"DT\": \"/Date(1797937740817+0100)/\", \"Value\": 150, \"Trend\": 10}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797937740,
+      150,
+      null
+     ],
+     [
+      1797938040,
+      150,
+      null
+     ],
+     [
+      1797938340,
+      150,
+      null
+     ],
+     [
+      1797938640,
+      150,
+      -3.5
+     ],
+     [
+      1797938940,
+      150,
+      -2.5
+     ],
+     [
+      1797939240,
+      150,
+      -1.5
+     ],
+     [
+      1797939540,
+      150,
+      0.0
+     ],
+     [
+      1797939840,
+      150,
+      1.5
+     ],
+     [
+      1797940140,
+      150,
+      2.5
+     ],
+     [
+      1797940440,
+      150,
+      3.5
+     ],
+     [
+      1797940740,
+      150,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an arrow written another way",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 150, \"Trend\": \"Forty Five Up\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 150, \"Trend\": \"flat\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940440,
+      150,
+      0.0
+     ],
+     [
+      1797940740,
+      150,
+      1.5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "no arrow: no rate",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740000)\", \"Value\": 99}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940740,
+      99,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "39 is below the sensor's range, 401 above it",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 39, \"Trend\": \"SingleDown\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 401, \"Trend\": \"None\"}, {\"WT\": \"Date(1797940140817)\", \"ST\": \"Date(1797940140817)\", \"DT\": \"Date(1797940140817+0100)\", \"Value\": 40, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797939840817)\", \"ST\": \"Date(1797939840817)\", \"DT\": \"Date(1797939840817+0100)\", \"Value\": 400, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797939840,
+      400,
+      0.0
+     ],
+     [
+      1797940140,
+      40,
+      0.0
+     ],
+     [
+      1797940440,
+      401,
+      null
+     ],
+     [
+      1797940740,
+      39,
+      -2.5
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a sensor's error code is no glucose",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 5, \"Trend\": \"None\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 0, \"Trend\": \"None\"}, {\"WT\": \"Date(1797940140817)\", \"ST\": \"Date(1797940140817)\", \"DT\": \"Date(1797940140817+0100)\", \"Value\": 12, \"Trend\": \"None\"}, {\"WT\": \"Date(1797939840817)\", \"ST\": \"Date(1797939840817)\", \"DT\": \"Date(1797939840817+0100)\", \"Value\": 101, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797939840,
+      101,
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a phone and a watch uploaded the same readings, under a second apart: each once",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940741104)\", \"ST\": \"Date(1797940741104)\", \"DT\": \"Date(1797940741104+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440900)\", \"ST\": \"Date(1797940440900)\", \"DT\": \"Date(1797940440900+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440310)\", \"ST\": \"Date(1797940440310)\", \"DT\": \"Date(1797940440310+0100)\", \"Value\": 110, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940440,
+      110,
+      0.0
+     ],
+     [
+      1797940740,
+      112,
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "two values close together are two readings",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 112, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940720817)\", \"ST\": \"Date(1797940720817)\", \"DT\": \"Date(1797940720817+0100)\", \"Value\": 118, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940720,
+      118,
+      0.0
+     ],
+     [
+      1797940740,
+      112,
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a reading without a time or a number is skipped",
+   "code": 200,
+   "text": "[{\"WT\": \"soon\", \"Value\": 120, \"Trend\": \"Flat\"}, {\"Value\": 120}, {\"WT\": \"Date(1797940800)\", \"Value\": \"120\"}, null, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 101, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940440,
+      101,
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "readings without a time: none can be read, which isn't that there are none",
+   "code": 200,
+   "text": "[{\"Value\": 120, \"Trend\": \"Flat\"}, {\"Value\": 118, \"Trend\": \"Flat\"}]",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "a list of something else",
+   "code": 200,
+   "text": "[\"hello\", null]",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "only a sensor's error codes: read, and no glucose",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 5, \"Trend\": \"None\"}]",
+   "expect": {
+    "answer": "ok",
+    "readings": []
+   }
+  },
+  {
+   "name": "a glucose no number can be is skipped, an arrow is none",
+   "code": 200,
+   "text": "[{\"WT\": \"Date(1797940740817)\", \"ST\": \"Date(1797940740817)\", \"DT\": \"Date(1797940740817+0100)\", \"Value\": 1e+300, \"Trend\": \"Flat\"}, {\"WT\": \"Date(1797940440817)\", \"ST\": \"Date(1797940440817)\", \"DT\": \"Date(1797940440817+0100)\", \"Value\": 101, \"Trend\": 1e+300}]",
+   "expect": {
+    "answer": "ok",
+    "readings": [
+     [
+      1797940440,
+      101,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "signed in and nothing there: Share off, no follower, another account, or no sensor running",
+   "code": 200,
+   "text": "[]",
+   "expect": {
+    "answer": "ok",
+    "readings": []
+   }
+  },
+  {
+   "name": "the session is over",
+   "code": 500,
+   "text": "{\"Code\": \"SessionIdNotFound\", \"Message\": \"Session ID not found\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "expired"
+   }
+  },
+  {
+   "name": "the session is over, as another server says it",
+   "code": 500,
+   "text": "{\"Code\": \"SessionNotValid\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "expired"
+   }
+  },
+  {
+   "name": "a session that is no id",
+   "code": 500,
+   "text": "{\"Code\": \"InvalidArgument\", \"Message\": \"sessionId: UUID has to be ...\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "expired"
+   }
+  },
+  {
+   "name": "a session of zeros: an answer with nothing in it",
+   "code": 200,
+   "text": "",
+   "expect": {
+    "answer": "expired"
+   }
+  },
+  {
+   "name": "asked to wait",
+   "code": 429,
+   "retryAfter": 900,
+   "text": "",
+   "expect": {
+    "answer": "rateLimited",
+    "retryAfter_s": 900
+   }
+  },
+  {
+   "name": "the service is gone",
+   "code": 410,
+   "text": "",
+   "expect": {
+    "answer": "retired"
+   }
+  },
+  {
+   "name": "down",
+   "code": 502,
+   "text": "<html></html>",
+   "expect": {
+    "answer": "server"
+   }
+  },
+  {
+   "name": "trouble with a code",
+   "code": 500,
+   "text": "{\"Code\": \"InternalError\", \"Message\": \"\", \"SubCode\": null, \"TypeName\": \"FaultException\"}",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "an answer that isn't Share's",
+   "code": 200,
+   "text": "{\"hello\": \"world\"}",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "a page instead of an answer",
+   "code": 200,
+   "text": "<html></html>",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "not let in, no code",
+   "code": 401,
+   "text": "",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "stopped at the door (a page)",
+   "code": 403,
+   "text": "<html></html>",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "sent elsewhere",
+   "code": 302,
+   "text": "",
+   "expect": {
+    "answer": "odd"
+   }
+  },
+  {
+   "name": "down, said without a code",
+   "code": 503,
+   "text": "{\"Message\": \"Service Unavailable\"}",
+   "expect": {
+    "answer": "server"
+   }
+  }
+ ],
+ "asks": [
+  {
+   "name": "nothing here yet: the whole day",
+   "newest": null,
+   "lastFull": null,
+   "expect": {
+    "minutes": 1440,
+    "maxCount": 288
+   }
+  },
+  {
+   "name": "the newest 6 min old: the last hour",
+   "newest": 1797940440,
+   "lastFull": 1797939900,
+   "expect": {
+    "minutes": 60,
+    "maxCount": 24
+   }
+  },
+  {
+   "name": "3 h without internet: since then",
+   "newest": 1797930000,
+   "lastFull": 1797937800,
+   "expect": {
+    "minutes": 190,
+    "maxCount": 76
+   }
+  },
+  {
+   "name": "an hour since the whole day was asked for: again",
+   "newest": 1797940440,
+   "lastFull": 1797937200,
+   "expect": {
+    "minutes": 1440,
+    "maxCount": 288
+   }
+  },
+  {
+   "name": "stamped ahead of this clock",
+   "newest": 1797940890,
+   "lastFull": 1797939900,
+   "expect": {
+    "minutes": 60,
+    "maxCount": 24
+   }
+  }
+ ]
+}

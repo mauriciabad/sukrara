@@ -3,20 +3,22 @@
 "One graph everywhere" as data: each `*.json` here holds `cases` that both renderers must decide the same way.
 
 - Android: `GraphFixtureTest` in `:core:graph` (`cd apps/android && ./gradlew :core:graph:test`)
-- Mac: `GraphTests` (`cd apps/macos && swift test --filter GraphTests`); `status.json` also through the alert engine and
-  `CardAlertsMapping` in `StatusFixtureTests` (AppTests)
+- Mac: `GraphTests` (`cd apps/macos && swift test --filter GraphTests`)
+- `status.json` also through each app's alert rules, as the wearer's device and as a follower's: `StatusFixtureTest`
+  (`:core:alerts`), `StatusFixtureTests` (AppTests, `CardAlertsMapping`)
 - CI runs both (`.github/workflows/checks.yml`); `tools/check` reminds you to add a case when the card code changes.
 
 A case: `name`; optional `settings` (alert settings JSON, ../alerts/SPEC.md §3, missing keys = defaults);
 `reading` `{t, sgv}`; `treatments` `[{id, k: rapid|long|carbs|note, a, t, n?}]`; all times are seconds relative to
-"now" (negative = past). `expect`:
+"now" (negative = past). Optional `before` `[{t, sgv}]`: the readings before `reading`, oldest first, for what the pill says
+while a trend keeps the alert quiet. `expect`:
 
 | key | meaning |
 |---|---|
 | `paused` | optional: this device's Mute of a side in force, side (`low`, `high`) → its end in seconds from now; it covers every kind of the side, very low and extremely high included (round f30) |
 | `allMuted` | optional: this device's *Mute all*, its end in seconds from now or `"never"` (until turned back on, AlertEngine.NEVER) |
 | `status` | `none`, `needed:<kind>`, `taken:<kind>:<treatment id>`, `paused:<kind>` or `muted` (in range or no current reading while Mute all is on) (AlertStatus) |
-| `until` | for `taken`: end of the mute, seconds from now |
+| `until` | for `taken`, `paused` and `muted`: its end, seconds from now |
 | `badge` | `null` or `{kind, text, short, tonal}` (StatusBadge.look, English words); `until` is `"never"` for Mute all without an end. A paused badge without an end reads "Muted"; the `muted` badge (kind `muted`: neutral colour, the "notifications off" bell) reads "Muted · 1h 20m" or "Muted" (until you turn it off), short "Muted" (../alerts/copy.json `pill`) |
 | `last` | `null` or `{id, until, with?}` (LastTreatment.of; `until` null = its kind mutes nothing; `with` = the carbs drawn with running insulin, `{id, until}`, absent = none) |
 | `amounts` | `{id: "4.5u" \| null}` (TreatmentMarks.amount, in English: an amount is written with the language's decimal separator, Spanish "4,5u", as the `es` label cases check) |
@@ -76,15 +78,16 @@ its treatment labels slide clear (`labels/*.json` `hourDent`). Run by `PumpBadge
 The sensor badge and the countdown ring (docs/FEATURES.md, "Sensor life"). Run by `GraphFixtureTest.sensor` (Android)
 and `-graphselftest` (Mac). A case: `name`; `start`, `end` (the sensor's, seconds relative to "now"); `countdownHours`
 (the window); `latest` (the newest reading's time, `null` = none); optional `warmup` (the warm-up's end; default
-start + 60 min). `expect`:
+start + 60 min) and `said` (when the source said the sensor ended). `expect`:
 
 | key | meaning |
 |---|---|
-| `label` | the badge text, English words: ≥ 24 h left → whole days (`13d`), ≥ 1 h → hours (`20h`), else minutes (`45m`, `0m` once ended) |
-| `ended` | `now ≥ end`: while readings keep arriving the value stays (with the `pill`), "Sensor ended" once they stop (#3) |
+| `label` | the badge text, English words: ≥ 24 h left → whole days (`13d`), ≥ 1 h → hours (`20h`), else minutes (`45m`); past the end the time since it, floored the same and negative (`−9m`, `−2h`, `−1d`; `0m` in its first minute) |
+| `pastEnd` | past its end, its readings still come (#343; `../sensor/life.json` `phases`; absent = false): the value stays, with the `pill` |
+| `ended` | its readings have stopped, or the source said it ended: "Sensor ended" once its last value is old (#3) |
 | `life` | the disc's arc: share of the sensor's life left, 1 → 0 (± 0.001) |
 | `warmup` | while warming up (no reading since the start, ≤ 15 min past the warm-up's end) the card's figure, minutes rounded up (`42m`), from 60 of them hours (`1h`: one rounding, so 59:15 left is `1h`), `Almost ready` from the warm-up's end until the first reading (never `0m` or less); `null` = not warming |
-| `pill` | the sensor's pill for a reading at `latest` (`StatusBadge.sensor`, English words), `{kind: "sensor", text, short, tonal}`: ended with a fresh or late reading → "Ended · Replace sensor" beside the value; ended without one (none, or ≥ 5 min old) → "Replace sensor" under "Sensor ended"; else `null`. With `renew` (where a new sensor is started: `here`, the default, or `libreApp` / `juggluco` / `itsApp` for LibreLinkUp, Juggluco and a Nightscout site's uploader, `pump` for MiniMed: the pump reads its sensor) the words name that app: "Ended · Replace in Libre app", "Replace in Juggluco", "Replace on your pump" |
+| `pill` | the sensor's pill for a reading at `latest` (`StatusBadge.sensor`, English words), `{kind: "sensor", text, short, tonal}`: past its end → "Replace sensor" beside the value; ended with a fresh or late reading → "Ended · Replace sensor" beside it; ended without one (none, or old) → "Replace sensor" under "Sensor ended"; else `null`. With `renew` (where a new sensor is started: `here`, the default, or `libreApp` / `dexcomApp` / `juggluco` / `itsApp` for LibreLinkUp, a Dexcom read through its app or Dexcom Share, Juggluco and a Nightscout site's uploader, `pump` for MiniMed: the pump reads its sensor) the words name that app: "Ended · Replace in Libre app", "Replace in Dexcom app", "Replace in Juggluco", "Replace on your pump" |
 | `ring` | the ring over the main ring: warming → the warm-up done (fills 0 → 1); else the countdown, share of the window left; `null` = no ring (more than the window left, or ended) (± 0.001) |
 
 ## Clock (`clock/*.json`)
@@ -183,7 +186,9 @@ the place is the first of:
    of 0.15 pill heights), the number and the row centred together in the box.
 2. **Beside it, the number whole**: after the arrow, when the pill's short words (or the range word) fit there.
 3. **Under it, the number down to 85 %.**
-4. **Beside it with the pill's icon**, the number whole or down to 85 % to make room.
+4. **Beside it with the pill's icon**, the number whole or down to 85 % to make room. In Android's notification the
+   sensor's pill keeps a word there when 85 % makes room for it, and that word is the action (*Replace* / *Cambiar*,
+   Android's `badge_replace_sensor_verb`), not *Sensor*: collapsed, nothing else there says what to do (#343).
 5. **Under it, the number as large as the row allows**, while the number's box keeps 26 dp (the last resort: a
    110 × 48 value widget); else the pill is left out (`(no room)`).
 
@@ -243,7 +248,8 @@ newest 6 readings' gaps, within 1–5 min; before 6 readings the source's declar
 MiniMed's 300) and `delay` its `delay_s` in [sources.json](../sources/sources.json) (Android
 per reading id, the Mac by its one source). Each point carries it (`GlucosePoint.staleS`, `GraphReading.stale`); a case
 with `stale_s` pins a 5-minute source's steps; a sensor past its end keeps
-its value with the `ended` flag while its readings keep arriving, and is "Sensor ended" once they stop (#3). The file also holds the
+its value with the `past_end` flag while its readings come (#343); one that has ended keeps its last value with the `ended`
+flag until it is old, then is "Sensor ended" (#3). The file also holds the
 **surface registry** (`surfaces.android` / `surfaces.mac`: id → files): `FreshnessFixtureTest` (Android, Robolectric on
 JDK 21) and `-graphselftest` (Mac) render every case through one adapter per surface id and fail when a listed surface
 has none; `tools/check` `freshness-surface` scans the listed files (no value formatted outside the look, no own
@@ -254,6 +260,20 @@ with it, from 12 h or on another day; `date` after 6 days), run by `FreshnessFix
 `FreshnessFixtureTests.timeKinds` in UTC. `pump` pins a pump card's own freshness (docs/54 G7): its old and lost
 ages from the source's cadence, the redraw steps a kept picture folds into the glucose's (`PumpCard.nextChangeAt`), and
 the shape's face and the slots at each age; `FreshnessFixtureTest.pump` and the Mac's GraphTests.
+
+## The mini graph (`mini/mini.json`)
+
+The mini graph's rules, in shares of its box whatever its size (Android `MiniGraph`, on the song's cover; the Mac's
+`Spark`, in the menu bar; Sukrara Aura's own check is `../watchface/aura`, SPEC.md §6.5). Run by `MiniGraphTest`
+(Android) and `SparklineTests` (Mac). x 0 = the oldest age shown, 1 = now; y 0 = the box's top, 1 = its bottom.
+
+`box`: the glucose its height holds (`span`, mg/dL: a slope always means the same speed), the oldest age (`maxAge`, min),
+the series' `step` and how far a reading may be from it (`tolerance`, min), and the `band` past each edge that what runs
+over is squeezed into (a share: `[4, 14]`). `axis`: `[age, x]`. `squeeze`: `[y, y squeezed, strength]`. A case: `name`;
+`age` (the newest reading's, min) and `values` (mg/dL, newest first, one every `every` min, default 5; `null` = missed);
+`low`, `high` (the person's range, default 70 and 180). `expect`: `null` = nothing is drawn, or `steps` (how many, back
+from the newest reading), `missed` (the ages of those without a reading, as far back as the oldest one), `mid` (the
+glucose at the box's middle) and `points` (`[age, mg/dL, x, y squeezed, strength]`; not every one). All ± 0.0002.
 
 ## The PoC's widgets (`widgets/poc.json`)
 
@@ -325,12 +345,13 @@ inside the ring, at every font scale) pin instead.
   the visible readings', the Now pill (`chart.now`) only when scrolled or zoomed, treatment labels only up to
   `treatmentLabels`, and `expect` (font-independent: `chart`, `chart.pct`, `chart.y`, `chart.window`,
   `chart.markers`) on both platforms.
-- `layout/expect.json`: the shared rules' answers, exactly the ones Android's card and glyph surfaces produce,
+- `layout/expect.json`: the shared rules' answers, exactly the ones Android's card and glyph surfaces produce (but
+  not those the song's cover alone gives: the Mac has none),
   written by `CardLayoutTest` with `-Dlayout.write=true` (review the diff: it is where Android and the Mac agree;
   without it the test fails on any answer that changed, is new or is no longer rendered); the Mac checks its own
   surfaces against it and fails on an answer that isn't there.
 - Facts: `scene`, `settings`; `unit` (the glucose unit the card writes in: `mgdl` / `mmol`); `face` (the surface shows a value: a card with one, or a glyph surface), `value`
-  (`true` / `false` for cards, `glyph`), `graph`, `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
+  (`true` / `false` for cards, `glyph`), `graph` (`true` / `false`; `bare` = one without treatments, the song's cover; `false` too where words took a low card's chart, `lowCard`), `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
   `rings` (`KIND:window:RANGE:marks,…|by pump / own|last / -`), `chart` (`WxH` dp), `pctWide` (chart ≥ 240 dp), `lane2`,
   `sensorShown`, `part` and `box` (the part and box the slots were laid out in).
 
@@ -407,12 +428,12 @@ every card, the Live Update and the spoken sentence take:
 - `status.json` cases with `pump` (the same input) expect `pill`: the card's one pill (`StatusBadge.card`): *Eat
   carbs*, then the pump's red pills (`pump-stop` *Insulin flow blocked* / *Delivery stopped*, `pump-over` *Insulin
   stopped*), then *Take insulin*, then the grey ones (`pump-bg` *Enter BG*, `pump-limited` *Automation limited*), then a
-  mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.automatic`: automation
+  mute's countdown. *Take insulin* never shows while the pump corrects by itself (`StatusBadge.shown`: automation
   `automatic`, insulin flowing or held; ../alerts/SPEC.md §2 "Automatic doses"), nor while nobody knows whether it does:
-  the pump's data, or only its automation's, is old by the source's cadence, whatever it said last, or a pump is used that
-  nothing is heard of (no pump card: the app takes the status off, Android `GlucoseHubImpl.setPumpUnheard`, Mac
-  `AppModel.pumpUnheard`). Fresh data that says manual, limited, off, unknown, a pause or a stop keeps it; the
-  alert's status stays `needed` (the alert still rings). `spoken/slots.json` cases with `state` say one state's slot.
+  its source doesn't say its automation (Medtrum through EasyView) or says `unknown`, the pump's data, or only its
+  automation's, is old by the source's cadence, whatever it said last, or a pump is used that nothing is heard of (no pump
+  card: the app takes the status off, Android `GlucoseHubImpl.setPumpUnheard`, Mac `AppModel.pumpUnheard`). Fresh data that
+  says manual, limited, off, a pause or a stop keeps it; the alert's status stays `needed` (the alert still rings). `spoken/slots.json` cases with `state` say one state's slot.
 
 ## The pump's badge stack (`pump/badges.json`)
 

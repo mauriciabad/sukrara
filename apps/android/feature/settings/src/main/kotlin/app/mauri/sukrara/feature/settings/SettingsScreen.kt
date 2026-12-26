@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,8 +27,10 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.data.settings.UpdateSettings
 import app.mauri.sukrara.core.data.support.ReportFiles
+import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.SensorLook
+import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.core.model.support.ReportKind
 import app.mauri.sukrara.designsystem.rows.SettingsChrome
@@ -37,6 +40,11 @@ import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.advanced.AdvancedScreen
 import app.mauri.sukrara.feature.settings.advanced.ImportExportScreen
 import app.mauri.sukrara.feature.settings.advanced.LogScreen
+import app.mauri.sukrara.feature.settings.car.CarActions
+import app.mauri.sukrara.feature.settings.car.CarContent
+import app.mauri.sukrara.feature.settings.car.CarViewModel
+import app.mauri.sukrara.feature.settings.car.getAndroidAuto
+import app.mauri.sukrara.feature.settings.car.rememberAccessWalk
 import app.mauri.sukrara.feature.settings.follower.SettingsFromActions
 import app.mauri.sukrara.feature.settings.follower.SettingsFromContent
 import app.mauri.sukrara.feature.settings.follower.SettingsFromNote
@@ -69,6 +77,7 @@ import app.mauri.sukrara.feature.settings.lock.LockScreenContent
 import app.mauri.sukrara.feature.settings.lock.LockScreenViewModel
 import app.mauri.sukrara.feature.settings.pens.DosesReadPage
 import app.mauri.sukrara.feature.settings.pens.PenDetectionContent
+import app.mauri.sukrara.feature.settings.pens.PenLookPage
 import app.mauri.sukrara.feature.settings.pens.PenPage
 import app.mauri.sukrara.feature.settings.pens.PenViewModel
 import app.mauri.sukrara.feature.settings.pens.PensContent
@@ -97,6 +106,7 @@ import app.mauri.sukrara.feature.settings.statusbar.androidNotification
 import app.mauri.sukrara.feature.settings.statusbar.openGlucoseChannelSettings
 import app.mauri.sukrara.feature.settings.statusbar.openLiveUpdateSettings
 import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.NotificationPicture
 import app.mauri.sukrara.graph.PartShow
@@ -188,6 +198,9 @@ sealed interface SettingsRoute {
 
     data object LockScreen : SettingsRoute
 
+    /** Settings › Android Auto (#366): the glucose on the cover of what plays in the car. */
+    data object AndroidAuto : SettingsRoute
+
     /** Settings › Insulin pens (the wearer's phone with NFC). */
     data object Pens : SettingsRoute
 
@@ -196,6 +209,9 @@ sealed interface SettingsRoute {
 
     /** Settings › Insulin pens › one pen. */
     data class Pen(val serial: String) : SettingsRoute
+
+    /** Settings › Insulin pens › one pen › Model and colour. */
+    data class PenModel(val serial: String) : SettingsRoute
 
     /** Settings › Insulin pump (#315): the pump she wears, its parts, its clock, her names for its modes. */
     data object Pump : SettingsRoute
@@ -289,6 +305,8 @@ fun SettingsScreen(
     ownPreview: @Composable (all: Boolean) -> Unit = {},
     /** The person's glucose notification now (*Your data* on the Status bar page), on its range's colour or not. */
     ownNotification: @Composable (coloured: Boolean) -> NotificationPicture? = { null },
+    /** The person's own card now, for a picture that draws it its own way (*Your data* on Android Auto's cover). */
+    ownCard: @Composable () -> CardModel? = { null },
     /** *Example* or *Your data* on every page, kept by the app while Settings is open. */
     previewChoice: PreviewChoice? = null,
     /** Import and export's data rows (Import history, Export data: `:integrations`' rows, drawn by the app). */
@@ -303,33 +321,40 @@ fun SettingsScreen(
     // the pages are drawn in SPA's SettingsTheme; the glucose card keeps the app's theme (the one renderer, its colours)
     val cardPreview: @Composable () -> Unit = { SukraraTheme { preview() } }
     val cardOwn: @Composable (Boolean) -> Unit = { all -> SukraraTheme { ownPreview(all) } }
+    // the example's treatments quiet the alerts as long as the person's do: never when nothing of theirs does
+    val quiet by
+        remember(deps) { deps.alertState.map { it.treatmentQuiet }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(TreatmentQuiet())
     // every page and its dialogs in SPA's SettingsTheme (the pages' scaffold sets it too, for pages placed by the app)
     SettingsChrome {
-        SettingsPages(
-            deps,
-            route,
-            navigate,
-            onBack,
-            openSensor,
-            openSharing,
-            openApps,
-            openClinicUpload,
-            openClinicTidepool,
-            openProfile,
-            openBackup,
-            openExport,
-            openImport,
-            openFinishSetup,
-            onReviewFinish,
-            cardPreview,
-            cardOwn,
-            ownNotification,
-            previewChoice,
-            dataRows,
-            openSource,
-            openSourceService,
-            openChoosePump,
-        )
+        CompositionLocalProvider(LocalExampleQuiet provides quiet) {
+            SettingsPages(
+                deps,
+                route,
+                navigate,
+                onBack,
+                openSensor,
+                openSharing,
+                openApps,
+                openClinicUpload,
+                openClinicTidepool,
+                openProfile,
+                openBackup,
+                openExport,
+                openImport,
+                openFinishSetup,
+                onReviewFinish,
+                cardPreview,
+                cardOwn,
+                ownNotification,
+                ownCard,
+                previewChoice,
+                dataRows,
+                openSource,
+                openSourceService,
+                openChoosePump,
+            )
+        }
     }
 }
 
@@ -353,6 +378,7 @@ private fun SettingsPages(
     cardPreview: @Composable () -> Unit,
     cardOwn: @Composable (Boolean) -> Unit,
     ownNotification: @Composable (Boolean) -> NotificationPicture?,
+    ownCard: @Composable () -> CardModel?,
     previewChoice: PreviewChoice?,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
@@ -381,9 +407,11 @@ private fun SettingsPages(
             val pumpVm = viewModel { insulinPumpViewModel(deps) }
             val pumpNow by pumpVm.ui.collectAsStateWithLifecycle()
             val setPump by remember(deps) { deps.infusionSet?.hasPump ?: flowOf(false) }.collectAsStateWithLifecycle(false)
+            val car by deps.car.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 deps.readiness.refresh()
                 deps.featureChecks.refresh()
+                deps.car.refresh()
             }
             SettingsOverviewContent(
                 ui?.settings?.on ?: true,
@@ -411,6 +439,7 @@ private fun SettingsPages(
                     infusionSet = deps.infusionSet != null,
                     infusionSetPump = setPump,
                     pumpOffered = deps.pumpOffered,
+                    androidAuto = car.installed,
                     updater = deps.updates != null,
                     openProfile = openProfile,
                     openBackup = openBackup,
@@ -484,7 +513,9 @@ private fun SettingsPages(
                     route.kind,
                     it,
                     clock,
-                    AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback),
+                    AlertKindActions(vm::edit, vm::unmute, vm::remindAsUsual, deps.alertPlayback, allowFullScreen(deps)) { k ->
+                        navigate(SettingsRoute.NightKindPage(k))
+                    },
                     header = { if (it.mirrors(route.kind)) SettingsFromNote(from, { navigate(SettingsRoute.SettingsFrom) }) },
                     trend =
                         if (route.kind in
@@ -554,7 +585,7 @@ private fun SettingsPages(
         is SettingsRoute.NightKindPage -> {
             val vm = alertsViewModel(deps)
             val ui by vm.ui.collectAsStateWithLifecycle()
-            ui?.let { NightKindContent(route.kind, it, vm::edit, onBack) }
+            ui?.let { NightKindContent(route.kind, it, vm::edit, allowFullScreen(deps), onBack) }
         }
 
         SettingsRoute.Readings -> {
@@ -678,6 +709,7 @@ private fun SettingsPages(
                     openMetrics = { navigate(SettingsRoute.Metrics) },
                     openGraph = { navigate(SettingsRoute.Graph) },
                     openShape = { navigate(SettingsRoute.InsulinShape) },
+                    openAndroidAuto = { navigate(SettingsRoute.AndroidAuto) },
                 )
             config?.let {
                 when (route) {
@@ -896,8 +928,19 @@ private fun SettingsPages(
                     vm,
                     onBack,
                     openDoses = { navigate(SettingsRoute.PenDoses(route.serial)) },
+                    openLook = { navigate(SettingsRoute.PenModel(route.serial)) },
                     openReview = { navigate(SettingsRoute.PenDoses(route.serial, review = true)) },
                 )
+            }
+        }
+
+        is SettingsRoute.PenModel -> {
+            val port = deps.pens
+            if (port == null) {
+                val back by rememberUpdatedState(onBack)
+                LaunchedEffect(Unit) { back() }
+            } else {
+                PenLookPage(viewModel(key = "pen-${route.serial}") { PenViewModel(port, route.serial, deps.settings) }, onBack)
             }
         }
 
@@ -936,6 +979,39 @@ private fun SettingsPages(
             }
         }
 
+        SettingsRoute.AndroidAuto -> {
+            val vm = viewModel { CarViewModel(deps.settings, deps.car, deps.pumpArrows, deps.accessReader) }
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            // the person may come back from Android's notification access page
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
+            val pump by deps.pump.collectAsStateWithLifecycle(null)
+            val context = LocalContext.current
+            ui?.let {
+                val access = rememberAccessWalk(it.car, vm::openAccess, vm::openAppInfo)
+                CarContent(
+                    it,
+                    CarActions(
+                        setOn = vm::setOn,
+                        setLook = vm::setLook,
+                        setSize = vm::setSize,
+                        setLabels = vm::setLabels,
+                        setMetrics = vm::setMetrics,
+                        setOwnCard = vm::setOwnCard,
+                        openAccess = access.go,
+                        getAndroidAuto = context::getAndroidAuto,
+                        openMetrics = { navigate(SettingsRoute.Metrics) },
+                        openGraph = { navigate(SettingsRoute.Graph) },
+                    ),
+                    onBack,
+                    access = access.step,
+                    pump = pump?.source?.caps?.sendsIob == true,
+                    // each phone has its own car: never a follower's note
+                    preview = OwnPreview(choice = previewChoice),
+                    ownCard = ownCard,
+                )
+            }
+        }
+
         SettingsRoute.Reliability -> {
             val readiness by deps.readiness.readiness.collectAsStateWithLifecycle()
             val alerts by deps.alertSettings.settings.collectAsStateWithLifecycle(null)
@@ -955,7 +1031,20 @@ private fun SettingsPages(
         }
 
         SettingsRoute.StatusBar, SettingsRoute.Placement -> {
-            val vm = viewModel { StatusBarViewModel(deps.settings, deps.systemAccess, deps.recent, deps.clock, deps.pumpArrows, deps.pump) }
+            val vm =
+                viewModel {
+                    StatusBarViewModel(
+                        deps.settings,
+                        deps.systemAccess,
+                        deps.recent,
+                        deps.clock,
+                        deps.pumpArrows,
+                        deps.pump,
+                        deps.sensor,
+                        deps.source,
+                        deps.hiddenCountdowns,
+                    )
+                }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val access by vm.access.collectAsStateWithLifecycle()
             val busy by vm.busy.collectAsStateWithLifecycle()
@@ -1262,4 +1351,14 @@ private fun exampleOf(deps: SettingsDeps): Pair<app.mauri.sukrara.graph.GraphCon
     val config by viewModel { GraphViewModel(deps.settings) }.config.collectAsStateWithLifecycle()
     val pump by deps.pump.collectAsStateWithLifecycle(null)
     return config?.let { it to (pump?.source?.caps?.sendsIob == true) }
+}
+
+/** Android's page that lets alarms open over the lock screen, while it doesn't ([AlertRequirement.FullScreenIntent]). */
+@Composable
+private fun allowFullScreen(deps: SettingsDeps): (() -> Unit)? {
+    val readiness by deps.readiness.readiness.collectAsStateWithLifecycle()
+    // it is given in Android's settings: read again on the way back
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { deps.readiness.refresh() }
+    val blocked = AlertRequirement.FullScreenIntent in readiness.missing
+    return if (blocked) ({ deps.readiness.fix(AlertRequirement.FullScreenIntent) }) else null
 }

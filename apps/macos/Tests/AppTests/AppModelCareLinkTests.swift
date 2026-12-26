@@ -22,6 +22,20 @@ import Testing
         let value = Mutex(false)
     }
 
+    /// A source that never says a word (macOS's question about the Keychain holds it up).
+    nonisolated struct Silent: CareLinkSourcing {
+        func snapshots() async -> AsyncStream<CareLinkSnapshot> { AsyncStream { _ in } }
+        func set(_ config: CareLinkConfig?) async {}
+        func begin(country: String) async -> CareLinkBegin { .unreachable }
+        func finish(callback: URL?) async -> CareLinkConnectResult { .cancelled }
+        func recheck(saved: String?) async -> CareLinkConnectResult { .unreachable }
+        func signOut() async {}
+        func retry(byPerson: Bool) async {}
+        func network(online: Bool) async {}
+        func readings(since: Date) async -> [Reading] { [] }
+        func write(_ treatment: Treatment) async -> Bool { false }
+    }
+
     nonisolated static func stamp(_ t: Int) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -97,8 +111,8 @@ import Testing
     @MainActor func model(_ http: FakeCareLinkHTTP, alerts: AlertController? = nil) -> (AppModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appending(path: "carelink-app-\(UUID().uuidString)")
         let source = CareLinkSource(
-            http: http, live: InMemoryReadingsStore(), state: JSONFileStore(url: dir.appending(path: "state.json")),
-            secrets: InMemorySecretStore(), clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: http, directory: dir, kept: dir.appending(path: "kept"), secrets: InMemorySecretStore(), clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         return (AppModel(plan: plan, clock: clock, alerts: alerts, careLink: source), dir)
     }

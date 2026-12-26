@@ -11,7 +11,9 @@ model and after each part AuraDraw.draw paints (the heap is highest at the end o
 input). The probe hands the face a payload of contracts/watchface/payload/cases.json (3 h of history, a treatment, the
 sensor's dates, a pump's active insulin and state) as its background does, a new reading every 15 frames (the dial's
 repaint, the glide, the old payload beside the new), with the default settings first, then the heaviest (lasers, both
-rails with the sensor's, weather and the second zone on top, a forecast at the bottom). The face's code and data count, and the probe's own (2.2 KB) too:
+rails with the sensor's, weather and the second zone on top, a forecast at the bottom). The second frame is always-on,
+right after the first (#365: the graphics pool, face_pool.py's); a frame that fails and shows the plain one fails the
+test. The face's code and data count, and the probe's own (2.2 KB) too:
 the face alone peaks that much lower. Linux (CI): under Xvfb (xvfb-run), like garmin_test.py run.
 
 Why: the owner's Descent Mk3 43 put the default face back 3 times a day, "Out Of Memory" at the bottom fields' icon
@@ -111,6 +113,9 @@ module AuraMemProbe {
             // the pick-up waits 10 s between storage reads: this one is read now
             Link._pickedAt = 0;
         }
+        // shown, then dimmed at once: always-on's fonts right after the awake look's, both in the graphics pool. A
+        // reference drawn then stopped the face (#365)
+        AuraWatch.lowPower = frame == 1;
         peak = 0;
         part = 0;
         note();
@@ -155,7 +160,8 @@ def instrument(src):
     edit("AuraView.mc", [
         ("        Link.pickUp(Time.now().value());\n", "        AuraMemProbe.start();\n        Link.pickUp(Time.now().value());\n"),
         ("        var m = new AuraModel(input());\n", "        var m = new AuraModel(input());\n        AuraMemProbe.note();\n"),
-        ("        AuraDraw.draw(dc, m, sx, sy);\n    }", "        AuraDraw.draw(dc, m, sx, sy);\n        AuraMemProbe.finish();\n    }"),
+        ("        AuraDraw.draw(dc, m, s[0], s[1]);\n", "        AuraDraw.draw(dc, m, s[0], s[1]);\n        AuraMemProbe.finish();\n"),
+        ("            AuraPlain.draw(dc);\n", "            AuraPlain.draw(dc);\n            Toybox.System.println(\"PLAIN|\" + AuraMemProbe.frame);\n"),
     ])
     # after each part of the draw (a line `part(dc, m);`) and before each drop() of the halo and the draw
     p = os.path.join(src, "AuraDraw.mc")
@@ -172,8 +178,10 @@ def instrument(src):
     open(p, "w", encoding="utf-8").write(t)
 
 
-def jungle(work, src):
-    """The face's monkey.jungle with absolute paths, its source the instrumented copy plus the probe."""
+def jungle(work, src, swap=None, resources=None):
+    """The face's monkey.jungle with absolute paths, its source the instrumented copy plus the probe ([swap]: other
+    folders' copies by their path there; [resources]: a folder of more resources)."""
+    swap = dict(swap or {}, source=src)
     base = open(os.path.join(APP, "monkey.jungle"), encoding="utf-8").read()
     out = []
     for line in base.splitlines():
@@ -182,10 +190,12 @@ def jungle(work, src):
             continue
         k, v = [x.strip() for x in line.split("=", 1)]
         if k == "base.sourcePath":
-            parts = [src if p == "source" else os.path.normpath(os.path.join(APP, p)) for p in v.split(";")]
+            parts = [swap.get(p) or os.path.normpath(os.path.join(APP, p)) for p in v.split(";")]
             v = ";".join(parts + [os.path.join(work, "probe")])
         elif k in ("project.manifest", "base.resourcePath", "base.lang.spa"):
             v = os.path.join(APP, v)
+            if k == "base.resourcePath" and resources:
+                v += ";" + resources
         elif k.endswith(".resourcePath"):
             v = ";".join(p if p.startswith("$(") else os.path.join(APP, p) for p in v.split(";"))
         out.append("%s = %s" % (k, v))
@@ -194,10 +204,10 @@ def jungle(work, src):
     return path
 
 
-def build(work):
+def copy_source(work):
+    """A copy of the face's source to instrument, the probe's folder, the .prg's path and the signing key."""
     src = os.path.join(work, "source")
     shutil.copytree(os.path.join(APP, "source"), src)
-    instrument(src)
     os.makedirs(os.path.join(work, "probe"))
     key = os.environ.get("CIQ_KEY", os.path.expanduser("~/.connectiq/sukrara-developer-key.der"))
     prg = os.path.join(work, "AuraMemProbe.prg")
@@ -210,7 +220,8 @@ def run(frames, keep):
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(work)
     try:
-        src, prg, key = build(work)
+        src, prg, key = copy_source(work)
+        instrument(src)
         open(os.path.join(work, "probe", "AuraMemProbe.mc"), "w").write(probe(frames))
         cmd = [os.path.join(gt.sdk(), "bin", "monkeyc"), "-d", DEVICE, "-f", jungle(work, src), "-o", prg, "-y", key,
                "-w", "-O", "2z", "-r"]
@@ -225,15 +236,16 @@ def run(frames, keep):
             log = os.path.join(work, "run%d.log" % attempt)
             began = time.time()
             with open(log, "w") as f:
-                proc = subprocess.Popen([os.path.join(gt.sdk(), "bin", "monkeydo"), prg, DEVICE], stdout=f,
-                                        stderr=subprocess.STDOUT, env=gt.env())
+                proc = gt.play(prg, f)
                 end = time.time() + frames * 1.5 + 60
                 while time.time() < end:
                     time.sleep(2)
                     text = open(log, encoding="utf-8", errors="replace").read()
                     if "DONE" in text or "Out Of Memory" in text or "Encountered an app crash" in text:
                         break
-                proc.kill()
+                    if "MEM|" not in text and time.time() - began > 45:
+                        break  # not a frame yet: it won't draw any (CI's first try often), a new simulator does
+                gt.end(proc)
             text = open(log, encoding="utf-8", errors="replace").read()
             lines = [l for l in text.splitlines() if l.startswith("MEM|")]
             print("face_memory: attempt %d, %d frames in %d s" % (attempt + 1, len(lines), time.time() - began))
@@ -252,6 +264,10 @@ def report(text, lines, frames):
     if "Out Of Memory" in text or "Encountered an app crash" in text:
         print(text[-2000:])
         print("face_memory: the face crashed in the simulator (above)")
+        return 1
+    if "PLAIN|" in text:
+        print(text[-2000:])
+        print("face_memory: a frame failed and the plain one took its place (above, #365)")
         return 1
     if not lines:
         print(text[-2000:])

@@ -51,6 +51,17 @@ class PenCardTextTest {
         assertTrue(PenAction.Undo in card.actions)
     }
 
+    /** Whoever taps *Turn on* here may never have seen setup or Settings › Insulin pens. */
+    @Test fun theFirstTapSaysWhatTurningOnDoesToPaying() {
+        val st = PenReadState(PenReadState.Stage.Ask, "P1")
+        val card = text().card(st)
+        assertEquals(
+            listOf("NovoPen Echo Plus", "If you turn it on, you can't pay with the phone while Sukrara is on the screen."),
+            card.lines,
+        )
+        assertEquals("the moment shows them", card.lines, PenMoment.of(st, card, text(), canUndo = false).lines)
+    }
+
     @Test fun aBigReadOfOneInjectionStillSaysItsDay() {
         val e = entry("a", 4, 6.0)
         val card = text().card(state(Report("P1", created = listOf("a"), bigSince = e.t), listOf(e)))

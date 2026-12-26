@@ -16,7 +16,7 @@ import Testing
 /// wearer replacing their identity: the notice it sends first leaves the link `revoked` ("The wearer stopped sharing
 /// with this Mac", which ends monitoring: no No data alarm), also after a relaunch. The wire format itself is pinned by
 /// the OGS vectors (Python reference, `FollowerRuntimeTests.joinRequestThenFollowFillsTheStores`).
-struct ProtocolCompatTests {
+@Suite(.endsInTime) struct ProtocolCompatTests {
     @Test(arguments: SyncFixtureTests.followerSequences)
     func replayThroughTheRuntime(_ name: String) async throws {
         let fixture = loadJSON("protocol/sync/\(name)")

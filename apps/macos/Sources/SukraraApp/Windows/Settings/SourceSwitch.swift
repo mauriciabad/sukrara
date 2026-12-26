@@ -15,6 +15,7 @@ extension SettingsModel {
         switch kind {
         case .nightscout: !nightscout.site.isEmpty
         case .libreLinkUp: !libreLinkUp.patient.isEmpty
+        case .dexcomShare: !dexcomShare.account.isEmpty
         case .sukrara, .lanJuggluco: true
         case .miniMed: careLink.connected
         }

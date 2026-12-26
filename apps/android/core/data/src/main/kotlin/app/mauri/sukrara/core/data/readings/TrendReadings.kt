@@ -67,7 +67,9 @@ class TrendReadings(
         to: Instant?,
     ): StoredSpan = base.span(from, to)
 
-    override suspend fun deleteAll(): Int = base.deleteAll()
+    override suspend fun deleteAll(before: Instant?): Int = base.deleteAll(before)
+
+    override suspend fun clockChanged() = base.clockChanged()
 
     private fun annotated(
         readings: List<Reading>,

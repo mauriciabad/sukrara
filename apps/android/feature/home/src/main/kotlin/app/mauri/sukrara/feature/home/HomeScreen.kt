@@ -91,6 +91,7 @@ import app.mauri.sukrara.core.model.DndStatus
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.MaintenanceWindow
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.PenAnswer
 import app.mauri.sukrara.core.model.PenEntryInfo
@@ -101,9 +102,11 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.alerts.MuteAllState
 import app.mauri.sukrara.designsystem.alerts.MuteText
 import app.mauri.sukrara.designsystem.alerts.QuietExits
@@ -141,6 +144,7 @@ import app.mauri.sukrara.designsystem.source.maintenanceAheadText
 import app.mauri.sukrara.designsystem.source.maintenanceTitle
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.designsystem.source.nameRes
+import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.designsystem.state.StateKind
 import app.mauri.sukrara.designsystem.state.StateScreen
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -445,6 +449,9 @@ internal fun TreatmentSnackbars(
             PenNotice.Kind.ChangedSince to stringResource(R.string.home_pen_changed_since),
             PenNotice.Kind.UndoFailed to stringResource(R.string.home_pen_undo_failed),
             PenNotice.Kind.NoteChanged to stringResource(R.string.home_pen_changed),
+            PenNotice.Kind.NotDeleted to stringResource(R.string.home_treatment_not_deleted),
+            PenNotice.Kind.NotSaved to stringResource(R.string.home_treatment_not_saved),
+            PenNotice.Kind.NotUndone to stringResource(R.string.home_treatment_not_undone),
         )
     LaunchedEffect(penNotice) {
         val notice = penNotice ?: return@LaunchedEffect
@@ -636,7 +643,7 @@ private fun FollowerHeader(state: HomeUiState) {
 
                 else -> {
                     (
-                        link?.lastHeardAt?.let { stringResource(R.string.home_link_heard, relative(it, state.now)) }
+                        link?.lastHeardAt?.let { stringResource(R.string.home_link_heard, agoText(it, state.now)) }
                             ?: stringResource(R.string.home_link_never)
                     ) to
                         false
@@ -704,7 +711,13 @@ private fun GlucoseSection(
             }
         } else {
             Column {
-                val pill = pillAction(state)
+                // her boluses count in insulin's time left (her average daily dose); Settings › Pump decides how the rate
+                // counts
+                val card =
+                    remember(pump, state.now, state.chartTreatments, state.config) {
+                        PumpCard.forCard(pump, state.now.epochSecond, state.chartTreatments, state.config.pumpParams())
+                    }
+                val pill = pillAction(state, card)
                 var sheet by remember { mutableStateOf<QuietTarget?>(null) }
                 val a11y =
                     alertA11yActions(
@@ -716,12 +729,7 @@ private fun GlucoseSection(
                     )
                 PanelCard(
                     glucose = state.glucose,
-                    pump =
-                        remember(pump, state.now, state.chartTreatments, state.config) {
-                            // her boluses count in insulin's time left (her average daily dose); Settings › Pump decides
-                            // how the rate counts
-                            PumpCard.forCard(pump, state.now.epochSecond, state.chartTreatments, state.config.pumpParams())
-                        },
+                    pump = card,
                     history = state.history,
                     older = state.older,
                     treatments = state.chartTreatments,
@@ -730,7 +738,7 @@ private fun GlucoseSection(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     actions = if (canMute) a11y else emptyList(),
                     pill = pill,
-                    pillWords = pillWords(state, resources),
+                    pillWords = pillWords(state, card, resources),
                     onPump = { callbacks.onAction(HomeAction.OpenPump) },
                     onPill = { action ->
                         when (action) {
@@ -835,7 +843,8 @@ private fun MaintenanceAheadLine(
 }
 
 /**
- * When the sensor ends; in its last day (the wearer) *Pair new sensor* as a tonal button under it, so the new one can
+ * When the sensor ends, or since when it is past its end while its readings still come (once they have stopped the card says
+ * *Sensor ended*, and nothing here); in its last day (the wearer) *Pair new sensor* as a tonal button under it, so the new one can
  * be put on before the old one stops. In a new sensor's first hours ([EarlyReadings]) a note says its readings can be
  * less accurate until when, and what to do; it leaves by itself. A sensor countdown swiped away (#226: maybe by
  * mistake) is offered back here, where the person looks when they miss it: *Show countdown* beside the end's line, or
@@ -850,8 +859,9 @@ private fun SensorLine(
     Reveal(state.hiddenCountdowns.warmup && state.look.state == GlucoseLook.State.WARMING_UP) {
         ShowCountdownButton(onShowCountdown, Modifier.padding(horizontal = 4.dp))
     }
-    val ends = (state.glucose.sensor as? SensorState.Active)?.endsAt ?: return
-    val left = Duration.between(state.now, ends).seconds
+    val ends = state.glucose.sensorAt(state.now).endsAt ?: return
+    // in whole seconds, as the sensor's phase is decided: a sensor still running is never "past its end"
+    val left = ends.epochSecond - state.now.epochSecond
     val early = EarlyReadings.until(state.glucose.sensor, state.now)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
         Reveal(early != null) {
@@ -871,13 +881,13 @@ private fun SensorLine(
                     // partial minutes up: never "in 0 min" while it still runs
                     stringResource(R.string.home_sensor_ends, spanText((left + 59) / 60))
                 } else {
-                    stringResource(R.string.home_sensor_ended, spanText((-left / 60).coerceAtLeast(1)))
+                    stringResource(R.string.home_sensor_past_end, spanText((-left / 60).coerceAtLeast(1)))
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            AnimatedVisibility(state.hiddenCountdowns.end && left > 0, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(state.hiddenCountdowns.end, enter = fadeIn(), exit = fadeOut()) {
                 ShowCountdownButton(onShowCountdown)
             }
         }
@@ -911,17 +921,23 @@ private fun ShowCountdownButton(
 
 /** The wearer's sensor ends within a day: home offers *Pair new sensor*. */
 internal fun lastDay(state: HomeUiState): Boolean {
-    val ends = (state.glucose.sensor as? SensorState.Active)?.endsAt ?: return false
+    val ends = state.glucose.sensorAt(state.now).endsAt ?: return false
     return state.glucose.spec?.owner == true && Duration.between(state.now, ends) <= Duration.ofDays(1)
 }
 
-/** What the card's pill does for [state] (only the wearer pairs a sensor; anyone with a role may add a treatment). */
-internal fun pillAction(state: HomeUiState): PillAction {
-    val sensor = sensorPill(state)
+/**
+ * What the pill the card draws does for [state] and its [pump] (only the wearer pairs a sensor; anyone with a role may add
+ * a treatment); the pump's own pills do nothing here: what they ask for is done on the pump.
+ */
+internal fun pillAction(
+    state: HomeUiState,
+    pump: PumpCard?,
+): PillAction {
+    val sensor = sensorPill(state, pump)
     // the card draws *Replace sensor* there: only the wearer can act on it
     if (sensor && state.glucose.spec?.owner != true) return PillAction.None
     return PillAction.of(
-        state.glucose.alerts.status,
+        StatusBadge.shown(state.glucose.alerts.status, pump, state.now.epochSecond),
         state.now.epochSecond,
         canAdd = state.glucose.spec != null,
         ended = sensor,
@@ -930,21 +946,29 @@ internal fun pillAction(state: HomeUiState): PillAction {
 }
 
 /**
- * The card draws the ended sensor's pill where the status pill goes ([StatusBadge.sensor]): *Replace sensor* once its
- * readings stop, *Ended · Replace sensor* beside a value while they keep arriving, unless an alert's pill takes the place.
+ * The card draws the ended sensor's pill where the status pill goes ([StatusBadge.sensor]): *Replace sensor* past its
+ * end and once it has ended, *Ended · Replace sensor* beside its last value, unless an alert's or the [pump]'s pill takes
+ * the place.
  */
-internal fun sensorPill(state: HomeUiState): Boolean =
+internal fun sensorPill(
+    state: HomeUiState,
+    pump: PumpCard?,
+): Boolean =
     state.look.state == GlucoseLook.State.ENDED ||
-        (state.look.ended && !StatusBadge.shows(state.glucose.alerts.status, state.now.epochSecond))
+        (state.look.sensorOver && !StatusBadge.shows(state.glucose.alerts.status, pump, state.now.epochSecond))
 
 /** TalkBack's words for the pill: what it shows, as the card's sentence says it ([A11y.status]). */
 internal fun pillWords(
     state: HomeUiState,
+    pump: PumpCard?,
     resources: android.content.res.Resources,
 ): String {
     val words = CardWords.of(resources)
-    if (sensorPill(state)) return StatusBadge.sensor(state.look, words)?.text.orEmpty()
-    return A11y.status(state.glucose.alerts.status, state.now.epochSecond, words).orEmpty()
+    if (sensorPill(state, pump)) return StatusBadge.sensor(state.look, words)?.text.orEmpty()
+    val now = state.now.epochSecond
+    val status = state.glucose.alerts.status
+    return A11y.status(StatusBadge.shown(status, pump, now), now, words)
+        ?: StatusBadge.card(status, pump, now, words)?.text.orEmpty()
 }
 
 /** Before there is anything to draw: the reason in the card's place, announced politely. */
@@ -1118,6 +1142,10 @@ private fun reasonText(
                             if (reason.move) R.string.reason_ended_body_libre_move else R.string.reason_ended_body_libre
                         }
 
+                        SensorRenew.DEXCOM_APP -> {
+                            R.string.reason_ended_body_dexcom
+                        }
+
                         SensorRenew.JUGGLUCO -> {
                             R.string.reason_ended_body_juggluco
                         }
@@ -1179,13 +1207,35 @@ private fun reasonText(
         is NoDataReason.WearerSilent -> {
             stringResource(R.string.reason_wearer_silent_title) to
                 (
-                    reason.since?.let { stringResource(R.string.reason_wearer_silent_body, relative(it, now)) }
+                    reason.since?.let { stringResource(R.string.reason_wearer_silent_body, agoText(it, now)) }
                         ?: stringResource(R.string.reason_wearer_silent_never)
                 )
         }
 
-        NoDataReason.SiteNotConnected -> {
-            stringResource(R.string.reason_site_title) to stringResource(R.string.reason_site_not_connected)
+        is NoDataReason.NotConnected -> {
+            if (reason.kind == SourceKind.Nightscout) {
+                stringResource(R.string.reason_no_site_title) to stringResource(R.string.reason_no_site_body)
+            } else {
+                val service =
+                    when (reason.kind) {
+                        SourceKind.DexcomShare -> "Dexcom Share"
+                        SourceKind.MiniMed -> "CareLink"
+                        else -> "LibreLinkUp"
+                    }
+                stringResource(R.string.reason_not_signed_in_title, service) to stringResource(R.string.reason_not_signed_in_body)
+            }
+        }
+
+        // Dexcom Share: the words of Settings › Source
+        is NoDataReason.SourceTrouble if reason.kind == SourceKind.DexcomShare -> {
+            stringResource(R.string.reason_dexcom_title) to
+                onlineHealthText(
+                    OnlineHealth.entries.firstOrNull { it.problem == reason.problem } ?: OnlineHealth.NoNewReadings,
+                    reason.since,
+                    now,
+                    "Dexcom Share",
+                    SourceKind.DexcomShare,
+                )
         }
 
         is NoDataReason.SourceTrouble -> {
@@ -1217,7 +1267,7 @@ private fun reasonText(
 
                     SourceProblem.NoNewReadings -> {
                         reason.since?.let {
-                            stringResource(if (llu) DsR.string.ds_online_llu_no_new else DsR.string.ds_online_no_new, relative(it, now))
+                            stringResource(if (llu) DsR.string.ds_online_llu_no_new else DsR.string.ds_online_no_new, agoText(it, now))
                         } ?: stringResource(if (llu) DsR.string.ds_online_llu_no_glucose else DsR.string.ds_online_no_glucose)
                     }
 
@@ -1253,6 +1303,11 @@ private fun reasonText(
                     SourceProblem.PumpAppChanged -> {
                         stringResource(DsR.string.ds_minimed_not_recognised_now)
                     }
+
+                    // the Dexcom app's notification: not read yet, so never shown
+                    SourceProblem.DexcomAccess, SourceProblem.DexcomMissing, SourceProblem.DexcomQuiet, SourceProblem.DexcomChanged -> {
+                        stringResource(R.string.reason_no_readings_never)
+                    }
                 }
         }
 
@@ -1287,7 +1342,7 @@ private fun reasonText(
                 null -> {
                     stringResource(R.string.reason_juggluco_title) to
                         (
-                            reason.since?.let { stringResource(R.string.reason_juggluco_silent_body, relative(it, now)) }
+                            reason.since?.let { stringResource(R.string.reason_juggluco_silent_body, agoText(it, now)) }
                                 ?: stringResource(R.string.reason_juggluco_silent_never)
                         )
                 }
@@ -1297,7 +1352,7 @@ private fun reasonText(
         is NoDataReason.NoReadings -> {
             stringResource(R.string.reason_no_readings_title) to
                 (
-                    reason.since?.let { stringResource(R.string.reason_no_readings_body, relative(it, now)) }
+                    reason.since?.let { stringResource(R.string.reason_no_readings_body, agoText(it, now)) }
                         ?: stringResource(R.string.reason_no_readings_never)
                 )
         }
@@ -1387,6 +1442,7 @@ private fun actionLabel(reason: NoDataReason): String =
                         when (reason.app) {
                             SensorApp.MiniMedMobile -> R.string.reason_minimed_open
                             SensorApp.Libre -> R.string.reason_ended_open_libre
+                            SensorApp.Dexcom -> R.string.reason_ended_open_dexcom
                             SensorApp.Juggluco -> R.string.reason_ended_open_juggluco
                             null -> R.string.reason_site_action
                         }
@@ -1398,7 +1454,11 @@ private fun actionLabel(reason: NoDataReason): String =
                 R.string.reason_revoked_action
             }
 
-            NoDataReason.SiteNotConnected, is NoDataReason.PhoneAppSilent -> {
+            is NoDataReason.NotConnected -> {
+                if (reason.kind == SourceKind.Nightscout) R.string.reason_site_action else R.string.reason_sign_in_action
+            }
+
+            is NoDataReason.PhoneAppSilent -> {
                 R.string.reason_site_action
             }
 
@@ -1512,6 +1572,19 @@ private fun banner(
             )
         }
 
+        BannerKind.EarlierHistory -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_warning,
+                stringResource(R.string.banner_earlier_title),
+                stringResource(R.string.banner_earlier_text),
+                stringResource(R.string.banner_full_action),
+                open(HomeAction.FreeUpSpace),
+                null,
+                severity,
+            )
+        }
+
         BannerKind.NotSaving -> {
             val full = state.unsaved != StorageTrouble.Failing
             Banner(
@@ -1617,6 +1690,23 @@ private fun banner(
                 stringResource(R.string.banner_lv_behind_text, sinceTime(since, state.now)),
                 stringResource(R.string.banner_alerts_action),
                 open(HomeAction.OpenClinicUpload),
+                dismiss,
+                severity,
+            )
+        }
+
+        // Review opens the LibreView page, where it stays offered: the tip has done its work
+        BannerKind.EarlierGlucoseWaits -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_history,
+                stringResource(R.string.banner_lv_waits_title),
+                stringResource(R.string.banner_lv_waits_text),
+                stringResource(R.string.banner_data_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.OpenClinicUpload)
+                },
                 dismiss,
                 severity,
             )
@@ -1749,6 +1839,23 @@ private fun banner(
                 {
                     callbacks.onDismiss(kind)
                     callbacks.onAction(HomeAction.OpenGuide)
+                },
+                dismiss,
+                severity,
+            )
+        }
+
+        // *Set up* opens Settings › Android Auto: the tip has done its work
+        BannerKind.AndroidAuto -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_directions_car,
+                stringResource(R.string.banner_car_title),
+                stringResource(R.string.banner_car_text),
+                stringResource(R.string.banner_car_action),
+                {
+                    callbacks.onDismiss(kind)
+                    callbacks.onAction(HomeAction.OpenAndroidAuto)
                 },
                 dismiss,
                 severity,
@@ -2174,17 +2281,6 @@ object PenHints {
 
 /** *Pen read 2d ago* shows once the newest read is older than a day. */
 private const val PEN_STALE_S = 24 * 3600L
-
-/** "just now" / "5 minutes ago" / "in 3 days", in the phone's language (never "0 minutes ago"). */
-@Composable
-private fun relative(
-    t: Instant,
-    now: Instant,
-): String {
-    val past = Duration.between(t, now)
-    if (!past.isNegative && past < Duration.ofMinutes(1)) return stringResource(R.string.home_a11y_just_now)
-    return DateUtils.getRelativeTimeSpanString(t.toEpochMilli(), now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString()
-}
 
 /**
  * [min] minutes as the card's spoken sentence says the sensor's time left: whole days from 24 h ("13 days"), else the

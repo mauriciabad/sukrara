@@ -144,6 +144,22 @@ settings high=off very_high=off extremely_high=off
 200                         => Set check
 210
 
+scenario The clock set back two hours: the glucose from before it is no longer now's, so back at 150 it doesn't ask  # #382
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+30  clock back 2h
+75  glucose 150
+120
+
+scenario The clock set back two hours: a high that stays is asked about 90 min after the bolus all the same  # #382
+settings high=off very_high=off extremely_high=off
+ 0  set day 3, glucose 280
+ 1  insulin 3
+30  clock back 2h
+91                          => Set check
+100
+
 scenario A HI counts as high; a HI that stays doesn't come down
 settings high=off very_high=off extremely_high=off
  0  set day 3, glucose 401

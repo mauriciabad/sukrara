@@ -78,6 +78,7 @@ import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.StopAppSteps
 import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.sensor.SensorProfile
 import com.android.settingslib.spa.framework.theme.SettingsShape
@@ -88,7 +89,7 @@ import java.time.Instant
 /**
  * The new-sensor flow (start a new Libre 3 or take over a running one), the route the home screen, setup and
  * Settings › Sensor open. [onSignIn] opens the LibreView sign-in; [onDone] leaves (Cancel, Close, Done; Back on a
- * finished step is the app's own, which closes the page the same way).
+ * finished step is the app's own, which closes the page the same way); [onUseDexcomShare] leaves for its sign-in.
  * Gates are re-checked every time the screen resumes (the person may come back from settings, the sign-in or the
  * other app); NFC reader mode is on only while a tap is accepted.
  */
@@ -97,6 +98,7 @@ fun NewSensorRoute(
     viewModel: NewSensorViewModel,
     onSignIn: () -> Unit,
     onDone: () -> Unit,
+    onUseDexcomShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -136,9 +138,9 @@ fun NewSensorRoute(
     // on for the whole flow, also while a tag is being read (turning it off mid-read restarts polling and can cut the
     // exchange, and the system's own tag dispatch would take the tag); the view model takes a tag only when it may
     NfcReaderMode(enabled = !step.isFinal, onTag = viewModel::onTag)
-    // Back cancels the flow (ignored while the tap is being read); on a final step it closes the page like Done, with
-    // the page's back motion
-    PageBackHandler(enabled = !step.isFinal, onBack = viewModel::onCancel)
+    // Back cancels the step (ignored while the tap is being read): where that leaves the flow, and on a final step, the
+    // page closes with the back gesture's motion
+    PageBackHandler(enabled = !step.isFinal, closes = NewSensorMachine.cancelLeaves(state), onBack = viewModel::onCancel)
 
     val afterPermission: (Boolean) -> Unit = {
         // a paired sensor waiting for Nearby devices connects again; before the tap the gates move on
@@ -210,12 +212,20 @@ fun NewSensorRoute(
                 context.openPage(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }
 
-            NewSensorAction.Continue, NewSensorAction.NotNow, NewSensorAction.TakeOver -> {
+            NewSensorAction.Wait -> {
+                viewModel.onWait()
+            }
+
+            NewSensorAction.Continue, NewSensorAction.NotNow, NewSensorAction.TakeOver, NewSensorAction.PairNow -> {
                 viewModel.onContinue()
             }
 
             NewSensorAction.UseJuggluco -> {
                 viewModel.onUseJuggluco()
+            }
+
+            NewSensorAction.UseDexcomShare -> {
+                onUseDexcomShare()
             }
 
             NewSensorAction.UseIt -> {
@@ -318,7 +328,13 @@ private fun StepPage(
     extra: @Composable () -> Unit = {},
 ) {
     val page = step.page()
-    val arg = page.arg.orEmpty()
+    val arg = if (step is NewSensorStep.StillWorking) durationText(step.warmupMin.toLong()) else page.arg.orEmpty()
+    val noteArg =
+        (step as? NewSensorStep.StillWorking)
+            ?.sensor
+            ?.endsAt
+            ?.let { ClockText.dayTime(it.epochSecond) }
+            .orEmpty()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -361,18 +377,12 @@ private fun StepPage(
             }
         }
         if (step == NewSensorStep.WaitingForTap) Tips(tipsOpen)
-        page.note?.let {
-            Text(
-                stringResource(it),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+        if (page.noteOf == null) page.note?.let { PageNote(it, arg = noteArg) }
         val waitLeft = (step as? NewSensorStep.ConfirmUntested)?.let { secondsLeft(it, now) } ?: 0
         Actions(
             page.actions,
             quietMain = page.quietMain,
+            over = { action -> if (action == page.noteOf) page.note?.let { PageNote(it, Modifier.fillMaxWidth().padding(top = 16.dp)) } },
             greyed = { action ->
                 when (action) {
                     NewSensorAction.ContinueAnyway -> {
@@ -508,6 +518,24 @@ private fun Countdown(readyAt: Instant, now: Instant) {
     )
 }
 
+/** "1 h", by the one duration formatter. */
+@Composable
+private fun durationText(minutes: Long): String {
+    val resources = LocalContext.current.resources
+    return Durations.text(minutes, remember(resources) { CardWords.of(resources).durations })
+}
+
+/** What a page's note says, under its text or over the button it is about. */
+@Composable
+private fun PageNote(text: Int, modifier: Modifier = Modifier, arg: String = "") =
+    Text(
+        stringResource(text, arg),
+        modifier,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+
 /**
  * The main action filled (outlined when [quietMain]), the others outlined, the exit last and quiet. Full width so big
  * fonts wrap, not clip.
@@ -516,6 +544,7 @@ private fun Countdown(readyAt: Instant, now: Instant) {
 private fun Actions(
     actions: List<NewSensorAction>,
     quietMain: Boolean = false,
+    over: @Composable (NewSensorAction) -> Unit = {},
     greyed: @Composable (NewSensorAction) -> Greyed? = { null },
     label: @Composable (NewSensorAction) -> String = { stringResource(it.label) },
     onAction: (NewSensorAction) -> Unit = {},
@@ -525,6 +554,7 @@ private fun Actions(
             val text: @Composable () -> Unit = { Text(label(action), textAlign = TextAlign.Center) }
             val wide = Modifier.fillMaxWidth()
             val why = greyed(action)
+            over(action)
             when {
                 action.isExit -> TextButton({ onAction(action) }, wide) { text() }
                 i == 0 && !quietMain -> Greyable(why) { usable -> Button({ onAction(action) }, wide, enabled = usable) { text() } }

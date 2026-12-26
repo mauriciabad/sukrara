@@ -914,8 +914,11 @@ class AuraModel {
         }
         var race = fm.equals("r") || fm.equals("c");
         var pre = race ? ["5K", "10K", "21K", "42K"][["5k", "10k", "Half", "Marathon"].indexOf(key.substring(4, key.length()))] + NB : "";
-        if (v == null) {
+        if (v == null || "".equals(v)) {
             return pre + "--";
+        }
+        if (v instanceof String) {
+            return pre + v; // a value the watch writes itself ("10.2K")
         }
         if (fm.equals("n")) {
             return AuraWords.thousands(lang, rnd(v));
@@ -969,7 +972,12 @@ class AuraModel {
 
     hidden function highLow(v) as String {
         var d = v as Dictionary;
-        return rnd(d["hi"]).toString() + "°/" + rnd(d["lo"]).toString() + "°";
+        return degrees(d["hi"]) + "/" + degrees(d["lo"]);
+    }
+
+    // a forecast can come without one of its temperatures
+    hidden function degrees(t) as String {
+        return t == null ? "--" : rnd(t).toString() + "°";
     }
 
     function minutes(m as Number?) as String {

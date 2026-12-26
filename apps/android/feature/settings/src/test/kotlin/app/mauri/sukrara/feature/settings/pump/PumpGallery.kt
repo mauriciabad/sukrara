@@ -12,7 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -78,7 +79,10 @@ class PumpGallery {
         var page: @Composable () -> Unit by mutableStateOf({})
         var dark by mutableStateOf(false)
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, font),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) { page() }
             }
         }
@@ -118,12 +122,14 @@ class PumpGallery {
             "pump-overview" to { Overview(PumpScenes.PUMP.copy(reminders = SetReminderConfig()), SourceScenes.M780G) },
             "pen-overview" to { Overview(PumpScenes.OFF, SourceScenes.LIBRE3) },
             "follower-overview" to { Overview(PumpScenes.HEADS.getValue("theirs"), SourceScenes.ANA) },
+            "no-car-overview" to { Overview(PumpScenes.OFF, SourceScenes.LIBRE3, androidAuto = false) },
         )
 
     @Composable
     private fun Overview(
         ui: InsulinPumpUi,
         from: SourceNow,
+        androidAuto: Boolean = true,
     ) {
         val wearer = from.spec?.kind != SourceKind.Sukrara
         SettingsOverviewContent(
@@ -131,7 +137,13 @@ class PumpGallery {
             AlertUiState(),
             AlertReadiness.Ready,
             SystemClock,
-            OverviewActions(pens = wearer, pumpOffered = true, infusionSet = true, infusionSetPump = ui.usesPump),
+            OverviewActions(
+                pens = wearer,
+                pumpOffered = true,
+                infusionSet = true,
+                infusionSetPump = ui.usesPump,
+                androidAuto = androidAuto,
+            ),
             sharing = OverviewSharing(name = "Alex", backup = BackupState.Saved, wearer = wearer),
             settingsFrom = if (wearer) null else SettingsFromState(SettingsFrom.Wearer, "Ana", ui.now),
             about = OverviewAbout("0.26.0"),
@@ -172,7 +184,11 @@ class PumpGallery {
     @Test
     @Config(qualifiers = "en-rGB-w411dp-h891dp-xxhdpi")
     fun nameDialog() {
-        compose.setContent { SukraraTheme(dark = false, dynamic = false) { ModeNamesContent(PumpScenes.PUMP, InsulinPumpActions(), {}) } }
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = false, dynamic = false) { ModeNamesContent(PumpScenes.PUMP, InsulinPumpActions(), {}) }
+            }
+        }
         // the field's cursor blinks for ever
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Temp Target").performClick()

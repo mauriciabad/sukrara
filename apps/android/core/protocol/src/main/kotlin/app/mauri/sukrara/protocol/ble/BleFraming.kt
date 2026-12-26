@@ -86,7 +86,7 @@ class Reassembler(private val nowMs: () -> Long) {
     fun add(frame: ByteArray): ByteArray? {
         val h = BleFraming.header(frame) ?: return null
         val t = nowMs()
-        buffers.entries.removeIf { (_, b) -> (t - b.touched > BleFraming.IDLE_MS).also { if (it && !b.dead) dropped++ } }
+        buffers.entries.removeAll { (_, b) -> (t - b.touched > BleFraming.IDLE_MS).also { if (it && !b.dead) dropped++ } }
         var buf = buffers[h.msgId]
         if (buf == null || buf.count != h.count || h.idx == 0) {
             buffers.remove(h.msgId)

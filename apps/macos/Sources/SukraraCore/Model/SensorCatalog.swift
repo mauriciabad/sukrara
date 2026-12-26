@@ -79,19 +79,19 @@ public enum SensorCatalog {
             look: .libre2, sale: .current, profile: nil, sources: []),
         CatalogSensor(
             id: "dexcom-g7", brand: "Dexcom", name: "Dexcom G7", days: 10,
-            look: .dexcomG7, sale: .current, profile: "dexcom-g7", sources: []),
+            look: .dexcomG7, sale: .current, profile: "dexcom-g7", sources: ["dexcomApp", "dexcomShare"]),
         CatalogSensor(
             id: "dexcom-one-plus", brand: "Dexcom", name: "Dexcom ONE+", days: 10,
-            look: .dexcomG7, sale: .current, profile: "dexcom-g7", sources: []),
+            look: .dexcomG7, sale: .current, profile: "dexcom-g7", sources: ["dexcomApp", "dexcomShare"]),
         CatalogSensor(
             id: "dexcom-g7-15", brand: "Dexcom", name: "Dexcom G7 15 Day", days: 15,
-            look: .dexcomG7, sale: .current, profile: "dexcom-g7-15", sources: []),
+            look: .dexcomG7, sale: .current, profile: "dexcom-g7-15", sources: ["dexcomApp", "dexcomShare"]),
         CatalogSensor(
             id: "stelo", brand: "Dexcom", name: "Stelo", days: 15,
             look: .dexcomG7, sale: .current, profile: "dexcom-g7-15", sources: []),
         CatalogSensor(
             id: "dexcom-g6", brand: "Dexcom", name: "Dexcom G6", days: 10,
-            look: .dexcomG6, sale: .ended, profile: "dexcom-g6", sources: []),
+            look: .dexcomG6, sale: .ended, profile: "dexcom-g6", sources: ["dexcomApp", "dexcomShare"]),
         CatalogSensor(
             id: "dexcom-one", brand: "Dexcom", name: "Dexcom ONE", days: 10,
             look: .dexcomG6, sale: .ended, profile: "dexcom-g6", sources: []),

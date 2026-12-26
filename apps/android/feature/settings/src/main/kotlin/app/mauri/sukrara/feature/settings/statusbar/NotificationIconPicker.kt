@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -26,6 +27,7 @@ import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.ValueGlyphs
+import app.mauri.sukrara.graph.faceSensor
 import app.mauri.sukrara.graph.stats.toPoint
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -35,15 +37,21 @@ import app.mauri.sukrara.core.designsystem.R as DsR
  * notification would draw each icon, from the card's own face and glyphs.
  */
 object NotificationIconPreview {
-    /** The newest of [readings] (the hub's, oldest first, trend already worked out) as the card shows it at [now]. */
+    /**
+     * The newest of [readings] (the hub's, oldest first, trend already worked out) as the card shows it at [now]; the
+     * [sensor]'s warm-up or end in its place, as there.
+     */
     fun look(
         readings: List<Reading>,
         now: Instant,
         unit: GlucoseUnit,
-    ): GlucoseLook? =
-        readings.lastOrNull()?.let {
-            GlucoseCard.face(it.toPoint(), now.epochSecond, null, CardSurface.NOTIFICATION_ICON_PREVIEW, unit)
-        }
+        sensor: SensorState = SensorState.None,
+    ): GlucoseLook? {
+        val newest = readings.lastOrNull()?.toPoint()
+        val state = sensor.faceSensor(newest?.t, now.epochSecond)
+        if (newest == null && state == null) return null
+        return GlucoseCard.face(newest, now.epochSecond, state, CardSurface.NOTIFICATION_ICON_PREVIEW, unit)
+    }
 
     /**
      * [icon] for [look] as the notification's small icon draws it (an alpha mask, the arrow in [arrows]' style); active

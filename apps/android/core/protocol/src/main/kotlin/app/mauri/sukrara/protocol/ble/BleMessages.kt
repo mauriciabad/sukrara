@@ -10,7 +10,7 @@ import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
-import app.mauri.sukrara.protocol.WireJson
+import app.mauri.sukrara.protocol.WireReader
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.invite.NearbyPairing
 import kotlinx.serialization.json.JsonArray
@@ -46,7 +46,7 @@ object BleMessages {
         val commit: String,
     )
 
-    fun event(event: SignedEvent): ByteArray = "[\"EVENT\",${event.toJson()}]".toByteArray()
+    fun event(event: SignedEvent): ByteArray = "[\"EVENT\",${event.toJson()}]".encodeToByteArray()
 
     fun hello(nonce: String, id: String?): ByteArray =
         message(
@@ -126,14 +126,14 @@ object BleMessages {
         buildJsonArray {
             add(JsonPrimitive(type))
             add(body)
-        }.toString().toByteArray()
+        }.toString().encodeToByteArray()
 
     /** null for anything that isn't `[type, body]`. */
     fun parse(bytes: ByteArray): Message? =
-        runCatching {
-            val arr = WireJson.parseToJsonElement(bytes.decodeToString()) as JsonArray
+        WireReader.orNull {
+            val arr = WireReader.read(bytes.decodeToString()) as JsonArray
             Message((arr[0] as JsonPrimitive).content, arr[1])
-        }.getOrNull()
+        }
 
     /** The HELLO's nonce (1–64 hex) and identity proof (128 hex) if well-formed. */
     fun parseHello(body: JsonElement): Hello? {
@@ -203,7 +203,7 @@ object HelloProof {
 
     /** The proof as a full event: NIP-01 id over `[0,pubkey,0,21080,[],content]` (content is hex: nothing to escape). */
     private fun proofEvent(f: PublicKeyHex, content: String, sig: String): SignedEvent {
-        val id = Hex.encode(Hex.sha256("[0,\"${f.hex}\",0,$KIND,[],\"$content\"]".toByteArray()))
+        val id = Hex.encode(Hex.sha256("[0,\"${f.hex}\",0,$KIND,[],\"$content\"]".encodeToByteArray()))
         return SignedEvent(id, f.hex, 0, KIND, emptyList(), content, sig)
     }
 }

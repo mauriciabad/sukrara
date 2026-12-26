@@ -31,7 +31,8 @@ sealed interface PillAction {
 
     companion object {
         /**
-         * The action of the pill for [status] at [nowS]; [canAdd] = this phone may add entries; [ended] = the card shows
+         * The action of the pill for [status] at [nowS], the status whose pill the card draws (never the raw one:
+         * [app.mauri.sukrara.graph.StatusBadge.shown]); [canAdd] = this phone may add entries; [ended] = the card shows
          * the ended sensor's pill (*Replace sensor*, *Ended · Replace sensor*) and this phone wears it; [muteAll] = *Mute all* is on (a muted side's
          * pill then also stands for Mute all, whose Unmute is what ends it).
          */

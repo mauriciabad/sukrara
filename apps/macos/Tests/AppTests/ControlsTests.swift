@@ -1,7 +1,10 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AppKit
 import Foundation
+import SukraraCore
+import SwiftUI
 import Testing
 
 @testable import SukraraApp
@@ -48,6 +51,66 @@ import Testing
     @Test func dialogButtonsAreRegularSized() throws {
         #expect(try Self.uses(/\.controlSize\(\.large\)/) == [])
         #expect(try Self.uses(/keyboardShortcut\(\.cancelAction\)/) == [])
+    }
+
+    /// Return, Escape.
+    private nonisolated static let keys: [(String, UInt16)] = [("\r", 36), ("\u{1b}", 53)]
+
+    /// Presses a real key on `question` in a window that never shows, then `closed` is called.
+    @MainActor private static func press(
+        _ key: (String, UInt16), on question: Question, closed: @escaping () -> Void
+    ) throws {
+        _ = TestApp.shared
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 200), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: QuestionSheet(question: question, close: closed))
+        window.contentView = view
+        window.layoutIfNeeded()
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: key.0, charactersIgnoringModifiers: key.0, isARepeat: false, keyCode: key.1))
+        #expect(view.performKeyEquivalent(with: event))
+    }
+
+    /// Return and Escape both leave a `Question` without an answer.
+    @MainActor @Test(arguments: keys)
+    func returnAndEscapeCancelAQuestion(_ key: String, _ code: UInt16) throws {
+        var did: [String] = []
+        let question = Question(
+            title: "Is it the same person?", text: "Two histories become one.",
+            answers: [
+                .init(title: "Same Person") { did.append("same") },
+                .init(title: "Stop", destructive: true) { did.append("stop") },
+            ])
+        try Self.press((key, code), on: question) { did.append("closed") }
+        #expect(did == ["closed"])
+    }
+
+    /// A dose the pen or the pump already brought is never logged again by Return or Escape, and cancelling does nothing
+    /// else (#389: it saved the other insulin typed).
+    @MainActor @Test(arguments: keys)
+    func returnNeverLogsADoseTwice(_ key: String, _ code: UInt16) throws {
+        var did: [String] = []
+        let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
+        let pump: [(t: Int64, units: Double)] = [(1_792_000_000, 3)]
+        for question in [
+            AddTreatmentView.twiceQuestion(pens: [pen], pump: []) { did.append("log") },
+            AddTreatmentView.twiceQuestion(pens: [], pump: pump) { did.append("log") },
+            AddTreatmentView.twiceQuestion(pens: [pen], pump: pump) { did.append("log") },
+        ] {
+            did = []
+            try Self.press((key, code), on: question) { did.append("closed") }
+            #expect(did == ["closed"])
+        }
+    }
+
+    /// In a system dialog a *Cancel* made the default ignores Escape: that question is a `Question`.
+    @Test func noSystemDialogHasCancelAsItsDefault() throws {
+        let cancel = /role: \.cancel\)[^\n]*\n?\s*\.keyboardShortcut\(\.defaultAction\)/
+        #expect(try Self.sources().filter { $0.1.contains(cancel) }.map(\.0) == [])
     }
 
     /// The owner, 2026-11-15: "it doesn't look like warnings that are similar are using a shared component". A warning

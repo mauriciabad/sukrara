@@ -6,6 +6,7 @@ package app.mauri.sukrara.pen
 import app.mauri.sukrara.core.model.PenAnswer
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenInfo
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PenReadUndo
@@ -45,6 +46,13 @@ class FakePensPort(
         serial: String,
         kind: String,
     ) = Unit
+
+    override suspend fun setLook(
+        serial: String,
+        look: PenLook,
+    ) {
+        pens.value = pens.value.map { if (it.serial == serial) it.copy(look = look) else it }
+    }
 
     override suspend fun opened(serial: String) = Unit
 

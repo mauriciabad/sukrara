@@ -84,6 +84,7 @@ object SettingsSpec {
     val ENDED_REPEAT_HOURS = NumberSpec("endedRepeatHours", "h", 1.0, 12.0, 1.0, 1.0, 1.0, 0, listOf(0.0, 1.0, 2.0, 4.0), 2.0, mapOf(0.0 to "off"), true, 0)
     val WEAR = NumberSpec("wear", "d", 1440.0, 525600.0, 1440.0, 1440.0, 1440.0, 0, listOf(14400.0, 20160.0, 21600.0), 21600.0, mapOf(), true, 0)
     val WEAR_LIBRE = NumberSpec("wearLibre", "d", 20160.0, 21600.0, 1440.0, 1440.0, 1440.0, 0, listOf(20160.0, 21600.0), 21600.0, mapOf(), false, 0)
+    val WEAR_DEXCOM = NumberSpec("wearDexcom", "d", 14400.0, 21600.0, 1440.0, 1440.0, 1440.0, 0, listOf(14400.0, 21600.0), 21600.0, mapOf(), false, 0)
     val THRESHOLD_VERY_LOW = NumberSpec("thresholdVeryLow", "mg/dL", 40.0, 80.0, 1.0, 1.0, 1.0, 0, listOf(50.0, 54.0, 55.0, 60.0, 65.0), 55.0, mapOf(), true, 0, NumberSpec("thresholdVeryLow", "mmol/L", 2.2, 4.4, 0.1, 0.1, 1.0, 1, listOf(2.8, 3.0, 3.1, 3.3, 3.6), 3.1, mapOf(), true, 0))
     val THRESHOLD_LOW = NumberSpec("thresholdLow", "mg/dL", 50.0, 120.0, 1.0, 1.0, 1.0, 0, listOf(60.0, 65.0, 70.0, 75.0, 80.0), 70.0, mapOf(), true, 0, NumberSpec("thresholdLow", "mmol/L", 2.8, 6.6, 0.1, 0.1, 1.0, 1, listOf(3.3, 3.6, 3.9, 4.2, 4.4), 3.9, mapOf(), true, 0))
     val THRESHOLD_HIGH = NumberSpec("thresholdHigh", "mg/dL", 120.0, 300.0, 1.0, 5.0, 1.0, 0, listOf(160.0, 170.0, 180.0, 185.0, 200.0), 180.0, mapOf(), true, 0, NumberSpec("thresholdHigh", "mmol/L", 6.7, 16.6, 0.1, 0.5, 1.0, 1, listOf(8.9, 9.4, 10.0, 10.3, 11.1), 10.0, mapOf(), true, 0))
@@ -127,7 +128,7 @@ object SettingsSpec {
     val COLOUR_EXTRA = NumberSpec("colourExtra", "u", 0.0, 50.0, 0.5, 0.5, 1.0, 1, listOf(0.0, 2.0, 5.0), 0.0, mapOf(), true, 0)
     val TIP_EXTRA = NumberSpec("tipExtra", "u/h", 0.0, 30.0, 0.05, 0.05, 1.0, 2, listOf(0.0, 0.5, 1.0), 0.0, mapOf(), true, 0)
 
-    val NUMBERS: Map<String, NumberSpec> = mapOf("bandVeryLow" to BAND_VERY_LOW, "bandLow" to BAND_LOW, "bandTight" to BAND_TIGHT, "bandHigh" to BAND_HIGH, "bandVeryHigh" to BAND_VERY_HIGH, "bandExtremelyHigh" to BAND_EXTREMELY_HIGH, "graphHours" to GRAPH_HOURS, "placeHours" to PLACE_HOURS, "metricWindow" to METRIC_WINDOW, "gmiWindow" to GMI_WINDOW, "line" to LINE, "gridHours" to GRID_HOURS, "countdownHours" to COUNTDOWN_HOURS, "reminderDays" to REMINDER_DAYS, "reminderHours" to REMINDER_HOURS, "endedRepeatHours" to ENDED_REPEAT_HOURS, "wear" to WEAR, "wearLibre" to WEAR_LIBRE, "thresholdVeryLow" to THRESHOLD_VERY_LOW, "thresholdLow" to THRESHOLD_LOW, "thresholdHigh" to THRESHOLD_HIGH, "thresholdVeryHigh" to THRESHOLD_VERY_HIGH, "thresholdExtremelyHigh" to THRESHOLD_EXTREMELY_HIGH, "thresholdRate" to THRESHOLD_RATE, "penPrimeBelow" to PEN_PRIME_BELOW, "penCluster" to PEN_CLUSTER, "penPrimeBefore" to PEN_PRIME_BEFORE, "penPending" to PEN_PENDING, "penMatch" to PEN_MATCH, "penMatchUnits" to PEN_MATCH_UNITS, "penMatchShare" to PEN_MATCH_SHARE, "penOffer" to PEN_OFFER, "lockTreatmentTime" to LOCK_TREATMENT_TIME, "thresholdNoData" to THRESHOLD_NO_DATA, "alertRepeat" to ALERT_REPEAT, "muteInsulin" to MUTE_INSULIN, "muteFalling" to MUTE_FALLING, "muteRising" to MUTE_RISING, "muteCarbs" to MUTE_CARBS, "actionMute" to ACTION_MUTE, "actionRelax" to ACTION_RELAX, "backMgdl" to BACK_MGDL, "backMin" to BACK_MIN, "persistLow" to PERSIST_LOW, "persistHigh" to PERSIST_HIGH, "persistMargin" to PERSIST_MARGIN, "escalateMin" to ESCALATE_MIN, "muteAll" to MUTE_ALL, "libreViewInterval" to LIBRE_VIEW_INTERVAL, "nostrInterval" to NOSTR_INTERVAL, "rateWindow" to RATE_WINDOW, "clockApart" to CLOCK_APART, "setDays" to SET_DAYS, "rapidHours" to RAPID_HOURS, "carbsHours" to CARBS_HOURS, "colourTimes" to COLOUR_TIMES, "tipTimes" to TIP_TIMES, "scaleDays" to SCALE_DAYS, "colourExtra" to COLOUR_EXTRA, "tipExtra" to TIP_EXTRA)
+    val NUMBERS: Map<String, NumberSpec> = mapOf("bandVeryLow" to BAND_VERY_LOW, "bandLow" to BAND_LOW, "bandTight" to BAND_TIGHT, "bandHigh" to BAND_HIGH, "bandVeryHigh" to BAND_VERY_HIGH, "bandExtremelyHigh" to BAND_EXTREMELY_HIGH, "graphHours" to GRAPH_HOURS, "placeHours" to PLACE_HOURS, "metricWindow" to METRIC_WINDOW, "gmiWindow" to GMI_WINDOW, "line" to LINE, "gridHours" to GRID_HOURS, "countdownHours" to COUNTDOWN_HOURS, "reminderDays" to REMINDER_DAYS, "reminderHours" to REMINDER_HOURS, "endedRepeatHours" to ENDED_REPEAT_HOURS, "wear" to WEAR, "wearLibre" to WEAR_LIBRE, "wearDexcom" to WEAR_DEXCOM, "thresholdVeryLow" to THRESHOLD_VERY_LOW, "thresholdLow" to THRESHOLD_LOW, "thresholdHigh" to THRESHOLD_HIGH, "thresholdVeryHigh" to THRESHOLD_VERY_HIGH, "thresholdExtremelyHigh" to THRESHOLD_EXTREMELY_HIGH, "thresholdRate" to THRESHOLD_RATE, "penPrimeBelow" to PEN_PRIME_BELOW, "penCluster" to PEN_CLUSTER, "penPrimeBefore" to PEN_PRIME_BEFORE, "penPending" to PEN_PENDING, "penMatch" to PEN_MATCH, "penMatchUnits" to PEN_MATCH_UNITS, "penMatchShare" to PEN_MATCH_SHARE, "penOffer" to PEN_OFFER, "lockTreatmentTime" to LOCK_TREATMENT_TIME, "thresholdNoData" to THRESHOLD_NO_DATA, "alertRepeat" to ALERT_REPEAT, "muteInsulin" to MUTE_INSULIN, "muteFalling" to MUTE_FALLING, "muteRising" to MUTE_RISING, "muteCarbs" to MUTE_CARBS, "actionMute" to ACTION_MUTE, "actionRelax" to ACTION_RELAX, "backMgdl" to BACK_MGDL, "backMin" to BACK_MIN, "persistLow" to PERSIST_LOW, "persistHigh" to PERSIST_HIGH, "persistMargin" to PERSIST_MARGIN, "escalateMin" to ESCALATE_MIN, "muteAll" to MUTE_ALL, "libreViewInterval" to LIBRE_VIEW_INTERVAL, "nostrInterval" to NOSTR_INTERVAL, "rateWindow" to RATE_WINDOW, "clockApart" to CLOCK_APART, "setDays" to SET_DAYS, "rapidHours" to RAPID_HOURS, "carbsHours" to CARBS_HOURS, "colourTimes" to COLOUR_TIMES, "tipTimes" to TIP_TIMES, "scaleDays" to SCALE_DAYS, "colourExtra" to COLOUR_EXTRA, "tipExtra" to TIP_EXTRA)
 
     /** Option lists both platforms offer, in order (schema "options"). */
     val OPTIONS: Map<String, List<String>> = mapOf("alertKind" to listOf("very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"), "exportPeriod" to listOf("sensor", "7", "14", "30", "all"), "reportPeriod" to listOf("1", "7", "14", "30", "90"), "slotKind" to listOf("IOB", "TIR", "GMI", "AVERAGE", "CV"), "tirRange" to listOf("IN_RANGE", "TIGHT"), "metricsCount" to listOf("0", "1", "2", "3"), "metricsFit" to listOf("fewer", "smaller"), "metricsSide" to listOf("right", "left"), "barText" to listOf("no", "after", "first"), "temporaryPlace" to listOf("after", "before"), "pumpMetric" to listOf("paused", "limited", "manual", "less", "bolus", "extended", "more", "sleep"), "trendSame" to listOf("auto", "on", "off"), "useRoot" to listOf("auto", "on", "off"), "soundPack" to listOf("arcade", "kart", "quest", "soft", "system", "none"), "settingsFrom" to listOf("wearer", "custom"), "unit" to listOf("mgdl", "mmol"), "placeOverride" to listOf("same", "on", "off"), "arrowStyle" to listOf("turning", "stepped", "stacked"), "trend" to listOf("quick", "balanced", "smooth", "sensor"), "markKind" to listOf("rapid", "long", "carbs", "note"), "markPart" to listOf("point", "line", "amount", "time"), "markParts.rapid" to listOf("point", "line", "amount", "time"), "markParts.long" to listOf("point", "amount", "time"), "markParts.carbs" to listOf("point", "line", "amount", "time"), "markParts.note" to listOf("point"), "markDefault.rapid" to listOf("point", "line", "amount", "time"), "markDefault.long" to listOf("point", "amount", "time"), "markDefault.carbs" to listOf("point"), "markDefault.note" to listOf("point"), "pumpShape" to listOf("drop", "cookie"), "pumpBadges" to listOf("both", "timeFirst", "units", "time"), "alertRinger" to listOf("pump", "app", "sukrara"), "pumpLine" to listOf("paused", "limited", "manual", "less", "more", "sleep", "holding"), "pumpBand" to listOf("less", "more", "paused", "limited", "manual", "sleep", "holding"), "pumpMode" to listOf("less", "more", "sleep"))
@@ -200,7 +201,9 @@ object SettingsSpec {
         SettingInfo("alerts.escalation.min", "number", "escalateMin", false, null, "alerts:alerts", "", "escalation.min", "android", "Only the wearer's phone sends alert events (and escalates them); the Mac only follows", listOf()),
         SettingInfo("alerts.escalation.follow", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "escalation.follow", null, null, listOf()),
         SettingInfo("alerts.pump", "set", null, false, null, "alerts:alerts", "defaults:alerts", "pump", null, null, listOf()),
+        SettingInfo("alerts.sensorEnded", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "sensorEnded", null, null, listOf()),
         SettingInfo("alerts.night.on", "bool", null, true, "alerts.night.on", "alerts:alerts", "defaults:alerts", "night.on", null, null, listOf()),
+        SettingInfo("alerts.night.set", "state", null, false, null, "alerts:alerts", "defaults:alerts", "night.set", null, null, listOf()),
         SettingInfo("alerts.night.from", "time", null, true, "alerts.night.from", "alerts:alerts", "defaults:alerts", "night.from", null, null, listOf()),
         SettingInfo("alerts.night.to", "time", null, true, "alerts.night.to", "alerts:alerts", "defaults:alerts", "night.to", null, null, listOf()),
         SettingInfo("alerts.night.kind.on", "bool", null, true, "alerts.night.alerts.{kind}.on", "alerts:alerts", "defaults:alerts", "night.alerts.{kind}.on", null, null, listOf("no_data")),
@@ -252,8 +255,11 @@ object SettingsSpec {
         SettingInfo("source.careLinkTreatments", "bool", null, false, null, "state:careLinkTreatments", "", null, "android", "The Mac always shows the pump's boluses and meals beside its own log (docs/51 M4, as built)", listOf()),
         SettingInfo("source.careLinkOnly", "bool", null, false, null, "state:careLinkOnly", "", null, "android", "The Mac reads MiniMed through CareLink alone: MiniMed Mobile's notification is only on a phone", listOf()),
         SettingInfo("source.careLinkSecret", "secret", null, false, null, "secure:careLinkSource", "keychain:careLinkSourceSecret", null, null, null, listOf()),
+        SettingInfo("source.dexcomShareAccount", "string", null, false, null, "state:dexcomShareAccount", "defaults:dexcomShareAccount", null, null, null, listOf()),
+        SettingInfo("source.dexcomShareSecret", "secret", null, false, null, "secure:dexcomShareSource", "keychain:dexcomShareSourceSecret", null, null, null, listOf()),
         SettingInfo("source.miniMedWear", "number", "wear", false, null, "state:miniMedWear", "defaults:miniMedWear", null, null, null, listOf()),
         SettingInfo("source.libreLinkUpWear", "number", "wearLibre", false, null, "state:libreLinkUpWear", "defaults:libreLinkUpWear", null, null, null, listOf()),
+        SettingInfo("source.dexcomWear", "number", "wearDexcom", false, null, "state:dexcomWear", "defaults:dexcomWear", null, null, null, listOf()),
         SettingInfo("source.nightscoutWear", "number", "wear", false, null, "state:nightscoutWear", "defaults:nightscoutWear", null, null, null, listOf()),
         SettingInfo("source.jugglucoWear", "number", "wear", false, null, "state:jugglucoWear", "defaults:jugglucoWear", null, null, null, listOf()),
         SettingInfo("source.sensorLook", "string", null, false, null, "state:sensorLook", "", null, "android", "The Mac has the drawings and the list (SensorCatalog); its Source pane asks with #315's Mac step", listOf()),
@@ -281,6 +287,12 @@ object SettingsSpec {
         SettingInfo("lock.appearance", "enum", null, false, null, "lock:lockAppearance", "", null, "android", "Android lock screen (LSPosed)", listOf()),
         SettingInfo("root.use", "enum", null, false, null, "statusbar:useRoot", "", null, "android", "Root and LSPosed are Android's", listOf()),
         SettingInfo("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", null, "android", "The treatment dialog over the Android lock screen; the Mac has no lock screen entry", listOf()),
+        SettingInfo("car.on", "bool", null, false, null, "car:carOn", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.look", "enum", null, false, null, "car:carLook", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.size", "enum", null, false, null, "car:carSize", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", null, "android", "Watch apps read the phone the watch is paired to", listOf()),
         SettingInfo("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", null, "android", "Phone-side local API for apps on the phone and the home network", listOf()),
@@ -291,7 +303,7 @@ object SettingsSpec {
         SettingInfo("apps.tidepool", "group", null, false, null, "integrations:tidepool", "", null, "android", "Tidepool upload runs on a phone (wearer, or a follower uploading the followed person's data); the Mac doesn't upload", listOf()),
         SettingInfo("apps.nightscoutUpload", "group", null, false, null, "integrations:nightscoutUpload", "", null, "android", "Only the wearer's phone uploads", listOf()),
         SettingInfo("apps.broadcasts", "group", null, false, null, "integrations:broadcastApps", "", null, "android", "Android inter-app broadcasts and Health Connect", listOf()),
-        SettingInfo("sensor.reminders", "group", null, false, null, "sensor:sensorReminders", "", null, "android", "The wearer's phone owns the sensor and reminds its wearer; a Mac follower shows the sensor's time left and countdown ring only", listOf()),
+        SettingInfo("sensor.reminders", "group", null, false, null, "sensor:sensorReminders", "", null, "android", "The wearer's phone (an iPhone too) owns the sensor and reminds its wearer; a Mac follower shows the sensor's time left and countdown ring only", listOf()),
         SettingInfo("apps.garmin.watch", "group", null, false, null, "watches:watchSlots,watchLast,watchRingOrder,watchRingRange,watchRingMarks,watchHours,watchMarks,watchSide,watchReportDays", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to: the Mac sends nothing to a watch", listOf()),
         SettingInfo("widget.overrides", "group", null, false, null, "widgets:widgetHours,widgetSlots,widgetRingRange,widgetSide,widgetSensor", "", null, "android", "Android widgets are configured per placement (Reconfigure); Mac widgets follow the Widgets place's settings", listOf()),
         SettingInfo("pens.reading", "enum", null, false, null, "pens:penReading", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
@@ -345,6 +357,7 @@ object SettingsSpec {
         const val SETTINGS = "settings"
         const val STATUSBAR = "statusbar"
         const val LOCK = "lock"
+        const val CAR = "car"
         const val INTEGRATIONS = "integrations"
         const val WATCHES = "watches"
         const val WIDGETS = "widgets"
@@ -419,8 +432,11 @@ object SettingsSpec {
         const val CARE_LINK_TREATMENTS = "careLinkTreatments"
         const val CARE_LINK_ONLY = "careLinkOnly"
         const val CARE_LINK_SOURCE = "careLinkSource"
+        const val DEXCOM_SHARE_ACCOUNT = "dexcomShareAccount"
+        const val DEXCOM_SHARE_SOURCE = "dexcomShareSource"
         const val MINI_MED_WEAR = "miniMedWear"
         const val LIBRE_LINK_UP_WEAR = "libreLinkUpWear"
+        const val DEXCOM_WEAR = "dexcomWear"
         const val NIGHTSCOUT_WEAR = "nightscoutWear"
         const val JUGGLUCO_WEAR = "jugglucoWear"
         const val SENSOR_LOOK = "sensorLook"
@@ -442,6 +458,12 @@ object SettingsSpec {
         const val LOCK_APPEARANCE = "lockAppearance"
         const val USE_ROOT = "useRoot"
         const val LOCK_TREATMENT_TIME = "lockTreatmentTime"
+        const val CAR_ON = "carOn"
+        const val CAR_LOOK = "carLook"
+        const val CAR_SIZE = "carSize"
+        const val CAR_AXIS_LABELS = "carAxisLabels"
+        const val CAR_METRICS = "carMetrics"
+        const val CAR_OWN_CARD = "carOwnCard"
         const val GARMIN = "garmin"
         const val XDRIP_SERVER = "xdripServer"
         const val NIGHTSCOUT_SERVER = "nightscoutServer"

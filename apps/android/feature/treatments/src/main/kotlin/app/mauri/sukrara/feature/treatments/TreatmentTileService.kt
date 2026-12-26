@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.treatments
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import app.mauri.sukrara.core.model.GlucoseState
@@ -83,7 +86,7 @@ class TreatmentTileService : TileService() {
                 subtitle(look, state.latest?.t?.epochSecond, nowS) { words ->
                     when (words) {
                         TileWords.SensorEnded -> getString(R.string.tile_sensor_ended)
-                        is TileWords.WarmingUp -> getString(R.string.tile_warming_up, words.left)
+                        is TileWords.WarmingUp -> warmingUp(words)
                         is TileWords.NoReadingSince -> getString(R.string.tile_no_reading_since, words.time)
                     }
                 }
@@ -91,16 +94,26 @@ class TreatmentTileService : TileService() {
         tile.updateTile()
     }
 
+    private fun warmingUp(words: TileWords.WarmingUp): String =
+        words.left?.let { getString(R.string.tile_warming_up, it) } ?: getString(R.string.tile_warming_up_only)
+
     override fun onClick() {
         val intent = QuickTreatmentIntents.open(this, QuickSource.Tile)
-        startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+        } else {
+            @Suppress("DEPRECATION")
+            @SuppressLint("StartActivityAndCollapseDeprecated")
+            startActivityAndCollapse(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     /** The tile's words for a state without a value to show. */
     sealed interface TileWords {
         data object SensorEnded : TileWords
 
-        data class WarmingUp(val left: String) : TileWords
+        /** [left] null = the source doesn't say until when. */
+        data class WarmingUp(val left: String?) : TileWords
 
         data class NoReadingSince(val time: String) : TileWords
     }
@@ -122,7 +135,7 @@ class TreatmentTileService : TileService() {
             when (look.state) {
                 GlucoseLook.State.VALUE -> listOfNotNull(look.plain, look.arrowText).joinToString(" ")
                 GlucoseLook.State.ENDED -> words(TileWords.SensorEnded)
-                GlucoseLook.State.WARMING_UP -> words(TileWords.WarmingUp(look.warmup.orEmpty()))
+                GlucoseLook.State.WARMING_UP -> words(TileWords.WarmingUp(look.warmup))
                 GlucoseLook.State.NO_READINGS -> latestS?.let { words(TileWords.NoReadingSince(Freshness.timeText(it, nowS))) }
                 GlucoseLook.State.NONE -> null
             }

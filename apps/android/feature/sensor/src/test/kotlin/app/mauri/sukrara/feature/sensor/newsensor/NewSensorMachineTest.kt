@@ -18,6 +18,7 @@ import app.mauri.sukrara.feature.sensor.newsensor.NewSensorEvent.UseJuggluco
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.FailReason
 import app.mauri.sukrara.sensor.ble.LinkStatus
+import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
 import app.mauri.sukrara.sensor.pairing.PairOutcome
 import app.mauri.sukrara.sensor.source.SensorStatus
 import org.junit.Assert.assertEquals
@@ -75,6 +76,65 @@ class NewSensorMachineTest {
                 ok.copy(notificationsAllowed = false) to NewSensorStep.NeedsNotifications,
             )
         cases.forEach { (env, expected) -> assertEquals(env.toString(), expected, step(Start(env))) }
+    }
+
+    // MARK: a sensor that still gives readings (#375)
+
+    private val ends = t0.plus(Duration.ofDays(2))
+    private val working = WorkingSensor(ends)
+
+    @Test fun `a sensor that still gives readings is asked about before anything else is done`() {
+        val busy = ok.copy(working = working, nfcOn = false, signedIn = false, otherApps = listOf(libreApp), bluetoothOn = false)
+        assertEquals(NewSensorStep.StillWorking(working, 60), step(Start(busy)))
+        // and nothing is read or paired there
+        assertEquals(NewSensorStep.StillWorking(working, 60), step(Start(busy), TagFound))
+        // a family found by a scan too, with its own warm-up
+        val g6 = NewSensorState(profile = SensorProfile.DexcomG6)
+        assertEquals(NewSensorStep.StillWorking(working, 120), run(Start(ok.copy(working = working)), from = g6).step)
+        // where nothing can be paired there is nothing to ask
+        assertEquals(NewSensorStep.NoNfc, step(Start(busy.copy(nfcAvailable = false))))
+    }
+
+    @Test fun `Wait leaves with the sensor as it was, Pair now goes on and isn't asked again`() {
+        val env = ok.copy(working = working)
+        assertEquals(NewSensorStep.Cancelled, step(Start(env), NewSensorEvent.Wait))
+        // also when the flow opened on the list, where Cancel goes back to it
+        val listed = run(Start(env), NewSensorEvent.Choose(SensorProfile.Libre3), from = NewSensorState())
+        assertEquals(NewSensorStep.StillWorking(working, 60), listed.step)
+        assertEquals(NewSensorStep.Cancelled, run(NewSensorEvent.Wait, from = listed).step)
+        val back = run(Cancel, from = listed)
+        assertEquals(NewSensorStep.ChooseSensor(SensorProfile.Libre3), back.step)
+        assertEquals("asked again", listed.step, run(NewSensorEvent.Choose(SensorProfile.Libre3), from = back).step)
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(env), Continue))
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(env), Continue, Start(env)))
+    }
+
+    @Test fun `it ends while the question is up - nothing to lose any more, so it goes on by itself`() =
+        assertEquals(NewSensorStep.WaitingForTap, step(Start(ok.copy(working = working)), Start(ok)))
+
+    @Test fun `only a sensor that gives readings would be lost`() {
+        fun of(
+            detail: SensorStatus,
+            state: SensorState,
+            ageMin: Long? = 3,
+        ) = workingSensor(detail, state, ageMin?.let { t0.minus(Duration.ofMinutes(it)) }, t0)
+
+        fun link(link: LinkStatus) = SensorStatus.Direct(SensorProfile.Libre3, "A", "A", link)
+        val live = link(LinkStatus.Live)
+        assertEquals(working, of(live, SensorState.Active(ends)))
+        assertEquals(WorkingSensor(ends, pastEnd = true), of(live, SensorState.PastEnd(ends)))
+        assertEquals("out of reach for a moment", working, of(link(LinkStatus.Connecting), SensorState.Active(ends)))
+        // it ended, was forgotten or never paired, fell off, warms up, failed; another source is read
+        assertEquals(null, of(SensorStatus.Ended, SensorState.Ended))
+        assertEquals(null, of(SensorStatus.NoSensor, SensorState.None))
+        assertEquals(null, of(live, SensorState.Active(ends), ageMin = 16))
+        assertEquals(null, of(live, SensorState.Active(ends), ageMin = null))
+        assertEquals(null, of(live, SensorState.WarmingUp(t0)))
+        assertEquals(null, of(link(LinkStatus.Failed(FailReason.WrongId)), SensorState.Active(ends)))
+        assertEquals(null, of(SensorStatus.NotRunning, SensorState.Active(ends)))
+        // Juggluco goes on with its sensor, but Sukrara's readings stop all the same
+        assertEquals(working.copy(juggluco = true), of(SensorStatus.Juggluco(JugglucoStatus.Live), SensorState.Active(ends)))
+        assertEquals(null, of(SensorStatus.Juggluco(JugglucoStatus.Live), SensorState.Active(ends), ageMin = 16))
     }
 
     @Test fun `no LibreView account never reaches a tap, so nothing is sent to the sensor`() {

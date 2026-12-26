@@ -43,6 +43,7 @@ import Testing
 
     nonisolated static let notification: Set<String> = [
         "headline", "headline_escalated", "body", "action", "test_title", "all_scope", "pump_headline", "pump_body",
+        "sensor_ended", "sensor_ended_body", "sensor_ended_unsure", "sensor_ended_unsure_body",
     ]
 
     nonisolated static func cases() -> [Case] {
@@ -89,6 +90,9 @@ import Testing
             case "update": .update(thisApp: true)
             case "update_wearer": .update(thisApp: false)
             // #265: which side of a follow is quiet (`wearer_phone`, `wearer_<src>`)
+            case "elsewhere": .elsewhere(isSure: true)
+            case "elsewhere_unsure": .elsewhere(isSure: false)
+            case "silent": .silent
             case let w? where w.hasPrefix("wearer_"): .wearer(from: String(w.dropFirst("wearer_".count)))
             default: nil
             }
@@ -100,6 +104,10 @@ import Testing
         // SPEC §8: a follower's notification for the wearer's pump alarm
         case "pump_headline": return c.kind.flatMap(PumpAlertKind.init(rawValue:)).map(text.pumpHeadline)
         case "pump_body": return c.alarm.flatMap(AlarmKind.init(rawValue:)).flatMap(text.pumpBody)
+        case "sensor_ended": return text.sensorEnded(sure: true)
+        case "sensor_ended_body": return text.sensorEndedBody(sure: true)
+        case "sensor_ended_unsure": return text.sensorEnded(sure: false)
+        case "sensor_ended_unsure_body": return text.sensorEndedBody(sure: false)
         case "all_scope": return try catalog("Very low and no data included, on this Mac only", lang.rawValue)
         case "action":
             switch c.action {
@@ -109,6 +117,7 @@ import Testing
             case "unmute": return text.unmute
             case "treatment": return text.treatment
             case "update": return text.update
+            case "forget": return text.forget
             case "mute_input": return text.mutePlaceholder
             case "mute_send": return text.muteButton
             default: return nil

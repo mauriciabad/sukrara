@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -73,7 +73,7 @@ class TreatmentRowTest {
                 glucose = glucose,
                 now = NOW,
                 look = look,
-                reason = NoDataReason.of(glucose, look),
+                reason = NoDataReason.of(glucose, look, NOW),
                 banner = null,
                 firstProblem = null,
                 nextSetupStep = null,
@@ -154,7 +154,7 @@ class TreatmentRowTest {
             glucose = glucose,
             now = NOW,
             look = look,
-            reason = NoDataReason.of(glucose, look),
+            reason = NoDataReason.of(glucose, look, NOW),
             banner = null,
             firstProblem = null,
             nextSetupStep = null,

@@ -20,6 +20,8 @@ import app.mauri.sukrara.graph
 import app.mauri.sukrara.integrations.aaps.AapsReceiver
 import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.alerts.AlertChannels
+import app.mauri.sukrara.monitor.alerts.DueRing
+import app.mauri.sukrara.monitor.alerts.TimedCalls
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenReadActivity
 import app.mauri.sukrara.pen.opennov.PenDose
@@ -68,6 +70,7 @@ object DebugFakes {
             PREFIX + "MINIMED" to ::miniMed,
             PREFIX + "CARELINK" to ::careLink,
             PREFIX + "TANDEM" to ::tandem,
+            PREFIX + "DEXCOMSHARE" to ::dexcomShare,
             PREFIX + "MEDTRUM" to ::medtrum,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
@@ -75,6 +78,7 @@ object DebugFakes {
             PREFIX + "PUMP" to ::pump,
             PREFIX + "AAPS" to ::aaps,
             PREFIX + "OMNIPOD" to ::omnipod,
+            PREFIX + "CAR" to DebugCar::set,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */
@@ -89,12 +93,12 @@ object DebugFakes {
     }
 
     /**
-     * `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei every 5]
+     * `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei lateMin L] [--ei every 5]
      * [--ei hours 40] [--ei history 90] [--ei level 280]`: the synthetic wearer source replaces the sensor (and makes this
      * phone the wearer if setup hasn't chosen a role), or goes away again. `cycle` puts "now" at minute M of the curve's
      * 3-hour cycle (135 = its lowest point, 45 mg/dL; 45 = its highest); `endsInMin` makes the sensor end N minutes from now
      * (the sensor-end warning shows from 6 h before); `warmupMin` makes it a new sensor warming up for W more minutes (no
-     * readings, the warm-up countdown on the card and the notification; ready → readings start); `every` = minutes between
+     * readings, the warm-up countdown on the card and the notification; ready → readings start, `lateMin` minutes later: *Waiting for the first reading*); `every` = minutes between
      * readings (5: a MiniMed-like source), `hours` = the backfill (40: a new source's first days; default three days),
      * `history` = days of the same curve stored straight into the history before the backfill, as an import would (90:
      * the glucose report's longest period; 1095: three years, the long-history measure with `HISTORY_BENCH`; through the
@@ -143,6 +147,7 @@ object DebugFakes {
                 every = every,
                 hours = hours,
                 level = intent.getIntExtra("level", 0).coerceIn(0, 400),
+                late = intent.getIntExtra("lateMin", 0).toLong(),
             )
             if (on) graph.source.update { if (it.spec == null) SourceRecord.of(SourceSpec.YourSensor) else it }
             context.stopService(Intent(context, MonitoringService::class.java))
@@ -618,6 +623,45 @@ object DebugFakes {
     private const val TANDEM_PREFS = "debug_tandem"
 
     /**
+     * `DEXCOMSHARE --es server http://127.0.0.1:8772|off`: Dexcom Share's sign-in and readings (docs/56) go to a local fake
+     * (`python3 tools/dexcom-share-fake/fake.py`, synthetic data; `adb reverse tcp:8772 tcp:8772` and 127.0.0.1), each
+     * region at its own path of it (`/us`, `/ous`, `/jp`). Saved, then the app process ends: open the app. `off` =
+     * Dexcom's servers. Release builds have no such choice.
+     */
+    private fun dexcomShare(
+        context: Context,
+        intent: Intent,
+    ) {
+        val server = intent.getStringExtra("server")?.trim().orEmpty()
+        val prefs = context.getSharedPreferences(DEXCOMSHARE_PREFS, Context.MODE_PRIVATE)
+        if (server == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            // cleartext reaches 10.0.2.2 / loopback only (the debug network security config)
+            val url = server.toHttpUrlOrNull()
+            if (url == null || url.encodedPath != "/" || url.query != null || url.host !in setOf("127.0.0.1", "localhost", "10.0.2.2")) {
+                Log.w(
+                    "SukraraDebug",
+                    "DEXCOMSHARE: '$server' isn't off or a loopback server URL such as http://127.0.0.1:8772; nothing changed",
+                )
+                return
+            }
+            prefs.edit(commit = true) { putString("server", server.trimEnd('/')) }
+        }
+        Log.i("SukraraDebug", "DEXCOMSHARE: $server from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `DEXCOMSHARE` command's fake (BuildVariant), or null: Dexcom's servers. */
+    fun dexcomShareServer(context: Context): String? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        return context.getSharedPreferences(DEXCOMSHARE_PREFS, Context.MODE_PRIVATE).getString("server", null)
+    }
+
+    private const val DEXCOMSHARE_PREFS = "debug_dexcomshare"
+
+    /**
      * `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off`: Import history's LibreView page (docs/52 "LibreView in
      * Sukrara") opens a local fake of LibreView's download step instead of www.libreview.com
      * (`tools/librelinkup-probe/fake.py` `/web/`, synthetic files; `adb reverse tcp:8766 tcp:8766` and 127.0.0.1), and that
@@ -718,11 +762,13 @@ object DebugFakes {
     }
 
     /**
-     * `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]`: posts made-up alerts of [kinds] (contract ids) through the
+     * `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--el slowMs 3400] [--ez reminder true]`: posts made-up alerts of [kinds] (contract ids) through the
      * real presenter (the glucose notification rings, docs/36), one after another [gapMs] apart, with the alert settings in use (each kind's alarm, sound,
      * channel). Outside the alert runtime: their actions change nothing, and they replace a real alert showing in the
      * same slot (emulator only). For checking how Android plays alerts that
-     * come close together (`adb logcat -b events -s notification_alert`: politeness state and mute reason).
+     * come close together (`adb logcat -b events -s notification_alert`: politeness state and mute reason), and whether
+     * Android or Sukrara's own player sounded them (`adb logcat -s SukraraDebug`: `ALERTS: low SUKRARA: …`, #372).
+     * [slowMs]: Android takes that long for each post, which is given up after 3 s as the runtime does, and lands after all (#367).
      * `reminder`: plain notifications on the same channels as `CATEGORY_REMINDER` instead (the comparison).
      */
     private fun alerts(
@@ -736,6 +782,8 @@ object DebugFakes {
                 graph.alerts.store.settings
                     .first()
             val gap = intent.getLongExtra("gapMs", 0L)
+            val slow = intent.getLongExtra("slowMs", 0L)
+            val calls = TimedCalls(3_000)
             val reminder = intent.getBooleanExtra("reminder", false)
             // through the presenter: the glucose notification rings (or, with Separate alert notifications, separate alerts)
             val notifier = graph.alerts.presenter
@@ -749,6 +797,14 @@ object DebugFakes {
                         }
                     }
                 }
+            val due = mutableListOf<DueRing>()
+
+            // as the runtime does: Sukrara plays what Android didn't (RingProof), and says which it was
+            suspend fun prove() {
+                val how = notifier.prove(due)
+                due.zip(how).forEach { (ring, rang) -> Log.i("SukraraDebug", "ALERTS: ${ring.kind.wire} ${rang.by}: ${rang.words}") }
+                due.clear()
+            }
             kinds.forEachIndexed { i, kind ->
                 if (i > 0 && gap > 0) kotlinx.coroutines.delay(gap)
                 val now = graph.clock.now().epochSecond
@@ -765,15 +821,25 @@ object DebugFakes {
                             .build()
                     context.getSystemService(android.app.NotificationManager::class.java).notify(9100 + i, n)
                 } else {
-                    notifier.show(
-                        Firing(kind, "debug-$now-$i", 1, reading, 70.0, now),
-                        settings,
-                        silent = false,
-                        who = null,
-                        relaxedMin = 0,
-                    )
+                    val posted =
+                        runCatching {
+                            calls.run(late = { notifier.late(kind.group) }) {
+                                notifier.landed()
+                                if (slow > 0) Thread.sleep(slow)
+                                notifier.show(
+                                    Firing(kind, "debug-$now-$i", 1, reading, 70.0, now),
+                                    settings,
+                                    silent = false,
+                                    who = null,
+                                    relaxedMin = 0,
+                                )
+                            }
+                        }.onFailure { Log.w("SukraraDebug", "ALERTS: ${kind.wire} not posted: ${it.javaClass.simpleName}") }.isSuccess
+                    due += DueRing(kind.group.wire, kind, settings.rule(kind).alarm, posted, late = !posted)
+                    if (gap > 0) prove()
                 }
             }
+            prove()
         }
     }
 

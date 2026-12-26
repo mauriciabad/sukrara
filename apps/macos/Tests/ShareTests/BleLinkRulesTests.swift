@@ -9,7 +9,7 @@ import Testing
 /// reassembly idle time, how long the Mac leaves a phone alone, how many HELLO nonces it keeps, and whose phone an INFO
 /// comes from. Android runs the same file (`BleLinkRulesTest`, `NearbyLinkRulesTest`); the wearer's long-write queue
 /// is Android's only (the Mac is never the GATT server).
-struct BleLinkRulesTests {
+@Suite(.endsInTime) struct BleLinkRulesTests {
     let rules = loadJSON("protocol/ble/link-rules.json")
 
     @Test func everyFrameFitsOneAttWriteOrNotification() {

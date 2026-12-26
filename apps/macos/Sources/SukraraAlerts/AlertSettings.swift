@@ -93,10 +93,18 @@ public struct NightSettings: Equatable, Sendable {
     public var on = false
     public var from = NightSettings.defaultFrom
     public var to = NightSettings.defaultTo
-    public var rules: [AlertKind: AlertRule] = Dictionary(
-        uniqueKeysWithValues: AlertKind.allCases.map { ($0, .defaults($0)) })
+    public var rules = NightSettings.standard
+    /// SPEC §3 `night.set`: this night was made here, by turning it on or by a change to one of its alerts. nil: stored by a
+    /// version that didn't say (`AlertSettings.settleNight`). Read `isSet`, never this.
+    public var set: Bool? = false
 
     public init() {}
+
+    static let standard = Dictionary(uniqueKeysWithValues: AlertKind.allCases.map { ($0, AlertRule.defaults($0)) })
+
+    /// This night has rules of its own, which come back as they were left. Else it is as the day
+    /// (`AlertSettings.nightOrDay`).
+    public var isSet: Bool { self.set == true || on || rules != Self.standard }
 
     /// `kind`'s night rule; very low can't be off at night (the safety net).
     public subscript(kind: AlertKind) -> AlertRule {
@@ -209,6 +217,16 @@ public enum RingPreset: String, Sendable {
 /// How an alert rings on this device (SPEC §2 "Alert sources").
 public enum AlertRing: Sendable { case alarm, notification, silent }
 
+/// What an alert's page says of its night under *Like an alarm* (SPEC §1 "The first night").
+public enum AtNight: String, Sendable {
+    /// *At night too*: the night was never set here, so what is chosen by day goes for it as well.
+    case too
+    /// *At night too: a notification*: the same with the alarm off, for *too* alone could be read as if it rang then.
+    case tooNotification = "too_notification"
+    /// *At night: like an alarm*, *a notification* or *off*: the night has its own, whatever is chosen by day.
+    case alarm, notification, off
+}
+
 /// The alert settings: SPEC §3 JSON, the same keys on Android and Mac, and the shape the wearer mirrors to followers.
 public struct AlertSettings: Equatable, Sendable {
     public static let formatVersion = 1
@@ -228,6 +246,8 @@ public struct AlertSettings: Equatable, Sendable {
     public var escalation = EscalationSettings()
     /// A follower's: the wearer's pump alarms this device sounds (SPEC §8; each device's own, never mirrored).
     public var pump: Set<PumpAlertKind> = PumpAlertKind.defaults
+    /// *Sensor ended* on this Mac (SPEC §10; each device's own, never mirrored).
+    public var sensorEnded = true
     public var source = AlertSource.wearer
     /// Where her alarms ring (SPEC §2 "Alert sources"): each device's own, applied on her own devices only.
     public var rings: Set<AlertRinger> = []
@@ -253,6 +273,88 @@ public struct AlertSettings: Equatable, Sendable {
         var s = self
         for k in AlertKind.allCases { s[k] = night[k] }
         return s
+    }
+
+    /// The day's rules as a night has them: a very low can't be off (the safety net).
+    private var dayAtNight: [AlertKind: AlertRule] {
+        var day = Dictionary(uniqueKeysWithValues: AlertKind.allCases.map { ($0, self[$0]) })
+        day[.veryLow]?.on = true
+        return day
+    }
+
+    /// The night as it is, or as it would begin: the day's rules while it was never set here (SPEC §1 "The first night"). On
+    /// a follower's too, where the wearer's night can be on though this device never had one.
+    public var nightOrDay: NightSettings {
+        guard !night.isSet else { return night }
+        var night = night
+        night.rules = dayAtNight
+        return night
+    }
+
+    /// Every alert is at night as by day: it was never set, or nothing in it was changed yet.
+    public var nightIsAsDay: Bool {
+        let night = nightOrDay
+        return dayAtNight.allSatisfy { night[$0.key] == $0.value }
+    }
+
+    /// Night alerts turned on or off: the first time they begin as a copy of the day; from then on they are as they were
+    /// left.
+    public mutating func turnNight(on: Bool) {
+        let wasSet = night.isSet
+        if on { night = nightOrDay }
+        night.on = on
+        night.set = on || wasSet
+    }
+
+    /// One alert's night rule changed. Of a night never set here the rest is the day's.
+    public mutating func changeNight(_ kind: AlertKind, _ change: (inout AlertRule) -> Void) {
+        night = nightOrDay
+        change(&night[kind])
+        night.set = true
+    }
+
+    /// What `kind`'s page says of its night; nil = nothing, no night rules ever come. Asked of the settings in use. `setHere`:
+    /// this device's own night was set (`NightSettings.isSet`); in the wearer's night the one in use always says it was.
+    public func atNight(_ kind: AlertKind, setHere: Bool) -> AtNight? {
+        guard on, night.on, night.from != night.to else { return nil }
+        let rule = night[kind]
+        guard rule.on else { return .off }
+        if !setHere, self[kind].on { return rule.alarm ? .too : .tooNotification }
+        return rule.alarm ? .alarm : .notification
+    }
+
+    /// Once, after an update from a version that didn't store whether the night was set (`NightSettings.set` nil). A night
+    /// that was set is only marked: it rings as it was left, quieter or not. A follower's that never was rang by the
+    /// standard, so whoever is in the wearer's night then (`inTheirs`) keeps what is quieter here by day, of what each device
+    /// sets for itself (*like an alarm*, no data): no night gets quieter by an update. Everybody else's was simply never set.
+    public mutating func settleNight(inTheirs: Bool) {
+        guard night.set == nil else { return }
+        guard !night.isSet else { return night.set = true }
+        let day = dayAtNight
+        var kept = day
+        if inTheirs { for (kind, rule) in day { kept[kind] = Self.louder(kind, rule, .defaults(kind)) } }
+        night.set = kept != day
+        if kept != day { night.rules = kept }
+    }
+
+    /// `day` with what each device sets for itself as loud as in `standard` (`settleNight`).
+    private static func louder(_ kind: AlertKind, _ day: AlertRule, _ standard: AlertRule) -> AlertRule {
+        var rule = day
+        rule.alarm = day.alarm || standard.alarm
+        guard kind == .noData else { return rule }
+        guard day.on else { return standard }
+        rule.threshold = min(day.threshold, standard.threshold)
+        // 0 = once
+        rule.repeatMin = day.repeatMin == 0 ? standard.repeatMin : min(day.repeatMin, standard.repeatMin)
+        return rule
+    }
+
+    /// No data is off at `t` and on again when the night starts or ends (unix s): until then *Sensor ended*, which takes its
+    /// place, waits to ring (SPEC §10). 0 = it is on, or off both by day and at night.
+    public func noDataOffUntil(_ t: Date, in tz: TimeZone) -> Int64 {
+        guard !at(t, in: tz)[.noData].on, let next = night.nextSwitch(after: t, in: tz), at(next, in: tz)[.noData].on
+        else { return 0 }
+        return Int64(next.timeIntervalSince1970)
     }
 
     /// What Sukrara does for `rings` (SPEC §2 "Alert sources").
@@ -330,7 +432,7 @@ extension AlertSettings: Codable {
         case v, on, alerts, muteAfterInsulin, muteFallingHigh, muteRisingLow, muteAfterCarbs, sounds,
             notificationActions
         case persistence
-        case night, escalation, pump, source, rings, ringsPump, highCheck
+        case night, escalation, pump, sensorEnded, source, rings, ringsPump, highCheck
     }
 
     private struct DynamicKey: CodingKey {
@@ -415,6 +517,7 @@ extension AlertSettings: Codable {
             night.rules = rules(n["alerts"])
             night.rules[.veryLow]?.on = true  // never off at night
         }
+        night.set = root["night"]?["set"]?.bool
         func quiet(_ key: String, _ d: QuietRule, _ limits: NumberSpec) -> QuietRule {
             QuietRule(on: root[key]?["on"]?.bool ?? d.on, min: root[key]?["min"]?.number.map(limits.coerce) ?? d.min)
         }
@@ -458,6 +561,7 @@ extension AlertSettings: Codable {
                 follow: e["follow"]?.bool ?? escalation.follow)
         }
         if let p = root["pump"]?.string { pump = PumpAlertKind.decode(p) }
+        if let e = root["sensorEnded"]?.bool { sensorEnded = e }
         if let s = root["source"]?.string.flatMap(AlertSource.init(rawValue:)) { source = s }
         if let r = root["rings"]?.string { rings = AlertRinger.parse(r) }
         if let p = root["ringsPump"]?.string { ringsPump = p }
@@ -480,10 +584,12 @@ extension AlertSettings: Codable {
         try n.encode(night.on, forKey: DynamicKey("on"))
         try n.encode(night.from, forKey: DynamicKey("from"))
         try n.encode(night.to, forKey: DynamicKey("to"))
+        try n.encodeIfPresent(night.set, forKey: DynamicKey("set"))
         try encodeRules(into: &n, { night[$0] })
         try c.encode(persistence, forKey: .persistence)
         try c.encode(escalation, forKey: .escalation)
         try c.encode(PumpAlertKind.encode(pump), forKey: .pump)
+        try c.encode(sensorEnded, forKey: .sensorEnded)
         try c.encode(source, forKey: .source)
         try c.encode(AlertRinger.wire(rings), forKey: .rings)
         try c.encode(ringsPump, forKey: .ringsPump)

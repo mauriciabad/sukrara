@@ -11,7 +11,8 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
   `$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home` for keytool & co.). The build fails without it.
 - Android SDK at `~/Library/Android/sdk`; emulator binary `~/Library/Android/sdk/emulator/emulator` (at most two
   emulators at once); the `android` CLI at `~/.local/bin/android` (create / start AVDs, screenshots, UI dumps).
-- Xcode (Swift 6) for the Mac app; `swift build` / `swift test` in `apps/macos`.
+- Xcode (Swift 6) for the Mac app; `swift build` / `swift test` in `apps/macos`. For the iPhone app Xcode 27 with its iOS platform
+  (`xcodebuild -downloadPlatform iOS`): the project is in Xcode 27's JSON format.
 - Node 24 (`website/.node-version`; `brew install node`) for the website: `npm ci` in `website/` once
   ([`website/README.md`](../website/README.md)).
 - The Libre 3 native core builds from `third_party/Juggluco` (gitignored, pinned by `apps/android/sensor/juggluco.lock`;
@@ -28,6 +29,7 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | Sensor and infusion set drawings and their lists | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json` or `contracts/pump/sets.json`; `gen.py draw` after one in `tools/looks/sensor.py` or `set.py` |
 | Play Store icon + apple-touch-icon | `python3 -I tools/brand/store_icons.py` (from the frozen `poc/spikes/brand/brand.py` shapes) |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
+| iPhone: tests, no simulator | `cd apps/ios && swift test` (`TIMELINE=<words>` plays only those timelines): [iPhone](#iphone) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview | `cd website && npm run dev` (http://localhost:4321) |
 | Website: what CI runs | `cd website && npm run build && npm run check` (links, the apps' URLs, App Links, the feed) |
@@ -42,7 +44,7 @@ nothing; a third takes the waiting one's place, which shows as cancelled. Its `c
 compares the commit with the newest ancestor that has a green run of its own, not with the push before: the rules
 run over that range, the Android jobs when `apps/android/` (but its `fastlane/` Play notes and CHANGELOG.md),
 `contracts/`, `tools/` or `assets/` changed in it, the Mac job when `apps/macos/` (but `VERSION`, CHANGELOG.md and the
-App Store notes), `contracts/` or `assets/` did (no Mac step reads `tools/`; `apps/macos/VERSION` reaches only the
+App Store notes), `contracts/` or `assets/` did, the `iphone` job when something the iPhone app is built from did ([iPhone](#iphone)) (no Mac step reads `tools/`; `apps/macos/VERSION` reaches only the
 bundle, which the release gate builds and smokes), the `website` job (build + `website/scripts/check.mjs`) when
 `website/`, `docs/`, `assets/`, `contracts/` or `apps/` (but the VERSION files and CHANGELOGs) did (it publishes docs/,
 shows the Android pictures and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The
@@ -55,12 +57,14 @@ required check. Android is four jobs side by side: `android` (`./gradlew check -
 alert sounds) and `android-play`; each keeps what it downloaded and Gradle's build cache between runs
 (`.github/actions/gradle`: one set of downloads for the four, a build cache each), so a run downloads only new libraries and runs only the tasks a change
 touches. A branch reads its own caches and main's, never next's (GitHub's rule); the `caches` job
-(`tools/ci/caches.py`) removes superseded ones, so they stay inside the repository's 10 GB. Reusing a task is only right while every file a task reads is one of its declared inputs: a
+(`tools/ci/caches.py`) removes superseded ones and, when it gets crowded, other branches' before main's, so they stay inside
+the repository's 10 GB. Reusing a task is only right while every file a task reads is one of its declared inputs: a
 test that reads a file directly (not through the classpath or `Contracts`) gets it from its module's `src/`
 (QualityConventionPlugin) or declares it in its build file (app, monitor, designsystem). `gh workflow run checks.yml
 --ref next -f full=true` runs every job whatever changed, at once. Every `uses:` is pinned to a
 commit SHA with its release tag in a comment (`actions/checkout@<sha> # v7.0.1`); Dependabot
-(`.github/dependabot.yml`) moves both weekly. Look a tag's SHA up with `gh api repos/<owner>/<action>/commits/<tag>
+(`.github/dependabot.yml`) moves both weekly, the composite actions' too, and opens a monthly PR per app for its
+libraries and build tools, all against `next`. Look a tag's SHA up with `gh api repos/<owner>/<action>/commits/<tag>
 --jq .sha`.
 
 ## Devices
@@ -213,8 +217,10 @@ that's its next version, released with a change file):
    compiled out, every `.iq` verified); `face-sdk`: `garmin-release.sh sdk` (the barrel). `./gradlew check` and `swift
    test` aren't run again: the release commit's green Checks run ran them (the Mac job ran on the newest green commit
    with the same Mac sources: `apps/macos/VERSION` reaches only the bundle, which this gate builds, notarizes and
-   smokes).
-4. `github`: the release commit's Checks run green, `main` fast-forwarded once, then per app a tag `<tag><version>` and
+   smokes). `windows`: nothing here, no Mac builds it: the release commit's own Checks run does
+   ([docs/66](66-windows-distribution.md#a-release)).
+4. `github`: the release commit's Checks run green (a release without `windows` neither waits for the Windows jobs nor minds a red one);
+   `windows`: that run's files fetched and signed; `main` fast-forwarded once, then per app a tag `<tag><version>` and
    a normal GitHub release named after the app (*Sukrara for Mac 0.17.2*) with only its files (their sha256 checked
    against the release's), notes from its CHANGELOG entry with the disclaimer and the files. Android's is GitHub's **Latest** (`--latest`: Obtainium
    and IzzyOnDroid take its APK); every other one `--latest=false`. `main`'s own run isn't awaited: it finds the
@@ -257,6 +263,52 @@ tools/release/stores.py play-tracks` (opens an edit, lists the tracks, deletes t
 Every Android and Mac release goes to both stores' review: Play production and the App Store. Tests: `python3
 tools/release/test_release.py` and `uv run tools/release/test_garmin_upload.py` (CI).
 
+## iPhone
+
+The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE.md#iphone-appsios)): no release, no channel, and
+`release.py` refuses it (`unreleased` in `contracts/apps/apps.json`).
+
+| What | Command |
+|---|---|
+| Tests: screens' words and states, sources, the sensor (Libre 3: scan, link, gaps) on made-up ones, alerts up to the notification, every alert timeline | `cd apps/ios && swift test --skip timelineWithARestartAfterEveryMoment` |
+| Every timeline with the app ended after each moment (minutes), in as many parts at the same time as the Mac has cores | `cd apps/ios && swift build --build-tests && ../../tools/ci/iphone-restarts.sh` |
+| One timeline, as it is and with restarts | `cd apps/ios && TIMELINE="words of its title" swift test --filter TimelineTests` |
+| Only the sensor's | `cd apps/ios/Sensor && swift test` |
+| The Release build, unsigned, for the simulator, without debug code | `tools/release/iphone-release-build.sh <folder>` (delete the folder) |
+| Debug build | scheme *iPhone* in `apps/ios/Sukrara.xcodeproj`, any simulator from iOS 26.1 |
+| Swift format | `swift format --in-place --configuration apps/macos/.swift-format --recursive apps/ios` |
+
+- **The screens' files compile twice**: in Xcode for the app, and in `apps/ios/Package.swift` as `PhoneModel` for the tests. A new file
+  under `App/Model`, `App/Live` or `App/Sources` is in both by itself; one elsewhere that a test needs is added to the package's list.
+- **A file of the Mac app** that the iPhone needs is linked, never copied: `ln -s` in `apps/ios/App/Mac`, then `shared` in
+  `tools/check/parity.json`, `build` in `contracts/apps/apps.json` and `MAC_IN_IPHONE` in `tools/ci/changes.py` (checks `paths` and
+  `test_changes.py` say so when one is forgotten).
+- **Launch arguments of a debug build**: `-example live`, `-scene <name>`, `-page <name>` (all under *Example data*), `-fakeServers
+  127.0.0.1` (below, [Debug and test code](#debug-and-test-code)); on a simulator `-relay <port>`, the only relay it ever shares over.
+  After an install over a Sukrara with a Live Activity iOS starts it by itself, without them, to tell it that the activity ended;
+  `simctl launch` then only brings that one to the front: the real app without a source, so no Live Activity, and widgets that say
+  *Open Sukrara*. Use `simctl launch --terminate-running-process`.
+- **Android's Kotlin on the iPhone** (sharing your own glucose): a build phase of the app (`apps/ios/Kotlin/for-xcode.sh`) links it, with a
+  JDK 21 (`brew install openjdk@21`; Android Studio's own is found too). **Without one a Debug build goes on without sharing** (a warning,
+  the row in Settings greyed) **and a Release build stops**, saying what to install. The first build takes 4 minutes (it fetches Kotlin/Native, 1.8 GB
+  in `~/.konan`), one after a change of the Kotlin 40 s, one without any change 7 s.
+  `apps/ios/Kotlin` compiles the very files of `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives
+  Swift one small entry (`WearerSharing`); `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions.
+  `apps/ios/Tests/sharing.sh` links it for this Mac and tries it in the app's hub over `tools/relay`, against the Mac's follower; the job
+  `iphone` does the same. By hand: `python3 tools/relay/relay.py --port 7447`, and the app on a simulator with `-example live -relay 7447`.
+  **When it doesn't compile after a change in Android** (workflow *Kotlin for Apple*, on Linux): a name of the JDK that is new there gets its place in
+  `Kotlin/jdk`, with the JDK's answer in `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere;
+  what only Android has stays out in `Kotlin/core/build.gradle.kts`.
+- **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
+  `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
+- **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
+  `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
+  because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25
+  minutes) needs one too. **Measured, 2026-12-25 with Xcode 27.1: 16½ minutes**: 2½ building the tests, 2½ running them, 6 the
+  timelines with restarts, 5 the Release build. The timelines with restarts run only when something changed that they go through
+  (`iphone-restarts` in `tools/ci/changes.py`): **without them about 10½**. They play in as many processes as the machine has
+  cores, three there (`tools/ci/iphone-restarts.sh`); in one they took 11½.
+
 ## Garmin face on CI
 
 Checks' `garmin` job (when `apps/garmin`, `contracts/`, `assets/`, `tools/watchface` or its
@@ -271,7 +323,8 @@ lose the simulator, and the harness restarts it. So the `garmin` job, which `gat
 fixed set of 21 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, old, very low, extremely high,
 muted, sensor ended, phone lost), one case per dial, always-on, private and Spanish. It checks their numbers against
 `expect.json`, the battery label against every row, and each case's picture; it also builds the store package, which
-compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
+compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min)
+and two looks of it to every watch's graphics memory (`face_pool.py`, ~2 min). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
 after `garmin` and outside `gate` (180-minute timeout): a matrix with one job per watch of `apps/garmin/aura/manifest.xml`
 (`garmin-sdk.sh plan`'s `devices-json`), every case on the Descent, the fixed set (`AURA_GATE_CASES`) on the others
 (artifacts `garmin-test-all-<watch>`). Both jobs start from `.github/actions/garmin` (packages, SDK, device files, cache,
@@ -342,6 +395,10 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
   `<name>-reference.png` as its cells keep it, `<name>-diff.png` with the changed cells in red); on CI that is the
   run's `goldens-report` artifact. Full-size references: the `goldens` artifact of the Goldens run named in the last
   commit of `goldens/` (`git log -1 -- apps/android/<module>/goldens`), kept 90 days.
+- **App icons:** the app loads them off the main thread. A test that takes a picture of a page with one gives it
+  `LocalInspectionMode provides true`: the icon is there from the first frame, not only when the machine is fast.
+- **The moment:** a picture is drawn for a fixed `now`, never today's. Code it draws takes `now` as an argument without a
+  default (`= Instant.now()` lets a test forget it, and then one line of the page speaks of another day than the rest).
 - **Record on CI** (the usual way): `gh workflow run goldens.yml --ref <branch>` runs `./gradlew recordGoldens`, commits
   the changed `goldens/*.txt` and website copies to the branch, uploads every picture as its `goldens` artifact
   (look at them before merging) and runs Checks again.
@@ -355,6 +412,28 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
   from `build/goldens` there once (`python3 -I tools/img/webp.py --keep <png>`, then move the `.webp`).
 - **A new golden module:** apply `sukrara.screenshots.goldens` and capture into `build/goldens/<name>.png` with the
   Record task type; both workflows pick it up (`recordGoldens` / `check` run in every module that has them).
+
+## Older Android versions
+
+Sukrara installs from Android 13 on (`Sdk.MIN` in `build-logic`, docs/FEATURES.md › *Older Android versions*). A call that is newer needs
+a second form: lint fails on it (`NewApi`). What lint doesn't see:
+- Java that is newer than the phone in a module without Android (`:core:model`, `:core:alerts`, `:core:protocol`), where a test runs on the
+  JDK's own (`LocalDate.ofInstant` is Android 14's; `tools/android/oldest-android.py`, in CI's `android` job);
+- behaviour that changed without a new call, as a swipe on an ongoing notification (14);
+- SQL that the phone's own SQLite is too old for (3.32 on Android 13: no `RETURNING`, for one; Robolectric brings its own).
+
+Android 16's minor versions: ask `PhoneVersion`. `Build.VERSION.SDK_INT_FULL` is itself a field of Android 16; D8 makes it safe in the
+built app, not in a unit test on 13.
+
+Tests of alerts, notifications, monitoring, MiniMed and the car's media session run on both ends: `@Config(sdk = [33, 36])`. A new one of
+those does too.
+
+**A receiver registered in code** (`registerReceiver`): with `RECEIVER_NOT_EXPORTED` it hears only the system's own process (uid 1000) and
+Sukrara. What another part of Android sends never comes, on 13 as on 16: the unlock (`ACTION_USER_PRESENT`, System UI), a notification
+channel turned off from its notification (sent in System UI's name), Bluetooth's bonds and links, NFC. Those need `RECEIVER_EXPORTED`, with
+nothing in the filter that another app may send (Android's `core/res/AndroidManifest.xml` lists the `protected-broadcast`s). Bluetooth on and
+off, the screen, Do Not Disturb, the ringer and app updates come from the system's process. Robolectric gives every receiver everything, so a
+test asks for the flag (`PhoneLockTest`).
 
 ## Strings (Android, English + Spain Spanish)
 
@@ -403,11 +482,11 @@ Debug commands that replace the sensor or make up data live only in `src/debug` 
 `verify-app.sh`). Test with synthetic data on the emulator, never the owner's devices or real relays.
 
 The Android commands are `DebugFakes`' actions, `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a
-app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAGS`, `PEN_JUGGLUCO`, `RELAYS`, `FAULT` (a fault planted in the app's start, for *Sukrara can't open*: `--es at start|later|native|none [--ei times 1]`, every start until `none` without `times`), `UPDATES`, `GARMIN_SIM`, `GARMIN_FAKE` (a made-up Garmin Connect: `--es apps aura,app,field|none|off`), `LIBRELINKUP`, `MINIMED` (the MiniMed source also reads [`tools/minimed-fake`](../tools/minimed-fake/README.md)'s notification, without Medtronic's pin: `--es package app.mauri.sukrara.fake.minimed|off`) and `CARELINK` (the MiniMed source's CareLink channel goes to [`tools/carelink-probe/fake.py`](../tools/carelink-probe/README.md): `--es server http://127.0.0.1:8767|off [--ez webview true]` after `adb reverse tcp:8767 tcp:8767`; `10.0.2.2` works only up to Android 16, Android 17 needs local network access for it; `webview` walks the sign-in's WebView where Chrome has an Auth Tab; `adb shell am start -n app.mauri.sukrara/.debug.DebugCareLinkActivity --es country ES` signs in from no page, the outcome in logcat `SukraraDebug`) and `CARELINK_REPORT` (docs/52 X1: `--es from 2026-12-10 --es to 2026-12-12`, the pump's days, `YYYY-MM-DD`; asks CareLink's report API with the MiniMed source's existing CareLink session, never a sign-in, and logs only each call's HTTP status, content type, sizes and the CSV's section kinds under `Sukrara.CareLinkProbe`; `adb logcat -s Sukrara.CareLinkProbe`), `TANDEM` (Import history's Tandem Source goes to [`tools/tandem-probe/fake.py`](../tools/tandem-probe/fake.py): `--es server http://127.0.0.1:8771|off` after `adb reverse tcp:8771 tcp:8771`; its sign-in page has a *Sign in* button, its pump log synthetic days in the phone's zone), `LIBREVIEW_WEB` (Import history's LibreView page opens the fake's synthetic download step: `--es page http://127.0.0.1:8766/web/|off` after `adb reverse tcp:8766 tcp:8766`) and `HISTORY_BENCH` (times every
+app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAGS`, `PEN_JUGGLUCO`, `RELAYS`, `FAULT` (a fault planted in the app's start, for *Sukrara can't open*: `--es at start|later|native|none [--ei times 1]`, every start until `none` without `times`), `UPDATES`, `GARMIN_SIM`, `GARMIN_FAKE` (a made-up Garmin Connect: `--es apps aura,app,field|none|off`), `LIBRELINKUP`, `MINIMED` (the MiniMed source also reads [`tools/minimed-fake`](../tools/minimed-fake/README.md)'s notification, without Medtronic's pin: `--es package app.mauri.sukrara.fake.minimed|off`) and `CARELINK` (the MiniMed source's CareLink channel goes to [`tools/carelink-probe/fake.py`](../tools/carelink-probe/README.md): `--es server http://127.0.0.1:8767|off [--ez webview true]` after `adb reverse tcp:8767 tcp:8767`; `10.0.2.2` works only up to Android 16, Android 17 needs local network access for it; `webview` walks the sign-in's WebView where Chrome has an Auth Tab; `adb shell am start -n app.mauri.sukrara/.debug.DebugCareLinkActivity --es country ES` signs in from no page, the outcome in logcat `SukraraDebug`) and `CARELINK_REPORT` (docs/52 X1: `--es from 2026-12-10 --es to 2026-12-12`, the pump's days, `YYYY-MM-DD`; asks CareLink's report API with the MiniMed source's existing CareLink session, never a sign-in, and logs only each call's HTTP status, content type, sizes and the CSV's section kinds under `Sukrara.CareLinkProbe`; `adb logcat -s Sukrara.CareLinkProbe`), `DEXCOMSHARE` (Dexcom Share goes to [`tools/dexcom-share-fake/fake.py`](../tools/dexcom-share-fake/fake.py): `--es server http://127.0.0.1:8772|off` after `adb reverse tcp:8772 tcp:8772`; any name signs in with any password but `wrong`, a name that begins with `other` is somebody else's glucose, and its `/_fake` switches lock, refuse, empty or stop it), `TANDEM` (Import history's Tandem Source goes to [`tools/tandem-probe/fake.py`](../tools/tandem-probe/fake.py): `--es server http://127.0.0.1:8771|off` after `adb reverse tcp:8771 tcp:8771`; its sign-in page has a *Sign in* button, its pump log synthetic days in the phone's zone), `LIBREVIEW_WEB` (Import history's LibreView page opens the fake's synthetic download step: `--es page http://127.0.0.1:8766/web/|off` after `adb reverse tcp:8766 tcp:8766`) and `HISTORY_BENCH` (times every
 read of the stored history under `SukraraBench`; `--ei treatmentsPerDay N --ei days D` first stores made-up treatments;
 fill the readings with `SYNTHETIC --ei history 1095`: docs/ARCHITECTURE.md "A history with no time limit") (their
 extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Sukrara Aura"; docs/QA.md "Emulator", Q27), `MEDTRUM --es server
-http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads a local fake EasyView, synthetic
+http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads `tools/easyview-fake/fake.py`, synthetic
 answers, through `adb reverse`; contracts/sources/medtrum), `PUMP` (the synthetic pump, below), and `AAPS` (AAPS's broadcast, docs/54 I3: its own extras as AAPS puts them, times in
 ms as longs, amounts as doubles, percents and batteries as ints, docs/53 §3.2, handed to the receiver's read without
 the AAPS-installed check; it logs `AAPS hub: …`), and `OMNIPOD` (docs/54 I4: posts an Omnipod 5-like notification from
@@ -416,14 +495,22 @@ words are the build's own stand-in resources under Omnipod 5's resource names, `
 loaded by name like Omnipod 5's: `--es post status|alarm`, `--es mode auto|limited|manual|nopod`, `--es iob 0.85|-`,
 `--ez activity true`, `--es alarm occlusion|expired|expired-advisory|low|exit|start|glucose|info|unknown`, `--es title`
 / `--es text` to replace the words, `--es lang en|es`, `--ei id N`, `--ez cancel true` takes post `id` down, `--ez reader true|false` turns the reader on or off (nothing posted); it logs
-`OMNIPOD hub: …`; choose Omnipod 5 in Settings › Source › *Choose pump* first). The Mac's:
+`OMNIPOD hub: …`; choose Omnipod 5 in Settings › Source › *Choose pump* first), and `CAR` (docs/58, the bench: what a
+release build takes for known of Android Auto and the car, kept over a restart of the app: `--ez on true|false` the
+*Glucose in the car* switch, `--es way apart|together` whether the card's picture and the car's own screens' go apart,
+`--es wheel unchecked|works|stays|nocover` the parked check's answer, `--es shape any|cropped|tall|whole` the form of the card's
+picture, `--ez replace true|false` whether a card that holds an old number out of sight is replaced, `--es letter A|off` the parked check's letter; it logs `CAR: …`, what counts and what the car shows). The Mac's:
 `sukrara-snap card|windows|shell|pump|flow|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44
 Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8766` sends LibreLinkUp's calls to
-`tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
+`tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_DEXCOMSHARE=http://127.0.0.1:8772` Dexcom Share's to
+`tools/dexcom-share-fake/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
-loopback (any stub answering Nightscout's API); such a run keeps its accounts in memory, never the login Keychain.
+loopback (`tools/nightscout-fake/fake.py`: glucose, log and a pump); such a run keeps its accounts in memory, never the login Keychain.
+An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, a relay 7447 with
+`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`): files and secrets of
+its own, *Example data* over every page, and no alert, widget or Live Activity.
 
 **The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine
 made-up days ending now, as a dose-only pump-run 780G-like source (`pump`) or a phone-run loop reporting rates
@@ -516,6 +603,15 @@ adb -s $D shell su -c 'cat /data/user_de/0/app.mauri.sukrara/files/crash/*.txt'
 A release build's stack is obfuscated: `retrace` (`$ANDROID_HOME/cmdline-tools/latest/bin/retrace`) with the release's
 `Sukrara-<version>-android-mapping.txt.gz`. Without a computer: Settings › System › Developer options › *Bug report*.
 
+On the Mac (#321, `StopFiles`): `crash/` in Sukrara's data folder (`~/Library/Application Support/app.mauri.sukrara/`, the
+App Store version's inside its container) has `crashes.json` (the last 3 different crashes, newest first), `stop.json`
+(how the last run ended, until the next start) and `news.json` (what the panel says). `swift demangle` reads the
+functions. macOS's own full report is in `~/Library/Logs/DiagnosticReports/Sukrara-*.ips`. The helper that starts
+Sukrara again logs nothing; `log show --predicate 'category == "restart"'` has the app's side.
+
+**Try the restart** only with a build under another bundle id and name, in a copy of the sources outside any
+checkout, never with the installed app (docs/QA.md Q37).
+
 ## Garmin (Sukrara Aura)
 
 The watch face is `apps/garmin/aura` (Monkey C, Connect IQ; how the code is laid out and the data seam:
@@ -545,6 +641,8 @@ face signed with the same key, and the store app is tied to it. `CIQ_KEY` points
 | The face's words against `words.json` | `python3 apps/garmin/aura/tools/garmin_test.py words` |
 | The phone link's tests (simulator) | `apps/garmin/tools/link-test.sh aura` |
 | The face's peak memory against its budget (simulator, its 128 KB) | `python3 apps/garmin/aura/tools/face_memory.py` ([apps/garmin/aura/README.md › Memory](../apps/garmin/aura/README.md#memory)) |
+| Two looks of the face in each watch's graphics memory (simulator, every watch) | `python3 apps/garmin/aura/tools/face_pool.py` |
+| The face on data it doesn't expect (simulator) | `python3 apps/garmin/aura/tools/face_odd.py` |
 | Numbers and pictures of every case (simulator) | `uv run --with pillow --with pyobjc-framework-Quartz apps/garmin/aura/tools/garmin_test.py run <dir> [<core refs>]` |
 | References without the dial, halo, sweep | `node apps/garmin/aura/tools/core_refs.mjs <dir>` (Chrome, like `tools/watchface/build.mjs`) |
 | Fonts and icons | `uv run apps/garmin/aura/tools/fonts.py` (`--check`) |
@@ -605,7 +703,10 @@ picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what th
   where a tinted PNG keeps all 256 ([Resources › Fonts](https://developer.garmin.com/connect-iq/core-topics/resources/)).
   Bitmaps load into the graphics pool (3 MB on this watch), not the 128 KB heap
   ([Graphics](https://developer.garmin.com/connect-iq/core-topics/graphics/)). The always-on time is a stroked
-  variant (FreeType's stroker), not drawn twice; the halo has grown variants of the time and value (`t*h`, `v*h`).
+  variant (FreeType's stroker), not drawn twice; the halo has grown variants of the time and value (`t*h`, `v*h`), which
+  are Connect IQ fonts: black over a dim dial, an eighth of an atlas's graphics memory (#365). A font takes its edges from
+  the picture's brightness, in 4 levels, and ignores its transparency: grey on black for the halo; the small straight
+  texts' pictures are white with alpha, so their edges have no levels at all (simulator, 2026-12-24).
 - *Dials and alpha*: API 4's ARGB colours (`Graphics.createColor`, `setFill` / `setStroke`) and anti-aliasing work on
   this AMOLED (`alphaBlendingSupport` in the device's `compiler.json`), but Connect IQ has no gradients and blending is
   per primitive. So the dial is painted once into a 390 × 390 `BufferedBitmap` (graphics pool) and copied on every
@@ -631,7 +732,7 @@ picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what th
   sub-rectangle of its atlas drawn with `Dc.drawBitmap2` (API 4.2.1: `:bitmapX…`, `:tintColor`, `:transform`) at its
   angle; tinting needs `packingFormat="png"` ([Dc](https://developer.garmin.com/connect-iq/api-docs/Toybox/Graphics/Dc.html),
   [tint exception](https://forums.garmin.com/developer/connect-iq/f/discussion/359101/how-to-resolve-exception-source-must-not-use-a-color-palette)).
-  The icons are one tinted, rotated atlas the same way.
+  The icons are drawn the same way, tinted and rotated, from a sheet per size.
 - *Settings*: properties + `settings.xml` (generated from the schema) for the Connect IQ app, and `getSettingsView()`
   (Menu2) on the watch, which sideloaded faces need
   ([Properties](https://developer.garmin.com/connect-iq/core-topics/properties-and-app-settings/),
@@ -748,6 +849,28 @@ for the XAML designer or the debugger.
 | VS Code (Arm64) | `winget install --id Microsoft.VisualStudioCode -e` | ~0.4 GB |
 | Visual Studio 2026 Community + WinUI workload | `winget configure -f https://aka.ms/winui-config` | Microsoft: 20–50 GB typical ([requirements](https://learn.microsoft.com/en-us/visualstudio/releases/2026/vs-system-requirements)); WinUI alone roughly 10–20 GB |
 | Claude Code (native Arm64) | `winget install Anthropic.ClaudeCode` | ~0.2 GB |
+
+**The Windows app** (`apps/windows`, [ARCHITECTURE](ARCHITECTURE.md#windows-appswindows)) needs only Git, the .NET 10 SDK
+and Python 3 (for `tools/check/run.sh`); no Visual Studio. On a PC without admin rights: Microsoft's
+[install script](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script) puts the SDK in a folder
+(`dotnet-install.ps1 -Channel 10.0 -InstallDir $HOME\.dotnet`), and winget installs Python for one person
+(`winget install --id Python.Python.3.14 -e --scope user`; it has no `python3` command, which the scripts call: copy
+`python.exe` to `python3.exe` beside it). The clone is LF on Windows too (`.gitattributes`).
+
+```sh
+tools/windows/test.sh          # builds, and runs every test, the suites at once; one that hangs is named
+cd apps/windows
+SUKRARA_DEV=1 SUKRARA_FIXTURE=1 artifacts/bin/Sukrara/debug/Sukrara.exe   # the tray app with made-up readings, offline
+```
+
+**Over the real logic** (docs/67), its sources read from servers on this PC only: `SUKRARA_LOGIC` = the folder that has a test build's `logic` in it
+(GitHub's `logic-windows-x64`), and `SUKRARA_DEV=1` with a `SUKRARA_DEV_HOME` of its own, without `SUKRARA_FIXTURE` (`DevOnline`). Each source
+asks the made-up server that is named for it, or nobody: `SUKRARA_DEV_RELAY=ws://127.0.0.1:7447` (`tools/relay/relay.py`), and with http
+`SUKRARA_DEV_LIBRELINKUP` (`tools/librelinkup-probe/fake.py`), `_EASYVIEW` (`tools/easyview-fake`), `_CARELINK` (`tools/carelink-probe/fake.py`),
+`_NIGHTSCOUT`, `_DEXCOM` (`tools/dexcom-share-fake`) and `_JUGGLUCO=192.168.1.23=http://127.0.0.1:8769`, a phone of a made-up home network
+(`tools/juggluco-fake`). An address of another machine is not used, and a release build of the logic is refused.
+Its alerts are only written to the terminal (`DevAlerts`): no sound, no notification, no notice left with Windows. `SUKRARA_DEV_ALERTS=1` lets them
+out, to try Windows' own; end such a run with *Quit*, or its *Sukrara may have stopped* still comes.
 
 **Driving the VM from Claude Code** (what the docs/46 study used):
 

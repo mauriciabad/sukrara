@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import java.text.NumberFormat
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
@@ -87,7 +88,7 @@ fun DataProblemScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.data_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = LocalPageBack.current ?: onBack) {
                         Icon(painterResource(DsR.drawable.ds_ic_arrow_back), contentDescription = stringResource(R.string.data_back))
                     }
                 },

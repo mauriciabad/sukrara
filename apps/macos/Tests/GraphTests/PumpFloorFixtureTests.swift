@@ -152,11 +152,11 @@ import Testing
         }
     }
 
-    /// The band on every registered Mac card surface size: drawn where the chart's area leaves the plot 56 dp beside
-    /// it (`PumpArea.fits`), else it gives way, and never a plot under 56 dp; the answers are floor.json `surfaces.mac`.
-    @Test func bandFollowsTheRoomRuleOnEverySurface() {
-        let reg = GraphFixtures.object("surfaces/surfaces.json").child("mac")
-        let entries = reg["surfaces"] as? [[String: Any]] ?? []
+    /// The band on every registered card surface size of the Mac and the iPhone: drawn where the chart's area leaves the plot 56 dp beside
+    /// it (`PumpArea.fits`), else it gives way, and never a plot under 56 dp; the answers are floor.json `surfaces.mac`
+    /// and `surfaces.iphone`.
+    @Test(arguments: ["mac", "iphone"]) func bandFollowsTheRoomRuleOnEverySurface(platform: String) {
+        let entries = GraphFixtures.surfaces([platform])
         let tt = TimeInterval(Self.now)
         let readings = (0..<144).map { i in
             GraphReading(t: tt - Double(143 - i) * 300, v: 120 + 40 * sin(Double(i) / 12), rate: 0.4)
@@ -189,10 +189,10 @@ import Testing
                 }
             }
         }
-        let want = (Self.root["surfaces"] as? [String: Any])?["mac"] as? [String: Bool] ?? [:]
+        let want = (Self.root["surfaces"] as? [String: Any])?[platform] as? [String: Bool] ?? [:]
         #expect(
             want == got,
-            "floor.json surfaces.mac should be: \(got.sorted { $0.key < $1.key }.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ", "))"
+            "floor.json surfaces.\(platform) should be: \(got.sorted { $0.key < $1.key }.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ", "))"
         )
     }
 }

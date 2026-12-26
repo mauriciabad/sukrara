@@ -1,0 +1,46 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Window x:Class="Sukrara.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Sukrara.Desktop"
+        Title="Sukrara">
+  <Window.SystemBackdrop>
+    <MicaBackdrop />
+  </Window.SystemBackdrop>
+  <!-- docs/65-windows-look.md, A5: one window for everything; the navigation folds by itself in a narrow one -->
+  <Grid x:Name="Root" RowDefinitions="Auto,*">
+    <TitleBar x:Name="Bar" Title="Sukrara" />
+    <NavigationView x:Name="Navigation" Grid.Row="1" IsSettingsVisible="False" IsBackButtonVisible="Collapsed"
+                    SelectionChanged="Chosen">
+      <NavigationView.MenuItems>
+        <NavigationViewItem x:Name="Home" Content="{l:T Key='Home'}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="Treatments" Content="{l:T Key='Treatments'}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE8FD;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="Report" Content="{l:T Key='Report'}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="Pump" Content="{l:T Key='Insulin pump'}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xEB42;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+      </NavigationView.MenuItems>
+      <NavigationView.FooterMenuItems>
+        <NavigationViewItem x:Name="Guides" Content="{l:T Key='Guides'}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE82D;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="Settings" Content="{l:T Key='Settings'}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+      </NavigationView.FooterMenuItems>
+      <Grid RowDefinitions="Auto,*">
+        <!-- a run whose values aren't anybody's, or that watches over nobody, says so on every page -->
+        <ContentPresenter x:Name="Warning" Margin="24,12,24,0" Visibility="Collapsed" />
+        <Border x:Name="Place" Grid.Row="1" />
+      </Grid>
+    </NavigationView>
+  </Grid>
+</Window>

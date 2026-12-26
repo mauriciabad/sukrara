@@ -4,6 +4,8 @@
 package app.mauri.sukrara.pen
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.PenCatalog
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.pen.engine.BigRead
 import app.mauri.sukrara.pen.engine.Ledger
@@ -91,6 +93,9 @@ data class PenReadState(
     /** [Stage.Untested]: its display check failed (nothing of it is ever logged until *Check again*). */
     val notUsable: Boolean = false,
 ) {
+    /** The picture of this pen: the one chosen for it, else the plain pen (also while nobody knows which pen it is). */
+    val look: PenLook get() = PenCatalog.lookOf(serial?.let { ledger.pens[it] }?.look)
+
     enum class Stage { Reading, Done, Failed, Ask, Untested }
 }
 
@@ -130,6 +135,9 @@ class Pens(
     /** The last read's undo, valid only until any later change (a later read or answer may have grown its entries). */
     private var lastUndo: UndoRecord? = null
 
+    /** The entries that change wrote, with the version (`u`) each got: one changed since elsewhere can't be undone. */
+    private var lastWrote: Map<String, Long> = emptyMap()
+
     /** The ledger as the screens see it (pens, open questions). */
     val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
 
@@ -168,7 +176,13 @@ class Pens(
         l: Ledger,
         records: List<TreatmentRecord> = emptyList(),
     ) {
-        log.commit(JSON.encodeToString(Ledger.serializer(), l), records)
+        try {
+            log.commit(JSON.encodeToString(Ledger.serializer(), l), records)
+        } catch (e: Throwable) {
+            // whatever is stored now is the truth: the next change starts from it, so a dose is never logged again
+            loaded = null
+            throw e
+        }
         loaded = l
         _ledger.value = l
     }
@@ -192,17 +206,31 @@ class Pens(
         o: Outcome,
         stored: Map<String, TreatmentRecord>,
     ): Outcome {
-        lastUndo = o.undo
-        if (o.writes.any { it.id == lastCorrection?.first?.id }) lastCorrection = null
         commit(o.ledger, o.writes.map { PenRecords.record(it, stored[it.id]) })
-        changed(o.ledger)
+        lastUndo = o.undo
+        lastWrote = o.writes.associate { it.id to it.u }
+        if (o.writes.any { it.id == lastCorrection?.first?.id }) lastCorrection = null
+        follow(o.ledger)
         return o
+    }
+
+    /** The timer and the notifications after a change: it is stored, so their failure never says that it wasn't. */
+    private suspend fun follow(l: Ledger) {
+        runCatching { changed(l) }.onFailure { e -> diagnostic("pens: their notifications failed: ${e.javaClass.simpleName}") }
     }
 
     /** The tag answered the pen's selection: the card says *Reading*. */
     fun startedReading() {
         _progress.value = null
         _read.value = PenReadState(PenReadState.Stage.Reading, firstPen = _ledger.value.pens.isEmpty())
+    }
+
+    /** The pen being read said its serial number: one already known shows with its name and its picture. */
+    suspend fun reading(serial: String) {
+        val l = load()
+        if (serial !in l.pens) return
+        val st = _read.value ?: return
+        if (st.stage == PenReadState.Stage.Reading && st.serial == null) _read.value = st.copy(serial = serial, ledger = l)
     }
 
     /** A pen that answered and then failed: nothing of a partial read is used. */
@@ -351,13 +379,15 @@ class Pens(
         )
     }
 
-    /** *Turn on* on the first tap's question: reading on, and the held read goes in as a first scan. */
-    suspend fun turnOn() {
+    /**
+     * *Turn on* on the first tap's question: reading on, and the held read goes in as a first scan. The read is held until it
+     * is stored, so after a failure the same button tries it again. false = this phone can't log it.
+     */
+    suspend fun turnOn(): Boolean {
         setReading(PenReading.On)
-        mutex.withLock {
-            val r = held ?: return
-            held = null
-            if (!allowed()) return
+        return mutex.withLock {
+            val r = held ?: return@withLock true
+            if (!allowed()) return@withLock false
             val profile = profileOf(r, current())
             _read.value =
                 if (usable(r.serial, profile)) {
@@ -365,6 +395,8 @@ class Pens(
                 } else {
                     untestedLocked(r, profile)
                 }
+            held = null
+            true
         }
     }
 
@@ -381,11 +413,16 @@ class Pens(
     /** Whether [r] can still be undone (no later change since: a later read or answer may have grown its entries). */
     fun canUndo(r: UndoRecord?): Boolean = r != null && r == lastUndo
 
-    /** *Undo* on the card or the notification: the read's entries back as they were, its doses *Not logged*. */
+    /**
+     * *Undo* on the card or the notification: the read's entries back as they were, its doses *Not logged*. Refused (false) also
+     * when one of them changed elsewhere since (deleted or edited in the treatment list, on the Mac): that change stays.
+     */
     suspend fun undo(r: UndoRecord): Boolean =
         mutex.withLock {
             if (r != lastUndo || !allowed()) return@withLock false
             val (entries, stored) = entries()
+            val byId = entries.associateBy { it.id }
+            if (lastWrote.any { (id, u) -> byId[id]?.u != u }) return@withLock false
             val e = engine()
             val o = e.undo(current(), r, entries, nowMs())
             // a big read undone from its card: nothing is left for its Review to undo
@@ -509,7 +546,7 @@ class Pens(
         mutex.withLock {
             lastUndo = null
             save(engine().forget(current(), serial))
-            changed(current())
+            follow(current())
         }
 
     /** The held read of an untested pen waiting for its display check (null after a restart or a check: tap again). */
@@ -536,7 +573,7 @@ class Pens(
             val profile = PenProfiles.byId(was.model) ?: PenProfiles.identify(r)
             _read.value =
                 scanLocked(r, profile, base) {
-                    it.copy(check = CHECK_OK, name = was.name, kind = was.kind, opened = was.opened)
+                    it.copy(check = CHECK_OK, name = was.name, kind = was.kind, opened = was.opened, look = was.look)
                 }
             true
         }
@@ -643,7 +680,7 @@ class Pens(
                         if (d == null) v else v.copy(role = if (d.p) PenEngine.PRIMED else PenEngine.INJECTED, p = d.p)
                     }
                 commit(engine().update(l, serial) { it.copy(doses = doses) }, listOf(PenRecords.record(next.copy(u = nowMs()), stored[id])))
-                changed(current())
+                follow(current())
             }
             val after =
                 log
@@ -678,12 +715,6 @@ class Pens(
 
     /** The treatment log as the engine sees it (question sheets: the candidates' amounts and times). */
     suspend fun entries(ids: Collection<String>): List<PenEntry> = log.all().map(PenRecords::entry).filter { it.id in ids }
-
-    /** A pen entry of [kind] (`rapid` / `long`) within the match window of [at] (epoch s), if any. */
-    suspend fun penEntryNear(
-        kind: String,
-        at: Long,
-    ): PenEntry? = PenEngine.near(log.all().map(PenRecords::entry), kind, at, window = rules().match)
 
     companion object {
         const val CHECK_OK = "ok"

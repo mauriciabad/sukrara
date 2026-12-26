@@ -73,6 +73,9 @@ enum class GlucoseWith {
     /** A Dexcom Sukrara reads beside its app; an Omnipod 5 or a Tandem hears the same sensor. */
     Dexcom,
 
+    /** The same Dexcom from what its app shares online: the app may be on another phone, or an iPhone. */
+    DexcomShare,
+
     /** A Libre 2 Plus or 3 Plus an Omnipod 5 reads: its glucose comes through LibreLinkUp. */
     LibrePlus,
 
@@ -124,11 +127,13 @@ data class ConnectPumpState(
 
                     PumpSystem.Omnipod5 -> {
                         if (!dexcom) add(GlucoseWith.Dexcom)
+                        if (spec?.kind != SourceKind.DexcomShare) add(GlucoseWith.DexcomShare)
                         if (spec?.kind != SourceKind.LibreLinkUp) add(GlucoseWith.LibrePlus)
                     }
 
                     PumpSystem.Tandem, PumpSystem.TandemMobi -> {
                         if (!dexcom) add(GlucoseWith.Dexcom)
+                        if (spec?.kind != SourceKind.DexcomShare) add(GlucoseWith.DexcomShare)
                     }
 
                     else -> {
@@ -260,6 +265,10 @@ internal fun ConnectPumpState.flow(from: GlucoseWith?): FlowState {
             FlowState(source = FlowSource.Sensor, sensor = FlowSensor.DexcomG7, pump = pump)
         }
 
+        GlucoseWith.DexcomShare -> {
+            FlowState(source = FlowSource.DexcomShare, pump = pump)
+        }
+
         GlucoseWith.LibrePlus -> {
             FlowState(source = FlowSource.LibreLinkUp, pump = pump)
         }
@@ -340,6 +349,16 @@ private fun GlucoseChoices(
                         tag = untested,
                         selected = picked == c,
                     ) { LookImage(SensorLook.DexcomG7.drawable, 40.dp) }
+                }
+
+                GlucoseWith.DexcomShare -> {
+                    PickRow(
+                        stringResource(DsR.string.ds_source_dexcom_share),
+                        { onPick(c) },
+                        summary = stringResource(R.string.st_connect_dexcom_share_means),
+                        tag = untested,
+                        selected = picked == c,
+                    ) { ServiceIcon(Service.Dexcom) }
                 }
 
                 GlucoseWith.LibrePlus -> {

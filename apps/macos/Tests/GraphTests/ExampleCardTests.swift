@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreGraphics
+import Foundation
 import SukraraCore
 import Testing
 
@@ -19,13 +20,15 @@ import Testing
             .lastLogged(pump: true), .lastLogged(pump: false), .status(.stopped),
         ] + PumpLook.statuses.map { .status($0) }
 
+    private static let quiet = ExampleCard.Quiet(rapid: 3600, carbs: 900)
+
     private func layout(_ p: ExampleCard.Picture, _ config: GraphConfig = GraphConfig()) throws -> CardLayout {
         let ctx = try #require(
             CGContext(
                 data: nil, width: Int(p.size.width), height: Int(p.size.height), bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        return ExampleCard.draw(ctx, p, surface: .settingsExample, config: config)
+        return ExampleCard.draw(ctx, p, surface: .settingsExample, config: config, quiet: Self.quiet)
     }
 
     @Test func everyPictureDraws() throws {
@@ -33,7 +36,8 @@ import Testing
             #expect(try layout(p).elements.contains { $0.name.hasPrefix("slot") }, "\(p)")
             for dark in [false, true] {
                 let drawn = ExampleCard.image(
-                    p, surface: .settingsExample, config: GraphConfig(), unit: .mgdl, dark: dark, scale: 1, words: .es)
+                    p, surface: .settingsExample, config: GraphConfig(), unit: .mgdl, dark: dark, scale: 1,
+                    quiet: Self.quiet, words: .es)
                 #expect(drawn != nil, "\(p)")
             }
         }
@@ -45,6 +49,19 @@ import Testing
         #expect(card.elements.contains { $0.info.contains("108") })
         #expect(card.elements.contains { $0.info.contains("6.2") })
         #expect(card.elements.contains { $0.info.contains("88") })
+    }
+
+    /// Each treatment mutes as long as the person's rules say (#342: rapid insulin always said 2 h), and not at all with
+    /// its rule off (Android `ExampleQuietTest`).
+    @Test func theExampleMutesAsLongAsTheirRules() {
+        func ends(_ q: ExampleCard.Quiet) -> [String: TimeInterval] {
+            let d = ExampleCard.data(.card(pump: false, .marks), quiet: q, words: .en)
+            return Dictionary(
+                uniqueKeysWithValues: d.marks.compactMap { m in d.alerts.muteEnds[m.id].map { (m.k, $0 - m.t) } })
+        }
+        #expect(ends(.init(rapid: 5400, carbs: 1200)) == ["rapid": 5400, "carbs": 1200])
+        #expect(ends(.init(carbs: 900)) == ["carbs": 900])
+        #expect(ends(.init()).isEmpty)
     }
 
     /// The panel has room for two of the three, whatever *Metrics Shown* says.

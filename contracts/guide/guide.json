@@ -567,8 +567,8 @@
       "en": "Sensor",
       "es": "Sensor"
      },
-     "en": "Until it ends",
-     "es": "Hasta que termine"
+     "en": "Until it ends, then past its end (−9m)",
+     "es": "Hasta que termine, y luego en tiempo extra (−9 min)"
     },
     {
      "id": "left-set",

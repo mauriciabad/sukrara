@@ -8,7 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +26,7 @@ import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +59,7 @@ class HomeTextTest {
                 glucose = glucose,
                 now = NOW,
                 look = look,
-                reason = NoDataReason.of(glucose, look),
+                reason = NoDataReason.of(glucose, look, NOW),
                 banner = widgetBanner?.let { BannerKind.AddWidget },
                 firstProblem = AlertReadiness.Ready.firstProblem,
                 nextSetupStep = null,
@@ -83,6 +84,23 @@ class HomeTextTest {
         show(Samples.wearer(), widgetBanner = false)
         compose.onNodeWithText("Touch & hold the home screen, then tap Widgets › Sukrara.").assertExists()
         compose.onNodeWithText("Add widget").assertDoesNotExist()
+    }
+
+    /** #362: the hub may still say that it sends (a phone that slept), but the card's own words are *Sensor ended* by then. */
+    @Test fun pastItsEndItSaysSoOnlyWhileReadingsCome() {
+        show(Samples.wearer(sensor = SensorState.PastEnd(NOW.minus(Duration.ofMinutes(49)))))
+        compose.onNodeWithText("Sensor 49 min past its end. Readings can stop at any moment.").assertExists()
+    }
+
+    @Test fun onceTheReadingsHaveStoppedOnlyTheCardSpeaksOfTheSensor() {
+        val stopped = Samples.wearer(ageMin = 49, sensor = SensorState.PastEnd(NOW.minus(Duration.ofMinutes(49))))
+        assertEquals("as the card draws it", SensorState.Ended, stopped.sensorAt(NOW))
+        assertEquals(homeLook(stopped.copy(sensor = SensorState.Ended), NOW, GlucoseUnit.MGDL), homeLook(stopped, NOW, GlucoseUnit.MGDL))
+        show(stopped)
+        compose.onNodeWithText("past its end", substring = true).assertDoesNotExist()
+        // a source that has just started: its readings may still be on their way
+        val starting = stopped.copy(sensor = SensorState.PastEnd(NOW.minus(Duration.ofMinutes(49)), sourceStart = NOW.minusSeconds(60)))
+        assertTrue(starting.sensorAt(NOW) is SensorState.PastEnd)
     }
 
     private val muted = Samples.wearer().copy(alerts = AlertUiState(mutedUntil = NOW.plus(Duration.ofMinutes(72))))

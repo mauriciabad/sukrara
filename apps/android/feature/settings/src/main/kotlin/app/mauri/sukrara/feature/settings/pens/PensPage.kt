@@ -45,6 +45,7 @@ import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
 import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
@@ -228,7 +229,7 @@ fun PensContent(
         // Juggluco reads any pen tapped while it's open on screen (its reader mode: no setting of its own or Android's
         // turns that off, and Android tells no app which one is in front): a fact to know, not a state to fix
         if (ui.reading == "on" && ui.taps.juggluco) FooterText(stringResource(R.string.st_pens_juggluco))
-        // no icons: a list of pens under its title (one pen icon on every row would tell nothing apart)
+        // each with its own picture: the model and colour chosen on its page, the plain pen until then
         SettingsGroup(title = stringResource(R.string.st_pens_yours), greyedAbove = why) {
             if (ui.pens.isEmpty()) {
                 InfoRow(
@@ -236,7 +237,9 @@ fun PensContent(
                     summary = stringResource(R.string.st_pens_none_summary),
                 )
             }
-            for (p in ui.pens) NavigationRow(p.name, { openPen(p.serial) }, summary = penSummary(p))
+            for (p in ui.pens) {
+                NavigationRow(p.name, { openPen(p.serial) }, summary = penSummary(p), leading = { LookImage(p.picture, 40.dp) })
+            }
         }
         FooterText(stringResource(R.string.st_pens_supported))
     }

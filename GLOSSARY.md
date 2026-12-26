@@ -110,7 +110,7 @@ Glucose over the last hours. Any other graph says what it is of: *active insulin
 _Avoid_: **chart**, plot · **gráfico**
 
 **Mini graph** · Minigráfica:
-A small line of the last hours, with no scale drawn, in the menu bar or on a watch.
+A small line of the last hours, with no scale drawn, in the menu bar, on a watch or on a song's cover in the car, where it can have axis labels.
 _Avoid_: **sparkline** · **minigráfico**
 
 **Time shown** · Tiempo mostrado:
@@ -221,6 +221,9 @@ A bolus auto mode gives by itself. Not a treatment.
 A pen that injects insulin. Short: **pen** · **pluma**. Sukrara reads the ones that keep their doses, such as NovoPen.
 _Avoid_: smart pen · **bolígrafo**, pluma inteligente
 
+**Plain pen** · Pluma genérica:
+The picture of a pen that isn't a maker's: one nobody chose a model and colour for, or that isn't in the list.
+
 **Pen read** · Lectura de la pluma:
 What one tap of the pen on the phone brings. Always with "pen", so it is never taken for a glucose reading.
 _Avoid_: scan, sync · escaneo, sincronización
@@ -252,11 +255,16 @@ How many days a sensor lasts.
 _Avoid_: wear, session · duración, sesión
 
 **Sensor end** · Fin del sensor:
-The moment a sensor stops giving readings, planned from its start.
+The moment a sensor should stop giving readings, planned from its start.
 _Avoid_: expiry · caducidad
 
+**Past its end** · En tiempo extra:
+The sensor's end has passed and it still gives readings, which can stop at any moment. With the time: *Sensor 9 min past
+its end* · *El sensor lleva 9 min en tiempo extra*; on the card, *−9m* · *−9 min*.
+_Avoid_: expired, overdue, grace period · caducado, vencido, periodo de gracia, fuera de plazo
+
 **Sensor ended** · Sensor finalizado:
-The sensor's life is over and it gives no more readings. Before that, the verb is *ends* · *termina*: *termina en 3 días*.
+The sensor's life is over and it gives no more readings: never said while they still come. Before that, the verb is *ends* · *termina*: *termina en 3 días*.
 _Avoid_: expired · **sensor terminado**, caducado
 
 **Pair** · Emparejar:
@@ -271,7 +279,7 @@ To read a sensor that another app was reading, which then stops.
 _Avoid_: steal, switch · relevo
 
 **Untested** · Sin probar:
-A sensor, pen or pump Sukrara should read but nobody has confirmed yet.
+A sensor, pen, pump, app or account Sukrara should read but nobody has confirmed yet.
 _Avoid_: experimental, beta
 
 ## Where the glucose comes from
@@ -314,6 +322,14 @@ _Avoid_: watching, running · **vigilancia**, vigilar, seguimiento
 **The Libre app** · la app Libre:
 Abbott's app for the sensor, whichever of its names it has in the store.
 _Avoid_: official app, LibreLink (only where it is that app's name)
+
+**The Dexcom app** · la app Dexcom:
+Dexcom's app for the sensor, whichever of its names it has in the store.
+_Avoid_: official app, Dexcom Follow (another app) · la app de Dexcom
+
+**Dexcom Share** · Dexcom Share:
+Dexcom's online account that the Dexcom app sends the glucose to. Always both words: *Share · Compartir* alone is Sukrara's own.
+_Avoid_: Dexcom Follow (the app that reads it), the cloud · la nube
 
 **Nightscout site** · Sitio de Nightscout:
 A person's own Nightscout website. "Site" never goes alone: an infusion set has one too.
@@ -546,6 +562,9 @@ To bring a reminder back later. Never for a glucose alert.
 
 **Night alerts** · Alertas de noche:
 Alert levels and sounds of their own for the hours you sleep.
+An alert's page by day says how it comes then: *At night too* · *También de noche* when it goes by the day (*: a
+notification* · *: una notificación* added while it isn't like an alarm), else *At night: a
+notification* · *De noche: una notificación*, *like an alarm* · *como una alarma* or *off* · *desactivada*.
 
 **Answer** · Responder:
 To show an alert was seen: open it, mute it or log a treatment.
@@ -583,9 +602,20 @@ An alert and its repeats, from the first until glucose is back in range. Only in
 **Phone** · Móvil:
 _Avoid_: cell phone, device · **teléfono**, smartphone, celular
 
+**Live Activity** · Actividad en directo:
+iOS's own name for what an app keeps on the iPhone's Lock Screen (*pantalla bloqueada*) and in the Dynamic Island: there, the glucose
+now with its graph. iOS ends it after 8 hours. It isn't a widget: those the person places, and they stay. *Dynamic Island* is the
+same in Spanish.
+_Avoid_: live widget, live notification · widget en vivo, actividad en vivo
+
+**Focus** · Concentración, **Silent mode** · Modo silencio:
+Apple's names for what keeps an iPhone or a Mac quiet: a Focus is chosen by name (*Sleep*), silent mode is the iPhone's switch or button.
+What rings *like an alarm* goes through both.
+_Avoid_: mute switch, ringer · interruptor de silencio, timbre
+
 **Widget** · Widget:
-What a person adds to the home screen, the lock screen or the Mac's desktop. It's a place: it shows the overview or a
-part of it. The app's home page, the notification and the Mac's panel aren't widgets.
+What a person adds to the home screen, the lock screen, the Mac's desktop or Windows' Widgets board (*panel de widgets*). It's a place:
+it shows the overview or a part of it. The app's home page, the notification and the Mac's panel aren't widgets.
 
 **Glucose notification** · Notificación de glucosa:
 The notification that stays on the phone with the glucose and the graph.
@@ -599,10 +629,41 @@ A way some people unlock their Android phone so apps can change the system. Neve
 is *Use root* · *Usar root*; an option without it says *Needs root* · *Necesita root*.
 _Avoid_: superuser · superusuario
 
+**Android Auto** · Android Auto:
+The phone's own screen in the car. Sukrara's page for it has the same name. What the car draws by itself, as the screen
+*behind the wheel* · *detrás del volante*, isn't Android Auto.
+Its *older design* · *diseño antiguo* shows the middle of a cover, grey behind the title; its *new design* · *diseño nuevo* all of it.
+The car's screen is *wide* · *ancha*, or *tall* · *vertical* when it is taller than wide: there the older design's card can't show the glucose.
+
+**Cover** · Portada:
+A song's picture, where Android Auto shows the glucose.
+_Avoid_: artwork, album art, thumbnail · carátula, miniatura
+
+**Sukrara's card** · Tarjeta de Sukrara:
+What Sukrara shows in Android Auto when no music app is open.
+_Avoid_: player · reproductor
+
+**Music app** · App de música:
+Whatever plays in the car: music, a podcast, the radio.
+_Avoid_: player, media app · reproductor
+
 **Menu bar** · Barra de menús, **Panel** · Panel:
 The Mac's bar with the glucose in it, and the window that opens from it. A page of settings isn't a panel: it has a name,
 *Settings › Alerts*.
 _Avoid_: tray, popover, pane · barra de menú, panel Alertas
+
+**Taskbar** · Barra de tareas, **Icon** · Icono:
+Windows' bar, and Sukrara's small picture beside the clock. **Glucose on the taskbar** · Glucosa en la barra de tareas is
+the glucose, its arrow and its small line written on the bar itself.
+_Avoid_: tray, notification area, system tray · bandeja, área de notificación
+
+**Floating glucose** · Glucosa flotante:
+The same glucose over the other windows, wherever the person leaves it.
+_Avoid_: capsule, widget, overlay · cápsula, superposición
+
+**Do not disturb** · No molestar:
+Windows' own quiet time, by the name Windows gives it. On a Mac it is a *Focus*.
+_Avoid_: quiet hours, focus assist, silent mode · horas de silencio, asistente de concentración
 
 **Pill** · Píldora:
 The coloured shape behind the glucose in the menu bar.

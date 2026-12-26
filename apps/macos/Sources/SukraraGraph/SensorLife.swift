@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -17,20 +16,30 @@ public struct SensorInfo: Codable, Equatable, Sendable {
     public var end: TimeInterval
     public var warmupEnd: TimeInterval
     public var renew: SensorRenew?
-    public init(start: TimeInterval, end: TimeInterval, warmupEnd: TimeInterval, renew: SensorRenew? = nil) {
+    /// When the source said it ended (true until a newer reading); nil = it doesn't say, its readings decide.
+    public var endedAt: TimeInterval?
+    /// When its source last started: too soon after it to say that the readings stopped (nil = not known).
+    public var sourceStart: TimeInterval?
+    public init(
+        start: TimeInterval, end: TimeInterval, warmupEnd: TimeInterval, renew: SensorRenew? = nil,
+        endedAt: TimeInterval? = nil, sourceStart: TimeInterval? = nil
+    ) {
         self.start = start
         self.end = end
         self.warmupEnd = warmupEnd
         self.renew = renew
+        self.endedAt = endedAt
+        self.sourceStart = sourceStart
     }
 }
 
 /// Where a new sensor is started once this one ends (contracts/graph/sensor `renew`; Android `SensorRenew`): `here` in
 /// Sukrara (the phone that reads it: *Replace sensor*), else in the app that reads it for this source, which the ended
-/// sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, Juggluco, or a Nightscout site's
-/// uploader (*its app*: the site doesn't say which), or MiniMed's pump (*Replace on your pump*: the pump reads it).
+/// sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, the Dexcom app behind Dexcom
+/// Share, Juggluco, or a Nightscout site's uploader (*its app*: the site doesn't say which), or MiniMed's pump (*Replace
+/// on your pump*: the pump reads it).
 public enum SensorRenew: String, Codable, Equatable, Sendable {
-    case here, libreApp, juggluco, itsApp, pump
+    case here, libreApp, dexcomApp, juggluco, itsApp, pump
 }
 
 /// The sensor's remaining life and warm-up; the same rules as Android's SensorLife (contracts/graph/sensor). The
@@ -39,12 +48,18 @@ enum SensorLife {
     static let defaultCountdownHours = 8
     static let countdownRange = 1...24
 
-    static func ended(end: TimeInterval, now: TimeInterval) -> Bool { now >= end }
+    /// What the sensor is doing: THE rule (`SensorTiming.phase`), the alerts' and Android's too.
+    static func phase(_ s: SensorInfo, latest: TimeInterval?, now: TimeInterval) -> SensorPhase {
+        SensorTiming.phase(
+            start: s.start, warmupEnd: s.warmupEnd, end: s.end, latest: latest, now: now, endedAt: s.endedAt,
+            sourceStart: s.sourceStart)
+    }
 
-    /// ≥ 24 h left → whole days ("13d"), ≥ 1 h → hours ("20h"), else minutes ("45m", "0m" once ended); floor. Spanish
-    /// "13 d", "20 h", "45 min" (`w`).
+    /// ≥ 24 h left → whole days ("13d"), ≥ 1 h → hours ("20h"), else minutes ("45m"); floor. Past the end the time since
+    /// it, negative as a set's days (#343: "−9m", "−2h"), "0m" in its first minute. Spanish "13 d", "20 h", "45 min" (`w`).
     static func label(end: TimeInterval, now: TimeInterval, _ w: DurationWords = .en) -> String {
-        Durations.whole(Int(max(0, (end - now).rounded(.down))) / 60, w)
+        let min = Int(abs(end - now).rounded(.down)) / 60
+        return (now > end && min > 0 ? PumpAmount.minus : "") + Durations.whole(min, w)
     }
 
     /// The disc's arc: the share of the sensor's life left, 1 → 0.
@@ -81,6 +96,21 @@ enum SensorLife {
     }
 }
 
+extension SensorInfo {
+    /// The last sign of it, the newest reading at `latest` or its source's start: past its end its readings have stopped
+    /// `SensorTiming.stoppedAfter` later. nil = none.
+    public func heard(latest: TimeInterval?) -> TimeInterval? {
+        [latest.flatMap { $0 >= start ? $0 : nil }, sourceStart].compactMap { $0 }.max()
+    }
+
+    /// How long it is past its end while its readings still come (#343): "9 min", "2 days", for the texts beside a card
+    /// (the menu bar's tooltip, Settings › Source). Nil before its end, and once it has ended. `latest` = the newest
+    /// reading's time.
+    public func pastEnd(latest: TimeInterval?, now: TimeInterval, words: CardWords = .current) -> String? {
+        SensorLife.phase(self, latest: latest, now: now) == .pastEnd ? A11y.since(now - end, words) : nil
+    }
+}
+
 /// The sensor badge beside the trend arrow (a Libre sensor disc whose outline depletes, then "13d"), the warm-up
 /// figure and the ring over the main ring; the same look as Android's SensorBadge.kt.
 enum SensorBadge {
@@ -97,11 +127,15 @@ enum SensorBadge {
         var words: CardWords = .en
         /// Where a new sensor is started (`SensorInfo.renew`): the ended sensor's words.
         var renew: SensorRenew = .here
+        /// Past its end, its readings still come (`label` is negative); `ended` = they have stopped.
+        var pastEnd = false
+        /// Its end is behind it, whether it still sends or not: the alert colour, a full outline.
+        var over: Bool { ended || pastEnd }
 
         static func == (a: Look, b: Look) -> Bool {
             a.label == b.label && a.life == b.life && a.ended == b.ended && a.warmup == b.warmup && a.fill == b.fill
                 && a.readyAt == b.readyAt && a.end == b.end && a.words.language == b.words.language
-                && a.renew == b.renew
+                && a.renew == b.renew && a.pastEnd == b.pastEnd
         }
 
         /// Warming up past the warm-up's end: `warmup` is "Almost ready", the line under it "Waiting for the first reading".
@@ -117,13 +151,13 @@ enum SensorBadge {
     /// The sensor's look at `now` in the card's language `words`.
     static func look(_ s: SensorInfo?, now: TimeInterval, latest: TimeInterval?, words: CardWords) -> Look? {
         guard let s else { return nil }
-        let warm = SensorLife.warming(s, latest: latest, now: now)
+        let phase = SensorLife.phase(s, latest: latest, now: now)
         return Look(
             label: SensorLife.label(end: s.end, now: now, words.drawn.durations),
-            life: SensorLife.lifeFraction(s, now: now), ended: SensorLife.ended(end: s.end, now: now),
-            warmup: warm ? SensorLife.warmupLabel(s, now: now, words) : nil,
+            life: SensorLife.lifeFraction(s, now: now), ended: phase == .ended,
+            warmup: phase == .warming ? SensorLife.warmupLabel(s, now: now, words) : nil,
             fill: SensorLife.warmupFraction(s, now: now), readyAt: s.warmupEnd, end: s.end, words: words,
-            renew: s.renew ?? .here)
+            renew: s.renew ?? .here, pastEnd: phase == .pastEnd)
     }
 
     /// The ring over the main ring: the warm-up filling up, else the end countdown draining (nil = none).
@@ -132,7 +166,7 @@ enum SensorBadge {
         return look.warmup != nil ? look.fill : SensorLife.countdownFraction(end: s.end, now: now, hours: hours)
     }
 
-    private static func color(_ look: Look, _ pal: GraphPalette) -> CGColor { look.ended ? pal.veryLow : pal.inkSoft }
+    private static func color(_ look: Look, _ pal: GraphPalette) -> CGColor { look.over ? pal.veryLow : pal.inkSoft }
     private static func font(_ h: CGFloat) -> CTFont { Ink.font(h * 0.95, .semibold, rounded: true) }
 
     static func width(_ look: Look, h: CGFloat) -> CGFloat { h * 1.3 + Ink.width(look.label, font(h)) }
@@ -146,10 +180,10 @@ enum SensorBadge {
         let center = CGPoint(x: x + h / 2, y: y + h / 2)
         ctx.saveGState()
         ctx.setLineWidth(sw); ctx.setLineCap(.round)
-        ctx.setStrokeColor(look.ended ? c : c.copy(alpha: 0.31) ?? c)
+        ctx.setStrokeColor(look.over ? c : c.copy(alpha: 0.31) ?? c)
         ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
         let arc = look.warmup != nil ? look.fill : look.life
-        if !look.ended, arc > 0 {
+        if !look.over, arc > 0 {
             ctx.setStrokeColor(c)
             let sweep = max(4, 360 * CGFloat(arc)) * .pi / 180
             ctx.addArc(center: center, radius: r, startAngle: -.pi / 2, endAngle: -.pi / 2 + sweep, clockwise: false)
@@ -176,26 +210,7 @@ enum SensorBadge {
     static func symbol(_ ctx: CGContext, _ name: String, x: CGFloat, y: CGFloat, size: CGFloat, color: CGColor)
         -> CGFloat
     {
-        guard
-            let sym = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .semibold))
-        else { return 0 }
-        let k = size / max(sym.size.height, 1)
-        let rect = NSRect(x: x, y: y, width: sym.size.width * k, height: size)
-        // tinted opaque (a translucent tint over the black symbol let it show through), faded as a whole when drawn
-        let solid = NSColor(cgColor: color.copy(alpha: 1) ?? color) ?? .gray
-        let tinted = NSImage(size: sym.size, flipped: false) { r in
-            sym.draw(in: r)
-            solid.set()
-            r.fill(using: .sourceAtop)
-            return true
-        }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
-        tinted.draw(
-            in: rect, from: .zero, operation: .sourceOver, fraction: color.alpha, respectFlipped: true, hints: nil)
-        NSGraphicsContext.restoreGraphicsState()
-        return rect.width
+        PlatformInk.symbol(ctx, name, x: x, y: y, size: size, color: color)
     }
 
     /// `name`'s ink (what it shows, without the symbol's padding) at `size`, relative to the top-left `symbol` draws it

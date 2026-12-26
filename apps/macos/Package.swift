@@ -17,21 +17,29 @@ let mainActorByDefault: [SwiftSetting] = [
 let package = Package(
     name: "Sukrara",
     defaultLocalization: "en",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v15), .iOS(.v18), .watchOS(.v11)],
     products: [
         // The GitHub version (dmg, GitHub releases, the Homebrew cask): updates itself with Sparkle.
         .executable(name: "Sukrara", targets: ["Sukrara"]),
         // The App Store version (#186): the same app without an updater (the store updates it); bundle.sh --app-store.
         .executable(name: "SukraraAppStore", targets: ["SukraraAppStore"]),
         .executable(name: "SukraraWidget", targets: ["SukraraWidget"]),
+        .executable(name: "SukraraRestart", targets: ["SukraraRestart"]),
         .executable(name: "sukrara-snap", targets: ["sukrara-snap"]),
+        // What the iPhone and Apple Watch apps (apps/ios) link.
+        .library(name: "SukraraCore", targets: ["SukraraCore"]),
+        .library(name: "SukraraGraph", targets: ["SukraraGraph"]),
+        .library(name: "SukraraAlerts", targets: ["SukraraAlerts"]),
+        .library(name: "SukraraShare", targets: ["SukraraShare"]),
+        // for their tests: the fakes and the contracts/ locator
+        .library(name: "SukraraTesting", targets: ["SukraraTesting"]),
     ],
     dependencies: [
         // rust-nostr via UniFFI (prebuilt xcframework): keys, NIP-44, event ids and signatures for protocol v2.
-        .package(url: "https://github.com/rust-nostr/nostr-sdk-swift", exact: "0.45.1"),
+        .package(url: "https://github.com/rust-nostr/nostr-sdk-swift", exact: "0.45.2"),
         // In-app updates of the GitHub version (#91): EdDSA-signed appcast, Install and Relaunch. Prebuilt framework;
         // only the Sukrara executable links it, bundle.sh embeds it in the GitHub version only.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],
     targets: [
         // Models, ids, paths, settings spec, store protocols. Nonisolated, extension-safe.
@@ -43,17 +51,28 @@ let package = Package(
         // Protocol v2, relays, nearby: every transport behind a protocol so tests use fakes.
         .target(
             name: "SukraraShare",
-            dependencies: ["SukraraCore", .product(name: "NostrSDK", package: "nostr-sdk-swift")]
+            dependencies: [
+                "SukraraCore",
+                // its xcframework has no watchOS slice: on the watch `NostrCrypto` needs another implementation
+                .product(
+                    name: "NostrSDK", package: "nostr-sdk-swift", condition: .when(platforms: [.macOS, .iOS])),
+            ]
         ),
+        // Writes down what crashed the app, from its signal handler (C: a handler may not allocate or take a lock).
+        .target(name: "SukraraCrash"),
+        // The helper that starts the app again after a crash (#321): Contents/Helpers/SukraraRestart in both versions.
+        .executableTarget(
+            name: "SukraraRestart", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
         // The menu bar app: AppDelegate, AppModel, windows, launch plan.
         .target(
             name: "SukraraApp",
-            dependencies: ["SukraraCore", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
+            dependencies: ["SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
             // infusion sets' and the sensors' drawings (SetTypeLook.picture, SensorLook.image)
             resources: [
                 .process("Windows/Localizable.xcstrings"), .copy("Resources/ServiceIcons"),
                 .copy("Resources/SetLooks"), .copy("Resources/SensorLooks"), .copy("Resources/PumpLooks"),
+                .copy("Resources/PenLooks"),
             ],
             swiftSettings: mainActorByDefault
         ),
@@ -89,8 +108,10 @@ let package = Package(
             name: "sukrara-snap", dependencies: ["SukraraApp", "SukraraCore", "SukraraGraph", "SukraraTesting"],
             swiftSettings: mainActorByDefault),
 
-        // Test support: fakes for every store / transport protocol and the contracts/ locator.
-        .target(name: "SukraraTesting", dependencies: ["SukraraCore", "SukraraShare"], path: "Tests/SukraraTesting"),
+        // Test support: fakes for every store / transport protocol, the contracts/ locator and the alert timelines' driver.
+        .target(
+            name: "SukraraTesting", dependencies: ["SukraraCore", "SukraraAlerts", "SukraraShare"],
+            path: "Tests/SukraraTesting"),
         .testTarget(name: "CoreTests", dependencies: ["SukraraCore", "SukraraTesting"]),
         .testTarget(name: "GraphTests", dependencies: ["SukraraGraph", "SukraraTesting"]),
         .testTarget(name: "AlertsTests", dependencies: ["SukraraAlerts", "SukraraTesting"]),

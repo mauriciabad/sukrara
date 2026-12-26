@@ -45,6 +45,9 @@
                 ("pump", now(.miniMed, "Ana", pump: .miniMed, state: self.pump("minimed", minutes: 2))),
                 ("loop", loop),
                 ("pen", now(.libreLinkUp, "Ana", minutes: 1)),
+                ("dexcomshare", now(.dexcomShare, minutes: 3)),
+                ("dexcomshare-tandem", now(.dexcomShare, minutes: 3, pump: .tandem)),
+                ("dexcomshare-quiet", now(.dexcomShare, minutes: 40, glucose: .broken)),
                 ("wearer", now(.sukrara, "Marta", minutes: 1, pump: .sukrara, state: self.pump("sukrara", minutes: 1))),
                 ("medtrum", now(.libreLinkUp, "Ana", pump: .medtrum, account: account(said: nil))),
                 (
@@ -95,6 +98,16 @@
                         email: "ana@example.com", patient: "ana", name: "Ana", running: true, outcome: .ok,
                         readings: reading.map { [$0] } ?? [], monitoring: true)
             }
+            if now.kind == .dexcomShare {
+                let account = "ous:11111111-2222-4333-8444-555555555555"
+                store.set(account, for: MacSettings.dexcomShareAccount)
+                m.dexcomShare.available = { true }
+                m.dexcomShare.snapshot = {
+                    DexcomShareSnapshot(
+                        name: "ana.example", region: .ous, account: account, held: account, running: true, outcome: .ok,
+                        readings: reading.map { [$0] } ?? [], monitoring: true)
+                }
+            }
             m.pane = .source
             return m
         }
@@ -121,7 +134,7 @@
                     out.append(("settings-source-\(name)-page", window(page, 640)))
                 }
                 for (what, height) in [(PumpOrSource.pump, 1250.0), (.source, 1250)]
-                where ["pump", "pen", "wearer", "medtrum-yes"].contains(name) {
+                where ["pump", "pen", "dexcomshare", "wearer", "medtrum-yes"].contains(name) {
                     let sheet = model(now, follow: follow)
                     sheet.chooser = what
                     out.append(

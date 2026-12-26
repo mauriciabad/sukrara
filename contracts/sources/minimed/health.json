@@ -4,7 +4,8 @@
   "channel's state from what the phone knows (Android MiniMedHealth), first match: no notification access ->",
   "accessNeeded; MiniMed Mobile not installed -> appMissing; its self-check failed after an update -> appChanged",
   "('reduced', the text path only, still reads); the status notification removed, never seen or older than",
-  "'notPosting_s' -> notPosting; the last post RECONNECTING -> pumpOutOfRange; 'refusedInARow' >= 2 ->",
+  "'notPosting_s' ('warmUpNotPosting_s' after a warm-up message, which nothing makes MiniMed post again, #344)",
+  "-> notPosting; the last post RECONNECTING -> pumpOutOfRange; 'refusedInARow' >= 2 ->",
   "notRecognised; a sensor message of kind warmUp -> warmingUp; UPDATING / NO_VALUE / another MESSAGE / one refusal",
   "-> noReading; else live. 'combine' = both channels -> the source ('path' = which channel speaks, like LinkPath):",
   "the notification live -> it speaks, CareLink's problem (not connecting) as a quiet line; else CareLink flowing",
@@ -15,6 +16,7 @@
   "(contracts/sources/status.json). The Mac runs the CareLink-only cases."
  ],
  "notPosting_s": 360,
+ "warmUpNotPosting_s": 8100,
  "channelStates": [
   "accessNeeded",
   "appMissing",
@@ -242,6 +244,62 @@
     "messageKind": "warmUp"
    },
    "state": "warmingUp"
+  },
+  {
+   "name": "warming up, the message posted once an hour ago and still up",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 3600,
+    "lastPost": "MESSAGE",
+    "refusedInARow": 0,
+    "messageKind": "warmUp"
+   },
+   "state": "warmingUp"
+  },
+  {
+   "name": "warming up, its notification removed",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": true,
+    "lastPostAge_s": 3600,
+    "lastPost": "MESSAGE",
+    "refusedInARow": 0,
+    "messageKind": "warmUp"
+   },
+   "state": "notPosting"
+  },
+  {
+   "name": "a warm-up message of over 2 h 15 min ago",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 8101,
+    "lastPost": "MESSAGE",
+    "refusedInARow": 0,
+    "messageKind": "warmUp"
+   },
+   "state": "notPosting"
+  },
+  {
+   "name": "another sensor message of 7 min ago",
+   "facts": {
+    "access": true,
+    "installed": true,
+    "check": "passed",
+    "removed": false,
+    "lastPostAge_s": 420,
+    "lastPost": "MESSAGE",
+    "refusedInARow": 0,
+    "messageKind": "noSignal"
+   },
+   "state": "notPosting"
   },
   {
    "name": "another sensor message",

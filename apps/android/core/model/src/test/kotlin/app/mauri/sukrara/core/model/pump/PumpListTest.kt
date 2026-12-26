@@ -114,13 +114,9 @@ class PumpListTest {
     fun near() {
         for (c in doc.cases("near")) {
             val got = PumpList.near(c.getValue("boluses").jsonArray.map(::detail), min(c.getValue("t")))
-            val e = c["expect"].orNull()?.jsonArray
-            if (e == null) {
-                assertNull(c.name(), got)
-            } else {
-                assertEquals(c.name(), min(e[0]), got!!.first)
-                assertEquals(c.name(), e[1].jsonPrimitive.double, got.second, 1e-9)
-            }
+            val e = c.getValue("expect").jsonArray.map { it.jsonArray }
+            assertEquals(c.name(), e.map { min(it[0]) }, got.map { it.first })
+            e.zip(got).forEach { (x, b) -> assertEquals(c.name(), x[1].jsonPrimitive.double, b.second, 1e-9) }
         }
     }
 

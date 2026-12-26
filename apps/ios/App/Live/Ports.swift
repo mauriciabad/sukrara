@@ -1,0 +1,103 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+import SukraraShare
+
+// The sockets between the parts of the real app. `LiveLogic` (App/Live) is the one hub: it keeps what sources tell,
+// runs the alert rules over it and fills the seam (`Logic`). A source knows no rule, no store and no screen. Which source is
+// on, and the change from one to the next, is `SourceDesk`'s (App/Sources): the hub hears one stream, of one person.
+
+/// What a source tells the hub. Each case is whole: it replaces what was known of it, except `readings`, which add.
+nonisolated enum SourceNews: Sendable {
+    /// What is chosen, and how far a sensor's pairing is: at every start before anything else, and at every change.
+    case source(SourceFacts)
+    /// Whose glucose comes from here on: an id that is the same for the same person for ever, and never another's. nil =
+    /// nobody's: no source, a sensor not paired yet, a follow not accepted yet. *No data* counts from it. It is of the person in
+    /// the last `source`, and comes again when that one is said to be somebody else.
+    case history(String?)
+    /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
+    case readings([Reading])
+    /// Run once all told before is on this iPhone's disk, and not at all if the disk refuses it: a source that asks for a
+    /// reading only once (a sensor) counts it as told then. iOS may end the app at any moment before.
+    case stored(@MainActor () -> Void)
+    /// The source answered now, with or without a reading: *No data* and the words for it need to know.
+    case answered(Date)
+    /// Why nothing comes, `.live` once it does.
+    case why(WhyFacts)
+    case sensor(SensorInfo?)
+    /// Whose glucose it is, as the source says it (nil = yours).
+    case name(String?)
+    /// Entries that came with the glucose, and which of them can't be changed here.
+    case treatments(LogFacts)
+    case pump(PumpState)
+    /// Following: the alarms open on their pump now, from its newest event (SPEC §8).
+    case pumpAlarms(PumpAlarmsNow)
+    /// Following another Sukrara: how it stands, all that the Mac's follower code knows of the wearer (settings, alerts
+    /// in force, quiets), and each alert of theirs as it comes.
+    case link(LinkFacts)
+    case wearer(FollowerSnapshot)
+    case wearerAlert(AlertPayload)
+    /// The accounts and sites this iPhone knows, whether one is the source or not.
+    case accounts(AccountFacts)
+    /// The person deleted what was kept of this history: the hub's files of it go too.
+    case forgotten(String)
+}
+
+/// One source of glucose, for as long as it is the chosen one. The hub never runs two at once.
+protocol LiveSource: AnyObject {
+    var kind: SourceKind { get }
+    /// `since`: the newest reading the hub has of this history, so that a gap can be filled.
+    func start(since: Date?, telling tell: @escaping (SourceNews) -> Void)
+    /// Ends every connection and task; nothing is told after it returns.
+    func stop() async
+    /// iOS woke the app or it came to the front: look now if it isn't connected.
+    func look()
+    /// New, changed or deleted entries of the log, all or none. nil = this source keeps no log of its own: the hub's.
+    /// The log comes back as `treatments`.
+    func log(_ entries: [Treatment]) async -> Answer?
+}
+
+extension LiveSource {
+    func log(_ entries: [Treatment]) async -> Answer? { nil }
+}
+
+/// A sensor this iPhone reads itself. Pairing belongs to the source; the screens ask for it through `Logic`.
+protocol SensorSource: LiveSource {
+    /// It holds the keys of a sensor: whatever became of the scan's sheet, that sensor sends to this iPhone alone.
+    var isPaired: Bool { get }
+    /// iOS's scan sheet; ends when the sensor is paired, already someone's, or the person closed it.
+    func scan() async -> Result<ScanOutcome, Refusal>
+    func signInToLibreView(email: String, password: String) async -> Answer
+    /// Lets go of the sensor and forgets its keys.
+    func forget() async
+}
+
+/// What shows outside the app: the Live Activity, the widgets, the badge. Alerts ring through the Mac's `AlertNotifying`,
+/// which the iPhone fills with notifications and AlarmKit, and which also plans what rings if nothing new comes.
+protocol Outside: AnyObject {
+    /// Everything that stands now, whole.
+    func show(_ facts: OutsideFacts)
+}
+
+/// The value and its state for the Lock Screen, the Dynamic Island and the widgets.
+nonisolated struct OutsideFacts: Sendable {
+    /// Home's card at this moment; without readings there is nothing to show.
+    var card: CardData?
+    var newest: Reading?
+    var why = WhyFacts()
+    var alerts = AlertFacts()
+    var glucose = GlucoseFacts()
+    var look = LookFacts()
+    /// The sensor this iPhone reads, for its reminders; nil = none, or another phone has it now.
+    var sensor: SensorInfo?
+    /// What it reminds of.
+    var sensorEnd = SensorEndSettings()
+    /// The person's night, minutes after midnight.
+    var night = (from: NightSettings().from, to: NightSettings().to)
+    /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
+    var ownSensor = false
+}

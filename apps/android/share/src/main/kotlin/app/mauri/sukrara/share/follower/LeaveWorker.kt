@@ -14,6 +14,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.R
 import java.util.concurrent.TimeUnit
@@ -62,7 +63,7 @@ class LeaveNotifications(
     private val channel: String,
     private val group: String,
 ) {
-    fun untold(wearer: String): Notification {
+    fun untold(wearer: String): Notification.Builder {
         val name = Profile.shownName(wearer).ifEmpty { context.getString(R.string.share_follow_someone) }
         val text = context.getString(R.string.share_leave_untold_text)
         val builder =
@@ -76,8 +77,9 @@ class LeaveNotifications(
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            it.putExtra(NavTargets.EXTRA_BY_PERSON, true)
             builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
         }
-        return builder.build()
+        return builder
     }
 }

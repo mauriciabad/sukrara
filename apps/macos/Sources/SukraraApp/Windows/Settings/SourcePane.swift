@@ -53,11 +53,11 @@ public final class SourceChoiceModel {
 
     /// Whether picking `picked` in Settings › Source waits until it connects before it replaces `running` (#267,
     /// Android's `SetupMachine.switchesWhenConnected`): an online source not set up yet (no Nightscout site saved, no
-    /// LibreLinkUp person read). Its Connect has a page of its own meanwhile and the source in use keeps running; leaving
+    /// LibreLinkUp person or Dexcom account read). Its Connect has a page of its own meanwhile and the source in use keeps running; leaving
     /// the page drops it.
     static func switchesWhenConnected(picked: SourceKind, running: SourceKind?, connected: Bool) -> Bool {
         guard let running, running != picked, !connected else { return false }
-        return picked == .nightscout || picked == .libreLinkUp || picked == .miniMed
+        return [.nightscout, .libreLinkUp, .dexcomShare, .miniMed].contains(picked)
     }
 
     /// No source (*Stop following* alone): the panel's *Pick a Source…*.
@@ -73,6 +73,7 @@ public final class SourceChoiceModel {
         case .lanJuggluco: L10n.t("Juggluco on this network")
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
         case .miniMed: "MiniMed CareLink"
         }
     }
@@ -84,6 +85,7 @@ public final class SourceChoiceModel {
         case .lanJuggluco: L10n.t("Only glucose, from Libre 2 and the other sensors it reads")
         case .nightscout: L10n.t("Glucose and treatments, about 2 min late. The pump too, if it has one")
         case .libreLinkUp: L10n.t("Only glucose, from the Libre app, about 30 s late")
+        case .dexcomShare: L10n.t("What the Dexcom app shares, from any phone, iPhone too")
         case .miniMed: L10n.t("Glucose and pump of a MiniMed 780G, about 2 min late")
         }
     }
@@ -110,7 +112,7 @@ struct ChoiceCardMotion: ViewModifier {
     }
 }
 
-/// Where an online source's Connect shows (`NightscoutConnect`, `LibreLinkUpConnect`, `CareLinkConnect`): setup's step
+/// Where an online source's Connect shows (`NightscoutConnect`, `LibreLinkUpConnect`, `DexcomShareConnect`, `CareLinkConnect`): setup's step
 /// (its text, then its fields in a columns form, the service's note under them), or Settings › Source's page of a source
 /// that waits to connect: rows of the section the page gives it, the note in that section's footer.
 enum ConnectPlace { case setup, settings }
@@ -155,6 +157,7 @@ struct SourcePane: View {
         }
         .modifier(LeaveLinkPresenter(model: model.leave, origin: .settings))
         .modifier(PumpWhoseAlert(model: model, quiet: !model.pages.isEmpty, asking: .constant(false)))
+        .modifier(JugglucoWhose(model: model.juggluco, quiet: !model.pages.isEmpty))
     }
 
     @ViewBuilder private var notices: some View {

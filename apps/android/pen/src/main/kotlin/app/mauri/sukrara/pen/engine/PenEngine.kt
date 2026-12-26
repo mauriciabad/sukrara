@@ -69,6 +69,7 @@ data class Pen(
     val replaced: Map<String, PenEntry> = emptyMap(), // entry id → the hand-typed entry a merge replaced
     val opened: Boolean = false, // the pen's page was opened once (app-side: Settings › Insulin pens' hint)
     val big: BigRead? = null, // app-side: the last big read of this pen (Review, *Undo this read*)
+    val look: String? = null, // app-side: the model and colour the person chose (`PenLook.id`); null = not chosen
 )
 
 /**
@@ -214,11 +215,14 @@ class PenEngine(
 
         fun r1(x: Double) = Math.round(x * 10) / 10.0
 
-        /** §4.6: the live pen entry of kind [k] within 45 min of [t] (nearest), for the hand-typed duplicate warning. */
-        fun near(entries: List<PenEntry>, k: String, t: Long, except: String? = null, window: Long = PenRules().match): PenEntry? =
+        /**
+         * §4.6: every live pen entry of kind [k] within 45 min of [t], oldest first, for the hand-typed duplicate warning: which
+         * of them was typed again only the person knows (#389).
+         */
+        fun near(entries: List<PenEntry>, k: String, t: Long, window: Long = PenRules().match): List<PenEntry> =
             entries
-                .filter { !it.del && it.pen != null && it.k == k && it.id != except && abs(it.t - t) <= window }
-                .minByOrNull { abs(it.t - t) }
+                .filter { !it.del && it.pen != null && it.k == k && abs(it.t - t) <= window }
+                .sortedBy { it.t }
 
         /**
          * §4.8: the entry with each dose's role set by the user ([primed] per `pd` index). Null when every dose is

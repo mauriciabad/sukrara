@@ -20,12 +20,14 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.AlarmUp
+import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
-import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.designsystem.alerts.AlertWords
@@ -43,9 +45,11 @@ import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The alert notifications ([AlertPresenter]): one slot per [AlertGroup] (level, rate, no data), all in the `alerts`
@@ -58,8 +62,8 @@ import java.util.Locale
  */
 class AlertNotifier(
     private val ctx: Context,
-    /** The alert sound Sukrara plays itself while Android only vibrates (*Vibrate only when unlocked*). */
-    private val unlocked: UnlockedAlertSound? = null,
+    /** Whether each ring sounded, and the alert's sound where Android played none (#372). */
+    private val rings: RingProof? = null,
     /** The person's glucose unit now (`general.unit`): the alert's value and rate are written in it. */
     private val unit: () -> GlucoseUnit = { GlucoseUnit.MGDL },
     /**
@@ -86,6 +90,10 @@ class AlertNotifier(
     private val followLink: () -> LinkState? = { null },
     /** The age (s) the newest reading turns old at ([GlucosePoint.staleS]): the value's look is the card's. */
     private val staleS: () -> Long? = { null },
+    /** *Glucose on the lock screen* (`statusbar.lockScreen`, #94): off, a locked phone gets the alert's name without a value. */
+    private val onLockScreen: () -> Boolean = { true },
+    /** Whether the phone is locked or its screen off now. */
+    private val locked: () -> Boolean = { PhoneLock.now(ctx) },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -103,6 +111,22 @@ class AlertNotifier(
         who: String?,
         relaxedMin: Int,
         now: Long,
+    ) = show(firing, settings, silent, who, relaxedMin, now, onPage = false, own = true)
+
+    /**
+     * [show]; [onPage]: an alarm's ring that the page in front turns to ([quietForTheEye]). Not its [own]: it stands for the
+     * glucose notification's for its ring window ([GlucoseAlertPresenter]), so with *Glucose on the lock screen* off it says
+     * no value either while the phone is locked, whatever Android shows there; the glucose notification has it after the unlock.
+     */
+    fun show(
+        firing: Firing,
+        settings: AlertSettings,
+        silent: Boolean,
+        who: String?,
+        relaxedMin: Int,
+        now: Long,
+        onPage: Boolean,
+        own: Boolean = false,
     ) {
         val kind = firing.kind
         val words = words()
@@ -111,19 +135,26 @@ class AlertNotifier(
         val text = if (body.strikeTo > 0) struck(body) else body.text
         // the header's age ("now", "3m", kept current by the system) is the reading's: the value's age, not the ring's
         val reading = firing.reading?.takeIf { kind != AlertKind.NO_DATA }
+        val hidden = !own && !shownLocked() && runCatching(locked).getOrDefault(true)
         val b =
             base(kind, part.alarm, silent, firing.id)
                 .setContentTitle(part.title)
-                .setContentText(text)
+                .setContentText(text.takeUnless { hidden })
                 .setWhen((reading?.t ?: firing.at) * 1000)
                 .setShowWhen(true)
                 .setAutoCancel(true)
-        part.sub?.let(b::setSubText)
+                .lockScreen(part.channel, part.title)
+        part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openApp(), true)
+        if (onPage && !silent) {
+            b.quietForTheEye(now)
+        } else if (part.alarm && !silent && nm.fullScreenAllowed) {
+            b.setFullScreenIntent(openAlarm(kind, part.title), true)
+        }
+        if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
         post(kind.group, b.build(), part.channel)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
-        if (!silent) rang(kind.group, part.channel, part.alarm)
+        if (!silent) rang()
     }
 
     /**
@@ -188,33 +219,10 @@ class AlertNotifier(
                 when (runCatching(followUpdate).getOrNull()) {
                     LinkUpdate.ThisApp -> NoDataWhy.UpdateThisApp
                     LinkUpdate.Wearer -> NoDataWhy.UpdateWearer
-                    null -> runCatching(followLink).getOrNull()?.let { wearerWhy(it, Instant.ofEpochSecond(now)) }
+                    null -> runCatching(followLink).getOrNull()?.let { NoDataWhy.of(it, Instant.ofEpochSecond(now)) }
                 }
             }
         }
-
-    /**
-     * A follower's no data, by which side is quiet (#265, contracts/sources/status.json): their phone isn't heard, or it
-     * is and its source brings nothing (LibreView's maintenance as such); null while following hasn't started or the
-     * source says it is fine (the readings aren't reaching this phone: no side to name).
-     */
-    private fun wearerWhy(
-        link: LinkState,
-        now: Instant,
-    ): NoDataWhy? {
-        if (!link.active) return null
-        if (!link.connected(now)) return NoDataWhy.WearerPhone
-        val source = link.source?.takeUnless { it.fine } ?: return null
-        if (source.st == "maintenance") return NoDataWhy.Maintenance
-        return when (source.kind) {
-            SourceKind.Sensor -> NoDataWhy.WearerSensor
-            SourceKind.PhoneApp -> NoDataWhy.WearerPhoneApp
-            SourceKind.Nightscout -> NoDataWhy.WearerNightscout
-            SourceKind.LibreLinkUp -> NoDataWhy.WearerLibreLinkUp
-            SourceKind.MiniMed -> NoDataWhy.WearerMiniMed
-            else -> NoDataWhy.WearerPhone
-        }
-    }
 
     /** LibreView's maintenance on the followed person's phone, its end when known (#265). */
     private fun wearerMaintenance(now: Long): Instant? =
@@ -264,20 +272,39 @@ class AlertNotifier(
         return AlertButton.Treatment
     }
 
-    /** A ring went out on [channel]: info sounds wait (one sound per second), Sukrara's own unlocked sound starts. */
-    fun rang(
-        group: AlertGroup,
+    /** A post that rings on [channel] follows, or a [line] of one: the person's choices for it are read now, and its sound is watched. */
+    fun expect(
+        slot: String,
         channel: String,
+        kind: AlertKind,
         alarm: Boolean,
+        line: Boolean = false,
     ) {
-        SoundGap.shared.alertRang()
-        unlocked?.ringing(group, channel, alarm)
+        rings?.expect(slot, channel, kind, alarm, line)
     }
 
-    /** Sukrara's own unlocked sound of [group] stops (a mute, a clear, a swipe). */
-    fun stopSound(group: AlertGroup) {
-        unlocked?.stop(group)
+    /** A ring went out: info sounds wait (one sound per second). */
+    fun rang() = SoundGap.shared.alertRang()
+
+    override suspend fun prove(due: List<DueRing>): List<Rang> = rings?.prove(due) ?: super.prove(due)
+
+    override fun answered(slot: String?) {
+        rings?.stop(slot)
     }
+
+    override fun closed(slot: String) = rings?.close(slot).orEmpty()
+
+    override fun rangAfterClose(slot: String) = rings?.rangAfterClose(slot) == true
+
+    /** [group]'s newest ring was stopped ([RingProof.silenced]). */
+    fun silenced(group: AlertGroup) = rings?.silenced(group.wire) == true
+
+    override fun landed() {
+        rings?.landed()
+    }
+
+    /** This one goes with its sound, and its alert shows again without. */
+    override fun late(group: AlertGroup) = clearSlot(group)
 
     /** The words now, for the glucose notification's alert (read once per post). */
     fun wordsNow(): AlertWords = words()
@@ -295,23 +322,21 @@ class AlertNotifier(
         val alarm = settings.rule(kind).alarm || firing.escalated
         val channel = AlertChannels.id(ctx, kind, alarm)
         val open = openApp()
+        val title = ctx.getString(headlineRes(kind))
         val b =
             base(kind, alarm, silent, firing.id)
-                .setContentTitle(ctx.getString(headlineRes(kind)))
+                .setContentTitle(title)
                 .setWhen(firing.at * 1000)
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.monitor_action_open_app), open).build())
+                .lockScreen(channel, title)
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
-        if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(open, true)
+        if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
+        if (!silent) expect(kind.group.wire, channel, kind, alarm)
         post(kind.group, b.build(), channel)
-        if (!silent) {
-            runCatching {
-                SoundGap.shared.alertRang()
-                unlocked?.ringing(kind.group, channel, alarm)
-            }
-        }
+        if (!silent) runCatching { rang() }
     }
 
     /**
@@ -320,13 +345,13 @@ class AlertNotifier(
      * [group]'s slot but outside the alerts group, so a later alert replaces it and [clear] removes it. A silent
      * re-post doesn't sound again.
      */
-    override fun showProblem(group: AlertGroup, silent: Boolean) {
+    override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
         Channels.createCore(ctx)
         val open = openApp()
         val n =
             Notification
                 .Builder(ctx, Channels.STATUS)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(ctx.getString(R.string.alert_problem_title))
                 .setContentText(ctx.getString(R.string.alert_problem_text))
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
@@ -336,7 +361,13 @@ class AlertNotifier(
                 .setOnlyAlertOnce(silent)
                 .setAutoCancel(true)
                 .build()
+        // Monitoring problems' own sound: Sukrara plays it where Android doesn't
+        if (!silent) expect(group.wire, Channels.STATUS, kind, alarm = false)
         nm.notify(idOf(group), n)
+    }
+
+    override suspend fun awake() {
+        rings?.awake()
     }
 
     /** An info notification sounded less than a second ago: its sound would mute this alert's, so it waits the rest. */
@@ -356,7 +387,6 @@ class AlertNotifier(
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(((until - now) * 1000).coerceAtLeast(1_000))
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        unlocked?.stop(group)
         post(group, b.build(), part.channel)
     }
 
@@ -366,10 +396,11 @@ class AlertNotifier(
      * and without Mute / Remind actions, so it can't touch the alert runtime, replace a real alert or be taken for one.
      * No full-screen intent (the person is in the app). It goes away on a tap, a swipe or after [TEST_TIMEOUT_MS].
      * Same category rule as the real alert ([AlertCategory]), so it rings at full volume after another alert.
-     * [ownUnlockedSound] false: the checklist's unlocked test, which must show what Android does while the phone is
-     * unlocked, so Sukrara doesn't add its own sound (#183).
+     * The caller [prove]s it like a real one, so it tells the person what an alert would do here and now. [ownSound] false:
+     * the checklist's unlocked test, which must show what Android does while the phone is unlocked, so Sukrara doesn't add its
+     * own sound (#183).
      */
-    fun showTest(kind: AlertKind, settings: AlertSettings, ownUnlockedSound: Boolean = true) {
+    fun showTest(kind: AlertKind, settings: AlertSettings, ownSound: Boolean = true) {
         val alarm = settings.rule(kind).alarm
         val n =
             base(kind, alarm, silent = false)
@@ -379,9 +410,10 @@ class AlertNotifier(
                 .setAutoCancel(true)
                 .setTimeoutAfter(TEST_TIMEOUT_MS)
                 .build()
-        post(NotificationIds.ALERT_TEST, n, AlertChannels.id(ctx, kind, alarm))
-        SoundGap.shared.alertRang()
-        if (ownUnlockedSound) unlocked?.ringing(kind.group, AlertChannels.id(ctx, kind, alarm), alarm)
+        val channel = AlertChannels.id(ctx, kind, alarm)
+        if (ownSound) expect(DueRing.TEST, channel, kind, alarm)
+        post(NotificationIds.ALERT_TEST, n, channel)
+        rang()
     }
 
     /** The body with its stale value struck through (the card's look from 5 min). */
@@ -400,11 +432,11 @@ class AlertNotifier(
         val b =
             Notification
                 .Builder(ctx, Channels.ALERT_PUMP)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
-                .setDeleteIntent(pumpSeen(kind))
+                .setDeleteIntent(pumpSeenIntent(kind))
                 .setContentTitle(AlertCopy.pumpHeadline(kind, w))
                 .setContentText(body)
                 .setStyle(Notification.BigTextStyle().bigText(body))
@@ -414,16 +446,16 @@ class AlertNotifier(
                 .setGroup(NotificationGroups.Group.ALERTS.key)
                 .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
+        if (!silent) expect(kind.wire, Channels.ALERT_PUMP, AlertKind.NO_DATA, alarm = false)
         post(NotificationIds.pumpAlert(kind.ordinal), b.build(), Channels.ALERT_PUMP)
-        if (!silent) runCatching { SoundGap.shared.alertRang() }
+        if (!silent) runCatching { rang() }
     }
 
-    override fun clearPump(kind: PumpAlertKind) {
+    override fun clearPump(kind: PumpAlertKind) =
         NotificationGroups.cancel(ctx, NotificationIds.pumpAlert(kind.ordinal), NotificationGroups.Group.ALERTS)
-    }
 
     /** The swipe of [kind]'s pump alarm: seen, it stays away until its next ring. */
-    private fun pumpSeen(kind: PumpAlertKind): PendingIntent =
+    private fun pumpSeenIntent(kind: PumpAlertKind): PendingIntent =
         PendingIntent.getBroadcast(
             ctx,
             AlertActions.PUMP_SEEN_REQUEST + kind.ordinal,
@@ -433,15 +465,59 @@ class AlertNotifier(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    override fun isShowing(group: AlertGroup): Boolean = nm.activeNotifications.any { it.id == idOf(group) }
-
-    override fun clear(group: AlertGroup) {
-        unlocked?.stop(group)
-        clearSlot(group)
+    /**
+     * SPEC §10: on no data's own channel, whose place it takes: its sound, vibration, volume, Do Not Disturb choice and, like an
+     * alarm, the full screen, so it wakes whoever no data would. With no data off ([alarm] null) it is on *Sensor*, without
+     * sound. It stays until it is swiped away or a reading comes, also beside the glucose notification.
+     */
+    override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) {
+        val w = words()
+        val loud = alarm == true
+        val quiet = silent || alarm == null
+        val channel = if (alarm == null) Channels.SENSOR else AlertChannels.id(ctx, AlertKind.NO_DATA, loud)
+        val title = AlertCopy.sensorEndedTitle(w, sure)
+        val body = AlertCopy.sensorEndedBody(w, sure)
+        val b =
+            Notification
+                .Builder(ctx, channel)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
+                .setCategory(if (alarm == null) Notification.CATEGORY_REMINDER else AlertCategory.of(loud, AlertCategory.Dnd.of(nm)))
+                .lockScreen(channel, title)
+                .setContentIntent(openApp())
+                .setDeleteIntent(sensorEndedSeenIntent())
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setOnlyAlertOnce(quiet)
+                .setGroup(NotificationGroups.Group.ALERTS.key)
+                .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+        who?.let(b::setSubText)
+        if (loud && !quiet && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(null, title), true)
+        if (!quiet) expect(DueRing.SENSOR_ENDED, channel, AlertKind.NO_DATA, loud)
+        post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
+        if (!quiet) runCatching { rang() }
     }
 
+    override fun clearSensorEnded() =
+        NotificationGroups.cancel(ctx, NotificationIds.SENSOR_ENDED_THERE, NotificationGroups.Group.ALERTS)
+
+    /** Its swipe. */
+    private fun sensorEndedSeenIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx,
+            AlertActions.SENSOR_ENDED_SEEN_REQUEST,
+            Intent(ctx, AlertActionReceiver::class.java)
+                .setAction(AlertActionReceiver.SENSOR_ENDED_SEEN)
+                .putExtra(AlertActionReceiver.KIND, AlertActionReceiver.SENSOR_ENDED),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    override fun isShowing(group: AlertGroup): Boolean = nm.activeNotifications.any { it.id == idOf(group) }
+
+    override fun clear(group: AlertGroup) = clearSlot(group)
+
     /** Whether Android lets an alarm-level alert open full screen now (the person can turn it off per app). */
-    fun canFullScreen(): Boolean = runCatching { nm.canUseFullScreenIntent() }.getOrDefault(false)
+    fun canFullScreen(): Boolean = runCatching { nm.fullScreenAllowed }.getOrDefault(false)
 
     /** [group]'s separate notification goes (a stand-in once the alert itself shows); a sound playing goes on. */
     fun clearSlot(group: AlertGroup) {
@@ -452,13 +528,16 @@ class AlertNotifier(
 
     private fun post(group: AlertGroup, n: Notification, channelId: String) = post(idOf(group), n, channelId)
 
+    /** The channels exist before the first alert of this process (also created by AlertsModule.attach). */
+    private fun ready() {
+        if (channelsReady) return
+        AlertChannels.ensure(ctx)
+        channelsReady = true
+    }
+
     private fun post(id: Int, n: Notification, channelId: String) {
-        // the channels exist before the first alert of this process (also created by AlertsModule.attach)
-        if (!channelsReady) {
-            AlertChannels.ensure(ctx)
-            channelsReady = true
-        }
-        NotificationGroups.post(ctx, id, n, NotificationGroups.Group.ALERTS, channelId)
+        ready()
+        NotificationGroups.postAlert(ctx, id, n, channelId)
     }
 
     private fun base(
@@ -469,7 +548,7 @@ class AlertNotifier(
     ): Notification.Builder =
         Notification
             .Builder(ctx, AlertChannels.id(ctx, kind, alarm))
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             // read right before every post: exempt from Android's notification cooldown without changing DND
             .setCategory(AlertCategory.of(alarm, AlertCategory.Dnd.of(nm)))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -479,6 +558,40 @@ class AlertNotifier(
             // silent = what NotificationCompat.setSilent does: a child that defers alerting to the summary, which never
             // alerts (GROUP_ALERT_CHILDREN); a ringing alert keeps GROUP_ALERT_ALL and rings as a child
             .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+
+    private fun shownLocked(): Boolean = runCatching(onLockScreen).getOrDefault(false)
+
+    /**
+     * What a locked phone shows of it, as the glucose notification ([app.mauri.sukrara.monitor.LiveNotification]) and an
+     * alarm's page do: all of it, or with *Glucose on the lock screen* off only [title], neither the value nor whose it is
+     * (#370). Not known (the settings aren't read yet) counts as off. What rings is the same: [channel] is the alert's.
+     */
+    private fun Notification.Builder.lockScreen(
+        channel: String,
+        title: String,
+    ): Notification.Builder {
+        if (shownLocked()) return setVisibility(Notification.VISIBILITY_PUBLIC)
+        return setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(
+            Notification
+                .Builder(ctx, channel)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
+                .setContentTitle(title)
+                .build(),
+        )
+    }
+
+    /**
+     * An alarm's ring while an alarm's page is in front (#368): the page itself turns to the alert, so the notification rings
+     * without coming down over the page's headline and number. Everything the ear and the hand get is the channel's and the
+     * category's, untouched here. Android has no API for "sound without a heads-up" on one notification, but its System UI
+     * never brings down one whose own time is over a day old, unless it opens full screen or is a foreground service's
+     * (`PeekOldWhenSuppressor`, Android 14 to 17), while what sounds never looks at that time
+     * (`NotificationAttentionHelper.buzzBeepBlinkLocked`). So it says an old time, and shows none; a phone whose System UI
+     * differs shows the heads-up as before. No full-screen intent: the page it would open is there. It is up for the ring
+     * window only ([GlucoseAlertPresenter]).
+     */
+    private fun Notification.Builder.quietForTheEye(now: Long): Notification.Builder =
+        setWhen((now - TOO_OLD_TO_COME_DOWN_S) * 1000).setShowWhen(false)
 
     private fun clockTime(epochS: Long): String = ClockText.time(epochS)
 
@@ -511,14 +624,71 @@ class AlertNotifier(
             ctx,
             1,
             AppActivities.launch(ctx).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
+            // Android may still have an earlier version's, without the mark of a person's tap
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+
+    /**
+     * An alarm's own page over the lock screen (the app's [NavTargets.ACTION_ALARM], #368), for the full-screen intent of an
+     * alert that rings *Like an alarm*: Android opens it with the phone locked or its screen off, and shows the notification on
+     * top instead while the phone is in use, also over a call or an alarm clock on the lock screen. The app itself can't show
+     * there without giving everything in it to whoever holds the phone. The page by its name, so that nothing in the
+     * intent can keep Android from finding it (an address on it did: `AlarmIntentsTest` in `:app`). One request code per
+     * [kind] (null: *Sensor ended*), so none changes another's; [title]: its headline.
+     */
+    private fun openAlarm(
+        kind: AlertKind?,
+        title: String,
+    ): PendingIntent =
+        PendingIntent.getActivity(
+            ctx,
+            AlertActions.ALARM_REQUEST + (kind?.ordinal ?: AlertKind.entries.size),
+            Intent(NavTargets.ACTION_ALARM)
+                .setClassName(ctx.packageName, NavTargets.ALARM_ACTIVITY)
+                .putExtra(NavTargets.EXTRA_ALERT_KIND, kind?.wire ?: AlarmUp.SENSOR_ENDED)
+                .putExtra(NavTargets.EXTRA_ALARM_TITLE, title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /** [up] as an alarm's page says it: the notification's words and whether it offers *Treatment* ([glucoseAlert]). */
+    fun alarmUp(
+        up: AlertsUp.Alert,
+        now: Long,
+    ): AlarmUp {
+        val kind = up.firing.kind
+        val part = runCatching { glucoseAlert(up.firing, up.settings, up.who, up.relaxedMin, now) }.getOrNull()
+        return AlarmUp(
+            kind = kind.wire,
+            title = part?.title ?: ctx.getString(headlineRes(kind)),
+            // the card shows the value, its trend and since when none came; only LibreView's maintenance has more to say
+            body = part?.body?.takeIf { kind == AlertKind.NO_DATA && maintenanceEnds(now) != null },
+            who = up.who,
+            alarm = up.settings.rule(kind).alarm || up.firing.escalated,
+            treatment = part?.buttons?.contains(AlertButton.Treatment) == true,
+            rangeSaid = kind.isLevel,
+        )
+    }
+
+    fun alarmUp(up: AlertsUp.Ended): AlarmUp {
+        // its words named in code when the look-up by name fails, as [showPlain]'s
+        val title =
+            runCatching { AlertCopy.sensorEndedTitle(words(), up.sure) }
+                .getOrElse { ctx.getString(if (up.sure) R.string.sensor_ended_there_title else R.string.sensor_ended_unsure_title) }
+        val body =
+            runCatching { AlertCopy.sensorEndedBody(words(), up.sure) }
+                .getOrElse { ctx.getString(if (up.sure) R.string.sensor_ended_there_text else R.string.sensor_ended_unsure_text) }
+        return AlarmUp(kind = AlarmUp.SENSOR_ENDED, title = title, body = body, who = up.who, alarm = up.alarm)
+    }
 
     companion object {
         /** One notification id per alert group ([NotificationIds]). */
         fun idOf(group: AlertGroup): Int = NotificationIds.ALERTS_BASE + group.ordinal
 
         const val TEST_TIMEOUT_MS = 2 * 60_000L
+
+        /** Older than the day after which System UI brings no notification down ([quietForTheEye]). */
+        const val TOO_OLD_TO_COME_DOWN_S = 25 * 3600L
 
         /** "Low", "Very high"…: the kind's name (the sound's title in Android's channel settings). */
         fun kindLabel(ctx: Context, kind: AlertKind): String =
@@ -572,3 +742,9 @@ class AlertNotifier(
         }
     }
 }
+
+/** Each alert that is up as its notification says it ([AlertNotifier.alarmUp]); one whose words fail is told by its plain name. */
+internal fun AlertsUp.told(
+    notifier: AlertNotifier,
+    now: Long,
+): AlarmsNow = AlarmsNow(alerts.map { notifier.alarmUp(it, now) } + listOfNotNull(sensorEnded?.let(notifier::alarmUp)), quiet, calm)

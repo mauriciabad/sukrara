@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -45,6 +46,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -87,7 +89,15 @@ class HomeViewModelTest {
         var mayChange = true
         val writes = mutableListOf<String>()
 
+        /** The phone has no room left: every write of the log fails. */
+        var full = false
+
+        private fun room() {
+            if (full) throw IOException("disk full")
+        }
+
         override suspend fun deleteTreatment(id: String): Treatment? {
+            room()
             writes += "delete $id"
             if (!mayChange) return null
             val stored = treatments.get(id) ?: return null
@@ -101,6 +111,7 @@ class HomeViewModelTest {
             id: String,
             note: String,
         ): Treatment? {
+            room()
             writes += "note $id $note"
             if (!mayChange) return null
             val stored = treatments.get(id) ?: return null
@@ -108,9 +119,10 @@ class HomeViewModelTest {
             return stored.treatment
         }
 
-        override suspend fun undoTreatment(previous: Treatment) {
+        override suspend fun undoTreatment(previous: Treatment): Boolean {
+            room()
             writes += "undo ${previous.id}"
-            treatments.upsertIfNewer(TreatmentRecord(previous.copy(modifiedAt = clock.now().plusSeconds(1))))
+            return mayChange && treatments.upsertIfNewer(TreatmentRecord(previous.copy(modifiedAt = clock.now().plusSeconds(1))))
         }
 
         /** The pen entries the log holds (id → its doses), and whether this phone has pens to correct them. */
@@ -197,6 +209,27 @@ class HomeViewModelTest {
             runCurrent()
             assertEquals(PenNotice(PenNotice.Kind.ChangedSince), vm.penNotice.value)
             assertEquals(listOf("answer a Suggested", "answer b Same(entry=null)"), deps.writes)
+        }
+
+    /** The reason under the card and the end's line go by the moment home has from its clock, never by the phone's own (#362). */
+    @Test fun `the sensor's end is decided once, for home's own moment, on any day`() =
+        runTest(dispatcher) {
+            for (now in Samples.FAR_DAYS) {
+                for ((endsIn, ended) in listOf(Duration.ofDays(6) to false, Duration.ofMinutes(-49) to true)) {
+                    val deps = Deps()
+                    deps.clock.instant = now
+                    deps.glucose.value = Samples.wearerAt(now, SensorState.Active(now.plus(endsIn)), ageMin = if (ended) 49 else 1)
+                    val vm = HomeViewModel(deps)
+                    val first = vm.state.value
+                    backgroundScope.launch { vm.state.collect {} }
+                    runCurrent()
+                    for (s in listOf(first, vm.state.value)) {
+                        assertEquals(now, s.now)
+                        assertEquals("$now, $endsIn", ended, s.reason is NoDataReason.SensorEnded)
+                        assertEquals("$now, $endsIn", ended, s.glucose.sensorAt(s.now) == SensorState.Ended)
+                    }
+                }
+            }
         }
 
     @Test fun `the report counts its period off the main thread, and 90 days count the stored days before home's month`() =
@@ -521,6 +554,69 @@ class HomeViewModelTest {
             vm.delete(t)
             runCurrent()
             assertTrue(vm.state.value.undoInClinic)
+        }
+
+    /** #324: a full phone. A delete, a note or an Undo it can't store says so, changes nothing, and can be tried again. */
+    @Test fun `what the phone can't store is said, never as done`() =
+        runTest(dispatcher) {
+            val deps = Deps()
+            val t = Samples.treatment()
+            deps.treatments.upsertIfNewer(TreatmentRecord(t))
+            deps.pens[t.id] = penEntry(t)
+            val vm = HomeViewModel(deps)
+            backgroundScope.launch { vm.state.collect {} }
+            runCurrent()
+
+            suspend fun stored() = deps.treatments.get(t.id)!!.treatment
+
+            fun said(kind: PenNotice.Kind) {
+                runCurrent()
+                assertEquals(kind, vm.penNotice.value?.kind)
+            }
+            deps.full = true
+            vm.delete(t)
+            said(PenNotice.Kind.NotDeleted)
+            assertNull("no Undo of what didn't happen", vm.state.value.undo)
+            assertEquals(t, stored())
+            vm.openPen(t)
+            runCurrent()
+            vm.notePen("Pizza")
+            said(PenNotice.Kind.NotSaved)
+            assertEquals(t, stored())
+
+            deps.full = false
+            vm.delete(t)
+            runCurrent()
+            assertTrue(stored().deleted)
+            deps.full = true
+            vm.undoDelete()
+            said(PenNotice.Kind.NotUndone)
+            assertTrue(stored().deleted)
+            deps.full = false
+            vm.undoNote(vm.penNotice.value!!.noteUndo!!)
+            runCurrent()
+            assertEquals(false, stored().deleted)
+        }
+
+    /** #324: the wearer took the right to write away between the delete and its *Undo*: nothing came back, and it is said. */
+    @Test fun `an Undo this phone may no longer write is said, never as done`() =
+        runTest(dispatcher) {
+            val deps = Deps()
+            val t = Samples.treatment()
+            deps.treatments.upsertIfNewer(TreatmentRecord(t))
+            val vm = HomeViewModel(deps)
+            backgroundScope.launch { vm.state.collect {} }
+            vm.delete(t)
+            runCurrent()
+            deps.mayChange = false
+            vm.undoDelete()
+            runCurrent()
+            assertEquals(PenNotice.Kind.NotUndone, vm.penNotice.value?.kind)
+            assertTrue(
+                deps.treatments
+                    .get(t.id)!!
+                    .treatment.deleted,
+            )
         }
 
     /** The snackbar decides how long Undo is offered (longer with TalkBack), not a timer of the view model's (#74). */

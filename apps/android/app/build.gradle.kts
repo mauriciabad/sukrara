@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":integrations"))
     implementation(project(":pen"))
     implementation(project(":widgets"))
+    implementation(project(":car"))
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:sharing"))
@@ -119,6 +120,15 @@ tasks.withType<Test>().configureEach {
                 exclude("**/build/**", ".gradle/**")
             },
         ).withPropertyName("moduleManifests")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // StoredFilesTest finds every store the modules' code names (this module's own src/ is an input already)
+    inputs
+        .files(
+            fileTree(rootDir) {
+                include("**/src/main/**/*.kt")
+                exclude("**/build/**", ".gradle/**", "build-logic/**")
+            },
+        ).withPropertyName("moduleCode")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

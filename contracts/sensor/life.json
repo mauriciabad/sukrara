@@ -1,8 +1,11 @@
 {
-  "about": "THE sensor-life numbers and the warm-up rule (#87): the card's badge and warm-up and the alerts' quiet no_data decide with the same ones on every app (Android :core:model SensorTiming, Mac SukraraCore SensorTiming). A sensor is warming up from its start until its first reading, at most warmupGraceS past the warm-up's end; a sensor that doesn't say has a defaultWarmupMin warm-up and a defaultWearMin wear. Cases: times in seconds relative to now (negative = past); start, warmupEnd, latest (the newest reading's time, null = none) → expect warming. Run through the card's rule and the alert engine's on each app: SensorTimingFixtureTest in :core:alerts and :core:graph (Android), SensorTimingTests in CoreTests, AlertsTests and GraphTests (Mac).",
+  "about": "THE sensor-life numbers and the warm-up rule (#87): the card's badge and warm-up and the alerts' quiet no_data decide with the same ones on every app (Android :core:model SensorTiming, Mac SukraraCore SensorTiming). A sensor is warming up from its start until its first reading, at most warmupGraceS past the warm-up's end; a sensor that doesn't say has a defaultWarmupMin warm-up and a defaultWearMin wear. A source that says only that the sensor warms up, not until when (MiniMed Mobile's notification, #344), keeps no_data quiet for saidWarmupMin, the longest warm-up there is, plus warmupGraceS from its message (contracts/alerts/SPEC.md §1). Cases: times in seconds relative to now (negative = past); start, warmupEnd, latest (the newest reading's time, null = none) → expect warming. Run through the card's rule and the alert engine's on each app: SensorTimingFixtureTest in :core:alerts and :core:graph (Android), SensorTimingTests in CoreTests, AlertsTests and GraphTests (Mac).",
+  "aboutPhases": "THE sensor's phase (#343), one rule for every app, source and follower: 'warming', 'active', 'past_end' (past its end, readings still come) or 'ended'. In this order: (1) 'said' = when the source said the sensor ended (the sensor itself: a Libre 3's patch state, a Dexcom's session; the wearer's phone to a follower), null = a source that doesn't say: ended, unless a reading of this sensor is newer than that. A source without a reading yet never says this: 'no reading yet' is not 'it ended'. (2) Before 'end': warming or active, by the cases above. (3) From 'end' on: past_end while the newest reading of this sensor (taken since its start) is at most stoppedAfterS old, or the source started ('sourceStart', absent = long ago) at most stoppedAfterS ago: no reading since then is no news of the sensor; else ended. So a sensor ends when its readings stop, not at a date; stoppedAfterS is the age from which a reading no longer alerts (contracts/alerts/SPEC.md §1), longer than a 5-minute source with one reading missed. Readings that come back after 'ended' make it past_end again; a new sensor's start is a new life; a phone that was off at the end, an app or a source that has just started, waits stoppedAfterS for the readings before it says ended, on the card, in a notice and to followers alike. No data stays quiet from 'end' on, in both. Every reader of the rule passes 'phases'.",
   "warmupGraceS": 900,
   "defaultWarmupMin": 60,
+  "saidWarmupMin": 120,
   "defaultWearMin": 21600,
+  "stoppedAfterS": 900,
   "cases": [
     {
       "name": "18 min into a 60-min warm-up, no reading yet",
@@ -53,5 +56,34 @@
       "latest": null,
       "expect": { "warming": true }
     }
+  ],
+  "phases": [
+    {"name": "a week in, readings come", "start": -604800, "warmupEnd": -601200, "end": 691200, "latest": -60, "said": null, "expect": "active"},
+    {"name": "a minute before its end", "start": -1295940, "warmupEnd": -1292340, "end": 60, "latest": -30, "said": null, "expect": "active"},
+    {"name": "its end is now, readings come: past its end", "start": -1296000, "warmupEnd": -1292400, "end": 0, "latest": -30, "said": null, "expect": "past_end"},
+    {"name": "a Libre 3 Plus 9 min past its end, a reading each minute", "start": -1296540, "warmupEnd": -1292940, "end": -540, "latest": -40, "said": null, "expect": "past_end"},
+    {"name": "a Dexcom 11 h into its 12 extra hours", "start": -1335600, "warmupEnd": -1332000, "end": -39600, "latest": -200, "said": null, "expect": "past_end"},
+    {"name": "a wrong 14 days for a sensor of 15: a whole day past its end", "start": -1382400, "warmupEnd": -1378800, "end": -86400, "latest": -60, "said": null, "expect": "past_end"},
+    {"name": "the newest reading 15 min old: still past its end", "start": -1299600, "warmupEnd": -1296000, "end": -3600, "latest": -900, "said": null, "expect": "past_end"},
+    {"name": "a second more: its readings stopped, it has ended", "start": -1299600, "warmupEnd": -1296000, "end": -3600, "latest": -901, "said": null, "expect": "ended"},
+    {"name": "the phone was off at the end: the last reading is from before it", "start": -1303200, "warmupEnd": -1299600, "end": -7200, "latest": -9000, "said": null, "expect": "ended"},
+    {"name": "out of range from 5 min before the end, now 8 min past it: not known to have stopped yet", "start": -1296480, "warmupEnd": -1292880, "end": -480, "latest": -780, "said": null, "expect": "past_end"},
+    {"name": "readings come back after it had ended: past its end again", "start": -1310400, "warmupEnd": -1306800, "end": -14400, "latest": -20, "said": null, "expect": "past_end"},
+    {"name": "past its end without any reading", "start": -1296060, "warmupEnd": -1292460, "end": -60, "latest": null, "said": null, "expect": "ended"},
+    {"name": "the reading is the sensor's before (older than this one's start)", "start": -400, "warmupEnd": -300, "end": -60, "latest": -500, "said": null, "expect": "ended"},
+    {"name": "a reading a few seconds ahead of this phone's clock", "start": -1296600, "warmupEnd": -1293000, "end": -600, "latest": 20, "said": null, "expect": "past_end"},
+    {"name": "the sensor said it ended a minute ago, its last reading before that", "start": -1296720, "warmupEnd": -1293120, "end": -720, "latest": -100, "said": -60, "expect": "ended"},
+    {"name": "the sensor said it ended at the same second as its last reading", "start": -1296720, "warmupEnd": -1293120, "end": -720, "latest": -60, "said": -60, "expect": "ended"},
+    {"name": "the sensor said it ended, and a reading came after that: it still sends", "start": -1296720, "warmupEnd": -1293120, "end": -720, "latest": -30, "said": -300, "expect": "past_end"},
+    {"name": "the sensor said it ended before its planned end (it failed)", "start": -864000, "warmupEnd": -860400, "end": 432000, "latest": -400, "said": -200, "expect": "ended"},
+    {"name": "the wearer's phone said ended, no reading here", "start": -1296720, "warmupEnd": -1293120, "end": -720, "latest": null, "said": -60, "expect": "ended"},
+    {"name": "a new sensor 10 min in, no reading yet: warming up", "start": -600, "warmupEnd": 3000, "end": 1295400, "latest": -4000, "said": null, "expect": "warming"},
+    {"name": "the source has just started and has no reading at all yet: not known to have stopped", "start": -1382400, "warmupEnd": -1378800, "end": -86400, "latest": null, "said": null, "sourceStart": 0, "expect": "past_end"},
+    {"name": "back after 40 min off, the last reading from before: its readings may still come", "start": -1299600, "warmupEnd": -1296000, "end": -3600, "latest": -2400, "said": null, "sourceStart": -60, "expect": "past_end"},
+    {"name": "started 15 min ago, still no reading: the last moment to wait", "start": -1299600, "warmupEnd": -1296000, "end": -3600, "latest": -3300, "said": null, "sourceStart": -900, "expect": "past_end"},
+    {"name": "a second more without a reading: ended", "start": -1299600, "warmupEnd": -1296000, "end": -3600, "latest": -3301, "said": null, "sourceStart": -901, "expect": "ended"},
+    {"name": "a reading since the source started counts from itself", "start": -1299600, "warmupEnd": -1296000, "end": -3600, "latest": -600, "said": null, "sourceStart": -1200, "expect": "past_end"},
+    {"name": "the source has just started and says that the sensor ended: ended at once", "start": -1296720, "warmupEnd": -1293120, "end": -720, "latest": -1000, "said": -700, "sourceStart": 0, "expect": "ended"},
+    {"name": "the source has just started, the end still ahead", "start": -1295940, "warmupEnd": -1292340, "end": 60, "latest": null, "said": null, "sourceStart": 0, "expect": "active"}
   ]
 }

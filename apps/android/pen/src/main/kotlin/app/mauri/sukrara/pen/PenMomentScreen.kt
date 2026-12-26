@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.pen
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -82,11 +84,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.RollingNumber
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.feature.treatments.TreatmentAmountField
 import app.mauri.sukrara.feature.treatments.TreatmentForm
@@ -124,17 +129,22 @@ fun PenMomentScreen(
     onAction: (PenAction) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The close's layer on the content ([PenMomentClose]: it sinks and fades). */
+    contentModifier: Modifier = Modifier,
     penName: String? = null,
+    look: PenLook = PenLook.Other,
     glucose: PenGlucoseChip.Chip? = null,
     glass: Boolean = true,
     progress: Float? = null,
     also: PenAlsoTook = remember { PenAlsoTook() },
     fields: List<TreatmentKind> = emptyList(),
     closeAfter: (typing: Boolean) -> Long? = { null },
+    /** The countdown ended by itself. */
+    onTimeUp: () -> Unit = onDone,
+    /** The keyboard's Done, while a dose is logged. */
+    onKeyboardAction: () -> Unit = onDone,
     /** How much of the tint the close has left (1 = all; [PenMomentClose.tint]), read while drawing. */
     tintLeft: () -> Float = { 1f },
-    /** The close's layer on the content ([PenMomentClose]: it sinks and fades). */
-    contentModifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val error = m.card.error
@@ -177,25 +187,28 @@ fun PenMomentScreen(
                             .heightIn(min = maxHeight),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Header(penName, glucose.takeIf { m.stage != PenMoment.Stage.Reading })
+                        // the pen's picture is there once: large in the middle where it is what the screen is about
+                        Header(penName, look.takeUnless { m.showsPen }, glucose.takeIf { m.stage != PenMoment.Stage.Reading })
                         Column(
                             Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             when (m.stage) {
-                                PenMoment.Stage.Reading -> Reading(m, progress)
+                                PenMoment.Stage.Reading -> Reading(m, look, progress)
                                 PenMoment.Stage.Dose -> Dose(m, text, nowS, compact)
-                                PenMoment.Stage.Question, PenMoment.Stage.Message -> Message(m, text, nowS)
+                                PenMoment.Stage.Question, PenMoment.Stage.Message -> Message(m, look, text, nowS)
                             }
                         }
-                        if (m.stage != PenMoment.Stage.Reading) Answers(m, text, nowS, also, fields, onAction, onDone) { focused = it }
+                        if (m.stage != PenMoment.Stage.Reading) {
+                            Answers(m, text, nowS, also, fields, onAction, onKeyboardAction) { focused = it }
+                        }
                     }
                 }
                 if (m.stage == PenMoment.Stage.Reading) {
                     Spacer(Modifier.height(64.dp))
                 } else {
                     Spacer(Modifier.height(12.dp))
-                    Exits(m, text, also, fields, closeAfter(typing), touched, onAction, onDone)
+                    Exits(m, text, also, fields, closeAfter(typing), touched, onAction, onDone, onTimeUp)
                 }
             }
         }
@@ -209,18 +222,16 @@ private const val SOLID = 0.94f
 @Composable
 private fun Header(
     penName: String?,
+    look: PenLook?,
     glucose: PenGlucoseChip.Chip?,
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             if (penName != null) {
-                Icon(
-                    painterResource(DsR.drawable.ds_ic_dia_pen),
-                    null,
-                    Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
+                if (look != null) {
+                    LookImage(look.drawable, 40.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(penName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -232,18 +243,19 @@ private fun Header(
 @Composable
 private fun Reading(
     m: PenMoment,
+    look: PenLook,
     progress: Float?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val reduced = LocalReducedMotion.current
-        val cs = MaterialTheme.colorScheme
         Box(Modifier.size(168.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
             when {
                 reduced -> CircularProgressIndicator({ progress ?: 0f }, Modifier.size(168.dp), strokeWidth = 6.dp)
                 progress == null -> CircularWavyProgressIndicator(Modifier.size(168.dp))
                 else -> CircularWavyProgressIndicator({ progress }, Modifier.size(168.dp))
             }
-            Icon(painterResource(DsR.drawable.ds_ic_dia_pen), null, Modifier.size(60.dp), tint = cs.primary)
+            // the plain pen until its serial number says which one it is
+            Crossfade(look, animationSpec = if (reduced) snap() else tween()) { LookImage(it.drawable, 96.dp) }
         }
         Spacer(Modifier.height(24.dp))
         Title(m.card.title)
@@ -282,9 +294,12 @@ private fun Line(line: String) {
     )
 }
 
-/** The glyph in its circle: a check that pops, the error mark that shakes once, or the pen. */
+/** The glyph in its circle: a check that pops, the error mark that shakes once, or the pen itself. */
 @Composable
-private fun Glyph(m: PenMoment) {
+private fun Glyph(
+    m: PenMoment,
+    look: PenLook,
+) {
     val reduced = LocalReducedMotion.current
     val cs = MaterialTheme.colorScheme
     val glyph = m.card.glyph
@@ -317,9 +332,9 @@ private fun Glyph(m: PenMoment) {
             when (glyph) {
                 PenCard.Glyph.Check -> DsR.drawable.ds_ic_check
                 PenCard.Glyph.Error -> DsR.drawable.ds_ic_error
-                PenCard.Glyph.Pen -> DsR.drawable.ds_ic_dia_pen
+                PenCard.Glyph.Pen -> null
             }
-        Icon(painterResource(icon), null, Modifier.size(52.dp), tint = color)
+        if (icon == null) LookImage(look.drawable, 88.dp) else Icon(painterResource(icon), null, Modifier.size(52.dp), tint = color)
     }
 }
 
@@ -327,11 +342,12 @@ private fun Glyph(m: PenMoment) {
 @Composable
 private fun Message(
     m: PenMoment,
+    look: PenLook,
     text: PenCardText,
     nowS: Long,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Glyph(m)
+        Glyph(m, look)
         Spacer(Modifier.height(20.dp))
         Title(m.card.title, text.spoken(m.card.title))
         m.lines.forEach { Line(it) }
@@ -595,7 +611,7 @@ private fun Answers(
     also: PenAlsoTook,
     fields: List<TreatmentKind>,
     onAction: (PenAction) -> Unit,
-    onDone: () -> Unit,
+    onKeyboardAction: () -> Unit,
     onFocus: (Boolean) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -639,7 +655,8 @@ private fun Answers(
                 }
             }
         }
-        if (fields.isNotEmpty()) AlsoTook(also, fields, onDone, onFocus)
+        // once the read is undone only the button saves: the keyboard's Done just puts the keyboard away
+        if (fields.isNotEmpty()) AlsoTook(also, fields, onKeyboardAction.takeIf { dose }, onFocus)
     }
 }
 
@@ -654,6 +671,7 @@ private fun Exits(
     touched: Int,
     onAction: (PenAction) -> Unit,
     onDone: () -> Unit,
+    onTimeUp: () -> Unit,
 ) {
     val dose = m.stage == PenMoment.Stage.Dose
     if (!dose && m.asks) {
@@ -694,19 +712,21 @@ private fun Exits(
                     ),
                 autoMs = autoMs,
                 touched = touched,
+                of = m,
                 onDone = onDone,
+                onTimeUp = onTimeUp,
                 modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
-/** The other two amounts of Add treatment, the same field as its dialog; the keyboard's Done on the last one saves. */
+/** The other two amounts of Add treatment, the same field as its dialog; the keyboard's Done on the last one saves ([onDone]). */
 @Composable
 private fun AlsoTook(
     also: PenAlsoTook,
     fields: List<TreatmentKind>,
-    onDone: () -> Unit,
+    onDone: (() -> Unit)?,
     onFocus: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -731,7 +751,7 @@ private fun AlsoTook(
                             onFocus(focus.value.isNotEmpty())
                         }.testTag("pen-also-${PenAlsoTook.wire(k)}"),
                     imeAction = if (last) ImeAction.Done else ImeAction.Next,
-                    onKeyboardAction = if (last) ({ if (also.entries(fields) != null) onDone() }) else null,
+                    onKeyboardAction = if (last && onDone != null) ({ if (also.entries(fields) != null) onDone() }) else null,
                 )
             }
         }
@@ -755,8 +775,8 @@ private fun AlsoTook(
 private const val STACK_FONT_SCALE = 1.5f
 
 /**
- * The main exit: fills back as the screen counts down to closing itself ([autoMs]; any touch restarts it), then
- * [onDone]. No countdown: a plain button. Its label rolls when the words' numbers change (*Save 45g carbs*).
+ * The main exit: fills back as the screen counts down to closing itself ([autoMs]; any touch restarts it, and so does another
+ * moment, [of]), then [onTimeUp]. No countdown: a plain button. Its label rolls when the words' numbers change (*Save 45g carbs*).
  */
 @Composable
 private fun DoneButton(
@@ -764,13 +784,15 @@ private fun DoneButton(
     greyed: Greyed?,
     autoMs: Long?,
     touched: Int,
+    of: PenMoment,
     onDone: () -> Unit,
+    onTimeUp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val left = remember { Animatable(1f) }
-    val done by rememberUpdatedState(onDone)
+    val done by rememberUpdatedState(onTimeUp)
     val reduced = LocalReducedMotion.current
-    LaunchedEffect(autoMs, touched) {
+    LaunchedEffect(autoMs, touched, of) {
         left.snapTo(1f)
         if (autoMs == null) return@LaunchedEffect
         // the time is a timer, never the animation's length: with *Remove animations* an animation ends at once

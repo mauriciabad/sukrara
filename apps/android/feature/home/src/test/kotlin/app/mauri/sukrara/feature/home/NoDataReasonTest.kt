@@ -16,11 +16,17 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.feature.home.Samples.NOW
+import app.mauri.sukrara.feature.home.Samples.from
+import app.mauri.sukrara.graph.GlucoseLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,7 +38,7 @@ class NoDataReasonTest {
     private fun reason(
         state: GlucoseState,
         now: java.time.Instant = NOW,
-    ) = NoDataReason.of(state, homeLook(state, now, GlucoseUnit.MGDL), now = now)
+    ) = NoDataReason.of(state, homeLook(state, now, GlucoseUnit.MGDL), now)
 
     @Test fun `a fresh value has no reason`() = assertNull(reason(Samples.wearer()))
 
@@ -61,6 +67,87 @@ class NoDataReasonTest {
         assertFalse(r!!.fullPage) // the chart keeps the readings from before
     }
 
+    @Test fun `an online account without a reading ever says its own reason, never to pair a sensor`() {
+        val dexcom = SourceSpec(Person.Yours, SourceKind.DexcomShare)
+        val state = Samples.noSensorYet(dexcom).copy(source = SourceStatus.Interrupted(NOW, SourceProblem.NoNewReadings))
+        val r = reason(state)
+        assertEquals(NoDataReason.SourceTrouble(SourceProblem.NoNewReadings, null, SourceKind.DexcomShare), r)
+        assertEquals(HomeAction.OpenSource, r?.action)
+    }
+
+    @Test fun `Dexcom Share signed out says so at once, a server that is down only when the value goes`() {
+        val fresh = dexcom()
+        val at = fresh.latest!!.t
+
+        fun with(p: SourceProblem) = reason(fresh.copy(source = SourceStatus.Interrupted(at, p)))
+        assertEquals(NoDataReason.SourceTrouble(SourceProblem.SignedOut, at, SourceKind.DexcomShare), with(SourceProblem.SignedOut))
+        assertNull(with(SourceProblem.Unreachable))
+    }
+
+    private fun dexcom(
+        ageMin: Long = 1,
+        source: SourceId = SourceId.DexcomShare,
+    ) = Samples.wearer(ageMin = ageMin).let { s ->
+        val readings = s.recent.map { it.copy(source = source) }
+        s.copy(spec = SourceSpec(Person.Yours, SourceKind.DexcomShare), recent = readings, latest = readings.last())
+    }
+
+    @Test fun `Dexcom Share without glucose never calls another source's last reading its own`() {
+        fun said(s: GlucoseState) = reason(s.copy(source = SourceStatus.Interrupted(NOW, SourceProblem.NoNewReadings)))
+        val kept = dexcom(ageMin = 120, source = SourceId.Juggluco)
+        assertEquals(NoDataReason.SourceTrouble(SourceProblem.NoNewReadings, null, SourceKind.DexcomShare), said(kept))
+        // its own reading before the other source's newer ones is still its last
+        val own = kept.recent.first().copy(source = SourceId.DexcomShare)
+        assertEquals(own.t, (said(kept.copy(recent = listOf(own) + kept.recent.drop(1))) as NoDataReason.SourceTrouble).since)
+        val late = dexcom(ageMin = 120)
+        assertEquals(late.latest!!.t, (said(late) as NoDataReason.SourceTrouble).since)
+    }
+
+    @Test fun `no source's reason calls another source's last reading its own`() {
+        fun said(spec: SourceSpec, state: GlucoseState) =
+            when (val r = reason(state.copy(source = SourceStatus.Connecting))) {
+                is NoDataReason.SourceTrouble -> r.since
+                is NoDataReason.PhoneAppSilent -> r.since
+                is NoDataReason.NoReadings -> r.since
+                else -> error("${spec.kind}: $r")
+            }
+        val kinds = listOf(SourceKind.Sensor, SourceKind.PhoneApp, SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.DexcomShare)
+        for (kind in kinds) {
+            val spec = SourceSpec(Person.Yours, kind)
+            val own = Samples.wearer(ageMin = 25).from(spec)
+            assertEquals("$kind", own.latest!!.t, said(spec, own))
+            val before = SourceSpec(Person.Yours, if (kind == SourceKind.Nightscout) SourceKind.LibreLinkUp else SourceKind.Nightscout)
+            assertNull("$kind", said(spec, Samples.wearer(ageMin = 25).from(before).copy(spec = spec)))
+        }
+    }
+
+    @Test fun `an online source with nobody signed in asks to sign in, never to pair a sensor`() {
+        val online =
+            listOf(
+                SourceSpec(Person.Yours, SourceKind.DexcomShare),
+                SourceSpec(Person.Theirs, SourceKind.DexcomShare),
+                SourceSpec(Person.Yours, SourceKind.LibreLinkUp),
+                SourceSpec(Person.Yours, SourceKind.Nightscout),
+                SourceSpec(Person.Theirs, SourceKind.MiniMed),
+            )
+        for (spec in online) {
+            val kept = Samples.wearer(ageMin = 25).from(spec).copy(monitoringStartedAt = null, source = SourceStatus.NotStarted)
+            assertEquals("$spec", NoDataReason.NotConnected(spec.kind, history = true), reason(kept))
+            assertEquals("$spec", HomeAction.OpenSource, reason(kept)?.action)
+            // signed out a moment ago: the value still shows, and why nothing newer comes is said at once
+            val shown = Samples.wearer(ageMin = 2).from(spec).copy(monitoringStartedAt = null, source = SourceStatus.NotStarted)
+            assertEquals("$spec", NoDataReason.NotConnected(spec.kind, history = true), reason(shown))
+            assertFalse("$spec", reason(shown)!!.fullPage)
+            assertNull("$spec signed in", reason(Samples.wearer(ageMin = 2).from(spec)))
+            val never = Samples.noSensorYet(spec)
+            assertEquals("$spec", NoDataReason.NotConnected(spec.kind, history = false), reason(never))
+            assertTrue("$spec", reason(never)!!.fullPage)
+        }
+        // read and refused: its own words
+        val refused = dexcom().copy(source = SourceStatus.Interrupted(NOW, SourceProblem.SignedOut), monitoringStartedAt = null)
+        assertEquals(SourceProblem.SignedOut, (reason(refused) as NoDataReason.SourceTrouble).problem)
+    }
+
     @Test fun `25 min without readings names the last one`() {
         val state = Samples.wearer(ageMin = 25)
         assertEquals(NoDataReason.NoReadings(state.latest!!.t), reason(state))
@@ -68,15 +155,15 @@ class NoDataReasonTest {
 
     @Test fun `Juggluco as the source says Juggluco's reason and opens Source, never the sensor's`() {
         val juggluco = SourceSpec(Person.Yours, SourceKind.PhoneApp)
-        val state = Samples.wearer(ageMin = 25).copy(spec = juggluco)
+        val state = Samples.wearer(ageMin = 25).from(juggluco)
         val look = homeLook(state, NOW, GlucoseUnit.MGDL)
         // not installed: says so, with Source (choose another, or install it)
-        val missing = NoDataReason.of(state, look, PhoneAppProblem.Missing)
+        val missing = NoDataReason.of(state, look, NOW, PhoneAppProblem.Missing)
         assertEquals(NoDataReason.PhoneAppSilent(PhoneAppProblem.Missing, state.latest!!.t), missing)
         assertEquals(HomeAction.OpenSource, missing?.action)
         assertEquals(
             NoDataReason.PhoneAppSilent(PhoneAppProblem.Unreachable, state.latest!!.t),
-            NoDataReason.of(state, look, PhoneAppProblem.Unreachable),
+            NoDataReason.of(state, look, NOW, PhoneAppProblem.Unreachable),
         )
         // nothing known: Juggluco sent nothing new
         assertEquals(NoDataReason.PhoneAppSilent(null, state.latest!!.t), reason(state))
@@ -84,7 +171,7 @@ class NoDataReasonTest {
         val never = Samples.noSensorYet(juggluco)
         assertEquals(
             NoDataReason.PhoneAppSilent(PhoneAppProblem.Missing, null),
-            NoDataReason.of(never, homeLook(never, NOW, GlucoseUnit.MGDL), PhoneAppProblem.Missing),
+            NoDataReason.of(never, homeLook(never, NOW, GlucoseUnit.MGDL), NOW, PhoneAppProblem.Missing),
         )
     }
 
@@ -169,7 +256,7 @@ class NoDataReasonTest {
     @Test fun `two apps on one sensor show even while the last value still shows`() {
         val conflict = SensorConflict(OtherReader.LibreApp, refused = false, appPackage = "com.freestylelibre3.app.es")
         val state = Samples.wearer(ageMin = 3, sensor = SensorState.ActionNeeded(SensorAction.TakeOver))
-        val r = NoDataReason.of(state, homeLook(state, NOW, GlucoseUnit.MGDL), conflict = conflict)
+        val r = NoDataReason.of(state, homeLook(state, NOW, GlucoseUnit.MGDL), NOW, conflict = conflict)
         assertEquals(NoDataReason.UsedByAnotherApp(conflict), r)
         assertEquals(R.string.reason_two_apps_move to HomeAction.MoveToLibreApp, secondAction(r!!))
     }
@@ -179,18 +266,18 @@ class NoDataReasonTest {
         val withValue = Samples.wearer(ageMin = 1)
         assertEquals(
             NoDataReason.GaveBack(midway),
-            NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), moveBack = midway),
+            NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), NOW, moveBack = midway),
         )
         assertEquals(HomeAction.ContinueMoving, NoDataReason.GaveBack(midway).action)
         val gave = MoveProgress(at = 1, done = true)
         val none = Samples.wearer(ageMin = 30)
-        val r = NoDataReason.of(none, homeLook(none, NOW, GlucoseUnit.MGDL), moveBack = gave)
+        val r = NoDataReason.of(none, homeLook(none, NOW, GlucoseUnit.MGDL), NOW, moveBack = gave)
         assertEquals(NoDataReason.GaveBack(gave), r)
         assertEquals(HomeAction.SeeGlucoseHere, r?.action)
         assertEquals(R.string.reason_take_back to HomeAction.TakeSensorBack, secondAction(r!!))
         // done with LibreLinkUp: its glucose shows, nothing to say
         val viaLlu = gave.copy(viaLlu = true)
-        assertNull(NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), moveBack = viaLlu))
+        assertNull(NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), NOW, moveBack = viaLlu))
     }
 
     @Test fun `an unusable pairing asks for a scan of the sensor`() {
@@ -239,29 +326,44 @@ class NoDataReasonTest {
     @Test fun `the Libre app's sensor ended offers to start the new one in Sukrara only where the move may be offered`() {
         val llu = Samples.wearer(sensor = SensorState.Ended).copy(spec = SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
         val look = homeLook(llu, NOW, GlucoseUnit.MGDL)
-        assertTrue((NoDataReason.of(llu, look, moveOffered = true) as NoDataReason.SensorEnded).move)
-        assertFalse((NoDataReason.of(llu, look) as NoDataReason.SensorEnded).move)
+        assertTrue((NoDataReason.of(llu, look, NOW, moveOffered = true) as NoDataReason.SensorEnded).move)
+        assertFalse((NoDataReason.of(llu, look, NOW) as NoDataReason.SensorEnded).move)
         // a sensor Sukrara reads: never (it's already here)
         val here = Samples.wearer(sensor = SensorState.Ended)
-        assertFalse((NoDataReason.of(here, look, moveOffered = true) as NoDataReason.SensorEnded).move)
+        assertFalse((NoDataReason.of(here, look, NOW, moveOffered = true) as NoDataReason.SensorEnded).move)
     }
 
     @Test fun `a sensor started in another app opens that app when it is on this phone, else Settings Source`() {
         val miniMed = Samples.wearer(sensor = SensorState.Ended).copy(spec = SourceSpec(Person.Yours, SourceKind.MiniMed))
         val look = homeLook(miniMed, NOW, GlucoseUnit.MGDL)
-        val here = NoDataReason.of(miniMed, look, sensorApp = SensorApp.MiniMedMobile)
+        val here = NoDataReason.of(miniMed, look, NOW, sensorApp = SensorApp.MiniMedMobile)
         assertEquals(HomeAction.OpenSensorApp, here?.action)
         // MiniMed Mobile on another phone (CareLink alone)
-        assertEquals(HomeAction.OpenSource, NoDataReason.of(miniMed, look)?.action)
+        assertEquals(HomeAction.OpenSource, NoDataReason.of(miniMed, look, NOW)?.action)
         // Sukrara's own sensor is paired here, whatever is installed
         val own = Samples.wearer(sensor = SensorState.Ended)
-        assertEquals(HomeAction.PairSensor, NoDataReason.of(own, homeLook(own, NOW, GlucoseUnit.MGDL))?.action)
+        assertEquals(HomeAction.PairSensor, NoDataReason.of(own, homeLook(own, NOW, GlucoseUnit.MGDL), NOW)?.action)
     }
 
     @Test fun `ended and warming up replace any number`() {
         assertEquals(NoDataReason.SensorEnded(), reason(Samples.wearer(sensor = SensorState.Ended)))
+        // past its end and its readings stopped, which the hub may learn later (a phone that slept): the card says so already
+        val stopped = Samples.wearer(ageMin = 25, sensor = SensorState.PastEnd(NOW.minus(Duration.ofMinutes(49))))
+        assertEquals(NoDataReason.SensorEnded(), reason(stopped))
         val ready = NOW.plus(Duration.ofMinutes(40))
         assertEquals(NoDataReason.WarmingUp(ready), reason(Samples.wearer(ageMin = 25, sensor = SensorState.WarmingUp(ready))))
+    }
+
+    /** MiniMed's notification doesn't say until when: its own words, never "the first reading comes at about 14:02". */
+    @Test fun `a warm-up without a known end gives no time`() {
+        val state =
+            Samples
+                .wearer(ageMin = 5, sensor = SensorState.WarmingUp(readyAt = null, saidAt = NOW))
+                .copy(spec = SourceSpec(Person.Yours, SourceKind.MiniMed))
+        val look = homeLook(state, NOW, GlucoseUnit.MGDL)
+        assertEquals("the old sensor's value doesn't show", GlucoseLook.State.WARMING_UP, look.state)
+        val home = MiniMedHome(MiniMedChannelState.WarmingUp)
+        assertEquals(NoDataReason.MiniMedSilent(home), NoDataReason.of(state, look, NOW, miniMed = home))
     }
 
     @Test fun `native core missing has no action but says why`() {

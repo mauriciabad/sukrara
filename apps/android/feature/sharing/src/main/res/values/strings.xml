@@ -146,6 +146,8 @@
     <string name="sh_identity_title">Your followers</string>
     <!-- Setup identity step: explanation -->
     <string name="sh_identity_body">Restore your followers with your recovery code, or start fresh with new invites.</string>
+    <!-- Settings › Sharing, Backup and How you appear on a phone that doesn't share (never did, or a new one) -->
+    <string name="sh_identity_none">Invite someone and they can see your glucose on their phone or Mac. If you shared before, your recovery code brings your followers back.</string>
     <!-- Setup identity step: already sharing; %1$d = followers -->
     <string name="sh_identity_sharing">Sharing is set up. Followers: %1$d.</string>
     <!-- Setup identity: stored identity unreadable -->
@@ -709,7 +711,9 @@
     <string name="sh_setup_sets_title">Which infusion sets do you use?</string>
     <string name="sh_setup_sets_body">Tap each one. Sukrara counts its days and reminds you to change it.</string>
     <string name="sh_setup_pens_title">Insulin pens</string>
-    <string name="sh_setup_pens_body">With a smart insulin pen such as NovoPen 6 or NovoPen Echo Plus, hold it to the back of the phone after you inject: Sukrara logs the dose.</string>
+    <string name="sh_setup_pens_body">Hold one of these pens to the back of the phone after you inject: Sukrara logs the dose. With Sukrara on the screen, you can\'t pay with the phone.</string>
+    <!-- Under NovoPen 6's picture: nothing of it is logged until the person checks it -->
+    <string name="sh_setup_pens_untested">Untested: check it once against its display before Sukrara logs it</string>
     <string name="sh_setup_pens_on">Read my pens</string>
     <string name="sh_setup_pens_none">I don\'t use a smart pen</string>
     <string name="sh_setup_pens_done">Pens are read. Hold one to the back of the phone, unlocked, from any app.</string>
@@ -732,6 +736,8 @@
     <string name="sh_setup_source_change_sensor_from_llu">Sukrara connects to the sensor itself and takes it from the Libre app: its alarms and LibreLinkUp sharing stop. The history on this phone stays.</string>
     <string name="sh_setup_source_change_sukrara_again">Sukrara shows what the other Sukrara shares again. The history on this phone stays.</string>
     <string name="sh_setup_source_change_llu_from_sensor">Sukrara stops reading the sensor and reads LibreLinkUp. To give the sensor back to the Libre app, scan it there: any day of its life. The pairing and the history on this phone stay.</string>
+    <string name="sh_setup_source_change_dexcom">Sukrara reads your glucose from Dexcom Share: the Dexcom app keeps the sensor and its alarms. The history here stays.</string>
+    <string name="sh_setup_source_change_dexcom_theirs">Sukrara reads their glucose from Dexcom Share: their Dexcom app keeps the sensor and its alarms. The history here stays.</string>
     <string name="sh_setup_llu_title">Sign in to LibreLinkUp</string>
     <string name="sh_setup_llu_body">Use the LibreLinkUp account the Libre app shares your glucose with. To share with yourself: in the Libre app, Menu › Connected apps › LibreLinkUp, invite your own email, then accept the invite in LibreLinkUp once.</string>
     <string name="sh_setup_llu_body_theirs">Use your LibreLinkUp account: the one their Libre app invited.</string>
@@ -761,8 +767,35 @@
     <string name="sh_setup_llu_waiting">Waiting for the first reading from LibreLinkUp…</string>
     <string name="sh_setup_llu_change">Change account</string>
     <string name="sh_setup_llu_try_again">Try again</string>
+    <string name="sh_setup_dexcom_title">Sign in to Dexcom Share</string>
+    <string name="sh_setup_dexcom_body">Use the account of your Dexcom app. In that app, Connections › Share must be on with at least one follower: you can invite yourself.</string>
+    <string name="sh_setup_dexcom_body_theirs">Use the account of the Dexcom app on the phone with the sensor. A Dexcom Follow account doesn’t work here, and a parent’s own has no glucose.</string>
+    <string name="sh_setup_dexcom_note">Dexcom’s terms don’t allow other apps to sign in, and it can change or stop Share any day. Sukrara tells you if it does.</string>
+    <!-- The field Dexcom’s own app names so: it decides which of Dexcom’s servers has the account -->
+    <string name="sh_setup_dexcom_country">Country of residence</string>
+    <string name="sh_setup_dexcom_country_us">United States</string>
+    <string name="sh_setup_dexcom_country_japan">Japan</string>
+    <string name="sh_setup_dexcom_country_another">Another country</string>
+    <string name="sh_setup_dexcom_name">Username, email or phone</string>
+    <string name="sh_setup_dexcom_needs">Type your name and password</string>
+    <string name="sh_setup_dexcom_name_help">A phone number starts with + and the country code</string>
+    <string name="sh_setup_dexcom_refused">Dexcom refused it and doesn’t say what is wrong: check the country, the username and the password. Some accounts only take the username, not the email.</string>
+    <string name="sh_setup_dexcom_refused_again">More wrong tries lock the account for a while, in the Dexcom app too.</string>
+    <string name="sh_setup_dexcom_locked">Dexcom locked this account for a while after too many wrong tries. Each new try makes it longer.</string>
+    <!-- Why Sign in is greyed: %1$s = a clock time -->
+    <string name="sh_setup_dexcom_wait_until">Wait until %1$s</string>
+    <string name="sh_setup_dexcom_rate">Dexcom asks to wait after too many sign-ins. Try again in a few minutes.</string>
+    <string name="sh_setup_dexcom_unreachable">Dexcom doesn’t answer. Try again in a moment.</string>
+    <string name="sh_setup_dexcom_none_title">Signed in, but no glucose yet</string>
+    <string name="sh_setup_dexcom_none_share">In the Dexcom app, Connections › Share is on with at least one follower</string>
+    <string name="sh_setup_dexcom_none_account">It is the account of the phone with the sensor</string>
+    <string name="sh_setup_dexcom_none_sensor">The sensor is running and that phone has internet</string>
+    <string name="sh_setup_dexcom_use_anyway">Use it anyway</string>
+    <string name="sh_setup_dexcom_whose">The readings here came from another Dexcom account. If this one is someone else’s, they are deleted.</string>
     <string name="sh_setup_history_llu_body">Your last 12 hours came with LibreLinkUp. For more, bring back your history from LibreView, where the Libre app uploads.</string>
     <string name="sh_setup_history_llu_open">Bring back your history from LibreView</string>
+    <string name="sh_setup_history_dexcom_body">Your last 24 hours came with Dexcom Share. For more, import your history from Tidepool or a file.</string>
+    <string name="sh_setup_history_dexcom_none">Import your history from Tidepool or a file.</string>
     <string name="sh_setup_history_minimed_carelink_body">Your last 24 hours came with CareLink. For more, bring back 90 days from CareLink, where MiniMed Mobile uploads.</string>
     <string name="sh_setup_history_minimed_body">MiniMed Mobile\'s notification brings what comes from now on. Bring back the last 90 days from CareLink, where MiniMed Mobile uploads.</string>
     <string name="sh_setup_history_minimed_open">Bring back 90 days from CareLink</string>
@@ -846,6 +879,8 @@
     <string name="sh_setup_minimed_access_why">Sukrara reads only MiniMed Mobile\'s notification.</string>
     <string name="sh_setup_minimed_try">Try it once</string>
     <string name="sh_setup_minimed_try_text">Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “App was denied access”: tap Close and come back.</string>
+    <!-- the same on Android 13 and 14, whose dialog has other words: keep Android's own (Settings' blocked_by_restricted_settings_title, okay) -->
+    <string name="sh_setup_minimed_try_text_13">Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “Restricted setting”: tap OK and come back.</string>
     <string name="sh_setup_minimed_restricted">Allow restricted settings</string>
     <string name="sh_setup_minimed_restricted_text">App info › ⋮ (top right) › Allow restricted settings, then your screen lock. Back here, notification access opens again.</string>
     <string name="sh_setup_minimed_app_info">Open App info</string>
@@ -889,7 +924,7 @@
     <string name="sh_source_libre3_means">Every minute, offline, no other app</string>
     <string name="sh_source_libre3_not_pump">Only if it isn\'t paired with your pump</string>
     <string name="sh_source_dexcom" translatable="false">Dexcom G7, ONE+, Stelo, G6</string>
-    <string name="sh_source_dexcom_means">Every 5 min, offline, beside the Dexcom app</string>
+    <string name="sh_source_dexcom_means">Every 5 min, offline, with the readings you missed. A G6, without the Dexcom app</string>
     <string name="sh_source_dexcom_short" translatable="false">Dexcom G7, G6</string>
     <string name="sh_source_dexcom_beside">Sukrara reads it, beside the Dexcom app</string>
     <string name="sh_source_libre_plus" translatable="false">FreeStyle Libre 2 Plus, 3 Plus</string>
@@ -903,6 +938,7 @@
     <string name="sh_source_juggluco_means">Libre 2 and the other sensors it reads</string>
     <string name="sh_source_group_online">An online account · needs internet</string>
     <string name="sh_source_llu_means">What your Libre app shares, about 30 s late</string>
+    <string name="sh_source_dexcom_share_means">What the Dexcom app shares, from any phone, iPhone too</string>
     <string name="sh_source_ns_means">Glucose and treatments, about 2 min late. Also brings a pump</string>
     <string name="sh_source_minimed_means">Its sensor\'s glucose, with the pump</string>
     <string name="sh_source_group_sukrara">Another Sukrara</string>
@@ -911,5 +947,6 @@
     <string name="sh_source_theirs_carelink">Glucose and pump of a MiniMed 780G, as a care partner</string>
     <string name="sh_source_theirs_ns">Glucose, and the pump if it has one</string>
     <string name="sh_source_theirs_llu">Only glucose, from their Libre app</string>
+    <string name="sh_source_theirs_dexcom_share">Only glucose, with their Dexcom account</string>
     <string name="sh_source_theirs_juggluco">Only glucose, if it gets theirs</string>
 </resources>

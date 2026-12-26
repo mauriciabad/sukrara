@@ -13,7 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,6 +81,14 @@ class ReliabilityPageTest {
         assertEquals(1, shown)
         compose.onNodeWithText(context.getString(R.string.st_fix)).performScrollTo().performClick()
         assertEquals(listOf(AlertRequirement.AlertChannel), fixed)
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun `before Android 15 nothing asks about the sound while the phone is unlocked`() {
+        show()
+        compose.onNodeWithText(name(AlertRequirement.DoNotDisturb)).performScrollTo()
+        compose.onNodeWithText(name(AlertRequirement.SoundWhenUnlocked)).assertDoesNotExist()
     }
 
     @Test

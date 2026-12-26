@@ -13,9 +13,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,6 +69,9 @@ class LockScreenPageTest {
 
     /** A look's tile: its radio button. */
     private fun look(name: Int) = compose.onNode(isSelectable() and hasText(text(name)))
+
+    /** Every control that says it, a tile on its picture. */
+    private fun saying(id: Int) = compose.onAllNodes(hasText(text(id)) or hasContentDescription(text(id)))
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -154,7 +158,7 @@ class LockScreenPageTest {
             // greyed with the stored choice still on, like every greyed switch in Settings (not drawn off)
             compose.onNodeWithText(text(R.string.st_lock_hide)).assertIsNotEnabled().assertIsOn()
             // TalkBack says why on the switch and on each of the five backgrounds and three appearances
-            compose.onAllNodesWithText(text(DsR.string.ds_needs_switch)).assertCountEquals(9)
+            saying(DsR.string.ds_needs_switch).assertCountEquals(9)
             assertEquals(true, settings.flow(SurfaceSettings.LockHideNotification).first())
         }
 
@@ -168,12 +172,12 @@ class LockScreenPageTest {
             }
         }
         // written once, under the widget's switch; TalkBack says it there, on the row below and on each of the eight looks
-        compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(1 + 10)
+        saying(R.string.st_needs_root).assertCountEquals(1 + 10)
         look(R.string.st_lock_bg_card).assertIsNotEnabled()
         // rooted, LSPosed or the module still to come: choosing ahead works, the switch's line says what it waits for
         module = SystemAccessState(rootSeen = true, module = ModuleState.Missing)
         compose.waitForIdle()
-        compose.onAllNodesWithText(text(R.string.st_needs_root)).assertCountEquals(0)
+        saying(R.string.st_needs_root).assertCountEquals(0)
         look(R.string.st_lock_bg_card).performClick()
         assertEquals(listOf(LockBackground.CARD), set)
     }

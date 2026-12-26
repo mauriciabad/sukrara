@@ -42,6 +42,17 @@ import Testing
         #expect(mixed.shows(.tir, 7 * 86_400, but: .second) == nil)
     }
 
+    /// The example's treatments mute as long as the rules in use (#342).
+    @Test func theExampleMutesByTheRulesInUse() {
+        let m = model()
+        #expect(m.exampleQuiet == ExampleCard.Quiet(rapid: 60 * 60, carbs: 15 * 60))
+        m.alerts.update {
+            $0.muteAfterInsulin.min = 90
+            $0.muteAfterCarbs.on = false
+        }
+        #expect(m.exampleQuiet == ExampleCard.Quiet(rapid: 90 * 60, carbs: nil))
+    }
+
     /// contracts/pump/words.json: the pumps' own words, in both languages, and what each source sends.
     @Test func eachPumpsWordsAreItsOwn() throws {
         let json = try #require(

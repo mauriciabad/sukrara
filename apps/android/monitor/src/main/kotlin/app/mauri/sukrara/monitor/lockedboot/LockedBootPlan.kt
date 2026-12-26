@@ -34,18 +34,28 @@ data class LockedBootPlan(
     val repeatMin: Int = 0,
     /** Ring at alarm volume: *No data* or any other alert that is on rings as an alarm (they all wait for the unlock). */
     val alarm: Boolean = false,
-    /** *Mute all*'s end (epoch s; 0 = off, [Rules.NEVER] = until turned back on). */
+    /**
+     * *Mute all*'s end (epoch s; 0 = off, [Rules.NEVER] = until turned back on), or when *No data* is on again, while a
+     * *Sensor ended* shown without sound waits for that.
+     */
     val muteAllUntil: Long = 0,
-    /** The sensor's life: no alarm while it warms up or once it has ended, as the *No data* rule. */
+    /** The sensor's life: no alarm while it warms up, as the *No data* rule; past its end once at most ([pastEnd]). */
     val sensor: SavedSensor? = null,
+    /**
+     * Nobody has told yet that the readings stop past the sensor's end, so past it the alarm rings once (#362). Nobody can
+     * know then whether they still come, the phone reads nothing until the unlock; but it alerts of nothing either, a low
+     * of a sensor that goes on for hours included.
+     */
+    val pastEnd: Boolean = false,
     /** *No data*'s sound (a pack, `system` or `none`) and the shuffle, for the sound provider before the unlock. */
     val sound: String = "quest",
     val shuffle: Boolean = true,
 ) {
     /**
      * When the alarm should ring next, at or after [now] (epoch s): [lastReadingAt] + *No data*'s minutes, later while
-     * the sensor warms up or *Mute all* is on; null when nothing should ring (no reading yet, *No data* off, the sensor
-     * ends first, *Mute all* until turned back on). The same conditions as the engine's `no_data` (SPEC §1).
+     * the sensor warms up or *Mute all* is on; null when nothing should ring (no reading yet, *No data* off, *Mute all* until
+     * turned back on, or past the sensor's end what has been told: [pastEnd]). The engine's `no_data` conditions (SPEC §1),
+     * but for the one ring past the end.
      */
     fun firstAlarm(now: Long): Long? {
         val last = lastReadingAt ?: return null
@@ -55,9 +65,12 @@ data class LockedBootPlan(
         val window = sensor?.window
         if (window != null && window.warming(last, at)) at = window.warmupEndEpoch + SensorWindow.WARMUP_GRACE_S
         if (muteAllUntil > at) at = muteAllUntil
-        if (window != null && window.ended(at)) return null
+        if (window != null && window.ended(at) && !pastEnd) return null
         return at
     }
+
+    /** This plan after a ring at [rangAt]: past the sensor's end that was the one, also if the phone restarts again. */
+    fun afterRing(rangAt: Long): LockedBootPlan = if (sensor?.window?.ended(rangAt) == true) copy(pastEnd = false) else this
 
     /** After a ring at [rangAt]: the next one, [repeatMin] later (null = it rings once), unless the sensor has ended by then. */
     fun nextAlarm(rangAt: Long): Long? {
@@ -80,6 +93,7 @@ data class LockedBootPlan(
             lastReadingAt: Long?,
             muteAllUntil: Long,
             sensor: SensorWindow?,
+            pastEnd: Boolean = false,
         ): LockedBootPlan {
             if (settings == null || !monitoring) return LockedBootPlan()
             val noData = settings.rule(AlertKind.NO_DATA)
@@ -92,6 +106,7 @@ data class LockedBootPlan(
                 alarm = AlertKind.entries.any { settings.rule(it).let { r -> r.on && r.alarm } },
                 muteAllUntil = muteAllUntil,
                 sensor = sensor?.let(::SavedSensor),
+                pastEnd = pastEnd,
                 sound = settings.sounds.soundOf(AlertKind.NO_DATA),
                 shuffle = settings.sounds.shuffle,
             )

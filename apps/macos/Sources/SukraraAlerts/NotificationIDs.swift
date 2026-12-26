@@ -30,6 +30,10 @@ public enum AlertNotificationIDs {
     public static let updateAction = "app.mauri.sukrara.alert.update"
     /// A category whose first action is *Update* (no data has no *Treatment*, so the two never meet).
     public static let updateSuffix = ".update"
+    /// *Forget This Sensor*: an iPhone's no data while another phone may have, or has, the sensor it reads itself.
+    public static let forgetAction = "app.mauri.sukrara.alert.forget"
+    /// A category whose last action is *Forget This Sensor* (only the iPhone posts with it).
+    public static let forgetSuffix = ".forget"
 
     /// One delivered notification per group (a new alert of the group replaces the previous one).
     public static func notificationID(_ group: AlertGroup) -> String { "app.mauri.sukrara.alert.\(group.rawValue)" }
@@ -38,6 +42,9 @@ public enum AlertNotificationIDs {
     public static func pumpNotificationID(_ kind: PumpAlertKind) -> String { "app.mauri.sukrara.pump.\(kind.rawValue)" }
     /// The pump alarms' category: no actions, its dismissal reaches the app (dismissed = seen until its next ring).
     public static let pumpCategory = "app.mauri.sukrara.pump"
+    /// *Sensor ended* (SPEC §10): its one notification and its category (no actions, its dismissal reaches the app).
+    public static let sensorEndedID = "app.mauri.sukrara.sensor-ended"
+    public static let sensorEndedCategory = "app.mauri.sukrara.sensor-ended"
     /// The unexplained-high checklist (SPEC §9): its one notification, its category (*Set Changed*, *Turn Off*; its
     /// dismissal reaches the app) and its actions.
     public static let highCheckID = "app.mauri.sukrara.high-check"

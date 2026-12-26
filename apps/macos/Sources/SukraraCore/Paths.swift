@@ -22,6 +22,9 @@ public struct SukraraPaths: Sendable, Equatable {
     /// leaving a link with *Keep it*), one folder per identity, its readings and treatments as their source stored them.
     public var kept: URL { appSupport.appending(path: "kept", directoryHint: .isDirectory) }
 
+    /// `…/app.mauri.sukrara/crash/`: what stopped Sukrara the last times (`StopFiles`).
+    public var stops: URL { appSupport.appending(path: "crash", directoryHint: .isDirectory) }
+
     /// `~/Library/Logs/app.mauri.sukrara/`: the bounded file log (see `logLimitBytes`, `logFileCount`).
     public var logs: URL {
         home.appending(path: "Library/Logs/\(SukraraIDs.appBundleID)", directoryHint: .isDirectory)
@@ -60,6 +63,10 @@ public struct SukraraPaths: Sendable, Equatable {
 
     /// The current user's paths.
     public static var user: SukraraPaths {
-        SukraraPaths(home: FileManager.default.homeDirectoryForCurrentUser)
+        #if os(macOS)
+            SukraraPaths(home: FileManager.default.homeDirectoryForCurrentUser)
+        #else
+            SukraraPaths(home: .homeDirectory)  // the app's own container
+        #endif
     }
 }

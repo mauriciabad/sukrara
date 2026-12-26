@@ -14,12 +14,14 @@ import app.mauri.sukrara.core.model.pump.SetReminderPlan
 import app.mauri.sukrara.core.model.pump.SiteLook
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -339,37 +341,40 @@ class SetCareNotifier(
                 val k = m.clock?.let { PumpClockPrompt.key(it.offsetS, phoneOffset) }
                 m.copy(clockApart = if (apart != null && (k == m.clockAsked || k == m.clockSeen)) apart else 0)
             }
-        store.update { mem }
-        when (clockStep) {
-            is PumpClockPrompt.Step.Ask -> {
-                presenter.askClock(clockStep.apartS)
-            }
+        // saved, it is shown: a check whose time is over ends after it (#361)
+        withContext(NonCancellable) {
+            store.update { mem }
+            when (clockStep) {
+                is PumpClockPrompt.Step.Ask -> {
+                    presenter.askClock(clockStep.apartS)
+                }
 
-            is PumpClockPrompt.Step.Clear -> {
-                if (before.clockAsked.isNotEmpty() ||
-                    m0.clockAsked.isNotEmpty()
-                ) {
-                    presenter.cancel(SetNotice.CLOCK)
+                is PumpClockPrompt.Step.Clear -> {
+                    if (before.clockAsked.isNotEmpty() ||
+                        m0.clockAsked.isNotEmpty()
+                    ) {
+                        presenter.cancel(SetNotice.CLOCK)
+                    }
+                }
+
+                PumpClockPrompt.Step.Keep -> {
+                    Unit
                 }
             }
 
-            PumpClockPrompt.Step.Keep -> {
-                Unit
+            if (p.remind && mem.known && s.reminders.on) {
+                val name = s.sets.firstOrNull { it.id == mem.type }?.name
+                val left = PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone)
+                presenter.remind(mem.siteStart, mem.type, mem.pod, left, name)
             }
+            if (ask) {
+                val left = if (mem.known) PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone) else null
+                presenter.askRefill(refill!!, PumpSets.first(mem.lifeDays.takeIf { mem.known }, left))
+            } else if (before.pendingRefill(now) != null && mem.pendingRefill(now) == null) {
+                // a set logged otherwise (or too late to ask): the question goes
+                presenter.cancel(SetNotice.REFILL)
+            }
+            alarm.set(listOfNotNull(p.next, mem.pendingRefill(now)?.let { it + PumpSets.ASK_WITHIN_S }).minOrNull())
         }
-
-        if (p.remind && mem.known && s.reminders.on) {
-            val name = s.sets.firstOrNull { it.id == mem.type }?.name
-            val left = PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone)
-            presenter.remind(mem.siteStart, mem.type, mem.pod, left, name)
-        }
-        if (ask) {
-            val left = if (mem.known) PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone) else null
-            presenter.askRefill(refill!!, PumpSets.first(mem.lifeDays.takeIf { mem.known }, left))
-        } else if (before.pendingRefill(now) != null && mem.pendingRefill(now) == null) {
-            // a set logged otherwise (or too late to ask): the question goes
-            presenter.cancel(SetNotice.REFILL)
-        }
-        alarm.set(listOfNotNull(p.next, mem.pendingRefill(now)?.let { it + PumpSets.ASK_WITHIN_S }).minOrNull())
     }
 }

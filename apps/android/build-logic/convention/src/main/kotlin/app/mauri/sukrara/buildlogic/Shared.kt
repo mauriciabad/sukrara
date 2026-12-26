@@ -16,11 +16,11 @@ import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.KotlinBaseExtension
 
-/** SDK levels of every Android module: newest API generation only. */
+/** SDK levels of every Android module: built against the newest, installable from Android 13 (#371). */
 object Sdk {
     const val COMPILE = 37
     const val TARGET = 37
-    const val MIN = 36
+    const val MIN = 33
 }
 
 /** Every module compiles and tests on JDK 21 (Robolectric needs it); no auto-download (gradle.properties). */
@@ -47,6 +47,21 @@ val RELEASE_ROOT = Regex("pre[A-Z][A-Za-z]*ReleaseBuild")
  */
 val ROBOLECTRIC_JVM_ARGS = listOf("--add-opens=java.base/java.io=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
 
+/**
+ * A test process whose threads can't be stopped for a minute ends itself with a report (`build/hs_err_<pid>.log`)
+ * instead of staying at 100 % CPU until someone kills it. On a Mac that is robolectric/robolectric#11966: :core:testing's
+ * RobolectricOnMac closes its usual way in, not the rarer one (a picture decoded beside a query). The path is relative,
+ * so every worktree shares the build cache.
+ */
+val FROZEN_TEST_JVM_ARGS =
+    listOf(
+        "-XX:+UnlockDiagnosticVMOptions",
+        "-XX:+SafepointTimeout",
+        "-XX:SafepointTimeoutDelay=60000",
+        "-XX:+AbortVMOnSafepointTimeout",
+        "-XX:ErrorFile=build/hs_err_%p.log",
+    )
+
 /** Shared Android settings for the application and library plugins. */
 fun Project.configureAndroid(android: CommonExtension) {
     android.apply {
@@ -58,7 +73,7 @@ fun Project.configureAndroid(android: CommonExtension) {
         testOptions.unitTests.isIncludeAndroidResources = true
     }
     configureKotlin()
-    tasks.withType<Test>().configureEach { jvmArgs(ROBOLECTRIC_JVM_ARGS) }
+    tasks.withType<Test>().configureEach { jvmArgs(ROBOLECTRIC_JVM_ARGS + FROZEN_TEST_JVM_ARGS) }
 }
 
 /** JDK 21 toolchain for compilation and for every test task (the build fails loudly when JDK 21 is missing). */

@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.minimed
 
+import android.app.Notification
 import android.os.Looper
+import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * #315: whenever a source wants the notification listener and the access is on, it ends up bound, in whatever order
@@ -32,6 +35,7 @@ import org.robolectric.Shadows.shadowOf
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33, 36])
 class ListenerKeeperTest {
     private class System {
         var access = true
@@ -297,5 +301,79 @@ class ListenerKeeperTest {
         assertTrue("the old one's end says nothing about the new one", MiniMedFeed.connected.value)
         next.destroy()
         assertFalse(MiniMedFeed.connected.value)
+    }
+
+    /** The phone restarted (or the post went while unbound): without this an old warm-up message kept no data quiet (#344). */
+    @Test
+    fun `at its connect a listener without MiniMed's status post says that it is gone`() {
+        MiniMedFeed.wanted.value = true
+        val said = mutableListOf<String>()
+        MiniMedFeed.receiver =
+            object : MiniMedFeed.Receiver {
+                override fun posted(
+                    pkg: String,
+                    versionCode: Long,
+                    snapshot: MiniMedSnapshot,
+                    vocabulary: LoadedVocabulary,
+                ) = Unit
+
+                override fun alert(
+                    pkg: String,
+                    versionCode: Long,
+                    key: String,
+                    snapshot: MiniMedSnapshot,
+                    vocabulary: LoadedVocabulary,
+                ) = Unit
+
+                override fun alertRemoved(key: String) = Unit
+
+                override fun alertsShowing(keys: Set<String>) = Unit
+
+                // this test's MiniMed isn't Medtronic's
+                override fun refused(pkg: String) {
+                    said += "there"
+                }
+
+                override fun removed() {
+                    said += "gone"
+                }
+
+                override fun updated(pkg: String) = Unit
+            }
+        val listener = Robolectric.buildService(MiniMedListener::class.java).create()
+        val pkg = MiniMedApp.packages.first()
+
+        fun connect() {
+            listener.get().onListenerConnected()
+            idle()
+            shadowOf(MiniMedFeed.handler.looper).idle()
+        }
+
+        fun post(
+            id: Int,
+            channel: String,
+            ongoing: Boolean,
+        ) = shadowOf(listener.get()).addActiveNotification(
+            pkg,
+            id,
+            Notification
+                .Builder(listener.get(), channel)
+                .setSmallIcon(android.R.drawable.star_on)
+                .setOngoing(ongoing)
+                .build(),
+        )
+        try {
+            connect()
+            assertEquals(listOf("gone"), said)
+            post(1, "ALERTS", ongoing = false)
+            connect()
+            assertEquals("a pump alert says nothing of it", listOf("gone", "gone"), said)
+            post(2, "STATUS_CHANNEL_ID_1", ongoing = true)
+            connect()
+            assertEquals(listOf("gone", "gone", "there"), said)
+        } finally {
+            MiniMedFeed.receiver = null
+            listener.destroy()
+        }
     }
 }

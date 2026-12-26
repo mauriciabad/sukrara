@@ -22,6 +22,9 @@ public enum AppMain {
         } catch {
             refuse(error)
         }
+        #if DEBUG
+            AlertBeep.follow(plan.mode)
+        #endif
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         // `swift run` (a dev run) isn't the bundle: the brand's icon, as the installed app has

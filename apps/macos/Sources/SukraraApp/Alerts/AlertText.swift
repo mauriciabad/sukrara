@@ -17,6 +17,8 @@ struct AlertText: Equatable {
     var unit: GlucoseUnit = .mgdl
     /// The age the newest reading turns old at (`GraphReading.stale`, nil = 5 min): the value's look is the card's.
     var stale: TimeInterval?
+    /// The locale the numbers are written in (`preferred`: this Mac's, as everywhere else), nil = the language's.
+    var numbers: Locale?
 
     /// The first preferred language Sukrara speaks, else English.
     static func preferred(_ languages: [String] = Locale.preferredLanguages) -> AlertText {
@@ -24,7 +26,8 @@ struct AlertText: Equatable {
             .compactMap { Locale(identifier: $0).language.languageCode?.identifier }
             .compactMap(Language.init(rawValue:))
             .first
-        return AlertText(language: spoken ?? .en)
+        let language = spoken ?? .en
+        return AlertText(language: language, numbers: language.locale)
     }
 
     /// Why no data comes, when the source knows it and it isn't an error (contracts/alerts/copy.json `why`): LibreView's
@@ -36,14 +39,30 @@ struct AlertText: Equatable {
         /// A follower's no data (#265): which side is quiet, the wearer's phone (`phone`) or its source (`sensor`,
         /// `phoneApp`, `nightscout`, `libreLinkUp`, `miniMed`: contracts/sources/status.json).
         case wearer(from: String)
+        /// The iPhone's own sensor turns it away: another phone or app scanned it, `isSure` once it has done so again and again.
+        case elsewhere(isSure: Bool)
+        /// The iPhone's own sensor says nothing, and nothing says why.
+        case silent
     }
+
+    /// Another phone has the iPhone's sensor, or may have it. One that took it without a word can't be told from one out of
+    /// reach: after an hour without readings both are said. The body then says what helps, and *Forget This Sensor* is there.
+    static func mayBeElsewhere(_ f: AlertFiring, _ why: Why?, now: Date) -> Bool {
+        guard f.kind == .noData else { return false }
+        return switch why {
+        case .elsewhere: true
+        case .silent: f.reading.map { now.timeIntervalSince($0.at) >= silentTakes } ?? false
+        case .maintenance, .update, .wearer, nil: false
+        }
+    }
+    nonisolated static let silentTakes: TimeInterval = 3600
 
     /// The notification title: the headline only (the same words on every platform, contracts/alerts/SPEC.md §1).
     func title(_ f: AlertFiring) -> String { headline(f) }
 
     /// The title with why no data comes: "No data · LibreView maintenance", "No data · update Sukrara".
     func title(_ f: AlertFiring, escalated: Bool, why: Why?) -> String {
-        guard f.kind == .noData, let why else { return title(f, escalated: escalated) }
+        guard f.kind == .noData, let why, why != .silent else { return title(f, escalated: escalated) }
         let en = language == .en
         let context =
             switch why {
@@ -53,13 +72,31 @@ struct AlertText: Equatable {
                 en ? "their Sukrara needs an update" : "su Sukrara necesita actualizarse"
             case .wearer(let from):
                 StatusWords(language).alertFrom(from == "phone" ? nil : from)
+            case .elsewhere(isSure: true): en ? "another phone has the sensor" : "otro móvil tiene el sensor"
+            case .elsewhere(isSure: false):
+                en ? "another phone may have the sensor" : "puede que otro móvil tenga el sensor"
+            case .silent: ""
             }
         return headline(f) + " · " + context
     }
 
     /// The body with why no data comes: the maintenance's end first when known ("Until 23:00 · last reading 22:04 ·
-    /// 72 mg/dL"), else the usual body.
+    /// 72 mg/dL"), else the usual body; with a sensor elsewhere, what ends that.
     func body(_ f: AlertFiring, now: Date, why: Why?) -> String {
+        if Self.mayBeElsewhere(f, why, now: now) {
+            let en = language == .en
+            let ends =
+                if why == .elsewhere(isSure: true) {
+                    en
+                        ? "Forget it here, or scan it to read it here again: the other one then stops."
+                        : "Olvídalo aquí, o escanéalo para volver a leerlo aquí: el otro dejará de leerlo."
+                } else {
+                    en
+                        ? "If another phone reads it now, forget it here. If not, open Sukrara near the sensor."
+                        : "Si ahora lo lee otro móvil, olvídalo aquí. Si no, abre Sukrara junto al sensor."
+                }
+            return body(f, now: now) + "\n" + ends
+        }
         guard f.kind == .noData, case .maintenance(let ends?) = why, let r = f.reading else {
             return body(f, now: now)
         }
@@ -118,7 +155,7 @@ struct AlertText: Equatable {
         return GlucoseCard.face(data, unit: .mgdl, surface: .alertNotification)
     }
 
-    private var locale: Locale { Locale(identifier: language.rawValue) }
+    private var locale: Locale { numbers ?? Locale(identifier: language.rawValue) }
 
     /// `69 mg/dL` / `3,8 mmol/L` (the user's unit, the language's decimal separator), or the sensor's LO / HI with what
     /// it means, the bound in the unit.
@@ -152,6 +189,22 @@ struct AlertText: Equatable {
         guard f.treated > 0, f.kind.group == .level else { return base }
         if f.kind.isLowSide { return base + (f.treated == 1 ? " · come más" : " · vuelve a comer") }
         return base + (f.treated == 1 ? " · sigue tras la insulina" : " · sigue tras más insulina")
+    }
+
+    /// *Sensor ended* (SPEC §10, copy.json `sensor_ended`; not `sure`: `sensor_ended_unsure`).
+    func sensorEnded(sure: Bool) -> String {
+        guard sure else { return language == .en ? "No readings" : "Sin lecturas" }
+        return language == .en ? "Sensor ended" : "Sensor finalizado"
+    }
+
+    func sensorEndedBody(sure: Bool) -> String {
+        guard sure else {
+            return language == .en
+                ? "The last sensor known reached its end. A new one may have started."
+                : "El último sensor conocido llegó a su fin. Puede que ya haya empezado otro."
+        }
+        return language == .en
+            ? "No readings until a new sensor starts." : "No hay lecturas hasta que empiece un sensor nuevo."
     }
 
     /// A follower's notification title for the wearer's pump alarm (SPEC §8, copy.json `pump_headline`).
@@ -212,8 +265,14 @@ struct AlertText: Equatable {
     var mute: String { language == .en ? "Mute" : "Silenciar" }
     var muteButton: String { language == .en ? "Mute" : "Silenciar" }
     var mutePlaceholder: String { "30 min, 1 h, 2 h" }
-    var remindLess: String { language == .en ? "Remind Less" : "Avisar menos" }
-    var remindAsUsual: String { language == .en ? "Remind as Usual" : "Avisar como siempre" }
+    #if os(iOS)
+        // GLOSSARY.md's words, which the iPhone's own pages have already
+        var remindLess: String { language == .en ? "Repeat Less" : "Repetir menos" }
+        var remindAsUsual: String { language == .en ? "Repeat as Usual" : "Repetir como siempre" }
+    #else
+        var remindLess: String { language == .en ? "Remind Less" : "Avisar menos" }
+        var remindAsUsual: String { language == .en ? "Remind as Usual" : "Avisar como siempre" }
+    #endif
     var unmute: String { language == .en ? "Unmute" : "Reactivar" }
 
     // the unexplained-high checklist (contracts/alerts/SPEC.md §9): never a dose
@@ -229,4 +288,5 @@ struct AlertText: Equatable {
     var highCheckOff: String { language == .en ? "Turn Off" : "Desactivar" }
     var treatment: String { language == .en ? "Treatment" : "Tratamiento" }
     var update: String { language == .en ? "Update" : "Actualizar" }
+    var forget: String { language == .en ? "Forget This Sensor" : "Olvidar este sensor" }
 }

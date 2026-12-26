@@ -6,10 +6,12 @@ package app.mauri.sukrara
 import app.mauri.sukrara.core.data.CorruptFile
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.StoreKind
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.AlertRequirement
+import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.GlucoseState
@@ -54,6 +56,7 @@ import app.mauri.sukrara.feature.home.banners.HistoryPlace
 import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SharingUpdateTip
+import app.mauri.sukrara.feature.home.banners.carTipDue
 import app.mauri.sukrara.feature.treatments.TreatmentLog
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -67,6 +70,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -122,8 +126,12 @@ class HomeModule(
     private val clinicUploadSet: () -> Flow<Boolean?> = { emptyFlow() },
     /** Since when LibreView lacks the wearer's glucose while its upload has stalled (null: it hasn't, or a follower). */
     private val clinicBehind: () -> Flow<Instant?> = { emptyFlow() },
+    /** Until when this phone holds glucose that goes to LibreView only when asked for (null: none, or a follower). */
+    private val earlierWaits: () -> Flow<Instant?> = { emptyFlow() },
     /** The sign-in after which the Libre app stopped uploading, so the LibreView upload stopped (null: it didn't). */
     private val libreAppStopped: () -> Flow<Instant?> = { emptyFlow() },
+    /** The history of the person before a change of whose glucose couldn't be deleted yet. */
+    private val changeUnfinished: () -> Flow<Boolean> = { emptyFlow() },
     /** The daily update check is off (the GitHub version's suggestion banner); null = no updater in this build. */
     private val updateChecksOff: () -> Flow<Boolean?> = { emptyFlow() },
     /** What the clinic upload has of the entries (the list's cloud marks); a function: integrations start later. */
@@ -179,6 +187,8 @@ class HomeModule(
     private val sensorConflict: () -> Flow<SensorConflict?> = { flowOf(null) },
     /** The way back to the Libre app (*Continue moving*, the gave-back state). */
     private val moveBack: () -> Flow<MoveProgress?> = { flowOf(null) },
+    /** Android Auto and the car connected now (the car tip, #366); a function: its module starts once storage is ready. */
+    private val car: () -> Flow<CarState> = { emptyFlow() },
     /** The sensor countdowns a swipe hid (#226), and bringing them back (home's *Show countdown*). */
     private val hiddenCountdowns: () -> Flow<HiddenCountdowns> = { flowOf(HiddenCountdowns()) },
     private val showCountdowns: suspend () -> Unit = {},
@@ -233,6 +243,7 @@ class HomeModule(
         scope.keep("home") { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
         env.update { it.copy(installedAt = installedAt()) }
         scope.keep("home") { data.storage.trouble.collect { t -> env.update { it.copy(unsaved = t) } } }
+        scope.keep("home") { changeUnfinished().collect { on -> env.update { it.copy(changeUnfinished = on) } } }
         scope.keep("home") {
             systemAccess.collect { a ->
                 // as Settings › Status bar: only with root confirmed (asked while the status-bar value is on)
@@ -246,6 +257,7 @@ class HomeModule(
         }
         scope.keep("home") { clinicUploadSet().collect { set -> env.update { it.copy(clinicUploadSet = set) } } }
         scope.keep("home") { clinicBehind().collect { at -> env.update { it.copy(clinicBehind = at) } } }
+        scope.keep("home") { earlierWaits().collect { at -> env.update { it.copy(earlierWaits = at) } } }
         scope.keep("home") { libreAppStopped().collect { at -> env.update { it.copy(libreAppStopped = at) } } }
         scope.keep("home") { updateChecksOff().collect { off -> env.update { it.copy(updateChecksOff = off) } } }
         scope.keep("home") { featureChecks.blocked.collect { b -> env.update { it.copy(blocked = b) } } }
@@ -273,6 +285,14 @@ class HomeModule(
         scope.keep("home") { miniMedMobileUnread().collect { u -> env.update { it.copy(miniMedMobileUnread = u) } } }
         scope.keep("home") { historyPlace().collect { h -> env.update { it.copy(historyPlace = h) } } }
         scope.keep("home") { alertSourcesAsk().collect { a -> env.update { it.copy(alertSourcesAsk = a) } } }
+        scope.keep("home") {
+            combine(car(), data.settings.flow(CarSettings.On), ::Pair).collect { (state, on) ->
+                env.update { it.copy(carTip = carTipDue(state, on)) }
+                if (on && !bannerMemory.data.first().dismissedKey(HomeEnvironment.CAR_USED)) {
+                    bannerMemory.update { it.dismissKeys(listOf(HomeEnvironment.CAR_USED), clock.now()) }
+                }
+            }
+        }
         scope.keep("home") { choosePump().collect { p -> env.update { it.copy(choosePump = p) } } }
         // Juggluco missing says so (not "no readings from the sensor"); else what its web server answers
         scope.keep("home") {
@@ -399,9 +419,7 @@ class HomeModule(
         return treatmentLog().edit(stored.copy(note = note))
     }
 
-    override suspend fun undoTreatment(previous: Treatment) {
-        treatmentLog().undo(previous)
-    }
+    override suspend fun undoTreatment(previous: Treatment): Boolean = treatmentLog().undo(previous)
 
     override suspend fun mayChangeTreatment(id: String): Boolean = treatmentLog().mayChange(id)
 

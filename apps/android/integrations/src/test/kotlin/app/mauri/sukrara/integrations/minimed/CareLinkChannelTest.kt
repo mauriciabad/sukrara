@@ -59,6 +59,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.net.URLDecoder
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
@@ -422,6 +423,8 @@ class CareLinkChannelTest {
                 assertEquals(CareLinkSensorState.Active, v.sensor?.state)
                 assertEquals(first.last().t, v.newest)
                 assertEquals(Math.floorMod(first.last().t.epochSecond, 300L).toInt(), c.phase.value)
+                assertFalse(c.ahead.value)
+                assertFalse(c.old.value)
                 // MiniMed Mobile offline: the blank payload
                 payload = displayCase("the offline-blank").getValue("payload").jsonObject
                 c.retry()
@@ -429,6 +432,33 @@ class CareLinkChannelTest {
                 assertEquals(Instant.ofEpochSecond(1797105624), blank.lastUpload)
                 assertEquals(blank.lastUpload, blank.quietSince)
                 assertNotNull(blank.sensor)
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    /** The phone's clock was set back half an hour (#355): what CareLink read then would look taken now. */
+    @Test
+    fun `an upload much later than the phone's clock says that its readings are old`() = phoneSlowBy(30, old = true)
+
+    /** A phone 7 min behind CareLink: its newest readings are new, and a low among them has to ring. */
+    @Test
+    fun `a phone a few minutes slow still gets CareLink's newest readings`() = phoneSlowBy(8, old = false)
+
+    private fun phoneSlowBy(
+        minutes: Long,
+        old: Boolean,
+    ) =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            try {
+                val c = channel()
+                signIn(c)
+                clock.advance(Duration.ofMinutes(-minutes))
+                c.start(scope)
+                withTimeout(10_000) { c.readings.first() }
+                assertTrue(c.ahead.value)
+                assertEquals(old, c.old.value)
             } finally {
                 scope.cancel()
             }

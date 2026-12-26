@@ -40,6 +40,17 @@ class FakePumpStore : PumpStore {
         now: Long,
     ): PumpUpdate? = feeds[id]?.window(now)?.toUpdate()
 
+    override suspend fun move(
+        from: String,
+        to: String,
+    ) {
+        attachedIds -= from
+        val f = feeds.remove(from) ?: return
+        val had = feeds[to]
+        val moved = PumpFeed(had?.info ?: f.info.copy(id = to)).merge(f.toUpdate())
+        feeds[to] = if (had == null) moved else moved.merge(had.toUpdate()).copy(status = had.status, maxBasal = had.maxBasal)
+    }
+
     override suspend fun rows(id: String): PumpUpdate? = feeds[id]?.toUpdate()
 
     override suspend fun delete(id: String) {

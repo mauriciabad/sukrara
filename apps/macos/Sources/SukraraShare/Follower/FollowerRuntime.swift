@@ -52,8 +52,12 @@ public struct FollowerStores: Sendable {
                 let id = KeptHistory.id(.sukrara, identity)
                 let log = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
                     .load()
-                guard await KeptHistory.unshelve(id, readings: [("", readings)], in: paths.kept) != nil else { return }
-                if !log.entries.isEmpty { try? await treatments.save(log) }
+                // the kept ones go only once they are written here (a full disk refuses that)
+                do {
+                    try await KeptHistory.restore(id, into: readings, in: paths.kept)
+                    if !log.entries.isEmpty { try await treatments.save(log) }
+                } catch { return }
+                KeptHistory.delete(id, in: paths.kept)
             })
     }
 }
@@ -66,6 +70,9 @@ public actor FollowerRuntime: FollowerService {
     public typealias NearbyFactory = @Sendable (NearbyLink.Identity) -> any NearbyTransport
 
     static let joinTimeout: Double = 25
+    /// The rest of it once the inviter's own invite can't be used (too old, another version): the `version` notice goes
+    /// out meanwhile.
+    static let verdictTime: Double = 2
     static let historyDelay: Double = 90
     static let historyInterval = 30 * 60
     static let persistInterval: TimeInterval = 300
@@ -118,6 +125,8 @@ public actor FollowerRuntime: FollowerService {
     private var versionToldAt: Int?
     /// The older wearers a *Pair nearby* offer of another version told this run (docs/48).
     private var toldNearby: Set<String> = []
+    /// No more of them a run: anybody's phone can offer, each time as somebody else.
+    static let toldNearbyMost = 20
     private var persisted: FollowerState?
     private var persistedAt = Date.distantPast
     private var started = false
@@ -132,7 +141,7 @@ public actor FollowerRuntime: FollowerService {
     /// The Keychain refused to read the follower item: retrying (`load()`).
     private var keychainUnreadable = false
     private var keychainRetry: Task<Void, Never>?
-    static let keychainBackoff = Backoff(base: 5, cap: 300)
+    public static let keychainBackoff = Backoff(base: 5, cap: 300)
     private var snapshotSubscribers: [UUID: AsyncStream<FollowerSnapshot>.Continuation] = [:]
     private var alertSubscribers: [UUID: AsyncStream<AlertPayload>.Continuation] = [:]
     private var pumpSubscribers: [UUID: AsyncStream<FollowerPump>.Continuation] = [:]
@@ -300,6 +309,14 @@ public actor FollowerRuntime: FollowerService {
         await serially(.reconnect)
     }
 
+    /// Closes every connection and saves the state, until `reconnect()`: iOS is about to put the app to sleep, and a socket
+    /// left open would only be found dead (an iPhone; a Mac never rests).
+    public func rest() async {
+        guard !stopped, session != nil else { return }
+        await serially(.disconnect)
+        persist(force: true)
+    }
+
     private enum ConnectionChange { case connect, disconnect, reconnect }
 
     /// Runs `change` after every earlier connection change has finished.
@@ -334,17 +351,28 @@ public actor FollowerRuntime: FollowerService {
         guard let parsed = InviteLink.parse(text) else { throw .invalidLink }
         link = .joining
         await publishSnapshot()
-        let lookup = makeRelays(Wire.defaultRelays, parsed.inviteKey)
-        let task = Task { [crypto, clock, sleep] in
-            await Self.lookUpInvite(parsed, on: lookup, crypto: crypto, clock: clock, sleep: sleep)
-        }
-        joinTask = task
-        let result = await task.value
-        joinTask = nil
+        let result = await find(parsed)
         // found or not, nothing was made or sent: back to not following until the person clicks Follow
         if session == nil { link = .notFollowing }
         await publishSnapshot()
         return try result.get()
+    }
+
+    /// `lookUp`, also while someone is followed or was asked: that follow goes on, and is shown, untouched.
+    public func read(link text: String) async throws(FollowerJoinError) -> Invite {
+        guard let parsed = InviteLink.parse(text) else { throw .invalidLink }
+        return try await find(parsed).get()
+    }
+
+    private func find(_ link: InviteLink) async -> Result<Invite, FollowerJoinError> {
+        let lookup = makeRelays(Wire.defaultRelays, link.inviteKey)
+        let task = Task { [crypto, clock, sleep] in
+            await Self.lookUpInvite(link, on: lookup, crypto: crypto, clock: clock, sleep: sleep)
+        }
+        joinTask = task
+        let result = await task.value
+        joinTask = nil
+        return result
     }
 
     public func join(invite: Invite) async throws(FollowerJoinError) {
@@ -414,6 +442,13 @@ public actor FollowerRuntime: FollowerService {
         let opener = InviteOpener(crypto: crypto)
         // what the lookup learnt: a relay answered (connected or ended its stored events), the invite's state
         let heard = LookupState()
+        // sealed by the inviter, it is the last word: nobody waits 25 s to be told
+        let settle: @Sendable () -> Void = {
+            Task {
+                try? await sleep(verdictTime)
+                await relays.stop()
+            }
+        }
         let result = await withTaskGroup(of: Result<Invite, FollowerJoinError>?.self) { group in
             // reads everything that arrives until the invite opens or the stream ends (the timeout ends it), so the
             // verdict counts every answer that came in time
@@ -425,9 +460,13 @@ public actor FollowerRuntime: FollowerService {
                         heard.answered()
                         switch opener.open(wrap, link: link, now: Int(clock.now.timeIntervalSince1970)) {
                         case .success(let invite): return .success(invite)
-                        case .failure(.expired): heard.found(.expired)
+                        case .failure(.expired):
+                            heard.found(.expired)
+                            settle()
                         case .failure(.fingerprintMismatch): heard.found(.fingerprintMismatch)
-                        case .failure(.newer): heard.found(.updateToJoin)
+                        case .failure(.newer):
+                            heard.found(.updateToJoin)
+                            settle()
                         case .failure(.older):
                             heard.found(.inviterUpdates)
                             // docs/48: the inviter's Sukrara is older: the frozen `version` notice tells its phone
@@ -440,6 +479,7 @@ public actor FollowerRuntime: FollowerService {
                             {
                                 await relays.publish(notice)
                             }
+                            settle()
                         case .failure(.notAnInvite): break
                         }
                     default: break
@@ -726,7 +766,9 @@ public actor FollowerRuntime: FollowerService {
                         nearbyOffer = offer
                         await publishSnapshot()
                     }
-                    if offer.update == .wearer, toldNearby.insert(offer.invite.identity).inserted {
+                    if offer.update == .wearer, toldNearby.count < Self.toldNearbyMost,
+                        toldNearby.insert(offer.invite.identity).inserted
+                    {
                         tellNearby(offer.invite)
                     }
                     await nearby?.leave(phone: phone, for: Self.nearbyLeaveNoPairing)
@@ -992,10 +1034,10 @@ public actor FollowerRuntime: FollowerService {
     }
 
     /// nil for an entry Core's model refuses (unknown kind or origin): it is not stored.
-    static func treatment(_ p: TreatmentPayload) -> Treatment? {
-        guard let kind = Treatment.Kind(rawValue: p.kind), let origin = Treatment.Origin(rawValue: p.origin) else {
-            return nil
-        }
+    public static func treatment(_ p: TreatmentPayload) -> Treatment? {
+        guard let kind = Treatment.Kind(rawValue: p.kind) else { return nil }
+        // an origin this app doesn't know never loses the entry (contracts/treatments/received.json)
+        let origin = Treatment.Origin(rawValue: p.origin) ?? .follower
         return Treatment(
             id: p.id, k: kind, a: p.amount, t: Int64(p.t), n: p.note, u: Int64(p.u), del: p.deleted, o: origin,
             pr: p.primed, pen: p.pen,
@@ -1003,7 +1045,7 @@ public actor FollowerRuntime: FollowerService {
             sd: p.setDays)
     }
 
-    static func payload(_ t: Treatment) -> TreatmentPayload {
+    public static func payload(_ t: Treatment) -> TreatmentPayload {
         TreatmentPayload(
             id: t.id, kind: t.k.rawValue, amount: t.a, t: Int(t.t), note: t.n, u: Int(t.u), deleted: t.del,
             origin: t.o.rawValue, primed: t.pr, pen: t.pen,
@@ -1024,9 +1066,9 @@ private final class LookupState: Sendable {
 
     /// true the first time: the `version` notice goes once a lookup.
     func tell() -> Bool {
-        told.withLock {
-            defer { $0 = true }
-            return !$0
+        told.withLock { was in
+            defer { was = true }
+            return !was
         }
     }
 

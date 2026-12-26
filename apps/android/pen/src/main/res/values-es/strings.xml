@@ -65,6 +65,7 @@
         <item quantity="other">%1$d dosis anteriores fuera</item>
     </plurals>
     <string name="pen_ask_title">¿Registrar esta pluma en Sukrara?</string>
+    <string name="pen_ask_paying">Si lo activas, no puedes pagar con el móvil mientras Sukrara está en pantalla.</string>
     <string name="pen_turn_on">Activar</string>
     <string name="pen_no">No</string>
     <string name="pen_read_failed_tip">Toca el teléfono donde está el círculo, saca las tarjetas de la funda y comprueba que el contador marca 0.</string>

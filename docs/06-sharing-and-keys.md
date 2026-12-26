@@ -98,7 +98,7 @@ Keystore keys and separate state files**; only the chosen role's engine is ever 
   **alarms**: low/high (65/185) and **no data for 20 min**; "access removed" screen.
 - **Transport seam for the next spike**: both engines take events through one `onEvent(eventJson, via)` with all
   acceptance rules behind it, and publish through a `Transport` interface — Bluetooth will plug in next to the relays.
-- Library: `org.nostrdevkit:nostr-sdk` 0.45.1 (rust-nostr, renamed from `org.rust-nostr`) for keys/NIP-44/NIP-49/
+- Library: `org.nostrdevkit:nostr-sdk` 0.45.2 (rust-nostr, renamed from `org.rust-nostr`) for keys/NIP-44/NIP-49/
   NIP-59; own OkHttp relay layer (paced writes, subscriptions, NIP-42 AUTH). Release APK 14 MB (7.6 MB native lib).
 
 Tested on **two emulators = two separate devices** (and against the Python reference); evidence in

@@ -296,10 +296,12 @@
             let lanStates: [(String, LanState, FillStatus)] = [
                 ("looking", .looking, .none), ("notfound", .notFound, .none),
                 ("connected", .connected("192.168.1.23"), .fills), ("secret", .unauthorized("192.168.1.23"), .none),
-                ("localnetwork", .localNetworkDenied, .none),
+                ("localnetwork", .localNetworkDenied, .none), ("another", .another("192.168.1.24"), .none),
                 ("history-running", .connected("192.168.1.23"), .running),
                 ("history-stopped", .connected("192.168.1.23"), .stopped),
                 ("history-retrying", .connected("192.168.1.23"), .retrying),
+                // the next sensor already on (#374)
+                ("two-sensors", .connected("192.168.1.23"), .fills),
             ]
             for (name, state, fill) in lanStates {
                 let m = SettingsModel(store: lanStore, follow: follow(.notFollowing), version: "0.12.0")
@@ -307,6 +309,7 @@
                 m.juggluco.state = { state }
                 var lan = LanSnapshot(state: state, readings: [], monitoring: fill != .none)
                 lan.fill = fill
+                if name == "two-sensors" { lan.pair = JugglucoPair(counts: "3MH00ABCDEF", other: "3MH00NEW002") }
                 if fill == .running { lan.bringingBackTo = Date().addingTimeInterval(-700 * 86_400) }
                 m.juggluco.snapshot = { lan }
                 m.pane = .source
@@ -371,7 +374,7 @@
             let quiet = SettingsModel(store: store, follow: following, version: "0.12.0")
             quiet.pane = .alerts
             quiet.timeSensitive = .on
-            quiet.quietDown = [NotificationPermission.sound]
+            quiet.notifications = .quiet([NotificationPermission.sound])
             quiet.quietHidden = [NotificationPermission.sound]
             out.append(
                 (
@@ -421,8 +424,19 @@
             greyed.settingsFrom = .custom
             greyed.updateGraph { $0.lastOn = false }
             greyed.menubarStyle.value = .text
+            // the night never on shows the day's, what it would start with; turned on, it is the copy (#405)
+            let firstNight = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            firstNight.settingsFrom = .custom
+            for model in [greyed, firstNight] {
+                model.alerts.update {
+                    $0[.low] = AlertRule(on: true, threshold: 80, repeatMin: 15, alarm: true)
+                    $0[.high].on = false
+                }
+            }
+            firstNight.alerts.update { $0.turnNight(on: true) }
             for (name, pane, model, height) in [
                 ("settings-alerts-greyed", SettingsModel.Pane.alerts, greyed, 2380.0),
+                ("settings-alerts-first-night", .alerts, firstNight, 2380),
                 ("settings-general-greyed", .general, greyed, 780),
                 ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),
@@ -464,6 +478,39 @@
                     "alerts-details-falling-fast",
                     AnyView(AlertDetails(model: own, kind: .fallingFast, controller: nil, readOnly: false) {})
                 ))
+            // an alert's Details… while night alerts are on (#405): a night of its own, and a follower's without one
+            let ownNight = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            ownNight.settingsFrom = .custom
+            ownNight.alerts.update {
+                $0.turnNight(on: true)
+                $0[.low].alarm = true
+            }
+            out.append(
+                (
+                    "alerts-details-own-night",
+                    AnyView(AlertDetails(model: ownNight, kind: .low, controller: nil, readOnly: false) {})
+                ))
+            let theirNight = SettingsModel(
+                store: scratch(), follow: following,
+                wearer: WearerSettings(json: #"{"alerts":{"night":{"on":true}}}"#, wearer: "Marta"), version: "0.12.0")
+            theirNight.alerts.update { $0[.low].alarm = true }
+            out.append(
+                (
+                    "alerts-details-their-night",
+                    AnyView(AlertDetails(model: theirNight, kind: .low, controller: nil, readOnly: true) {})
+                ))
+            // the test alert just sent, with sounds off in System Settings and with this Mac muted
+            func testAlert(_ change: (SettingsModel) -> Void) -> AnyView {
+                let m = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+                change(m)
+                return AnyView(
+                    Form { TestAlertRow(model: m, kind: .low, send: {}, sent: true) }.formStyle(.grouped)
+                        .frame(width: 480, height: 130))
+            }
+            out.append(("alerts-test-sent", testAlert { _ in }))
+            out.append(("alerts-test-sounds-off", testAlert { $0.notifications = .quiet(["sound"]) }))
+            out.append(("alerts-test-no-sound", testAlert { m in m.alerts.update { $0.sounds.pack = "none" } }))
+            out.append(("alerts-test-mac-muted", testAlert { $0.macSoundOff = true }))
             let general = SettingsModel(store: ownStore, follow: following, wearer: marta, version: "0.12.0")
             general.pane = .general
             general.newestReading = { trendApp.newestReading }
@@ -525,7 +572,7 @@
             out.append(
                 (
                     "treatment-edit",
-                    AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _, _ in }, cancel: {}))
+                    AnyView(EditTreatmentView(treatment: rows[0].treatment, save: { _, _, _, _ in true }, cancel: {}))
                 ))
             out.append(
                 (
@@ -533,12 +580,12 @@
                     AnyView(
                         EditTreatmentView(
                             treatment: Treatment(id: "7", k: .carbs, a: 30, t: t0 - 5 * 86_400, u: 1, o: .mac),
-                            save: { _, _, _, _ in }, cancel: {}, timeOpen: true))
+                            save: { _, _, _, _ in true }, cancel: {}, timeOpen: true))
                 ))
             out.append(
                 (
                     "treatment-edit-note",
-                    AnyView(EditTreatmentView(treatment: rows[3].treatment, save: { _, _, _, _ in }, cancel: {}))
+                    AnyView(EditTreatmentView(treatment: rows[3].treatment, save: { _, _, _, _ in true }, cancel: {}))
                 ))
             out.append(
                 (
@@ -586,7 +633,9 @@
                 out.append((name, AnyView(about.aboutWindow())))
             }
             out += nightscoutScenes(follow: follow(.notFollowing))
+            out += questionScenes(follow: following)
             out += libreLinkUpScenes(follow: follow(.notFollowing))
+            out += dexcomShareScenes(follow: follow(.notFollowing))
             out += careLinkScenes(follow: follow(.notFollowing))
             out += waitingScenes(follow: following)
             return out
@@ -656,7 +705,7 @@
         }
 
         /// Settings › Source while an online source picked waits to connect (#267): its Connect on its own page, the glucose still coming from Sukrara on a phone (Marta followed). Nightscout (the form, a
-        /// pasted address's problem), LibreLinkUp (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
+        /// pasted address's problem), LibreLinkUp and Dexcom Share (the form, refused), MiniMed CareLink (signed out, signing in, refused, choose).
         /// The Pump page (S3) over the synthetic pump with a late set, and a pump user's quick actions window (#315) on
         /// each side: one set, several, none, a change just logged, with a new reservoir.
         private static func pumpScenes(t0: Int64) -> [(String, AnyView)] {
@@ -708,6 +757,66 @@
                 scene("treatment-time-day", .at(today.adding(-6), minute: 20 * 60 + 14)),
                 scene("treatment-time-later", .at(today, minute: minute(90))),
                 scene("treatment-time-later-folded", .at(today, minute: minute(90)), open: false),
+            ]
+        }
+
+        /// The questions Return and Escape cancel (`Question`), over their windows.
+        private static func questionScenes(follow: FollowModel) -> [(String, AnyView)] {
+            func settings(_ kind: SourceKind) -> SettingsModel {
+                let store = InMemorySettingsStore()
+                store.set(kind.rawValue, for: MacSettings.sourceKind)
+                store.set("https://ns.example.org", for: MacSettings.nightscoutURL)
+                let m = SettingsModel(store: store, follow: follow, version: "0.24.0")
+                m.pane = .source
+                return m
+            }
+            func view(_ m: SettingsModel) -> AnyView {
+                AnyView(
+                    SettingsView(model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {})
+                        .settingsWindow(m, width: 560, height: 620))
+            }
+            let site = settings(.nightscout)
+            site.nightscout.available = { true }
+            site.pages = [.service(.nightscout)]
+            site.nightscout.siteDraft = "https://ana.example.org"
+            site.nightscout.confirmingSite = "https://ana.example.org"
+            let juggluco = settings(.lanJuggluco)
+            juggluco.juggluco.available = { true }
+            juggluco.juggluco.state = { .another("192.168.1.24") }
+            juggluco.pages = [.service(.lanJuggluco)]
+            juggluco.juggluco.asking = true
+            let leave = settings(.sukrara)
+            leave.leave.linkState = { .active }
+            leave.leave.name = { "Marta" }
+            leave.leave.pick(.libreLinkUp, from: .settings)
+            let pen = Treatment(id: "p1", k: .rapid, a: 8.5, t: 1_792_000_000, u: 1, o: .phone, pen: "NP1")
+            let long = Treatment(id: "p2", k: .long, a: 14, t: 1_792_000_060, u: 1, o: .phone, pen: "NP2")
+            return [
+                ("settings-question-site", view(site)), ("settings-question-leave", view(leave)),
+                ("settings-question-juggluco", view(juggluco)),
+                (
+                    "question-pen",
+                    AnyView(QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen], pump: []) {}) {})
+                ),
+                (
+                    "question-pens",
+                    AnyView(
+                        QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen, long], pump: []) {}) {})
+                ),
+                (
+                    "question-again",
+                    AnyView(
+                        QuestionSheet(
+                            question: AddTreatmentView.twiceQuestion(pens: [pen, long], pump: [], again: true) {}
+                        ) {})
+                ),
+                (
+                    "question-pump",
+                    AnyView(
+                        QuestionSheet(
+                            question: AddTreatmentView.twiceQuestion(pens: [], pump: [(t: 1_792_000_000, units: 3)]) {}
+                        ) {})
+                ),
             ]
         }
 
@@ -804,6 +913,27 @@
                     m.libreLinkUp.passwordDraft = "synthetic"
                 }
                 add("librelinkup-\(name)", m, .libreLinkUp)
+            }
+            for (name, result) in [
+                ("form", DexcomShareResult?.none), ("refused", .refused(again: true)),
+                ("locked", .locked(until: now.addingTimeInterval(14 * 60))),
+                ("noanswer", .unreachable), ("ratelimited", .rateLimited), ("stopped", .stopped),
+            ] {
+                let m = settings()
+                m.dexcomShare.available = { true }
+                m.dexcomShare.now = { now }
+                m.dexcomShare.regionDraft = .ous
+                m.dexcomShare.result = result
+                if case .locked(let until) = result {
+                    var s = DexcomShareSnapshot.off
+                    s.locked = .init(region: .ous, name: "alex.example", until: until)
+                    m.dexcomShare.snapshot = { [s] in s }
+                }
+                if result != nil {
+                    m.dexcomShare.nameDraft = "alex.example"
+                    m.dexcomShare.passwordDraft = "synthetic"
+                }
+                add("dexcomshare-\(name)", m, .dexcomShare)
             }
             let alex = CareLinkPatient(username: "wearer_a", name: "Alex Example")
             let leo = CareLinkPatient(username: "wearer_e", name: "Leo Example")
@@ -934,14 +1064,14 @@
             }
             func snap(
                 _ outcome: SourceHealth.Outcome?, _ ages: [TimeInterval], email: String = "alex@example.com",
-                people: [LluPerson] = [ana], signInAgain: Bool = false
+                people: [LluPerson] = [ana], signInAgain: Bool = false, sensorAgo: Int = 4 * 86_400
             ) -> LibreLinkUpSnapshot {
                 LibreLinkUpSnapshot(
                     email: email, signInAgain: signInAgain, people: people, patient: ana.id, name: ana.name,
                     running: true, outcome: outcome,
                     readings: ages.map { Reading(t: now.addingTimeInterval(-$0), mgdl: 118) },
                     monitoring: outcome == .ok,
-                    sensor: LluSensor(serial: "0D00ABC123", start: Int(now.timeIntervalSince1970) - 4 * 86_400))
+                    sensor: LluSensor(serial: "0D00ABC123", start: Int(now.timeIntervalSince1970) - sensorAgo))
             }
             // the sources this Mac reads itself, LibreLinkUp picked
             let online = SetupModel(settings: SettingsModel(store: scratch(), follow: follow, version: "0.15.0"))
@@ -979,6 +1109,8 @@
             // Settings › Source: live (one person), several people, new terms, not shared, password refused, signed out
             let states: [(String, String, LibreLinkUpSnapshot)] = [
                 ("live", ana.id, snap(.ok, [70, 130])),
+                // its sensor's 15 days were over 9 min ago, and it still sends (#343)
+                ("pastend", ana.id, snap(.ok, [70, 130], sensorAgo: 15 * 86_400 + 540)),
                 ("several", ana.id, snap(.ok, [70], people: [ana, leo])),
                 ("terms", ana.id, snap(.terms, [1500])),
                 ("notshared", ana.id, snap(.notShared, [3000], people: [])),
@@ -1000,6 +1132,7 @@
                             now: now.timeIntervalSince1970)
                     }
                 }
+                m.sensorLife.latest = { snapshot.readings.map(\.t.timeIntervalSince1970).max() }
                 if snapshot.signInAgain { m.libreLinkUp.emailDraft = snapshot.email }
                 m.pane = .source
                 m.pages = [.service(.libreLinkUp)]
@@ -1010,6 +1143,103 @@
                             SettingsView(
                                 model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
                             ).settingsWindow(m, width: 560, height: 1120))
+                    ))
+            }
+            return out
+        }
+
+        /// Dexcom Share as the source (docs/56): the sources with it picked, Connect in each state, Settings › Source in
+        /// each health state with the sensor started by hand.
+        private static func dexcomShareScenes(follow: FollowModel) -> [(String, AnyView)] {
+            var out: [(String, AnyView)] = []
+            let now = Date()
+            let id = "ous:11111111-2222-4333-8444-555555555555"
+            func scratch(_ account: String = "", started: Bool = false) -> InMemorySettingsStore {
+                let s = InMemorySettingsStore()
+                s.set(SourceKind.dexcomShare.rawValue, for: MacSettings.sourceKind)
+                s.set(account, for: MacSettings.dexcomShareAccount)
+                if started { s.set(now.timeIntervalSince1970 - 3 * 86_400, for: MacSettings.manualStart) }
+                return s
+            }
+            func snap(
+                _ outcome: SourceHealth.Outcome?, _ ages: [TimeInterval], online: Bool = true, signInAgain: Bool = false
+            ) -> DexcomShareSnapshot {
+                DexcomShareSnapshot(
+                    name: "alex.example", region: .ous, signInAgain: signInAgain, account: id, held: id, running: true,
+                    outcome: outcome, online: online,
+                    readings: ages.map { Reading(t: now.addingTimeInterval(-$0), mgdl: 118) },
+                    monitoring: outcome == .ok)
+            }
+            var locked = DexcomShareSnapshot.off
+            locked.locked = .init(region: .ous, name: "alex.example", until: now.addingTimeInterval(14 * 60))
+            let online = SetupModel(settings: SettingsModel(store: scratch(), follow: follow, version: "0.24.0"))
+            online.pickedPhone = false
+            online.pickedKind = .dexcomShare
+            online.flow.open(.source)
+            out.append(("setup-source-online-dexcomshare", AnyView(SetupView(model: online, close: {}))))
+            // Connect: the form, refused once and twice, locked, no answer, no glucose, waiting, received
+            let connects: [(String, String, DexcomShareSnapshot, DexcomShareResult?)] = [
+                ("form", "", .off, nil),
+                ("refused", "", .off, .refused(again: false)),
+                ("refusedagain", "", .off, .refused(again: true)),
+                ("locked", "", locked, .locked(until: now.addingTimeInterval(14 * 60))),
+                ("signingin", "", .off, nil),
+                ("noanswer", "", .off, .unreachable),
+                ("ratelimited", "", .off, .rateLimited),
+                ("stopped", "", .off, .stopped),
+                ("noglucose", "", snap(.ok, []), nil),
+                ("waiting", id, snap(nil, []), nil),
+                ("received", id, snap(.ok, [60]), nil),
+            ]
+            for (name, account, snapshot, result) in connects {
+                let m = SetupModel(
+                    settings: SettingsModel(store: scratch(account), follow: follow, version: "0.24.0"))
+                let dexcom = m.settings.dexcomShare
+                dexcom.snapshot = { snapshot }
+                dexcom.available = { true }
+                dexcom.now = { now }
+                dexcom.regionDraft = .ous
+                dexcom.result = result
+                dexcom.busy = name == "signingin"
+                if result != nil || dexcom.busy {
+                    dexcom.nameDraft = "alex.example"
+                    dexcom.passwordDraft = "synthetic"
+                }
+                m.flow.open(.follow)
+                out.append(("setup-connect-dexcomshare-\(name)", AnyView(SetupView(model: m, close: {}))))
+            }
+            let states: [(String, String, DexcomShareSnapshot)] = [
+                ("live", id, snap(.ok, [70])),
+                ("late", id, snap(.ok, [9 * 60])),
+                ("nothingnew", id, snap(.ok, [35 * 60])),
+                ("noglucose", id, snap(.ok, [])),
+                ("noanswer", id, snap(.server, [20 * 60])),
+                ("offline", id, snap(.network, [20 * 60], online: false)),
+                ("wait", id, snap(.rateLimited, [20 * 60])),
+                ("stopped", id, snap(.retired, [60 * 60])),
+                ("refused", id, snap(.refused, [25 * 60], signInAgain: true)),
+                ("signedout", "", .off),
+                // another account signed in: *Is it the same person?*
+                ("another", id, snap(.ok, [70])),
+            ]
+            for (name, account, snapshot) in states {
+                let store = scratch(account, started: name == "live")
+                let m = SettingsModel(store: store, follow: follow, version: "0.24.0")
+                m.dexcomShare.snapshot = { snapshot }
+                if name == "another" { m.dexcomShare.confirming = "ous:99999999-2222-4333-8444-555555555555" }
+                m.dexcomShare.available = { true }
+                m.dexcomShare.now = { now }
+                m.dexcomShare.regionDraft = .ous
+                m.sensorLife.now = { now }
+                m.pane = .source
+                m.pages = [.service(.dexcomShare)]
+                out.append(
+                    (
+                        "settings-source-dexcomshare-\(name)",
+                        AnyView(
+                            SettingsView(
+                                model: m, loginItem: nil, updates: Self.updates, openFollow: {}, openAbout: {}
+                            ).settingsWindow(m, width: 560, height: 760))
                     ))
             }
             return out

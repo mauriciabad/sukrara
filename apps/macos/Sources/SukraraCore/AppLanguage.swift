@@ -8,8 +8,20 @@ import Foundation
 public enum AppLanguage: String, Sendable {
     case en, es
 
-    /// The language's locale: its decimal separator ("4,5u" in Spanish), its sentence case.
-    public var locale: Locale { Locale(identifier: rawValue) }
+    /// The locale every number is written in: this Mac's own when it is in this language, so the decimal separator is its
+    /// region's or the one chosen in System Settings ("4,5u" in English with Spain's formats, as in every other app and
+    /// on Android), else the language's.
+    public var locale: Locale {
+        #if DEBUG
+            if Self.forced != nil { return Locale(identifier: rawValue) }
+        #endif
+        return locale(on: .current)
+    }
+
+    /// `locale` on a Mac whose own is `mac`.
+    func locale(on mac: Locale) -> Locale {
+        mac.language.languageCode?.identifier == rawValue ? mac : Locale(identifier: rawValue)
+    }
 
     public static var current: AppLanguage {
         #if DEBUG

@@ -170,8 +170,11 @@ struct SourceChoices: View {
         }
         Section {
             ListMap(list: .online, state: state)
-            ForEach([SourceKind.libreLinkUp, .miniMed, .nightscout].filter { $0 != pumps?.source }, id: \.self) {
-                row($0)
+            ForEach(
+                [SourceKind.libreLinkUp, .dexcomShare, .miniMed, .nightscout].filter { $0 != pumps?.source }, id: \.self
+            ) {
+                // no Dexcom has been read with it yet
+                row($0, tag: $0 == .dexcomShare ? L10n.t("Untested") : nil)
             }
         } header: {
             GroupHeader(L10n.t("An online account · needs internet"))
@@ -185,7 +188,10 @@ struct SourceChoices: View {
         Section {
             ListMap(list: .sensor, state: state, greyed: phoneOnly)
             sensor("FreeStyle Libre 3, 3 Plus", L10n.t("Every minute, offline, no other app"), .libre3)
-            sensor("Dexcom G7, ONE+, Stelo, G6", L10n.t("Every 5 min, offline, beside the Dexcom app"), .dexcomG7)
+            sensor(
+                "Dexcom G7, ONE+, Stelo, G6",
+                L10n.t("Every 5 min, offline, with the readings you missed. A G6, without the Dexcom app"), .dexcomG7,
+                instead: L10n.t("Only on an Android phone. On this Mac, a G6, G7 or ONE+ comes through Dexcom Share"))
             sensor(L10n.t("Another sensor"), "Accu-Chek SmartGuide, AiDEX X, LinX", .other)
         } header: {
             GroupHeader(L10n.t("Sukrara reads the sensor"), greyed: phoneOnly)
@@ -203,8 +209,11 @@ struct SourceChoices: View {
         }
     }
 
-    private func sensor(_ title: String, _ detail: String, _ look: SensorLook) -> some View {
-        PickRow(title: title, detail: detail, greyed: phoneOnly, says: false) {
+    /// `instead`: the group's reason, with how this Mac reads that sensor.
+    private func sensor(_ title: String, _ detail: String, _ look: SensorLook, instead: String? = nil) -> some View {
+        PickRow(
+            title: title, detail: detail, greyed: instead.map { Greyed(reason: $0) } ?? phoneOnly, says: instead != nil
+        ) {
         } picture: {
             DrawnPicture(image: look.image)
         }

@@ -32,6 +32,10 @@ it (null / absent without one), never the trend the wearer's phone shows: every 
 readings it has, with the mirrored *Trend arrow* setting ([contracts/trend](../trend/README.md), #204). An alert
 event's `r` is the trend's rate the wearer's alert showed ([Alerts](#alerts--v2-addition-2026-10-17-investigation-15)).
 
+No reading says it was **imported** (Import history), and a follower's *No data* must not take one for the source speaking: the
+wearer's phone sends an imported reading newer than its source's own last one only with the source's next reading, or once it is
+5 h old ([SPEC §1 "Imported readings"](../alerts/SPEC.md)).
+
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
 | **live** | 21078 | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":5,"t":unix_s,"sgv":mgdl,"r":rate|null,"dev":src,"ss"?,"se"?,"sw"?}` → `G_n`; or reading-less `{"v":5,"ss","se","sw"}` ([sensor life](#sensor-life)) |
@@ -78,6 +82,24 @@ whose `sid` differs from the one the follower already has is rejected: a stream'
   ("spam" after ~47 events).
 - **Addressable events need strictly increasing `created_at`** per (author, kind, `d`) — two versions in the same
   second are rejected ("replaced: have newer event"), which can leave a stale owner backup.
+- **Several hours sent at once: the newest first, and each older one a second earlier** (`created_at` = now − how many
+  hours ago it is). With one time for the whole day a follower let in got the oldest hour first, and since *No data*
+  counts from the first glucose of a new source ([alerts SPEC](../alerts/SPEC.md) "The source's start") it rang until the
+  newest hour came (25 Dec 2026). The order is the sender's to keep: a follower takes the hours as they come
+  ([sync/first-hours.json](sync/first-hours.json)). An hour that went out while the phone's clock was ahead keeps its
+  late `created_at` until the time gets there or the app starts again (strfry refuses anything over 15 minutes ahead); no
+  other hour is stamped after it.
+- **In which order a relay hands out what it stores is its own choice.**
+  [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) has the latest `created_at` first, one second's events
+  by id, only for a filter with a `limit`, and the followers' filter for the hours has none. The default relays give the
+  latest first all the same (their code, read 25 Dec 2026):
+  [strfry](https://github.com/hoytech/strfry/blob/master/src/DBQuery.h) (nos.lol, relay.primal.net, nostr.mom), of one
+  second the last that came first; [memlay](https://github.com/v0l/memlay/blob/HEAD/src/store/index.rs)
+  (relay.snort.social), of one second by id. Without a `limit`
+  [nostr-rs-relay](https://github.com/scsibug/nostr-rs-relay/blob/master/src/repo/sqlite.rs) and
+  [nostream](https://github.com/cameri/nostream/blob/main/src/repositories/event-repository.ts) give the **oldest** first:
+  there a follower let in would hear a false *No data*. So before a relay becomes a default one, ask it for stored events
+  without a `limit` and see that the latest comes first (`relay_probe.py` doesn't look at that).
 - Gift wraps' outer `created_at` is randomised up to 2 days into the past (NIP-59): subscribe with `since` ≥ 3 days.
 - The owner's inbox (wraps to `I`) is subscribed **without `since`**, so a phone that was off still gets every request
   the relays keep; the relays send them all again at each connect. The owner handles each wrap once: it remembers the
@@ -162,7 +184,8 @@ entries, deletes.
   signed it and names the link (Settings → Share with people → Nearby devices). Unnamed links aren't listed. No old
   `HELLO` without `id` is supported.
 - BLE: every treatment event is pushed to subscribed centrals like any publish; the `HELLO` backlog also carries the
-  treatment events of the last 30 days (newest 200), after the chunks and before live.
+  treatment events of the last 30 days (newest 200), before the glucose ("The backlog" in
+  [Bluetooth link](#bluetooth-link)).
 - Sukrara for Mac follows over v2 like any follower; while it is a writer, its entries go over v2 only (not the
   legacy Mac link), so "Can add treatments" governs the Mac too. The legacy link (SPEC §2) refuses entries unless the
   wearer explicitly allows that unauthenticated path on the phone.
@@ -176,7 +199,7 @@ entries, deletes.
   "since": now − 30 d}`; re-issued when the roster's devices or writers change. Over BLE they arrive unasked.
 - Accept iff: valid signature; author ∈ current `roster.devices ∪ roster.writers`; `gk` names a known epoch
   (unknown `gk` from a device ⇒ rekey request, as for chunks); NIP-44 decrypt with `(G_n.sec, author.pub)`;
-  `d` == `H("cgm2:tr:"+sid+":"+id)`; `k` ∈ `rapid|long|carbs|note`; **writer scope**: a writer's version only for a
+  `d` == `H("cgm2:tr:"+sid+":"+id)`; `k` ∈ `rapid|long|carbs|note|site`; **writer scope**: a writer's version only for a
   new `id` or one that writer created. When the wearer's copy of a writer's entry (`o` = `follower`) came first, the
   writer's own copy is ignored (the echo already holds it), not counted as a rejection. A wearer's own entry (`o` ≠
   `follower`) signed by a device replaces a version a writer created first for that `id`, whatever its `u` (a writer
@@ -212,6 +235,11 @@ plain and long write).
   (same limits as a plain write; out of order or over 512 bytes = refused and the central dropped). Each central has
   at most one such queue (≤ 512 bytes); it is dropped by an Execute Write that cancels, by the central disconnecting,
   and **30 s after its last part** without an Execute Write, like a reassembly buffer.
+- **The backlog** (after each `HELLO`), in this order: the roster; the settings, the source status, the pump and the last
+  alert; the treatments; the newest live event; the hours, the latest `created_at` first; the gift wraps. What an alert
+  depends on comes before the glucose, so a follower with its own rules knows of the carbs when it hears of the low, and
+  the glucose of now before older glucose, also when the live event has no reading ("Sensor life"), as over the relays
+  (*Relay rules*).
 - **Which owner**: a follower writes nothing but `HELLO` until the phone's `INFO` proves it is its wearer's. Once the
   follower knows `sid`, `m` is checked first: only `m` over one of its **last 4** `HELLO` nonces makes the phone its
   wearer's (a recorded `INFO` answers an older nonce; a pairing `i` is public, so a copied `i` never proves anything),
@@ -237,7 +265,7 @@ settings: [`spikes/alerts/SPEC.md`](../alerts/SPEC.md); report: [docs/15](../../
   what the rules decide without them, so followers keep alerting while the wearer has muted its phone (SPEC §2,
   2026-10-21).
 - Sent at once on relays (LIVE lane, also when the upload interval batches readings) and over BLE (backlog key
-  `alert`, next to `live`).
+  `alert`, before the treatments and `live`).
 - Followers subscribe with `kinds: [21078, 21079]` in the live REQ, apply the live acceptance rules, dedupe by event
   id, drop `type ≠ "alert"` and anything with `at` older than 10 min.
 - **`show`** (#195, [alerts SPEC §1 "Showing an alert"](../alerts/SPEC.md)): the episode's alert is on screen again
@@ -342,17 +370,19 @@ working phone means the child's phone shows the problem too (and often its fix),
 
 - `src`: where the wearer's phone gets the glucose, a [sources.json](../sources/sources.json) id a wearer shares from:
   `sensor` (Sukrara reads it), `phoneApp` (Juggluco on the phone), `nightscout`, `libreLinkUp`, `miniMed` (MiniMed
-  Mobile's notification and / or CareLink, docs/51).
+  Mobile's notification and / or CareLink, docs/51), `dexcomApp` (the Dexcom app's notification), `dexcomShare`
+  (docs/56).
 - `st`: how that source is doing, one of [sources/status.json](../sources/status.json) `states`: the online sources'
   [health](../sources/health.json) states (`live`, `late`, `connecting`, `noNewReadings`, `offline`, `unreachable`,
   `signedOut`, `rateLimited`, `actionNeeded`, `notShared`, `stopped`, `warmingUp`, `maintenance`) and the phone's own
   no-data reasons (`noReadings`, `bluetoothOff`, `twoApps`, `scanNeeded`, `pairAgain`, `needsThem`, `ended`,
   `noSensor`, `monitoringStopped`, `clockBehind`, `appMissing`, `appUnreachable`, `appRefused`; MiniMed's
-  `notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`). Which wearer state
+  `notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`; the Dexcom app's `dexcomAccess`,
+  `dexcomMissing`, `dexcomQuiet`, `dexcomChanged`). Which wearer state
   gives which: status.json `wearer` (Android `WearerStatus`, `WearerStatusTest`).
 - `sensor`: the sensor family when the phone reads the sensor itself (`src` `sensor`: `libre3`, `dexcom-g7`,
   `dexcom-g6`, `accu-chek-smartguide`, `aidex-x`, the reading ids of sources.json). Left out when the source doesn't
-  say it (LibreLinkUp, Nightscout, Juggluco). Never a serial: the family is all a follower shows.
+  say it (LibreLinkUp, Nightscout, Juggluco, the Dexcom app, Dexcom Share). Never a serial: the family is all a follower shows.
 - `until`: LibreView's maintenance end, with `st` `maintenance`, when Abbott's status page gives one.
 - `every`: the most seconds until the phone's next sign of life (its next status or reading): 300, or the
   *Upload interval* when longer (60–3600; a receiver clamps it, missing = 300).
@@ -371,7 +401,7 @@ Followers already see the glucose; this only says where it stopped.
   settings subscription). Accept iff the signature is valid, author ∈ `roster.devices`, `gk` is a known epoch, it
   decrypts, `d` matches, `v == 4`, `type == "status"`; `created_at` later than now + 300 s is `rejected:status-in-future`
   (a clock ahead would keep a dead phone "connected"); the newest `created_at` wins (`ignored:status-older`). Unknown
-  `src`, `st` or `sensor` values are kept and shown as unknown (so MiniMed's, #216, came with no version change).
+  `src`, `st` or `sensor` values are kept and shown as unknown (so MiniMed's, #216, and Dexcom's, docs/56, came with no version change).
   Pinned by [sync/source-status.json](sync/source-status.json).
 - **Heard** = the newest of the newest reading's `t` and the newest status's `created_at` (never later than now),
   persisted. **Connected** = heard within `2 × every + 120` s (12 min at 300): status.json `connected`.
@@ -487,8 +517,8 @@ one message whose shape **never changes in any version** (THE VERSION RULE,
 |---|---|---|---|---|
 | **version** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` (or a one-time key, below) | `["p", I]`, `["expiration", now + 7 d]` | `{"v":5,"type":"version"}`: the sender's version, nothing else |
 
-- **A follower** whose wearer's events are of an older `v` sends it once a run as soon as it sees one, then at most
-  daily while it lasts (Android `FollowerEngine.tellVersion`, Mac `FollowerRuntime.tellVersion`).
+- **A follower** whose wearer's app is the one to update (Acceptance rules, *Another version*) sends it once a run as
+  soon as it knows, then at most daily while it lasts (Android `FollowerEngine.tellVersion`, Mac `FollowerRuntime.tellVersion`).
 - **Someone opening an invite** of an older invite `v` (from the link's own identity) sends it from a one-time key:
   nothing of theirs exists before *Follow* (Android `FollowerEngine.lookUp`, Mac `lookUpInvite`). The same for a
   *Pair nearby* offer whose INFO `v` is older, once a search, to its `i` over its `relays` (Android
@@ -685,8 +715,11 @@ profile = {"name": "Alex", "avatar": {"v": 1, "c": 0, "s": "cube", "a": 45, "n":
 3. Owner app sees the request at once (its inbox subscription is open while sharing runs), shows "Mom's phone wants
    to see your glucose — Allow / Deny" with the owner's label for the invite and no code; the follower's match code is
    typed only when `others` > 0 (see [Invite link / QR](#invite-link--qr)).
-4. Allow → owner sends a *key delivery* for the current epoch, records `F` in the follower list and the owner backup,
-   and republishes the last 24 h of chunks (paced, newest hour first) so the new follower gets a complete, fresh copy.
+4. Allow → owner sends the newest hour's chunk again and then a *key delivery* for the current epoch, records `F` in the
+   follower list and the owner backup, and republishes the last 24 h of chunks (newest hour first, in time too: *Relay
+   rules*) so the new follower gets a complete, fresh copy. The hour goes before the key because a follower asks for the
+   hours the moment it has the key, and what the relays keep of this hour is as old as the wearer's *Upload interval*. To a
+   follower without the key it is one more event it can't open yet: ignored, not remembered, no rekey request.
 5. Follower decrypts the delivery, then: fetch roster → backfill chunks (`#c` + `authors = roster.devices`) → follow live.
 
 **Missing history** (Sukrara, 2026-10-16): after a full backfill the follower checks the last 12 h. Hours without a
@@ -785,9 +818,12 @@ all unmerged as of 2026-10.)
 - Another version (THE VERSION RULE, [docs/48](../../docs/48-release-versioning.md#when-versions-differ)): a payload
   whose `v` is a whole number other than the one this app reads, found once the event passed its signature, epoch,
   author and decryption (so a stranger can't cause it), is rejected as `version`, and the follower keeps which app to
-  update: this one when the `v` is newer, else the wearer's. The next event it accepts clears it; it isn't persisted
-  (the relays bring the wearer's events again). The app shows it as the no-data reason, over the last value too
-  ([sync/other-version.json](sync/other-version.json)). The wearer the same for a follower's messages: a gift wrap to
+  update: this one when the `v` is newer, else the wearer's. **The message the wearer's phone sent last decides**, not
+  the one that arrived last: by its `created_at` (a gift wrap's rumor's; never later than now), and after a restart
+  against the newest live event or status read before it. One of an older `v` counts only when sent in the last 2 h
+  (twice the longest *Upload interval*), so what the relays bring back from before the wearer's update says nothing, and
+  neither does a writer's entry (#408). It isn't persisted. The app shows it as the no-data reason, over the last value
+  too ([sync/other-version.json](sync/other-version.json)). The wearer the same for a follower's messages: a gift wrap to
   the identity (request, profile, rekey, history, leave), a writer's entry, or a Bluetooth HELLO whose proof names an
   active follower, of another `v`, changes nothing and marks that follower's row (newer: this phone updates); the
   follower's next readable message clears it.

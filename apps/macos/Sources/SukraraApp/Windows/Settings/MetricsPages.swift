@@ -283,8 +283,10 @@ private struct HeaderPicture: View {
     let width: CGFloat
 
     var body: some View {
-        ExamplePicture(picture: picture, config: model.drawn(config), unit: model.unit, width: width)
-            .padding(.bottom, 4)
+        ExamplePicture(
+            picture: picture, config: model.drawn(config), unit: model.unit, quiet: model.exampleQuiet, width: width
+        )
+        .padding(.bottom, 4)
     }
 }
 

@@ -75,7 +75,8 @@ public enum FlowCases {
             s.device = .mac
             s.whose = .unsaid
             if let list { return list == "sensor" ? nil : FlowMap.list(FlowList(rawValue: list)!, s) }
-            if s.source == .sensor || s.source == .phoneApp || s.pump == .omnipod5 || s.pump == .aaps { return nil }
+            let onPhone: [FlowSource?] = [.sensor, .phoneApp, .dexcomApp]
+            if onPhone.contains(s.source) || s.pump == .omnipod5 || s.pump == .aaps { return nil }
             return FlowMap.of(s)
         }
     }
@@ -83,6 +84,8 @@ public enum FlowCases {
     public struct File: Decodable, Sendable {
         public let words: [String: [String: String]]
         public let sentences: [String: [String: String]]
+        public let beat: [String: Double]
+        public let pace: [String: Double]
         public let cases: [Case]
     }
 

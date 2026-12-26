@@ -33,14 +33,27 @@ class SmartGuideDriverTest {
     val sentLog = SentLog()
 
     private val trace = Trace.of("smartguide")
-    private val nowMs = 1_800_000_000_000L
-    private val nowS = nowMs / 1000
+    private var nowMs = 1_800_000_000_000L
+    private val nowS get() = nowMs / 1000
+
+    /** The phone's monotonic clock: it goes on with [pass], never with [setClock]. */
+    private var elapsedMs = 5_000_000L
+
+    private fun pass(minutes: Int) {
+        nowMs += minutes * 60_000L
+        elapsedMs += minutes * 60_000L
+    }
+
+    private fun setClock(byS: Long) {
+        nowMs += byS * 1000
+    }
+
     private val chars = setOf(CgmService.MEASUREMENT, CgmService.STATUS, CgmService.RACP, CgmService.SOCP)
 
     private fun driver(
         events: BrandEvents,
         pairing: Pairing = Pairing.scanned(SensorProfile.SmartGuide, "", 1L),
-    ) = SmartGuideDriver(pairing, events, clockMs = { nowMs }, log = { SentLog.line(it) })
+    ) = SmartGuideDriver(pairing, events, clockMs = { nowMs }, elapsedMs = { elapsedMs }, log = { SentLog.line(it) })
 
     /** Bonded, subscribed, and the session start known from a status read: 4762 minutes ago. */
     private fun running(events: BrandEvents, link: BrandLink = BrandLink()): SmartGuideDriver =
@@ -133,6 +146,59 @@ class SmartGuideDriverTest {
         assertEquals(nowS, events.readings.single().epochSec)
         assertEquals(12.0, events.readings.single().sensorRate!!, 1e-6)
         assertEquals(listOf(nowS - 3_600), events.history.map { it.epochSec })
+    }
+
+    /** #357: the phone's clock set back or forward while connected: the next value counts, timed now; a stored one keeps its age. */
+    @Test
+    fun theClockSetBackOrForwardTheNextValueIsLive() {
+        for (by in listOf(-3600L, 3600L, -90L, 90L)) {
+            val events = BrandEvents()
+            val d = running(events)
+            d.onNotification(CgmService.MEASUREMENT, record(0x00, 0x0064, 4762))
+            pass(5)
+            setClock(by)
+            d.onNotification(CgmService.MEASUREMENT, record(0x00, 0x003E, 4767))
+            assertEquals("clock $by s", listOf(100, 62), events.readings.map { it.mgdl })
+            assertEquals("clock $by s", nowS, events.readings.last().epochSec)
+            d.onNotification(CgmService.MEASUREMENT, record(0x00, 0x0064, 4707))
+            assertEquals("clock $by s", listOf(nowS - 3600), events.history.map { it.epochSec })
+        }
+    }
+
+    /**
+     * #357: the clock changed while the app was closed: the status read at the connection puts the start right, and a value
+     * that comes before it isn't timed from the old one (the stored values asked for next bring it again).
+     */
+    @Test
+    fun theClockChangedWhileTheAppWasClosed() {
+        for (by in listOf(-3600L, 3600L)) {
+            val saved = nowS - 4762 * 60L - by
+            val events = BrandEvents()
+            val link = BrandLink()
+            val d = driver(events, Pairing.scanned(SensorProfile.SmartGuide, "", 1L).copy(startEpoch = saved))
+            d.onConnected(link, chars, 0)
+            d.onNotification(CgmService.MEASUREMENT, record(0x00, 0x003E, 4762))
+            assertTrue("clock $by s", events.readings.isEmpty() && events.history.isEmpty())
+            assertEquals("asked again: one stopped flag never silences the connection", "read 2AA9", link.ops.last())
+            d.onStatusRead(trace["status"])
+            assertEquals("write 2A52 ${CgmService.reportRecordsFrom(4762 - 24 * 60).hex()}", link.ops.last())
+            d.onNotification(CgmService.MEASUREMENT, record(0x00, 0x003E, 4762))
+            assertEquals("clock $by s", nowS, events.readings.single().epochSec)
+            assertEquals("clock $by s", listOf(saved + by), events.starts)
+        }
+    }
+
+    /** Whole minutes: the status read again at any second of its minute never moves the start, so a value keeps its time. */
+    @Test
+    fun aStatusReadAgainMovesNothing() {
+        val events = BrandEvents()
+        val d = running(events)
+        for (s in listOf(20L, 20L, 19L)) {
+            nowMs += s * 1000
+            elapsedMs += s * 1000
+            d.onStatusRead(trace["status"])
+        }
+        assertEquals(1, events.starts.size)
     }
 
     @Test

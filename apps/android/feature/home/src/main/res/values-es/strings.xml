@@ -8,7 +8,6 @@
     <string name="home_add_treatment">Añadir tratamiento</string>
     <string name="home_treatment">Tratamiento</string>
 
-    <string name="home_a11y_just_now">ahora mismo</string>
 
     <string name="reason_setup_title">Sukrara aún no está configurada</string>
     <string name="reason_setup_body">Elige de quién es la glucosa que muestra este móvil y de dónde viene.</string>
@@ -53,7 +52,9 @@
     <string name="reason_ended_body">Este sensor ha llegado a su fin. Ponte uno nuevo y emparéjalo.</string>
     <string name="reason_ended_body_libre">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en la app Libre.</string>
     <string name="reason_ended_body_libre_move">Este sensor ha llegado a su fin. Inicia el nuevo en la app Libre, o en Sukrara para leerlo directamente.</string>
+    <string name="reason_ended_body_dexcom">Este sensor ha llegado a su fin. Ponte uno nuevo e inícialo en la app Dexcom.</string>
     <string name="reason_ended_open_libre">Abrir la app Libre</string>
+    <string name="reason_ended_open_dexcom">Abrir la app Dexcom</string>
     <string name="reason_ended_open_juggluco">Abrir Juggluco</string>
     <string name="reason_ended_start_here">Iniciarlo en Sukrara</string>
     <string name="banner_minimed_title">Lee también MiniMed Mobile</string>
@@ -85,12 +86,17 @@
     <string name="reason_wearer_silent_never">Aún no ha llegado nada. Puede que su móvil esté apagado, sin conexión o sin batería.</string>
     <string name="reason_site_title">No hay lecturas de Nightscout</string>
     <string name="reason_llu_title">No hay lecturas de LibreLinkUp</string>
+    <string name="reason_dexcom_title">No hay lecturas de Dexcom Share</string>
     <string name="reason_site_unreachable">Tu sitio de Nightscout no responde. Sukrara sigue intentándolo; revisa la dirección en Ajustes › Fuente.</string>
     <string name="reason_site_action">Fuente</string>
     <string name="reason_maintenance_body">Abbott está haciendo mantenimiento de LibreView, así que LibreLinkUp no envía glucosa. Vuelve sola cuando acabe. Para tener glucosa mientras tanto, cambia la fuente.</string>
     <string name="reason_maintenance_action">Cambiar fuente</string>
     <string name="reason_maintenance_read_sensor">Leer el sensor en Sukrara</string>
-    <string name="reason_site_not_connected">Conecta tu sitio de Nightscout en Ajustes › Fuente, o espera un momento mientras Sukrara llega a él.</string>
+    <string name="reason_not_signed_in_title">Sin iniciar sesión en %1$s</string>
+    <string name="reason_not_signed_in_body">Inicia sesión para ver la glucosa aquí. Ninguna alerta suena hasta entonces.</string>
+    <string name="reason_sign_in_action">Iniciar sesión</string>
+    <string name="reason_no_site_title">Ningún sitio de Nightscout conectado</string>
+    <string name="reason_no_site_body">Conéctalo para ver la glucosa aquí. Ninguna alerta suena hasta entonces.</string>
     <string name="reason_no_readings_title">No llegan lecturas del sensor</string>
     <string name="reason_no_readings_body">Última lectura %1$s. Mantén el móvil cerca del sensor; se reconecta solo.</string>
     <string name="reason_no_readings_never">Aún no hay lecturas. Mantén el móvil cerca del sensor; se reconecta solo.</string>
@@ -116,6 +122,8 @@
     <string name="home_quiet_hidden">Advertencia oculta. Ajustes › Fiabilidad de las alertas la vuelve a mostrar.</string>
     <string name="req_unlocked">Comprueba una vez que las alertas suenan con el teléfono desbloqueado: envía una alerta de prueba.</string>
     <string name="req_bluetooth">El Bluetooth o el permiso de dispositivos cercanos está desactivado.</string>
+    <string name="banner_earlier_title">El historial anterior sigue en este móvil</string>
+    <string name="banner_earlier_text">Sukrara no ha podido eliminarlo y sigue intentándolo. Ayuda tener espacio libre en el móvil. Hasta que se elimine, no se comparte ni se sube nada. Las lecturas y las alertas siguen.</string>
     <string name="banner_full_title">El almacenamiento del teléfono está lleno</string>
     <string name="banner_full_text">Sukrara no puede guardar lecturas nuevas. Las alertas siguen funcionando, pero lo que no se guarda se pierde si el teléfono se reinicia.</string>
     <string name="banner_full_action">Liberar espacio</string>
@@ -151,6 +159,8 @@
     <string name="banner_garmin_on">Enviando a tu reloj. Se cambia en Ajustes › Compartir con apps › Garmin.</string>
     <string name="banner_lv_behind_title">LibreView no recibe tu glucosa</string>
     <string name="banner_lv_behind_text">Nada desde %1$s.</string>
+    <string name="banner_lv_waits_title">Glucosa anterior sin enviar a LibreView</string>
+    <string name="banner_lv_waits_text">Puede que ya la enviara otra app u otro móvil. Tú decides.</string>
     <string name="banner_clinic_title">Comparte tus datos con tu clínica</string>
     <string name="banner_clinic_text">Sube tus lecturas y tratamientos a LibreView o Tidepool para que tu equipo médico los vea.</string>
     <string name="banner_clinic_libreview">LibreView</string>
@@ -166,7 +176,7 @@
     <string name="home_no_browser">Ninguna app de este móvil puede abrir el enlace.</string>
     <string name="home_sensor_ends">El sensor termina en %1$s</string>
     <string name="home_show_countdown">Mostrar cuenta atrás</string>
-    <string name="home_sensor_ended">El sensor terminó hace %1$s</string>
+    <string name="home_sensor_past_end">El sensor lleva %1$s en tiempo extra. Las lecturas pueden parar en cualquier momento.</string>
     <!-- Las primeras 12 horas de un sensor nuevo; %1$s = cuándo terminan (hora del día) -->
     <string name="home_sensor_early">Sensor nuevo: las lecturas pueden ser menos precisas hasta las %1$s. Si una no cuadra con cómo te sientes, compruébala con un glucómetro.</string>
 
@@ -219,6 +229,9 @@
     <string name="home_treatment_retry_label">Reintentar el envío de %1$s</string>
     <string name="home_treatment_deleted">Borrado: %1$s</string>
     <string name="home_treatment_deleted_clinic">Borrado: %1$s. También se quita de LibreView.</string>
+    <string name="home_treatment_not_deleted">Tratamiento sin eliminar. Inténtalo de nuevo.</string>
+    <string name="home_treatment_not_saved">Tratamiento sin guardar. Inténtalo de nuevo.</string>
+    <string name="home_treatment_not_undone">Sin deshacer. Inténtalo de nuevo.</string>
     <string name="home_treatment_in_clinic">En LibreView</string>
     <string name="home_treatment_not_in_clinic">Aún no está en LibreView</string>
     <string name="home_treatment_clinic_updating">LibreView tiene una versión anterior: actualizando</string>
@@ -375,7 +388,19 @@
     <string name="banner_crash_text">Funciona de nuevo desde las %1$s. Un informe ayuda a arreglarlo.</string>
     <!-- the tip of Graph and metrics (#303) -->
     <string name="banner_guide_action">Ver ejemplos</string>
+    <!-- the tip after a car was connected once (#366) -->
+    <string name="banner_car_title">La glucosa en tu coche</string>
+    <string name="banner_car_text">En la portada de tu música, con Android Auto</string>
+    <string name="banner_car_action">Configurar</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>
+    <!-- An alarm's page over the lock screen (#368) -->
+    <string name="alarm_over">La alerta ha terminado</string>
+    <!-- the other alerts up, as in the notification: "Also: Falling fast" -->
+    <string name="alarm_also">También: %1$s</string>
+    <string name="alarm_mute">Silenciar</string>
+    <string name="alarm_close">Cerrar</string>
+    <string name="alarm_close_does">parar el sonido y dejar la alerta activa</string>
+    <string name="alarm_open_app">Abrir Sukrara</string>
 </resources>

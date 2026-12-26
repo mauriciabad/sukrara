@@ -9,7 +9,9 @@ How the Sukrara apps are built. The rules are in
 | Path | What |
 |---|---|
 | `apps/android/` | the Android app (Gradle root: own `settings.gradle.kts`, wrapper, `build-logic/`) |
+| `apps/ios/` | the iPhone app, in development (`Sukrara.xcodeproj`, `App/`, `Widget/`, `Shared/`, `Sensor/`, `Tests/`), on the Mac app's packages; `Kotlin/`: Android's own sharing compiled for it |
 | `apps/macos/` | the Mac app (SwiftPM root: `Package.swift`, `Sources/`, `Tests/`, `Bundle/`) |
+| `apps/windows/` | the Windows app (.NET solution: `Sukrara.slnx`, `src/`, `tests/`), a twin of the Mac app file by file ([PORTING.md](../apps/windows/PORTING.md)) |
 | `contracts/` | what every app agrees on and is tested against: alert spec + scenarios, graph fixtures + surface registry, settings schema, protocols + vectors, treatment / export / pen fixtures ([README](../contracts/README.md)) |
 | `assets/brand/` | icons and brand art for the apps and the docs |
 | `poc/` | the frozen research PoC and its investigations; buildable, never changed |
@@ -17,7 +19,7 @@ How the Sukrara apps are built. The rules are in
 | `changes/` | the change files: what each app's next release says (`apps: [...]`, `kind: fix \| feature`, the bullet) |
 
 Each app has its own version, CHANGELOG and releases (`contracts/apps/apps.json`, docs/48): `apps/android/VERSION`,
-`apps/macos/VERSION`, each Connect IQ manifest's (`0.12.0` → versionCode / CFBundleVersion 12000).
+`apps/macos/VERSION`, the iPhone's `apps/ios/Config/Version.xcconfig`, each Connect IQ manifest's (`0.12.0` → versionCode / CFBundleVersion 12000).
 
 ## Identity and storage
 
@@ -165,6 +167,35 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 - `AlertHolds` (`:monitor`): what an install waits for, from the alert runtime's saved `AlertState` (episodes whose
   notification is up, a very low that is on, a follower's mirrored alerts) and the hub's live `firingKinds`.
 
+### Android Auto: `:car`
+
+The glucose on the cover of whatever music plays, on the car's screen only ([docs/58](58-android-auto.md), #366). A module of its own
+(the module list's one exception besides vendored code), because it must be able to go without touching anything: Android Auto may stop
+showing undeclared media sessions. It depends on `:core:model` and `:core:graph` alone; `AppGraph` hands it flows (`CarInflow`), the
+state file `car` (a car was seen once) and Sukrara's one notification access (`:app` `CarMusicAccess`, the only file of it that names
+`ListenerAccess`). The manifests of both builds say no word about cars (`ManifestTest`). The widgets take one thing from it, whether the
+phone is connected to Android Auto (`CarState.connected`): should `:car` go, `AndroidCarLink` stays for them.
+- **Life.** `CarModule.start()` (after the unlock) registers one receiver (`AndroidCarLink`: Android Auto's connection broadcast, then its
+  provider with an unstable client; asked again as the phone's screen goes on or off, for a goodbye that never came). With the switch on and a car connected, everything runs in one coroutine on a thread of its own
+  (`drive()`); the car's end, the switch or a failure ends it and takes the card away. No service, no wake lock, no alarm of its own; with
+  the monitoring service gone the card goes too, because nothing would bring the next reading. Whatever throws is reported (`Survived`) and closes the card:
+  the alerts ring in this process.
+- **Decisions, pure:** `CarCard.of` (which card), `PlayPosts` (what it says after the music, in order), `MusicChoice` (which session is the
+  music: the one Android gives the media keys to), `CarFaces` (where a value may go, with `CarFacts`: what the bench has shown of Android Auto,
+  and the strictest of what only a car can show), `PictureAge`, `valueOldAt` (when a cover's number is struck everywhere); and
+  `:core:graph`'s `CarChoices.cover` (the settings' look, form, metrics: the settings page's preview draws the same).
+- `CarController` is when: it posts every state at once, lets a new title wait at most 300 ms for its picture, draws again at the picture's own next
+  step, and closes the card when a picture that is due hasn't come after 30 s. It replaces the card when the car still holds a number
+  that is struck everywhere else, or another person's; the new one says "paused" for its first 3 s, so that Android Auto leaves it behind (docs/58 "A
+  card that was swiped away").
+- `CardLife` is how a card ends and when the next one may begin, one for all drives: the session ends once the car has opened the song's own cover, a
+  goodbye is taken back by whoever opens the card again, and after an end none begins for 10 s (docs/58 "How a card ends").
+- `SessionWatch` hears the other apps' media sessions and passes the car's buttons and raw keys to the one on the card, never to "whoever gets the
+  keys now"; `AndroidCardSession` is Sukrara's own framework `MediaSession` (no sound, no focus, no notification); `GlucosePainter` draws
+  with `GlucoseCover`; `MemoryShelf` + `CarCoverProvider` (`${applicationId}.carcover`, exported) serve the newest two pictures by a random address to
+  Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
+  headphones' *play* wakes (docs/58 "What our session must give back").
+
 ### Sharing
 
 **First-run setup and wearer sharing screens: `:feature:sharing`** (package `app.mauri.sukrara.feature.sharing`).
@@ -194,11 +225,12 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 **Widgets: `:widgets`** (Glance). `WidgetsModule` (one line in `AppGraph`; the `Application` is its `WidgetsHost`)
 combines the hub's state, treatments, `GraphConfig`, per-placement `WidgetOverrides` and monitor's freshness ticks in
 `WidgetUpdater`, which publishes a `WidgetFrame` and calls `GlanceAppWidget.update` per placed id when the draw key
-changes (screen on only). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
+changes (only while the phone's screen is on or, from Android 17, the phone is connected to Android Auto: `:car`'s `CarState.connected`, handed in by `AppGraph`). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
 `GlucoseCard.draw` with `widgetCardStyle` (in `:core:graph`, shared with `CardLayoutTest`) and `cardModelOf`
 (`GlucoseState` → `CardModel`). The lock-screen widget (`LockWidget`, hosted by System UI's module) composes the same
 frame through `renderLockWidget` (`lockWidgetCardStyle`, `lockWidgetBoxes`), updated by the ids it keeps in
-`WidgetPlacements.lock` (the system doesn't list them).
+`WidgetPlacements.lock` (the system doesn't list them). `WidgetScreen` = the screen one placement is on (the phone's, a monitor's, a
+car's), from its own options: density, day and night, and the tap follow it.
 
 **Settings pages: `:settingslib-spa` + `:core:designsystem` `rows/`.** `:settingslib-spa` is AOSP SettingsLib SPA
 (`frameworks/base/packages/SettingsLib/Spa/spa`, android17-release), the code the stock Settings app draws its Compose
@@ -242,15 +274,44 @@ directly: the filled, rounded box with its label inside that the moment picker a
 as a `String`, one for a `TextFieldState`; both drawn by the same code. The fields still on Material's move to it page by
 page; SettingsLib's own five stay until the first ones have been seen on a phone.
 
-**Screens: `:app` `SukraraNavigation` + `:core:designsystem` `motion/ScreenHost`.** The back stack is Navigation 3's
-(`rememberNavBackStack`, one `NavKey` per screen; `rememberDecoratedNavEntries` gives each entry its saved state and
+**Screens: `:app` `SukraraNavigation`, `AppPages.kt` + `:core:designsystem` `motion/ScreenHost`.** The back stack is
+Navigation 3's, inside `AppBackStack`, the one way pages open and close (one `AppRoute` per screen, sealed: a new one
+says the page it is under in `parentOf` to compile; `rememberDecoratedNavEntries` gives each entry its saved state and
 view models). `ScreenHost` draws it, not Navigation 3's `NavDisplay`: one page at rest, two while moving, each in a
-fixed slot so no page is composed again mid-move; it owns Back and the predictive back gesture (pages' own back
-handlers, composed inside, come first) and gives each page a lifecycle that is RESUMED only at rest. How a screen
+fixed slot so no page is composed again mid-move; it owns Back, the predictive back gesture and the pages' back arrow (a page's own Back registers with it:
+`PageBackHandler`; check `back` fails for any other) and gives each page a lifecycle that is RESUMED only at rest. How a screen
 moves is its `ScreenMotion` (Page or FadeThrough), named per route by `screenMotion` in `:app`; every number is in
 `ScreenMoves` (pure, tested). `NavDisplay` was dropped because its predictive back scrubs one seekable transition
 with the gesture's progress, which can't draw the system's two-phase cross-activity back (preview, then a full
 450 ms finish), and its default was a 700 ms cross-fade.
+
+## iPhone (`apps/ios`)
+
+In development: nobody can download it. Swift 6, iOS 26.1 and later, SwiftUI. Everything that decides something is **the Mac's
+Swift**, never a copy: a rule changed for one is changed for both (`tools/check/parity.json` `shared`).
+
+```
+Sukrara (app, Sukrara.xcodeproj) ─► the Mac's packages: SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK
+        │                          └► App/Mac: links to single files of the Mac app (AlertController, Notifier, AlertText, …)
+        └─► SukraraSensor (Sensor/, a package) ─► RoundWhiteDiscKit (MIT): the Libre 3's messages and cipher
+SukraraWidget (extension: widget, Live Activity) ─► SukraraGraph
+Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its screens), Sensor/Tests
+```
+
+- **The screens know one door**: `Logic` (`App/Model/Logic.swift`): facts go up (`AppModel`), what the person did goes down. Behind
+  it stands `LiveLogic` (`App/Live`), the hub: whose glucose it is, readings, log, alert rules, settings, and what is told outside.
+  Android's Kotlin core may take its place behind the same door ([63-shared-code.md](63-shared-code.md)).
+- **Sockets** (`App/Live/Ports.swift`): `LiveSource` (one source of glucose; `App/Sources`), `SensorSource` (the sensor this iPhone
+  reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
+  decides nothing about alerts.
+- **Alerts**: the Mac's `AlertController` and `Notifier` over `PhoneCenter`, which puts them into iOS: notifications, AlarmKit for
+  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep.
+- **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
+  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
+  Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
+- **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
+  under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.
 
 ## Mac (`apps/macos`)
 
@@ -260,12 +321,13 @@ One SwiftPM package (swift-tools 6.2, Swift 6 language mode, macOS 15, arm64). B
 ### Targets
 
 ```
-Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.10.1 (prebuilt framework)
-                               └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.1
+Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.11.1 (prebuilt framework)
+                               └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.2
 SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater)
+SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)
 SukraraWidget (exe, appex) ─► SukraraCore, SukraraGraph          (extension-safe only)
 sukrara-snap (exe, debug) ─► SukraraApp
-Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url)
+Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
 ```
 
 - `SukraraCore`, `SukraraGraph`: nonisolated, compiled with `-application-extension` so the widget can link them.
@@ -329,7 +391,7 @@ the standard domain with schema keys, URL scheme `sukrara`, widget kinds `app.ma
 - `ServicesPlan` is an **upper limit**: the app ANDs it with the user's settings (`limited(by:)`) and starts services
   only through `ServicesPlan.start(using: some ServiceStarting)`. The app's `ServiceStarting` is the only code that
   creates a Bluetooth central, relay pool, alert engine, widget feed, notification request, the Juggluco source
-  (`lan`) or an online source (`nightscout`, `libreLinkUp`, `careLink`: created idle, calling out only while it is the
+  (`lan`) or an online source (`nightscout`, `libreLinkUp`, `dexcomShare`, `careLink`: created idle, calling out only while it is the
   person's source), and the only place that may hand out the Mac's camera (`camera`: `SystemCamera` for the follow step's QR
   scanner, which runs the capture session only while the scanner is on screen). A dev, fixture or snapshot run never
   gets it: a debug run's scanner reads the made-up `SyntheticCamera` feed, a release dev copy says it doesn't use the
@@ -345,6 +407,52 @@ debug build's network security config adds cleartext to `10.0.2.2`). The local t
 Test fixtures: `Contracts.url("alerts/scenarios")` (`SukraraTesting`) resolves `SUKRARA_CONTRACTS` or walks up from
 the test source to `contracts/`.
 
+## Windows (`apps/windows`)
+
+One .NET 10 solution (C# 14, Windows 10 1809 and later, x64 and arm64). It is to do everything the Mac app does, so it
+is built as the Mac app's twin: a project per Mac package, a C# file per Swift file with the same names in the same
+order. How to write and change a twin: [`PORTING.md`](../apps/windows/PORTING.md); what is still missing:
+[`PARITY.md`](../apps/windows/PARITY.md), generated from `twins.json`, which the check `twins` holds both apps to.
+
+```
+Sukrara (exe, WinUI 3) ─► Sukrara.App ─► Sukrara.Core, Sukrara.Graph, Sukrara.Alerts, Sukrara.Share
+logic (Java, Android's Kotlin) ◄─ a line of JSON a message, over its input and output (docs/67) ─► Sukrara.App/Logic
+Sukrara.Widget (exe, in the package only) ─► Sukrara.App; from the running Sukrara, over a pipe, what the widgets show
+Tests: Sukrara.{Core,Graph,Alerts,App}.Tests ─► Sukrara.Testing (Contracts, fixtures)
+```
+
+- **The logic** (`apps/windows/logic`, [docs/67](67-windows-logic.md)) reads the sources, follows the phone, keeps the readings, the
+  treatments and the passwords, and decides when something rings. Its Gradle build compiles Android's own files again (`:core:model`,
+  `:core:alerts`, `:core:protocol`, `:core:data`, `:core:graph`, `:share`, and picked files of the other modules), without Android; a
+  desktop file stands in for each that needs it. It ships beside `Sukrara.exe` with a Java of its own, which only it uses.
+- `Sukrara.Core`, `Sukrara.Graph` and `Sukrara.Alerts` know nothing of Windows' UI and are plain `net10.0`.
+- `Sukrara.App` is the app without its windows (launch gate, model, tray icon, texts): no WinUI, so the tests run it as
+  it is. `Sukrara` holds only the windows. It is unpackaged and self-contained: it runs from its folder.
+- **Drawing** (`Sukrara.Graph/Drawing`): `Canvas`, `DrawPath`, `Rect`, `Color` and `DrawFont` have CoreGraphics' names
+  and rules (the current path, transparency layers, arcs, blend modes) over [SkiaSharp](https://github.com/mono/SkiaSharp),
+  so the card's code is the Mac's line by line and one change is made the same way twice. `DrawingTests` pins each rule.
+  Texts are shaped with HarfBuzz. The numbers are Google Sans Flex with round ends, as on Android; the
+  words are Segoe UI; the tray icon's digits are drawn for its few pixels (`TrayPicture`).
+- **Texts** (`L10n`): keyed by their English. A text the Mac has too comes from the Mac's String Catalog, embedded at
+  build time, so it is written and translated once; `Resources/Strings.json` has only what Windows alone says.
+- **Settings**: a row of the schema is kept in the Mac's place of it unless it has its own `windows`, so a new Mac setting
+  is a Windows one by itself (`tools/settings/gen.py`, `SettingsSpec.cs`).
+- **Tray icon** (`TrayIcon`): Win32's `Shell_NotifyIcon`, which WinUI has no counterpart for. It draws itself again when
+  Explorer restarts and when the taskbar's size, scale or colour changes. The picture is made at its real pixels.
+- **One at a time** (`SingleInstance`): a second launch asks the running one for its window and leaves once its UI thread has
+  answered. No answer in 5 s (60 s while it is starting): the person is asked whether to end it, with its own programs
+  (`WholeProgram`), and open anew. One that is quitting is waited for; one that quits for an update is left to it.
+- **Widgets** (`Sukrara.App/Widget`): what they show, when, and the pipe; `WidgetBoard` is the interface to Windows' board, which only
+  `Sukrara.Widget.exe` implements. The website's version has neither the program nor the feed (`Service.WidgetFeed`).
+- **An installer that closes the apps in its way** (Restart Manager): Sukrara saves, ends by itself, and Windows opens it
+  again when the installer asks (`RegisterApplicationRestart`). After a crash that is the helper's work
+  (`Sukrara.Restart`), and after a restart of the PC the startup app's.
+
+**Launch gate** (`Launch/LaunchMode.cs`, the Mac's rules, `LaunchModeTests`): the installed app keeps its data in
+`%LOCALAPPDATA%\Sukrara`. A dev build (a debug build, or one inside a git checkout) starts only with `SUKRARA_DEV=1`,
+offline, with its data in `SUKRARA_DEV_HOME` or `%LOCALAPPDATA%\Sukrara.dev`; `SUKRARA_FIXTURE=1` gives a debug build a
+made-up wearer. Any argument is refused.
+
 ## Mac share (`apps/macos/Sources/SukraraShare`)
 
 ```
@@ -352,7 +460,7 @@ FollowerSession (pure struct)  ──receive(event, now)──► Outcome { verd
    │ uses                                     ▲
    ▼                                          │ events (relays or BLE, same rules)
 NostrCrypto (protocol) ◄── NostrSDKCrypto     RelayTransport (protocol) ◄── RelayPool (actor) ── WebSocketFactory
-   (only file importing NostrSDK 0.45.1)                                 ◄── FakeRelay (SukraraTesting)
+   (only file importing NostrSDK 0.45.2)                                 ◄── FakeRelay (SukraraTesting)
 ```
 
 - **Protocol/** — `Wire` (kinds, TTLs, tag derivations, match code, `Wire.defaultRelays` = the only `wss://` hosts),
@@ -396,7 +504,7 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   countdown's minutes in its last hour) and sensor warm-up / end, each drawing the same snapshot with `now` = the
   entry's date; the policy is `.after(last entry)`, `.never` when there is nothing to age.
 
-- **Stores** (`SukraraCore/Stores`): readings with no time limit (`ReadingsFileStore`, one per source folder):
+- **Stores** (`SukraraCore/Stores`): readings with no time limit (`ReadingsFileStore`, one per folder):
   `readings.csv` (`t_ms,mgdl,rate`, oldest first, the open part: the last 90–121 days, read once at launch and kept in
   memory, appended) and `readings-months/YYYY-MM.csv` (the same format, one per UTC month sealed once it ended more than
   `hotWindow` = 90 days ago: a view's load reads none, an older `since` reads the months it reaches). A backfill
@@ -404,9 +512,12 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   leaves a reading twice: the first per `t` is kept, and the next seal repairs it). Damage is quarantined per file. A
   single `readings.csv` from before the months is an open part with months to seal: its first load seals them (no
   migration code). Also `treatments.json` (`TreatmentLog` v1: entry + creator + delivery),
-  `sensor.json`, `wearer-settings.json`. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
+  `sensor.json`, `wearer-settings.json`. A source of the Mac's own (LibreLinkUp, Dexcom Share, CareLink, Nightscout, Juggluco on the network) has one folder per
+  person, account or site, `kept/<id>/` (`KeptHistory`, `Histories`): `readings.csv` and its months, LibreLinkUp's `graph/`,
+  `state.json` (the treatments, the sensor; Juggluco: `treatments.json`, `history.json`), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
+  whose it is and it never becomes another's; `reads.json` beside only remembers who was read last. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
   stores"): `pump.json` (each source and its last 15 days, the bolus details), `pump-log.jsonl` (one line per change
-  since, folded in every 500 lines and at the first read) and `pump-months/YYYY-MM.json` (older rows, every row kept);
+  since, folded in every 500 lines, at the first read, and with the first write that works after one the disk refused) and `pump-months/YYYY-MM.json` (older rows, every row kept);
   `AppModel` stores each pump update and replays the attached sources at start. An unreadable file is copied to `<name>.corrupt-<unix s>` and reported as a
   `StoreIssue` (never silent "no data"). `KeychainStore.secrets` picks the keychain from the build's entitlements:
   the data-protection keychain in group `QWUV9H4A3G.app.mauri.sukrara` when a provisioning profile granted it
@@ -427,6 +538,9 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   → live, backoff, its own `ReadingsFileStore` under `juggluco/`) behind `LanSourcing`; every request goes
   through `LanHTTP` (`URLSessionLanHTTP`; tests `FakeLanHTTP`). `ServicesPlan.lan` creates it idle; `AppModel` turns
   it on from the setting while not following and feeds its readings to the card and the alerts.
+- **Dexcom Share** (docs/56; `SukraraCore/DexcomShare` pure: requests, answers, the round and the poll's timing, over
+  `contracts/sources/dexcomshare`; `SukraraShare/DexcomShare`: `DexcomShareSource` actor with its own treatment log, one
+  sign-in at a time, the account in one Keychain item).
 - **MiniMed CareLink** (docs/51 M4; `SukraraCore/CareLink` pure: discovery, the PKCE sign-in URL and redirect,
   `display/message` parsed and anchored, the markers, the poll's timing, over `contracts/sources/carelink`;
   `SukraraShare/CareLink`: `CareLinkSource` actor, the generation loop of `LibreLinkUpSource`, one refresh at a time, the
@@ -459,8 +573,15 @@ core); the app shell owns notifications, sounds, timers and storage.
 - `AlertUIState` (`engine.uiState(at:)`) — active alert per group, quiet / relaxed sides with their exits, Mute all;
   `QuietReason` is typed, the words come from `MuteCopy` (`contracts/alerts/copy.json`, en) with `SukraraCore.Durations`.
 - `AlertNotificationIDs` — category / action / notification ids (`app.mauri.sukrara.alert…`, `app.mauri.sukrara.muted`).
-- Tests (`Tests/AlertsTests`, Swift Testing): `ScenarioTests` (one case per timeline in `contracts/alerts/scenarios`,
-  the SPEC §7 driver; also run with an `AlertMirror` for `mirror` scenarios), `SettingsCodecTests`,
+- The timelines (`contracts/alerts/scenarios`, SPEC §7): `SukraraTesting` has the format (`Scenario`), the driver
+  (`runScenario`: her readings, treatments, pump and clock, what her phone publishes, and both devices' timers) and
+  `ScenarioDevice`, what a device hears and what its person notices. `ScenarioTests` (`AlertsTests`) runs them on `RulesDevice`,
+  the rules alone; `AlertTimelineTests` (`AppTests`) on `AlertPathDevice`: `AlertController`, the real `Notifier` over a
+  Notification Center of its own, `AlertAnswers`, and a restart over what was saved. After every moment it also checks what no
+  timeline says: the glucose each alert on screen names, and that the panel and the muted notes say of every Mute what the person
+  set. The iPhone app runs them with a device of its own (`TimelineTests`, `HubDevice` in `apps/ios/Tests`: `wearer` is her own phone),
+  once as they are and once with the app ended after every moment.
+- Other tests (`Tests/AlertsTests`, Swift Testing): `SettingsCodecTests`,
   `EpisodesRestoreTests`, `EngineTests` (safety invariants, effect order, clock jumps, deterministic ids),
   `MuteCopyTests`.
 
@@ -510,10 +631,10 @@ read (new app id, no migration). Nothing is in cloud backup or device transfer (
 | What | Where | API |
 |---|---|---|
 | Settings | `datastore/<store>.preferences_pb`, one per schema store, keys from `contracts/settings/settings.json`; `alerts`, `settings` (unit, source), `graph`, `sensor`, `statusbar` device-protected (`DeviceProtected.SETTINGS`) | `SettingsRepository` + `SchemaSettings.number/bool/text(id)` |
-| Typed state (alert episodes, the wearer's last mirrored settings `wearer_settings`, …) | `files/state/<name>.json` (DataStore + kotlinx JSON); `role`, `role-backup`, `monitor-record`, `alert_state`, `sensor_end` device-protected (`DeviceProtected.STATES`) | `DataModule.typedStore(name, serializer, initial, whenCorrupt)` |
+| Typed state (alert episodes, the wearer's last mirrored settings `wearer_settings`, …) | `files/state/<name>.json` (DataStore + kotlinx JSON); `role`, `role-backup`, `monitor-record`, `alert_state`, `sensor_end`, `earlier-clock` (the times of the readings a clock set back leaves out, `EarlierClock`) device-protected (`DeviceProtected.STATES`) | `DataModule.typedStore(name, serializer, initial, whenCorrupt)` |
 | A follower's settings in use | the stored settings, the mirrored graph rows resolved per `follower.settingsFrom` (Wearer / Default / Custom) | `FollowerSettingsRepository` (`:core:data`), built by `FollowerSettingsBridge` (`:app`, also the alert runtime's mirrored values, the alert pages' values in use and `alerts.source`) |
 | The wearer's settings for its followers | this phone's mirrored graph rows under their wire keys + the whole alert settings (SPEC §3); the owner engine keeps the `"mirror": true` rows and publishes the settings event when they change | `WearerSettingsSource` (`:app`) → `MirroredSettingsSource` of `ShareOwnerModule` |
-| Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco` | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
+| Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `dexcomShareSource` (the Dexcom account: country, name, password, session), `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco` | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
 | History | `databases/sukrara.db` (Room; only the current version's schema in `core/data/schemas/`; **no migrations**: a database of any other version, older or newer, is dropped, every table, and created empty: `fallbackToDestructiveMigration(dropAllTables = true)`, which covers downgrades too, `DataModule.databaseReplaced`, `DatabaseSchemaTest`, check `room-schema`): `readings` (PK t+source), `treatments` (LWW on `modified_at`, tombstones), `seen_wraps`, `rejects`, `outbox`, `pen_ledger` (the pen ledger, one JSON row, written with its entries in one transaction) | `ReadingsRepository`, `TreatmentsRepository`, `PenLedgerRepository`, DAOs for the sharing ledger |
 | Pump data | `databases/pump.db` (Room `PumpDatabase`, its own version and the same no-migration policy, so a pump change never replaces `sukrara.db`; schema in `core/data/schemas/`): `pump_status` (per source: info, attached, status), `iob`, `auto_dose`, `delivery`, `mode`, `pump_part`, `pump_alarm`, `pump_bolus` (a bolus's pump details by treatment id); every row kept, contracts/pump/README.md "The stores" | `DataModule.pumpStore` (`PumpStore`), stored and replayed by `PumpHubImpl` |
 | Imported history | the same tables: readings under `SourceId.Imported` (`import-libreview`, `import-tidepool`, `import-file`, `import-carelink`), entries with `imported_from`; stored only through THE import path (`HistoryImport` rules in `:core:model`, pure and property-tested; `RoomHistoryImport`, one transaction per batch); `ReadingDao.upsertOwnFirst` lets the sensor's own reading replace an imported copy | `DataModule.historyImport` (`HistoryImportStore`) |
@@ -602,8 +723,9 @@ very low rings), `WorkGoesOnTest`, `SharingGoesOnTest` (one piece made to fail e
 
 **What device-protected storage costs (#160).** Android encrypts device-protected storage with a key it holds from the
 boot on, without the screen-lock secret. So the sensor pairing (its Keystore key has no user authentication either),
-the alert settings and record, the role, the unit / graph / status-bar settings and **the last 3 hours of glucose
-values** (and those read before an unlock) are protected only by the app sandbox and file-based encryption at rest, not
+the alert settings and record (on a follower's phone with the alert settings of theirs that its rules run with, #390),
+the role, the unit / graph / status-bar settings and **the last 3 hours of glucose values** (and those read before an
+unlock) are protected only by the app sandbox and file-based encryption at rest, not
 by the person's PIN: on a phone that is on but was never unlocked since its restart, someone who breaks the sandbox
 (root, an exploit) can read them, and with the pairing reach the sensor's readings; with the credential-encrypted
 files they would wait for the unlock. Off, the phone protects both alike. The sharing identity and its state, the
@@ -655,7 +777,7 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
 
 ## Android sharing, wearer side (`apps/android/share`)
 
-- `crypto/SdkNostrCrypto` — the `:core:protocol` `NostrCrypto` over `org.nostrdevkit:nostr-sdk` 0.45.1 (+ JNA AAR;
+- `crypto/SdkNostrCrypto` — the `:core:protocol` `NostrCrypto` over `org.nostrdevkit:nostr-sdk` 0.45.2 (+ JNA AAR;
   R8 keeps in `consumer-rules.pro`). Host tests run it on `nostr-sdk-jvm` and subclass `NostrCryptoContractTest`.
 - `transport/` — `RelayTransport` (inbound flow, per-relay status, subscribe / publish / fetch, `reconnectNow`) and
   `RelayPool`, the Kotlin twin of the Mac `RelayPool`: one OkHttp WebSocket per relay (`OkHttpWebSockets`, wss only,
@@ -675,14 +797,15 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
   builds it for `AppGraph` from only the storage it uses (the secure store, the settings, the treatment log, the
   seen-wraps ledger as a `SeenWraps` port), not the whole `DataModule`; `FollowerModule` likewise.
 - `ble/` — Bluetooth share (ogs-ble). Pure protocol cores without android.bluetooth, JVM-tested with fake frames:
-  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits) and
-  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight). Thin adapters run them on one
-  handler thread: `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
+  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits),
+  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight) and `NearbyCentralCore` (follower,
+  over any radio: who waits for a send, the silences, the backoff). Thin adapters run them on one handler thread:
+  `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
   `sharing.bleFollowers` switch) and `AndroidNearbyCentral` (the follower engine's `NearbyTransport`; scan, connect,
   timeouts, backoff). `OwnerEngine.send` keeps the backup and the invite wrap off Bluetooth; `FollowerEngine` runs the
   transport beside the relays while attached and feeds its events to the same `StreamFollower`. Tests:
-  `NearbyServerCoreTest`, `NearbyLinkTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes `FakeNearbyServer` /
-  `FakeNearbyTransport`).
+  `NearbyServerCoreTest`, `NearbyLinkTest`, `NearbyCentralCoreTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes
+  `FakeNearbyServer` / `FakeNearbyTransport`).
 
 ## Android integrations (`apps/android/integrations`)
 
@@ -737,6 +860,9 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   back to a year of nothing; CareLink online its 90 days; one job in the app scope, *Stop* keeps what was stored, a
   429 / 503 waits for `Retry-After`; `ImportState` for the page and the Share with apps row), `ImportPage`. Imported readings / entries
   (`SourceId.Imported`, `TreatmentRecord.importedFrom`) are left out of every upload.
+- `dexcomshare/` — the Dexcom Share source (docs/56): `DexcomShareSource` (the wait through `Wakes` / `SleepPoll`),
+  `DexcomShareAccount` (SecureStore `dexcomShareSource`; refusals and locks survive a restart), over `:core:data`
+  `dexcomshare/` (`DexcomShare`: https only, three fixed hosts, no redirects; `DexcomRound`, `DexcomPoll`: pure).
 - `minimed/` — the MiniMed source (docs/51), one `ReadingSource` (`MiniMedSource`) over two channels. The notification:
   `MiniMedListener` (a `NotificationListenerService`; MiniMed's packages, Medtronic's pinned certificate, ongoing posts
   only; unbinds while MiniMed isn't the source, `ListenerAccess` rebinds it) reads each post with `MiniMedExtractor`
@@ -744,6 +870,8 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   and hands it over through `MiniMedFeed`; `:core:model` `minimed/` decides (`MiniMedRead`, `MiniMedSlots`,
   `MiniMedHealth`: pure, over `contracts/sources/minimed`);
   `MiniMedSelfCheck` runs before a new MiniMed version is trusted; `DevOptionsWatch` only reads. CareLink:
+  `CareLinkSource` (a `ReadingSource` by itself: readings, what a silence means, the sensor's life; without Android, for
+  other apps too, `CareLinkWithoutAndroidTest`; `MiniMedSource` gives it the notification as its `SecondVoice`),
   `CareLinkChannel` (the poll, slow while the notification is live), `CareLinkAccount` (SecureStore `careLinkSource`,
   one refresh at a time, write before use), `CareLinkTreatments` (manual boluses and meals, `via` `carelink`),
   `CareLinkSignInActivity` (Auth Tab, a WebView where there is none), over `:core:data` `carelink/` (`CareLink`: https
@@ -753,7 +881,7 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
 ## Contracts and tests
 
 Every app's tests read `contracts/` (Android: the `sukrara.contracts` system property from the convention plugin;
-Mac: `Contracts.url(…)`). A contract change lands with every implementation (`tools/check` parity groups, CI runs
+Mac and iPhone: `Contracts.url(…)`). A contract change lands with every implementation (`tools/check` parity groups, CI runs
 every app). Alert scenario expectations change only with the owner's OK.
 
 ## Release

@@ -14,7 +14,7 @@ import kotlin.math.abs
  * THE rank rule (contracts/sources/dedup.json, docs/44 "Data" rule 5): one reading per measurement, whichever sources
  * brought it. Two readings are the same measurement when
  * - two sources have them within [WINDOW] (either way), or
- * - both come from a MiniMed pump ([FIVE_MINUTES]: its sensor writes one reading every 5 minutes) within half of that,
+ * - both come from a MiniMed pump or a Dexcom's app and account ([FIVE_MINUTES]: one reading every 5 minutes) within half of that,
  *   [SLOT], and say the same value ([SAME_MGDL]): MiniMed Mobile's notification is on the phone's clock and CareLink's on
  *   the pump's, set by hand, so the same reading can be minutes apart (#315); also within one source, whose clock was
  *   read another way the second time. Another value is another reading, however near: after a reconnect MiniMed posts the
@@ -37,14 +37,14 @@ object ReadingRank {
     /** Two readings of different sources this close are the same measurement (Import history's rule too). */
     val WINDOW: Duration = Duration.ofMinutes(2)
 
-    /** Two readings of a MiniMed pump this close with one value are the same one, whichever way they came (dedup.json `slot_s`). */
+    /** Two readings of [FIVE_MINUTES] this close with one value are the same one, whichever way they came (dedup.json `slot_s`). */
     val SLOT: Duration = Duration.ofSeconds(150)
 
     /** One value, whatever unit it was shown in: mmol/L rounds to this (dedup.json `slot_mgdl`). */
     const val SAME_MGDL = 1
 
-    /** The sources that read a MiniMed pump: one reading every 5 minutes (dedup.json `slotSources`). */
-    val FIVE_MINUTES: Set<SourceId> = setOf(SourceId.MiniMed, SourceId.CareLink, SourceId("import-carelink"))
+    /** The sources that read a MiniMed pump, or a Dexcom's app or account: one reading every 5 minutes (dedup.json `slotSources`). */
+    val FIVE_MINUTES: Set<SourceId> = SourceId.Pump + SourceId("import-carelink") + SourceId.Dexcom
 
     /** Two better readings this close leave no gap between them: a 5-minute sensor's, and some slack (dedup.json `gap_s`). */
     val GAP: Duration = Duration.ofSeconds(330)
@@ -61,6 +61,7 @@ object ReadingRank {
             put(SourceId.Juggluco.id, Rank.PhoneApp)
             // MiniMed Mobile's notification ranks above CareLink, which only fills its gaps (docs/51 D2)
             put(SourceId.MiniMed.id, Rank.PhoneApp)
+            put(SourceId.DexcomApp.id, Rank.PhoneApp)
             // the Mac's Juggluco on the network: never stored here, ranked as the contract says
             put("juggluco-lan", Rank.Network)
             for (s in SourceId.Online) put(s.id, Rank.Online)

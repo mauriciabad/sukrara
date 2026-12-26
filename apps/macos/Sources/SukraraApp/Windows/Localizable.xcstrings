@@ -1,6 +1,310 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Another Juggluco answers on this network" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Juggluco answers on this network"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en esta red"
+          }
+        }
+      }
+    },
+    "It has none of the sensors this Mac has read. Say if it's the same person's." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has none of the sensors this Mac has read. Say if it's the same person's."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tiene ninguno de los sensores que ha leído este Mac. Di si es de la misma persona."
+          }
+        }
+      }
+    },
+    "Another Juggluco answers at %@. Nothing of it is read until you say if it's the same person's." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Juggluco answers at %@. Nothing of it is read until you say if it's the same person's."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en %@. No se lee nada de él hasta que digas si es de la misma persona."
+          }
+        }
+      }
+    },
+    "Another Juggluco answers at %@, and it has none of the sensors this Mac has read. If it's the same person's, on a new phone for example, the history on this Mac goes on with it. If it's someone else's, the history stays apart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Juggluco answers at %@, and it has none of the sensors this Mac has read. If it's the same person's, on a new phone for example, the history on this Mac goes on with it. If it's someone else's, the history stays apart."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde otro Juggluco en %@, y no tiene ninguno de los sensores que ha leído este Mac. Si es de la misma persona, por ejemplo en un móvil nuevo, el historial de este Mac sigue con él. Si es de otra, el historial se guarda aparte."
+          }
+        }
+      }
+    },
+    "Choose Try Again and allow it when macOS asks." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Try Again and allow it when macOS asks."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Reintentar y permítelo cuando macOS lo pida."
+          }
+        }
+      }
+    },
+    "It is missing from the Keychain or damaged. Sign in again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is missing from the Keychain or damaged. Sign in again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta en el Llavero o está dañada. Vuelve a iniciar sesión."
+          }
+        }
+      }
+    },
+    "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin datos ya no suena entonces."
+          }
+        }
+      }
+    },
+    "Sukrara isn't allowed to read your %@ account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara isn't allowed to read your %@ account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no tiene permiso para leer tu cuenta de %@"
+          }
+        }
+      }
+    },
+    "Sukrara no longer has your %@ account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara no longer has your %@ account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara ya no tiene tu cuenta de %@"
+          }
+        }
+      }
+    },
+    "Alerts may have been missed in between." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts may have been missed in between."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre medias pudo faltar alguna alerta."
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
+    "It has been working again since %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has been working again since %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona de nuevo desde el %@."
+          }
+        }
+      }
+    },
+    "It has worked again since %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has worked again since %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona de nuevo desde las %@."
+          }
+        }
+      }
+    },
+    "It opened again by itself several times and stopped each time. Until it works, there is no glucose in the menu bar and no alert will ring on this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opened again by itself several times and stopped each time. Until it works, there is no glucose in the menu bar and no alert will ring on this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha vuelto a abrir sola varias veces y cada vez se ha cerrado. Hasta que funcione, no hay glucosa en la barra de menús ni sonará ninguna alerta en este Mac."
+          }
+        }
+      }
+    },
+    "Open Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Sukrara"
+          }
+        }
+      }
+    },
+    "Sukrara keeps stopping" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara keeps stopping"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se cierra una y otra vez"
+          }
+        }
+      }
+    },
+    "Sukrara stopped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara stopped"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se ha cerrado"
+          }
+        }
+      }
+    },
+    "Sukrara stopped at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara stopped at %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se cerró a las %@"
+          }
+        }
+      }
+    },
+    "Sukrara stopped on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara stopped on %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara se cerró el %@"
+          }
+        }
+      }
+    },
     "This Mac reads %@ now. If %@ is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again." : {
       "localizations" : {
         "en" : {
@@ -589,6 +893,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su cuenta no tiene datos de bomba"
+          }
+        }
+      }
+    },
+    "Turn off Sensor ended?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off Sensor ended?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar Sensor finalizado?"
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. No sound while No data is off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When its readings stop after its end. No sound while No data is off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado"
+          }
+        }
+      }
+    },
+    "When its readings stop after its end. Sounds like No data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When its readings stop after its end. Sounds like No data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sus lecturas paran tras su fin. Suena como Sin datos"
           }
         }
       }
@@ -3539,22 +3891,6 @@
         }
       }
     },
-    "LibreLinkUp, Nightscout or Juggluco read on this Mac, treatments logged here: no Sukrara on the phone" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LibreLinkUp, Nightscout or Juggluco read on this Mac, treatments logged here: no Sukrara on the phone"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LibreLinkUp, Nightscout o Juggluco leídos en este Mac, los tratamientos anotados aquí: sin Sukrara en el móvil"
-          }
-        }
-      }
-    },
     "LibreView maintenance" : {
       "localizations" : {
         "en" : {
@@ -4111,7 +4447,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: aún no hay sitio de Nightscout"
+            "value" : "Sin monitorizar: aún no hay sitio de Nightscout"
           }
         }
       }
@@ -4127,7 +4463,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: no hay fuente"
+            "value" : "Sin monitorizar: no hay fuente"
           }
         }
       }
@@ -5045,6 +5381,22 @@
         }
       }
     },
+    "macOS couldn't open it again. Until it is open, there is no glucose in the menu bar and no alert will ring on this Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS couldn't open it again. Until it is open, there is no glucose in the menu bar and no alert will ring on this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no ha podido volver a abrirla. Hasta que esté abierta, no hay glucosa en la barra de menús ni sonará ninguna alerta en este Mac."
+          }
+        }
+      }
+    },
     "today" : {
       "localizations" : {
         "en" : {
@@ -5392,7 +5744,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: la invitación caducó antes de que respondiera"
+            "value" : "Sin monitorizar: la invitación caducó antes de que respondiera"
           }
         }
       }
@@ -5633,6 +5985,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empiezan"
+          }
+        }
+      }
+    },
+    "Starts as a copy of your alerts by day. Change what should be different at night." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts as a copy of your alerts by day. Change what should be different at night."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empiezan como una copia de tus alertas de día. Cambia lo que deba ser distinto de noche."
           }
         }
       }
@@ -6112,7 +6480,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: %@"
+            "value" : "Sin monitorizar: %@"
           }
         }
       }
@@ -6128,7 +6496,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: no se puede leer del Llavero la clave para seguirle. Reintentando…"
+            "value" : "Sin monitorizar: no se puede leer del Llavero la clave para seguirle. Reintentando…"
           }
         }
       }
@@ -6144,7 +6512,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: macOS no deja a Sukrara usar la red local"
+            "value" : "Sin monitorizar: macOS no deja a Sukrara usar la red local"
           }
         }
       }
@@ -6160,7 +6528,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: aún no sigues a nadie"
+            "value" : "Sin monitorizar: aún no sigues a nadie"
           }
         }
       }
@@ -6176,7 +6544,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: versión de desarrollo sin conexión (sin sensor, internet ni alertas)"
+            "value" : "Sin monitorizar: versión de desarrollo sin conexión (sin sensor, internet ni alertas)"
           }
         }
       }
@@ -6192,7 +6560,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: otro dispositivo ha usado la invitación"
+            "value" : "Sin monitorizar: otro dispositivo ha usado la invitación"
           }
         }
       }
@@ -6208,7 +6576,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: lo ha rechazado"
+            "value" : "Sin monitorizar: lo ha rechazado"
           }
         }
       }
@@ -6224,7 +6592,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: ha dejado de compartir"
+            "value" : "Sin monitorizar: ha dejado de compartir"
           }
         }
       }
@@ -6240,7 +6608,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: esperando a que permita este Mac"
+            "value" : "Sin monitorizar: esperando a que permita este Mac"
           }
         }
       }
@@ -6401,6 +6769,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir ítems de inicio…"
+          }
+        }
+      }
+    },
+    "Open Sound Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Sound Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de sonido"
+          }
+        }
+      }
+    },
+    "This Mac's sound is off: alerts make no sound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac's sound is off: alerts make no sound."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sonido de este Mac está desactivado: las alertas no suenan."
           }
         }
       }
@@ -6784,7 +7184,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sensor terminado"
+            "value" : "Sensor finalizado"
           }
         }
       }
@@ -7104,7 +7504,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara ha dejado de vigilar"
+            "value" : "Sukrara ha dejado de monitorizar"
           }
         }
       }
@@ -8693,22 +9093,6 @@
         }
       }
     },
-    "Where the glucose comes from: another Sukrara, Juggluco on this network, Nightscout or LibreLinkUp" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where the glucose comes from: another Sukrara, Juggluco on this network, Nightscout or LibreLinkUp"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De dónde viene la glucosa: otro Sukrara, Juggluco en esta red, Nightscout o LibreLinkUp"
-          }
-        }
-      }
-    },
     "Widgets" : {
       "localizations" : {
         "en" : {
@@ -8881,6 +9265,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara · listo a las %@"
+          }
+        }
+      }
+    },
+    "Sensor %@ past its end. Readings can stop at any moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor %@ past its end. Readings can stop at any moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor lleva %@ en tiempo extra. Las lecturas pueden parar en cualquier momento."
+          }
+        }
+      }
+    },
+    "%@ · %@ ago, still gives readings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ ago, still gives readings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · hace %2$@, aún da lecturas"
           }
         }
       }
@@ -10885,34 +11301,98 @@
         }
       }
     },
-    "%@u long-acting at %@" : {
+    "%@ long-acting at %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u long-acting at %@"
+            "value" : "%@ long-acting at %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u de lenta a las %@"
+            "value" : "%@ de lenta a las %@"
           }
         }
       }
     },
-    "%@u rapid at %@" : {
+    "%@ rapid at %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u rapid at %@"
+            "value" : "%@ rapid at %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u de rápida a las %@"
+            "value" : "%@ de rápida a las %@"
+          }
+        }
+      }
+    },
+    "1 unit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad"
+          }
+        }
+      }
+    },
+    "%@ units" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ units"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades"
+          }
+        }
+      }
+    },
+    "Log what you typed too?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log what you typed too?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Registrar también lo que has escrito?"
+          }
+        }
+      }
+    },
+    "Another dose was just logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another dose was just logged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se acaba de registrar otra dosis"
           }
         }
       }
@@ -11489,6 +11969,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No encontrado. Comprueba que el servidor web de Juggluco está activado con «Local only» desactivado y que Sukrara puede usar la red local (Ajustes del Sistema › Privacidad y seguridad › Red local), o escribe su dirección."
+          }
+        }
+      }
+    },
+    "Juggluco reads two sensors. Sukrara uses %@ until it stops, then %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco reads two sensors. Sukrara uses %1$@ until it stops, then %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco lee dos sensores. Sukrara usa %1$@ hasta que pare, y luego %2$@."
+          }
+        }
+      }
+    },
+    "Use the Other Now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Other Now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el otro ya"
+          }
+        }
+      }
+    },
+    "Use %@ now?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use %@ now?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar %@ ya?"
+          }
+        }
+      }
+    },
+    "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos sensores nunca leen igual del todo. Durante unos minutos tras el cambio la flecha puede ser errónea, y también Bajada rápida y Subida rápida."
+          }
+        }
+      }
+    },
+    "Use It Now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use It Now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarlo ya"
           }
         }
       }
@@ -13269,6 +13829,966 @@
         }
       }
     },
+    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp, Dexcom Share or MiniMed CareLink on this Mac. No alerts ring until a reading arrives." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp, Dexcom Share or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue Sukrara en un móvil, o lee Juggluco, Nightscout, LibreLinkUp, Dexcom Share o MiniMed CareLink en este Mac. No suena ninguna alerta hasta que llegue una lectura."
+          }
+        }
+      }
+    },
+    "Dexcom Share Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share Settings…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de Dexcom Share…"
+          }
+        }
+      }
+    },
+    "Not signed in to Dexcom Share" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in to Dexcom Share"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No has iniciado sesión en Dexcom Share"
+          }
+        }
+      }
+    },
+    "Connecting to Dexcom Share…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to Dexcom Share…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando con Dexcom Share…"
+          }
+        }
+      }
+    },
+    "Dexcom Share has no glucose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share has no glucose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share no tiene glucosa"
+          }
+        }
+      }
+    },
+    "In the Dexcom app, Connections › Share must be on with at least one follower." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the Dexcom app, Connections › Share must be on with at least one follower."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la app Dexcom, Conexiones › Share debe estar activado y con al menos un seguidor."
+          }
+        }
+      }
+    },
+    "Nothing new from Dexcom Share" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new from Dexcom Share"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo de Dexcom Share"
+          }
+        }
+      }
+    },
+    "Check that the phone with the Dexcom app is on and has internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the phone with the Dexcom app is on and has internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que el móvil con la app Dexcom está encendido y tiene internet."
+          }
+        }
+      }
+    },
+    "Dexcom doesn't answer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom doesn't answer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom no responde"
+          }
+        }
+      }
+    },
+    "Dexcom refused the password" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom refused the password"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom rechazó la contraseña"
+          }
+        }
+      }
+    },
+    "Dexcom asked Sukrara to wait after too many sign-ins" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom asked Sukrara to wait after too many sign-ins"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom pidió a Sukrara que espere tras demasiados inicios de sesión"
+          }
+        }
+      }
+    },
+    "Dexcom Share stopped answering Sukrara" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share stopped answering Sukrara"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share dejó de responder a Sukrara"
+          }
+        }
+      }
+    },
+    "Dexcom changed it. An update of Sukrara may bring it back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom changed it. An update of Sukrara may bring it back."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom lo cambió. Una actualización de Sukrara puede devolverlo."
+          }
+        }
+      }
+    },
+    "Sign out of Dexcom Share?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of Dexcom Share?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en Dexcom Share?"
+          }
+        }
+      }
+    },
+    "Sukrara forgets this account's sign-in on this Mac. The account and its followers stay as they are in the Dexcom app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara forgets this account's sign-in on this Mac. The account and its followers stay as they are in the Dexcom app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara olvida el inicio de sesión de esta cuenta en este Mac. La cuenta y sus seguidores se quedan como están en la app Dexcom."
+          }
+        }
+      }
+    },
+    "Japan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japón"
+          }
+        }
+      }
+    },
+    "Another country" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another country"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro país"
+          }
+        }
+      }
+    },
+    "Dexcom refused it and doesn't say what is wrong: check the country, the username and the password. Some accounts only take the username, not the email." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom refused it and doesn't say what is wrong: check the country, the username and the password. Some accounts only take the username, not the email."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom lo rechazó y no dice qué está mal: revisa el país, el usuario y la contraseña. Algunas cuentas solo aceptan el usuario, no el correo."
+          }
+        }
+      }
+    },
+    "More wrong tries lock the account for a while, in the Dexcom app too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More wrong tries lock the account for a while, in the Dexcom app too."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más intentos fallidos bloquean la cuenta un rato, también en la app Dexcom."
+          }
+        }
+      }
+    },
+    "Dexcom asks to wait after too many sign-ins. Try again in a few minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom asks to wait after too many sign-ins. Try again in a few minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom pide esperar tras demasiados inicios de sesión. Vuelve a intentarlo en unos minutos."
+          }
+        }
+      }
+    },
+    "Dexcom doesn't answer. Try again in a moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom doesn't answer. Try again in a moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom no responde. Vuelve a intentarlo en un momento."
+          }
+        }
+      }
+    },
+    "Dexcom Share stopped answering Sukrara: Dexcom changed it. An update of Sukrara may bring it back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share stopped answering Sukrara: Dexcom changed it. An update of Sukrara may bring it back."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share dejó de responder a Sukrara: Dexcom lo cambió. Una actualización de Sukrara puede devolverlo."
+          }
+        }
+      }
+    },
+    "Dexcom Share has no glucose. In the Dexcom app, Connections › Share must be on with at least one follower." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share has no glucose. In the Dexcom app, Connections › Share must be on with at least one follower."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share no tiene glucosa. En la app Dexcom, Conexiones › Share debe estar activado y con al menos un seguidor."
+          }
+        }
+      }
+    },
+    "Nothing new from Dexcom Share: its last reading was %@. Check that the phone with the Dexcom app is on and has internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new from Dexcom Share: its last reading was %@. Check that the phone with the Dexcom app is on and has internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo de Dexcom Share: su última lectura fue %@. Comprueba que el móvil con la app Dexcom está encendido y tiene internet."
+          }
+        }
+      }
+    },
+    "Dexcom refused the password. Sign in again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom refused the password. Sign in again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom rechazó la contraseña. Vuelve a iniciar sesión."
+          }
+        }
+      }
+    },
+    "Dexcom asked Sukrara to wait after too many sign-ins. It tries again by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom asked Sukrara to wait after too many sign-ins. It tries again by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom pidió a Sukrara que espere tras demasiados inicios de sesión. Lo vuelve a intentar sola."
+          }
+        }
+      }
+    },
+    "Dexcom doesn't answer. Sukrara tries again by itself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom doesn't answer. Sukrara tries again by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom no responde. Sukrara lo vuelve a intentar sola."
+          }
+        }
+      }
+    },
+    "Dexcom's status page" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom's status page"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página de estado de Dexcom"
+          }
+        }
+      }
+    },
+    "Country of residence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Country of residence"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "País de residencia"
+          }
+        }
+      }
+    },
+    "Username, email or phone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username, email or phone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuario, correo o teléfono"
+          }
+        }
+      }
+    },
+    "A phone number starts with + and the country code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A phone number starts with + and the country code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un teléfono empieza con + y el código del país"
+          }
+        }
+      }
+    },
+    "Dexcom locked this account for a while after too many wrong tries. Each new try makes it longer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom locked this account for a while after too many wrong tries. Each new try makes it longer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom bloqueó esta cuenta un rato tras demasiados intentos fallidos. Cada intento nuevo lo alarga."
+          }
+        }
+      }
+    },
+    "Wait until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait until %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espera hasta las %@"
+          }
+        }
+      }
+    },
+    "Type your name and password" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type your name and password"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu usuario y contraseña"
+          }
+        }
+      }
+    },
+    "Dexcom's terms don't allow other apps to sign in, and it can change or stop Share any day. Sukrara tells you if it does." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom's terms don't allow other apps to sign in, and it can change or stop Share any day. Sukrara tells you if it does."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las condiciones de Dexcom no permiten iniciar sesión desde otras apps, y puede cambiar o cerrar Share cualquier día. Sukrara te avisa si pasa."
+          }
+        }
+      }
+    },
+    "The readings on this Mac came from another Dexcom account. If this one is the same person's, the history goes on with it. If it's someone else's, the history stays apart, and comes back if the first account is read again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The readings on this Mac came from another Dexcom account. If this one is the same person's, the history goes on with it. If it's someone else's, the history stays apart, and comes back if the first account is read again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas de este Mac vinieron de otra cuenta de Dexcom. Si esta es de la misma persona, el historial sigue con ella. Si es de otra, el historial se guarda aparte y vuelve si se lee otra vez la primera cuenta."
+          }
+        }
+      }
+    },
+    "Signed in, but no glucose yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in, but no glucose yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada, pero aún sin glucosa"
+          }
+        }
+      }
+    },
+    "In the Dexcom app, Connections › Share is on with at least one follower" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the Dexcom app, Connections › Share is on with at least one follower"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la app Dexcom, Conexiones › Share está activado y con al menos un seguidor"
+          }
+        }
+      }
+    },
+    "It is the account of the phone with the sensor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is the account of the phone with the sensor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es la cuenta del móvil conectado al sensor"
+          }
+        }
+      }
+    },
+    "The sensor is running and that phone has internet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor is running and that phone has internet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor funciona y ese móvil tiene internet"
+          }
+        }
+      }
+    },
+    "Use It Anyway" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use It Anyway"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarla igualmente"
+          }
+        }
+      }
+    },
+    "Sign Out of Dexcom Share…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out of Dexcom Share…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión en Dexcom Share…"
+          }
+        }
+      }
+    },
+    "Use the account of the Dexcom app on the phone with the sensor. In that app, Connections › Share must be on with at least one follower: you can invite yourself. A Dexcom Follow account doesn't work here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the account of the Dexcom app on the phone with the sensor. In that app, Connections › Share must be on with at least one follower: you can invite yourself. A Dexcom Follow account doesn't work here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa la cuenta de la app Dexcom del móvil conectado al sensor. En esa app, Conexiones › Share debe estar activado y con al menos un seguidor: puedes invitarte a ti. Una cuenta de Dexcom Follow no sirve aquí."
+          }
+        }
+      }
+    },
+    "Waiting for the first reading from Dexcom Share…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the first reading from Dexcom Share…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando la primera lectura de Dexcom Share…"
+          }
+        }
+      }
+    },
+    "Untested" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untested"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin probar"
+          }
+        }
+      }
+    },
+    "Every 5 min, offline, with the readings you missed. A G6, without the Dexcom app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 5 min, offline, with the readings you missed. A G6, without the Dexcom app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada 5 min, sin internet y con las lecturas que faltan. Un G6, sin la app Dexcom"
+          }
+        }
+      }
+    },
+    "Only on an Android phone. On this Mac, a G6, G7 or ONE+ comes through Dexcom Share" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only on an Android phone. On this Mac, a G6, G7 or ONE+ comes through Dexcom Share"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en un móvil Android. En este Mac, un G6, G7 o ONE+ llega por Dexcom Share"
+          }
+        }
+      }
+    },
+    "Dexcom Share doesn't say when a sensor started or how long it lasts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share doesn't say when a sensor started or how long it lasts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom Share no dice cuándo empezó un sensor ni cuánto dura."
+          }
+        }
+      }
+    },
+    "Where the glucose comes from: another Sukrara, Juggluco on this network or an online account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where the glucose comes from: another Sukrara, Juggluco on this network or an online account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De dónde viene la glucosa: otro Sukrara, Juggluco en esta red o una cuenta online"
+          }
+        }
+      }
+    },
+    "What the Dexcom app shares, from any phone, iPhone too" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the Dexcom app shares, from any phone, iPhone too"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que comparte la app Dexcom, desde cualquier móvil, también un iPhone"
+          }
+        }
+      }
+    },
+    "The person whose Dexcom account this is" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The person whose Dexcom account this is"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La persona de esta cuenta de Dexcom"
+          }
+        }
+      }
+    },
+    "Sign in to Dexcom Share" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Dexcom Share"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en Dexcom Share"
+          }
+        }
+      }
+    },
+    "The arrow you see in the Dexcom app. Turn it off to choose yours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arrow you see in the Dexcom app. Turn it off to choose yours."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flecha que ves en la app Dexcom. Desactívalo para elegir la tuya."
+          }
+        }
+      }
+    },
+    "Turn it on for the arrow of the Dexcom app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on for the arrow of the Dexcom app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo para ver la flecha de la app Dexcom."
+          }
+        }
+      }
+    },
+    "LibreLinkUp, Dexcom Share, Nightscout or Juggluco read on this Mac, treatments logged here: no Sukrara on the phone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreLinkUp, Dexcom Share, Nightscout or Juggluco read on this Mac, treatments logged here: no Sukrara on the phone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LibreLinkUp, Dexcom Share, Nightscout o Juggluco leídos en este Mac, los tratamientos registrados aquí: sin Sukrara en el móvil"
+          }
+        }
+      }
+    },
+    "Dexcom app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dexcom app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Dexcom"
+          }
+        }
+      }
+    },
+    "Nothing arrives live from %1$@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing arrives live from %1$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %1$@ no llega nada en directo."
+          }
+        }
+      }
+    },
+    "the Dexcom app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the Dexcom app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app Dexcom"
+          }
+        }
+      }
+    },
+    "%1$@ sends the glucose to the Dexcom app by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends the glucose to the Dexcom app by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía la glucosa a la app Dexcom por Bluetooth. La app la comparte con Dexcom Share, y Sukrara la lee por internet."
+          }
+        }
+      }
+    },
+    "%1$@ sends the glucose to the Dexcom app and to %2$@, by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sends the glucose to the Dexcom app and to %2$@, by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envía la glucosa a la app Dexcom y a %2$@, por Bluetooth. La app la comparte con Dexcom Share, y Sukrara la lee por internet."
+          }
+        }
+      }
+    },
     "Sign in to LibreLinkUp" : {
       "localizations" : {
         "en" : {
@@ -14305,22 +15825,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conectando con CareLink…"
-          }
-        }
-      }
-    },
-    "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Follow Sukrara on a phone, or read Juggluco, Nightscout, LibreLinkUp or MiniMed CareLink on this Mac. No alerts ring until a reading arrives."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sigue Sukrara en un móvil, o lee Juggluco, Nightscout, LibreLinkUp o MiniMed CareLink en este Mac. No suena ninguna alerta hasta que llegue una lectura."
           }
         }
       }
@@ -16421,18 +17925,18 @@
         }
       }
     },
-    "Your pump gave %@u at %@. Log this dose too?" : {
+    "Your pump gave %@ at %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your pump gave %@u at %@. Log this dose too?"
+            "value" : "Your pump gave %@ at %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu bomba puso %@u a las %@. ¿Registrar también esta dosis?"
+            "value" : "Tu bomba puso %@ a las %@"
           }
         }
       }
@@ -16673,6 +18177,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · próximo: %2$@"
+          }
+        }
+      }
+    },
+    "Treatment not saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treatment not saved. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamiento sin guardar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Treatment not deleted. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treatment not deleted. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamiento sin eliminar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Not undone. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not undone. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin deshacer. Inténtalo de nuevo."
           }
         }
       }
@@ -21461,6 +23013,22 @@
         }
       }
     },
+    "The sensor sends your glucose to Sukrara by Bluetooth." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sensor sends your glucose to Sukrara by Bluetooth."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor envía tu glucosa a Sukrara por Bluetooth."
+          }
+        }
+      }
+    },
     "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet." : {
       "localizations" : {
         "en" : {
@@ -22597,6 +24165,86 @@
         }
       }
     },
+    "At night: a notification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night: a notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: una notificación"
+          }
+        }
+      }
+    },
+    "At night: like an alarm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night: like an alarm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: como una alarma"
+          }
+        }
+      }
+    },
+    "At night: off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night: off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De noche: desactivada"
+          }
+        }
+      }
+    },
+    "At night too" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night too"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También de noche"
+          }
+        }
+      }
+    },
+    "At night too: a notification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At night too: a notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También de noche: una notificación"
+          }
+        }
+      }
+    },
     "At the bottom left: how long until the sensor ends." : {
       "localizations" : {
         "en" : {
@@ -23557,18 +25205,18 @@
         }
       }
     },
-    "To find an hour at a glance" : {
+    "Further apart when they don't fit" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To find an hour at a glance"
+            "value" : "Further apart when they don't fit"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para encontrar una hora de un vistazo"
+            "value" : "Más separadas si no caben"
           }
         }
       }
@@ -23973,18 +25621,18 @@
         }
       }
     },
-    "Until it ends" : {
+    "Until it ends, then past its end (−9m)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Until it ends"
+            "value" : "Until it ends, then past its end (−9m)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta que termine"
+            "value" : "Hasta que termine, y luego en tiempo extra (−9 min)"
           }
         }
       }
@@ -25557,22 +27205,6 @@
         }
       }
     },
-    "Every 5 min, offline, beside the Dexcom app" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every 5 min, offline, beside the Dexcom app"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada 5 min, sin internet, junto a la app de Dexcom"
-          }
-        }
-      }
-    },
     "Every minute, offline, no other app" : {
       "localizations" : {
         "en" : {
@@ -26161,6 +27793,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ no se muestra."
+          }
+        }
+      }
+    },
+    "Can't read your %@ account from the Keychain. Retrying…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't read your %@ account from the Keychain. Retrying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer del Llavero tu cuenta de %@. Reintentando…"
+          }
+        }
+      }
+    },
+    "This Mac's clock is behind" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac's clock is behind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj de este Mac va atrasado"
+          }
+        }
+      }
+    },
+    "Readings arrive %@ ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings arrive %@ ahead of this Mac's time, so Sukrara can't show them and alerts may say there is no data. Set the date and time to automatic."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas llegan %@ por delante de la hora de este Mac, así que Sukrara no puede mostrarlas y las alertas pueden decir que no hay datos. Pon la fecha y la hora en automático."
+          }
+        }
+      }
+    },
+    "Date & Time Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date & Time Settings…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de fecha y hora…"
           }
         }
       }

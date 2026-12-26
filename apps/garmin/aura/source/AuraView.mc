@@ -123,22 +123,31 @@ class AuraView extends WatchUi.WatchFace {
         AuraWatch.screen("S", false);
     }
 
+    // A frame that fails is replaced, never thrown on: the watch puts its own face in the place of one that stops, and
+    // no glucose shows until the person picks Aura again (#365). What can be caught fails here: no graphics memory for a
+    // picture (face_pool.py keeps two looks well inside it), a value of a kind the face doesn't expect, a full storage.
+    // The pictures go, and the next draw starts afresh. The error is printed, for the watch's app log (docs/DEVELOPMENT.md
+    // › Garmin). Not everything can be caught (no memory, a loop too long, a missing value used): tools/face_odd.py and
+    // face_memory.py hold those.
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            drawFrame(dc);
+        } catch (e) {
+            e.printStackTrace();
+            stopGlide();
+            AuraDraw.release();
+            AuraPlain.draw(dc);
+        }
+    }
+
+    function drawFrame(dc as Graphics.Dc) as Void {
         // what the background left in storage, when Garmin didn't hand it over (#244): this draw shows it already
         Link.pickUp(Time.now().value());
         var m = new AuraModel(input());
-        AuraWatch.drew(m.aod ? "a" : m.night ? "n" : "w");
         glide(m);
-        var sx = 0;
-        var sy = 0;
-        if (m.aod) {
-            // Garmin's burn-in rule: move the whole face up to 4 px a minute; a 9-step square walk, ±2 px
-            var steps = [[0, 0], [2, 0], [2, 2], [0, 2], [-2, 2], [-2, 0], [-2, -2], [0, -2], [2, -2]];
-            var s = steps[(Time.now().value() / 60) % 9] as Array<Number>;
-            sx = s[0];
-            sy = s[1];
-        }
-        AuraDraw.draw(dc, m, sx, sy);
+        var s = m.aod ? AuraWatch.shift() : [0, 0];
+        AuraDraw.draw(dc, m, s[0], s[1]);
+        AuraWatch.drew(m.aod ? "a" : m.night ? "n" : "w"); // once it's drawn: a failed frame is AuraPlain's to report
     }
 
     // the input model (the debug case loader gives a case's instead)

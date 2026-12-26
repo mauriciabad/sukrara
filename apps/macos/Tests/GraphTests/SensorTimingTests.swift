@@ -18,4 +18,17 @@ import Testing
             #expect(SensorLife.warming(info, latest: c.latest, now: now) == c.warming, "\(c.name)")
         }
     }
+
+    /// Past its end while its readings come, ended once they stopped (`phases`), whatever the sensor's source.
+    @Test func badgeEndsWhenTheReadingsStop() throws {
+        let now: TimeInterval = 1_800_000_000
+        for c in try SensorTimingFixture.load(now: now).phases {
+            let info = SensorInfo(
+                start: c.start, end: c.end, warmupEnd: c.warmupEnd, endedAt: c.said, sourceStart: c.sourceStart)
+            let look = try #require(SensorBadge.look(info, now: now, latest: c.latest, words: .en))
+            #expect(look.pastEnd == (c.phase == "past_end"), "\(c.name)")
+            #expect(look.ended == (c.phase == "ended"), "\(c.name)")
+            #expect((look.warmup != nil) == (c.phase == "warming"), "\(c.name)")
+        }
+    }
 }

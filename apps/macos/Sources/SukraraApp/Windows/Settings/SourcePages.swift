@@ -30,6 +30,7 @@ struct ServicePage: View {
             case .nightscout:
                 NightscoutRows(model: model.nightscout, back: model.back).onAppear(perform: model.nightscout.load)
             case .libreLinkUp: LibreLinkUpRows(model: model.libreLinkUp, back: model.back)
+            case .dexcomShare: DexcomShareRows(model: model.dexcomShare, back: model.back)
             case .miniMed: CareLinkRows(model: model.careLink, back: model.back)
             }
             // the sensor's start and length where the source doesn't say them (docs/44 decision 10)
@@ -71,6 +72,7 @@ struct ServicePage: View {
             )
             .formFooter()
         }
+        .modifier(JugglucoWhose(model: model.juggluco))
         .onAppear(perform: model.juggluco.load)
         .onDisappear {
             model.juggluco.saveAddress()
@@ -92,6 +94,7 @@ struct ConnectPage: View {
                 switch kind {
                 case .nightscout: NightscoutConnect(model: model.nightscout, place: .settings)
                 case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp, place: .settings)
+                case .dexcomShare: DexcomShareConnect(model: model.dexcomShare, place: .settings)
                 case .miniMed: CareLinkConnect(model: model.careLink, place: .settings)
                 case .sukrara, .lanJuggluco: EmptyView()
                 }
@@ -102,6 +105,7 @@ struct ConnectPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     switch kind {
                     case .libreLinkUp: Text(LibreLinkUpNote.text).formFooter()
+                    case .dexcomShare: Text(DexcomShareNote.text).formFooter()
                     case .miniMed: Text(CareLinkNote.text).formFooter()
                     case .nightscout, .sukrara, .lanJuggluco: EmptyView()
                     }

@@ -4,6 +4,13 @@
 import Foundation
 import SukraraShare
 import SukraraTesting
+import Testing
+
+extension Trait where Self == TimeLimitTrait {
+    /// On every suite here: a test that waits for something that never comes fails with its name, instead of holding the
+    /// whole run until someone ends it (#306). The bundle takes seconds; the rest is room for a busy runner.
+    static var endsInTime: Self { .timeLimit(.minutes(5)) }
+}
 
 /// The OGS vectors (contracts/protocol/ogs/ogs-draft1.json): events made by the Python reference — passing
 /// them means following a wearer works at the wire level.

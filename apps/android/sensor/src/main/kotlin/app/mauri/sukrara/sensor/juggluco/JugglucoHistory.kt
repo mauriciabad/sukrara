@@ -160,9 +160,8 @@ class JugglucoHistory(
                 delay(pagePause.toMillis())
                 if (stopAsked) return Outcome.Stopped
             }
-            val (sent, readings) = source.historyPage(upper.toEpochMilli())
+            val (sent, oldest, readings) = source.historyPage(upper.toEpochMilli())
             if (readings.isNotEmpty()) deliver(readings)
-            val oldest = readings.minOfOrNull { it.t }
             if (sent < JugglucoSource.HISTORY_PAGE || oldest == null || oldest >= upper) return Outcome.Done
             // the page read now may still be on its way to the store: the place kept is where it starts
             store.update { HistoryFill.reached(HistoryFill.memoryFor(it, ACCOUNT), upper) }

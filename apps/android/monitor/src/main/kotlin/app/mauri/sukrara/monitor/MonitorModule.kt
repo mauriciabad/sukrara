@@ -30,6 +30,7 @@ import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.monitor.hub.PumpHubImpl
 import app.mauri.sukrara.monitor.hub.ReadingsTrace
 import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.readaloud.ReadAloud
 import app.mauri.sukrara.monitor.service.AndroidAlarms
@@ -270,13 +271,16 @@ class MonitorModule(
     /**
      * The language changed (the phone's or Sukrara's own): every channel and group gets its name in the new language
      * (Android keeps the person's channel settings, only the name changes), the glucose notification and the widgets
-     * are redrawn, the *Read glucose aloud* shortcut is named again.
+     * are redrawn, the *Read glucose aloud* shortcut is named again. Every other notification that is up says the same in
+     * the new language: the notices ([NotificationGroups.retell]) and the alerts ([AlertRuntime.retell][app.mauri.sukrara.monitor.alerts.AlertRuntime.retell]).
      */
-    fun onLocaleChanged() {
+    suspend fun onLocaleChanged() {
         Channels.create(context)
         repost()
         ticks.tryEmit(Unit)
         readAloud.publish()
+        NotificationGroups.retell(context)
+        context.awaitAlertsModule()?.runtime?.retell()
     }
 
     /**
@@ -293,9 +297,13 @@ class MonitorModule(
      */
     fun onDisplayChanged() = repost()
 
-    /** Settings' 12/24-hour or the time zone changed: the widgets redraw their times at once (the notification too). */
-    internal fun onClockChanged() {
+    /**
+     * The clock, Settings' 12/24-hour or the time zone changed: the widgets redraw their times at once (the notification
+     * too), and a clock set back leaves out the readings from before it ([GlucoseHubImpl.onClockChanged]).
+     */
+    internal suspend fun onClockChanged() {
         ticks.tryEmit(Unit)
+        hubImpl.onClockChanged()
     }
 
     internal fun onFreshnessStep() {

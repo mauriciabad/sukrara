@@ -505,7 +505,7 @@ Source · Alerts · Glucose · Graph · Rings`, Juggluco one of the sources. Sch
 |---|---|---|---|
 | 0. Person × Source | `Person` + `SourceSpec`, re-keying, the rank rule, Source page, setup's two choices, the copy fix; Bluetooth readings tagged `nearby` (today always `relay`, `FollowerEngine.kt:934`) | person, Source pane, `Reading.source`, one store | `sources.json`, `dedup.json`, schema |
 | 1. Nightscout | `:sources` module: client, health states, origin tags, the data rules, two-way treatments | same | fixtures for both apps, `health.json`, late-cadence alert scenarios |
-| 2. Dexcom Share + LibreLinkUp | clients, sign-ins, manual sensor start, source-aware history step | same | fixtures |
+| 2. LibreLinkUp + Dexcom Share (built apart: [56](56-dexcom-share.md)) | clients, sign-ins, manual sensor start, source-aware history step | same | fixtures |
 | 3. Alongside | notification reader, DIY broadcasts in, *Two apps, one low* | — | synthetic notification fixtures |
 | 4. Trust and the move | arrival times, *How it's going*, `MoveSuggestion`, Move page | *How it's going* | `move.json` |
 
@@ -523,7 +523,7 @@ re-sharing someone else's glucose (decision 9), a Clarity file import, root read
 | ≈ 45 role branches | 101 references in 36 files: still L |
 | Online sources alert "without the quiets" | partly: never at a 5-minute cadence, sometimes with LibreLinkUp each minute |
 | Tidepool may get glucose from Dexcom / LibreView | **yes, US only**: rule 3's default flips to on |
-| Someone else's Dexcom via *Dexcom Follow* | **no**: Share takes the sharing account's login |
+| Someone else's Dexcom via *Dexcom Follow* | **no**: Share takes the sharing account's login, and Follow's notification says no unit ([56](56-dexcom-share.md) D2) |
 | "LibreLinkUp 5.0 encrypts the glucose payload" | the 5.0 **app's** traffic is; the plain API still answered in October 2026; #228 is a discussion |
 | Nightscout deletions unknown | API v3's history reports them |
 | *Only Sukrara* rings | impossible: the official urgent low can't be turned off |
@@ -721,8 +721,8 @@ Added on the Mac (decisions 7 and 9: the Mac on its own, a parent with their own
   30 min, the graph each minute (12 h at first and after a gap). Live readings and graph points in **two stores**
   merged by the rank rule (`LibreLinkUp.merge`, tested equal to `ReadingRank.merge`): the Mac's readings store keeps
   no reading id, and a live reading arriving after a nearby graph point must still replace it.
-- **Its own treatment log** (`librelinkup/state.json`, as Nightscout's minus the sync); another person starts readings
-  and log again, asked first in Settings when this Mac holds someone's.
+- **Its own treatment log** (as Nightscout's minus the sync), with the readings in the person's own folder
+  (`kept/<id>`, #323); another person is asked first in Settings when this Mac holds someone's.
 - **Setup and Settings › Source**: *Sign in to LibreLinkUp* (the form with AutoFill, *Whose glucose?*, no one shared,
   *Reading received*), the rows (status and exit, account, whose glucose, sensor, *Sign Out of LibreLinkUp…*), the
   panel's reasons and path badge, the widgets' words.
@@ -971,7 +971,7 @@ Discarded:
 Added:
 - **THE rule** (`contracts/sources/sensor-life.json`, 19 cases run by both apps; `sources.json` gains `life`: `full`
   / `start` / `maybeStart` / `none`, and `wear`: the setting with the length): the source's start unless it's ahead of
-  now; a manual start only for `maybeStart` / `none` sources (a Nightscout site now; Dexcom Share and an official
+  now; a manual start only for `maybeStart` / `none` sources (a Nightscout site; since 2026-12-23 Dexcom Share, [56](56-dexcom-share.md); an official
   app's notification later), your glucose, never ahead of now; the newer wins, the source's on a tie; the length is the
   source's wear setting; the default warm-up. A new manual start is a new sensor (`manual-<start>`).
 - **One wear length per source** (schema `source.libreLinkUpWear`: the number format `wearLibre`, 14 / 15 days, no
@@ -1044,8 +1044,8 @@ Discarded or deferred, with reasons:
   (the sources use the same life); on the Mac the health line keeps the source's own start (the card shows the manual warm-up).
 - **A manual start for LibreLinkUp or Juggluco**: they always say the start; a new sensor shows when the Libre app or
   Juggluco starts it.
-- **Dexcom Share and the official app's notification**: their sources come later; their `life` will be `none`, so the
-  manual start works for them without UI changes.
+- **Dexcom Share and the official app's notification**: Dexcom Share came on 2026-12-23 ([56](56-dexcom-share.md)); the Dexcom app's
+  notification follows. Their `life` is `none`, so the manual start works for them.
 
 **Treatments while the Libre app holds the sensor (2026-11-18, Android; the owner's phone on LibreLinkUp, the Libre 3
 app uploading).** The owner logged a NovoPen dose in Sukrara; home's row showed the crossed-out cloud in the error colour
@@ -1451,7 +1451,7 @@ Ordered by how much they block.
   encrypted? No sensor touched. And **a rooted Eversense user** for the same check on their app (decision 12).
 - **A LibreLinkUp connection to yourself** (invite your own email from the Libre app), to check the client read-only
   against a real account.
-- **Someone with Dexcom** (Share on, one follower), and a **G7 wearer** to take the observer out of *Untested*.
+- **Someone with Dexcom** (Share on, one follower) to take Dexcom Share out of *Untested* ([56](56-dexcom-share.md) has the 20-minute test), and a **G7 wearer** to take the observer out of *Untested*.
 - **A Nightscout site fed by a loop**; our own test site with synthetic data covers the rest.
 - **Medtronic, Eversense or Medtrum users**, for their apps' notification wording.
 - **Buy an Aidex X / LinX?** It shows whether the sensor keeps advertising beside the LinX app (offline, and direct on a
@@ -1493,7 +1493,7 @@ Fresh = from the sensor reading to Sukrara. Net = needs internet. ✚ = besides 
 |---|---|---|---|---|---|---|---|
 | **LibreLinkUp** (all Libre via LibreLink / Libre 3 app / Libre by Abbott) | both | current value in `connections`; LibreLink uploads each minute for Libre 3 ([04](04-libreview.md)); clients poll 60 s ([LibreLinkUpFollowManager.swift#L692](https://github.com/JohanDegraeve/xdripswift/blob/c268542e64626c564e626658fa9a6b90a059ada4/xDrip/Managers/LibreLinkUp/LibreLinkUpFollowManager.swift#L692)) or 5 min (nightscout-connect) | yes | trend, ~12 h graph, sensor serial + start ([LibreLinkUpModels.swift#L227-L262](https://github.com/JohanDegraeve/xdripswift/blob/c268542e64626c564e626658fa9a6b90a059ada4/xDrip/Managers/LibreLinkUp/LibreLinkUpModels.swift#L227-L262)), ~2 weeks of alarms. **No treatments** | a LibreLinkUp account invited by the wearer (own email works: [Abbott](https://www.support.freestyle.abbott/hc/en-us/articles/36336824870545-As-a-parent-guardian-I-used-my-own-email-address-to-create-an-account-for-a-minor-to-use-a-FreeStyle-Libre-systems-Libre-app-Can-I-use-my-same-email-address-to-create-a-LibreLinkUp-app-account-so-we-can-connect)); region redirect; terms step (status 4) | headers `product` / `version` / `Account-Id`: 403 below 4.16.0 since 2025-10-08 ([nightscout-connect #53](https://github.com/nightscout/nightscout-connect/pull/53)); GDH sends 4.17.0 ([LibreLinkSourceTask.kt#L52-L88](https://github.com/pachi81/GlucoDataHandler/blob/215b2f071f86942a5b9714cbf88808a71708a33f/common/src/main/java/de/michelinside/glucodatahandler/common/tasks/LibreLinkSourceTask.kt#L52-L88)); 429 lockouts ([nightscout-connect #73](https://github.com/nightscout/nightscout-connect/pull/73), [#218](https://github.com/timoschlueter/nightscout-librelink-up/issues/218)). The 5.0 app (2026-04-21) encrypts its traffic; the plain API still answered in October 2026 ([#228](https://github.com/timoschlueter/nightscout-librelink-up/discussions/228), [nightscout-clock #236](https://github.com/ktomy/nightscout-clock/pull/236)) | GDH, xDrip4iOS, nightscout-connect, nightscout-librelink-up, Juggluco ([LibreReceiverApi.java#L41](https://github.com/j-kaltes/Juggluco/blob/a983788a17a35f8e76d9da5c125996b648b4f27a/Common/src/mobile/java/tk/glucodata/LibreReceiverApi.java#L41)), ≥ 10 Mac apps |
 | LibreView (patient site / app API) | both | not live: summaries; CSV behind a captcha ([04](04-libreview.md)) | yes | — | LibreView login | — | YtoTech/libreview-data-export |
-| **Dexcom Share** (G4–G7, G7 15 Day, ONE+?; **not Stelo**) | both | 5 min, last 24 h, 288 readings ([pydexcom](https://gagebenne.github.io/pydexcom/pydexcom.html)) | yes | trend; **no** treatments, sensor start or alarms | the **sharing account's** login, Share on with ≥ 1 follower; regions us / ous / jp; the Dexcom app's id as `applicationId` ([DexcomShareSourceTask.kt#L37-L43](https://github.com/pachi81/GlucoDataHandler/blob/215b2f071f86942a5b9714cbf88808a71708a33f/common/src/main/java/de/michelinside/glucodatahandler/common/tasks/DexcomShareSourceTask.kt#L37-L43), [ShareConstants.java#L5-L6](https://github.com/NightscoutFoundation/xDrip/blob/8532095b9333ae9939a95e0d116a198f20392617/app/src/main/java/com/eveningoutpost/dexdrip/cgm/sharefollow/ShareConstants.java#L5-L6)) | unofficial; a 2021 server change cut Sugarmate's legacy channel ([Sugarmate FAQ](https://www.loopandlearn.org/wp-content/uploads/2021/11/FAQs-Sugarmate-11.2.21.pdf)); trend moved from a number to text; failed logins lock the account; Stelo unsupported ([HA #128065](https://github.com/home-assistant/core/issues/128065)) | pydexcom, GDH, xDrip+ SHFollow, xDrip4iOS, LoopFollow, nightscout-connect, ≥ 8 Mac apps |
+| **Dexcom Share** (G4–G7, G7 15 Day, ONE+; **not Stelo**; now [56](56-dexcom-share.md)) | both | 5 min, last 24 h, 288 readings ([pydexcom](https://gagebenne.github.io/pydexcom/pydexcom.html)) | yes | trend; **no** treatments, sensor start or alarms | the **sharing account's** login, Share on with ≥ 1 follower; regions us / ous / jp; the Dexcom app's id as `applicationId` ([DexcomShareSourceTask.kt#L37-L43](https://github.com/pachi81/GlucoDataHandler/blob/215b2f071f86942a5b9714cbf88808a71708a33f/common/src/main/java/de/michelinside/glucodatahandler/common/tasks/DexcomShareSourceTask.kt#L37-L43), [ShareConstants.java#L5-L6](https://github.com/NightscoutFoundation/xDrip/blob/8532095b9333ae9939a95e0d116a198f20392617/app/src/main/java/com/eveningoutpost/dexdrip/cgm/sharefollow/ShareConstants.java#L5-L6)) | unofficial; a 2021 server change cut Sugarmate's legacy channel ([Sugarmate FAQ](https://www.loopandlearn.org/wp-content/uploads/2021/11/FAQs-Sugarmate-11.2.21.pdf)); trend moved from a number to text; failed logins lock the account; Stelo unsupported ([HA #128065](https://github.com/home-assistant/core/issues/128065)) | pydexcom, GDH, xDrip+ SHFollow, xDrip4iOS, LoopFollow, nightscout-connect, ≥ 8 Mac apps |
 | Dexcom public API (v3) | both | **1 h late in the US, 3 h elsewhere** ([Mercury](https://mercurydevelopment.com/what-we-do/all-services/articles/dexcom-cgm-api-integration-guide-2026/), [Momentum](https://www.themomentum.ai/blog/dexcom-api-integration-developer-guide); Tidepool's FAQ confirms the hour) | yes | readings, events (carbs / insulin entered in the app), calibrations | OAuth2; sandbox / 5-user limited / partner | official; real time only for invited partners ([Sugarmate](https://x.com/sugarmateapp/status/1469163420855726080), Appendix E) | Dexcom-API-Wrapper |
 | **Nightscout** (self-hosted, T1Pal, Nightscout Pro; fed by xDrip+, AAPS, Loop, Trio, Juggluco, nightscout-connect…) and **Gluroo Global Connect** | both | push via socket.io `dataUpdate` ([websocket.js#L150](https://github.com/nightscout/cgm-remote-monitor/blob/92d0834219aa771b5837dbcbf1baeb839a200cf6/lib/server/websocket.js#L150)) or poll; as fresh as its uploader | yes (or LAN) | **treatments read and write** (deletions in API v3 history), devicestatus (IOB / COB, loop), profile, sensor start | URL + token / API secret | open, stable; no legal risk | GDH `NightscoutSourceTask.kt#L31-L33`, xDrip+ NSFollow, Nightguard, LoopFollow, xDrip4iOS; [Gluroo](https://gluroo.com/blog/glucrew/blood-sugar-readings-smartwatch-gluroo/) |
 | Tidepool | both | not live: Dexcom ≥ 1 h (US), Libre cloud to cloud (US, cadence undocumented) | yes | treatments, pump data | Tidepool account | official | **exists** (Import history, upload) |
@@ -1643,7 +1643,7 @@ Each one on home's source line, the Source page and the no-data alert, with Talk
 | `source.person` | enum `yours / theirs` | both | replaces the role (device-protected as today) |
 | `source.kind` | enum `sensor, sensorAlongside, officialApp, phoneApp, lanJuggluco, libreLinkUp, dexcomShare, nightscout, sukrara` | both, `only` per value | replaces `source.source` and the Mac's implicit choice |
 | `source.libreLinkUp.patientId`, `.region` | string | both | account in the secure store / Keychain |
-| `source.dexcomShare.server` | enum `us / ous / jp` | both | login in the secure store |
+| `source.dexcomShareAccount` | string `<region>:<id>` ([56](56-dexcom-share.md)) | both | region and login in the secure store / Keychain |
 | `source.nightscout.url`, `.treatments` | string, bool | both | token apart from the upload's |
 | `source.officialApp.package` | string | android `only` | |
 | `source.officialApp.storedReadings` | bool | android `only` (root) | later (decision 12) |
@@ -2240,6 +2240,7 @@ Platform; journey and repro; what's left behind or broken; fix.
 5. **HIGH, Android: history overwritten across sources and people; "The history on this phone stays" is false** (`android/14`).
    - Fix: key someone else's readings by source identity; within one person, fence backfill at the previous source's last reading; correct the dialog copy.
    - **Mac fixed** (30645e8cd, 7b3f274e0): every identity's history apart under `kept/` (`KeptHistory`): LibreLinkUp per patient and Nightscout per site are kept aside and taken back, never deleted (*Read Ana Example's glucose?* still asks: the alerts change person); a follow left with *Keep it* is continued by the next identity read, merged by the fence (`LinkRules.continuing`, checked against link.json's fence cases). `LibreLinkUpSourceTests`, `NightscoutSourceTests`, `KeptHistoryTests`, `AppModelLinkTests.theNextIdentityReadContinuesTheKeptHistory`; walked on a dev run with the fake LibreLinkUp (Alex → Ana: Alex kept apart).
+   - **Mac, since #323**: nothing is kept aside any more. Each person's folder under `kept/` is where their source reads and writes, from the first reading; a change of person opens another. Discarded: copying aside (a full disk lost the history), waiting until the copy works (the next person had no alerts), and moving the folder: on a full 40 MB APFS image a rename failed with `ENOSPC` in one of two tries, as did making a folder. What 0.23.0 and earlier had saved is carried over once (`OldHistories`, the owner 2026-12-23), before anything opens a history. Discarded: leaving it (treatments entered on the Mac exist nowhere else), and giving MiniMed's shared pump rows to whoever is read now when someone else could have left them.
    - **Android fixed** (f58cb2e77, 705ca9364): one person's history at a time (no database change). `ReadingRank.plan` takes the fence (link.json `fence`, `LinkContractTest`): set at the last reading at every source change for the same person (`AppSources`, `AppSourcesTest`) and at a leave with *Keep it*, so the next source fills gaps and never replaces a kept reading. That makes "The history on this phone stays" true; a person change still deletes it (asked).
 6. **HIGH, Android: another LibreLinkUp person is read without asking, and readings mix.**
    - Fix: port the Mac's confirmation (`M/Windows/Settings/LibreLinkUpRows.swift:129-140`).

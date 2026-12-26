@@ -238,12 +238,14 @@ class GraphFixtureTest {
                     now + c["end"].long()!!,
                     c["warmup"].long()?.let { now + it } ?: (start + 60L * SensorTiming.DEFAULT_WARMUP_MIN),
                     SensorRenew.of(c["renew"].str()),
+                    c["said"].long()?.let { now + it },
                 )
             val latest = c["latest"].long()?.let { now + it }
             val look = SensorBadge.look(info, now, latest, w)!!
             val e = c["expect"]!!.jsonObject
             assertEquals(name(c), e["label"].str(), look.label)
             assertEquals(name(c), e["ended"].toString() == "true", look.ended)
+            assertEquals(name(c), e["pastEnd"].toString() == "true", look.pastEnd)
             assertEquals(name(c), e["life"].double()!!, look.life.toDouble(), 0.001)
             assertEquals(name(c), e["warmup"].str(), look.warmup)
             val ring = SensorBadge.ring(look, info, now, c["countdownHours"].long()!!.toInt())
@@ -251,7 +253,9 @@ class GraphFixtureTest {
             if (want == null) assertNull(name(c), ring) else assertEquals(name(c), want, ring!!, 0.001)
             // the sensor's pill as the value's place draws it, for a reading at `latest`
             val face =
-                Freshness.look(latest?.let { 120 }, latest, 0.0, now, ended = look.ended, warmup = look.warmup).copy(renew = look.renew)
+                Freshness
+                    .look(latest?.let { 120 }, latest, 0.0, now, ended = look.ended, pastEnd = look.pastEnd, warmup = look.warmup)
+                    .copy(renew = look.renew)
             val p = StatusBadge.sensor(face, w)
             val pill = e["pill"]
             if (pill == null || pill is JsonNull) {
@@ -288,7 +292,7 @@ class GraphFixtureTest {
                 when (c["sensor"].str()) {
                     "live" -> SensorInfo(now - 2 * 86_400, now + 13 * 86_400)
                     "warmup" -> SensorInfo(now - 600, now + 15 * 86_400)
-                    "ended" -> SensorInfo(now - 15 * 86_400, now - 60)
+                    "ended", "past_end" -> SensorInfo(now - 15 * 86_400, now - 60)
                     else -> null
                 }
             val age = c["age"].long()!!
@@ -467,6 +471,10 @@ class GraphFixtureTest {
                         StatusBadge.Look(it["kind"].str()!!, it["text"].str()!!, it["short"].str()!!, it["tonal"].bool()!!)
                     }
                 assertEquals("$n: pill", wantPill, pill)
+                // what a place that doesn't draw it says: the alert's status only while its own pill is the drawn one
+                val alerts = wantPill != null && !wantPill.kind.startsWith("pump-")
+                val shown = StatusBadge.shown(status, PumpFixture.card(pj, now), now)
+                assertEquals("$n: shown", if (alerts) status else CardStatus.None, shown)
             }
             val last = LastTreatment.of(trs, muteRule(c), status, now)
             val el = e["last"]

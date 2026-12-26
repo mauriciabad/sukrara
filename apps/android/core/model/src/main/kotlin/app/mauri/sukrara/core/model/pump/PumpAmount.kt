@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import java.lang.Math
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
@@ -20,7 +21,7 @@ object PumpAmount {
         a: Double,
         sep: Char = '.',
     ): String {
-        val m = Math.round(abs(a) * 1000.0)
+        val m = Math.round(abs(a) * 1000.0).coerceAtMost(Long.MAX_VALUE - 50) // room for the rounding below
         val hundredths = (m + 5) / 10
         val text =
             if (hundredths < 100) {

@@ -4,13 +4,15 @@
 package app.mauri.sukrara.feature.sharing.setup
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import app.mauri.sukrara.core.model.AlertReadiness
@@ -71,10 +73,9 @@ class ConnectStepIconTest {
         service: Service,
         u: SetupUi = ui(kind),
     ) {
-        compose.setContent { SetupContent(u, SetupActions()) }
+        // the app icon loads at once, so the picture never depends on how fast it came
+        compose.setContent { CompositionLocalProvider(LocalInspectionMode provides true) { SetupContent(u, SetupActions()) } }
         compose.onAllNodesWithTag(serviceIconTag(service), useUnmergedTree = true).assertCountEquals(1)
-        // the icon loads off the main thread
-        Thread.sleep(300)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/connect-step-${service.name}.png")
     }

@@ -42,7 +42,7 @@
     <string name="st_review_title">Review alert levels</string>
     <string name="st_review_confirmed">Confirmed</string>
     <string name="st_review_not_confirmed">Not confirmed yet</string>
-    <string name="st_review_intro">Nothing is saved until you confirm.</string>
+    <string name="st_review_intro">Changes are saved when you confirm.</string>
     <string name="st_review_off">Off</string>
     <!-- Review alert thresholds: the no data row, after how long without a reading it alerts ("After 20 min") -->
     <string name="st_review_after">After %1$s</string>
@@ -72,6 +72,14 @@
     <string name="st_night_turn_off">Turn off</string>
     <string name="st_night_use">Use night alerts</string>
     <string name="st_night_use_summary">Their own levels, repeats and sound for the hours you sleep</string>
+    <!-- under the switch, before it is first turned on and while nothing in it was changed -->
+    <string name="st_night_as_day">Starts as a copy of your alerts by day. Change what should be different at night.</string>
+    <!-- one line under "Like an alarm" on an alert's page by day, while night alerts are on: how it comes at night -->
+    <string name="st_at_night_too">At night too</string>
+    <string name="st_at_night_too_notification">At night too: a notification</string>
+    <string name="st_at_night_alarm">At night: like an alarm</string>
+    <string name="st_at_night_notification">At night: a notification</string>
+    <string name="st_at_night_off">At night: off</string>
     <string name="st_night_from">Starts</string>
     <string name="st_night_to">Ends</string>
     <string name="st_night_always">Always on at night</string>
@@ -84,7 +92,12 @@
     <string name="st_escalation_min">Tell them after</string>
     <string name="st_escalation_follow">When they don\'t answer a very low</string>
     <string name="st_escalation_follow_summary">Alert me, also when muted here, if nobody answers it on their phone</string>
-    <string name="st_escalation_footer">An answer is a tap or a swipe on the alert, opening the app, a button on it, Mute all or carbs logged.</string>
+    <string name="st_escalation_footer">An answer is a tap or a swipe on the alert, opening the app, a button on it, Mute all or carbs logged. Close over the lock screen isn\'t one: it only stops the sound.</string>
+    <!-- on Android 13, where the glucose notification (with its alerts and the warm-up countdown) can't be swiped away -->
+    <string name="st_escalation_footer_13">An answer is a tap on the alert, opening the app, a button on it, Mute all or carbs logged. Close over the lock screen isn\'t one: it only stops the sound.</string>
+    <!-- under "Sensor ended", on a device that doesn't read your own sensor (contracts/alerts/SPEC.md §10) -->
+    <string name="st_sensor_ended_alert_summary">When its readings stop after its end. Sounds like No data</string>
+    <string name="st_sensor_ended_alert_quiet_summary">When its readings stop after its end. No sound while No data is off</string>
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
     <string name="st_pump_alarms_title">Their pump</string>
     <string name="st_pump_alarms_footer">Their pump already alerts them. These alert you here; the first three mean insulin isn\'t going in.</string>
@@ -139,6 +152,8 @@
     <string name="st_kind_off_title">Turn off the %1$s alert?</string>
     <string name="st_kind_off_text_very_low">Nothing will alert you when your glucose goes very low. The low alert, if on, still sounds.</string>
     <string name="st_kind_off_text_no_data">Nothing will tell you when readings stop arriving (sensor, Bluetooth or phone problems).</string>
+    <string name="st_sensor_ended_off_title">Turn off Sensor ended?</string>
+    <string name="st_sensor_ended_off_text">Nothing will tell you when readings stop after the sensor\'s end. No data is already quiet by then.</string>
     <string name="st_alert_when">Alert when</string>
     <string name="st_threshold">Alert level</string>
     <string name="st_threshold_trend">Trend</string>
@@ -159,6 +174,9 @@
     <string name="st_sound_title">Sound</string>
     <string name="st_alarm">Like an alarm</string>
     <string name="st_alarm_summary">Rings at alarm volume and opens over the lock screen</string>
+    <!-- the same while Android's full-screen permission is off, and the notice above it with *Allow* -->
+    <string name="st_alarm_summary_blocked">Rings at alarm volume</string>
+    <string name="st_alarm_blocked">Android doesn\'t let alerts open over the lock screen</string>
     <string name="st_sound">Sound</string>
     <string name="st_sound_same">Same as the pack (%1$s)</string>
     <string name="st_sound_chosen_in_android">Android plays the sound chosen in its settings</string>
@@ -189,6 +207,8 @@
     <string name="st_trend_same_any_pump">pump</string>
     <string name="st_trend_same_libre_on">The arrow you see in the Libre app. Turn it off to choose yours.</string>
     <string name="st_trend_same_libre_off">Turn it on for the arrow of the Libre app.</string>
+    <string name="st_trend_same_dexcom_on">The arrow you see in the Dexcom app. Turn it off to choose yours.</string>
+    <string name="st_trend_same_dexcom_off">Turn it on for the arrow of the Dexcom app.</string>
     <string name="st_trend_same_sensor_on">The arrow you see in your sensor\'s app. Turn it off to choose yours.</string>
     <string name="st_trend_same_sensor_off">Turn it on for the arrow of your sensor\'s app.</string>
     <string name="st_trend_same_missing">No arrow arrives now, so the trend comes from the last readings.</string>
@@ -394,6 +414,12 @@
     <string name="st_sensor_juggluco_unreachable_text">Juggluco doesn’t answer, so Sukrara gets no readings. Open Juggluco and turn on its web server (Settings › Web server), or choose another source in Settings › Source.</string>
     <string name="st_sensor_open_juggluco">Open Juggluco</string>
     <string name="st_sensor_status_juggluco_refused">Juggluco refused the API secret: no readings</string>
+    <!-- #374: %1$s = the sensor whose readings Sukrara takes, %2$s = the other one (serials) -->
+    <string name="st_sensor_two_text">Juggluco reads two sensors. Sukrara uses %1$s until it stops, then %2$s.</string>
+    <string name="st_sensor_two_other">Use the other now</string>
+    <string name="st_sensor_two_change_title">Use %1$s now?</string>
+    <string name="st_sensor_two_change_text">Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast.</string>
+    <string name="st_sensor_two_change_confirm">Use it now</string>
     <string name="st_sensor_juggluco_refused_text">Juggluco refuses Sukrara, so there are no readings: its web server has an API secret and the one here is missing or different. Type the secret set in Juggluco (Settings › Web server).</string>
     <string name="st_sensor_juggluco_secret_change">Change API secret</string>
     <string name="st_sensor_juggluco">Juggluco\'s web server</string>
@@ -448,7 +474,9 @@
     <string name="st_statusbar_alerts_off">Each alert is a notification of its own</string>
     <string name="st_statusbar_lock_screen">On the lock screen</string>
     <string name="st_statusbar_lock_screen_on">The value and its arrow, without unlocking</string>
-    <string name="st_statusbar_lock_screen_off">The lock screen says only that Sukrara is monitoring</string>
+    <string name="st_statusbar_lock_screen_off">The notification says only that Sukrara is monitoring</string>
+    <!-- On the lock screen, off, while each alert is a notification of its own -->
+    <string name="st_statusbar_lock_screen_off_alerts">The notification says only that Sukrara is monitoring. Alerts still give the value, unless Android hides sensitive content</string>
     <string name="st_statusbar_icon_value_trend_summary">The number, with a small arrow under it</string>
     <string name="st_statusbar_icon_value_summary">Only the number, a bit larger</string>
     <string name="st_statusbar_icon_trend_summary">Only the arrow</string>
@@ -464,7 +492,7 @@
     <string name="st_bar_with_insulin_summary">As your pump counts it</string>
     <string name="st_bar_insulin_first">Active insulin and glucose</string>
     <string name="st_bar_insulin_first_summary">The insulin first</string>
-    <string name="st_bar_chip_first">The chip\'s arrow always goes first</string>
+    <string name="st_bar_chip_first">The chip\'s arrow always goes first, with its glucose</string>
     <string name="st_bar_no_room">Not at your text size</string>
     <string name="st_bar_chip_icon">The chip always shows the trend</string>
     <string name="st_bar_needs_notification">Needs the glucose notification</string>
@@ -503,7 +531,8 @@
     <string name="st_overview_sensorend">Reminders and countdowns</string>
     <string name="st_sensorend_current">This sensor</string>
     <string name="st_sensorend_current_ends">Ends %1$s</string>
-    <string name="st_sensorend_current_ended">Ended %1$s</string>
+    <!-- its end has passed and it still gives readings -->
+    <string name="st_sensorend_current_past_end">Past its end since %1$s</string>
     <string name="st_sensorend_current_ended_now">Ended</string>
     <string name="st_sensorend_current_warming">Warming up, readings at %1$s</string>
     <string name="st_sensorend_current_none">No sensor yet</string>
@@ -535,7 +564,7 @@
     <string name="st_sensorend_wakeup">Wake-up time</string>
     <string name="st_sensorend_countdowns">Live countdowns</string>
     <string name="st_sensorend_countdown">End countdown</string>
-    <string name="st_sensorend_countdown_summary">Time left in the sensor\'s last hours</string>
+    <string name="st_sensorend_countdown_summary">Time left in the sensor\'s last hours, and past its end while readings still come</string>
     <string name="st_sensorend_countdown_hours">Countdown starts</string>
     <string name="st_sensorend_countdown_hours_what">And when the graph shows the sensor\'s countdown ring</string>
     <plurals name="st_sensorend_hours_before">
@@ -555,6 +584,8 @@
         <item quantity="other">Every %d hours</item>
     </plurals>
     <string name="st_sensorend_footer">Reminders that would come after the end are skipped. With the glucose chip on, the end countdown stays in the notifications, so the status bar keeps your glucose. Swipe a countdown away to hide it for this sensor.</string>
+    <!-- on Android 13, where the glucose notification (with its alerts and the warm-up countdown) can't be swiped away -->
+    <string name="st_sensorend_footer_13">Reminders that would come after the end are skipped. Swipe the end countdown away to hide it for this sensor.</string>
     <string name="st_reset_section">Reset %1$s</string>
     <string name="st_reset">Reset</string>
     <string name="st_place_app">App</string>
@@ -667,10 +698,10 @@
     <string name="st_pens_title">Insulin pens</string>
     <string name="st_overview_pens">NovoPen · tap to log insulin</string>
     <string name="st_pens_needs_nfc">Needs NFC, which this phone doesn\'t have</string>
-    <string name="st_pens_needs_on">Needs Read insulin pens on</string>
+    <string name="st_pens_needs_on">Needs pen reading on</string>
     <string name="st_pens_reading">Read insulin pens</string>
     <string name="st_pens_reading_ask">Off · asks when you tap a pen</string>
-    <string name="st_pens_reading_footer">Hold your pen to the back of the phone, unlocked, from any app: Sukrara logs the insulin you injected and keeps priming apart. Off: pen taps do nothing; your pens and treatments stay.</string>
+    <string name="st_pens_reading_footer">With this on, the phone can\'t pay while Sukrara is on the screen: leave Sukrara to pay. Pens are read from any app, with the phone unlocked: Sukrara logs the insulin you injected and keeps priming apart. Off: pen taps do nothing; your pens and treatments stay.</string>
     <string name="st_pens_notify">Notification after each read</string>
     <string name="st_pens_notify_summary">With Undo and Add treatment. Doses to check always notify.</string>
     <string name="st_pens_detection">Automatic detection</string>
@@ -698,7 +729,7 @@
     <string name="st_pens_taps_allowed">Pen taps allowed</string>
     <string name="st_pens_taps_still_blocked">Pen taps are still blocked</string>
     <string name="st_pens_nfc_off">NFC is off</string>
-    <string name="st_pens_antenna">Touch the back of the phone with the end of your pen, where the circle is, and hold still until it vibrates.</string>
+    <string name="st_pens_antenna">Touch the back of the phone with the end of your pen, where the circle is, and hold it still until you see the dose. With Sukrara closed it can take a few seconds.</string>
     <string name="st_pens_antenna_desc">The back of this phone with a circle where its NFC antenna is</string>
     <string name="st_pens_juggluco">A pen tapped while Juggluco is open on screen is read by Juggluco instead, and both apps end up with its doses. Tap it with Juggluco closed.</string>
     <string name="st_pens_nfc_off_summary">Pen taps need NFC · open NFC settings</string>
@@ -742,10 +773,22 @@
     <string name="st_pen_undo_read_changed">Couldn\'t undo: some of these treatments changed since. Fix each one in its sheet.</string>
     <string name="st_pen_undo_read_gone">Nothing left to undo from that read</string>
     <string name="st_pen_untested_tag">Untested model</string>
-    <string name="st_pen_model">Model: %1$s</string>
-    <string name="st_pen_serial">Serial number: %1$s</string>
+    <string name="st_pen_title">Insulin pen</string>
+    <string name="st_pen_read_at">Read %1$s</string>
+    <string name="st_pen_at_today">today, %1$s</string>
+    <string name="st_pen_at_yesterday">yesterday, %1$s</string>
+    <string name="st_pen_last_injection">Last injection: %1$s %2$s</string>
+    <string name="st_pen_look">Model and colour</string>
+    <string name="st_pen_look_choose">Choose model and colour</string>
+    <string name="st_pen_look_none">Not chosen</string>
+    <string name="st_pen_look_intro">Only its picture changes, so you can tell your pens apart.</string>
+    <string name="st_pen_look_plain">Plain pen</string>
+    <string name="st_pen_look_plain_summary">If yours isn\'t here</string>
+    <string name="st_pen_color_red">red</string>
+    <string name="st_pen_color_blue">blue</string>
+    <string name="st_pen_color_silver">silver</string>
+    <string name="st_pen_serial">Serial number</string>
     <string name="st_pen_started">Read by Sukrara since %1$s</string>
-    <string name="st_pen_last_read">Last read: %1$s</string>
     <string name="st_pen_returning">Known pen: its doses were already logged up to %1$s</string>
     <string name="st_pen_check_title">Display check</string>
     <string name="st_pen_name">Name</string>
@@ -754,7 +797,7 @@
     <string name="st_pen_check_again">Check again</string>
     <string name="st_pen_check_again_summary">Nothing is logged until the next tap is checked</string>
     <string name="st_pen_forget">Forget this pen</string>
-    <string name="st_pen_footer">The insulin type is what its doses are logged as. Renaming or changing it applies to doses read from now on.</string>
+    <string name="st_pen_footer">Its doses are logged as this insulin. A new name or insulin applies to doses read from now on.</string>
     <string name="st_pen_rename">Pen name</string>
     <string name="st_pen_save">Save</string>
     <string name="st_pen_forget_title">Forget this pen?</string>
@@ -884,6 +927,11 @@
         <item quantity="one">%d setting imported</item>
         <item quantity="other">%d settings imported</item>
     </plurals>
+    <!-- After an import: %1$s = "39 settings imported", %2$d = the file's settings this version can't use -->
+    <plurals name="st_adv_import_unused">
+        <item quantity="one">%1$s. %2$d couldn\'t be used</item>
+        <item quantity="other">%1$s. %2$d couldn\'t be used</item>
+    </plurals>
     <plurals name="st_adv_relays_connected">
         <item quantity="one">%1$d of %2$d relay connected</item>
         <item quantity="other">%1$d of %2$d relays connected</item>
@@ -927,7 +975,7 @@
     <!-- Settings search: the back arrow that closes the full-screen search [CHAR LIMIT=30] -->
     <string name="st_search_back">Close search</string>
     <!-- Settings search: other words that find the Insulin pens row, never shown (pen models) [CHAR LIMIT=NONE] -->
-    <string name="st_pens_keywords">NovoPen 6, NovoPen Echo Plus, NFC, insulin, dose</string>
+    <string name="st_pens_keywords">NovoPen 6, NovoPen Echo Plus, NFC, insulin, dose, model, colour, contactless payment</string>
     <!-- Settings search: other words that find the lock screen's Time to save row, never shown [CHAR LIMIT=NONE] -->
     <string name="st_lock_time_keywords">countdown, timer, discard, pocket, close</string>
     <!-- Settings search: other words that find the pens' notification row, never shown [CHAR LIMIT=NONE] -->
@@ -1213,6 +1261,8 @@
     <string name="st_source_llu">LibreLinkUp</string>
     <string name="st_source_llu_account">LibreLinkUp account</string>
     <string name="st_source_llu_whose">LibreLinkUp person</string>
+    <string name="st_source_dexcom">Dexcom Share</string>
+    <string name="st_source_dexcom_account">Dexcom Share account</string>
     <string name="st_source_carelink">MiniMed CareLink</string>
     <string name="st_source_minimed">MiniMed Mobile</string>
     <string name="st_source_minimed_read">Read MiniMed Mobile\'s notification</string>
@@ -1224,6 +1274,7 @@
     <string name="st_sensor_status_unknown">Start not known</string>
     <string name="st_sensor_start_set">Set start</string>
     <string name="st_sensor_ended_manual">This sensor has ended. Applied a new one? Set when it started.</string>
+    <string name="st_sensor_past_end_manual">This sensor is past its end and still gives readings. Applied a new one? Set when it started.</string>
     <string name="st_sensor_ended_elsewhere">This sensor has ended. Start a new one in its app: Sukrara gets it from %1$s.</string>
     <string name="st_sensor_start_unknown_text">%1$s doesn\'t say when this sensor started. Set it to get reminders before it ends.</string>
     <string name="st_sensor_start_none">Not known</string>
@@ -1235,6 +1286,7 @@
     <string name="st_sensor_lasts_10">Dexcom G7, G6</string>
     <string name="st_sensor_lasts_14">FreeStyle Libre 3, Libre 2</string>
     <string name="st_sensor_lasts_15">Libre 3 Plus, Libre 2 Plus, Dexcom G7 15 Day</string>
+    <string name="st_sensor_lasts_15_dexcom">Dexcom G7 15 Day</string>
     <string name="st_sensor_lasts_14_libre">FreeStyle Libre 3 or Libre 2</string>
     <string name="st_sensor_lasts_15_libre">Libre 3 Plus or Libre 2 Plus</string>
     <string name="st_sensor_life_footer">%1$s doesn\'t say how long a sensor lasts. Too short a length ends it early, and then a gap in readings doesn\'t ring.</string>
@@ -1244,9 +1296,16 @@
         <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="st_sensor_left">%1$s left</string>
+    <!-- its end has passed and it still gives readings; %1$s = "9 min", "2 h 5 min" -->
+    <string name="st_sensor_past_end">%1$s past its end</string>
+    <plurals name="st_sensor_days_past_end">
+        <item quantity="one">%1$d day past its end</item>
+        <item quantity="other">%1$d days past its end</item>
+    </plurals>
     <string name="st_sensor_ended_title">Sensor ended</string>
     <string name="st_sensor_warming_title">Sensor warming up</string>
     <string name="st_sensor_worn_ends">Ends %1$s</string>
+    <string name="st_sensor_worn_past_end">Since %1$s · Readings can stop at any moment</string>
     <string name="st_sensor_worn_ended">Ended %1$s</string>
     <string name="st_sensor_yours">Your sensor</string>
     <string name="st_sensor_theirs">Their sensor</string>
@@ -1276,6 +1335,10 @@
     <string name="st_source_saved_llu_title">Sign out of LibreLinkUp?</string>
     <string name="st_source_saved_llu_text">Sukrara forgets this account’s sign-in on this phone. The account and whom it follows stay as they are in LibreLinkUp.</string>
     <string name="st_source_saved_llu_action">Sign out</string>
+    <string name="st_source_saved_dexcom">Sign out of Dexcom Share</string>
+    <string name="st_source_saved_dexcom_title">Sign out of Dexcom Share?</string>
+    <string name="st_source_saved_dexcom_text">Sukrara forgets this account’s sign-in on this phone. The account and what the Dexcom app shares stay as they are.</string>
+    <string name="st_source_saved_dexcom_action">Sign out</string>
     <string name="st_source_saved_carelink">Sign out of CareLink</string>
     <string name="st_source_saved_carelink_title">Sign out of CareLink?</string>
     <string name="st_source_saved_carelink_text">Sukrara ends its CareLink session and forgets the sign-in on this phone. The readings already here stay.</string>
@@ -1531,7 +1594,7 @@
     <string name="st_graph_left">Time left</string>
     <string name="st_graph_crown_summary">On the column, when all of it is in range</string>
     <string name="st_graph_line_new">New line</string>
-    <string name="st_graph_grid_summary">To find an hour at a glance</string>
+    <string name="st_graph_grid_summary">Further apart when they don\'t fit</string>
     <string name="st_graph_grid_none">None</string>
     <!-- The parts of the graph, each with its row on Graph and its page -->
     <string name="st_iobgraph">Active insulin graph</string>
@@ -1555,7 +1618,7 @@
     <string name="st_part_no_room">Its graph has no room for it</string>
     <string name="st_part_places">In the notification and widgets: %1$s</string>
     <string name="st_left_sensor">Sensor</string>
-    <string name="st_left_sensor_row">Until it ends</string>
+    <string name="st_left_sensor_row">Until it ends, then past its end (−9m)</string>
     <string name="st_left_sensor_title">Sensor on the graph</string>
     <string name="st_left_sensor_note">At the bottom left: how long until the sensor ends.</string>
     <string name="st_left_sensor_see">Reminders and countdowns</string>
@@ -1645,6 +1708,8 @@
     <string name="st_source_pump_far">No glucose or pump for %1$s: bring the phone near the pump</string>
     <string name="st_source_both_stopped">Nothing new: last glucose %1$s</string>
     <string name="st_source_glucose_stopped">No new glucose: the last one %1$s</string>
+    <string name="st_source_not_signed_in">Not signed in</string>
+    <string name="st_source_not_connected">Not connected</string>
     <string name="st_source_pump_unread">Sukrara doesn\'t read it, but counts your infusion set\'s days</string>
     <string name="st_source_pump_past">Pump: only past days, when you import them</string>
     <string name="st_source_pump_access">Not read: allow notification access</string>
@@ -1682,6 +1747,7 @@
     <string name="st_connect_not_yet">Not yet: your pump brings its own glucose</string>
     <string name="st_connect_dexcom" translatable="false">Dexcom G7, G6</string>
     <string name="st_connect_dexcom_means">Sukrara reads it, beside the Dexcom app</string>
+    <string name="st_connect_dexcom_share_means">What the Dexcom app shares, from any phone, iPhone too</string>
     <string name="st_connect_libre_plus" translatable="false">FreeStyle Libre 2 Plus, 3 Plus</string>
     <string name="st_connect_libre_plus_means">Through LibreLinkUp: your pump reads the sensor</string>
     <string name="st_connect_libre_plus_foot">First link your Omnipod and LibreView accounts at omnipod.com, and invite yourself to LibreLinkUp.</string>
@@ -1709,7 +1775,7 @@
     <!-- Settings › Insulin pump: where the pump comes from -->
     <!-- other words that find these rows in the settings search, never shown -->
     <string name="st_source_pump_keywords">MiniMed 780G, Omnipod 5, AAPS, AndroidAPS, Loop, Trio, Medtrum, EasyView, Tandem, t:slim, Mobi, insulin pump, no pump</string>
-    <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Nightscout, CareLink</string>
+    <string name="st_source_source_keywords">where it comes from, sensor, app, account, Libre, Dexcom, Juggluco, LibreLinkUp, Dexcom Share, Nightscout, CareLink</string>
     <string name="st_source_whose_keywords">EasyView, Omnipod 5, AAPS, not shown, someone else\'s pump</string>
     <string name="st_connect_aaps_missing">AAPS isn\'t on this phone</string>
 
@@ -1866,4 +1932,82 @@
     <string name="st_root_lock">Your glucose and graph around the fingerprint icon</string>
     <string name="st_root_placement_what">Where the status bar text goes</string>
     <string name="st_root_keywords">superuser, su, magisk, kernelsu, apatch, lsposed, xposed, rooted, unlock</string>
+    <!-- Settings › Android Auto (#366, docs/58) -->
+    <string name="st_car_title">Android Auto</string>
+    <string name="st_overview_car">Glucose on your music\'s cover</string>
+    <string name="st_car_keywords">car, drive, driving, dashboard, music, song, cover, album, podcast, spotify, youtube music</string>
+    <string name="st_car_needs">Needs Android Auto</string>
+    <string name="st_car_get">Open Google Play</string>
+    <string name="st_car_on">Glucose in the car</string>
+    <string name="st_car_on_what">On the cover of what plays, while Android Auto is connected</string>
+    <!-- the switch is on, the access below isn't given (yet, or any more) -->
+    <string name="st_car_on_waits">On. Shows once you allow Notification access</string>
+    <string name="st_car_access">Notification access</string>
+    <string name="st_car_access_what">To show the song and use its buttons. For the music, Sukrara reads no notification</string>
+    <string name="st_car_access_on">Allowed</string>
+    <string name="st_car_access_off">Off</string>
+    <string name="st_car_access_refused">Off. Tap to allow it: Android refuses the first time, as Sukrara was installed from a file. Tap Close and come back</string>
+    <!-- the same on Android 13 and 14, whose dialog has another button: keep Android's own word -->
+    <string name="st_car_access_refused_13">Off. Tap to allow it: Android refuses the first time, as Sukrara was installed from a file. Tap OK and come back</string>
+    <!-- back from Android's page without the access: whether it was refused can't be known, so it is true either way -->
+    <string name="st_car_access_maybe_refused">Off. Tap to open App info: if Android refused it, ⋮ › Allow restricted settings is there. When you come back, Android\'s page opens again</string>
+    <!-- under what the access is for, while the glucose, or the pump's data, comes through it -->
+    <string name="st_car_access_minimed">Your glucose from MiniMed Mobile needs it too</string>
+    <string name="st_car_access_omnipod5">Your pump\'s data from Omnipod 5 needs it too</string>
+    <!-- the question before Android's page; the second one only for an app installed from a file -->
+    <string name="st_car_ask">Android lets Sukrara see what plays only with this access, and will warn you that Sukrara can read all your notifications and answer calls. For the music it does neither: it sees only the song, its cover and its buttons, while the car is connected. None of it is stored or sent over the internet.</string>
+    <!-- %1$s = the access's own name in Android's list -->
+    <string name="st_car_ask_name">Android calls it “%1$s”.</string>
+    <string name="st_car_ask_refused">Sukrara was installed from a file, so Android refuses it the first time: tap Close there and come back.</string>
+    <string name="st_car_ask_refused_13">Sukrara was installed from a file, so Android refuses it the first time: tap OK there and come back.</string>
+    <string name="st_car_ask_continue">Continue</string>
+    <string name="st_car_ask_later">Not now</string>
+    <!-- what the car has of Sukrara's now; %1$s = the music app's name -->
+    <string name="st_car_now">In the car now</string>
+    <string name="st_car_now_none">Android Auto isn\'t connected</string>
+    <string name="st_car_now_music">On %1$s\'s cover</string>
+    <string name="st_car_now_play">Connected. Play music to see your glucose</string>
+    <string name="st_car_now_nothing">Connected</string>
+    <string name="st_car_preview_cut">How Android Auto\'s older design shows it</string>
+    <string name="st_car_preview_whole">How Android Auto\'s new design shows it</string>
+    <string name="st_car_look">Look</string>
+    <string name="st_car_look_mini">Mini graph</string>
+    <string name="st_car_look_number">Big number</string>
+    <string name="st_car_look_graph">Graph</string>
+    <string name="st_car_look_half">Lower half</string>
+    <string name="st_car_look_corner">Corner</string>
+    <!-- TalkBack: what each look's picture shows -->
+    <string name="st_car_look_mini_spoken">Your glucose and its arrow over a mini graph</string>
+    <string name="st_car_look_number_spoken">Your glucose as wide as the cover, its arrow and a mini graph under it</string>
+    <string name="st_car_look_graph_spoken">Your glucose and its arrow over the app\'s graph</string>
+    <string name="st_car_look_half_spoken">All on the lower half, the rest of the cover stays as it is</string>
+    <string name="st_car_look_corner_spoken">Only your glucose and its arrow, most of the cover stays as it is</string>
+    <string name="st_car_size">Size on the cover</string>
+    <string name="st_car_size_any">Fits wide screens</string>
+    <string name="st_car_size_any_what">Smaller, so nothing is lost where the cover is cut</string>
+    <string name="st_car_size_whole">Whole cover</string>
+    <string name="st_car_size_whole_what">Larger, only if your car shows covers whole and bright</string>
+    <!-- what Whole cover does on the older design, in the person's unit: "163" and "63", "16.3" and "6.3"; the end stays on one line -->
+    <string name="st_car_size_whole_cut">Where the sides are cut, %1$s\u00A0reads\u00A0%2$s</string>
+    <!-- the question before Whole cover -->
+    <string name="st_car_size_whole_ask">Android Auto\'s older design cuts the sides of the cover, and %1$s would read %2$s. Use Whole cover only if your car shows covers whole and bright, not grey behind the title.</string>
+    <string name="st_car_tall">On a tall screen, the card of Android Auto\'s older design has too little height to show your glucose.</string>
+    <string name="st_car_needs_whole">Needs Whole cover</string>
+    <!-- a look that waits for the size: "Lower half needs Whole cover. Until then your car shows Mini graph." -->
+    <string name="st_car_waits">%1$s needs Whole cover. Until then your car shows %2$s.</string>
+    <string name="st_car_waits_use">Use Whole cover</string>
+    <string name="st_car_labels">Axis labels</string>
+    <string name="st_car_labels_what">Your range and how long ago</string>
+    <string name="st_car_labels_mini">Only on Mini graph</string>
+    <string name="st_car_labels_graph">Graph always has them</string>
+    <string name="st_car_metrics_what">Beside your glucose, two at most</string>
+    <string name="st_car_metrics_corner">No room in the corner</string>
+    <string name="st_car_metrics_see">How many on your music\'s cover</string>
+    <string name="st_car_no_music">Without music</string>
+    <string name="st_car_own">Sukrara\'s card</string>
+    <string name="st_car_own_what">Your glucose also when no music app is open</string>
+    <string name="st_car_own_cost">After an alert, headphones may not start music until you open its app</string>
+    <!-- it is on, but not shown yet: said in the place of the line above -->
+    <string name="st_car_own_waits">Waiting: it shows after music from an app that headphones can start</string>
+    <string name="st_car_footer">To browse or search, open your music app from the car\'s app list.</string>
 </resources>

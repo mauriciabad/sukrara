@@ -1,0 +1,114 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import Testing
+
+@testable import PhoneModel
+
+/// iOS's end of the background time: it counts what is out, and may want it back.
+private nonisolated final class MadeUpTime: TimeGiver, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _out: [Int: @Sendable () -> Void] = [:]
+    private var _given = 0
+    private var _ended: [Int] = []
+    var out: Int { lock.withLock { _out.count } }
+    var given: Int { lock.withLock { _given } }
+    var ended: [Int] { lock.withLock { _ended } }
+
+    func begin(_ over: @escaping @Sendable () -> Void) -> Int {
+        lock.withLock {
+            _given += 1
+            _out[_given] = over
+            return _given
+        }
+    }
+    func end(_ id: Int) {
+        lock.withLock {
+            _out[id] = nil
+            _ended.append(id)
+        }
+    }
+    func wantItBack() { lock.withLock { Array(_out.values) }.forEach { $0() } }
+}
+
+private nonisolated final class Names: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _all: [[String]] = []
+    var all: [[String]] { lock.withLock { _all } }
+    func add(_ names: [String]) { lock.withLock { _all.append(names) } }
+}
+
+@MainActor @Suite struct BackgroundTimeTests {
+    private let ios = MadeUpTime()
+    private let late = Names()
+    private func time(_ most: TimeInterval) -> BackgroundTime {
+        BackgroundTime(giver: ios, most: most) { [late] in late.add($0) }
+    }
+
+    @Test func piecesThatOverlapAreOneAndGoBackWithTheLast() {
+        let time = time(20)
+        let a = time.take("alerts")
+        let b = time.take("live activity")
+        #expect(ios.given == 1)
+        a()
+        #expect(ios.out == 1)
+        b()
+        #expect(ios.out == 0)
+        // twice gives nothing back twice
+        a()
+        b()
+        #expect(ios.ended == [1])
+        time.take("next")()
+        #expect(ios.ended == [1, 2])
+    }
+
+    @Test func iOSWantsItBack() {
+        let time = time(20)
+        let a = time.take("alerts")
+        ios.wantItBack()
+        #expect(ios.out == 0)
+        #expect(late.all == [["alerts"]])
+        // the late piece takes nothing from the next
+        let b = time.take("reading")
+        a()
+        #expect(ios.out == 1)
+        b()
+        #expect(ios.ended == [1, 2])
+    }
+
+    /// The main thread itself hangs, so nobody can give anything back: the time goes back all the same.
+    @Test func aStuckMainThreadKeepsNothing() {
+        let time = time(0.2)
+        let release = time.take("sensor")
+        Thread.sleep(forTimeInterval: 1)
+        #expect(ios.out == 0)
+        #expect(late.all == [["sensor"]])
+        release()
+        #expect(ios.ended == [1])
+    }
+
+    /// Pieces that follow each other without a gap don't add up to more than one stretch.
+    @Test func overlappingPiecesDoNotAddUp() async throws {
+        let time = time(0.3)
+        var last = time.take("0")
+        for i in 1...12 {
+            let next = time.take("\(i)")
+            last()
+            last = next
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(ios.out <= 1)
+        }
+        last()
+        #expect(ios.given >= 3)
+        #expect(ios.out == 0)
+    }
+
+    @Test func toldOnce() {
+        var told: [Bool] = []
+        let over = Once { told.append($0) }
+        over(false)
+        over(true)
+        #expect(told == [false])
+    }
+}

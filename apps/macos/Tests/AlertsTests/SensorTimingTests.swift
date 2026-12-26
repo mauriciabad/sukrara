@@ -23,4 +23,17 @@ import Testing
             #expect(warming == c.warming, "\(c.name)")
         }
     }
+
+    /// No data is quiet from the end on, whether readings still come (past its end) or not, and not before it.
+    @Test func windowIsQuietFromTheEndOn() throws {
+        let now: TimeInterval = 1_800_000_000
+        for c in try SensorTimingFixture.load(now: now).phases where c.phase == "past_end" || c.phase == "active" {
+            let w = SensorWindow(
+                start: Date(timeIntervalSince1970: c.start), end: Date(timeIntervalSince1970: c.end),
+                warmupEnd: Date(timeIntervalSince1970: c.warmupEnd))
+            let quiet = w.expectsNoReading(
+                at: Date(timeIntervalSince1970: now), latestReading: c.latest.map { Date(timeIntervalSince1970: $0) })
+            #expect(quiet == (c.phase == "past_end"), "\(c.name)")
+        }
+    }
 }

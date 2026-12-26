@@ -31,6 +31,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     testImplementation(project(":core:testing"))
+    // the chip's picture is held to the notification it draws (#346)
+    testImplementation(project(":monitor"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
 }

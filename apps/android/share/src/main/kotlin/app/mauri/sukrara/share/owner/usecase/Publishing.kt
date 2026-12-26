@@ -16,13 +16,17 @@ import app.mauri.sukrara.protocol.owner.IdentityConflict
 import app.mauri.sukrara.share.owner.ConflictRecord
 import app.mauri.sukrara.share.owner.OwnerState
 import java.util.TreeMap
+import java.util.TreeSet
 
 /**
  * Readings to followers: a live event for each new reading younger than [LIVE_MAX_AGE], and again when the newest one's
  * value is corrected under its time; hour chunks for
  * every hour that changed — earlier hours at once, the current hour at most every [chunkEvery] (the upload interval,
  * [CHUNK_EVERY] by default) — with `created_at`
- * strictly increasing per hour. Keeps the last [BACKFILL_HOURS] in memory (what a new follower or a rotation gets).
+ * strictly increasing per hour, and the later the newer the hour ([flush]). Keeps the last [BACKFILL_HOURS] in memory (what
+ * a new follower or a rotation gets).
+ * An **imported** reading newer than the source's own last one waits ([held]): on a follower's device it would end or put
+ * off *No data* while the source is silent (contracts/alerts/SPEC.md §1 "Imported readings", #324).
  * The wearer's sensor (PROTOCOL-v2 "Sensor life") rides on every live event; a **reading-less live event** carries it
  * alone when it changes ([onSensor]: a new sensor, one that ended early, none any more) and at every [tick] while the
  * sensor warms up, so followers see a warm-up and a sensor end before any reading. Not thread-safe: the engine calls
@@ -34,10 +38,13 @@ class PublishReadings(private val ctx: OwnerContext) {
     /** The wearer's pump rows by hour (PROTOCOL-v2 "Pump"), and whether it has a pump source ([pumpOn]: chunks carry `p`). */
     private var pumpRows: Map<Long, PumpRows> = emptyMap()
     private var pumpOn = false
-    private val dirty = sortedSetOf<Long>()
+    private val dirty = TreeSet<Long>()
     private val chunkSentAt = mutableMapOf<Long, Long>()
     private val chunkCreatedAt = mutableMapOf<Long, Long>()
     private var newestLive = 0L
+
+    /** Imported readings that wait ([held]): with the source's next reading, else at the [tick] after [IMPORTED_HOLD]. */
+    private var waiting: List<WireReading> = emptyList()
 
     /** The sensor every live event carries (null = the wearer knows none). */
     private var sensor: SensorLife? = null
@@ -48,23 +55,68 @@ class PublishReadings(private val ctx: OwnerContext) {
     /** Seconds between two publishes of the current hour's chunk ([app.mauri.sukrara.share.owner.RelayPolicy.chunkEvery]). */
     var chunkEvery: Long = CHUNK_EVERY
 
-    /** New readings from the hub (oldest first). Returns the events to publish. */
+    /** The hub's recent readings (oldest first). Returns the events to publish. */
     fun onReadings(s: OwnerState, new: List<Reading>, now: Long): List<SignedEvent> {
         val minT = Wire.hourOf(now) - (BACKFILL_HOURS - 1) * Wire.HOUR
         val out = mutableListOf<SignedEvent>()
-        for (r in new.sortedBy { it.t }) {
-            val w = WireReading(r.t.epochSecond, r.mgdl, r.sensorRate)
+        clockSetBack(new, now)
+        val own = new.filter { !it.imported && it.t.epochSecond <= now + FUTURE_SLACK }.maxOfOrNull { it.t.epochSecond } ?: 0
+        val (later, send) = new.sortedBy { it.t }.partition { it.imported && held(it.t.epochSecond, own, now) }
+        waiting = later.map(::wire)
+        for (r in send) {
+            val w = wire(r)
             if (w.t < minT || w.t > now + FUTURE_SLACK) continue
             val had = readings.put(w.t, w)
             if (had != w) dirty += Wire.hourOf(w.t)
             val corrected = w.t == newestLive && had != null && had.sgv != w.sgv
-            if ((w.t > newestLive || corrected) && now - w.t < LIVE_MAX_AGE) {
+            if (!r.imported && (w.t > newestLive || corrected) && now - w.t < LIVE_MAX_AGE) {
                 newestLive = w.t
                 out += live(s, LivePayload(w, sensor), now)
             }
         }
         prune(now)
         return out + flush(s, now, force = false)
+    }
+
+    /**
+     * What went live last is ahead of the clock and no longer among the hub's readings ([new]): the clock was set back, and
+     * the hub leaves out those from before (#355). They go from here too, so the next reading is live at once instead of
+     * waiting until the clock is past them. What followers already have stays theirs.
+     */
+    private fun clockSetBack(new: List<Reading>, now: Long) {
+        if (newestLive <= now || new.any { it.t.epochSecond >= newestLive }) return
+        val still = new.mapTo(HashSet()) { it.t.epochSecond }
+        readings.keys.retainAll(still)
+        newestLive = readings.lastEntry()?.key ?: 0
+    }
+
+    private fun wire(r: Reading) = WireReading(r.t.epochSecond, r.mgdl, r.sensorRate)
+
+    /**
+     * An imported reading of [t] waits while it is newer than the source's own newest ([own]). After [IMPORTED_HOLD] it goes
+     * out all the same: too old by then to change any device's *No data*.
+     */
+    private fun held(
+        t: Long,
+        own: Long,
+        now: Long,
+    ): Boolean = t > own && now - t < IMPORTED_HOLD
+
+    /** The imported readings that waited long enough: their hours go out again with them. */
+    private fun release(now: Long) {
+        val (still, due) = waiting.partition { now - it.t < IMPORTED_HOLD }
+        waiting = still
+        for (w in due) if (readings.put(w.t, w) != w) dirty += Wire.hourOf(w.t)
+    }
+
+    /** Sharing stopped: whoever's glucose is shared next, the hub's readings begin it anew. */
+    fun forget() {
+        readings.clear()
+        waiting = emptyList()
+        pumpRows = emptyMap()
+        pumpOn = false
+        dirty.clear()
+        newestLive = 0
     }
 
     /** Every hour of the last 24 h again under the current epoch (start, approval, rotation, a follower's request). */
@@ -102,11 +154,13 @@ class PublishReadings(private val ctx: OwnerContext) {
 
     /**
      * Called every [CHUNK_EVERY]: the current hour's chunk if it changed and [chunkEvery] has passed, and the sensor
-     * again while it warms up (live events aren't stored by relays: a follower that connects during the warm-up gets it
+     * again while it warms up, and the imported readings that waited [IMPORTED_HOLD] (live events aren't stored by relays: a follower that connects during the warm-up gets it
      * from the next tick).
      */
-    fun tick(s: OwnerState, now: Long): List<SignedEvent> =
-        flush(s, now, force = false) + listOfNotNull(sensor?.takeIf { warming(it, now) }?.let { sensorOnly(s, now) })
+    fun tick(s: OwnerState, now: Long): List<SignedEvent> {
+        release(now)
+        return flush(s, now, force = false) + listOfNotNull(sensor?.takeIf { warming(it, now) }?.let { sensorOnly(s, now) })
+    }
 
     /**
      * Warming up as followers draw it (`:core:graph` SensorLife.warming): started, no reading since its start, and not
@@ -123,19 +177,29 @@ class PublishReadings(private val ctx: OwnerContext) {
     fun publishAlert(s: OwnerState, alert: AlertPayload, now: Long): SignedEvent =
         ctx.events.alert(s.device(ctx.crypto), s.readKey(ctx.crypto).public, alert, now)
 
+    /**
+     * The hours that changed, the newest first, each with an earlier `created_at` than the hour after it. A relay hands out the latest
+     * `created_at` first and, of one second, what came last (PROTOCOL-v2 "Relay rules"): with one time for all, somebody just let in
+     * got the oldest hour first, and *No data* rang until the newest one came. Only an hour that went out while the clock was ahead
+     * keeps its own late time, which the relays refuse until it comes: it takes none of the hours after it along.
+     */
     private fun flush(s: OwnerState, now: Long, force: Boolean): List<SignedEvent> {
         val current = Wire.hourOf(now)
-        val out = mutableListOf<SignedEvent>()
-        for (h in dirty.descendingSet().toList()) {
-            if (!force && h >= current && now - (chunkSentAt[h] ?: 0) < chunkEvery) continue
+        val out = ArrayDeque<SignedEvent>()
+        var older = 0L
+        for (h in dirty.toList()) {
+            // one sent later than now was sent before the clock went back: long ago
+            if (!force && h >= current && now - (chunkSentAt[h] ?: 0) in 0 until chunkEvery) continue
             dirty -= h
             val rows = readings.subMap(h, h + Wire.HOUR).values
             val pump = if (pumpOn) pumpRows[h] ?: PumpRows() else null
             if (rows.isEmpty() && (pump == null || pump.isEmpty())) continue
-            val createdAt = maxOf(now, (chunkCreatedAt[h] ?: 0) + 1)
-            out += ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump)
+            val own = maxOf(now - (current - h) / Wire.HOUR, (chunkCreatedAt[h] ?: 0) + 1)
+            val createdAt = maxOf(own, older + 1)
+            out.addFirst(ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump))
             chunkSentAt[h] = now
             chunkCreatedAt[h] = createdAt
+            if (own <= now + FUTURE_SLACK) older = createdAt
         }
         return out
     }
@@ -144,9 +208,9 @@ class PublishReadings(private val ctx: OwnerContext) {
         val cutoff = Wire.hourOf(now) - BACKFILL_HOURS * Wire.HOUR
         readings.headMap(cutoff).clear()
         pumpRows = pumpRows.filterKeys { it >= cutoff }
-        dirty.removeIf { it < cutoff }
-        chunkSentAt.keys.removeIf { it < cutoff - Wire.HOUR }
-        chunkCreatedAt.keys.removeIf { it < cutoff - Wire.HOUR }
+        dirty.removeAll { it < cutoff }
+        chunkSentAt.keys.removeAll { it < cutoff - Wire.HOUR }
+        chunkCreatedAt.keys.removeAll { it < cutoff - Wire.HOUR }
     }
 
     companion object {
@@ -154,6 +218,9 @@ class PublishReadings(private val ctx: OwnerContext) {
         const val CHUNK_EVERY = 300L
         const val LIVE_MAX_AGE = 600L
         const val FUTURE_SLACK = 60L
+
+        /** Older than any *No data* limit (240 min at most, settings.json `thresholdNoData`), and an hour for two clocks apart. */
+        const val IMPORTED_HOLD = 5 * Wire.HOUR
 
         /** How long past its warm-up's end a sensor with no reading yet still counts as warming up (15 min). */
         const val WARMUP_GRACE = 15 * 60L

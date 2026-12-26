@@ -14,6 +14,14 @@
     <string name="newsensor_no_nfc_text">A Libre 3 is started with an NFC tap. You can read glucose from Juggluco on this phone instead.</string>
     <string name="newsensor_nfc_off_title">Turn on NFC</string>
     <string name="newsensor_nfc_off_text">The sensor is started by holding the phone to it. NFC has to be on for that.</string>
+    <!-- #375: pairing the next sensor would end one that still works. %1$s = the warm-up ("1 h"); when it ends ("Sat 27 Dec, 20:16") -->
+    <string name="newsensor_working_title">Your sensor still gives readings</string>
+    <string name="newsensor_working_text">If you pair the next one now, Sukrara stops reading this one at once. A new sensor warms up for %1$s first: no glucose and no glucose alerts until then.</string>
+    <string name="newsensor_working_juggluco_text">Sukrara gets them from Juggluco. If you pair a sensor here, that stops at once. A new sensor warms up for %1$s first: no glucose and no glucose alerts until then.</string>
+    <string name="newsensor_working_ends">This one ends %1$s.</string>
+    <string name="newsensor_working_past_end">This one is past its end: its readings can stop at any moment.</string>
+    <string name="newsensor_action_wait">Wait</string>
+    <string name="newsensor_action_pair_now">Pair now</string>
     <string name="newsensor_signin_title">Sign in to LibreView</string>
     <string name="newsensor_signin_text">Sukrara starts the sensor with your LibreView account, like the Libre app does. Then the Libre app can take it back later. You sign in once, and nothing goes to LibreView unless you turn its upload on.</string>
     <!-- A reader app (the Libre app, Juggluco, xDrip+) installed and able to run: each one in a row that ticks once force-stopped -->
@@ -76,6 +84,7 @@
     <string name="newsensor_needs_fields">Finish what is above first</string>
     <string name="newsensor_action_try_again">Try again</string>
     <string name="newsensor_action_use_juggluco">Use Juggluco instead</string>
+    <string name="newsensor_action_use_dexcom_share">Use Dexcom Share</string>
     <string name="newsensor_action_sign_in">Sign in to LibreView</string>
     <string name="newsensor_action_nfc_settings">Open NFC settings</string>
     <string name="newsensor_action_bt_settings">Open Bluetooth settings</string>
@@ -118,6 +127,7 @@
     <string name="newsensor_setup_transmitter_text">Type the 6-character transmitter ID printed on the transmitter or its box. The Dexcom app or receiver must have started the sensor session.</string>
     <string name="newsensor_setup_serial_text">Type the 10-character serial number printed on the sensor\'s box.</string>
     <string name="newsensor_setup_vendor_text">Pair the sensor in the Dexcom app first and keep the Dexcom app installed and running. Sukrara reads along with it and sends nothing to the sensor.</string>
+    <string name="newsensor_dexcom_elsewhere">Is the Dexcom app on another phone, or an iPhone?</string>
     <string name="newsensor_setup_pin_text">Have the sensor cap at hand: when Android asks, type the 6-digit PIN printed on it.</string>
     <string name="newsensor_setup_id_label">ID</string>
     <string name="newsensor_setup_id_invalid">%1$d letters and digits</string>

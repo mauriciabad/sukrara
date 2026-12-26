@@ -12,11 +12,15 @@ import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SiteSet
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.flow.FlowClinic
+import app.mauri.sukrara.core.model.flow.FlowNow
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.IobPoint
@@ -30,6 +34,7 @@ import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
+import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
 import app.mauri.sukrara.feature.sharing.setup.SetupStep
 import app.mauri.sukrara.feature.treatments.NewEntry
@@ -358,6 +363,42 @@ class PumpAnswersTest {
             assertTrue(pump("medtrum", account).whose.first()!!.asks)
             assertNull("*No pump* was said", pump(PumpSystem.NONE, account).whose.first())
             assertNull(pump("", EasyViewView()).whose.first())
+        }
+
+    /** The history stays when the source changes: *the last one 1 min ago* was the old source's reading. */
+    @Test
+    fun `Settings Source gives a source only the readings it brought`() =
+        runBlocking {
+            fun last(
+                source: SourceId,
+                started: Instant? = Instant.now(),
+            ): Pair<Instant?, FlowNow> {
+                val reading = Reading(Instant.now(), 120, null, source)
+                val spec = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+                val state =
+                    GlucoseState.Initial.copy(spec = spec, latest = reading, recent = listOf(reading), monitoringStartedAt = started)
+                val shown =
+                    runBlocking {
+                        AppPump(
+                            InMemorySettingsRepository(),
+                            flowOf(spec),
+                            flowOf(null),
+                            flowOf(state),
+                            flowOf(PumpState.None),
+                            { flowOf(EasyViewView()) },
+                            { flowOf(false) },
+                            { flowOf(MiniMedWays()) },
+                            { flowOf(SensorSettingsState(SourceChoice.Libre3Direct, SensorState.None, null, null)) },
+                            { flowOf(FlowClinic()) },
+                            { flowOf(null) },
+                        ).now.first()
+                    }
+                return shown.latest to shown.glucoseNow
+            }
+            assertEquals(null to FlowNow.Waiting, last(SourceId.Libre3))
+            assertEquals(FlowNow.Works, last(SourceId.LibreLinkUp).second)
+            // signed out: nothing arrives, however new its last reading is
+            assertEquals(FlowNow.Broken, last(SourceId.LibreLinkUp, started = null).second)
         }
 
     /** The default alert settings name no pump. */

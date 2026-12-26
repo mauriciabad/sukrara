@@ -23,8 +23,27 @@ struct AlertState: Codable, Equatable {
     var dismissed: Set<AlertGroup>?
     /// SPEC §8: the follower's pump alerts up (what rang, what was dismissed), nil = none.
     var pump: PumpAlerts.State?
+    /// SPEC §10: *Sensor ended*, up (rang or held by Mute All, dismissed) or the last one, nil = none yet.
+    var sensorEnded: SensorEndedNotice.State?
     /// SPEC §9: the unexplained-high checklist (asked in this high, up, dismissed, its recent readings), nil = none.
     var highCheck: HighCheck.State?
+    /// Whose readings no data counts for (the source, and the person, site or account; nil = none, or not kept yet): what
+    /// is kept here is theirs alone (#353).
+    var source: String?
+    /// That source was set up anew then and hasn't answered since (`AlertController.anew`); nil = it has.
+    var anew: Date?
+    /// The newest reading judged, with the source's own time (`AlertController.heard`).
+    var heard: GlucoseSample?
+    /// The iPhone's rings to come (`RingsAhead`), soonest first, nil = none: iOS rang those whose time passed while Sukrara
+    /// was closed, and the rules go on from there.
+    var ahead: [Ahead]?
+
+    struct Ahead: Codable, Equatable {
+        var at: Date
+        /// The rules after it, without the doses (the state's own hold).
+        var engine: AlertEngine.Snapshot
+        var sensorEnded: SensorEndedNotice.State?
+    }
 }
 
 /// Loads and saves `AlertState` (tests use an in-memory one).
@@ -49,7 +68,7 @@ struct AlertStateFile: AlertStateStoring {
         guard let data = try? Data(contentsOf: url) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        guard let state = try? decoder.decode(AlertState.self, from: data) else {
+        guard StoreFiles.makesSense(data), let state = try? decoder.decode(AlertState.self, from: data) else {
             let issue = StoreFiles.quarantine(url, now: now)
             Self.log.error(
                 "alert state unreadable, kept as \(issue.quarantined?.lastPathComponent ?? "nothing", privacy: .public): starting with alerts on and nothing muted"

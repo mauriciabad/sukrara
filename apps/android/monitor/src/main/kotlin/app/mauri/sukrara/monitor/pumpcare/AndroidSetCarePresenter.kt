@@ -43,17 +43,17 @@ class AndroidSetCarePresenter(
         left: Int,
         name: String?,
     ) {
-        val r = ctx.resources
-        val title =
-            when {
-                left > 1 -> r.getQuantityString(if (pod) R.plurals.pod_reminder_in else R.plurals.set_reminder_in, left, left)
-                left == 1 -> ctx.getString(if (pod) R.string.pod_reminder_tomorrow else R.string.set_reminder_tomorrow)
-                left == 0 -> ctx.getString(if (pod) R.string.pod_reminder_today else R.string.set_reminder_today)
-                else -> r.getQuantityString(if (pod) R.plurals.pod_reminder_late else R.plurals.set_reminder_late, -left, -left)
-            }
-        // a custom set's name came with it
-        val text = ctx.getString(R.string.set_reminder_text, name ?: SetText.name(r, type, emptyList()), ClockText.dayTime(start))
-        val b =
+        post(NotificationIds.SET_REMINDER) {
+            val r = ctx.resources
+            val title =
+                when {
+                    left > 1 -> r.getQuantityString(if (pod) R.plurals.pod_reminder_in else R.plurals.set_reminder_in, left, left)
+                    left == 1 -> ctx.getString(if (pod) R.string.pod_reminder_tomorrow else R.string.set_reminder_tomorrow)
+                    left == 0 -> ctx.getString(if (pod) R.string.pod_reminder_today else R.string.set_reminder_today)
+                    else -> r.getQuantityString(if (pod) R.plurals.pod_reminder_late else R.plurals.set_reminder_late, -left, -left)
+                }
+            // a custom set's name came with it
+            val text = ctx.getString(R.string.set_reminder_text, name ?: SetText.name(r, type, emptyList()), ClockText.dayTime(start))
             builder()
                 .setContentTitle(title)
                 .setContentText(text)
@@ -63,13 +63,13 @@ class AndroidSetCarePresenter(
                 .addAction(action(R.string.set_reminder_snooze, SetCareReceiver.SNOOZE, REQUEST_SNOOZE))
                 .addAction(action(R.string.set_reminder_off, SetCareReceiver.OFF, REQUEST_OFF))
                 .setAutoCancel(true)
-        post(NotificationIds.SET_REMINDER, b)
+        }
     }
 
     override fun askSet() {
-        // a custom set's name came with it
-        val text = ctx.getString(R.string.set_no_days_text)
-        val b =
+        post(NotificationIds.SET_NO_DAYS) {
+            // a custom set's name came with it
+            val text = ctx.getString(R.string.set_no_days_text)
             builder()
                 .setContentTitle(ctx.getString(R.string.set_no_days_title))
                 .setContentText(text)
@@ -77,16 +77,16 @@ class AndroidSetCarePresenter(
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN_NO_DAYS))
                 .setAutoCancel(true)
-        post(NotificationIds.SET_NO_DAYS, b)
+        }
     }
 
     override fun askRefill(
         refill: Long,
         first: RefillFirst,
     ) {
-        val yes = action(R.string.refill_yes, SetCareReceiver.REFILL_SET, REQUEST_REFILL_SET)
-        val no = action(R.string.refill_no, SetCareReceiver.REFILL_ONLY, REQUEST_REFILL_ONLY)
-        val b =
+        post(NotificationIds.SET_REFILL) {
+            val yes = action(R.string.refill_yes, SetCareReceiver.REFILL_SET, REQUEST_REFILL_SET)
+            val no = action(R.string.refill_no, SetCareReceiver.REFILL_ONLY, REQUEST_REFILL_ONLY)
             builder()
                 .setContentTitle(ctx.getString(R.string.refill_title, ClockText.time(refill)))
                 .setContentText(ctx.getString(R.string.refill_text))
@@ -97,11 +97,11 @@ class AndroidSetCarePresenter(
                 // no longer worth asking: it goes by itself (the page stops asking then too)
                 .setTimeoutAfter(((refill + PumpSets.ASK_WITHIN_S) * 1000 - System.currentTimeMillis()).coerceAtLeast(1))
                 .setAutoCancel(true)
-        post(NotificationIds.SET_REFILL, b)
+        }
     }
 
     override fun ask(silent: Boolean) {
-        val b =
+        post(NotificationIds.HIGH_CHECK) {
             builder()
                 .setContentTitle(ctx.getString(R.string.high_check_title))
                 .setContentText(ctx.getString(R.string.high_check_text))
@@ -114,14 +114,14 @@ class AndroidSetCarePresenter(
                 .setOnlyAlertOnce(silent)
                 // without sound: a child of the info group that leaves alerting to the summary, which never alerts
                 .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
-        post(NotificationIds.HIGH_CHECK, b)
+        }
     }
 
     override fun askClock(apartS: Long) {
-        val r = ctx.resources
-        val apart = CardWords.of(r).shortDuration(kotlin.math.abs(apartS))
-        val title = ctx.getString(if (apartS > 0) R.string.pump_clock_behind else R.string.pump_clock_ahead, apart)
-        val b =
+        post(NotificationIds.PUMP_CLOCK) {
+            val r = ctx.resources
+            val apart = CardWords.of(r).shortDuration(kotlin.math.abs(apartS))
+            val title = ctx.getString(if (apartS > 0) R.string.pump_clock_behind else R.string.pump_clock_ahead, apart)
             builder()
                 .setContentTitle(title)
                 .setContentText(ctx.getString(R.string.pump_clock_text))
@@ -133,7 +133,7 @@ class AndroidSetCarePresenter(
                 // a silent hint (docs/50 "Silent hints"): in the shade, never a sound or a heads-up
                 .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
                 .setOnlyAlertOnce(true)
-        post(NotificationIds.PUMP_CLOCK, b)
+        }
     }
 
     override fun clear() {
@@ -148,23 +148,17 @@ class AndroidSetCarePresenter(
                 SetNotice.CLOCK -> NotificationIds.PUMP_CLOCK
                 SetNotice.NO_DAYS -> NotificationIds.SET_NO_DAYS
             }
-        if (runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
+        // nothing posted by this process: a notification from before a restart may still show
+        if (!NotificationGroups.holds(id) && runCatching { nm.activeNotifications.none { it.id == id } }.getOrDefault(false)) return
         NotificationGroups.cancel(ctx, id, NotificationGroups.Group.INFO)
     }
 
     private fun post(
         id: Int,
-        b: Notification.Builder,
+        build: () -> Notification.Builder,
     ) {
-        runCatching {
-            NotificationGroups.post(
-                ctx,
-                id,
-                b.setGroup(NotificationGroups.Group.INFO.key).build(),
-                NotificationGroups.Group.INFO,
-                Channels.PUMP_CARE,
-            )
-        }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
+        runCatching { NotificationGroups.post(ctx, id, Channels.PUMP_CARE, build) }
+            .onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
     }
 
     @Volatile private var channelsReady = false

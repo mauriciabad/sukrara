@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
@@ -64,6 +65,7 @@ import app.mauri.sukrara.share.ble.AndroidNearbyCentral
 import app.mauri.sukrara.share.ble.NearbyStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.launch
+import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The Following page's view model: the follower state and Stop following (the leave questions, then the leave). */
@@ -264,12 +266,7 @@ fun FollowingContent(
                                 } else {
                                     stringResource(
                                         R.string.sh_following_last_heard,
-                                        // under a minute: *just now*, never "0 minutes ago"
-                                        if (System.currentTimeMillis() - heard.toEpochMilli() < DateUtils.MINUTE_IN_MILLIS) {
-                                            stringResource(DsR.string.ds_online_just_now)
-                                        } else {
-                                            DateUtils.getRelativeTimeSpanString(heard.toEpochMilli()).toString()
-                                        },
+                                        agoText(heard, Instant.now()),
                                     )
                                 },
                                 style = MaterialTheme.typography.bodyLarge,

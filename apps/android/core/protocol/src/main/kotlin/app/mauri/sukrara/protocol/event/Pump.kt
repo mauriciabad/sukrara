@@ -22,6 +22,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.lang.Math
 
 /*
  * The wearer's pump on the wire (PROTOCOL-v2 "Pump", sharing format 4): the `pump` event and the hour chunk's `p` rows.

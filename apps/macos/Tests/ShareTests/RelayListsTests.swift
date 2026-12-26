@@ -6,7 +6,7 @@ import SukraraShare
 import Testing
 
 /// contracts/protocol/relays/relay-lists.json: which received relay URLs are kept (Android runs the same file).
-struct RelayListsTests {
+@Suite(.endsInTime) struct RelayListsTests {
     let fixture = loadJSON("protocol/relays/relay-lists.json")
 
     @Test func capMatchesTheContract() {

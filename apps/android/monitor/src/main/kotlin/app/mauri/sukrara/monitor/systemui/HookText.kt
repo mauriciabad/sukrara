@@ -46,7 +46,7 @@ object HookText {
         nowS: Long,
     ): GlucoseLook = GlucoseCard.face(s.latest(), nowS, sensorLook(s, nowS), CardSurface.STATUS_HOOK, s.unit)
 
-    /** The sensor states the face decides on (ended; warming up with its ready time where the number goes). */
+    /** The sensor states the face decides on (ended; warming up with its ready time, when known, where the number goes). */
     fun sensorLook(
         s: HookState,
         nowS: Long,
@@ -56,13 +56,14 @@ object HookText {
                 SensorBadge.Look(label = "", life = 0f, ended = true)
             }
 
-            s.readyAtS > 0 -> {
+            s.warming -> {
+                val ready = s.readyAtS.takeIf { it > 0 }
                 SensorBadge.Look(
                     label = "",
                     life = 0f,
                     ended = false,
-                    warmup = Freshness.timeText(s.readyAtS, nowS),
-                    readyAt = s.readyAtS,
+                    warmup = ready?.let { Freshness.timeText(it, nowS) }.orEmpty(),
+                    readyAt = ready,
                 )
             }
 
@@ -74,7 +75,8 @@ object HookText {
     /**
      * The text for [look] with active [insulin] as [shows] orders them: the value in its range colour (when [colorOn] and
      * out of range) or [base] with its arrow / the "no trend" ring; struck through from 5 min; from 20 min no value, only
-     * the "no readings" icon; the flag once the sensor has ended; a warming-up sensor's time left where the number goes.
+     * the "no readings" icon; the flag once the sensor has ended; a warming-up sensor's time left (the "no
+     * readings" icon when its source doesn't say it) where the number goes.
      * [range] = the value's range ([HookText.range]), said to TalkBack.
      */
     fun of(
@@ -90,7 +92,7 @@ object HookText {
         val parts = BarParts.of(look, insulin, shows, arrows)
         return when (look.state) {
             GlucoseLook.State.WARMING_UP -> {
-                Render(parts, base, "Sensor warming up, ${look.warmup.orEmpty()}")
+                Render(parts, base, listOfNotNull("Sensor warming up", look.warmup).joinToString(", "))
             }
 
             GlucoseLook.State.ENDED -> {
@@ -163,7 +165,7 @@ object HookText {
         when (look.state) {
             GlucoseLook.State.VALUE -> if (look.strike) "old" else "value"
             GlucoseLook.State.NO_READINGS -> "since:" + Freshness.timeKind(s.atS, nowS).key
-            GlucoseLook.State.WARMING_UP -> "warmup:" + ((s.readyAtS - nowS).coerceAtLeast(0) + 59) / 60
+            GlucoseLook.State.WARMING_UP -> if (s.readyAtS == 0L) "warmup" else "warmup:" + ((s.readyAtS - nowS).coerceAtLeast(0) + 59) / 60
             GlucoseLook.State.ENDED -> "ended"
             GlucoseLook.State.NONE -> "none"
         }

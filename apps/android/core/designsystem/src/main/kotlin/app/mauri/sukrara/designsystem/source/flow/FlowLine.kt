@@ -4,9 +4,8 @@
 package app.mauri.sukrara.designsystem.source.flow
 
 import android.app.UiModeManager
+import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,8 +100,8 @@ class FlowClinicActions(
  * carries nothing. When a name doesn't fit at the person's text size the map turns, top to bottom.
  *
  * TalkBack reads one item, the sentences of [FlowPicture.says]; the clinic that could be set up is a button of its own.
- * On opening, a drop leaves each device once and stops where nothing goes on; a change slides and redraws only what
- * changed. Reduced motion: neither.
+ * On opening, a drop leaves each device and stops where nothing goes on, again after a rest ([app.mauri.sukrara.core.model.flow.FlowBeat])
+ * while the map is on the screen; a change slides and redraws only what changed. Reduced motion: neither.
  *
  * [packages]: the installed app of a place that has several (the Libre app). [ground]: the colour it stands on.
  */
@@ -122,12 +122,13 @@ fun FlowLine(
     val res = LocalResources.current
     val ink = rememberInk()
     val says = remember(picture, res) { FlowTexts.says(res, picture) }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    var seen by remember { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxWidth().onSeen { seen = it }) {
         val width = maxWidth.value.toDouble()
 
         fun plan(p: FlowPicture) = FlowLayout.of(p, width, ink) { FlowTexts.name(res, it) }
         val plan = remember(picture, width, ink, res) { plan(picture) }
-        val motion = rememberFlowMotion(plan, stillAt, remember(before, width, ink, res) { before?.let(::plan) })
+        val motion = rememberFlowMotion(plan, stillAt, remember(before, width, ink, res) { before?.let(::plan) }, seen)
         Drawn(plan, motion, rememberLook(ground, strong = strong), says, packages) {
             if (clinic != null) plan.spots.firstOrNull { it.stop.offer.isNotEmpty() }?.let { Offer(it, plan, ink, clinic) }
         }
@@ -150,8 +151,8 @@ fun FlowRow(
 
 /**
  * The same map for a comparison (`DirectReadExplainer`, `MiniMedLanes`): in the lane's own [line] and [words] colours, on
- * its [ground], with the drop where [drop] says (the way it is in + the part of it behind it; null = it waits in a stop)
- * and Sukrara's pop [landed]. TalkBack reads [says].
+ * its [ground], with the drop where it is [clock] ms after it left (null = the lane rests), once it has waited [waits] ms
+ * in the stops where the data waits. [onRun]: how long all of it takes at this width, ms. TalkBack reads [says].
  */
 @Composable
 internal fun FlowLane(
@@ -160,17 +161,21 @@ internal fun FlowLane(
     line: Color,
     words: Color,
     ground: Color,
+    waits: Map<FlowPlace, Double>,
+    clock: () -> Float?,
+    onRun: (Float) -> Unit,
     modifier: Modifier = Modifier,
     packages: Map<FlowPlace, String> = emptyMap(),
-    drop: (() -> Float?)? = null,
-    landed: (() -> Float)? = null,
 ) {
     val res = LocalResources.current
     val ink = rememberInk()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = maxWidth.value.toDouble()
         val plan = remember(picture, width, ink, res) { FlowLayout.of(picture, width, ink) { FlowTexts.name(res, it) } }
-        val motion = remember(plan, drop, landed) { FlowMotion(plan, plan, 1f, 0f, drop, landed) }
+        val motion =
+            remember(plan, waits, clock) { FlowMotion(plan, plan, { 1f }, { clock() ?: 0f }, { clock() != null }, waits) }
+        val run by rememberUpdatedState(onRun)
+        LaunchedEffect(motion) { run(motion.end) }
         Drawn(plan, motion, rememberLook(ground, line, words), says, packages)
     }
 }
@@ -370,20 +375,35 @@ private const val CLOUD_OUT = 8
 /** The app or the account's own icon; null = a sign in a disc. */
 private fun service(place: FlowPlace): Service? =
     when (place) {
-        FlowPlace.DexcomApp -> Service.Dexcom
+        // Dexcom Share has no app of its own: the Dexcom app's icon, with the account's cloud
+        FlowPlace.DexcomApp, FlowPlace.DexcomShare -> Service.Dexcom
+
         FlowPlace.Juggluco -> Service.Juggluco
+
         FlowPlace.LibreApp -> Service.LibreApp
+
         FlowPlace.MiniMed -> Service.MiniMed
+
         FlowPlace.Omnipod5 -> Service.Omnipod5
+
         FlowPlace.Aaps -> Service.Aaps
+
         FlowPlace.EasyPatch -> Service.EasyPatch
+
         FlowPlace.CareLink -> Service.CareLink
+
         FlowPlace.LibreLinkUp -> Service.LibreLinkUp
+
         FlowPlace.Nightscout -> Service.Nightscout
+
         FlowPlace.EasyView -> Service.EasyView
+
         FlowPlace.Other, FlowPlace.Sukrara -> Service.Sukrara
+
         FlowPlace.LibreView -> Service.LibreView
+
         FlowPlace.Tidepool -> Service.Tidepool
+
         FlowPlace.Sensor, FlowPlace.Pump, FlowPlace.App, FlowPlace.Account -> null
     }
 
@@ -424,6 +444,8 @@ private fun rememberInk(): FlowInk {
 /** Settings › Accessibility › contrast, medium or high: what is grey gets more ink. */
 @Composable
 private fun rememberHighContrast(): Boolean {
+    // Android 14's setting; a phone's version never changes while the app runs, so the early return is safe here
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(UiModeManager::class.java) }
     var contrast by remember(manager) { mutableStateOf(manager?.contrast ?: 0f) }
@@ -466,49 +488,48 @@ private fun rememberLook(
 
 // MARK: motion
 
-/** Runs [FlowMotion] for [plan]: the first drop, and the way from one map to the next. */
+/** Runs [FlowMotion] for [plan] while it is [seen]: the drops on their beat, and the way from one map to the next. */
 @Composable
 private fun rememberFlowMotion(
     plan: FlowPlan,
     stillAt: Float?,
     before: FlowPlan?,
+    seen: Boolean,
 ): FlowMotion {
     if (stillAt != null) {
         // the drop leaves once the change is over
         val clock = if (before == null) stillAt else stillAt - CHANGE_MS
         return remember(plan, stillAt, before) { FlowMotion(before ?: plan, plan, stillAt / CHANGE_MS, clock) }
     }
-    val reduced = LocalReducedMotion.current
+    val moves = seen && !LocalReducedMotion.current
     val change = remember { Animatable(1f) }
     val clock = remember { Animatable(0f) }
     val hold = remember { Hold(plan) }
     // the old map stays on the page until the first frame of the change, so nothing jumps
     if (hold.to !== plan) {
-        hold.from = if (reduced || !hold.to.sameSizeAs(plan)) plan else hold.to
+        hold.from = if (!moves || !hold.to.sameSizeAs(plan)) plan else hold.to
         hold.to = plan
         hold.fresh = hold.from !== plan
     }
-    LaunchedEffect(plan, reduced) {
-        if (reduced) {
-            change.snapTo(1f)
-            hold.fresh = false
-            return@LaunchedEffect
-        }
-        if (hold.fresh) {
+    // the plan whose change is over: from here on every drop runs, not only what the change brought
+    var settled by remember { mutableStateOf<FlowPlan?>(null) }
+    LaunchedEffect(plan, moves) {
+        if (moves && hold.fresh) {
             change.snapTo(0f)
             clock.snapTo(0f)
             hold.fresh = false
             change.animateTo(1f, Motion.defaultSpatial())
-        } else if (hold.opened) {
-            return@LaunchedEffect
+            clock.once(FlowMotion(hold.from, plan, 1f, 0f).end)
+        } else {
+            change.snapTo(1f)
+            hold.fresh = false
         }
-        hold.opened = true
-        val end = FlowMotion(hold.from, plan, 1f, 0f).end
-        clock.snapTo(0f)
-        clock.animateTo(end, tween(end.toInt().coerceAtLeast(1), easing = LinearEasing))
+        settled = plan
+        if (moves) clock.loop(FlowMotion(plan, plan, 1f, 0f).end)
     }
-    return remember(hold.from, plan) {
-        FlowMotion(hold.from, plan, { if (hold.fresh) 0f else change.value }, { clock.value }, running = { !reduced && clock.isRunning })
+    val from = if (settled === plan) plan else hold.from
+    return remember(from, plan) {
+        FlowMotion(from, plan, { if (hold.fresh) 0f else change.value }, { clock.value }, running = { clock.isRunning })
     }
 }
 
@@ -517,7 +538,6 @@ private class Hold(
 ) {
     var from: FlowPlan = to
     var fresh = false
-    var opened = false
 }
 
 private fun FlowPlan.sameSizeAs(o: FlowPlan) = width == o.width

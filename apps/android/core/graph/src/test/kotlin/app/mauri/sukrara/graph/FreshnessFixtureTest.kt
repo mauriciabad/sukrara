@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.graph
 
+import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingCadence
@@ -22,6 +23,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,6 +126,7 @@ class FreshnessFixtureTest {
                         rate = c["rate"].double(),
                         nowS = now,
                         ended = c["ended"].bool() ?: false,
+                        pastEnd = c["past_end"].bool() ?: false,
                         staleS = staleS,
                     )
                 val x = c["expect"] as JsonObject
@@ -137,6 +140,7 @@ class FreshnessFixtureTest {
                         "graph" to look.fresh.showGraph.toString(),
                         "graph_only" to Freshness.of(age, staleS).ageMark.key,
                         "ended" to look.ended.toString(),
+                        "past_end" to look.pastEnd.toString(),
                     )
                 val want =
                     mapOf(
@@ -148,6 +152,7 @@ class FreshnessFixtureTest {
                         "graph" to x["graph"].bool().toString(),
                         "graph_only" to x["graph_only"].str(),
                         "ended" to (x["ended"].bool() ?: false).toString(),
+                        "past_end" to (x["past_end"].bool() ?: false).toString(),
                     )
                 if (got == want) null else "${c["name"].str()}: got $got, want $want"
             }
@@ -219,6 +224,25 @@ class FreshnessFixtureTest {
         val minimed = Reading(Instant.ofEpochSecond(0), 120, null, SourceId.MiniMed, every = 300).toPoint()
         assertEquals(425L, minimed.staleS)
         assertEquals(300L, Reading(Instant.ofEpochSecond(0), 120, null, SourceId.Libre3, every = 60).toPoint().staleS)
+    }
+
+    /** The car's cover, which nobody may be able to replace, asks once for the second in which its value is struck. */
+    @Test fun aValueIsOldFromTheSecondInWhichItIsStruck() {
+        val t = 1_800_000_000L
+
+        fun oldAt(
+            source: SourceId,
+            every: Long,
+            ageS: Long,
+        ) = GlucoseState.Initial
+            .copy(latest = Reading(Instant.ofEpochSecond(t), 120, null, source, every = every))
+            .valueOldAt(t + ageS)
+        for (age in listOf(0L, 90L, 91L, 300L)) assertEquals("$age s old", t + 301, oldAt(SourceId.Libre3, 60, age))
+        assertEquals("a pump's readings have their own step", t + 426, oldAt(SourceId.MiniMed, 300, 0))
+        assertEquals(t + 426, oldAt(SourceId.MiniMed, 300, 425))
+        assertNull("struck already", oldAt(SourceId.Libre3, 60, 301))
+        assertNull(oldAt(SourceId.Libre3, 60, 86_400))
+        assertNull("no reading", GlucoseState.Initial.valueOldAt(t))
     }
 
     /** A new sensor's warm-up comes before any value, even with a reading (not in the shared fixture yet). */

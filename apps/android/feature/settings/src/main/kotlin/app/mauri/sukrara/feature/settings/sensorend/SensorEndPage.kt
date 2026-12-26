@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
@@ -47,6 +48,7 @@ import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
+import app.mauri.sukrara.feature.settings.SwipeTexts
 import app.mauri.sukrara.feature.settings.graph.PartRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
@@ -178,7 +180,7 @@ internal fun weekdayTime(
         .getDisplayName(TextStyle.SHORT, locale) + " " + ClockText.time(t, zone = zone)
 
 /** The sensor's end as the page knows it (epoch s), or null. */
-private fun SensorState.endS(): Long? = (this as? SensorState.Active)?.endsAt?.epochSecond
+private fun SensorState.endS(): Long? = endsAt?.epochSecond
 
 /**
  * Settings › Sensor end (the wearer): this sensor's end, the reminders (rows; a row opens its sheet,
@@ -330,7 +332,7 @@ fun SensorEndContent(
             )
         }
         calendar?.let { (state, port) -> SensorCalendarGroup(state, port) }
-        FooterText(stringResource(R.string.st_sensorend_footer))
+        FooterText(stringResource(SwipeTexts.sensorEnd))
         SeeAlso(
             listOf(
                 SeeAlsoLink(
@@ -427,28 +429,27 @@ private fun againText(
 /** The evening reminder comes this long before bedtime (the planner's rule). */
 private const val EVENING_BEFORE_MIN = 2 * 60
 
-/** "Ends 17 Jan 2026, 14:30" / "Ended …" / "Warming up, readings at 19:45" / "No sensor yet". */
+/** "Ends 17 Jan 2026, 14:30" / "Past its end since …" / "Ended" / "Warming up, readings at 19:45" ("Sensor warming up": no time known) / "No sensor yet". */
 @Composable
-private fun currentSensor(
+internal fun currentSensor(
     sensor: SensorState,
     now: Instant,
 ): String =
     when (sensor) {
         is SensorState.Active -> {
             sensor.endsAt?.let { end ->
-                val at = ClockText.dateTime(end.epochSecond)
-                if (end <=
-                    now
-                ) {
-                    stringResource(R.string.st_sensorend_current_ended, at)
-                } else {
-                    stringResource(R.string.st_sensorend_current_ends, at)
-                }
+                val text = if (end > now) R.string.st_sensorend_current_ends else R.string.st_sensorend_current_past_end
+                stringResource(text, ClockText.dateTime(end.epochSecond))
             } ?: stringResource(R.string.st_sensorend_current_unknown)
         }
 
+        is SensorState.PastEnd -> {
+            stringResource(R.string.st_sensorend_current_past_end, ClockText.dateTime(sensor.endedAt.epochSecond))
+        }
+
         is SensorState.WarmingUp -> {
-            stringResource(R.string.st_sensorend_current_warming, ClockText.time(sensor.readyAt.epochSecond))
+            sensor.readyAt?.let { stringResource(R.string.st_sensorend_current_warming, ClockText.time(it.epochSecond)) }
+                ?: stringResource(R.string.st_sensor_warming_title)
         }
 
         SensorState.Ended -> {

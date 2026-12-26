@@ -82,6 +82,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.at
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -136,13 +137,17 @@ fun homeLook(
     val info = state.sensor.cardSensor(now, SensorRenew.of(state.spec))
     val warming = info != null && SensorLife.warming(info, state.latest?.t?.epochSecond, now.epochSecond)
     val sensor =
-        when (val s = state.sensor) {
+        when (val s = state.sensorAt(now)) {
             SensorState.Ended -> {
                 SensorBadge.Look(label = "", life = 0f, ended = true, renew = SensorRenew.of(state.spec))
             }
 
+            is SensorState.PastEnd -> {
+                SensorBadge.Look(label = "", life = 0f, ended = false, pastEnd = true, renew = SensorRenew.of(state.spec))
+            }
+
             is SensorState.WarmingUp -> {
-                if (warming) SensorBadge.Look(label = "", life = 1f, ended = false, warmup = "", readyAt = s.readyAt.epochSecond) else null
+                if (warming) SensorBadge.Look(label = "", life = 1f, ended = false, warmup = "", readyAt = s.readyAt?.epochSecond) else null
             }
 
             else -> {
@@ -151,6 +156,13 @@ fun homeLook(
         }
     return GlucoseCard.face(state.latest?.toPoint(), now.epochSecond, sensor, CardSurface.APP_PANEL, unit)
 }
+
+/**
+ * This state's sensor at [now]: past its end it has ended as soon as its readings have stopped, as the card draws it from the
+ * same dates. The hub says so a moment later, or much later on a phone that has slept (#362).
+ */
+internal fun GlucoseState.sensorAt(now: Instant): SensorState =
+    sensor.at(latest?.t?.epochSecond, now.epochSecond, (sensor as? SensorState.PastEnd)?.sourceStart?.epochSecond)
 
 /**
  * The app panel's card model: [points] = the stored history; the badge, mute lines and last-treatment ring are the
@@ -521,7 +533,7 @@ private fun LiveValue(
  * Returned as a function the draw block calls, so the animations' frames redraw the card without recomposing it.
  */
 @Composable
-private fun panelMotion(
+internal fun panelMotion(
     glucose: GlucoseState,
     now: Instant,
     config: GraphConfig,

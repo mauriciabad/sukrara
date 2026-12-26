@@ -17,8 +17,10 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.trended
+import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.CardSurface
+import app.mauri.sukrara.graph.ChipFace
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.PumpGlance
 import app.mauri.sukrara.graph.stats.Bands
@@ -40,6 +42,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.graph.R as GraphR
 
 /** The glucose notification's content (surface notification-text) from the hub state and the card's face rule. */
@@ -65,6 +68,9 @@ class LiveNotificationContentTest {
             monitoringStartedAt = if (started) now - Duration.ofHours(1) else null,
         )
     }
+
+    /** A fresh value's chip text with all the room it wants. */
+    private fun chip(face: ChipFace?): String? = face?.let { BarParts.chip(it.value, it.insulin) }
 
     /** Chip on and allowed unless said otherwise. */
     private fun content(
@@ -129,7 +135,7 @@ class LiveNotificationContentTest {
     fun `a fresh value shows value and arrow in the title and the chip, no time`() {
         val c = content(state())
         assertEquals(UiText(R.string.monitor_notif_value, listOf("138", "↗")), c.title)
-        assertEquals(UiText(R.string.monitor_chip_value, listOf("138")), c.chip)
+        assertEquals("138", chip(c.chip))
         assertEquals(Icon.TREND, c.icon)
         assertEquals(1.2, c.trendRate!!, 0.0)
         assertNull(c.readingAt)
@@ -154,7 +160,7 @@ class LiveNotificationContentTest {
         val c = content(state(), NotificationPrefs(chip = true, promotionAllowed = true, unit = GlucoseUnit.MMOL))
         // no unit anywhere (the owner, 2026-11-14: obvious), the number in the unit
         assertEquals(UiText(R.string.monitor_notif_value, listOf("7.7", "↗")), c.title)
-        assertEquals(UiText(R.string.monitor_chip_value, listOf("7.7")), c.chip)
+        assertEquals("7.7", chip(c.chip))
         val lo = content(state(mgdl = 39), NotificationPrefs(unit = GlucoseUnit.MMOL))
         assertEquals("LO", lo.title.args[0])
     }
@@ -170,7 +176,8 @@ class LiveNotificationContentTest {
     fun `a stale value is struck and the chip shows its time, never a bare number`() {
         val c = content(state(ageS = 10 * 60))
         assertTrue(c.strike)
-        assertEquals(UiText(R.string.monitor_chip_stale, listOf(now.minusSeconds(600))), c.chip)
+        assertTrue("its time", c.chip!!.late)
+        assertEquals(now.minusSeconds(600).epochSecond, c.chip.at)
         assertEquals(Icon.NO_TREND, c.icon)
     }
 
@@ -215,12 +222,44 @@ class LiveNotificationContentTest {
     }
 
     @Test
-    fun `an ended sensor that keeps sending shows its value and says under it that it ended`() {
+    fun `a sensor past its end shows its value and says under it that it is past its end`() {
+        val past = SensorState.PastEnd(now.minusSeconds(540))
+        val c = content(state(sensor = past))
+        assertEquals(UiText(R.string.monitor_notif_value, listOf("138", "↗")), c.title)
+        assertEquals(UiText(R.string.monitor_notif_sensor_past_end_line), c.text)
+        assertEquals(listOf(Target.SensorSetup), c.actions.map { it.target })
+        assertTrue(content(state(sensor = past, role = SourceSpec.TheirSukrara)).actions.isEmpty())
+        // an old reading is struck as any other; it has not ended until 15 min
+        assertTrue(content(state(ageS = 6 * 60, sensor = past)).strike)
+        assertEquals(R.string.monitor_notif_sensor_ended, content(state(ageS = 16 * 60, sensor = past)).title.res)
+    }
+
+    @Test
+    fun `a sensor that has just ended shows its last value and says under it that it ended`() {
         val c = content(state(sensor = SensorState.Ended))
         assertEquals(UiText(R.string.monitor_notif_value, listOf("138", "↗")), c.title)
         assertEquals(UiText(R.string.monitor_notif_sensor_ended_line), c.text)
         assertEquals(listOf(Target.SensorSetup), c.actions.map { it.target })
         assertTrue(content(state(sensor = SensorState.Ended, role = SourceSpec.TheirSukrara)).actions.isEmpty())
+    }
+
+    /** #369: the notice beside it says *No readings* then, so *Sensor ended* here would contradict it. */
+    @Test
+    fun `an end that its source doesn't stand behind reads as no readings`() {
+        fun unsure(
+            ageS: Long,
+            sensor: SensorState,
+        ) = state(
+            ageS = ageS,
+            sensor = sensor,
+            role = SourceSpec.TheirSukrara,
+        ).let { it.copy(alerts = it.alerts.copy(sensorEndSure = false)) }
+        for (sensor in listOf(SensorState.Ended, SensorState.PastEnd(now.minusSeconds(540)))) {
+            val c = content(unsure(16 * 60, sensor))
+            assertEquals(UiText(R.string.monitor_notif_no_readings_since, listOf(now.minusSeconds(16 * 60))), c.title)
+            assertEquals(Icon.NO_READINGS, c.icon)
+        }
+        assertNull("nor under its last value", content(unsure(30, SensorState.Ended)).text)
     }
 
     @Test
@@ -377,6 +416,86 @@ class LiveNotificationContentTest {
         }
     }
 
+    // --- the warm-up countdown in it (#344) ---------------------------------------------------------------------------
+
+    private fun warming(
+        inS: Long,
+        warmup: WarmupCountdown? = WarmupCountdown(now.epochSecond + inS, 460),
+        prefs: NotificationPrefs = NotificationPrefs(chip = true, promotionAllowed = true),
+        base: GlucoseState = state(mgdl = null, sensor = SensorState.WarmingUp(now.plusSeconds(inS))),
+    ) = content(base, prefs.copy(warmup = warmup))
+
+    @Test
+    fun `a new sensor's warm-up is its countdown, whatever the chip and the root text`() {
+        val choices =
+            listOf(
+                NotificationPrefs(chip = true, promotionAllowed = true),
+                NotificationPrefs(chip = false),
+                NotificationPrefs(chip = true, rootValue = true, promotionAllowed = true),
+            )
+        for (prefs in choices) {
+            val c = warming(1800, prefs = prefs)
+            assertEquals(LiveNotificationContent.Layout.WARMUP, c.layout)
+            assertEquals(R.string.sensor_warmup_title, c.title.res)
+            assertEquals(LiveNotificationContent.Warmup(now.plusSeconds(1800), 460), c.warmup)
+            assertEquals(Icon.WARMUP, c.icon)
+        }
+        // the lock-screen widget says it too
+        assertTrue(warming(1800, prefs = NotificationPrefs(promotionAllowed = true, lockHide = true)).hideUnderWidget)
+    }
+
+    /** #343: the timer goes a minute before the end, whoever hears of it first: the countdown or a post of its own. */
+    @Test
+    fun `the warm-up's last minute has no timer`() {
+        assertEquals(LiveNotificationContent.Warmup(now.plusSeconds(61), 460, timed = true), warming(61).warmup)
+        val last = LiveNotificationContent.Warmup(now.plusSeconds(60), 460, timed = false)
+        assertEquals(last, warming(60).warmup)
+        assertEquals(R.string.sensor_warmup_title, warming(60).title.res)
+        val told = WarmupCountdown(now.epochSecond + 61, 460, timed = false)
+        assertEquals(false, warming(61, told).warmup?.timed)
+    }
+
+    @Test
+    fun `past the warm-up's end it waits for the first reading without a timer, then gives up`() {
+        val waiting = warming(-60)
+        assertEquals(R.string.sensor_waiting_first_reading, waiting.title.res)
+        assertEquals(LiveNotificationContent.Warmup(null, 1000), waiting.warmup)
+        assertNull("a countdown nobody took back never stays", warming(-15 * 60).warmup)
+    }
+
+    @Test
+    fun `without the countdown (off, swiped away, a follower) the words say the same`() {
+        val c = warming(1800, warmup = null)
+        assertEquals(LiveNotificationContent.Layout.TEXT, c.layout)
+        assertEquals(R.string.monitor_notif_warming_up, c.title.res)
+        assertNull(c.warmup)
+        // never "ready at" a time that passed
+        assertEquals(R.string.sensor_waiting_first_reading, warming(-60, warmup = null).title.res)
+    }
+
+    @Test
+    fun `a warm-up whose end the source doesn't know says only that`() {
+        // MiniMed's notification
+        for (ago in listOf(0L, 30L, 3 * 3600L)) {
+            val s = state(mgdl = null, sensor = SensorState.WarmingUp(readyAt = null, saidAt = now.minusSeconds(ago)))
+            assertEquals(DsR.string.ds_minimed_warming, content(s).title.res)
+        }
+    }
+
+    @Test
+    fun `the countdown never hides a value nor an ended sensor, and keeps what the person must do`() {
+        val on = WarmupCountdown(now.epochSecond + 1800, 460)
+        val value = warming(1800, on, base = state())
+        assertEquals(LiveNotificationContent.Layout.LIVE_UPDATE, value.layout)
+        assertNull(value.warmup)
+        assertNull(warming(1800, on, base = state(ageS = 6 * 60, sensor = SensorState.Ended)).warmup)
+        // Bluetooth turned off meanwhile: the old sensor's "no readings since" gives way, the way out stays
+        val off = warming(1800, on, base = state(ageS = 25 * 60, sensor = SensorState.BluetoothOff))
+        assertEquals(LiveNotificationContent.Layout.WARMUP, off.layout)
+        assertEquals(R.string.monitor_notif_bluetooth_off, off.text?.res)
+        assertNull(off.readingAt)
+    }
+
     // --- active insulin on the chip (pump.iobBeside, docs/50 "the chip") ----------------------------------------
 
     private fun pump(fresh: app.mauri.sukrara.graph.PumpGlance.Fresh = app.mauri.sukrara.graph.PumpGlance.Fresh.LIVE) =
@@ -386,18 +505,17 @@ class LiveNotificationContentTest {
     @Test
     fun `the chip is glucose alone by default, and adds active insulin when chosen`() {
         val on = NotificationPrefs(chip = true, promotionAllowed = true, pump = pump())
-        assertEquals(UiText(R.string.monitor_chip_value, listOf("138")), content(state(), on).chip)
+        assertEquals("138", chip(content(state(), on).chip))
         val chosen = on.copy(shows = BarText.WITH_INSULIN)
         val both = content(state(), chosen)
-        assertEquals(UiText(R.string.monitor_chip_value, listOf("138 2.4u")), both.chip)
-        assertEquals("888 88.8u", both.chipWidest)
+        assertEquals("138 2.4u", chip(both.chip))
         assertEquals("the chip's arrow goes first always", both.chip, content(state(), on.copy(shows = BarText.INSULIN_FIRST)).chip)
         // the chip can't strike: old pump data, and none, are a dash; a struck value keeps its time alone
         for (f in listOf(PumpGlance.Fresh.OLD, PumpGlance.Fresh.NONE)) {
-            assertEquals(UiText(R.string.monitor_chip_value, listOf("138 –")), content(state(), chosen.copy(pump = pump(f))).chip)
+            assertEquals("138 –", chip(content(state(), chosen.copy(pump = pump(f))).chip))
         }
-        assertEquals("no pump", UiText(R.string.monitor_chip_value, listOf("138")), content(state(), chosen.copy(pump = null)).chip)
-        assertEquals(R.string.monitor_chip_stale, content(state(ageS = 8 * 60), chosen).chip?.res)
+        assertEquals("no pump", "138", chip(content(state(), chosen.copy(pump = null)).chip))
+        assertTrue(content(state(ageS = 8 * 60), chosen).chip!!.late)
         assertEquals(pump(), content(state(), on).pump)
     }
 

@@ -9,6 +9,8 @@ import app.mauri.sukrara.protocol.ble.BleFraming
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.protocol.testing.OutsideMessages
+import app.mauri.sukrara.protocol.testing.OutsideMessages.onAPhonesThread
 import app.mauri.sukrara.share.OwnerFixtures.crypto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,6 +107,32 @@ class NearbyLinkTest {
         // a failed write fails the message and drops what's queued
         assertEquals(listOf(NearbyLink.Effect.Sent(7, false)), link.wrote(false))
         assertEquals(emptyList<NearbyLink.Effect>(), link.wrote(true))
+    }
+
+    /** The longest message a phone nearby may send, all of it one inside the other: dropped, and the next one is read. */
+    @Test fun aDamagedMessageIsDroppedAndTheLinkGoesOn() {
+        val link = NearbyLink(following, crypto) { now }
+        drain(link, link.connected(517, "aa"))
+        val ev = event()
+        val room = BleFraming.MAX_MESSAGE - "[\"EVENT\",]".length
+        onAPhonesThread {
+            val picture = OutsideMessages.deep(ev, room / 2)
+            val damaged =
+                listOf(
+                    "[\"EVENT\",${OutsideMessages.deep(ev, room)}]",
+                    "[\"EVENT\",${OutsideMessages.deep(ev, room, arrays = true)}]",
+                    "[\"INFO\",{\"nonce\":\"aa\",\"pair\":{\"profile\":{\"name\":\"Ana\",\"avatar\":$picture}}}]",
+                )
+            damaged.forEachIndexed { i, message ->
+                val frames = BleFraming.frames(i, message.toByteArray(), 517)
+                assertEquals(emptyList<NearbyLink.Effect>(), frames.flatMap(link::received))
+            }
+            assertEquals(
+                listOf(NearbyLink.Effect.Event(ev)),
+                BleFraming.frames(9, BleMessages.event(ev), 517).flatMap(link::received),
+            )
+        }
+        assertTrue(link.isConnected)
     }
 
     @Test fun aDisconnectFailsWhatWasQueued() {

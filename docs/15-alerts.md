@@ -345,12 +345,150 @@ normal notification and says a Focus can hold it back.
   `android.settings.MANAGE_ADAPTIVE_NOTIFICATIONS` for `PoliteNotificationsPreferenceFragment`). In Sukrara: the
   checklist item *Sound while the phone is unlocked* (`NotificationCooldown` tries the read; null → the person answers
   from a test alert, see #183 below, schema `alerts.unlockedSound`, Android-only); with *It only vibrated* (or Android
-  saying it's on) `UnlockedAlertSound` plays the channel's own sound itself while the user is present (screen on, past
-  the keyguard), only for a ringing post on a channel that sounds and vibrates and only where Do Not Disturb lets the
-  alert through, one per second, stopped by Clear / Mute. Left out: playing the sound when nobody answered (it would
-  ring twice for everyone with the setting off, the 2026-10-18 double-sound bug); following later changes to the setting
+  saying it's on) Sukrara plays the channel's own sound itself while the user is present (screen on, past the keyguard;
+  since #372 through `RingProof`, below, which also notices it without the answer: the answer only says that Android has
+  already vibrated). So the switch no longer means *only*: without the answer the phone buzzes, and about 3 s later it rings aloud
+  and buzzes again, at every alert while it is in use. Kept on purpose: an alert that only buzzes can be missed, the switch is
+  Android's for every app, and *No sound* on the alert keeps one that should only buzz. Left out: playing the sound at once
+  when nobody answered (it would ring twice for everyone with the setting off, the 2026-10-18 double-sound bug); following later changes to the setting
   (Android sends nothing an app may read; the answer stays changeable in Settings › Alert reliability). Not checked on
   a device yet (QA Q8: setting on, phone unlocked, *Test the sound*).
+- **Has it rung? (#361, #367, #372; 2026-12-24, from the Android 16 and 17 source and a bench with a real Android Auto).**
+  Android can drop a notification's sound without telling the app that posted it
+  ([`NotificationAttentionHelper.shouldMuteNotificationLocked`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-17.0.0_r1/services/core/java/com/android/server/notification/NotificationAttentionHelper.java)):
+  a listener that asks for quiet (`HINT_HOST_DISABLE_NOTIFICATION_EFFECTS`: Android Auto while connected, a Pebble watch's
+  app if set so), a phone call (`callState`; in an internet call it plays its own soft beep instead), one sound per app and
+  second, the cooldown, an app that records. The same request blocks an app's own sounds and vibrations of a notification's
+  usage (`ZenModeHelper.applyRestrictions`); `USAGE_ALARM` gets through, and plays on the phone's speaker.
+  - **`RingProof` is the one answer.** Every alert's sound is served by Sukrara (`AlertSoundProvider`), so System UI asking for
+    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone). For a sound the person
+    chose in Android's settings the sign is a new playback of its usage. No sign in 3 s (4 s for a chosen one; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
+    the channel's sound and vibration itself, once, by the choices it read right before the post (channel, Do Not Disturb,
+    silent mode, volume, Sukrara's notifications). Android's sound after all: Sukrara's stops; and Android gets none for 10 s
+    after Sukrara's was heard to its end.
+  - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
+    [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
+    volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
+    an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration. While the phone only rings with a call it is as loud and as
+    long as ever, since nobody has it at the ear; each 0.1 s it looks whether somebody has picked up (`AudioManager.mode`), and then goes
+    down at once, or ends when 2.5 s of it are out. It never goes up again as they hang up. That is so on every phone, not only in the car:
+    Android plays no alert from the first ring of a call on (`callState`), only one that began before the call goes on, for its 4 s at most.
+    `MODE_RINGTONE` says nothing of an internet call beside it: the phone's own mode comes first
+    ([`AudioService`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/services/core/java/com/android/server/audio/AudioService.java)).
+    So a call's sound or microphone (`VOICE_COMMUNICATION`) of any app makes it quiet and short there too. And a call that Android
+    screened rings on in `MODE_CALL_SCREENING`
+    ([`CallAudioModeStateMachine`](https://android.googlesource.com/platform/packages/services/Telecomm/+/refs/tags/android-16.0.0_r1/src/com/android/server/telecom/CallAudioModeStateMachine.java)):
+    a ringing call as any.
+  - **Started isn't heard, and late isn't failed:** Android calls a player *started* seconds before anything sounds. On the bench, an
+    emulator on a Mac at a load of 43 to 61, players needed 0.4 to 4 s to start and then 0.8 s to more than 2.5 s to sound, and the mixer
+    took 3 s for 1.2 s of sound. With a limit of 2 s to start and 3 s to sound, two alerts were stopped while Android made their decoders,
+    so they were silent, and one sounded twice, cut off both times (24 December 2026). So nothing goes by time any more: each ring has a thread of its own, and its
+    player says how far it is (`OwnRing`). It counts as heard once 1.5 s of it came out (`MediaPlayer.currentPosition`, which stands at 0
+    until Android's mixer has taken some; all of a shorter sound). Only an error, or 12 s without any step, makes a player fail; then the
+    phone's own sound is tried. Right before a player is given up it is looked at once more: in the car test one needed 13 s to move, and
+    while the 12 s were being logged, which alone took 4.5 s there, its sound came out and was cut off after 1.75 s of its 4.3 s
+    (24 December 2026).
+  - **Waiting isn't deciding:** the runtime waits 5 s for its own sound, since the next alert waits too. A sound still on its way goes on, the
+    ring counts as unheard until it comes out (`RingProof.later`, `AlertRuntime.heardLate`), and a try in between waits for it instead of
+    starting anew. One that didn't start within 55 s never does: the next try is due by then, and nothing rings late after a phone slept.
+    One that has begun to come out is waited for once more, however late that was.
+  - **One sound for the alerts of one moment, that of the one that must be heard first** (`RingRank`, the one order for posting, for the
+    glucose notification's front and for the sound: like an alarm, then severity, then level → rate → no data). New alerts and those tried
+    again are posted in that order, and only the first one's sound counts for the others: a *Very low* never counts as rung because a
+    *Falling fast* sounded. A milder alert that comes while a more urgent one's sound is on its way waits for that sound; when it comes out, it was
+    heard for all that wait for it. So does one that is as urgent and has the same sound, such as two pump alarms. An escalated *Very low*
+    is an alarm and doesn't wait for the plain one's sound. A test alert waits for a real one, and no alert for a test. A sound that another
+    one ends before anybody heard it is still due; only the person's own answer, or the alert's end, says otherwise.
+  - **An answer is its own alert's only.** *Mute* on a *Low* stops its sound, also when a pump alarm waits for that sound: the pump alarm was
+    heard by nobody, so it rings within a minute, by itself. *Mute all* and opening the app answer every alert.
+    *Close* on an alarm's page answers none: it stops the sound, Sukrara's own and Android's, and what nobody had heard yet rings within a
+    minute: with the next reading, at the soonest 10 s after it rang, else after 60 s (`RingProof.close`, `AlertRuntime.closed`). It stops only the ring that the
+    page was for: another alert, or a new try of the same one, may begin as the touch is on its way. `RingProof` alone says which ring that is
+    (`rangAfterClose`), by a clock that never jumps: a ring begins for it right before its post, and *Close* comes before that or after. Android's sound counts as rung when System UI asks for it, and there *heard* takes longer:
+    it plays an alarm only 0.7 s after asking (0.5 s any other alert), so that music can go down first, also when there is none (the bench's
+    log: *notification will be delayed by 700ms*;
+    [`NotificationPlayer`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/NotificationPlayer.java)). So one closed less than 1.5 s into its sound, 2.25 s after it was asked for, is due again;
+    a tone picked in Android's settings never asks, and goes by when it was seen to start. Not known: when a very slow phone's sound begins.
+    *Close* before those 0.7 s are over can't take the sound back: Android starts it and stops it at once.
+    A tone that starts over by itself goes on until something stops it (left: with *Separate alert notifications*, for *Sensor ended* like an
+    alarm, and when Android ends the app, nothing of Sukrara's does after 10 s): *Close* does, whoever plays it (the car test, 24 December: 7.3 s more
+    of Argon after *Close*, as the page only closed then).
+  - **Whether an alert was heard is said of that ring, never of its group or by the clock alone.** What is on the shade is no sign: the
+    presenter shows a milder alert as a line under the one that rang less than 10 s ago, and `RingProof` says whether that one's sound did
+    for it. It did only if it goes first by `RingRank`, somebody heard it and nobody stopped it since (a vibration is none for an alert that has a sound); else the line rings by Sukrara's own player, or waits for the
+    sound that is still on its way. The end of a full-screen ring's 10 s belongs to that ring (a try has its firing's id), a post without
+    sound leaves it its time, and a swipe that is told late leaves the sound of the alert that rings by then.
+  - **Only the runtime stops a sound, and before it asks Android for anything.** Taking a notification away may run seconds late, on a thread
+    that was given up, when the next alert of the same place sounds already: a *Low* that became a *Very low* could silence it (found in
+    the car test's log, never seen). So the presenter's calls change notifications only.
+  - **Completed is said by the clock:** Android's player reports its end when the rest of the sound should be over, while up to 0.5 s of it is still
+    in the mixer (AOSP
+    [`NuPlayerRenderer`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libmediaplayerservice/nuplayer/NuPlayerRenderer.cpp),
+    `postEOSDelayUs`); half of Sukrara's sounds are shorter than 1.5 s. So the player is let go 3 s after its end. One that ends before its
+    position moved at all may never have sounded, and nothing can tell any more (a stopped track has no position,
+    [`AudioTrack::getTimestamp`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libaudioclient/AudioTrack.cpp)):
+    after those 3 s the phone's own sound is tried. On a very slow phone that can be a second sound; none would be worse.
+  - **How long it sounds** is what came out, added up (10 s; 2.5 s in a call), and by the clock twice that at most once it was heard. The
+    position alone doesn't say it: most of Android's alarm tones start over by themselves (`ANDROID_LOOP`) and never report an end.
+  - **The phone as it is when the sound starts:** whether somebody is on the phone, the volume and Do Not Disturb are asked again then, since up to a
+    minute may have passed.
+  - **One vibration per app:** Android's `cancel` ends whatever Sukrara vibrates, a newer ring's too. So a ring that goes leaves the vibration
+    to the one that comes if that one vibrates, and an answer ends it without waiting for the player.
+  - **Do Not Disturb, as Android decides it for the notification** (the bench, 24 December 2026, and the source of Android 13 to 17).
+    While a mode is on `AudioManager.getRingerMode()` says *silent* to every app, whatever the phone is set to
+    ([`ZenModeHelper.RingerModeDelegate`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/ZenModeHelper.java)),
+    and Sukrara took that for the person's own switch: every alert at notification volume was silent in the car, and those like an alarm
+    didn't vibrate. Android's notifications go by the switch itself, which it keeps in `Settings.Global.MODE_RINGER`, so Sukrara reads that
+    while a mode is on (`PhoneSound.ringer`). *Alarms only* turns it to silent, so an alarm rings without vibrating there, as Android's do.
+    A mode that takes no overrides (Android 15) says so only in the text of its policy (`AlertCategory.Dnd`).
+  - **A mode that lets reminders through, or an override, but no alarms:** Android drops an app's own `USAGE_ALARM` sound and vibration then
+    (`applyRestrictions`), and its notification sounds always. The vibration goes as a call's (`USAGE_COMMUNICATION_REQUEST`), which gets
+    through; Sukrara's own player can't sound. The other kinds that could (a call's tones, accessibility's) have a volume of their own, may
+    play in the car, and Android 17 blocks them from the background. Android Auto spares notifications on a channel of the ringtone's kind, so
+    one of those might sound there: not measured (#377).
+  - **Where only the vibration comes out** (that mode, or alarm volume 0; `OwnRing.VIBRATES`) an alert is tried three times in all, a minute
+    apart, and then its own repeat is next: a high can last for hours, and each try would vibrate again. When the car disconnects or the
+    alarm volume goes up after that, it rings at that repeat and not within a minute. *Recent activity* says *only vibrated*. A Garmin watch
+    buzzes at each of the three and at the repeat, which nobody could hear before either (`AlertUiState.wristAgain`). A pump
+    alarm and *Sensor ended* have no repeat, so they go on as below.
+  - **Nobody has rung** either where Android lets no alarm be heard (alarm volume 0, Do Not Disturb without alarms) while the alert itself is
+    set to notification volume; or, from Android 17, without a foreground service or a screen of Sukrara in front: that sound is stopped,
+    so that nothing sounds on that no answer reaches. Where no sound could start the vibration is all there is, and it goes on until it
+    ends or is answered.
+  - **Compared for the slow phone:** longer limits (the same fault on a slower phone, and every other alert waits as long); a player kept
+    ready beforehand (saves only the first of the two waits: Android makes the decoder after the start); Sukrara's own `AudioTrack`, which would
+    tell every frame (its own decoding of any sound the person may choose, a second path that must be as safe as this one).
+  - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
+    nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
+    heard, the person answers it (opens the app, swipes it away, *Mute*, *Remind less*) or it is over. What the person does never
+    makes one ring, not even another alert's: that one waits for its minute.
+  - **How long it stays due.** A glucose alert, unless it only vibrates (above): until the newest reading is 15 min old. The rules end it then, but the wearer's alerts on a
+    follower's phone end only by the wearer's word, which never comes while that phone is offline: there it only stops ringing, 15 min
+    after the reading it rang for, and newer readings don't bring it back (the wearer's repeat does, and rings by itself). *No data*
+    goes on, being still true. A follower's pump alarm: as long as fresh pump data has it (`PumpAlarmsNow.fresh`), at once as
+    that data arrives, and for 15 min from its first ring also when the data turns old: a wearer who goes out of reach with a blocked
+    pump is when a follower needs it. A phone that comes back hours later waits until it hears that the alarm is still open. *Sensor
+    ended*: 15 min from its ring, since it has no data that ages, and longer would ring for a sensor that may be replaced; after that the
+    notice stays up without sound.
+  - **Known gaps:** a new process on a follower's phone doesn't try the wearer's alerts again, their next repeat rings (5 min later for a
+    *Very low*); and an unheard *Very low* that becomes a *Low* rings as one also where another app is set to ring the lows.
+  - **An answer comes first:** a tap, a swipe, a button, *Mute all* or opening the app is told to `RingProof` before the runtime takes it in
+    (which waits for its turn), so nothing sounds after it, neither Android's sound nor Sukrara's, and Sukrara's stops if it plays:
+    it hangs on no notification that a tap takes away. "Opening the app" is never read from Android's `onResume`: without a
+    screen lock Android resumes Sukrara as the alarm itself wakes the screen, sometimes before it asks for the sound, and the alarm
+    would silence itself. An intent of the person's or the first touch counts (`OpenedByPersonActivity`; TalkBack's swipes
+    between items don't, they look like the focus it sets by itself). In a car only the touch, or an intent with Sukrara's own mark: Android
+    Auto opens Sukrara with the very intent of the phone's icon (docs/58 *A tap on the card and an alert*). Highs and lows share a slot, and an answer about one leaves the other's sound. Each notification has its own
+    ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.
+  - **Android that hangs:** a post and the alarm have a time limit (`TimedCalls`: 3 and 1 s). When a post's is over Sukrara rings at once; a
+    post that lands late is made silent. Sukrara's own sound needs none: nothing waits inside its calls, and it waits neither for the
+    music to stop (1.8 s on the bench) nor for the vibration.
+  - **Not known:** whether the phone's speaker is heard in a car. The bench had Android Auto on an emulator, with a lab app; no real car.
+  - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when
+    the app dies after the post); only where a car is known (`CarConnection` says so 7 s late, and it misses calls, watches and
+    a hang).
+  - **Not seen:** whether Android vibrated. A ring that only vibrates is vibrated again only in a call or a known car. The
+    wearer's own sensor notices, the set's reminders, the checklist and the alarm before the first unlock aren't proven.
 - **Ask from a test alert, not from Android's settings (#183, 2026-11-11, the owner on the phone).** The first version
   (*Open the setting*, then *It's off* / *Keep it on*) was misread: *Open the setting* lands on Android's *Use
   notification cooldown*, not on the switch the text names; the two answers weren't a pair (one describes Android's

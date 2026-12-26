@@ -6,7 +6,7 @@
 
     <!-- the apps whose real icon a row shows when they're installed (icons/AppIcons Service): Juggluco, xDrip+, Health
          Connect (Google's and AOSP's package), LibreLinkUp, MiniMed Mobile and CareLink Connect (outside the US, US),
-         Omnipod 5, AAPS (and its pump-control build), Dexcom G7 -->
+         Omnipod 5, AAPS (and its pump-control build), Dexcom G7, ONE+ and G6 -->
     <queries>
         <package android:name="tk.glucodata" />
         <package android:name="com.eveningoutpost.dexdrip" />
@@ -21,6 +21,8 @@
         <package android:name="info.nightscout.androidaps" />
         <package android:name="info.nightscout.aapspumpcontrol" />
         <package android:name="com.dexcom.g7" />
+        <package android:name="com.dexcom.d1plus" />
+        <package android:name="com.dexcom.g6" />
         <package android:name="com.garmin.android.apps.connectmobile" />
     </queries>
 </manifest>

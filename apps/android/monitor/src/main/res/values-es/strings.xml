@@ -65,6 +65,8 @@
     <string name="alert_context_wearer_phone_app">nada de Juggluco</string>
     <string name="alert_context_wearer_nightscout">nada de su sitio de Nightscout</string>
     <string name="alert_context_wearer_libre_link_up">nada de LibreLinkUp</string>
+    <string name="alert_context_wearer_dexcom_app">nada de su app Dexcom</string>
+    <string name="alert_context_wearer_dexcom_share">nada de Dexcom Share</string>
     <string name="alert_context_wearer_mini_med">nada de MiniMed</string>
     <string name="alert_text_no_data_last">Última lectura %1$s · %2$s</string>
     <string name="alert_relaxed_subtext">Avisos cada %1$s</string>
@@ -86,12 +88,18 @@
     <string name="sensor_end_tonight">El sensor termina esta noche a las %1$s</string>
     <string name="sensor_end_tonight_text">Cámbialo antes de dormir</string>
     <string name="sensor_countdown_title">El sensor termina a las %1$s</string>
+    <string name="sensor_past_end_title">Sensor en tiempo extra desde %1$s</string>
+    <string name="sensor_past_end_text">Las lecturas pueden parar en cualquier momento</string>
     <string name="sensor_warmup_title">Sensor calentándose hasta las %1$s</string>
     <string name="sensor_waiting_first_reading">Esperando la primera lectura</string>
     <string name="sensor_ready_title">Sensor listo</string>
     <string name="sensor_ready_text">Ya llegan las lecturas. Las primeras 12 horas pueden ser menos precisas.</string>
-    <string name="sensor_ended_title">Sensor terminado</string>
+    <string name="sensor_ended_title">Sensor finalizado</string>
     <string name="sensor_ended_text">No hay lecturas hasta que pongas un sensor nuevo.</string>
+    <string name="sensor_ended_there_title">Sensor finalizado</string>
+    <string name="sensor_ended_there_text">No hay lecturas hasta que empiece un sensor nuevo.</string>
+    <string name="sensor_ended_unsure_title">Sin lecturas</string>
+    <string name="sensor_ended_unsure_text">El último sensor conocido llegó a su fin. Puede que ya haya empezado otro.</string>
 
     <string name="monitor_group_alerts">Avisos de glucosa</string>
     <string name="monitor_group_alerts_alarm">Alarmas de glucosa</string>
@@ -150,14 +158,13 @@
     <string name="monitor_notif_not_monitoring">Sin monitorizar: aún no hay sensor</string>
     <string name="monitor_notif_public_title">Sukrara</string>
     <string name="monitor_notif_public_text">Monitorizando</string>
-    <string name="monitor_notif_sensor_ended">Sensor terminado</string>
-    <string name="monitor_notif_sensor_ended_line">Sensor terminado · Cambiar sensor</string>
+    <string name="monitor_notif_sensor_ended">Sensor finalizado</string>
+    <string name="monitor_notif_sensor_past_end_line">Sensor en tiempo extra · Cambiar sensor</string>
+    <string name="monitor_notif_sensor_ended_line">Sensor finalizado · Cambiar sensor</string>
     <string name="monitor_notif_warming_up">Sensor calentando · listo a las %1$s</string>
     <string name="monitor_notif_bluetooth_off">El Bluetooth está apagado: actívalo para recibir lecturas</string>
     <string name="monitor_notif_core_missing">Esta versión no puede leer un sensor Libre 3</string>
     <string name="monitor_notif_two_apps">Tu sensor está en dos apps: abre Sukrara para elegir una</string>
-    <string name="monitor_chip_value">%1$s</string>
-    <string name="monitor_chip_stale">%1$s</string>
     <string name="monitor_metric_mute_left">Restante</string>
     <string name="monitor_metric_rate">%1$s/min</string>
     <string name="monitor_range_in_range">En rango</string>

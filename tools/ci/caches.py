@@ -8,6 +8,11 @@ Every run of an Android job restores the newest cache of its kind, so of `androi
 job's `android-build-<job>-…` a branch needs only its newest. A deleted branch's caches, of any kind, can't be read by
 anyone. One read in the last 10 minutes stays until the next run: a job may be downloading it.
 
+Over the repository's 10 GB GitHub removes whatever wasn't read for longest, and with many branches at work that was main's
+downloads, which every new branch starts from: they then asked Maven Central for everything and it answered 429
+(2026-12-24, #300). So past ROOM the other branches' caches go first, the longest unread before: their next run starts from
+main's.
+
     tools/ci/caches.py [--dry-run]      reads GITHUB_REPOSITORY; needs a token with actions: write
 Tests: python3 tools/ci/test_caches.py (CI's rules job).
 """
@@ -20,6 +25,8 @@ from datetime import datetime, timedelta, timezone
 
 KIND = re.compile(r"android-(?:downloads|build-[a-z]+)-")
 IN_USE = timedelta(minutes=10)
+# what the branches of one busy hour add (2-3 GB) still fits under GitHub's 10 GB
+ROOM = 7 * 10**9
 
 
 def when(text):
@@ -41,6 +48,18 @@ def superseded(caches, branches, now):
     return out
 
 
+def crowding(caches, now):
+    """The caches to remove so that the rest fits in ROOM: never main's, nor one just read."""
+    left, out = sum(c["size_in_bytes"] for c in caches), []
+    for c in sorted(caches, key=lambda c: c["last_accessed_at"]):
+        if left <= ROOM:
+            break
+        if c["ref"] != "refs/heads/main" and now - when(c["last_accessed_at"]) > IN_USE:
+            out.append(c)
+            left -= c["size_in_bytes"]
+    return out
+
+
 def gh(*args):
     return subprocess.run(["gh", "api"] + list(args), capture_output=True, text=True, check=True).stdout
 
@@ -56,7 +75,9 @@ def main():
     branches = set(rows(repo + "/branches?per_page=100", ".[].name | tojson"))
     if not branches:
         sys.exit("no branches listed: nothing removed")
-    out = superseded(caches, branches, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    out = superseded(caches, branches, now)
+    out += crowding([c for c in caches if c not in out], now)
     for c in out:
         print("remove %5d MB  %s  %s" % (c["size_in_bytes"] // 10**6, c["ref"], c["key"]))
         if "--dry-run" not in sys.argv[1:]:

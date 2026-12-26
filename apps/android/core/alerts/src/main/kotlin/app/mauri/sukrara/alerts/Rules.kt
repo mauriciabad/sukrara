@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.TrendPoint
 import app.mauri.sukrara.core.model.TrendRate
 import kotlinx.serialization.Serializable
+import kotlin.math.ceil
 
 /**
  * A glucose reading as the rules see it: [t] epoch seconds, [mgdl], [rate] THE trend's rate in mg/dL/min (contracts/trend;
@@ -28,6 +29,9 @@ data class AlertReading(
 
     /** This reading, dated no later than [now]. */
     fun notAfter(now: Long): AlertReading = if (t > now) copy(t = now) else this
+
+    /** This reading, as old as it was on a clock set back by [delta] s. */
+    fun shiftedBack(delta: Long): AlertReading = copy(t = t - delta)
 
     /** The sensor's LO (below what it measures): below every low threshold (SPEC §1). */
     val isLo: Boolean get() = mgdl < FLOOR
@@ -51,15 +55,50 @@ data class Doses(val carbs: List<Long> = emptyList(), val rapid: List<Long> = em
  * The current sensor's life (epoch s), so no `no_data` alerts while no reading is expected: the sensor has ended or
  * is warming up (SPEC §1 `no_data`). A warm-up counts until [WARMUP_GRACE_S] past its end, or until a reading of this
  * sensor arrives: the one rule the card's badge uses too ([SensorTiming], contracts/sensor/life.json; parity with the
- * Mac: contracts/alerts scenarios `sensor ended|started`).
+ * Mac: contracts/alerts scenarios `sensor ended|started`). [endEpoch] is only one somebody gave, else [Rules.NEVER], or 1
+ * when it has ended and nobody said when. [disproved]: another sensor is on, so that end quiets nothing any more
+ * ([SensorEndedNotice.disproves]).
  */
-data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndEpoch: Long) {
-    fun ended(now: Long): Boolean = now >= endEpoch
+data class SensorWindow(
+    val startEpoch: Long,
+    val endEpoch: Long,
+    val warmupEndEpoch: Long,
+    val disproved: Boolean = false,
+    /**
+     * What stands behind the end (SPEC §1 "A source that must be asked"). null: whoever reads the sensor says so, nothing more is
+     * expected of it. Else the source has to be asked, and last answered then (epoch s, 0 = not yet): only that it still knows no
+     * other sensor keeps no data quiet, so its silence never passes for "no sensor".
+     */
+    val saidAt: Long? = null,
+) {
+    fun ended(now: Long): Boolean = !disproved && now >= endEpoch
+
+    /** Its end has passed, and that is the source's to confirm. */
+    fun mustAsk(now: Long): Boolean = saidAt != null && ended(now)
+
+    /** When the source last said that it has ended (null: not since its end). */
+    val saidEnded: Long? get() = saidAt?.takeIf { it > 0 && it >= endEpoch }
+
+    /** The end somebody gave (null = none). */
+    val knownEnd: Long? get() = endEpoch.takeIf { it > 1 && it != Rules.NEVER }
+
+    /** This window with the newest reading at [latestT]: one more than a day past the end is another sensor's (SPEC §1). */
+    fun with(latestT: Long?): SensorWindow =
+        if (!disproved && knownEnd?.let { SensorEndedNotice.outlived(it, latestT) } == true) copy(disproved = true) else this
 
     fun warming(latestT: Long?, now: Long): Boolean = SensorTiming.warming(startEpoch, warmupEndEpoch, latestT, now)
 
     /** No reading is expected at [now]. */
-    fun silent(latestT: Long?, now: Long): Boolean = ended(now) || warming(latestT, now)
+    fun silent(latestT: Long?, now: Long): Boolean = (ended(now) && saidAt == null) || warming(latestT, now)
+
+    /**
+     * This window once its sensor runs, at [now]: a warm-up that was only [said] is over with the message, so quiet is left
+     * just for the first reading's way here ([SAID_OVER_S]). Every other one stays, and ends at its first reading.
+     */
+    fun running(now: Long): SensorWindow {
+        if (warmupEndEpoch - startEpoch != SAID_WARMUP_S) return this
+        return copy(warmupEndEpoch = minOf(warmupEndEpoch, now + SAID_OVER_S - WARMUP_GRACE_S))
+    }
 
     companion object {
         const val WARMUP_GRACE_S = SensorTiming.WARMUP_GRACE_S
@@ -68,6 +107,17 @@ data class SensorWindow(val startEpoch: Long, val endEpoch: Long, val warmupEndE
         /** A sensor started at [startEpoch] lasting [wearMin] minutes with a [warmupMin] warm-up. */
         fun started(startEpoch: Long, wearMin: Int, warmupMin: Int = DEFAULT_WARMUP_MIN) =
             SensorWindow(startEpoch, startEpoch + wearMin * 60L, startEpoch + warmupMin * 60L)
+
+        /** How long a first reading may take to get here once a [said] warm-up is over (s). */
+        const val SAID_OVER_S = 60L
+        private const val SAID_WARMUP_S = SensorTiming.SAID_WARMUP_MIN * 60L
+
+        /**
+         * A sensor whose source says at [saidAt] that it warms up, not until when (MiniMed's message, #344): the longest
+         * warm-up from there, so quiet for 2 h 15 min with the grace. The readings before it are the last sensor's. Nobody
+         * said when it ends, so it never does ([Rules.NEVER]).
+         */
+        fun said(saidAt: Long) = SensorWindow(saidAt, Rules.NEVER, saidAt + SAID_WARMUP_S)
     }
 }
 
@@ -132,6 +182,24 @@ object Rules {
     }
 
     /**
+     * Until when the pill says a high is paused while its fall keeps it quiet ([fallingBackIntoRange], SPEC §2 "The pill under the
+     * value"): the newest reading's time and the whole minutes it still needs to the high threshold; null = no such quiet.
+     * It counts from the reading, not from [now], so it changes only with the readings.
+     */
+    fun fallingBackUntil(
+        kind: AlertKind,
+        recent: List<AlertReading>,
+        s: AlertSettings,
+        now: Long,
+    ): Long? {
+        if (!fallingBackIntoRange(kind, recent, s, now)) return null
+        val slope = TrendRate.clear(recent, now, up = false) ?: return null
+        val newest = recent.last()
+        val minutes = ceil((s.rule(AlertKind.HIGH).threshold - newest.mgdl) / slope).toLong()
+        return newest.t + minutes.coerceAtLeast(1) * 60
+    }
+
+    /**
      * [kind] is a low that the readings' clear rise brings back into range within the rising-low window (SPEC §2
      * `muteRisingLow`, #193): `newest + slope × min` matches no enabled low kind (at least the low threshold, or above
      * very low's when low is off). Low on every device that runs the rules; very low only on the wearer's own phone,
@@ -189,6 +257,32 @@ object Rules {
                 true
             }
         }
+
+    /**
+     * What the wearer's phone said with [f] still holds at [r], a newer reading: its side is out of range by the rules here ([s], in
+     * force) or by the threshold it rang at (0 = its event didn't say), as the wearer's settings may have changed on their way here
+     * (SPEC §4). Null = [r] can't tell: a fast change without a held trend.
+     */
+    fun lasts(f: Firing, r: AlertReading, s: AlertSettings): Boolean? {
+        val side = f.kind.side
+        val byRules = backBy(side, r, s, margin = 0) == false
+        val th = f.threshold.takeIf { it > 0 }
+        return when (side) {
+            Side.LOW, Side.HIGH -> byRules || (th != null && f.kind.reaches(r.mgdl.toDouble(), th))
+            Side.FALLING_FAST -> r.held?.let { byRules || (th != null && it <= -th) }
+            Side.RISING_FAST -> r.held?.let { byRules || (th != null && it >= th) }
+            Side.NO_DATA -> null
+        }
+    }
+
+    /**
+     * A treatment logged after [since] quiets [kind] at [now] (SPEC §2: a treatment quiets the followers alike), or did until a minute
+     * ago: the wearer's phone rings when that is over, and its ring is on its way, so it doesn't come second.
+     */
+    fun treated(kind: AlertKind, s: AlertSettings, d: Doses, since: Long, now: Long): Boolean {
+        val by = s.mutedBy(kind) ?: return false
+        return d.of(by).any { it in since + 1..now && now - it < s.quietSeconds(by) + WearerMirror.ON_ITS_WAY_S }
+    }
 
     /**
      * [r] keeps a level episode of [side] out of range (SPEC §1 "Back by the margin", #37): fresh, and not yet

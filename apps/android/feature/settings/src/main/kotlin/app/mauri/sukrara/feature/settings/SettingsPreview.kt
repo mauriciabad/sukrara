@@ -99,7 +99,7 @@ fun SettingsPreview(
                 val spoken =
                     stringResource(
                         R.string.st_preview_spoken,
-                        ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE),
+                        ExampleCard.describe(example, config, words, CardSurface.SETTINGS_EXAMPLE, LocalExampleQuiet.current),
                     )
                 ExamplePicture(
                     example,

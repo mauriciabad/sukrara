@@ -34,7 +34,7 @@ public enum LluConnectResult: Equatable, Sendable {
 public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// The saved account's email ("" = no account).
     public var email: String
-    /// An account is saved but can't sign in by itself (its password was refused, or the Keychain item is unreadable).
+    /// An account is saved but can't sign in by itself (its password was refused, or what is saved is damaged).
     public var signInAgain: Bool
     /// The people the account follows (the last connections answer).
     public var people: [LluPerson]
@@ -49,11 +49,13 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     public var online: Bool
     /// The last 24 hours of its readings, oldest first (live readings, and the graph's points in their gaps).
     public var readings: [Reading]
-    /// LibreLinkUp answered at least once since it was switched on: from then on its readings are monitored and losing
-    /// it rings the no-data alert.
+    /// LibreLinkUp answered at least once since it was switched on: from then on its readings are the card's. *No data* counts
+    /// from before that, from the moment the source is set up (`AppModel.countNoData`).
     public var monitoring: Bool
     /// This Mac's treatment log (live entries, oldest first).
     public var treatments: [Treatment]
+    /// Those of the log that were deleted. Only this says it, never that one isn't in `treatments` any more.
+    public var deleted: [Treatment] = []
     /// When LibreLinkUp last answered.
     public var lastAnswer: Date?
     /// The sensor LibreLinkUp says is running (nil = its life is unknown).
@@ -61,6 +63,15 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// LibreView's maintenance windows for the account's region, from Abbott's status page (the last good answer;
     /// empty = none known).
     public var windows: [MaintenanceWindow]
+    /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
+    /// and on Try Again.
+    public var keychainUnreadable = false
+    /// It won't because the person said no when macOS asked: only they (Try Again) or the next start ask again.
+    public var keychainRefused = false
+    /// Someone is picked to be read, and their account is no longer in the Keychain or is damaged: sign in again.
+    public var accountLost = false
+    /// How far this Mac's clock is behind, while that is why the newest reading is dropped (`SourceClock`); nil = it isn't.
+    public var clockBehind: TimeInterval?
 
     public init(
         email: String = "", signInAgain: Bool = false, people: [LluPerson] = [], patient: String = "",
@@ -98,6 +109,10 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// The person picked no longer shares with the account, others still do (pick again, not "no one shares").
     public var pickedGone: Bool { !patient.isEmpty && !people.isEmpty && !people.contains { $0.id == patient } }
 
+    /// An answer since it was switched on had a reading or a sensor in it: from then on the sensor known is now's, not one
+    /// kept from the last time this source was read (#353). An answer with neither says nothing about the sensor.
+    public var heard = false
+
     /// The state the person sees at `now` (contracts/sources/health.json); a password refused says so first.
     public func health(at now: Date) -> SourceHealth.State {
         if signInAgain { return .signedOut }
@@ -108,11 +123,11 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
 }
 
 /// The LibreLinkUp source as the app sees it (`LibreLinkUpSource`; tests use it over a fake `LibreLinkUpHTTP`).
-public protocol LibreLinkUpSourcing: Sendable {
+public protocol LibreLinkUpSourcing: HistoryKeeping {
     /// Each call is one subscriber: the current snapshot first, then every change (only the newest is buffered).
     func snapshots() async -> AsyncStream<LibreLinkUpSnapshot>
-    /// Switches it on with `config`, or off (nil). The same config again changes nothing. Another person than the
-    /// one whose readings and log it holds: theirs are kept aside (`KeptHistory.shelve`) and the other's taken back.
+    /// Switches it on with `config`, or off (nil). The same config again changes nothing. Another person: their own
+    /// history is opened, the one before's stays in its folder (`KeptHistory`).
     func set(_ config: LibreLinkUpConfig?) async
     /// Signs in (Connect): saved only when LibreLinkUp accepts it; whom the account follows, and whom to read (the
     /// only connection, the account's own included; several: the person picks).
@@ -121,14 +136,22 @@ public protocol LibreLinkUpSourcing: Sendable {
     func recheck(saved: String?) async -> LluConnectResult
     /// Forgets the account (the readings and the log stay; while another source is read they are kept apart).
     func signOut() async
-    /// Try Again (and the network came back): ask now instead of after the wait.
-    func retry() async
+    /// Try Again (`byPerson`), or the network or the Mac came back: ask now instead of after the wait. A Keychain the
+    /// person refused is asked again only by them.
+    func retry(byPerson: Bool) async
     /// Whether this Mac has a network (the path monitor).
     func network(online: Bool) async
+    /// This Mac's clock was changed: a source that found it behind looks again, and asks at once when it is right.
+    func timeChanged() async
     /// Its stored readings since `since`, oldest first (all kept).
     func readings(since: Date) async -> [Reading]
     /// An entry this Mac adds, changes or deletes (a tombstone); false = not taken (off).
     func write(_ treatment: Treatment) async -> Bool
+}
+
+extension LibreLinkUpSourcing {
+    /// Try Again.
+    public func retry() async { await retry(byPerson: true) }
 }
 
 /// Reads LibreLinkUp (docs/44 step 2, contracts/sources/librelinkup; Android `LibreLinkUpSource`): the person the
@@ -137,23 +160,31 @@ public protocol LibreLinkUpSourcing: Sendable {
 /// sensor's serial and start as its life. The account (email, password, token, region) lives only in the Keychain
 /// (`source.libreLinkUpSecret`); the token is reused until 5 minutes before it expires (each login counts towards
 /// LibreLinkUp's lockout), a token refused early signs in again once, a refused password is never retried by itself,
-/// new terms are never accepted for the person. Readings go into its own stores (live and graph apart, all kept), this
-/// Mac's treatment log into `state.json`; one person's at a time, the others kept aside under `kept` (per patient,
-/// `KeptHistory`). HTTPS only, redirects never followed; nothing is ever uploaded.
+/// new terms are never accepted for the person. Each person's readings (live and graph apart, all kept) and this Mac's
+/// treatment log for them live in their own folder under `kept` (`Histories`). HTTPS only, redirects never
+/// followed; nothing is ever uploaded.
 public actor LibreLinkUpSource: LibreLinkUpSourcing {
     private let http: any LibreLinkUpHTTP
     /// Abbott's status page (nil = never asked: tests, offline runs).
     private let status: (any LibreLinkUpHTTP)?
     /// When the status page was last asked (nil = not yet).
     private var statusAsked: Date?
-    private let live: any ReadingsStoring
-    private let graph: any ReadingsStoring
-    private let state: JSONFileStore<LibreLinkUpState>
-    /// The log as last saved (`log()`).
-    private var cached: LibreLinkUpState?
+    /// The histories opened in this run, by patient id, and the one read now.
+    private var histories = Histories<LibreLinkUpState>()
+    /// Where every person's folder is (`SukraraPaths.kept`).
+    private let kept: URL
+    /// Whom it reads and whom the account follows, for the next start.
+    private let accountFile: JSONFileStore<Reads>
+    private var reads = Reads()
+
+    struct Reads: Codable, Sendable, Equatable {
+        /// Whose history was read last ("" = nobody's).
+        var patient = ""
+        /// The people the account followed at the last connections answer (a pick that's gone lists them).
+        var people: [LluPerson] = []
+    }
+
     private let secrets: any SecretStoring
-    /// Where the people it doesn't read now are kept (`SukraraPaths.kept`; nil = nowhere: they are deleted).
-    private let kept: URL?
     private let clock: any TimeSource
     private let sleep: @Sendable (Double) async throws -> Void
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "librelinkup")
@@ -162,7 +193,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// Each call keeps a little before the newest reading known (a late graph point).
     static let overlap: TimeInterval = 1200
     /// A reading stamped a little ahead (this Mac's clock behind) still counts.
-    static let ahead: TimeInterval = 300
+    static let ahead = SourceClock.tolerance
 
     private var config: LibreLinkUpConfig?
     private var task: Task<Void, Never>?
@@ -171,7 +202,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// Bumped by every config change, sign-in, sign-out and Try Again: a run of an older generation publishes nothing.
     private var generation = 0
     private var online = true
-    private var loaded = false
+    /// The reading of what the last run left (`load`): one, that every call waits for.
+    private var loading: Task<Void, Never>?
     /// When whom the account follows was last read (nil = not yet in this run).
     private var peopleChecked: Date?
     /// The version header sent; raised by a 403 that names a minimum (kept with the account, poll.json `versions`).
@@ -179,6 +211,11 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// LibreLinkUp asked to wait (429): nothing calls it before then, whatever asks (the network back, Try Again,
     /// another person picked: each call may lengthen the lockout); a sign-in the person makes ends it.
     private var holdUntil: Date?
+    private var item = Item.unread
+    /// How far ahead of this Mac's clock the service's was at the last answer (`NightscoutApi.ahead`), and when that put
+    /// this Mac's clock behind.
+    private var serviceAhead: TimeInterval?
+    private var clockSeen: SourceClock.Seen?
 
     private var holding: Bool { holdUntil.map { clock.now < $0 } ?? false }
 
@@ -188,35 +225,26 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public init(
-        http: any LibreLinkUpHTTP, live: any ReadingsStoring, graph: any ReadingsStoring,
-        state: JSONFileStore<LibreLinkUpState>, secrets: any SecretStoring, kept: URL? = nil,
+        http: any LibreLinkUpHTTP, directory: URL, kept: URL, secrets: any SecretStoring,
         clock: any TimeSource = SystemClock(),
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         status: (any LibreLinkUpHTTP)? = nil
     ) {
         self.http = http
         self.status = status
-        self.live = live
-        self.graph = graph
-        self.state = state
+        self.accountFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
         self.sleep = sleep
     }
 
-    /// The source over the files under `directory` (`readings.csv`, `graph/readings.csv`, `state.json`), the people
-    /// it doesn't read now under `kept`.
+    /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
         directory: URL, kept: URL, secrets: any SecretStoring, http: any LibreLinkUpHTTP = URLSessionLibreLinkUpHTTP(),
         status: (any LibreLinkUpHTTP)? = URLSessionLibreLinkUpHTTP()
     ) -> LibreLinkUpSource {
-        LibreLinkUpSource(
-            http: http, live: ReadingsFileStore(directory: directory),
-            graph: ReadingsFileStore(
-                directory: directory.appending(path: KeptHistory.graphFolder, directoryHint: .isDirectory)),
-            state: JSONFileStore(url: directory.appending(path: KeptHistory.stateFile, directoryHint: .notDirectory)),
-            secrets: secrets, kept: kept, status: status)
+        LibreLinkUpSource(http: http, directory: directory, kept: kept, secrets: secrets, status: status)
     }
 
     public func snapshots() async -> AsyncStream<LibreLinkUpSnapshot> {
@@ -243,12 +271,14 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             s.running = false
             s.outcome = nil
             s.monitoring = false
+            s.clockBehind = nil
+            s.accountLost = false
             publish(s)
             return
         }
         peopleChecked = nil
-        await open(config.patient)
-        start(config)
+        // `restart`: the network may have come back while the history opened, and started a loop of its own
+        if await open(config) { restart() }
     }
 
     public func connect(email: String, password: String) async -> LluConnectResult {
@@ -276,6 +306,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     public func recheck(saved: String?) async -> LluConnectResult {
         // asked to wait: not even Try Again calls before then
         if holding { return .rateLimited }
+        readAgain(byPerson: true)
         stop()
         let result: LluConnectResult
         switch await session(gen: generation) {
@@ -307,27 +338,30 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     }
 
     public func signOut() async {
+        await load()
         let running = config != nil
         stop()
         try? secrets.delete(account: MacSettings.libreLinkUpSecretAccount)
+        item = .read(nil)
         version = LibreLinkUp.version
         peopleChecked = nil
-        var s = await log()
-        s.people = []
-        if !running, !s.patient.isEmpty {
-            // signed out while another source is read (*Also saved on this Mac*): the person read is kept apart,
-            // listed with its *Delete* (nothing of it would be reachable otherwise)
-            await shelve(s)
-            s = LibreLinkUpState()
+        reads.people = []
+        if !running {
+            // signed out while another source is read (*Also saved on this Mac*): the person's history is listed there with
+            // its *Delete*
+            leave()
+            histories.readNobody()
+            reads.patient = ""
             var snap = current
             snap.patient = ""
             snap.name = ""
             snap.treatments = []
+            snap.deleted = []
             snap.sensor = nil
             snap.readings = []
             current = snap
         }
-        await save(s)
+        await saveReads()
         // off until a new sign-in picks whom to read (the app clears the pick too)
         config = nil
         var snap = current
@@ -341,9 +375,10 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         publishAccount()
     }
 
-    public func retry() async {
+    public func retry(byPerson: Bool) async {
         // asked to wait: the loop asks by itself when the time LibreLinkUp gave is up
         guard !holding else { return }
+        readAgain(byPerson: byPerson)
         restart()
     }
 
@@ -356,32 +391,71 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             s.online = online
             publish(s)
         }
-        if back && !holding { restart() }
+        if back && !holding { await retry(byPerson: false) }
+    }
+
+    public func timeChanged() async {
+        guard current.clockBehind != nil, let clockSeen else { return }
+        var s = current
+        s.clockBehind = clockSeen.left(now: clock.now, monotonic: clock.monotonic)
+        guard s.clockBehind != current.clockBehind else { return }
+        publish(s)
+        // right again: the readings dropped meanwhile come now
+        if s.clockBehind == nil { await retry(byPerson: false) }
     }
 
     public func readings(since: Date) async -> [Reading] {
-        let l = (try? await live.load(since: since)) ?? []
-        let g = (try? await graph.load(since: since)) ?? []
-        return LibreLinkUp.merge(live: l, graph: g)
+        await Self.readings(histories.current, since: since)
+    }
+
+    private static func readings(_ history: OpenHistory<LibreLinkUpState>?, since: Date) async -> [Reading] {
+        guard let history else { return [] }
+        let live = (try? await history.readings.load(since: since)) ?? []
+        let graph = (try? await history.graph.load(since: since)) ?? []
+        return LibreLinkUp.merge(live: live, graph: graph)
+    }
+
+    public func deleted(_ id: String) async {
+        let keys = histories.keys(of: id, .libreLinkUp)
+        guard !keys.isEmpty else { return }
+        let read = config != nil && keys.contains(histories.key)
+        if read { stop() }
+        for key in keys {
+            histories.setLog(LibreLinkUpState(patient: key), of: key)
+            await histories[key]?.empty()
+        }
+        // what a round still wrote after the app took the folder
+        KeptHistory.delete(id, in: kept)
+        // the person read is read on, into a new one
+        guard read, let config, await open(config) else { return }
+        restart()
     }
 
     public func write(_ treatment: Treatment) async -> Bool {
-        guard config != nil else { return false }
-        var s = await log()
+        // only into the log of whoever is read (another person's may still be opening)
+        guard let patient = config?.patient, histories.key == patient, let history = histories.current else {
+            return false
+        }
+        var s = history.log
         if let have = s.entries[treatment.id], have.u >= treatment.u { return true }
         var t = treatment
-        t.o = .mac
+        t.o = .here
         let before = s.entries[t.id]
         s.entries[t.id] = t
         // in memory first: another write meanwhile goes on from this one
-        cached = s
-        do { try await state.save(s) } catch {
+        histories.setLog(s, of: patient)
+        do { try await history.file.save(s) } catch {
             // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
-            cached?.entries[t.id] = before
+            if var now = histories[patient]?.log {
+                now.entries[t.id] = before
+                histories.setLog(now, of: patient)
+            }
             return false
         }
+        guard histories.key == patient else { return true }
         var snap = current
         snap.treatments = s.live
+        snap.deleted = s.deleted
         publish(snap)
         return true
     }
@@ -406,103 +480,94 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         task = Task { [weak self] in await self?.run(config, gen: gen, after: first) }
     }
 
-    /// The account and the log, read once.
+    /// Whom it read last, whom the account follows and the account, read once.
     private func load() async {
-        guard !loaded else { return }
-        loaded = true
-        let s = await log()
+        if loading == nil { loading = Task { await self.readBack() } }
+        await loading?.value
+    }
+
+    private func readBack() async {
+        reads = await accountFile.load() ?? Reads()
         var snap = current
-        snap.patient = s.patient
-        snap.name = s.name
-        snap.people = s.people
-        snap.treatments = s.live
-        snap.sensor = s.sensor
+        snap.people = reads.people
+        if !reads.patient.isEmpty {
+            let history = await opened(reads.patient)
+            histories.read(reads.patient, history)
+            snap.patient = reads.patient
+            snap.name = history.log.name
+            snap.treatments = history.log.live
+            snap.deleted = history.log.deleted
+            snap.sensor = history.log.sensor
+        }
         current = snap
         publishAccount()
     }
 
-    /// The person's readings and log: another person's are kept aside first and this one's taken back when kept
-    /// (`KeptHistory`, per patient: two people's data never mix, and none is lost).
-    private func open(_ patient: String) async {
-        var s = await log()
-        if s.patient != patient {
-            await shelve(s)
-            s = await unshelve(patient, people: s.people)
-            await save(s)
+    /// `config`'s person's own history from now on; false = another person or a sign-out came meanwhile.
+    private func open(_ config: LibreLinkUpConfig) async -> Bool {
+        let patient = config.patient
+        let history = await opened(patient)
+        guard self.config == config else { return false }
+        if histories.key != patient { leave() }
+        histories.read(patient, history)
+        KeptHistory.reading(KeptHistory.id(.libreLinkUp, patient), in: kept)
+        if var log = histories[patient]?.log, log.name.isEmpty,
+            let name = reads.people.first(where: { $0.id == patient })?.name
+        {
+            log.name = name
+            histories.setLog(log, of: patient)
         }
+        if reads.patient != patient {
+            reads.patient = patient
+            await saveReads()
+        }
+        let day = await Self.readings(histories[patient], since: clock.now.addingTimeInterval(-86_400))
+        guard self.config == config, let log = histories[patient]?.log else { return false }
         var snap = current
         snap.patient = patient
-        snap.name = s.name
-        snap.people = s.people
-        snap.sensor = s.sensor
-        snap.treatments = s.live
+        snap.name = log.name
+        snap.people = reads.people
+        snap.sensor = log.sensor
+        snap.treatments = log.live
+        snap.deleted = log.deleted
         snap.running = true
         // asked to wait: it still is (no call before then), not "connecting"
         snap.outcome = holding ? .rateLimited : nil
         snap.monitoring = false
+        snap.heard = false
+        snap.clockBehind = nil
         snap.online = online
-        snap.readings = await day()
+        snap.readings = day
         publish(snap)
+        return true
     }
 
-    /// The log (`state.json`, read once): every change reads it and saves it with no wait in between, so a treatment
-    /// written here while a round talks to LibreLinkUp is never overwritten by the round's older copy (as Nightscout's).
-    private func log() async -> LibreLinkUpState {
-        if let cached { return cached }
-        let s = await state.load() ?? LibreLinkUpState()
-        // another call may have read it meanwhile
-        if let cached { return cached }
-        cached = s
-        return s
+    /// `patient`'s history: open already in this run, else its folder's.
+    private func opened(_ patient: String) async -> OpenHistory<LibreLinkUpState> {
+        if let history = histories[patient] { return history }
+        return await .open(
+            KeptHistory.id(.libreLinkUp, patient), new: LibreLinkUpState(patient: patient), in: kept, clock: clock)
     }
 
-    /// `s` as the log: in memory at once (every read after this sees it), then in `state.json`.
-    private func save(_ s: LibreLinkUpState) async {
-        cached = s
-        try? await state.save(s)
-    }
-
-    /// The readings stores as kept (`KeptHistory.Shelf`): the live ones in the folder, the graph's in `graph/`.
-    private var shelves: [KeptHistory.Shelf] { [("", live), (KeptHistory.graphFolder, graph)] }
-
-    /// `s`'s person (their readings, sensor and log; not whom the account follows) kept aside; without a kept folder,
-    /// deleted.
-    private func shelve(_ s: LibreLinkUpState) async {
-        guard !s.patient.isEmpty else { return }
-        guard let kept else {
-            try? await live.removeAll()
-            try? await graph.removeAll()
-            return
-        }
-        let person = LibreLinkUpState(patient: s.patient, name: s.name, sensor: s.sensor, entries: s.entries)
-        let log = s.entries.isEmpty ? nil : try? JSONEncoder().encode(person)
-        await KeptHistory.shelve(
+    /// Whoever was read stays in their folder, listed from now on.
+    private func leave() {
+        guard let log = histories.current?.log else { return }
+        KeptHistory.left(
             KeptHistory.Info(
-                id: KeptHistory.id(.libreLinkUp, s.patient), name: s.name.isEmpty ? nil : s.name,
+                id: KeptHistory.id(.libreLinkUp, histories.key), name: log.name.isEmpty ? nil : log.name,
                 keptAt: Int(clock.now.timeIntervalSince1970)),
-            readings: shelves, log: log, in: kept)
+            logged: log.holds, in: kept)
     }
 
-    /// `patient`'s state: taken back from the kept ones (readings, sensor, log), else new.
-    private func unshelve(_ patient: String, people: [LluPerson]) async -> LibreLinkUpState {
-        let name = people.first { $0.id == patient }?.name
-        var fresh = LibreLinkUpState(patient: patient, name: name ?? "", people: people)
-        guard let kept,
-            let data = await KeptHistory.unshelve(KeptHistory.id(.libreLinkUp, patient), readings: shelves, in: kept)
-        else { return fresh }
-        if let back = try? JSONDecoder().decode(LibreLinkUpState.self, from: data) {
-            fresh.name = name ?? back.name
-            fresh.sensor = back.sensor
-            fresh.entries = back.entries
-        }
-        return fresh
-    }
+    /// Best effort: whom it reads comes with `set` again, whom the account follows with the next answer.
+    private func saveReads() async { try? await accountFile.save(reads) }
 
     private func run(_ config: LibreLinkUpConfig, gen: Int, after first: TimeInterval) async {
         if first > 0 {
             do { try await sleep(first) } catch { return }
         }
         var failures = 0
+        var unread = 0
         // the newest live reading of this run and the calls' timing to the next one (poll.json `timed`)
         var newest: Date?
         var timing = LluPoll.Timing()
@@ -510,6 +575,18 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             let before = current.outcome
             let c = await cycle(config.patient, gen: gen)
             guard !Task.isCancelled, gen == generation else { return }
+            if c.keychain {
+                // nothing was asked of LibreLinkUp: the Keychain again, as for the follower key; not after a refusal
+                publishAccount()
+                guard !current.keychainRefused else { return }
+                do { try await sleep(FollowerRuntime.keychainBackoff.delay(attempt: unread, jitter: 1)) } catch {
+                    return
+                }
+                unread += 1
+                readAgain()
+                continue
+            }
+            unread = 0
             failures = c.outcome == .ok ? 0 : failures + 1
             if let outcome = c.outcome, outcome != .ok {
                 Self.log.info("librelinkup: \(outcome.rawValue, privacy: .public)")
@@ -571,6 +648,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         var retryAfter: TimeInterval?
         /// The live reading in the answer (nil = none): the calls are timed to the next one.
         var live: Date?
+        /// The account can't be read from the Keychain now: LibreLinkUp wasn't asked.
+        var keychain = false
     }
 
     static func outcome(_ o: LluCallOutcome) -> SourceHealth.Outcome {
@@ -606,8 +685,9 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             }
             return Cycle(outcome: Self.outcome(r.outcome), retryAfter: r.retryAfter)
         }
-        guard gen == generation else { return Cycle(outcome: nil) }
-        let g = LibreLinkUp.graph(body)
+        // each answer goes into the history of the person it was asked for
+        guard gen == generation, let history = histories[patient] else { return Cycle(outcome: nil) }
+        guard let g = LibreLinkUp.graph(body) else { return Cycle(outcome: .server) }
         let known = current.readings.last?.t
         // the whole 12 hours at the first call and after a gap, else only what's new (old graph points don't change)
         let from = known.flatMap { now.timeIntervalSince($0) > Self.gap ? nil : $0.addingTimeInterval(-Self.overlap) }
@@ -616,24 +696,40 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         }
         let liveBatch = batch.filter(\.live).map { GlucoseRange.normalised($0.reading) }
         let graphBatch = batch.filter { !$0.live }.map { GlucoseRange.normalised($0.reading) }
-        if !liveBatch.isEmpty { try? await live.merge(liveBatch) }
-        if !graphBatch.isEmpty { try? await graph.merge(graphBatch) }
-        guard gen == generation else { return Cycle(outcome: nil) }
-        var s = await log()
+        if !liveBatch.isEmpty { try? await history.readings.merge(liveBatch) }
+        if !graphBatch.isEmpty { try? await history.graph.merge(graphBatch) }
+        // the log as it is now, with no wait before it is set: a treatment written meanwhile stays
+        guard gen == generation, var s = histories[patient]?.log else { return Cycle(outcome: nil) }
         if !g.name.isEmpty { s.name = g.name }
         if let sensor = g.sensor { s.sensor = sensor }
-        await save(s)
+        histories.setLog(s, of: patient)
+        try? await history.file.save(s)
+        let day = await Self.readings(history, since: now.addingTimeInterval(-86_400))
+        guard gen == generation else { return Cycle(outcome: nil) }
         var snap = current
-        snap.readings = await day()
+        snap.readings = day
         snap.name = s.name
         snap.sensor = s.sensor
         snap.outcome = .ok
         snap.online = true
         online = true
         snap.monitoring = true
+        snap.heard = snap.heard || g.sensor != nil || !g.readings.isEmpty
         snap.lastAnswer = now
+        snap.keychainUnreadable = false
+        snap.keychainRefused = false
+        snap.accountLost = false
+        snap.clockBehind = clockBehind(newest: g.readings.map(\.reading.t).max())
         publish(snap)
         return Cycle(outcome: .ok, live: g.readings.filter(\.live).map(\.reading.t).max())
+    }
+
+    /// Whether this Mac's clock is behind, from the newest date in an answer and the service's own time.
+    private func clockBehind(newest: Date?) -> TimeInterval? {
+        let now = clock.now
+        let behind = SourceClock.behind(ahead: serviceAhead, newest: newest, now: now)
+        clockSeen = behind.map { SourceClock.Seen(behind: $0, now: now, monotonic: clock.monotonic) }
+        return behind
     }
 
     /// Whom the account follows, read again: nil while `patient` is still shared, else the round's end (not shared, or
@@ -644,11 +740,10 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             return (Cycle(outcome: Self.outcome(r.outcome), retryAfter: r.retryAfter), ready)
         }
         guard gen == generation else { return (Cycle(outcome: nil), ready) }
-        let people = LibreLinkUp.people(body)
+        guard let people = LibreLinkUp.people(body) else { return (Cycle(outcome: .server), ready) }
         peopleChecked = now
-        var s = await log()
-        s.people = people
-        await save(s)
+        reads.people = people
+        await saveReads()
         if current.people != people {
             var snap = current
             snap.people = people
@@ -662,6 +757,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         switch s {
         case .ready: Cycle(outcome: .server)
         case .signedOut: Cycle(outcome: .refused)
+        case .unreadable: Cycle(outcome: nil, keychain: true)
         case .terms: Cycle(outcome: .terms)
         case .rateLimited(let wait): Cycle(outcome: .rateLimited, retryAfter: wait)
         case .retired: Cycle(outcome: .retired)
@@ -672,7 +768,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
 
     static func result(_ s: Session) -> LluConnectResult {
         switch s {
-        case .ready: .unreachable
+        case .ready, .unreadable: .unreachable
         case .signedOut: .badCredentials
         case .terms: .terms
         case .rateLimited: .rateLimited
@@ -700,13 +796,12 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         }
         // LibreLinkUp answered: no longer asked to wait
         holdUntil = nil
-        let people = LibreLinkUp.people(body)
+        guard let people = LibreLinkUp.people(body) else { return .unreachable }
         var p = LibreLinkUp.pick(people, saved: saved)
         if p.state == .gone { p = LibreLinkUp.pick(people, saved: nil) }
         peopleChecked = clock.now
-        var s = await log()
-        s.people = people
-        await save(s)
+        reads.people = people
+        await saveReads()
         var snap = current
         snap.people = people
         publish(snap)
@@ -740,6 +835,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         case ready(Ready)
         /// No account saved, or the password was refused: sign in (again).
         case signedOut
+        /// The Keychain won't give the account now: tried again.
+        case unreadable
         case terms
         case rateLimited(TimeInterval?)
         case retired
@@ -749,16 +846,52 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         case failed(offline: Bool)
     }
 
+    /// The Keychain item as last read or written: read once (macOS may ask the person each time it is), and again only when
+    /// it couldn't be (`readAgain`).
+    private enum Item {
+        case unread
+        case read(Account?)
+        case damaged
+        case unreadable(refused: Bool)
+    }
+
+    private enum AccountError: Error {
+        /// What is saved can't be decoded.
+        case damaged
+        /// The Keychain won't give it now (`refused`: the person said no).
+        case unreadable(refused: Bool)
+    }
+
     /// The saved account (nil = none); throws when the Keychain item can't be read.
-    private func account() throws -> Account? {
-        guard let data = try secrets.read(account: MacSettings.libreLinkUpSecretAccount) else { return nil }
-        let a = try JSONDecoder().decode(Account.self, from: data)
+    private func account() throws(AccountError) -> Account? {
+        if case .unread = item { item = readItem() }
+        switch item {
+        case .read(let a): return a
+        case .unread, .damaged: throw .damaged
+        case .unreadable(let refused): throw .unreadable(refused: refused)
+        }
+    }
+
+    private func readItem() -> Item {
+        let data: Data?
+        do { data = try secrets.read(account: MacSettings.libreLinkUpSecretAccount) } catch {
+            return .unreadable(refused: KeychainError.isRefusal(error))
+        }
+        guard let data else { return .read(nil) }
+        guard let a = try? JSONDecoder().decode(Account.self, from: data) else { return .damaged }
         // a version LibreLinkUp asked for, unless this build (or this run) already sends a newer one
         if let v = a.version, LibreLinkUp.newer(v, than: version) { version = v }
-        return a
+        return .read(a)
+    }
+
+    /// The next round reads an account the Keychain wouldn't give; one the person refused only when they ask.
+    private func readAgain(byPerson: Bool = false) {
+        guard case .unreadable(let refused) = item, byPerson || !refused else { return }
+        item = .unread
     }
 
     private func save(_ a: Account) {
+        item = .read(a)
         guard let data = try? JSONEncoder().encode(a) else { return }
         try? secrets.write(data, account: MacSettings.libreLinkUpSecretAccount)
     }
@@ -766,13 +899,26 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// The account's email and whether it can sign in by itself, into the snapshot.
     private func publishAccount() {
         var snap = current
+        snap.keychainUnreadable = false
+        snap.keychainRefused = false
         do {
             let a = try account()
             snap.email = a?.email ?? ""
             snap.signInAgain = a != nil && a?.password == nil
+            snap.accountLost = config != nil && a == nil
         } catch {
-            snap.email = ""
-            snap.signInAgain = true
+            switch error {
+            case .damaged:
+                snap.email = ""
+                snap.signInAgain = true
+                snap.accountLost = config != nil
+            case .unreadable(let refused):
+                // the account is there, only not readable now: never "the password was refused"
+                snap.signInAgain = false
+                snap.accountLost = false
+                snap.keychainUnreadable = true
+                snap.keychainRefused = refused
+            }
         }
         if snap != current { publish(snap) }
     }
@@ -784,7 +930,10 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             guard let saved = try account() else { return .signedOut }
             a = saved
         } catch {
-            return .signedOut
+            switch error {
+            case .damaged: return .signedOut
+            case .unreadable: return .unreadable
+            }
         }
         let now = clock.now.timeIntervalSince1970
         if !a.token.isEmpty, !a.accountId.isEmpty, a.expires - LluPoll.renewBefore > now {
@@ -874,6 +1023,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         switch s {
         case .ready: LluCall(.server)
         case .signedOut: LluCall(.expired)
+        case .unreadable: LluCall(.network)
         case .terms: LluCall(.terms)
         case .rateLimited(let wait): LluCall(.rateLimited, retryAfter: wait)
         case .retired: LluCall(.retired)
@@ -900,6 +1050,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             path, region: s.region, token: s.token, accountId: s.accountId, version: version)
         do {
             let a = try await http.send(request)
+            serviceAhead = NightscoutApi.ahead(a.headers, now: clock.now)
             return LibreLinkUp.parseCall(
                 code: a.status, body: a.body, retryAfter: NightscoutApi.retryAfter(a.headers, now: clock.now))
         } catch {
@@ -914,6 +1065,4 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         current = snapshot
         for c in subscribers.values { c.yield(snapshot) }
     }
-
-    private func day() async -> [Reading] { await readings(since: clock.now.addingTimeInterval(-86_400)) }
 }

@@ -42,6 +42,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A failure no longer ends the process (#315), so a screen that fails must never stay up with the glucose it last drew:
@@ -83,6 +84,9 @@ class OpenScreensTest {
     private val before = Thread.getDefaultUncaughtExceptionHandler()
     private val killed = mutableListOf<Throwable>()
 
+    /** The failures the screens have been told of, from any thread. */
+    private val told = AtomicInteger()
+
     @Before
     fun install() {
         glucose.value = 90
@@ -90,18 +94,32 @@ class OpenScreensTest {
         Thread.setDefaultUncaughtExceptionHandler { _, e -> killed += e }
         val screens = OpenScreens(app)
         app.registerActivityLifecycleCallbacks(screens)
-        CrashRecord.install(app, "test", screens::failed)
+        CrashRecord.install(
+            app,
+            "test",
+            outlived = { onMain ->
+                screens.failed(onMain)
+                told.incrementAndGet()
+            },
+        )
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, Screen::class.java))
     }
 
     @After
     fun uninstall() = Thread.setDefaultUncaughtExceptionHandler(before)
 
-    private fun settle() =
-        repeat(20) {
-            Thread.sleep(5)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+    /** A second of the main thread, where everything but [Fails.EffectInBackground]'s failure itself happens. */
+    private fun settle() = repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
+
+    /** A failure on another thread comes when that thread gets to run: what the screens do about it counts from there. */
+    private fun awaitFailure(f: Fails) {
+        val until = System.nanoTime() + 30_000_000_000
+        while (told.get() == 0) {
+            check(System.nanoTime() < until) { "$f: nobody was told" }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(5))
+            Thread.sleep(1)
         }
+    }
 
     private fun open(
         f: Fails,
@@ -117,7 +135,9 @@ class OpenScreensTest {
         return ActivityScenario.launch(Screen::class.java).also {
             settle()
             assertEquals("$f", 90, drawn)
+            told.set(0)
             glucose.value = 45
+            if (times > 0) awaitFailure(f)
             settle()
         }
     }

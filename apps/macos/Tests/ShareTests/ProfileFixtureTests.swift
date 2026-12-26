@@ -6,7 +6,7 @@ import SukraraShare
 import Testing
 
 /// contracts/protocol/identity/profile-v1.json: names, v1 normalisation, editor ops, wire acceptance, update body.
-struct ProfileFixtureTests {
+@Suite(.endsInTime) struct ProfileFixtureTests {
     let fixture = loadJSON("protocol/identity/profile-v1.json")
 
     func same(_ avatar: Avatar?, _ expected: Any?) -> Bool {

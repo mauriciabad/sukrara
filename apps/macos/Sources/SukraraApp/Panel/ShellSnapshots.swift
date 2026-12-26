@@ -42,6 +42,7 @@
             func set(_ config: NightscoutConfig?) {}
             func retry() {}
             func network(online: Bool) {}
+            func timeChanged() {}
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
             func forget() {}
@@ -62,8 +63,27 @@
             func connect(email: String, password: String) -> LluConnectResult { .unreachable }
             func recheck(saved: String?) -> LluConnectResult { .unreachable }
             func signOut() {}
-            func retry() {}
+            func retry(byPerson: Bool) {}
             func network(online: Bool) {}
+            func timeChanged() {}
+            func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
+            func write(_ treatment: Treatment) -> Bool { false }
+        }
+
+        /// A Dexcom Share source that only ever says `snapshot` (nothing is asked of Dexcom).
+        private actor StillDexcomShare: DexcomShareSourcing {
+            let snapshot: DexcomShareSnapshot
+            init(_ snapshot: DexcomShareSnapshot) { self.snapshot = snapshot }
+            func snapshots() -> AsyncStream<DexcomShareSnapshot> { AsyncStream { $0.yield(snapshot) } }
+            func set(_ config: DexcomShareConfig?) {}
+            func connect(region: DexcomShare.Region, name: String, password: String) -> DexcomShareResult? { nil }
+            func check() -> DexcomShareResult? { nil }
+            func adopt(same: Bool) {}
+            func drop() {}
+            func signOut() {}
+            func retry(byPerson: Bool) {}
+            func network(online: Bool) {}
+            func timeChanged() {}
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
         }
@@ -78,7 +98,7 @@
             func finish(callback: URL?) -> CareLinkConnectResult { .cancelled }
             func recheck(saved: String?) -> CareLinkConnectResult { .unreachable }
             func signOut() {}
-            func retry() {}
+            func retry(byPerson: Bool) {}
             func network(online: Bool) {}
             func readings(since: Date) -> [Reading] { snapshot.readings.filter { $0.t >= since } }
             func write(_ treatment: Treatment) -> Bool { false }
@@ -111,8 +131,10 @@
                 mode: LaunchMode = .normal, scroll: ChartScroll = ChartScroll(),
                 keychainUnreadable: Bool = false, update: Updates.Reminder = .none, nearby: NearbyState? = nil,
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
-                careLink: CareLinkSnapshot? = nil,
+                dexcomShare: DexcomShareSnapshot? = nil, careLink: CareLinkSnapshot? = nil,
                 followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil, pump: String? = nil,
+                stopped: StopNews? = nil,
+                sensorEnds: TimeInterval = 8 * 86400,
                 act: (AlertController) -> Void = { _ in }
             ) -> Scene {
                 var own = AlertSettings()
@@ -129,7 +151,8 @@
                 if case .available(let version, let ready) = update { updates.found(version: version, ready: ready) }
                 let model = AppModel(
                     plan: plan, alerts: controller, updates: updates, nightscout: nightscout.map(StillNightscout.init),
-                    libreLinkUp: libreLinkUp.map(StillLibreLinkUp.init), careLink: careLink.map(StillCareLink.init))
+                    libreLinkUp: libreLinkUp.map(StillLibreLinkUp.init),
+                    dexcomShare: dexcomShare.map(StillDexcomShare.init), careLink: careLink.map(StillCareLink.init))
                 if let careLink {
                     // MiniMed (CareLink) as the source: its readings and the sensor's end
                     model.sourceKind = .miniMed
@@ -143,6 +166,13 @@
                     model.libreLinkUpConfig = LibreLinkUpConfig(patient: "p")
                     model.apply(FollowerSnapshot.empty)
                     model.apply(libreLinkUp: libreLinkUp)
+                }
+                if let dexcomShare {
+                    // Dexcom Share as the source: its readings (it says nothing of the sensor)
+                    model.sourceKind = .dexcomShare
+                    model.dexcomShareConfig = DexcomShareConfig(account: dexcomShare.account)
+                    model.apply(FollowerSnapshot.empty)
+                    model.apply(dexcomShare: dexcomShare)
                 }
                 if let nightscout {
                     // a Nightscout site as the source: its readings and its Sensor Start's life
@@ -158,9 +188,11 @@
                 snapshot.nearby = nearby
                 snapshot.relaysConnected = relays
                 snapshot.update = followUpdate
-                let start = Int(now.timeIntervalSince1970) - 6 * 86400
+                let start = Int(now.timeIntervalSince1970 + sensorEnds) - 14 * 86400
                 snapshot.sensor = WearerSensor(start: start, end: start + 14 * 86400, warmupEnd: start + 3600)
-                if nightscout == nil && libreLinkUp == nil && careLink == nil { model.apply(snapshot) }
+                if nightscout == nil && libreLinkUp == nil && dexcomShare == nil && careLink == nil {
+                    model.apply(snapshot)
+                }
                 if let pump {
                     let nowS = Int64(now.timeIntervalSince1970)
                     model.showPump(
@@ -171,6 +203,7 @@
                 model.notificationPermission = permission
                 // the card guide's tip (#303) only where a scene says when Sukrara was first used here
                 model.firstUse = firstUse
+                model.stops = stopped.map { StopKeeper.showing($0, directory: root) }
                 let setupModel = SetupModel(
                     settings: SettingsModel(
                         store: store, follow: FollowModel(status: .notFollowing, actions: nil), version: "0.12.0"))
@@ -343,6 +376,53 @@
                         link: .notFollowing, readings: [],
                         libreLinkUp: llu(ending(126, rate: 0, age: 35 * 60), signInAgain: true))
                 ),
+                // what is wrong on this Mac (#353): the Keychain won't give the account; its clock is behind
+                (
+                    "panel-librelinkup-keychain",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 35 * 60))
+                            s.email = ""
+                            s.outcome = nil
+                            s.keychainUnreadable = true
+                            return s
+                        }())
+                ),
+                (
+                    "panel-librelinkup-refused",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 35 * 60))
+                            s.email = ""
+                            s.outcome = nil
+                            s.keychainUnreadable = true
+                            s.keychainRefused = true
+                            return s
+                        }())
+                ),
+                (
+                    "panel-librelinkup-lost",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 35 * 60), outcome: .refused)
+                            s.email = ""
+                            s.accountLost = true
+                            return s
+                        }())
+                ),
+                (
+                    "panel-librelinkup-clock",
+                    scene(
+                        link: .notFollowing, readings: [],
+                        libreLinkUp: {
+                            var s = llu(ending(126, rate: 0, age: 180))
+                            s.clockBehind = 12 * 60
+                            return s
+                        }())
+                ),
                 // LibreView's maintenance (docs/45): a wait with its end, never an error; then a window ahead
                 (
                     "panel-librelinkup-maintenance",
@@ -367,6 +447,23 @@
                             ]))
                 ),
             ]
+            // Dexcom Share as the source: live (its path badge), nothing new, a refused password, no glucose at all
+            func dexcom(
+                _ readings: [Reading], outcome: SourceHealth.Outcome = .ok, signInAgain: Bool = false
+            ) -> DexcomShareSnapshot {
+                DexcomShareSnapshot(
+                    name: "alex.example", region: .ous, signInAgain: signInAgain, account: "ous:a", held: "ous:a",
+                    running: true, outcome: outcome, readings: readings, monitoring: true)
+            }
+            let dexcomShare: [(String, Scene)] = [
+                ("live", dexcom(ending(126, rate: 1.5, age: 170))),
+                ("quiet", dexcom(ending(98, rate: -0.2, age: 40 * 60))),
+                ("signedout", dexcom(ending(126, rate: 0, age: 35 * 60), outcome: .refused, signInAgain: true)),
+                ("noanswer", dexcom(ending(126, rate: 0, age: 35 * 60), outcome: .server)),
+                ("noglucose", dexcom([])),
+            ].map { name, snapshot in
+                ("panel-dexcomshare-\(name)", scene(link: .notFollowing, readings: [], dexcomShare: snapshot))
+            }
             // MiniMed (CareLink) as the source: live (its path badge), signed out by CareLink, MiniMed Mobile not
             // uploading (the blank answer)
             func carelink(
@@ -402,7 +499,7 @@
                         careLink: carelink(ending(98, rate: -0.2, age: 40 * 60), blank: true))
                 ),
             ]
-            return nightscout + libreLinkUp + careLink + styles + [
+            return nightscout + libreLinkUp + dexcomShare + careLink + styles + [
                 // in range, every range's colour and stale on the bar, over a wallpaper and with Reduce Transparency
                 ("menubar-inks", inks),
                 ("menubar-stacked", stackedStrips(MenubarStyle(trend: .arrow))),
@@ -420,9 +517,27 @@
                             states: Dictionary(uniqueKeysWithValues: SetupFlow.Step.allCases.map { ($0, .done) })),
                         firstUse: now.addingTimeInterval(-2 * 86_400))
                 ),
+                // back after a crash (#321): at once, and after a gap in which alerts may have been missed
+                (
+                    "panel-stopped",
+                    scene(
+                        readings: ending(112, rate: -0.4),
+                        stopped: StopNews(
+                            stopped: now.addingTimeInterval(-1500), back: now.addingTimeInterval(-1497)))
+                ),
+                (
+                    "panel-stopped-missed",
+                    scene(
+                        readings: ending(112, rate: -0.4),
+                        stopped: StopNews(stopped: now.addingTimeInterval(-4500), back: now.addingTimeInterval(-600)))
+                ),
                 // a pump user's rows: *Log Set Change* with the set's days as the card has them (#315)
                 ("panel-pump-set-due", scene(readings: ending(112, rate: -0.4), pump: "set-due")),
                 ("panel-low", scene(readings: ending(62, rate: -1.6))),
+                // the sensor past its end and still sending (#343), also with a low, whose pill wins; then it has ended
+                ("panel-past-end", scene(readings: ending(112, rate: -0.4), sensorEnds: -540)),
+                ("panel-past-end-low", scene(readings: ending(62, rate: -1.6), sensorEnds: -540)),
+                ("panel-ended", scene(readings: ending(112, rate: -0.4, age: 16 * 60), sensorEnds: -20 * 60)),
                 ("panel-high", scene(readings: ending(246, rate: 1.2))),
                 ("panel-stale", scene(readings: ending(131, rate: 0, age: 12 * 60))),
                 // a steady day, 97 % in range: both rings wear flowers, reaching past the card (#181)

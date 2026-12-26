@@ -53,6 +53,8 @@ data class PenInfo(
     val held: PenHeldDose?,
     /** The pen's last big read (an injection older than 72 h), while it can be reviewed; else null. */
     val review: PenReview? = null,
+    /** The model and colour the person chose ([PenLook.Other]: the plain pen); null = not chosen, shown as the plain pen. */
+    val look: PenLook? = null,
 )
 
 /**
@@ -226,6 +228,12 @@ interface PensPort {
         kind: String,
     )
 
+    /** *Model and colour*: only the pen's picture. */
+    suspend fun setLook(
+        serial: String,
+        look: PenLook,
+    )
+
     suspend fun opened(serial: String)
 
     /** *Forget this pen*: its record goes, its entries stay. */
@@ -296,12 +304,18 @@ interface PensPort {
 }
 
 /**
- * The treatment dialog's *Already logged by your pen?*: a live pen entry of [kind] (never the other insulin) within the
- * match window of [at].
+ * The treatment dialog's *Already logged by your pen?*: every live pen entry of [kind] (never the other insulin) within the
+ * match window of [at], oldest first.
  */
 fun interface PenDuplicates {
     suspend fun near(
         kind: String,
         at: Long,
-    ): PenNearEntry?
+    ): List<PenNearEntry>
 }
+
+/**
+ * The models of [PenCatalog] nobody has confirmed yet: nothing of them is logged until the person checks the pen once
+ * against its display (`PenProfile.verified` in `:pen`; `PenCatalogTest` keeps both the same).
+ */
+val UNTESTED_PEN_MODELS = setOf("novopen6")

@@ -21,6 +21,8 @@ final class AppServices: ServiceStarting {
     private(set) var updates: Updates?
     private(set) var loginItem: LoginItem?
     private(set) var sounds: SoundLibrary?
+    /// Brings Sukrara back after a crash; nil unless the plan allows `.restart`.
+    private(set) var stops: StopKeeper?
     /// The follower runtime (relays, and Bluetooth when the plan allows it). Created here, started by `AppModel`.
     private(set) var follower: FollowerRuntime?
     /// Juggluco on the home network: created idle, switched on and off by `AppModel` from the person's setting.
@@ -30,6 +32,9 @@ final class AppServices: ServiceStarting {
     /// LibreLinkUp: created idle, switched on and off by `AppModel` while it is the person's source (its account in
     /// the Keychain).
     private(set) var libreLinkUp: LibreLinkUpSource?
+    /// Dexcom Share: created idle, switched on and off by `AppModel` while it is the person's source (its account in the
+    /// Keychain).
+    private(set) var dexcomShare: DexcomShareSource?
     /// MiniMed's CareLink: created idle, switched on and off by `AppModel` while MiniMed is the person's source (its
     /// tokens in the Keychain).
     private(set) var careLink: CareLinkSource?
@@ -62,11 +67,12 @@ final class AppServices: ServiceStarting {
     let secrets: any SecretStoring
 
     /// `widget`: creates the widget feed when the plan allows it (tests write to a scratch file). `updater`: makes the
-    /// updater when the plan allows it.
+    /// updater when the plan allows it. `defaults`: a test's own, kept in memory; nil = the plan's.
     init(
         plan: LaunchPlan, entitlements: Entitlements = .current(),
         widget: @escaping () -> WidgetFeed = { WidgetFeed() },
-        updater: (() -> any UpdaterEngine)? = nil
+        updater: (() -> any UpdaterEngine)? = nil,
+        defaults: UserDefaults? = nil
     ) {
         self.plan = plan
         makeUpdater = updater
@@ -78,7 +84,7 @@ final class AppServices: ServiceStarting {
         #endif
         self.secrets = secrets
         makeWidget = widget
-        defaults = plan.data.defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        self.defaults = defaults ?? plan.data.defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
     }
 
     /// The wearer's mirrored settings while following (from the follower snapshots), nil otherwise.
@@ -126,6 +132,7 @@ final class AppServices: ServiceStarting {
 
     func start(_ service: Service) {
         switch service {
+        case .restart: stops = .installed(paths: plan.data.paths)
         case .notifications:
             let center = SystemNotificationCenter(entitled: entitlements.timeSensitive)
             self.center = center
@@ -159,56 +166,12 @@ final class AppServices: ServiceStarting {
                 settings: settings, clock: SystemClock(), store: AlertStateFile(paths: plan.data.paths),
                 notifier: notifier, wake: TaskWake())
             alerts = controller
-            responder.handle = { [weak self] actionID, side, typed, firing in
-                // the unexplained-high checklist (SPEC §9): dismissed or clicked = away for the rest of the high
-                if side == Notifier.highCheckSide {
-                    switch actionID {
-                    case AlertNotificationIDs.highCheckChangedAction: self?.logSetChange?()
-                    case AlertNotificationIDs.highCheckOffAction: self?.highCheckOff()
-                    case UNNotificationDefaultActionIdentifier:
-                        self?.alerts?.highCheckSeen()
-                        self?.openPanel?()
-                    default: self?.alerts?.highCheckSeen()
-                    }
-                    return
-                }
-                // a pump alarm (SPEC §8): dismissed or clicked = seen until its next ring; a click opens the panel
-                if let pump = side.flatMap(PumpAlertKind.init(rawValue:)) {
-                    if actionID == UNNotificationDismissActionIdentifier
-                        || actionID == UNNotificationDefaultActionIdentifier
-                    {
-                        self?.alerts?.pumpSeen(pump)
-                    }
-                    if actionID == UNNotificationDefaultActionIdentifier { self?.openPanel?() }
-                    return
-                }
-                // #195: an alert clicked or dismissed is seen: it stays away until its next ring
-                if let firing, let side = side.flatMap(AlertSide.init(rawValue:)),
-                    actionID == UNNotificationDefaultActionIdentifier
-                        || actionID == UNNotificationDismissActionIdentifier
-                {
-                    self?.alerts?.dismissed(side, firing: firing)
-                }
-                if actionID == UNNotificationDismissActionIdentifier { return }
-                if actionID == UNNotificationDefaultActionIdentifier {
-                    self?.openPanel?()
-                    return
-                }
-                if actionID == AlertNotificationIDs.updateAction {
-                    self?.updateSukrara?()
-                    return
-                }
-                guard let alerts = self?.alerts else { return }
-                if let treated = Notifier.treatment(actionID: actionID, side: side) {
-                    alerts.perform(.treatment(treated))
-                    return
-                }
-                guard
-                    let action = Notifier.action(
-                        actionID: actionID, side: side, typed: typed, settings: alerts.settings)
-                else { return }
-                alerts.perform(action)
-            }
+            let answers = AlertAnswers(
+                alerts: { [weak self] in self?.alerts }, openPanel: { [weak self] in self?.openPanel?() },
+                updateSukrara: { [weak self] in self?.updateSukrara?() },
+                logSetChange: { [weak self] in self?.logSetChange?() },
+                highCheckOff: { [weak self] in self?.highCheckOff() })
+            responder.handle = { answers.take($0, side: $1, typed: $2, firing: $3) }
         case .updater:
             guard let makeUpdater else { break }
             let updates = Updates(engine: makeUpdater())
@@ -233,19 +196,18 @@ final class AppServices: ServiceStarting {
         case .camera:
             makeCamera = { SystemCamera() }
         case .lan:
-            let juggluco = plan.data.paths.appSupport.appending(path: "juggluco", directoryHint: .isDirectory)
-            lan = JugglucoLanSource(
-                http: URLSessionLanHTTP(), store: ReadingsFileStore(directory: juggluco),
-                treatmentLog: JSONFileStore(
-                    url: juggluco.appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)),
-                history: JSONFileStore(url: juggluco.appending(path: "history.json", directoryHint: .notDirectory)))
-        case .nightscout:
-            nightscout = NightscoutSource.files(
-                directory: plan.data.paths.appSupport.appending(path: "nightscout", directoryHint: .isDirectory),
+            lan = JugglucoLanSource.files(
+                directory: plan.data.paths.appSupport.appending(path: "juggluco", directoryHint: .isDirectory),
                 kept: plan.data.paths.kept)
+        case .nightscout:
+            nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
         case .libreLinkUp:
             libreLinkUp = LibreLinkUpSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "librelinkup", directoryHint: .isDirectory),
+                kept: plan.data.paths.kept, secrets: secrets)
+        case .dexcomShare:
+            dexcomShare = DexcomShareSource.files(
+                directory: plan.data.paths.appSupport.appending(path: "dexcomshare", directoryHint: .isDirectory),
                 kept: plan.data.paths.kept, secrets: secrets)
         case .careLink:
             careLink = CareLinkSource.files(
@@ -277,6 +239,7 @@ final class AppServices: ServiceStarting {
         var follower: (any FollowerService)? = follower
         var nightscout: (any NightscoutSourcing)? = nightscout
         var libreLinkUp: (any LibreLinkUpSourcing)? = libreLinkUp
+        var dexcomShare: (any DexcomShareSourcing)? = dexcomShare
         var careLink: (any CareLinkSourcing)? = careLink
         #if DEBUG
             if plan.mode == .fixture { follower = FixtureFollower(kept: plan.data.paths.kept) }
@@ -285,14 +248,17 @@ final class AppServices: ServiceStarting {
             if DevOnline.allowed(plan, env) {
                 let support = plan.data.paths.appSupport
                 if nightscout == nil, DevOnline.nightscout(env) {
-                    nightscout = NightscoutSource.files(
-                        directory: support.appending(path: "nightscout", directoryHint: .isDirectory),
-                        kept: plan.data.paths.kept)
+                    nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
                 }
                 if libreLinkUp == nil, let base = DevOnline.libreLinkUp(env) {
                     libreLinkUp = LibreLinkUpSource.files(
                         directory: support.appending(path: "librelinkup", directoryHint: .isDirectory),
                         kept: plan.data.paths.kept, secrets: secrets, http: LoopbackLibreLinkUpHTTP(base: base))
+                }
+                if dexcomShare == nil, let base = DevOnline.dexcomShare(env) {
+                    dexcomShare = DexcomShareSource.files(
+                        directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory),
+                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackDexcomShareHTTP(base: base))
                 }
                 if careLink == nil, let base = DevOnline.careLink(env) {
                     careLink = CareLinkSource.files(
@@ -301,10 +267,13 @@ final class AppServices: ServiceStarting {
                 }
             }
         #endif
+        // before anything opens a history: the sources and the pump stores read their files from here on
+        let aside = OldHistories(paths: plan.data.paths).carryOverNow()
+        if aside > 0 { alerts?.note(AlertLog.setAside(aside)) }
         let model = AppModel(
             plan: plan, clock: clock, alerts: alerts, updates: updates, loginItem: loginItem, follower: follower,
-            widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, careLink: careLink,
-            easyView: easyView, kept: plan.data.paths.kept,
+            widget: widget, lan: lan, nightscout: nightscout, libreLinkUp: libreLinkUp, dexcomShare: dexcomShare,
+            careLink: careLink, easyView: easyView, kept: plan.data.paths.kept,
             pumpStore: PumpFileStore(
                 directory: plan.data.paths.appSupport.appending(
                     path: PumpFileStore.folderName, directoryHint: .isDirectory)))
@@ -350,7 +319,7 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         let side =
             (info[Notifier.sideKey] as? String) ?? (info[Notifier.pumpKey] as? String)
-            ?? (info[Notifier.highCheckKey] as? String)
+            ?? (info[Notifier.highCheckKey] as? String) ?? (info[Notifier.sensorEndedKey] as? String)
         let typed = (response as? UNTextInputNotificationResponse)?.userText
         let firing = response.notification.request.content.userInfo[Notifier.firingKey] as? String
         await MainActor.run { handle?(actionID, side, typed, firing) }

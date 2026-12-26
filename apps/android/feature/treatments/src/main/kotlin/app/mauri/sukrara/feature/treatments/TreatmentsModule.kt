@@ -32,6 +32,8 @@ import app.mauri.sukrara.graph.stats.Bands
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
+import kotlin.math.abs
 
 /**
  * The treatments area (`AppGraph` composes it with one line): the log, whether this phone may add entries, THE kinds'
@@ -60,7 +63,7 @@ class TreatmentsModule(
     /** This phone's alert rules as the dialog needs them (the kinds' order, the quiet line). */
     val hints: AlertHints,
     /** A pen entry near a typed insulin dose (*Already logged by your pen?*); none without pens. */
-    private val penDuplicates: PenDuplicates = PenDuplicates { _, _ -> null },
+    private val penDuplicates: PenDuplicates = PenDuplicates { _, _ -> emptyList() },
     /** The lock-screen countdown's kept entry (typed state `treatment-draft`), offered on the next unlock. */
     private val drafts: StateStore<TreatmentDraft> = MemoryDraftStore(),
     /** *Treatment not saved*, the notification that offers [drafts]' entry. */
@@ -79,8 +82,10 @@ class TreatmentsModule(
     pumpParams: Flow<PumpParams> = GraphSettings.config(settings).map { it.pumpParams() }.distinctUntilChanged(),
     /** The new reservoir *Did you change the set too?* asks about and nobody answered (epoch s), or null. */
     private val pendingRefill: suspend () -> Long? = { null },
+    /** The moment of a change of whose glucose that isn't finished, else null: what was logged before it only reads ([TreatmentLog]). */
+    leftAt: suspend () -> Instant? = { null },
 ) {
-    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
+    val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } }, leftAt = leftAt)
 
     private val person: Flow<SourceSpec?> = glucose.map { it.spec }.distinctUntilChanged()
 
@@ -169,15 +174,22 @@ class TreatmentsModule(
                     half?.stored.orEmpty()
                 }
             }
-        return Saved {
-            // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
-            scope.launch { runCatching { added.await().forEach { log.delete(it.id) } } }
-        }
+        // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
+        return undo { takeBack(added.await()) }
     }
 
     /**
-     * A set change's write, waited for (#315): the dialog says *Set changed* only once it is stored, and keeps what she
-     * chose when the phone refuses it (a full phone). In the app's scope, so it completes whatever the dialog does.
+     * What takes a write back: waited for like the write itself ([written]), so *Undone* is never said of what stayed: the
+     * phone refused it, or this phone may no longer change it ([back] false: the wearer took it away meanwhile, #324).
+     */
+    private fun undo(back: suspend () -> Boolean) = Saved { written("treatment undo", back) == true }
+
+    /** Deletes what one save [added]; false = one of them is still there. */
+    private suspend fun takeBack(added: List<Treatment>): Boolean = added.map { log.delete(it.id) != null }.all { it }
+
+    /**
+     * A write, waited for (#315, #324): the dialog says *Set changed* or *Changed* only once it is stored, and keeps what
+     * was typed when the phone refuses it (a full phone). In the app's scope, so it completes whatever the dialog does.
      */
     private suspend fun <T> written(
         what: String,
@@ -204,18 +216,9 @@ class TreatmentsModule(
         if (!canAdd()) return null
         if (original == null) {
             val added = written("set change") { log.add(listOf(entry), at) } ?: return null
-            return Saved { scope.launch { runCatching { added.forEach { log.delete(it.id) } } } }
+            return undo { takeBack(added) }
         }
-        val changed = original.copy(note = entry.note, at = at ?: clock.now(), site = entry.site ?: original.site)
-        val previous = written("set change edit") { log.edit(changed) } ?: return null
-        return Saved { scope.launch { runCatching { log.undo(previous) } } }
-    }
-
-    /** Deletes the set change [original]; null = it is still there. */
-    suspend fun deleteSetChange(original: Treatment): Saved? {
-        if (!canAdd()) return null
-        val previous = written("set change delete") { log.delete(original.id) } ?: return null
-        return Saved { scope.launch { runCatching { log.undo(previous) } } }
+        return edit(original, entry, at)
     }
 
     /** Stored entry [id] while this phone may change it (home's list opens its edit), else null. */
@@ -225,29 +228,30 @@ class TreatmentsModule(
         }.getOrNull()
 
     /**
-     * Saves [original] changed to [entry]'s amount and note at [at] (null = now; the kind never changes), in the app's
-     * scope; [Saved.undo] brings the version it replaced back. Null when this phone may not add entries.
+     * Saves [original] changed to [entry]'s amount and note at [at] (null = now; the kind never changes); [Saved.undo]
+     * brings the version it replaced back. Null = nothing changed: the phone refused the write, or this phone may not
+     * change it.
      */
-    fun edit(
+    suspend fun edit(
         original: Treatment,
         entry: NewEntry,
         at: Instant?,
     ): Saved? {
         if (!canAdd()) return null
         val changed = original.copy(amount = entry.amount, note = entry.note, at = at ?: clock.now(), site = entry.site ?: original.site)
-        val previous = scope.async { runCatching { log.edit(changed) }.getOrNull() }
-        return Saved { scope.launch { runCatching { previous.await()?.let { log.undo(it) } } } }
+        val previous = written("treatment edit") { log.edit(changed) } ?: return null
+        return undo { log.undo(previous) }
     }
 
     /**
-     * Deletes [original] (the edit sheet's *Delete*, #207) in the app's scope, like home's delete: a tombstone version
-     * through the log, synced, retracted from LibreView / Tidepool by their uploads; [Saved.undo] brings it back as a
-     * newer version. Null when this phone may not add entries.
+     * Deletes [original] (the edit sheet's *Delete*, #207) like home's delete: a tombstone version through the log, synced,
+     * retracted from LibreView / Tidepool by their uploads; [Saved.undo] brings it back as a newer version. Null = it is
+     * still there (as [edit]).
      */
-    fun delete(original: Treatment): Saved? {
+    suspend fun delete(original: Treatment): Saved? {
         if (!canAdd()) return null
-        val previous = scope.async { runCatching { log.delete(original.id) }.getOrNull() }
-        return Saved { scope.launch { runCatching { previous.await()?.let { log.undo(it) } } } }
+        val previous = written("treatment delete") { log.delete(original.id) } ?: return null
+        return undo { log.undo(previous) }
     }
 
     /** The draft the lock-screen countdown kept, while it is offered ([TreatmentDraft.offered]); else null. */
@@ -282,35 +286,42 @@ class TreatmentsModule(
     }
 
     /**
-     * The pen entry that already logged one of [entries]' insulin doses at [at] (null = now), if any: the dialog asks
-     * before logging it twice. A failure to look is no warning (the dose is the user's to log).
+     * Every dose in the log that an insulin of [entries] at [at] (null = now) could be: what pens logged near it, then the pump's
+     * boluses ([pumpDuplicates]), each oldest first. The dialog names them all before it logs one twice: which was typed again
+     * only the person knows, and *Log anyway* logs all that is typed (#389). A failure to look is no warning (the dose is the
+     * user's to log).
      */
-    suspend fun penDuplicate(
+    suspend fun loggedAlready(
         entries: List<NewEntry>,
         at: Instant?,
-    ): Pair<NewEntry, PenNearEntry>? {
+    ): List<LoggedAlready> {
         val t = (at ?: clock.now()).epochSecond
-        return entries
-            .filter { it.kind == TreatmentKind.RapidInsulin || it.kind == TreatmentKind.LongInsulin }
-            .firstNotNullOfOrNull { e ->
-                runCatching { penDuplicates.near(if (e.kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
-                    .getOrNull()
-                    ?.let { e to it }
-            }
+        val pens =
+            entries
+                .map { it.kind }
+                .filter { it == TreatmentKind.RapidInsulin || it == TreatmentKind.LongInsulin }
+                .flatMap { kind ->
+                    runCatching { penDuplicates.near(if (kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
+                        .getOrDefault(emptyList())
+                        .map { LoggedAlready(kind, it) }
+                }.sortedBy { it.dose.t }
+        // a dialog that went while it looked gets no answer: it would save without asking
+        currentCoroutineContext().ensureActive()
+        return pens + pumpDuplicates(entries, at).map { LoggedAlready(TreatmentKind.RapidInsulin, it, pump = true) }
     }
 
     /**
-     * The pump bolus near a rapid dose of [entries] at [at] (null = now) while a pump is linked ([PumpList.near]): the
-     * dialog asks before logging the same insulin twice. Null = none, no pump, or no rapid dose.
+     * The pump's boluses near a rapid dose of [entries] at [at] (null = now) while a pump is linked ([PumpList.near]): the
+     * dialog asks before logging the same insulin twice. Empty = none, no pump, or no rapid dose.
      */
-    fun pumpDuplicate(
+    fun pumpDuplicates(
         entries: List<NewEntry>,
         at: Instant?,
-    ): PenNearEntry? {
+    ): List<PenNearEntry> {
         val p = pump.value
-        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return null
+        if (p.source == null || entries.none { it.kind == TreatmentKind.RapidInsulin }) return emptyList()
         val t = (at ?: clock.now()).epochSecond
-        return PumpList.near(p.boluses, t)?.let { (bt, units) -> PenNearEntry("pump", units, bt) }
+        return PumpList.near(p.boluses, t).map { (bt, units) -> PenNearEntry("pump-$bt", units, bt) }
     }
 
     /** Whether this phone offers Add treatment right now ([WriterScope]). */
@@ -348,7 +359,11 @@ class TreatmentsModule(
             if (!canAdd()) return@withLock FromWatch.Off
             val entry = NewEntry(kind, value)
             val t = minOf(at, now)
-            if (!force) penDuplicate(listOf(entry), t)?.let { return@withLock FromWatch.Pen(it.second) }
+            if (!force) {
+                // the pens' only (the watch has no question about a pump's bolus), and the nearest: it has room for one
+                val pens = loggedAlready(listOf(entry), t).filter { !it.pump }.map { it.dose }
+                pens.minByOrNull { abs(it.t - t.epochSecond) }?.let { return@withLock FromWatch.Pen(it) }
+            }
             val stored =
                 runCatching { log.add(listOf(entry), t, id, TreatmentRecord.FROM_WATCH) }.getOrNull() ?: return@withLock FromWatch.Off
             FromWatch.Stored(stored.single())
@@ -430,7 +445,8 @@ data class SetSide(
 
 /** What one Save (or edit) stored: [undo] takes it back, as a newer version synced like any change. */
 fun interface Saved {
-    fun undo()
+    /** False = the phone couldn't store that: what was saved is still there. */
+    suspend fun undo(): Boolean
 }
 
 /** The `Application` gives the treatment components (quick dialog, tile) their module. */

@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -67,6 +68,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
@@ -74,16 +77,18 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.PenFill
-import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.QuickSide
 import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.designsystem.form.Moment
+import app.mauri.sukrara.designsystem.haptics.Haptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.pen.penSpoken
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.delay
@@ -148,8 +153,8 @@ class QuickTreatmentActivity : ComponentActivity() {
     /** Her sets when *Add infusion set* was opened from here ([setAdded]); null = it wasn't. */
     private var setsBefore by mutableStateOf<List<String>?>(null)
 
-    /** The last set change the phone couldn't store, in words ([SetRowContext.problem]). */
-    private var setProblem by mutableStateOf<String?>(null)
+    /** The last set change, edit or delete the phone couldn't store, in words ([SetRowContext.problem]). */
+    private var problem by mutableStateOf<String?>(null)
 
     /** What this dialog saved already while its other side was still open: said, with *Undo*, when it closes. */
     private val stored = mutableStateListOf<Confirmation>()
@@ -216,7 +221,8 @@ class QuickTreatmentActivity : ComponentActivity() {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
-            RECEIVER_NOT_EXPORTED,
+            // the unlock is System UI's to tell, which reaches only an exported receiver; no other app can send either
+            RECEIVER_EXPORTED,
         )
         // adding: the field THE kinds' order puts first (the alert this answers counts as ringing), once known (a moment)
         val answering = QuickTreatmentIntents.alertKind(intent)
@@ -358,9 +364,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                 )
             }
-            duplicate?.let { d ->
-                PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) }, pump = d.pump)
-            }
+            LoggedAlreadyQuestion()
         }
     }
 
@@ -375,7 +379,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         set: SetNow?,
         quick: QuickActions?,
     ): SetRowContext {
-        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = setProblem)
+        val start = set?.params?.dayStartMin ?: return SetRowContext(problem = problem)
         val word = quick?.word ?: set.word(module.clock.now())
         // the list is this phone's own person's: there is none to add to while it follows someone
         val add =
@@ -383,7 +387,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 module.glucose.value.spec
                     ?.owner != false
             }
-        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = setProblem, onAddSet = add)
+        return SetRowContext(start, reservoir, pod = word != SetWord.Set, problem = problem, onAddSet = add)
     }
 
     /** Where the floating dialog stands in the room the keyboard leaves ([DialogPlace]). */
@@ -479,9 +483,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 setRow = row,
             )
         }
-        duplicate?.let { d ->
-            PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) }, pump = d.pump)
-        }
+        LoggedAlreadyQuestion()
     }
 
     /**
@@ -589,16 +591,47 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
         saved = true
         lifecycleScope.launch {
-            // a pen entry first, then a pump bolus near a rapid dose (the same insulin never twice)
-            val d =
-                module.penDuplicate(entries, at)?.let { PenDuplicate(entries, it.second, at) }
-                    ?: module.pumpDuplicate(entries, at)?.let { PenDuplicate(entries, it, at, pump = true) }
-            if (d != null) {
-                duplicate = d
+            // near a pen's entry or a pump bolus: the same insulin never twice without asking
+            val near = module.loggedAlready(entries, at)
+            if (near.isNotEmpty()) {
+                duplicate = PenDuplicate(entries, near, at)
                 countdown?.pause(SystemClock.elapsedRealtime())
             } else {
                 store(entries, at)
             }
+        }
+    }
+
+    /** *Already logged by your pen?* over the dialog. Asked again it is a new one, so that it is seen (and TalkBack reads it). */
+    @Composable
+    private fun LoggedAlreadyQuestion() {
+        val d = duplicate ?: return
+        key(d) { PenDuplicateDialog(d.near, onCancel = ::cancelDuplicate, onLog = { logAnyway(d) }, again = d.again) }
+    }
+
+    /** *Log anyway* is looking once more: another tap waits. */
+    private var looking = false
+
+    /**
+     * *Log anyway* on [d]: saves everything typed, once, unless a dose that [d] didn't name is in the log by now (from another
+     * phone, a bolus). Then a new question names that one too (#389).
+     */
+    private fun logAnyway(d: PenDuplicate) {
+        if (duplicate !== d || looking) return
+        looking = true
+        lifecycleScope.launch {
+            val near = module.loggedAlready(d.entries, d.at)
+            // closed meanwhile (*Cancel*, or the pen was read): nothing to save
+            if (duplicate === d) {
+                if (d.names(near)) {
+                    store(d.entries, d.at)
+                } else {
+                    duplicate = d.copy(near = near, again = true)
+                    // the second tap of a quick pair doesn't answer what nobody has read yet
+                    delay(READ_MS)
+                }
+            }
+            looking = false
         }
     }
 
@@ -642,7 +675,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         at: Instant?,
     ) {
         val now = module.clock.now()
-        writeSet(R.string.quick_not_saved, { module.saveSetChange(change, entry, at) }) { kept ->
+        write(entry.kind, R.string.quick_not_saved, { module.saveSetChange(change, entry, at) }) { kept ->
             val text =
                 if (module.sync.writer.value
                         ?.throughOutbox == true
@@ -660,16 +693,20 @@ class QuickTreatmentActivity : ComponentActivity() {
         val t = change ?: return
         if (saved) return
         saved = true
-        writeSet(R.string.quick_not_deleted, { module.deleteSetChange(t) }) { done(Confirmation(deletedText(t), it, long = true)) }
+        write(t.kind, R.string.quick_not_deleted, { module.delete(t) }) { done(Confirmation(deletedText(t), it, long = true)) }
     }
 
-    /** A set change's [write], then [after] once it is stored; refused, the dialog says [problem] and nothing else changes. */
-    private fun writeSet(
-        problem: Int,
+    /**
+     * The [write] of a [kind], then [after] once it is stored; refused, the dialog stays as it is and says [words] ("Set
+     * change not saved. Try again.").
+     */
+    private fun write(
+        kind: TreatmentKind,
+        words: Int,
         write: suspend () -> Saved?,
         after: (Saved) -> Unit,
     ) {
-        setProblem = null
+        problem = null
         lifecycleScope.launch {
             val kept = write()
             if (kept != null) {
@@ -677,10 +714,16 @@ class QuickTreatmentActivity : ComponentActivity() {
             } else {
                 saved = false
                 window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                val word =
-                    module.sets.now.value
-                        ?.word(module.clock.now()) ?: SetWord.Set
-                setProblem = getString(problem, getString(setChangeTitle(word)))
+                val what =
+                    if (kind == TreatmentKind.SiteChange) {
+                        setChangeTitle(
+                            module.sets.now.value
+                                ?.word(module.clock.now()) ?: SetWord.Set,
+                        )
+                    } else {
+                        R.string.quick_treatment
+                    }
+                problem = getString(words, getString(what))
             }
         }
     }
@@ -728,7 +771,8 @@ class QuickTreatmentActivity : ComponentActivity() {
             return
         }
         val all = stored.toList()
-        val undo = Saved { all.asReversed().forEach { it.undo?.undo() } }
+        // each on its own: one that can't be taken back leaves the others taken back
+        val undo = Saved { all.asReversed().map { it.undo?.undo() != false }.all { it } }
         leave(Confirmation(all.joinToString("\n") { it.text }, undo, long = all.any { it.long }))
     }
 
@@ -760,16 +804,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         at: Instant?,
     ) {
         val text = getString(R.string.treatment_changed_snack, EntryWords.one(resources, entry, mine()))
-        if (t.kind == TreatmentKind.SiteChange) {
-            writeSet(R.string.quick_not_saved, { module.saveSetChange(t, entry, at) }) { leave(Confirmation(text, it)) }
-            return
-        }
-        val saved = module.edit(t, entry, at)
-        if (saved == null) {
-            finish()
-            return
-        }
-        leave(Confirmation(text, saved))
+        write(t.kind, R.string.quick_not_saved, { module.edit(t, entry, at) }) { leave(Confirmation(text, it)) }
     }
 
     /** *Delete* in the edit sheet: the entry goes, the snackbar names it with *Undo*. */
@@ -777,16 +812,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         val t = editing ?: return
         if (saved) return
         saved = true
-        if (t.kind == TreatmentKind.SiteChange) {
-            writeSet(R.string.quick_not_deleted, { module.deleteSetChange(t) }) { leave(Confirmation(deletedText(t), it, long = true)) }
-            return
-        }
-        val deleted = module.delete(t)
-        if (deleted == null) {
-            finish()
-            return
-        }
-        leave(Confirmation(deletedText(t), deleted, long = true))
+        write(t.kind, R.string.quick_not_deleted, { module.delete(t) }) { leave(Confirmation(deletedText(t), it, long = true)) }
     }
 
     /** The dialog leaves (the countdown ends with it, the pen reader and the keyboard go), then [c] shows. */
@@ -809,11 +835,22 @@ class QuickTreatmentActivity : ComponentActivity() {
         confirmation = c
     }
 
-    /** *Undo*: what this Save stored is taken back (a newer deleted version of each); the snackbar says so and goes. */
+    /**
+     * *Undo*: what this Save stored is taken back (a newer deleted version of each); the snackbar says so and goes. What the
+     * phone couldn't take back is still there, and so is *Undo*.
+     */
     private fun undo() {
         val c = confirmation ?: return
-        c.undo?.undo()
-        confirmation = Confirmation(getString(R.string.treatment_undone), null)
+        val back = c.undo ?: return
+        lifecycleScope.launch {
+            confirmation =
+                if (back.undo()) {
+                    Confirmation(getString(R.string.treatment_undone), null)
+                } else {
+                    window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                    Confirmation(getString(R.string.treatment_not_undone), back, long = true)
+                }
+        }
     }
 
     /** *Discard* on the kept draft: the form empties and the draft (and its notification) is dropped. */
@@ -841,7 +878,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             if (penLine == null) penLine = PenLine.Ready
             penReader = pen
             runCatching {
-                nfc.enableReaderMode(this@QuickTreatmentActivity, { tag -> onTag(pen, tag) }, READER_FLAGS, null)
+                nfc.enableReaderMode(this@QuickTreatmentActivity, { tag -> onTag(pen, tag) }, ReaderMode.PEN, null)
             }
         }
     }
@@ -882,6 +919,8 @@ class QuickTreatmentActivity : ComponentActivity() {
      * from the pen) and *When* moves to its time.
      */
     private fun filled(f: PenFill.Logged) {
+        // an open question is answered: the dose is in its field now, and *Save* leaves it out
+        if (duplicate != null) cancelDuplicate()
         // the dose and its *Undo* are on *Treatment*
         side = QuickSide.Treatment
         val text = PenFills.number(f.units, resources.configuration.locales[0])
@@ -945,7 +984,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 warned = true
                 // the last 5 s: the ring pulses once; one haptic tick only when something was typed (in a pocket, none)
                 warnings++
-                if (form.hasInput || setForm.touched) window.decorView.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                if (form.hasInput || setForm.touched) Haptics.tick(window.decorView)
             }
             if (!announced && cd.announceDue(now)) announced = true
             if (cd.expired(now)) {
@@ -1028,7 +1067,13 @@ class QuickTreatmentActivity : ComponentActivity() {
     private fun interactive() = getSystemService(PowerManager::class.java).isInteractive
 
     /** Opens the app (after the unlock prompt when locked) and closes the dialog. */
-    private fun openApp() = open(packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun openApp() =
+        open(
+            packageManager
+                .getLaunchIntentForPackage(packageName)
+                ?.putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
 
     private fun open(launch: Intent?) {
         if (launch == null) {
@@ -1074,41 +1119,52 @@ class QuickTreatmentActivity : ComponentActivity() {
         /** A delete's *Undo* stays longer (M3's long snackbar, 10 s): taking a delete back is what it is for. */
         const val LONG_SNACK_MS = 10_000
         const val UNDONE_MS = 1_500
-        const val READER_FLAGS =
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
         const val SAID_MS = 3000L
+
+        /** *Log anyway* does nothing for this long on a question that was asked again: nobody has read it yet. */
+        const val READ_MS = 500L
     }
 }
 
 /**
- * *Already logged by your pen?*: a pen entry of the typed insulin is this close to the typed dose. The PoC's dialog: an
- * M3 alert over the treatment dialog with its scrim ([DialogScrim]), *Log anyway* the filled button (a second injection
- * is the person's call) and *Cancel* back to the form; back and a tap on the scrim cancel too.
+ * *Already logged by your pen?*: every dose of the typed insulin in the log this close to it, one a line, then one question for all
+ * that is typed; [again]: some of them came while it was open. The PoC's dialog: an M3 alert over the treatment dialog with its
+ * scrim ([DialogScrim]), *Log anyway* the filled button (a second injection is the person's call) and *Cancel* back to the form;
+ * back and a tap on the scrim cancel too.
  */
 @Composable
 internal fun PenDuplicateDialog(
-    pen: PenNearEntry,
+    near: List<LoggedAlready>,
     onCancel: () -> Unit,
     onLog: () -> Unit,
-    pump: Boolean = false,
+    again: Boolean = false,
 ) {
-    val amount = AmountText.units(pen.units, LocalConfiguration.current.locales[0])
+    val locale = LocalConfiguration.current.locales[0]
+    val doses =
+        near.map { n ->
+            val insulin = if (n.kind == TreatmentKind.LongInsulin) R.string.treatment_entry_long else R.string.treatment_entry_rapid
+            stringResource(
+                if (n.pump) R.string.treatment_pump_duplicate_text else R.string.treatment_pen_duplicate_text,
+                stringResource(insulin, AmountText.units(n.dose.units, locale)),
+                app.mauri.sukrara.graph.ClockText
+                    .time(n.dose.t),
+            )
+        }
+    val text = (doses + stringResource(R.string.treatment_duplicate_ask)).joinToString("\n")
+    val spoken = penSpoken(text)
+    val title =
+        when {
+            again -> R.string.treatment_duplicate_again
+            near.all { it.pump } -> R.string.treatment_pump_duplicate_title
+            else -> R.string.treatment_pen_duplicate_title
+        }
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
             DialogScrim()
-            Text(stringResource(if (pump) R.string.treatment_pump_duplicate_title else R.string.treatment_pen_duplicate_title))
+            Text(stringResource(title))
         },
-        text = {
-            Text(
-                stringResource(
-                    if (pump) R.string.treatment_pump_duplicate_text else R.string.treatment_pen_duplicate_text,
-                    amount,
-                    app.mauri.sukrara.graph.ClockText
-                        .time(pen.t),
-                ),
-            )
-        },
+        text = { Text(text, Modifier.semantics { contentDescription = spoken }) },
         confirmButton = { Button(onClick = onLog) { Text(stringResource(R.string.treatment_pen_duplicate_log)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.treatment_cancel)) } },
     )

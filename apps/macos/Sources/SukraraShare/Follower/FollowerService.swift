@@ -130,6 +130,8 @@ public protocol FollowerService: Sendable {
     func stop() async
     /// The Mac woke or the network came back: reconnect now instead of waiting for the watchdog.
     func reconnect() async
+    /// The app is about to sleep (an iPhone): closes the connections and saves the state, until `reconnect()`.
+    func rest() async
     /// Looks up the invite behind a link (web link, `sukrara:` link or a QR code's text) on the relays. Reads only: no
     /// key is made and nothing is sent, so the person sees who is inviting (`Invite.profile`) before asking.
     func lookUp(link: String) async throws(FollowerJoinError) -> Invite
@@ -156,6 +158,9 @@ public protocol FollowerService: Sendable {
 }
 
 extension FollowerService {
+    /// Nothing to close (fakes; a Mac never rests).
+    public func rest() async {}
+
     /// Stops following, the history wiped (a request withdrawn, a fake in tests).
     public func unfollow() async { await unfollow(keepHistory: false) }
 

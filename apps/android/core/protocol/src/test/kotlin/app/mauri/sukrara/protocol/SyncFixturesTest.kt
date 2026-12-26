@@ -13,9 +13,11 @@ import app.mauri.sukrara.protocol.event.PumpRows
 import app.mauri.sukrara.protocol.event.PumpSrc
 import app.mauri.sukrara.protocol.event.RosterPayload
 import app.mauri.sukrara.protocol.event.Rumor
+import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.event.StatusPayload
+import app.mauri.sukrara.protocol.event.TreatmentCodec
 import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.event.WireAlarm
 import app.mauri.sukrara.protocol.event.WireAuto
@@ -268,7 +270,7 @@ class SyncFixturesTest {
             }
 
             "other-version" -> {
-                base + otherVersion()
+                otherVersion()
             }
 
             "source-status" -> {
@@ -448,9 +450,11 @@ class SyncFixturesTest {
     }
 
     /**
-     * THE VERSION RULE (docs/48 "When versions differ"): the wearer's live events of another version are refused, and the
-     * follower knows which app to update: a newer version → this one, an older one → the wearer's; the first event it
-     * reads clears it.
+     * THE VERSION RULE (docs/48 "When versions differ"): the wearer's events of another version are refused, and the
+     * message its phone sent last says which app to update: a newer version → this one, an older one → the wearer's when
+     * sent in the last 2 h, one this follower reads → none. So what the relays bring back of before the wearer's phone
+     * updated says nothing (#408): first or late, before and after a restart, a gift wrap by its message's own time.
+     * Another follower's entry says nothing either.
      */
     private fun otherVersion(): List<Step> {
         fun liveV(v: Int, t: Long, sgv: Int): SignedEvent {
@@ -458,12 +462,45 @@ class SyncFixturesTest {
             val tags = listOf(listOf("gk", Wire.gk(g1.public)), listOf("expiration", (t + 5 + Wire.TTL_LIVE).toString()))
             return crypto.sign(d, UnsignedEvent(Wire.KIND_LIVE, crypto.encrypt(d.secret, g1.public, json), tags, t + 5))
         }
+
+        fun entry(by: KeyPair, version: Int, c: Char, at: Long): SignedEvent {
+            val carbs = tr("${c}0000000-0000-4000-8000-00000000000$c", "carbs", 30.0, at * 1000, if (by == w) "follower" else "phone")
+            val json = TreatmentCodec.encode(carbs).replaceFirst("\"v\":${Wire.TREATMENT_V}", "\"v\":$version")
+            val tags = f.treatment(by, g1.public, v.sid, carbs, at).tags
+            return crypto.sign(by, UnsignedEvent(Wire.KIND_DATA, crypto.encrypt(by.secret, g1.public, json), tags, at))
+        }
+
+        fun gift(rumor: Rumor, version: Int, at: Long): SignedEvent {
+            val json = RumorCodec.encode(rumor).replaceFirst("\"v\":${Wire.V}", "\"v\":$version")
+            return crypto.giftWrap(i, fol.public, rumor.kind, json, at, at + Wire.TTL_KEY_DELIVERY)
+        }
+        val none = JsonNull
+        val thisApp = JsonPrimitive("this")
+        val wearers = JsonPrimitive("wearer")
+        val key = Rumor.KeyDelivery(v.sid, 1, crypto.nsec(g1.secret), listOf(d.public.hex), relays)
+        val old = step("treatment-old", entry(d, Wire.TREATMENT_V - 1, 'a', now - 9 * Wire.DAY), "rejected:version", update = none)
+        val before =
+            step("treatment-before-it-updated", entry(d, Wire.TREATMENT_V - 1, 'c', now - 3600), "rejected:version", update = none)
         return listOf(
-            step("roster-1", roster(1, g1, listOf(d)), "accepted:roster", update = JsonNull),
-            step("live", live(d, g1, now - 300, 120, 0.0), "accepted:live", update = JsonNull),
-            step("live-newer", liveV(Wire.V + 1, now - 240, 124), "rejected:version", update = JsonPrimitive("this")),
-            step("live-readable", live(d, g1, now - 180, 126, 0.5), "accepted:live", update = JsonNull),
-            step("live-older", liveV(Wire.V - 1, now - 120, 128), "rejected:version", update = JsonPrimitive("wearer")),
+            step("key-1", gift(key, Wire.V, now - 10 * Wire.DAY), "accepted:key", update = none),
+            old,
+            // a newer version always counts: nothing but an update of this app reads it
+            step("treatment-of-a-newer", entry(d, Wire.TREATMENT_V + 1, 'b', now - 8 * Wire.DAY), "rejected:version", update = thisApp),
+            step("roster-1", roster(1, g1, listOf(d), listOf(w), at = now - 5400), "accepted:roster", update = none),
+            step("live", live(d, g1, now - 300, 120, 0.0), "accepted:live", update = none),
+            before,
+            restart("restart"),
+            old,
+            before,
+            step("key-older", gift(key, Wire.V - 1, now - 3 * Wire.DAY), "rejected:version", update = none),
+            step("live-newer", liveV(Wire.V + 1, now - 240, 124), "rejected:version", update = thisApp),
+            step("live-late", live(d, g1, now - 280, 122, 0.0), "accepted:live", update = thisApp),
+            step("live-readable", live(d, g1, now - 180, 126, 0.5), "accepted:live", update = none),
+            step("writer-older", entry(w, Wire.TREATMENT_V - 1, 'd', now - 170), "rejected:version", update = none),
+            step("live-older", liveV(Wire.V - 1, now - 120, 128), "rejected:version", update = wearers),
+            step("writer-readable", entry(w, Wire.TREATMENT_V, 'e', now - 60), "accepted:treatment", update = wearers),
+            step("key-again", gift(key, Wire.V, now - 50), "ignored:key-known", update = none),
+            step("notice-older", gift(Rumor.Declined, Wire.V - 1, now - 30), "rejected:version", update = wearers),
         )
     }
 

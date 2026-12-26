@@ -106,6 +106,10 @@ class SourcesContractTest {
         // MiniMed: your glucose through its notification and CareLink; someone else's through CareLink (docs/51)
         assertEquals(true, SourceKind.MiniMed.offered(Person.Yours))
         assertEquals(true, SourceKind.MiniMed.offered(Person.Theirs))
+        // the Dexcom app's notification: the model only, no reader yet; Dexcom Share: yours and theirs (docs/56)
+        assertEquals(false, SourceKind.DexcomApp.offered(Person.Yours))
+        assertEquals(true, SourceKind.DexcomShare.offered(Person.Yours))
+        assertEquals(true, SourceKind.DexcomShare.offered(Person.Theirs))
     }
 
     @Test
@@ -121,7 +125,7 @@ class SourcesContractTest {
             assertEquals(name, c.str("alertRole"), ROLES.getValue(role))
             checked++
         }
-        assertEquals("every Android pair is keyed", 13, checked)
+        assertEquals("every Android pair is keyed", 16, checked)
         for (c in sources.getValue("invalid").jsonArray.map { it.jsonObject }) {
             assertNull(SourceSpec.of(Person.of(c.str("person")), SourceKind.of(c.str("source"))))
         }

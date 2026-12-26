@@ -7,7 +7,7 @@ import SukraraTesting
 import Testing
 
 /// RelayPool over scripted sockets: no test opens a network connection.
-struct RelayPoolTests {
+@Suite(.endsInTime) struct RelayPoolTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
     let relay = "wss://relay.test.invalid"

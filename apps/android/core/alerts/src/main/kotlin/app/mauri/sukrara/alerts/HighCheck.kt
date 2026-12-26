@@ -55,6 +55,11 @@ class HighCheck(
         st = st.copy(recent = all.filter { newest - it.t <= KEEP_S })
     }
 
+    /** The clock was set back by [delta] s: what it keeps moves with it, as the alert engine's ([AlertEngine.shiftBack]). */
+    fun shiftBack(delta: Long) {
+        st = st.copy(askedAt = st.askedAt.shiftedBack(delta), recent = st.recent.map { it.shiftedBack(delta) })
+    }
+
     /**
      * The rules at [now]: [s] this phone's alert settings, [pump] the wearer's pump (null = not a pump wearer, or not the
      * wearer's phone), [rapid] the times of the boluses she gave (rapid treatments: never an automatic dose, SPEC §2),

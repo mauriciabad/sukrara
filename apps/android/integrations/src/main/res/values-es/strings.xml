@@ -245,9 +245,9 @@
     <string name="in_lv_glucose_summary">Desde que lo activas</string>
     <string name="in_lv_glucose_from">Desde el %1$s</string>
     <string name="in_lv_earlier">Enviar glucosa anterior</string>
-    <string name="in_lv_earlier_summary">Desde el %1$s</string>
+    <string name="in_lv_earlier_summary">Desde el %1$s · Puede que ya esté en LibreView, por eso te espera</string>
     <string name="in_lv_earlier_title">¿Enviar glucosa anterior?</string>
-    <string name="in_lv_earlier_text">También sube la glucosa de este sensor desde el %1$s. Si otra app ya la envió, LibreView la cuenta dos veces.</string>
+    <string name="in_lv_earlier_text">Tu glucosa desde el %1$s también sube. Si ya la envió otra app, otro móvil o este mismo antes de reinstalar Sukrara, LibreView la cuenta dos veces.</string>
     <string name="in_lv_earlier_send">Enviar</string>
     <string name="in_lv_entries_summary">Los tratamientos que añadas o cambies a partir de ahora; editar o borrar corrige lo que tiene LibreView</string>
     <string name="in_lv_footer">Sukrara usa la cuenta de LibreView con la que iniciaste sesión una vez (la de LibreLink o la app Libre 3): su email y contraseña se guardan cifrados en este teléfono, y la subida inicia sesión con ellos por sí sola. LibreView acepta un dispositivo que sube por cada app Libre: si otro dispositivo sube como la que usa Sukrara, Sukrara pregunta antes de tomar el relevo. Mientras la app Libre sube tu glucosa (LibreLinkUp es tu fuente), Sukrara envía solo tus tratamientos, como la otra app Libre, así que la subida de la app Libre sigue. La glucosa sube de un Libre 3 conectado a este teléfono o de un Libre 1 o 2 leído con Juggluco.</string>
@@ -535,6 +535,12 @@
     <string name="in_llu_sign_out_summary">Las lecturas que ya hay se quedan</string>
     <string name="in_llu_sign_out_title">¿Cerrar sesión en LibreLinkUp?</string>
     <string name="in_llu_sign_out_text">Sukrara no recibe glucosa hasta que vuelvas a iniciar sesión o elijas otra fuente. Las lecturas que ya hay se quedan.</string>
+    <string name="in_dxs_title">Dexcom Share</string>
+    <string name="in_dxs_status_page">La página de estado de Dexcom</string>
+    <string name="in_dxs_sensor_summary">Empezó %1$s · dura %2$s</string>
+    <string name="in_dxs_sensor_none">Di cuándo empezó, para ver los días que quedan y su final</string>
+    <string name="in_dxs_sign_out">Cerrar sesión en Dexcom Share</string>
+    <string name="in_dxs_sign_out_title">¿Cerrar sesión en Dexcom Share?</string>
     <string name="in_nss_title">Nightscout</string>
     <string name="in_nss_site">Sitio</string>
     <string name="in_nss_site_none">Sin conectar</string>
@@ -552,6 +558,9 @@
     <string name="in_tp_from_llu">Glucosa de LibreLinkUp</string>
     <string name="in_tp_from_llu_on">Se envía a Tidepool. Si tu cuenta de Tidepool enlaza LibreView (EE. UU.), desactívalo: contaría dos veces</string>
     <string name="in_tp_from_llu_off">Desactivado: Tidepool recibe tu glucosa de LibreView directamente</string>
+    <string name="in_tp_from_dexcom">Glucosa de Dexcom</string>
+    <string name="in_tp_from_dexcom_on">Se envía a Tidepool. Si tu cuenta de Tidepool enlaza Dexcom (EE. UU.), desactívalo: contaría dos veces</string>
+    <string name="in_tp_from_dexcom_off">Desactivado: Tidepool recibe tu glucosa de Dexcom directamente</string>
     <string name="in_tp_from_source">Glucosa y tratamientos de Nightscout</string>
     <string name="in_tp_from_source_summary">Desactivado: tu sitio puede enviarlos a Tidepool por sí mismo, y dos veces contarían doble</string>
     <string name="in_tp_from_source_on">Se envían a Tidepool. Si tu sitio también los envía, allí cuentan dos veces</string>
@@ -568,7 +577,7 @@
     <string name="in_lv_send_again_title">¿Enviar de nuevo a LibreView?</string>
     <string name="in_lv_send_again_text">Primero, en la app Libre, cierra sesión y vuelve a iniciarla con la misma cuenta. Cuando LibreLinkUp vuelva a recibir tu glucosa, Sukrara volverá a enviar tus tratamientos, y parará otra vez si la app Libre para.</string>
     <string name="in_lv_send_again">Enviar de nuevo</string>
-    <string name="in_minimed_listener">MiniMed Mobile y Omnipod 5</string>
+    <string name="in_minimed_listener">MiniMed Mobile, Omnipod 5 y música en el coche</string>
     <string name="in_minimed_report_subject">Sukrara no puede leer MiniMed Mobile %1$s</string>
     <string name="in_minimed_read_notification">Leer la notificación de MiniMed Mobile</string>
     <string name="in_minimed_read_on">Sin internet, como 1 min tarde. Apagado: solo CareLink</string>

@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -158,6 +159,9 @@ class MiniMedSourceTest {
         val got: MutableList<Reading>,
     )
 
+    /** The monotonic clock less the wall clock, ms. */
+    private var up = 0L
+
     private val logged = mutableListOf<String>()
     private val news = mutableListOf<Long>()
     private val changes = mutableListOf<Long>()
@@ -179,6 +183,7 @@ class MiniMedSourceTest {
                 onNews = { news += it },
                 onChanged = { changes += it },
                 wakes = wakes,
+                elapsed = { clock.now().toEpochMilli() + up },
             )
         source.start(backgroundScope)
         val got = mutableListOf<Reading>()
@@ -335,8 +340,54 @@ class MiniMedSourceTest {
             settle(r)
             assertEquals(MiniMedChannelState.WarmingUp, r.source.page.value.channel)
             assertEquals(SourceStatus.Connecting, r.source.status.value)
-            assertTrue(r.source.sensor.value is SensorState.WarmingUp)
+            assertEquals("no end is known", SensorState.WarmingUp(readyAt = null, saidAt = t0.plusSeconds(65)), r.source.sensor.value)
             assertEquals("Sensor getting ready", r.source.page.value.message)
+        }
+
+    private fun warmingSince(afterS: Long) = SensorState.WarmingUp(readyAt = null, saidAt = t0.plusSeconds(afterS))
+
+    /** *No data*'s quiet counts from the message (#344): one that comes and goes never makes it longer. */
+    @Test
+    fun `a warm-up message that comes back goes on from the first one, until a glucose`() =
+        runTest {
+            val r = run()
+            post(r, 65, message("Sensor getting ready"))
+            post(r, 3600, reconnecting())
+            assertEquals("not said now", SensorState.Active(endsAt = null), r.source.sensor.value)
+            post(r, 60, message("Sensor getting ready"))
+            assertEquals(warmingSince(65), r.source.sensor.value)
+            post(r, 60, message("Sensor out of touch"))
+            post(r, 60, message("Sensor getting ready"))
+            assertEquals(warmingSince(65), r.source.sensor.value)
+            // the sensor runs, and days later another one starts
+            post(r, 60, value("120 mg/dL"))
+            settle(r)
+            assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
+            clock.instant = t0.plusSeconds(500_000)
+            post(r, 0, message("Sensor getting ready"))
+            assertEquals(warmingSince(500_000), r.source.sensor.value)
+        }
+
+    /** Nothing new to say, so MiniMed may post its message once: it is said while the notification is up. */
+    @Test
+    fun `a warm-up message goes on without another post, until its notification goes or 2 h 15 min`() =
+        runTest {
+            val r = run()
+            post(r, 65, message("Sensor getting ready"))
+            clock.advance(Duration.ofHours(2))
+            settle(r)
+            assertEquals(MiniMedChannelState.WarmingUp, r.source.page.value.channel)
+            assertEquals(warmingSince(65), r.source.sensor.value)
+            clock.advance(Duration.ofMinutes(15))
+            settle(r)
+            assertEquals(MiniMedChannelState.NotPosting, r.source.page.value.channel)
+            assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
+            post(r, 60, value("120 mg/dL"))
+            post(r, 60, message("Sensor getting ready"))
+            r.source.removed()
+            settle(r)
+            assertEquals(MiniMedChannelState.NotPosting, r.source.page.value.channel)
+            assertEquals(SensorState.Active(endsAt = null), r.source.sensor.value)
         }
 
     @Test
@@ -348,6 +399,50 @@ class MiniMedSourceTest {
             r.source.posted(PKG, 1, snap(t0.plusSeconds(65), value("120 mg/dL")), vocab(1))
             settle(r)
             assertEquals(1, r.got.size)
+        }
+
+    /** Its posts are on the phone's clock: until that caught up they all looked read already (#355). */
+    @Test
+    fun `after the phone's clock is set back every post is a reading, also with the value from before`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("62 mg/dL"))
+            post(r, 300, value("62 mg/dL"))
+            settle(r)
+            assertEquals(2, r.got.size)
+            // 62 minutes: the pump's grid falls elsewhere on the phone's clock too
+            clock.advance(Duration.ofMinutes(-62))
+            r.source.posted(PKG, 1, snap(t0.plusSeconds(365), value("62 mg/dL")), vocab(1))
+            settle(r)
+            assertEquals("the post from before, handed again", 2, r.got.size)
+            repeat(3) {
+                post(r, if (it == 0) 60 else 294, value("62 mg/dL"))
+                val posted = clock.now()
+                settle(r)
+                assertEquals("post $it", 3 + it, r.got.size)
+                assertEquals("post $it", posted.minusSeconds(65), r.got.last().t)
+            }
+            assertEquals(SourceStatus.Live(r.got.last().t), r.source.status.value)
+        }
+
+    /** Put right again, or set back by less than the time between two posts: the grid falls elsewhere on the clock. */
+    @Test
+    fun `after the phone's clock is changed by minutes either way a steady value is a reading at once`() =
+        runTest {
+            val r = run()
+            post(r, 65, value("62 mg/dL"))
+            post(r, 300, value("62 mg/dL"))
+            settle(r)
+            assertEquals(2, r.got.size)
+            for ((i, by) in listOf(-2L, 62L).withIndex()) {
+                clock.advance(Duration.ofMinutes(by))
+                up -= by * 60_000 // the monotonic clock never jumps
+                post(r, 294, value("62 mg/dL"))
+                val posted = clock.now()
+                settle(r)
+                assertEquals("changed by $by min", 3 + i, r.got.size)
+                assertEquals(posted.minusSeconds(65), r.got.last().t)
+            }
         }
 
     @Test
@@ -408,6 +503,30 @@ class MiniMedSourceTest {
             post(r, 65, value("120 mg/dL"))
             settle(r)
             assertTrue(r.got.none { it.source == SourceId.MiniMed })
+        }
+
+    /** The phone's clock set back an hour: CareLink's 62 of an hour ago would look taken now (#355). */
+    @Test
+    fun `beside the notification CareLink's old readings that look new are left out`() =
+        runTest {
+            val hourAgo = MutableStateFlow(true)
+            val batches = MutableSharedFlow<List<Reading>>()
+            val r = run(careLink = CareLinkFeed(readings = batches, ahead = MutableStateFlow(true), old = hourAgo))
+            val old = Reading(t0, 62, null, SourceId.CareLink)
+            batches.emit(listOf(old))
+            runCurrent()
+            assertEquals(emptyList<Reading>(), r.got)
+            // a phone a few minutes slow: a new low, also with the notification dead
+            hourAgo.value = false
+            batches.emit(listOf(old))
+            runCurrent()
+            assertEquals(listOf(old), r.got)
+            // CareLink alone has no other clock beside it
+            hourAgo.value = true
+            r.source.setCareLinkOnly(true)
+            batches.emit(listOf(old))
+            runCurrent()
+            assertEquals(2, r.got.size)
         }
 
     /** MiniMed's alert layout (#288) with [header] as its title, posted as [key] [afterS] seconds on. */

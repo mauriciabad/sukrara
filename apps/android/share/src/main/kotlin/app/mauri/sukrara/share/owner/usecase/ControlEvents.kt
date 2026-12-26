@@ -140,7 +140,7 @@ internal object ControlEvents {
         )
     }
 
-    fun newSid(random: RandomBytes): String = random.next(32).joinToString("") { "%02x".format(it) }
+    fun newSid(random: RandomBytes): String = random.next(32).toHexString()
 
     private fun avatar(json: String?): Avatar? = json?.let { Avatar.of(Json.parseToJsonElement(it)) }
 }

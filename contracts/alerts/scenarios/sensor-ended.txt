@@ -1,0 +1,323 @@
+# *Sensor ended* on a device that doesn't read the wearer's own sensor: a follower's phone, every Mac (SPEC.md §10, #343)
+
+scenario A sensor goes on 11 min past its end and stops: a follower hears it once, 15 min after the last reading
+ended
+  0  glucose 120
+  1  sensor ended, sensor on      # past its end, still sending: nothing to say
+ 13  sensor off                   # the last reading at 12
+ 27                               => follower Sensor ended   # and no more: No data stays quiet, nothing repeats
+300
+
+scenario Out of range before the end: No data as ever, and at the end Sensor ended takes its place
+ended
+  0  glucose 120
+  1  sensor off
+ 20                               => No glucose data
+ 40  sensor ended                 => clear no_data; follower Sensor ended
+200
+
+scenario The wearer's phone says that it ended while the sensor still sends (0.26.0 says it at the planned end): nothing until the readings stop
+ended
+  0  glucose 120
+  1  sensor ended, sensor said, sensor on
+ 12  sensor said, sensor off      # the last reading at 11
+ 26                               => follower Sensor ended
+ 60
+
+scenario A sensor that fails before its end, said by the wearer's phone: 15 min after the last reading, never at the planned end
+ended
+  0  glucose 120
+  1  sensor off, sensor started   # a new one, 15 days ahead
+ 10  sensor on
+ 30  sensor off, sensor said      # it failed, the last reading at 29
+ 44                               => follower Sensor ended
+ 48
+
+scenario Readings that come back for a moment take it away, and when they stop again it is there without sound
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 31  sensor off
+ 45                               => follower resume sensor_ended
+ 60  follower swipe sensor_ended
+100  follower restart             # swiped away it stays away, and nothing has come back since
+120
+
+scenario Readings back for 15 min since the last ring, gaps or not: the next stop rings too, also after a restart
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 31  sensor off                   # one reading, at 30
+ 45                               => follower resume sensor_ended
+ 47  sensor on                    => follower clear sensor_ended   # 17 min after the first one back
+ 48  sensor off, follower restart
+ 63                               => follower Sensor ended
+ 70  sensor on                    => follower clear sensor_ended
+ 71  sensor off                   # one reading since that ring
+ 85                               => follower resume sensor_ended
+ 88
+
+scenario Mute all holds the next ring as it does the first
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 50  follower mute all 1h
+ 51  sensor off                   # the last reading at 50
+110                               => follower Sensor ended
+112
+
+scenario A reading that comes back takes it away, although the wearer's phone still says that the sensor ended
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor said, sensor on       => follower clear sensor_ended
+ 31
+
+scenario A new sensor takes it away
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor started               => follower clear sensor_ended
+ 60
+
+scenario The next sensor rings too
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor started               => follower clear sensor_ended
+ 95  sensor on
+100  sensor ended, sensor off
+114                               => follower Sensor ended
+120
+
+scenario The follower's Mute all holds it until its end
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  follower mute all 1h
+  6  sensor off
+ 65                               => follower Sensor ended
+ 66
+
+scenario A restart shows it again without sound; swiped away it stays away
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 25  follower restart             => follower resume sensor_ended
+ 45  follower swipe sensor_ended
+ 46  follower restart
+120
+
+scenario The follower's app starts after the readings stopped: they get 15 min to come first
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 10  follower restart
+ 25                               => follower Sensor ended
+ 60
+
+scenario Turned off on this device it says nothing; turned on again it does
+ended
+settings sensor.ended=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 60  set sensor.ended=on          => follower Sensor ended
+ 70  set sensor.ended=off         => follower clear sensor_ended
+ 71
+
+scenario A follower whose own low is up past the sensor's end hears both
+mirror
+ended
+settings low.repeat=0
+  0  glucose 62                   => Low glucose; follower Low glucose
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => clear low; follower clear low; follower Sensor ended   # too old for a level alert
+ 60
+
+scenario Readings that have come back for an hour are another sensor's, which nobody logged: when they stop, No data rings as ever
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off                   # the last reading at 4
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 95  sensor off                   # the last reading at 94, 64 min after the first one
+114                               => follower No glucose data
+130  sensor on                    => follower clear no_data
+131
+
+scenario The night after a change nobody logged: readings for 50 min, and the stop rings
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 81  sensor off                   # the last reading at 80
+ 95                               => follower Sensor ended
+480
+
+scenario The hour goes on when they stop in between
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 70  sensor off                   # the last reading at 69
+ 84                               => follower Sensor ended
+ 95  sensor on                    => follower clear sensor_ended   # 65 min after the first one back: another sensor's
+100  sensor off                   # the last reading at 99
+119                               => follower No glucose data
+130
+
+scenario A new sensor that somebody does log starts anew: past its own end No data is quiet and Sensor ended rings
+mirror own
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  sensor on                    => follower clear sensor_ended
+ 95  sensor started
+160  sensor on
+170  sensor ended, sensor off
+184                               => follower Sensor ended
+260
+
+scenario A reading more than a day past the end is another sensor's: No data rings on every device, and Sensor ended doesn't
+mirror own
+ended
+   0  readings every 10, glucose 120
+   1  sensor ended, sensor on
+1455  sensor off                  # the last reading at 1451, a day and 10 min past the end
+1471                              => No glucose data; follower No glucose data
+1500
+
+scenario A reading less than a day past the end may still be the same sensor's
+mirror own
+ended
+   0  readings every 10, glucose 120
+   1  sensor ended, sensor on
+1430  sensor off                  # the last reading at 1421
+1436                              => follower Sensor ended
+1500
+
+scenario A ring that a reading of the same answer takes back at once told nothing: the next stop rings, and that one counts
+ended
+  0      glucose 120
+  1      sensor ended, sensor on
+  5      sensor off               # the last reading at 4, so it rings at 19:01
+ 19:05   sensor on                => follower Sensor ended; follower clear sensor_ended
+ 25      sensor off               # the last reading at 24:05
+ 39:10   sensor on                => follower Sensor ended; follower clear sensor_ended
+ 45      sensor off               # the last reading at 44:10
+ 59                               => follower resume sensor_ended
+ 90
+
+scenario No data off only at night: shown without sound, and it rings when the night ends
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower resume sensor_ended
+360                               => follower Sensor ended
+600
+
+scenario Swiped away in the night it has told the person: no ring in the morning
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower resume sensor_ended
+ 60  follower swipe sensor_ended
+100  follower restart
+600
+
+scenario Readings that come back in the night take it away, and nothing rings in the morning
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower resume sensor_ended
+ 30  sensor started               => follower clear sensor_ended
+100  sensor on
+600
+
+scenario A second stop in the night is held too, also over a restart, and the morning rings once
+at 21:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 50  sensor on                    => follower clear sensor_ended
+ 80  sensor off                   # the last reading at 79
+ 94                               => follower resume sensor_ended
+200  follower restart             => follower resume sensor_ended
+600                               => follower Sensor ended
+700
+
+scenario Mute all that ends in the night leaves it to the morning
+at 01:00
+ended
+settings night=on night.no_data=off
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off, follower mute all 1h
+ 65                               => follower resume sensor_ended
+360                               => follower Sensor ended
+400
+
+scenario Readings that always come 16 min late: they still come, so it rings again only once they have stopped
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+ 30  glucose 120 age 16, sensor on   # a new sensor that nobody logged, over a slow upload
+400  sensor off                   # the last one came at 399
+414                               => follower Sensor ended
+480
+
+scenario Missed readings that come right after a start: the next stop rings 15 min after them, not after the start's own 15
+ended
+  0  glucose 120
+  1  sensor ended, sensor on
+  5  sensor off
+ 19                               => follower Sensor ended
+100  follower restart             => follower resume sensor_ended
+105  glucose 120 age 30, sensor on   # one of 75, 56 min after the ring
+106  sensor off
+120                               => follower Sensor ended
+200

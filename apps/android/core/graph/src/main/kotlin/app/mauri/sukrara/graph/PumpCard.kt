@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.model.pump.PumpPeak
 import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.PumpTimeLeft
 import app.mauri.sukrara.core.model.pump.PumpUsual
 import app.mauri.sukrara.core.model.pump.SetConfig
@@ -59,7 +60,7 @@ enum class PumpShapeKind(
  * which it is old (struck, "22m ago": [PumpFresh.staleAfterS]); [lost] = the age from which the shape says "no data"
  * ([PumpFresh.lostAfterS]); [chart] = what the chart draws under its plot ([PumpChart]: the stored active insulin, the
  * floor line; null = none); [automation] = the automation level the source said (null = it says none) and
- * [automationT] its own time (null = [t]): while it is automatic, or old, the pump corrects highs itself or may, so the card
+ * [automationT] its own time (null = [t]): while it is automatic, unsaid, unknown or old, the pump corrects highs itself or may, so the card
  * hides *Take insulin* ([StatusBadge.card]); [parts] = the parts she looks after (the badge stack over the sensor
  * badge, [PumpBadges]); [iobT] = active insulin's own time when it came after the rest (null = [t]: [numberT]).
  */
@@ -353,8 +354,8 @@ data class PumpCard(
          * lock-screen widget): [of] with her boluses taken from the [treatments] the surface already has (the pump's
          * boluses when it sends their details, else the rapid insulin she logged; deleted ones never count:
          * [PumpList.given]), at the surface's own [now], so a picture drawn long after the data strikes it by its own age.
-         * Pump data this can't work out (a source's or a stored row's) leaves the card without its pump, never the person
-         * without their glucose: it is asked at every start, for every surface (#315).
+         * Pump data this can't work out (a source's or a stored row's) leaves the card without its pump's numbers and states
+         * ([unread]), never the person without their glucose: it is asked at every start, for every surface (#315).
          */
         @Suppress("TooGenericExceptionCaught") // out of memory too
         fun forCard(
@@ -363,16 +364,23 @@ data class PumpCard(
             treatments: List<Treatment>,
             params: PumpParams = PumpParams(),
         ): PumpCard? {
-            if (state.source == null || state.status == null) return null
+            if (state.source == null) return null
+            val status = state.status ?: return null
             val rapid = treatments.filter { it.kind == TreatmentKind.RapidInsulin && !it.deleted }.map { it.at.epochSecond to it.amount }
             // each unit once: with the pump's bolus details, only its boluses came from the reservoir (PumpList.given)
             return try {
                 of(state, now, params, PumpList.given(rapid, state.boluses), siteEntries(treatments))
             } catch (e: Throwable) {
                 Survived.report("pump card", e)
-                null
+                unread(status)
             }
         }
+
+        /**
+         * A pump is used but its data couldn't be worked out: nothing of it is drawn (no shape, state or part), and with its
+         * automation unsaid a high shows no *Take insulin* ([StatusBadge.shown]): the pump may be correcting it (#339).
+         */
+        private fun unread(status: PumpStatus) = PumpCard(t = status.t, iob = null, sendsIob = false, rate = null)
 
         /** Her *Set changed* entries as the set's rules read them (a writer follower's as [PartBy.Follower]). */
         fun siteEntries(treatments: List<Treatment>): List<SiteEntry> =

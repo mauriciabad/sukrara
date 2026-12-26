@@ -13,7 +13,11 @@
     ".yml",
     ".yaml",
     ".mc",
-    ".jungle"
+    ".jungle",
+    ".cs",
+    ".csproj",
+    ".props",
+    ".xaml"
   ],
   "header_exempt": [
     "*.gradle.kts",
@@ -69,6 +73,16 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--llu\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--dexcom\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "let server = Here(", "reason": "debug builds only: a phone of a dev run's made-up home network, answered by this PC; without a server here it isn't there (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara/Updater/UpdateFeed.cs", "contains": "XNamespace sparkle = \"http://", "reason": "the name of the feed's XML namespace, never opened: the feed itself is https only (UpdateFeedTests)"},
+    {"path": "apps/windows/src/Sukrara.Core/Nightscout/NightscoutSite.cs", "contains": "scheme == \"http\" && !IsLoopback(host)", "reason": "NightscoutSite.swift's twin: reads the address typed and refuses http:// except to this PC (localhost or a real loopback address, never a name); opens nothing"},
+    {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "loopbackServer(\"http://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: LibreLinkUp's and Dexcom Share's calls go to tools/'s made-up servers on this computer; loopbackServer refuses any other host"},
+    {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "LoopbackRelay(url: URL(string: \"ws://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: the made-up relay (tools/relay/wearer.py) on this computer, behind the same loopbackServer guard"},
+    {"path": "apps/ios/App/Live/SharingRelays.swift", "contains": "URL(string: \"ws://127.0.0.1:", "reason": "debug builds on a simulator only (#if DEBUG, targetEnvironment(simulator)), started with -relay: followers over tools/relay on this computer, instead of the real relays that a simulator never reaches"},
+    {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
+    {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "contains": "http://127.0.0.1:9", "reason": "debug builds only (#if DEBUG): where a made-up sensor's LibreView goes without a made-up server: nowhere (loopback, the discard port)"},
     {
       "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
       "contains": "\"http\",",
@@ -155,9 +169,14 @@
       "reason": "Mac Juggluco on this network (opt-in switch, off by default; Settings says it is plain http): built only from a LanAddress that isPrivate (10/8, 172.16/12, 192.168/16), never a public address or a name"
     },
     {
-      "path": "apps/macos/Sources/SukraraApp/Launch/DevOnline.swift",
-      "contains": "url.scheme == \"http\", [\"127.0.0.1\", \"localhost\"]",
-      "reason": "debug builds only (#if DEBUG), a dev run that asks for it (SUKRARA_DEV_LIBRELINKUP): LibreLinkUp's calls go to tools/librelinkup-probe/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io, so the online journeys are walked on the app (docs/44 Appendix G finding 17); the connection is URLSessionLibreLinkUpHTTP's (network_ok)"
+      "path": "apps/windows/logic/src/main/kotlin/lan/LanAddress.kt",
+      "contains": "val url get() = \"http://$host:$port\"",
+      "reason": "Juggluco on this network, on a computer (docs/67; the person looks for a phone and chooses it, and its page says that it is plain http): built only from a LanAddress, which can't be made of anything but an IPv4 address written as four numbers in 10/8, 172.16/12 or 192.168/16, never a public address, a name or this computer (LanRulesTest)"
+    },
+    {
+      "path": "apps/macos/Sources/SukraraShare/LoopbackHTTP.swift",
+      "contains": "url.scheme == \"http\"",
+      "reason": "debug builds only (#if DEBUG), a Mac dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE) or an iPhone debug build started with -fakeServers: LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
     },
     {
       "path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/LaunchPlan.kt",
@@ -166,6 +185,14 @@
     }
   ],
   "network_ok": [
+    {"path": "apps/windows/src/Sukrara/Settings/SignInWindow.cs", "reason": "THE window of a service's own sign-in page (MiniMed's, docs/67 'Medtronic's own page'), in Windows' WebView2: opens the one https address the logic gives when the person presses Sign in to CareLink…; any page that isn't https is stopped (data: only in debug builds, the made-up page), nothing of it is read or kept"},
+    {"path": "apps/windows/src/Sukrara.Share/Http.cs", "reason": "THE Windows app's one HTTP client (URLSession's twin) for every source: https with Windows' own certificate check, no redirect followed, no cookie kept; plain http only for a request that says AllowCleartext (HttpTests), which only Juggluco on this network and Nightscout on this PC may; tests use fakes or a loopback server"},
+    {
+      "path": "apps/windows/logic/src/main/kotlin/lan/LanHttp.kt",
+      "reason": "THE client of Juggluco on this network on a computer (docs/67), also under Android's JugglucoSource there: each of its sockets connects only to a LanAddress (a written home-network IPv4 address), whatever the URL says; no redirect followed, no name looked up, no proxy of the system asked, no TLS, no cookie; an answer has a largest size; nothing listens. The API secret goes only to a phone that refused without it. In a test build the home network is made up (TestServers.MadeUpHome): servers of this computer behind home addresses, and nothing else (LanRulesTest, OnThisNetworkTest)"
+    },
+    {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "reason": "debug builds only (#if DEBUG): the made-up sensor's scan is answered by tools of this computer, at the address the debug run names"},
+    {"path": "apps/ios/Sensor/Sources/SukraraSensor/AppCredential.swift", "reason": "the Libre 3's public app credential, fetched once from the fixed https addresses of AppCredential.addresses, without cookies or anything of the person's; other bytes than the known ones are thrown away"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"
@@ -191,6 +218,10 @@
       "reason": "local Juggluco on this phone: the fixed loopback base URL (LOCAL_URL); no user-entered host"
     },
     {
+      "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/dexcomshare/DexcomShare.kt",
+      "reason": "THE Dexcom Share client (the Dexcom Share source, docs/56): three POSTs, https only to share2.dexcom.com, shareous1.dexcom.com or share.dexcom.jp (DexcomRegion's fixed hosts), redirects never followed, no cookies; another base only from tests (loopback) or a debug build's DEXCOMSHARE command (src/debug, tools/dexcom-share-fake on loopback / 10.0.2.2)"
+    },
+    {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/libreview/LibreLinkUp.kt",
       "reason": "THE LibreLinkUp client (the LibreLinkUp source and the LibreView sign-in): https only to api.libreview.io or api-<region>.libreview.io (region validated as 2-3 lower-case letters), redirects never followed; another scheme or host only from tests (loopback) or a debug build's LIBRELINKUP command (src/debug, loopback / 10.0.2.2)"
     },
@@ -203,7 +234,7 @@
       "reason": "LibreView receiver-ID sign-in: https only, fixed host api.libreview.io or api-<region>.libreview.io (region validated as 2-3 lower-case letters)"
     },
     {
-      "path": "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/transport/WebSocket.kt",
+      "path": "apps/android/share/src/main/kotlin/app/mauri/sukrara/share/transport/OkHttpWebSockets.kt",
       "reason": "Nostr sharing: relay WebSockets to the URLs RelayPool keeps through the launch's RelayAccess: release builds wss:// only (Wire.secureRelays); a debug build's RELAYS choice may add a local ws:// test relay (cleartext permitted only to 10.0.2.2 / loopback by the debug network security config)"
     },
     {
@@ -255,6 +286,10 @@
       "reason": "Mac LibreLinkUp source (Settings › Source): URLSessionLibreLinkUpHTTP's login POST and GETs to https://api.libreview.io or a region's https://api-<region>.libreview.io only (LibreLinkUpApi builds every URL; a region is 2-3 lower-case letters, contracts/sources/librelinkup/login.json), redirects refused, an ephemeral session; tests use FakeLibreLinkUpHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
     },
     {
+      "path": "apps/macos/Sources/SukraraShare/DexcomShare/DexcomShareApi.swift",
+      "reason": "Mac Dexcom Share source (Settings › Source, docs/56): URLSessionDexcomShareHTTP's three POSTs, https only to share2.dexcom.com, shareous1.dexcom.com or share.dexcom.jp (DexcomShare.Region's fixed hosts; DexcomShareApi builds every URL), redirects refused, an ephemeral session without cookies; tests use FakeDexcomShareHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
+    },
+    {
       "path": "apps/macos/Sources/SukraraShare/CareLink/CareLinkApi.swift",
       "reason": "Mac MiniMed source, CareLink channel (Settings › Source): URLSessionCareLinkHTTP's discovery and SSO GETs, token / revoke POSTs and data calls, every URL https on Medtronic's hosts (*.minimed.eu / *.minimed.com, CareLink.hostOK, contracts/sources/carelink/discovery.json), redirects refused, an ephemeral session; tests use FakeCareLinkHTTP; dev, fixture and snapshot runs never start it (LaunchMode)"
     },
@@ -272,13 +307,35 @@
     }
   ],
   "durations_ok": {},
+  "back_ok": [
+    {"path": "apps/android/core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/field/ListSearchBar.kt", "contains": "ds_ic_arrow_back", "reason": "the open search's arrow, a window over the page: it closes the search, as Back does there"},
+    {"path": "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/search/SettingsSearch.kt", "contains": "ds_ic_arrow_back", "reason": "the open search's arrow, a window over the page: it closes the search, as Back does there"},
+    {"path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/minimed/CareLinkSignInActivity.kt", "contains": "BackHandler(enabled = inside)", "reason": "a site in a window of its own: Back goes back inside the site; on its first page it is off and the system closes the window"},
+    {"path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/history/LibreViewDownloadActivity.kt", "contains": "BackHandler(enabled = inside)", "reason": "a site in a window of its own: Back goes back inside the site; on its first page it is off and the system closes the window"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/QuickTreatmentActivity.kt", "contains": "BackHandler(enabled = stored.isNotEmpty() && !leaving)", "reason": "the quick actions window, not a page: with a side already saved, Back closes it saying so, with Undo"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt", "contains": "BackHandler(enabled = open)", "reason": "the treatment dialog, not a page: Back folds what is unfolded in it first"},
+    {"path": "apps/android/feature/treatments/src/main/kotlin/app/mauri/sukrara/feature/treatments/TreatmentDialog.kt", "contains": "BackHandler(enabled = choosing)", "reason": "the treatment dialog, not a page: Back leaves the choice open in it first"},
+    {"path": "apps/android/pen/src/main/kotlin/app/mauri/sukrara/pen/Components.kt", "contains": "PredictiveBackHandler(", "reason": "the pen moment, a window of its own: its preview shrinks it toward the edge swiped"},
+    {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/AddSetActivity.kt", "contains": "rememberNavBackStack(", "reason": "Add infusion set over the quick actions window: the same pages in the shared host, Back on the first returns to that window"},
+    {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/AddSetActivity.kt", "contains": "ScreenHost(", "reason": "Add infusion set over the quick actions window: the same pages in the shared host, Back on the first returns to that window"},
+    {"path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/help/HelpActivity.kt", "contains": "ScreenHost(", "reason": "the report in a process of its own, where the app's navigation can't run: the shared host over its own pages"},
+    {"path": "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/SetupScreens.kt", "contains": "ScreenHost(", "reason": "the steps a setup step opened from Settings goes on to: one view model, pages in the shared host over each other"}
+  ],
   "greyed_ok": [
+    {"path": "apps/ios/App/Home/GraphTouch.swift", "contains": " panGestureRecognizer.isEnabled =", "reason": "off and on at once ends a swipe (`endSwipe`: a second finger made it a zoom, or an alert brought the graph back to now): a gesture, no control"},
+    {"path": "apps/windows/src/Sukrara.App/Alerts/SystemSoundOutput.cs", "contains": "mine.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which must not pause an alert's sound"},
+    {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "if (secret != null) secret.IsEnabled = !value;", "reason": "a password while its form is being sent (a PasswordBox has no read-only): the form's button says One moment… beside it"},
+    {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "item.IsEnabled = false;", "reason": "a menu's line: its reason stands in the menu itself, at the line's right edge (KeyboardAcceleratorTextOverride), and Narrator reads it (HelpText)"},
+    {"path": "apps/windows/src/Sukrara.App/System/WindowsVoice.cs", "contains": "player.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which aren't for a spoken glucose"},
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
   "sensor_rate_ok": {
+    "apps/ios/App/Sharing/KotlinSharing.swift": "the wire: what goes to followers is the sensor's own rate (PROTOCOL-v2; Android's Publishing.kt sends it)",
+    "apps/windows/src/Sukrara.Core/Model/Reading.cs": "the model: the stored field (Reading.swift's twin)",
+    "apps/ios/Sensor/Sources/SukraraSensor/Libre3Driver.swift": "an input: the Libre 3's own rate, read from its message (Libre3Driver.kt's place on the iPhone)",
     "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/Reading.kt": "the model: the stored field and LO / HI normalising (a flag has no rate)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/db/Repositories.kt": "storage: the history keeps the sensor's own rate",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/RecentReadings.kt": "storage: the device-protected window keeps the sensor's own rate",
@@ -289,9 +346,12 @@
     "apps/macos/Sources/SukraraCore/Model/Reading.swift": "the model: the stored field (Codable key rate) and LO / HI normalising",
     "apps/macos/Sources/SukraraCore/Stores/ReadingsFileStore.swift": "storage: readings.csv keeps the sensor's own rate",
     "apps/macos/Sources/SukraraCore/Export/GlucoseCsv.swift": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
+    "apps/macos/Sources/SukraraCore/Import/HistoryFile.swift": "reads a Sukrara export's rate column back: the sensor's own, stored as it came",
+    "apps/windows/src/Sukrara.Core/Export/GlucoseCsv.cs": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
     "apps/macos/Sources/SukraraShare/Lan/JugglucoApi.swift": "an input: Juggluco's rate is the sensor's own",
     "apps/macos/Sources/SukraraCore/Nightscout/NightscoutEntries.swift": "an input: a Nightscout entry's 5-minute delta / 5 is its uploader's rate (contracts/sources/nightscout/entries.json)",
     "apps/macos/Sources/SukraraCore/LibreLinkUp/LibreLinkUp.swift": "an input: LibreLinkUp's TrendArrow as the live reading's rate (contracts/sources/librelinkup/graph.json)",
+    "apps/macos/Sources/SukraraCore/DexcomShare/DexcomShare.swift": "an input: Dexcom Share's Trend as the reading's rate (contracts/sources/dexcomshare)",
     "apps/macos/Sources/SukraraCore/CareLink/CareLink.swift": "an input: the pump's arrow (lastSGTrend) as the newest reading's rate (D3, contracts/sources/carelink/display.json)",
     "apps/macos/Sources/SukraraShare/Follower/FollowerRuntime.swift": "the wire: a follower decodes the wearer's r / rate100 as the sensor's own rate",
     "apps/macos/Sources/SukraraApp/Launch/FixtureFollower.swift": "synthetic fixture readings for snapshots and tests, built with a sensor rate",
@@ -299,6 +359,9 @@
     "apps/macos/Sources/SukraraApp/Windows/WindowSnapshots.swift": "synthetic snapshot readings, built with a sensor rate"
   },
   "trend_annotate_ok": {
+    "apps/windows/src/Sukrara.App/Launch/FixtureModel.cs": "a debug build's made-up person (#if DEBUG): its readings are annotated as the one place would, and never leave the run",
+    "apps/windows/src/Sukrara/Alerts/AlertTryout.cs": "a dev run's real notifications of made-up alerts (#if DEBUG, docs/QA.md): its readings are annotated as the one place would",
+    "apps/ios/App/Live/Readings.swift": "THE one place on the iPhone: the hub's readings, worked out as they come in, before the card, the log and the alerts read them",
     "apps/android/widgets/src/main/kotlin/app/mauri/sukrara/widgets/WidgetPreview.kt": "the widget picker's made-up sample day: never stored, so it never passes through TrendReadings; without it the picker shows the no-trend ring (#315)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt": "THE one place on Android: every read of the readings repository",
     "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/TrendArrowPage.kt": "the Trend arrow page previews what each choice would show for the same readings",
@@ -339,11 +402,11 @@
     "android.permission.POST_PROMOTED_NOTIFICATIONS": "the Live Update chip and the sensor-end countdown (:monitor; verify-apk.sh requires it)",
     "android.permission.RECEIVE_BOOT_COMPLETED": "monitoring and the alert check start again after a reboot (:monitor; also androidx.work)",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "the alert checklist's No battery restrictions: monitoring must not be killed (:monitor)",
-    "android.permission.USE_EXACT_ALARM": "the alert check rings on time in Doze with the service dead (:monitor)",
+    "android.permission.USE_EXACT_ALARM": "the alert check rings on time in Doze with the service dead; on Android 17 also what lets an alert that Sukrara plays itself sound after a restart (#372; :monitor)",
     "android.permission.USE_FULL_SCREEN_INTENT": "the urgent-low alarm over the lock screen (:monitor)",
     "android.permission.ACCESS_NOTIFICATION_POLICY": "Do Not Disturb access: alarm-level alerts override a mode that silences alarms (:monitor)",
     "android.permission.VIBRATE": "alert and pen-read haptics (:monitor, :pen)",
-    "android.permission.WAKE_LOCK": "androidx.work (the pen sync worker, the updater's workers); Sukrara takes no wake lock itself",
+    "android.permission.WAKE_LOCK": "androidx.work (the pen sync worker, the updater's workers); an alert that Android didn't sound: the phone stays awake for the seconds until Sukrara has (#372; :monitor AndroidRingPhone)",
     "android.permission.REQUEST_INSTALL_PACKAGES": "the GitHub version installs its own checked update with PackageInstaller (#188; :update, the full flavor only: play_permissions removes it)",
     "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION": "Install updates automatically (opt-in): Android 12+ skips its prompt only for an installer declaring it (#188; :update, the full flavor only: play_permissions removes it)",
     "android.permission.READ_CALENDAR": "sensor end in the calendar, opt-in (:monitor SensorCalendar)",
@@ -367,6 +430,7 @@
   },
   "queries": {
     "package:com.google.android.calendar": "open the sensor-end event in Google Calendar (:monitor, :app, :feature:settings)",
+    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone); the glucose on the music's cover in the car, and the widgets follow each reading while they may be on the car's screen (#366; :car AndroidCarLink)",
     "package:tk.glucodata": "Juggluco: pens through Juggluco, Settings › Sensor's Open Juggluco and Juggluco's own icon on its rows (:pen, :feature:settings, :core:designsystem AppIcons)",
     "package:com.eveningoutpost.dexdrip": "xDrip+'s own icon on the xDrip+ server row when it is installed (:core:designsystem AppIcons)",
     "package:com.google.android.healthconnect.controller": "Health Connect's own icon on its row (Google's builds; :core:designsystem AppIcons)",
@@ -382,6 +446,8 @@
     "intent:com.librelink.app.ThirdPartyIntegration.GLUCOSE_READING": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.SENSOR_ACTIVATE": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:glucodata.Minute": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
+    "intent:android.intent.action.MEDIA_BUTTON": "the music apps' own receivers for media keys, which Sukrara's session in the car names so that the headphones' play button still finds them after an alert (#366; :car SessionWatch)",
+    "intent:android.media.browse.MediaBrowserService": "the music apps, only to say by its name whose card in the car has the glucose (#366; :car CarModule)",
     "intent:android.support.customtabs.action.CustomTabsService": "CareLink's sign-in in the browser's Auth Tab: the browser that can open one (docs/51 D5; :integrations CareLinkSignInActivity)",
     "package:com.freestylelibre3.app": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",
     "package:com.freestylelibre3.app.us": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",
@@ -447,6 +513,8 @@
     "package:com.medtronic.diabetes.minimedmobile.eu": "MiniMed Mobile: the MiniMed source reads its notification (createPackageContext, its version and signature; docs/51), its own icon on the source's rows (:core:designsystem AppIcons), and a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
     "package:com.medtronic.diabetes.minimedmobile.us": "MiniMed Mobile: the MiniMed source reads its notification (createPackageContext, its version and signature; docs/51), its own icon on the source's rows (:core:designsystem AppIcons), and a loop or pump app that may hold the CGM: home never offers to read the sensor in Sukrara while one is installed (MoveRules.LOOP_APPS, docs/44 'The move'; :integrations)",
     "package:com.dexcom.g7": "the Dexcom app's own icon on the map of how the glucose arrives when it is installed: it has to stay beside a G7 Sukrara reads (:core:designsystem AppIcons, FlowLine)",
+    "package:com.dexcom.d1plus": "the Dexcom ONE+ app's own icon and its *Open the Dexcom app*, when it shares the glucose with Dexcom Share from this phone (:core:designsystem AppIcons)",
+    "package:com.dexcom.g6": "the Dexcom G6 app's own icon and its *Open the Dexcom app*, the same (:core:designsystem AppIcons)",
     "package:com.medtronic.diabetes.carepartner": "CareLink Connect (outside the US): its own icon on the CareLink rows when it is installed (MiniMed CareLink in the source picker and Settings › Source, CareLink's account and import rows; :core:designsystem AppIcons)",
     "package:com.medtronic.diabetes.carepartner.us": "CareLink Connect US: its own icon on the CareLink rows when it is installed (MiniMed CareLink in the source picker and Settings › Source, CareLink's account and import rows; :core:designsystem AppIcons)"
   },
@@ -462,6 +530,8 @@
     {"word": "en vivo", "in": "actualización en vivo", "reason": "Android's own name for a Live Update, as its settings show it"},
     {"word": "en vivo", "in": "actualizaciones en vivo", "reason": "Android's own name for Live Updates, as its settings show it"},
     {"word": "teléfono", "in": "número de teléfono", "reason": "a number to call, not the device"},
+    {"word": "teléfono", "in": "correo o teléfono", "reason": "the phone number an account can be named by, not the device"},
+    {"word": "teléfono", "in": "Un teléfono empieza con", "reason": "a phone number, not the device"},
     {"word": "chart", "in": "Connect charts", "reason": "the verb: Garmin Connect charts the glucose saved with an activity"},
     {"word": "long insulin", "in": "how long insulin", "reason": "how long / insulin: two things, not the long-acting one"}
   ],

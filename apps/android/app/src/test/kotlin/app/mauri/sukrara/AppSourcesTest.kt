@@ -249,7 +249,14 @@ class AppSourcesTest {
             sources.set(SourceSpec(Person.Theirs, SourceKind.Nightscout))
             readings.upsert(listOf(reading(0, SourceId.Nightscout)))
             addTreatment()
-            store.update { it.copy(nightscoutUrl = "https://ana.example", libreLinkUpPatient = "leo", manualStart = 5) }
+            store.update {
+                it.copy(
+                    nightscoutUrl = "https://ana.example",
+                    libreLinkUpPatient = "leo",
+                    dexcomShareAccount = "ous:1",
+                    manualStart = 5,
+                )
+            }
             assertEquals(1, sources.held()!!.treatments)
 
             // LibreLinkUp reads Leo already; Ana's site goes
@@ -259,7 +266,16 @@ class AppSourcesTest {
             val r = store.data.first()
             assertEquals("", r.nightscoutUrl)
             assertEquals("leo", r.libreLinkUpPatient)
+            assertEquals("the one before's Dexcom account", "", r.dexcomShareAccount)
             assertEquals(0L, r.manualStart)
             assertEquals(SourceSpec(Person.Theirs, SourceKind.Nightscout), r.spec)
+
+            // a Dexcom account taken before the change is the new person's; one taken after it leaves nobody's
+            for ((next, left) in listOf(SourceKind.DexcomShare to "us:2", null to "")) {
+                store.update { it.copy(dexcomShareAccount = "us:2", libreLinkUpPatient = "leo") }
+                sources.leavePerson(next)
+                assertEquals(left, store.data.first().dexcomShareAccount)
+                assertEquals("", store.data.first().libreLinkUpPatient)
+            }
         }
 }

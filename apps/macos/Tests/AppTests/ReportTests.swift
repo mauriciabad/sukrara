@@ -38,8 +38,8 @@ import Testing
         #expect(target?.share == "100" && target?.met == true)
         #expect(r.rows.first { $0.kind == .below }?.share == "0")
         #expect(r.average.value == "154 mg/dL" && r.average.met == false)
-        #expect(r.gmi.value.hasPrefix("7.0 %") && r.gmi.met == true)
-        #expect(r.cv.value == "0.0 %" && r.cv.met == true)
+        #expect(r.gmi.value.hasPrefix(here("7.0 %")) && r.gmi.met == true)
+        #expect(r.cv.value == here("0.0 %") && r.cv.met == true)
         #expect(r.bar.count == 1)
     }
 

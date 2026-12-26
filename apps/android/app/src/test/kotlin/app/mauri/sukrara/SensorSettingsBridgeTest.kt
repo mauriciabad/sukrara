@@ -16,10 +16,12 @@ import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.feature.settings.sensor.LifeRows
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.settings.sensor.SourceLink
+import app.mauri.sukrara.feature.settings.sensor.TwoSensorsNow
 import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.LinkStatus
+import app.mauri.sukrara.sensor.juggluco.JugglucoPair
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
 import app.mauri.sukrara.sensor.source.SensorSourceKind
 import app.mauri.sukrara.sensor.source.SensorStatus
@@ -83,6 +85,13 @@ class SensorSettingsBridgeTest {
         override fun retry() {
             retries++
             detail.value = if (paired) detail.value else SensorStatus.NoSensor
+        }
+
+        override val jugglucoPair = MutableStateFlow<JugglucoPair?>(null)
+        var other: String? = null
+
+        override fun useOther(serial: String) {
+            other = serial
         }
     }
 
@@ -163,6 +172,27 @@ class SensorSettingsBridgeTest {
             assertEquals(listOf("wear 14400", "start 1792000000", "start null"), events)
         }
 
+    /** #343: its source speaks only when the sensor does; the hub moves it past its end and to its end by itself. */
+    @Test fun `the sensor read here is past its end, or has ended, as the hub says`() =
+        runTest {
+            val b = bridge()
+            val end = java.time.Instant.ofEpochSecond(2_000_000_000)
+            sensors.paired = true
+            sensors.detail.value = SensorStatus.Direct(SensorProfile.Libre3, "3MH01", "3MH01", LinkStatus.Live)
+            sensors.sensor.value = SensorState.Active(end, "3MH01")
+            assertEquals("the hub doesn't know it yet", SensorState.Active(end, "3MH01"), b.state.first().state)
+            hubSensor.value = SensorState.PastEnd(end, "3MH01")
+            assertEquals(hubSensor.value, b.state.first().state)
+            sensors.sensor.value = SensorState.PastEnd(end, "3MH01")
+            hubSensor.value = SensorState.Ended
+            assertEquals(SensorState.Ended, b.state.first().state)
+            // what only its source says stays: a new sensor warming up, none any more
+            for (own in listOf(SensorState.WarmingUp(end), SensorState.None)) {
+                sensors.sensor.value = own
+                assertEquals(own, b.state.first().state)
+            }
+        }
+
     @Test fun `the link says whether readings really arrive`() =
         runTest {
             val b = bridge()
@@ -178,6 +208,20 @@ class SensorSettingsBridgeTest {
             assertEquals(SourceLink.JugglucoUnreachable, b.state.first().link)
             sensors.detail.value = SensorStatus.Juggluco(JugglucoStatus.Refused)
             assertEquals("a wrong or missing API secret is a visible error", SourceLink.JugglucoRefused, b.state.first().link)
+        }
+
+    /** #374: only while Juggluco is what is read, and only with two on. */
+    @Test fun `two sensors in Juggluco are said, and the other can be used`() =
+        runTest {
+            val b = bridge()
+            sensors.jugglucoPair.value = JugglucoPair("3MH00OLD001", "3MH00NEW002")
+            assertEquals("a sensor is read here", null, b.state.first().two)
+            spec.value = juggluco
+            assertEquals(TwoSensorsNow("3MH00OLD001", "3MH00NEW002"), b.state.first().two)
+            b.useOther("3MH00NEW002")
+            assertEquals("3MH00NEW002", sensors.other)
+            sensors.jugglucoPair.value = JugglucoPair("3MH00NEW002", null)
+            assertEquals(null, b.state.first().two)
         }
 
     @Test fun `a paired sensor with monitoring stopped says stopped, never no sensor`() =

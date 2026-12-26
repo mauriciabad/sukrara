@@ -101,7 +101,7 @@ Every profile:
 | `bands` | the person's limits, mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]` (Sukrara's `Bands`, in order) |
 | `g` | the newest reading, or null (none, or not monitoring): `t` its time, `v` mg/dL (39 = LO, 401 = HI), `rate` mg/dL/min, `band` THE trend's band −3…3 (±3 = the doubled arrow), `deg` the arrow's rotation (negative = up); `rate` / `band` / `deg` null without a trend (and always for LO / HI) |
 | `hist` | the profile's number of readings before `g` (above) as one string, oldest first (below, *hist*); `""` without `g` |
-| `st` | the pill's status (Sukrara's alert runtime), null = none: `{k: needed, side}`, `{k: taken, side, until}` (quiet after a treatment), `{k: paused, side, until}` (a side muted), `{k: muted, until}` (Mute all); `side` `low` / `high`; `until` −1 = no end |
+| `st` | the pill's status (Sukrara's alert runtime), null = none: `{k: needed, side}`, `{k: taken, side, until}` (quiet after a treatment), `{k: paused, side, until}` (a side muted, or a high falling back into range), `{k: muted, until}` (Mute all); `side` `low` / `high`; `until` −1 = no end |
 
 ### `hist`
 
@@ -140,7 +140,7 @@ The app and the data field:
 
 | Key | Value |
 |---|---|
-| `ring` | what the watch says on the wrist now: what Sukrara's alert runtime rang on this phone **while it was locked** (screen off or the lock screen up) **and still has up there, unseen** (not swiped away, no unlock since; #248, contracts/alerts SPEC §1 "On the wrist": a ring with the phone in the person's hand stays on the phone; an unlock is pushed at once), `[{k, side, relaxed, less}]` in the kinds' order (`very_low`, `low`, `high`, `very_high`, `extremely_high`, `falling_fast`, `rising_fast`, `no_data`; at most one level, one rate and the no-data alert at once), `side` `low` / `high` / `none` (no data); `relaxed` = it reminds less often now (the person's *Remind less*: *Remind as usual* undoes it), `less` = *Remind less* would slow it down (contracts/alerts SPEC "Remind less": the watch offers the button only then); `[]` = nothing to say on the wrist (nothing rings, it rang in the person's hand or was seen since, or not monitoring); `g`, `st` and the colours still say the state. The value it rings about is `g`. A kind that appears is a new alert; one that goes was answered, muted, ended, swiped away or the phone was unlocked |
+| `ring` | what the watch says on the wrist now: what Sukrara's alert runtime rang on this phone **while it was locked** (screen off or the lock screen up) **and still has up there, unseen** (not swiped away, no unlock since; #248, contracts/alerts SPEC §1 "On the wrist": a ring with the phone in the person's hand stays on the phone; an unlock is pushed at once), `[{k, side, relaxed, less}]` in the kinds' order (`very_low`, `low`, `high`, `very_high`, `extremely_high`, `falling_fast`, `rising_fast`, `no_data`; at most one level, one rate and the no-data alert at once), `side` `low` / `high` / `none` (no data); `relaxed` = it reminds less often now (the person's *Remind less*: *Remind as usual* undoes it), `less` = *Remind less* would slow it down (contracts/alerts SPEC "Remind less": the watch offers the button only then); `[]` = nothing to say on the wrist (nothing rings, it rang in the person's hand or was seen since, or not monitoring); `g`, `st` and the colours still say the state. The value it rings about is `g`. A kind that appears is a new alert; one that goes was answered, muted, ended, swiped away or the phone was unlocked. An alert that nobody heard on the phone stays, and each time the phone rings it again it is a new alert here too: a push without its kind, then the whole one (below, *A ring tried again*) |
 
 The app only:
 
@@ -186,6 +186,11 @@ other faces use as the barrel:
   (`SukraraFace.amount`).
 - `ring` counts only while `g` is fresh or `ring` says `no_data`: a payload that has aged past fresh rings nothing
   (the phone's next message says what rings).
+- **A ring tried again** (#377): the phone couldn't sound an alert and rings it again within a minute. Its kind is in `ring` all the
+  while, and an app announces only a kind that wasn't in the payload before it. So at each try the phone pushes the payload
+  **without that kind** (its `sent` one second older) and, once Garmin Connect says that it has arrived, the whole one. An app that finds
+  both waiting keeps the newer, the whole one, and announces nothing: then the alert is there without another buzz. Nor does the fetch
+  announce a try. Both need a count of the rings in `ring` itself, and apps that read it.
 - **Order**: keep the stored payload when an incoming one has an older `sent`, unless the stored one is more than
   5 minutes ahead of the watch clock (the phone's clock was wrong, then fixed). The app keeps the newest `key` and `w` it
   was pushed (a fetch has neither and leaves them).

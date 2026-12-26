@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.startS
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -146,6 +147,16 @@ class SourceManagerTest {
         val scanner = FakeScanner()
         val kind = MutableStateFlow(SensorSourceKind.Direct)
         val clock = FakeClock(start.plus(Duration.ofDays(2)))
+
+        /** By how much the phone's clock was changed ([setClock]). */
+        private var changed = Duration.ZERO
+
+        /** The phone's clock is changed: its monotonic one goes on. */
+        fun setClock(by: Duration) {
+            clock.advance(by)
+            changed += by
+        }
+
         private val dispatcher = StandardTestDispatcher(test.testScheduler)
         val manager =
             SourceManager(
@@ -159,7 +170,57 @@ class SourceManagerTest {
                 dispatcher = dispatcher,
                 io = dispatcher,
                 log = { SentLog.line(it) },
+                elapsed = { (clock.now() - changed).toEpochMilli() },
             )
+    }
+
+    /**
+     * #357: the phone's clock set back or forward an hour: the next value is the live one, timed now, the sensor keeps its age,
+     * and a link that goes silent then is restarted on time, not an hour later.
+     */
+    @Test
+    fun aClockChangeHoldsNeitherTheNextValueNorTheWatchdogBack() {
+        for (by in listOf(Duration.ofHours(-1), Duration.ofHours(1))) {
+            runTest {
+                val r = Rig(this)
+                r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = 1L))
+                val received = ArrayList<Reading>()
+                backgroundScope.launch { r.manager.readings.collect { received += it } }
+                r.manager.start()
+                try {
+                    runCurrent()
+                    r.scanner.onHit(ScanHit(Advert("aa:bb:cc:dd:ee:01", "DXCMWORN", bonded = true), null))
+                    runCurrent()
+                    g7Message(r, EGV_97)
+
+                    r.setClock(by)
+                    r.clock.advance(Duration.ofMinutes(5))
+                    val now = r.clock.now().epochSecond
+                    // the same sensor 5 min later: 300 s more, its next sequence
+                    val next = EGV_97.copyOf()
+                    val age = 2005 + 300
+                    next[2] = age.toByte()
+                    next[3] = (age shr 8).toByte()
+                    next[6] = (next[6] + 1).toByte()
+                    g7Message(r, next)
+                    assertEquals("$by", now - 5, received.last().t.epochSecond)
+                    assertEquals("$by", SourceStatus.Live(received.last().t), r.manager.status.value)
+                    assertEquals("$by", now - age, (r.store.load() as PairingLoad.Ok).pairing.startEpoch)
+
+                    r.setClock(by.negated())
+                    val opened = r.connector.opened.size
+                    r.clock.advance(Duration.ofMillis(SourceManager.WATCHDOG_MS - 60_000))
+                    advanceTimeBy(61_000)
+                    assertEquals("$by: not yet", opened, r.connector.opened.size)
+                    r.clock.advance(Duration.ofMinutes(2))
+                    advanceTimeBy(61_000)
+                    assertTrue("$by: restarted", r.connector.opened.size > opened)
+                } finally {
+                    r.manager.stop() // its loops would keep a failed test running for ever
+                    runCurrent()
+                }
+            }
+        }
     }
 
     /**
@@ -288,6 +349,78 @@ class SourceManagerTest {
             assertEquals(listOf(97), received.map { it.mgdl })
             r.manager.stop()
             runCurrent()
+        }
+
+    /** The LibreView upload needs it; the warm-up's start doesn't (a Libre 3's is its own). */
+    @Test
+    fun aLibre3SaysWhenItWasScannedAndAfterItSaidItsStartToo() =
+        runTest {
+            val r = Rig(this)
+            val scanned = r.clock.now().minusSeconds(600)
+            val scan = pairing.copy(pairedAt = scanned.toEpochMilli())
+            r.store.save(scan)
+            r.manager.start()
+            runCurrent()
+            assertEquals(
+                scanned.epochSecond,
+                r.manager.sensorInfo.value
+                    ?.scannedEpoch,
+            )
+            assertEquals(scanned.epochSecond, scan.infoFrom(start.epochSecond + 60).scannedEpoch)
+            assertEquals("not known by the version before", 0L, pairing.info?.scannedEpoch)
+            r.manager.stop()
+            runCurrent()
+        }
+
+    /**
+     * A new G7 put on while the last one still sends, and paired later (#343): the last one's newest reading, newer than the
+     * new one's start, isn't the new one's, so it warms up.
+     */
+    @Test
+    fun theLastSensorsReadingsNeverCountForANewPairing() =
+        runTest {
+            val r = Rig(this)
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = 1L))
+            r.manager.start()
+            runCurrent()
+            r.scanner.onHit(ScanHit(Advert("aa:bb:cc:dd:ee:01", "DXCMLAST", bonded = true), null))
+            runCurrent()
+            g7Message(r, EGV_97)
+            assertTrue(r.manager.sensor.value is SensorState.Active)
+
+            // 5 min later the new one is paired; it began 20 min ago
+            r.clock.advance(Duration.ofMinutes(5))
+            val pairedAt = r.clock.now()
+            val start = pairedAt.epochSecond - 20 * 60
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = pairedAt.toEpochMilli()).copy(startEpoch = start))
+            r.manager.paired()
+            runCurrent()
+            val warming = r.manager.sensor.value as SensorState.WarmingUp
+            assertEquals(Instant.ofEpochSecond(start + 30 * 60), warming.readyAt)
+            assertEquals("the stored readings up to its pairing are the last one's", pairedAt, warming.from)
+            r.manager.stop()
+            runCurrent()
+        }
+
+    /**
+     * A G7 paired first and put on later (#343): it warms up for 30 min, less than the default, so its real start is said too.
+     * Else the last one's reading from just before it would end the warm-up.
+     */
+    @Test
+    fun aSensorPutOnAfterItsPairingWarmsUpFromItsStart() =
+        runTest {
+            val r = Rig(this)
+            val start = r.clock.now().epochSecond - 5 * 60
+            val pairedAtMs = (start - 10 * 60) * 1000
+            r.store.saveScanned(Pairing.scanned(SensorProfile.DexcomG7, "", pairedAtMs = pairedAtMs).copy(startEpoch = start))
+            r.manager.start()
+            runCurrent()
+            val warming = r.manager.sensor.value as SensorState.WarmingUp
+            // before the checks: a source left running never lets a failed test end
+            r.manager.stop()
+            runCurrent()
+            assertEquals(Instant.ofEpochSecond(start), warming.from)
+            assertEquals("the card and the alerts count from it", start, warming.startS(start + 30 * 60))
         }
 
     /**
@@ -464,6 +597,24 @@ class SourceManagerTest {
             runCurrent()
         }
 
+    /** #343: no reading yet in this run isn't "it ended": the hub has the stored readings and decides that. */
+    @Test
+    fun aSensorPastItsEndIsNeverSaidToHaveEndedBeforeItsFirstReading() =
+        runTest {
+            val r = Rig(this)
+            val worn = pairing.copy(wearMin = 1440) // a day; it started two days ago
+            r.store.save(worn)
+            r.manager.start()
+            runCurrent()
+            val pastEnd = SensorState.PastEnd(Instant.ofEpochSecond(worn.info!!.endEpoch), worn.info!!.serial)
+            assertEquals(pastEnd, r.manager.sensor.value)
+            r.manager.retry()
+            runCurrent()
+            assertEquals("the link starts over", pastEnd, r.manager.sensor.value)
+            r.manager.stop()
+            runCurrent()
+        }
+
     @Test
     fun aRunningSensorConnectsAndTheWatchdogRestartsASilentLink() =
         runTest {
@@ -521,6 +672,28 @@ class SourceManagerTest {
             assertTrue((r.manager.detail.value as SensorStatus.Juggluco).status !is JugglucoStatus.Live)
             r.manager.stop()
             runCurrent()
+        }
+
+    /**
+     * #300: from Sukrara's own reading to Juggluco, the hub attaches this same manager again before the link has closed. It says
+     * by then that it doesn't run, so the old sensor isn't taken for the one Juggluco reads.
+     */
+    @Test
+    fun aStopIsSaidBeforeTheLinkHasClosed() =
+        runTest {
+            val r = Rig(this)
+            r.store.save(pairing)
+            r.manager.start()
+            runCurrent()
+            assertEquals(SourceStatus.Connecting, r.manager.status.value)
+            r.manager.stop()
+            assertEquals("the link is still open", emptyList<Int>(), r.connector.closed)
+            assertTrue("and the old sensor still said", r.manager.sensor.value is SensorState.Active)
+            assertEquals(SourceStatus.NotStarted, r.manager.status.value)
+            runCurrent()
+            assertEquals(listOf(1), r.connector.closed)
+            assertEquals(SensorState.None, r.manager.sensor.value)
+            assertEquals(SourceStatus.NotStarted, r.manager.status.value)
         }
 
     /** A switch away from Juggluco must not wait for its open live stream (it never ends by itself). Real threads. */

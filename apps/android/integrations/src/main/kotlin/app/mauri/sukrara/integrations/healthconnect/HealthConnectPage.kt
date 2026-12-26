@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.healthconnect
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
 import app.mauri.sukrara.designsystem.open
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
@@ -26,7 +29,6 @@ import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.ui.ago
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -134,9 +136,18 @@ fun HealthConnectContent(
     // turned off
     val why =
         when (ui.status) {
-            HcStatus.Follower -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
-            HcStatus.Unavailable -> Greyed(stringResource(R.string.in_hc_unavailable))
-            else -> null
+            HcStatus.Follower -> {
+                Greyed(stringResource(DsR.string.ds_only_your_glucose))
+            }
+
+            HcStatus.Unavailable -> {
+                // Android's own part from 14 on
+                NeedsAndroid.greyed(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "14") ?: Greyed(stringResource(R.string.in_hc_unavailable))
+            }
+
+            else -> {
+                null
+            }
         }
     MainSwitchRow(
         stringResource(R.string.in_hc_switch),
@@ -197,12 +208,12 @@ fun healthStatusText(
         }
 
         is HcStatus.Written -> {
-            stringResource(R.string.in_hc_written, ago(status.at, now))
+            stringResource(R.string.in_hc_written, agoText(status.at, now))
         }
 
         is HcStatus.Failed -> {
             if (status.code == HealthConnectSync.ERROR_RATE_LIMIT) {
-                stringResource(R.string.in_hc_rate_limited, ago(status.at, now))
+                stringResource(R.string.in_hc_rate_limited, agoText(status.at, now))
             } else {
                 stringResource(R.string.in_hc_failed, status.code)
             }

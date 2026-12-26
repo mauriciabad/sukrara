@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import java.lang.Character
 import java.time.Instant
 
 /**
@@ -35,6 +36,32 @@ data class SiteSet(
     val type: String? = null,
     val days: Int? = null,
 )
+
+/** A treatment's note as every device keeps it (contracts/treatments/SPEC.md `n`): a longer one is refused by the others. */
+object TreatmentNote {
+    const val BYTES = 100
+
+    /** [text] cut to at most [maxBytes] UTF-8 bytes without splitting a character. */
+    fun cut(
+        text: String,
+        maxBytes: Int = BYTES,
+    ): String {
+        var bytes = 0
+        var end = 0
+        while (end < text.length) {
+            val cp = Character.codePointAt(text, end)
+            bytes +=
+                Character
+                    .toChars(cp)
+                    .concatToString()
+                    .encodeToByteArray()
+                    .size
+            if (bytes > maxBytes) break
+            end += Character.charCount(cp)
+        }
+        return text.substring(0, end)
+    }
+}
 
 /** [SiteChange] = *Set changed* (an infusion set, pod or patch went in; amount 0). */
 enum class TreatmentKind { RapidInsulin, LongInsulin, Carbs, Note, SiteChange }

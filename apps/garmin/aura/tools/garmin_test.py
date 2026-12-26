@@ -23,6 +23,7 @@ centre, radius and stops are), the seconds sweep's angle (the clock), the fonts'
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -395,12 +396,31 @@ def stop_simulator():
     """Quits the simulator (a run whose monkeydo lost the simulator restarts it: a new monkeydo can't reach it)."""
     if sys.platform == "darwin":
         subprocess.run(["osascript", "-e", 'quit app "ConnectIQ"'], capture_output=True)
+    else:
+        subprocess.run(["pkill", "-f", SIM])  # nothing asks it to quit there
     for _ in range(40):
         if not simulator_running():
+            time.sleep(1)  # its port
             return
         time.sleep(0.5)
     subprocess.run(["pkill", "-f", SIM])
     time.sleep(1)
+
+
+def play(prg, log):
+    """monkeydo running [prg], its output in the open file [log]; stop with end()."""
+    return subprocess.Popen([os.path.join(sdk(), "bin", "monkeydo"), prg, DEVICE], stdout=log, stderr=subprocess.STDOUT,
+                            env=env(), start_new_session=True)
+
+
+def end(proc):
+    """Stops a play() whole: monkeydo is a script around a java that stays by itself, and then the next run finds the
+    simulator taken and draws nothing."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # ended by itself
+    proc.wait()
 
 
 def attempt(outdir, cases, todo, shots, log, simshot):

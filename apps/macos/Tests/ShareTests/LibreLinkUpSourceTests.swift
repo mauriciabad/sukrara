@@ -10,7 +10,7 @@ import Testing
 
 /// The LibreLinkUp source's loop over a fake LibreLinkUp (no network, no real account): sign-in across a region, the
 /// token kept, whose glucose, the graph, its health, the person's treatment log.
-@Suite struct LibreLinkUpSourceTests {
+@Suite(.endsInTime) struct LibreLinkUpSourceTests {
     let clock = FakeClock()
     static let email = "alex@example.com"
     static let password = "synthetic-password"
@@ -30,6 +30,8 @@ import Testing
         let graphNext = Mutex<[(Int, String)]>([])
         /// The connections' status (nil = answer normally).
         let connectionsStatus = Mutex<Int?>(nil)
+        /// The connections' `data`, as it is (nil = the people).
+        let connectionsData = Mutex<String?>(nil)
         /// 401 for the next graph calls (a token that stopped working early).
         let refuseGraphs = Mutex(0)
         let logins = Mutex(0)
@@ -72,6 +74,9 @@ import Testing
             else { return (401, Data(), [:]) }
             if r.path == "/llu/connections" {
                 if let status = connectionsStatus.withLock({ $0 }) { return (status, Data("{}".utf8), [:]) }
+                if let data = connectionsData.withLock({ $0 }) {
+                    return FakeLibreLinkUpHTTP.json(#"{"status":0,"data":\#(data)}"#)
+                }
                 let list = people.withLock { $0 }.map {
                     #"{"patientId":"\#($0.0)","firstName":"\#($0.1)","lastName":""}"#
                 }
@@ -119,9 +124,10 @@ import Testing
         let secrets: InMemorySecretStore
         let waits: Waits
         let dir: URL
+        var kept: URL { dir.appending(path: "kept") }
     }
 
-    func rig(_ server: Server, offline: Bool = false, kept: Bool = false, status: FakeLibreLinkUpHTTP? = nil) -> Rig {
+    func rig(_ server: Server, offline: Bool = false, status: FakeLibreLinkUpHTTP? = nil) -> Rig {
         let http = FakeLibreLinkUpHTTP(unanswered: offline ? URLError(.notConnectedToInternet) : URLError(.timedOut)) {
             offline ? nil : server.answer($0)
         }
@@ -129,9 +135,7 @@ import Testing
         let secrets = InMemorySecretStore()
         let waits = Waits()
         let source = LibreLinkUpSource(
-            http: http, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
-            state: JSONFileStore(url: dir.appending(path: "state.json")), secrets: secrets,
-            kept: kept ? dir.appending(path: "kept") : nil, clock: clock,
+            http: http, directory: dir, kept: dir.appending(path: "kept"), secrets: secrets, clock: clock,
             sleep: { s in
                 waits.list.withLock { $0.append(s) }
                 try await Task.sleep(for: .seconds(3600))
@@ -202,6 +206,36 @@ import Testing
         await r.source.set(nil)
     }
 
+    /// An answer Sukrara can't read is no answer: not that no one shares, that the person stopped or that there is no glucose
+    /// (#384).
+    @Test func anAnswerThatCantBeReadIsNoAnswer() async throws {
+        let s = server()
+        s.people.withLock { $0 = [(Self.ana, "Ana")] }
+        s.connectionsData.withLock { $0 = #"{"0":{"patientId":"\#(Self.ana)"}}"# }
+        let r = rig(s)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        #expect(await r.source.connect(email: Self.email, password: Self.password) == .unreachable)
+        s.connectionsData.withLock { $0 = nil }
+        _ = await r.source.connect(email: Self.email, password: Self.password)
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        let read = try #require(await wait(r.source) { $0.monitoring })
+        // the graph
+        s.graphNext.withLock { $0 = [(200, #"{"status":0,"data":[]}"#)] }
+        await r.source.retry()
+        let graph = try #require(await wait(r.source) { $0.outcome != .ok })
+        #expect(graph.outcome == .server && graph.health(at: clock.now) == .unreachable)
+        #expect(graph.readings == read.readings)
+        await r.source.retry()
+        _ = try #require(await wait(r.source) { $0.outcome == .ok })
+        // whom the account follows, asked again
+        s.connectionsData.withLock { $0 = #"[{"id":"c-1"}]"# }
+        clock.advance(by: LluPoll.connectionsEvery + 1)
+        await r.source.retry()
+        let people = try #require(await wait(r.source) { $0.outcome != .ok })
+        #expect(people.outcome == .server && people.people.map(\.id) == [Self.ana])
+        await r.source.set(nil)
+    }
+
     @Test func theNextCallIsTimedToTheNextReading() async throws {
         let s = server()
         s.people.withLock { $0 = [(Self.ana, "Ana")] }
@@ -235,7 +269,10 @@ import Testing
         // 5 min before it expires: a new sign-in, at the region's host directly
         clock.advance(by: 3600 - 299)
         await r.source.retry()
-        #expect(await eventually { s.logins.withLock { $0 } == first + 1 })
+        // the whole round, not only its sign-in: a retry on top of it would drop the new token and sign in once more
+        let renewed = clock.now
+        #expect(await wait(r.source) { $0.lastAnswer == renewed } != nil)
+        #expect(s.logins.withLock { $0 } == first + 1)
         // refused before its time: one new sign-in, then the same call again
         s.refuseGraphs.withLock { $0 = 1 }
         await r.source.retry()
@@ -347,8 +384,7 @@ import Testing
         await r.source.set(nil)
         // a restart (a new source over the same Keychain) sends it from its first call
         let restarted = LibreLinkUpSource(
-            http: r.http, live: InMemoryReadingsStore(), graph: InMemoryReadingsStore(),
-            state: JSONFileStore(url: r.dir.appending(path: "state.json")), secrets: r.secrets, clock: clock,
+            http: r.http, directory: r.dir, kept: r.kept, secrets: r.secrets, clock: clock,
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let before = r.http.requests.count
         await restarted.set(LibreLinkUpConfig(patient: Self.ana))
@@ -527,7 +563,7 @@ import Testing
         let change = Treatment(
             id: UUID().uuidString.lowercased(), k: .site, a: 0, t: Int64(clock.now.timeIntervalSince1970),
             u: Int64(clock.now.timeIntervalSince1970 * 1000), o: .mac, st: "extended", sd: 7)
-        let file = r.dir.appending(path: "state.json")
+        let file = KeptHistory.folder(KeptHistory.id(.libreLinkUp, Self.ana), in: r.kept).appending(path: "state.json")
         // a folder in the file's place: every write fails, as on a full disk
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(
@@ -543,8 +579,8 @@ import Testing
     @Test func anotherPersonIsKeptApartAndSigningOutKeepsTheReadings() async throws {
         let s = server()
         s.people.withLock { $0 = [(Self.ana, "Ana"), (Self.leo, "Leo")] }
-        let r = rig(s, kept: true)
-        let kept = r.dir.appending(path: "kept")
+        let r = rig(s)
+        let kept = r.kept
         defer { try? FileManager.default.removeItem(at: r.dir) }
         _ = await r.source.connect(email: Self.email, password: Self.password)
         await r.source.set(LibreLinkUpConfig(patient: Self.ana))
@@ -562,7 +598,7 @@ import Testing
         #expect(r.secrets.read(account: MacSettings.libreLinkUpSecretAccount) == nil)
         #expect(await !r.source.readings(since: .distantPast).isEmpty)
         #expect(await !r.source.write(carbs))  // off: nothing logged
-        // Leo: Ana's readings and log are kept apart (two people's data never mix, none is lost)
+        // Leo has his own history; Ana's stays in hers (two people's data never mix, none is lost)
         let ana = await r.source.readings(since: .distantPast)
         _ = await r.source.connect(email: Self.email, password: Self.password)
         await r.source.set(LibreLinkUpConfig(patient: Self.leo))
@@ -571,19 +607,18 @@ import Testing
         #expect(leo.readings.allSatisfy { $0.mgdl >= 150 })
         #expect(await r.source.readings(since: .distantPast).allSatisfy { $0.mgdl >= 150 })
         let anaID = KeptHistory.id(.libreLinkUp, Self.ana)
-        #expect(
-            KeptHistory.list(in: kept).map(\.id) == [anaID]
-                && KeptHistory.info(anaID, in: kept)?.name?.hasPrefix("Ana") == true)
+        #expect(KeptHistory.notShown(with: KeptHistory.id(.libreLinkUp, Self.leo), in: kept).map(\.id) == [anaID])
+        #expect(KeptHistory.info(anaID, in: kept)?.name?.hasPrefix("Ana") == true)
         #expect(await KeptHistory.readings(anaID, in: kept) == ana)
         #expect(await KeptHistory.treatments(try #require(KeptHistory.info(anaID, in: kept)), in: kept).count == 1)
-        // Ana again: hers come back, Leo's are kept apart
+        // Ana again: hers are there, and Leo's stay in his
         await r.source.set(LibreLinkUpConfig(patient: Self.ana))
         let back = try #require(await wait(r.source) { $0.patient == Self.ana && $0.monitoring })
         #expect(back.treatments.map(\.id) == [carbs.id])
         #expect(await r.source.readings(since: .distantPast).allSatisfy { $0.mgdl < 150 })
-        #expect(KeptHistory.list(in: kept).map(\.id) == [KeptHistory.id(.libreLinkUp, Self.leo)])
+        #expect(KeptHistory.notShown(with: anaID, in: kept).map(\.id) == [KeptHistory.id(.libreLinkUp, Self.leo)])
         await r.source.set(nil)
-        // signed out while another source is read (Also saved on this Mac): Ana is kept apart too, nothing left here
+        // signed out while another source is read (Also saved on this Mac): it reads nobody's
         await r.source.signOut()
         #expect(Set(KeptHistory.list(in: kept).map(\.id)) == [anaID, KeptHistory.id(.libreLinkUp, Self.leo)])
         #expect(await r.source.readings(since: .distantPast).isEmpty)

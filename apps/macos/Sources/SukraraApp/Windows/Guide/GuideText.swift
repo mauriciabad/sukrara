@@ -126,7 +126,7 @@ enum GuideText {
         case "metric-extended": "How much is still to go in"
         case "mark-unconfirmed": "The pump didn't say whether it went in"
         case "mark-meal-usual": "The fuller the plate, the bigger the meal"
-        case "left-sensor": "Until it ends"
+        case "left-sensor": "Until it ends, then past its end (−9m)"
         case "left-set": "Until you change it"
         case "left-reservoir": "Insulin left, and for how long"
         case "left-battery": "Charge left, and for how long"

@@ -82,6 +82,12 @@ class PenMomentClose(
     /** A cancelled back swipe: the moment springs back. */
     suspend fun backCancelled() = back.animateTo(0f, spring(stiffness = 400f))
 
+    /** The moment stays after all (a pen's new dose came while it closed): all of it is back at once. */
+    suspend fun reopen() {
+        progress.snapTo(0f)
+        back.snapTo(0f)
+    }
+
     /** Plays the close to its end. */
     suspend fun play() {
         if (reduced) {

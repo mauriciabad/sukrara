@@ -1,0 +1,7 @@
+• Ahora también en Android 13, 14 y 15.
+• Si Android Auto calla las alertas, Sukrara suena por el altavoz del móvil. No molestar debe permitir alarmas. Pruébalo aparcado.
+• Si nadie responde a una muy baja, quien te sigue lo sabe.
+• Alarmas sobre la pantalla de bloqueo.
+• Si se atrasa el reloj, una baja suena enseguida.
+• Fuente nueva, sin probar: Dexcom Share.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa, o quien te sigue no tendrá alertas de baja ni alta.

@@ -38,6 +38,19 @@ class AidexXDriverTest {
     private val iv = AidexX.iv(serial)
     private var nowMs = 1_800_000_000_000L
     private val nowS get() = nowMs / 1000
+
+    /** The phone's monotonic clock: it goes on with [pass], never with [setClock]. */
+    private var elapsedMs = 5_000_000L
+
+    private fun pass(minutes: Int) {
+        nowMs += minutes * 60_000L
+        elapsedMs += minutes * 60_000L
+    }
+
+    private fun setClock(byS: Long) {
+        nowMs += byS * 1000
+    }
+
     private val chars = setOf(AidexX.KEY_UNBONDED, AidexX.DATA, AidexX.KEY_BONDED)
 
     private fun driver(
@@ -46,7 +59,7 @@ class AidexXDriverTest {
         start: Long = 0,
     ) = AidexXDriver(Pairing.scanned(SensorProfile.AidexX, s, 1L).copy(startEpoch = start), events, clockMs = {
         nowMs
-    }, log = { SentLog.line(it) })
+    }, elapsedMs = { elapsedMs }, log = { SentLog.line(it) })
 
     @Test
     fun keysComeFromTheSerialAlone() {
@@ -162,12 +175,117 @@ class AidexXDriverTest {
         val g = AidexX.Glucose.parse(trace["advertisement"], 11)!!
         d.onGlucose(g)
         assertEquals(1, events.readings.size)
-        nowMs += 5 * 60_000L
+        pass(5)
         val restarted = BrandEvents()
         driver(restarted, start = start).onGlucose(g) // a new driver after a restart: the same minute
         assertTrue(restarted.readings.isEmpty())
-        assertEquals(listOf(start + 21600 * 60L), restarted.history.map { it.epochSec })
+        assertTrue("known already, or its time can't be told", restarted.history.isEmpty())
         assertTrue(restarted.starts.isEmpty())
+    }
+
+    /** A record of the sensor's minute 21600 + [minute]. */
+    private fun record(minute: Int, mgdl: Int = 92) =
+        AidexX.Glucose.parse(trace["advertisement"], 11)!!.copy(minutesSinceStart = 21600 + minute, mgdl = mgdl)
+
+    /** #357: the phone's clock set back or forward while the sensor is read: the next minute's value counts, timed now. */
+    @Test
+    fun theClockSetBackOrForwardTheNextValueIsLive() {
+        for (by in listOf(-3600L, 3600L, -90L, 90L, -86_400L)) {
+            val events = BrandEvents()
+            val d = driver(events)
+            d.onGlucose(record(0))
+            pass(1)
+            setClock(by)
+            for (m in 1..5) {
+                d.onGlucose(record(m, 60 + m))
+                assertEquals("clock $by s, $m min after", nowS, events.readings.last().epochSec)
+                assertEquals(60 + m, events.readings.last().mgdl)
+                pass(1)
+            }
+            assertTrue("clock $by s", events.history.isEmpty())
+            assertEquals("the start moves once, with the clock", listOf(by), events.starts.zipWithNext { a, b -> b - a })
+        }
+    }
+
+    /**
+     * #357: changed while the app was closed or the phone off: the first record could be an old one sent again (an old low), so
+     * it isn't used; the next minute's wasn't there when last asked, so it counts.
+     */
+    @Test
+    fun theClockChangedWhileTheAppWasClosedTheSecondValueIsLive() {
+        for (by in listOf(-3600L, 3600L, -86_400L)) {
+            for (first in listOf(10, 30)) {
+                val saved = nowS - 21600 * 60L
+                pass(30)
+                setClock(by)
+                elapsedMs = 1_000 // the phone started again
+                val events = BrandEvents()
+                val d = driver(events, start = saved)
+                repeat(2) {
+                    d.onGlucose(record(first, 50))
+                    pass(1)
+                }
+                assertTrue("clock $by s", events.readings.isEmpty() && events.history.isEmpty())
+                d.onGlucose(record(32, 62))
+                assertEquals("clock $by s", listOf(62), events.readings.map { it.mgdl })
+                assertEquals("clock $by s", nowS, events.readings.single().epochSec)
+                assertEquals("clock $by s", listOf(saved + by), events.starts)
+            }
+        }
+    }
+
+    /** The phone starts with a wrong clock, and the network puts it right after the sensor's saved start was read: the same. */
+    @Test
+    fun aClockPutRightAfterThePhoneStarted() {
+        val saved = nowS - 21600 * 60L
+        pass(30)
+        setClock(-86_400)
+        val events = BrandEvents()
+        val d = driver(events, start = saved)
+        setClock(86_400)
+        d.onGlucose(record(10, 50))
+        assertTrue("an old low sent again", events.readings.isEmpty() && events.history.isEmpty())
+        pass(1)
+        d.onGlucose(record(31, 62))
+        assertEquals(listOf(62), events.readings.map { it.mgdl })
+        assertEquals(nowS, events.readings.single().epochSec)
+    }
+
+    /** The network's corrections of seconds move nothing, and a record sent again after a change is still an old one. */
+    @Test
+    fun aSmallCorrectionMovesNothingAndARepeatedRecordStaysOld() {
+        val events = BrandEvents()
+        val d = driver(events)
+        d.onGlucose(record(0))
+        for (m in 1..10) {
+            pass(1)
+            setClock(if (m % 2 == 0) 8 else -8)
+            d.onGlucose(record(m))
+        }
+        assertEquals(1, events.starts.size)
+        assertEquals(11, events.readings.size)
+        pass(6)
+        setClock(3600)
+        val again = BrandEvents()
+        val restarted = driver(again, start = events.starts.single())
+        repeat(5) {
+            restarted.onGlucose(record(10))
+            pass(1)
+        }
+        assertTrue(again.readings.isEmpty() && again.history.isEmpty())
+    }
+
+    /** The first record ever was an old one: the start is put right by the next value, which was dropped as the future's. */
+    @Test
+    fun aStartFromAnOldRecordIsPutRight() {
+        val events = BrandEvents()
+        val d = driver(events)
+        pass(5)
+        d.onGlucose(record(0))
+        pass(1)
+        d.onGlucose(record(6, 62))
+        assertEquals(62, events.readings.last().mgdl)
+        assertEquals(nowS, events.readings.last().epochSec)
     }
 
     @Test

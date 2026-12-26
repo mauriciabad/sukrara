@@ -11,7 +11,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
@@ -44,7 +45,6 @@ import app.mauri.sukrara.graph.GraphSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -276,6 +276,55 @@ class QuickSetTest {
             assertEquals("belly", log().single().note)
         }
     }
+
+    /** #324: an entry opened from a list. Refused, the sheet says so and keeps what was typed; nothing says *Changed*. */
+    @Test fun anEditThatCantBeStoredStaysToSaveAgain() {
+        val t = carbs()
+        open(QuickSource.Home, { putExtra(NavTargets.EXTRA_TREATMENT_ID, t.id) }) {
+            compose.onNodeWithTag("treatment-note").performTextInput("pizza")
+            app.full = true
+            tap("treatment-save")
+            compose.onNodeWithText("Treatment not saved. Try again.").assertExists()
+            compose.onNodeWithText("Changed", substring = true).assertDoesNotExist()
+            compose.onNodeWithTag("treatment-note").assertTextContains("pizza")
+            assertEquals(t, log().single())
+            app.full = false
+            tap("treatment-save")
+            assertEquals("pizza", log().single().note)
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("treatment-saved").assertExists() }.isSuccess }
+            compose.onNodeWithText("Changed", substring = true).assertExists()
+        }
+    }
+
+    /** The same for *Delete*, and for *Undo* on its snackbar: said as done only once it is stored. */
+    @Test fun aDeleteOrUndoThatCantBeStoredIsSaid() {
+        val t = carbs()
+        open(QuickSource.Home, { putExtra(NavTargets.EXTRA_TREATMENT_ID, t.id) }) {
+            app.full = true
+            tap("treatment-delete")
+            compose.onNodeWithText("Treatment not deleted. Try again.").assertExists()
+            assertEquals(t, log().single())
+            app.full = false
+            tap("treatment-delete")
+            assertTrue(log().isEmpty())
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("treatment-saved").assertExists() }.isSuccess }
+            app.full = true
+            compose.onNodeWithText("Undo").performClick()
+            compose.onNodeWithText("Not undone. Try again.").assertExists()
+            assertTrue(log().isEmpty())
+            app.full = false
+            compose.onNodeWithText("Undo").performClick()
+            compose.onNodeWithText("Undone").assertExists()
+            assertEquals(t.id, log().single().id)
+        }
+    }
+
+    private fun carbs(): Treatment =
+        runBlocking {
+            app.treatments.log
+                .add(listOf(NewEntry(TreatmentKind.Carbs, 30.0, "")), now.minusSeconds(600))
+                .single()
+        }
 
     /** A treatment typed beside it is offered again as any other (*Treatment not saved*), on *Treatment*. */
     @Test fun aTreatmentThatCantBeStoredIsOfferedAgain() {
@@ -541,7 +590,7 @@ class QuickSetTest {
         assertNull(app.treatments.sets.now.value)
         assertFalse(app.treatments.pumpLinked.value)
         val dose = listOf(NewEntry(TreatmentKind.RapidInsulin, 3.0))
-        assertNull("not a bolus of theirs", app.treatments.pumpDuplicate(dose, null))
+        assertEquals("not a bolus of theirs", emptyList<Any>(), app.treatments.pumpDuplicates(dose, null))
         open {
             compose.onNodeWithTag("quick-switch").assertDoesNotExist()
             compose.onNodeWithText("Add treatment").assertExists()
@@ -555,11 +604,29 @@ class QuickSetTest {
         open { compose.onNodeWithTag("quick-set").assertTextContains("Pod") }
     }
 
+    /** #389: one question for what a pen logged and what the pump gave; *Log anyway* stores all that is typed, once. */
+    @Test fun aPensDoseAndThePumpsBolusInOneQuestion() {
+        val pen = PenNearEntry("pen-1", 2.0, now.minusSeconds(900).epochSecond)
+        app.penLog = listOf(LoggedAlready(TreatmentKind.RapidInsulin, pen))
+        open {
+            compose.onNodeWithTag("treatment-rapid").performTextInput("4")
+            compose.onNodeWithTag("treatment-carbs").performTextInput("45")
+            tap("treatment-save")
+            compose.onNodeWithText("Your pen logged 2u rapid insulin at", substring = true).assertExists()
+            compose.onNodeWithText("Your pump gave 3u rapid insulin at", substring = true).assertExists()
+            compose.onNodeWithText("Log anyway").performClick()
+            compose.waitForIdle()
+            val stored = runBlocking { app.repo.changedSince(Instant.EPOCH) }.map { it.treatment.kind to it.treatment.amount }
+            assertEquals(2, stored.size)
+            assertEquals(setOf(TreatmentKind.RapidInsulin to 4.0, TreatmentKind.Carbs to 45.0), stored.toSet())
+        }
+    }
+
     /** The wearer's pump, through what they share: the follower logs their set change, on its way to them. */
     @Test fun aFollowerLogsTheWearersSetChange() {
         following()
         attached(pump("sukrara", PumpRank.Sukrara))
-        assertNotNull(app.treatments.pumpDuplicate(listOf(NewEntry(TreatmentKind.RapidInsulin, 3.0)), null))
+        assertEquals(1, app.treatments.pumpDuplicates(listOf(NewEntry(TreatmentKind.RapidInsulin, 3.0)), null).size)
         open {
             compose.onNodeWithTag("treatment-carbs").assertIsFocused()
             tap("quick-set")

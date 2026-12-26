@@ -62,7 +62,10 @@ object SchemaSettings {
         default: String,
         allowed: Set<String> = emptySet(),
     ): Setting<String> {
-        val (store, key) = storeKey(androidInfo(id, null))
+        val info = androidInfo(id, null)
+        // a settings file writes each key as the schema's type: read as another one, an imported value would crash the app
+        require(info.path != null || info.type !in setOf("number", "bool")) { "'$id' is a ${info.type}, not a text" }
+        val (store, key) = storeKey(info)
         require(allowed.isEmpty() || default in allowed) { "$id default '$default' not in $allowed" }
         return Setting(id, store, key, default, stringPreferencesKey(key)) { value ->
             if (allowed.isEmpty() || value in allowed) value else default

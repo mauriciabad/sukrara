@@ -150,7 +150,7 @@ All in `PenEngine` / `PenRules` (every window in one place), all scenario-tested
    *Same injection?*. The wearer's own entry (`o` phone / mac) is upgraded in place (id, note kept); a **writer's**
    (a caregiver's, `o` follower) is tombstoned and a new pen entry of the wearer's takes its note (protocol review: a
    writer may edit its own entry and could drop the pen keys).
-6. Typing rapid / long within 45 min of a pen entry of that kind → *Already logged by your pen?*.
+6. Typing rapid / long within 45 min of pen entries of that kind → *Already logged by your pen?*, naming each.
 7. **User edits win**: an entry whose `u` isn't the engine's last write, or whose `pd` roles differ from the ledger's
    (a correction on the other device), is never rewritten; a dose that would join it is asked.
 8. Every dose of a pen entry can be set *Priming* / *Injected* (the entry's sheet); all priming = *Remove from log*.
@@ -236,6 +236,21 @@ dialog's saved state (a rotation asks it again) and stops the lock-screen countd
 injection*). Discarded: reading the old `pens.json` (no backwards compatibility: a known pen's next tap rebuilds its
 record from its entries in the log, as after a reinstall; its name, a passed display check and an open question are
 asked again).
+
+**Reading reliably (issue #234).** Android's own NDEF check, which this pen fails by timing out (§1), runs before every tap
+that Android dispatches, takes a second or more, and drops the tap when the pen moves meanwhile. Added: Sukrara's pages
+read the pen themselves (reader mode with the check skipped, as Add treatment always did), one owner of reader mode
+(`ReaderMode`), a second try of 3 s when a dispatched tag is lost, and one line per tag in the diagnostic log. The reader
+took a tag lost during the selection for *not a pen*, because it swallows the exception (`T4Transceiver`): told apart
+since (`LostTagException`). Discarded: `enableForegroundDispatch` (the check still runs), `Ndef` in the tag filter (the pen
+doesn't show it, so taps would stop matching), more retries inside the reader (the loss is before it), and handing the
+tag to `PenReadActivity` (opening it ends reader mode, and Android drops the tag). Cost: paying with the phone is off
+while Sukrara is on the screen, only for people with reading On (the owner, 2026-12-23). Not measured with a real pen.
+
+**The pens' pictures (issues #338, #348).** Added: the drawings with the cap on, *Model and colour* per pen, the shared
+device header on the pen's page. Discarded: the pens without their cap (less of the colour that tells two pens apart, and a
+needle in the picture), one colour per model (half the people would see a pen that isn't theirs), and the read model
+choosing the picture (`PenProfiles.identify` takes an Echo Plus that only gave whole units for a NovoPen 6).
 
 | Discarded or changed | Why |
 |---|---|

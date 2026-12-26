@@ -1,5 +1,5 @@
 {
-  "about": "THE registry of Sukrara's apps, one per store listing, each with its own version (docs/48-release-versioning.md). 'version': where the app's version lives (a VERSION file, or a Connect IQ manifest's <iq:application> / <iq:barrel> version); versionCode / CFBundleVersion = major*1000000 + minor*1000 + patch of it. 'tag': the prefix of its git tags and GitHub releases (<tag><version>; Android keeps the plain 'v' every installed GitHub build's updater reads). 'latest': the one app whose GitHub release is GitHub's Latest (Obtainium and IzzyOnDroid take its APK). 'changelog': its own CHANGELOG.md, written from the change files (changes/*.md) at each release. 'paths' (minus 'exclude'): the files whose change concerns it (check `changes`: a change there without a change file naming the app gets a NOTE). 'build': what its build takes from outside 'paths' (into the APK or app bundle): a release build of it is refused when one of its files ('paths' minus 'exclude', its version file kept) or of these differs from its release commit, and only then (tools/release/build-info.sh), so other apps' commits since don't hold it back. 'channels': where tools/release/release.py publishes it. 'garmin': its entry in contracts/watchface/payload/apps.json. 'mentions': files that link one of its release's files, and the pattern each one has ({tag} and {version} are the app's): the release rewrites them to the new release.",
+  "about": "THE registry of Sukrara's apps, one per store listing, each with its own version (docs/48-release-versioning.md). 'version': where the app's version lives (a VERSION file, or a Connect IQ manifest's <iq:application> / <iq:barrel> version); versionCode / CFBundleVersion = major*1000000 + minor*1000 + patch of it. 'tag': the prefix of its git tags and GitHub releases (<tag><version>; Android keeps the plain 'v' every installed GitHub build's updater reads). 'latest': the one app whose GitHub release is GitHub's Latest (Obtainium and IzzyOnDroid take its APK). 'changelog': its own CHANGELOG.md, written from the change files (changes/*.md) at each release. 'paths' (minus 'exclude'): the files whose change concerns it (check `changes`: a change there without a change file naming the app gets a NOTE). 'build': what its build takes from outside 'paths' (into the APK or app bundle): a release build of it is refused when one of its files ('paths' minus 'exclude', its version file kept) or of these differs from its release commit, and only then (tools/release/build-info.sh), so other apps' commits since don't hold it back. 'channels': where tools/release/release.py publishes it. 'garmin': its entry in contracts/watchface/payload/apps.json. 'unreleased': why release.py doesn't release it yet (its change files wait). 'mentions': files that link one of its release's files, and the pattern each one has ({tag} and {version} are the app's): the release rewrites them to the new release.",
   "apps": [
     {
       "id": "android",
@@ -14,6 +14,18 @@
       "channels": ["github", "play"]
     },
     {
+      "id": "iphone",
+      "name": "Sukrara for iPhone",
+      "version": "apps/ios/Config/Version.xcconfig",
+      "tag": "iphone-v",
+      "changelog": "apps/ios/CHANGELOG.md",
+      "paths": ["apps/ios/"],
+      "exclude": ["apps/ios/Config/Version.xcconfig", "apps/ios/CHANGELOG.md", "apps/ios/Tests/", "apps/ios/Sensor/Tests/"],
+      "build": ["apps/macos/Package.swift", "apps/macos/Package.resolved", "apps/macos/Sources/SukraraCore/", "apps/macos/Sources/SukraraAlerts/", "apps/macos/Sources/SukraraGraph/", "apps/macos/Sources/SukraraShare/", "apps/macos/Sources/SukraraApp/Alerts/", "apps/macos/Sources/SukraraApp/CardAlertsMapping.swift", "apps/macos/Sources/SukraraApp/Panel/ChartEase.swift", "apps/macos/Sources/SukraraApp/Panel/ChartScroll.swift", "apps/macos/Sources/SukraraApp/System/Log.swift", "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift", "apps/macos/Sources/SukraraApp/Resources/ServiceIcons/", "contracts/alerts/sounds/mac/"],
+      "channels": [],
+      "unreleased": "in development: nobody can download it, and release.py has no steps for it"
+    },
+    {
       "id": "mac",
       "name": "Sukrara for Mac",
       "version": "apps/macos/VERSION",
@@ -23,6 +35,18 @@
       "exclude": ["apps/macos/VERSION", "apps/macos/CHANGELOG.md", "apps/macos/README.md", "apps/macos/AppStore/whats-new/"],
       "build": ["contracts/alerts/sounds/mac/", "assets/brand/sukrara/macos/"],
       "channels": ["github", "sparkle", "homebrew", "testflight", "appstore"]
+    },
+    {
+      "id": "windows",
+      "name": "Sukrara for Windows",
+      "version": "apps/windows/VERSION",
+      "tag": "windows-v",
+      "changelog": "apps/windows/CHANGELOG.md",
+      "paths": ["apps/windows/"],
+      "exclude": ["apps/windows/VERSION", "apps/windows/CHANGELOG.md", "apps/windows/README.md", "apps/windows/PORTING.md", "apps/windows/PARITY.md", "apps/windows/RELEASE.md", "apps/windows/twins.json"],
+      "build": ["contracts/alerts/sounds/mac/", "assets/brand/sukrara/macos/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings", "apps/macos/Sources/SukraraApp/Resources/", "apps/android/core/model/", "apps/android/core/alerts/", "apps/android/core/protocol/", "apps/android/core/data/", "apps/android/core/graph/", "apps/android/core/designsystem/", "apps/android/share/", "apps/android/monitor/", "apps/android/integrations/", "apps/android/sensor/", "apps/android/feature/settings/", "apps/android/feature/treatments/", "apps/android/app/src/main/", "apps/android/gradle/"],
+      "unreleased": "waits for the owner's word on the first version",
+      "channels": ["github", "sparkle"]
     },
     {
       "id": "aura",

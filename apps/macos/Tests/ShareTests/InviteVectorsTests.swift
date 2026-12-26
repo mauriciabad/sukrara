@@ -5,7 +5,7 @@ import Foundation
 import SukraraShare
 import Testing
 
-struct InviteVectorsTests {
+@Suite(.endsInTime) struct InviteVectorsTests {
     let crypto = NostrSDKCrypto()
 
     @Test func identityVectors() throws {

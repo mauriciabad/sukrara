@@ -10,11 +10,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-android {
-    // the exported schema, for MigrationTestHelper.createDatabase under Robolectric
-    sourceSets["test"].assets.srcDir("$projectDir/schemas")
-}
-
 dependencies {
     api(project(":core:model"))
     implementation(libs.androidx.datastore.preferences)

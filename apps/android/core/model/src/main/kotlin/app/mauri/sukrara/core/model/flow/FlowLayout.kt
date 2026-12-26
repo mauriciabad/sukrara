@@ -58,7 +58,7 @@ data class FlowTrack(
     val length: Double get() = lengthOf(points)
 }
 
-/** The drop's run through one way when the page opens: from [start] to [end] (ms), as far as the point [until]. */
+/** The drop's run through one way, each time it leaves: from [start] to [end] (ms), as far as the point [until]. */
 data class FlowRun(
     val track: Int,
     val start: Double,
@@ -78,38 +78,84 @@ data class FlowPlan(
     val tracks: List<FlowTrack>,
 ) {
     /**
-     * One drop leaves each device, splits where the ways fork, waits for nobody and stops where nothing goes on. The
+     * One reading leaves each device and goes the whole way as one drop, each way at its own pace ([FlowBeat.took]): it goes
+     * into a stop and comes out of it after the time it takes to cross it ([crossing]), splits where the ways fork, waits
+     * for no other and stops where nothing goes on. [waits]: a comparison's drop stays that much longer (ms) in a stop. The
      * first to reach Sukrara makes it pop ([FlowPlace.Sukrara] at the returned run's end).
      */
-    fun runs(): List<FlowRun> {
-        val at = HashMap<FlowPlace, Double>()
+    fun runs(waits: Map<FlowPlace, Double> = emptyMap()): List<FlowRun> {
+        // when it leaves each stop
+        val leaves = HashMap<FlowPlace, Double>()
         for (s in spots) {
             if (s.stop.place.kind == FlowKind.Device && !s.stop.grey &&
                 tracks.none { it.way.to == s.stop.place }
             ) {
-                at[s.stop.place] = 0.0
+                leaves[s.stop.place] = 0.0
             }
         }
         val out = ArrayList<FlowRun>()
         val left = tracks.indices.filterTo(ArrayList()) { !tracks[it].faint }
         while (true) {
-            val next = left.filter { tracks[it].way.from in at }.minByOrNull { at.getValue(tracks[it].way.from) } ?: break
+            val next = left.filter { tracks[it].way.from in leaves }.minByOrNull { leaves.getValue(tracks[it].way.from) } ?: break
             left.remove(next)
             val t = tracks[next]
-            val start = at.getValue(t.way.from)
-            val end = start + (t.length * MS_PER_DP).coerceIn(RUN_MIN, RUN_MAX)
+            val start = leaves.getValue(t.way.from)
             val through = t.way.now == FlowNow.Works
-            out += FlowRun(next, start, end, if (through) t.points.lastIndex else t.cut)
-            if (through) at[t.way.to] = min(at[t.way.to] ?: Double.MAX_VALUE, end)
+            val until = if (through) t.points.lastIndex else t.cut
+            val end = start + FlowBeat.took(t.way.via, t.length * until / t.points.lastIndex)
+            out += FlowRun(next, start, end, until)
+            if (through) {
+                val to = t.way.to
+                leaves[to] = min(leaves[to] ?: Double.MAX_VALUE, end + crossing(t) + (waits[to] ?: 0.0))
+            }
         }
         return out
     }
 
-    private companion object {
-        const val MS_PER_DP = 6.0
-        const val RUN_MIN = 260.0
-        const val RUN_MAX = 900.0
+    /**
+     * The time inside the stop [into] leads to, ms: from its tip to as far on the other side, half at the pace it came with
+     * and half at the pace it leaves with. A fork has one time, at its ways' mean pace, so that they start together.
+     */
+    private fun crossing(into: FlowTrack): Double {
+        val on = tracks.filter { !it.faint && it.way.from == into.way.to }.map { FlowBeat.pace(it.way.via) }
+        if (on.isEmpty()) return 0.0
+        val half = (spots.first { it.stop.place == into.way.to }.at - into.points.last()).length
+        return half * (FlowBeat.pace(into.way.via) + on.average())
     }
+}
+
+/**
+ * How often the drops leave, and how fast they go (#363; contracts/sources/flow.json `beat` and `pace`, the Mac's the same): every [EVERY_MS], so the maps
+ * of one page move together and rest together. The rest is long enough to read a row's title and its line under it (about
+ * 15 words) with nothing moving beside them, and a run longer than usual keeps [REST_MS] of it.
+ *
+ * Within one phone a drop is fastest, over the internet slowest, and over the air nearby (Bluetooth, Wi-Fi) in between: a
+ * hop to the next device, with no server in it. What may go over the internet is dashed as it, and as slow.
+ */
+object FlowBeat {
+    const val EVERY_MS = 9_000L
+    const val REST_MS = 4_000L
+
+    /** The still time after drops that ran for [ran] ms. */
+    fun rest(ran: Float): Long = max(EVERY_MS - ran.toLong(), REST_MS)
+
+    /** The ms for each dp of a way. */
+    fun pace(via: FlowVia): Double =
+        when (via) {
+            FlowVia.Phone -> 4.0
+            FlowVia.Bluetooth, FlowVia.Network -> 8.0
+            FlowVia.Internet, FlowVia.Either -> 16.0
+        }
+
+    /** No way is gone in a blink, and none holds the round up. */
+    const val SHORTEST_MS = 120.0
+    const val LONGEST_MS = 1_800.0
+
+    /** How long a drop takes for [length] dp of a way that goes by [via], ms. */
+    fun took(
+        via: FlowVia,
+        length: Double,
+    ): Double = (pace(via) * length).coerceIn(SHORTEST_MS, LONGEST_MS)
 }
 
 /** How wide a text is at full size, and how high a line is (dp, at the person's text size). */
@@ -241,7 +287,10 @@ object FlowLayout {
 
         private val starts = puts.filter { into(it).isEmpty() && out(it).isNotEmpty() }
 
-        /** Two ways that start apart: the upper one, and the lower one, which is longer as it passes more stops. */
+        /** The one sensor of two ways that both pass other stops before they meet in Sukrara: neither is the straight one. */
+        val fork: Put?
+
+        /** Two ways that start apart, or part at the [fork]: the upper one, and the lower one. */
         val upper: List<Put>
         val lower: List<Put>
 
@@ -251,12 +300,15 @@ object FlowLayout {
         val twin: Twin?
 
         init {
-            val own =
-                if (starts.size == 2) {
-                    starts.map { p -> listOf(p) + after(p).filter { q -> q !in after(starts.first { it !== p }) && q !in ends } }
-                } else {
-                    listOf(emptyList(), emptyList())
+            fork =
+                starts.singleOrNull()?.takeIf { s ->
+                    out(s).size == 2 && out(s).all { it.b !== sukrara && sukrara in after(it.b) } &&
+                        out(s).none { l -> out(s).any { it.b in after(l.b) } }
                 }
+            val heads = if (starts.size == 2) starts else fork?.let { f -> out(f).map { it.b } }
+            val own =
+                heads?.map { p -> listOf(p) + after(p).filter { q -> q !in after(heads.first { it !== p }) && q !in ends } }
+                    ?: listOf(emptyList(), emptyList())
             // a start with listeners of its own runs below: they stand under Sukrara
             val heard = own.map { o -> o.any { p -> out(p).any { it.b in ends } } }
             val swap = if (heard[0] != heard[1]) heard[0] else own[1].size > own[0].size
@@ -447,7 +499,8 @@ object FlowLayout {
             }
 
             else -> {
-                for (p in pumps) p.y = -24.0
+                // over the way it isn't on; a stop of that way in its column needs a row of its own
+                for (p in pumps) p.y = if (m.puts.any { it !== p && it !in m.ends && it.col == p.col }) -2 * ROW else -24.0
                 for (p in apps) {
                     p.y = (
                         m.puts
@@ -530,7 +583,7 @@ object FlowLayout {
                 }
 
                 // out of one sensor, or out of Sukrara
-                l.b in m.ends || l.b in m.outs || (l.a === m.fan && !turned) -> {
+                l.b in m.ends || l.b in m.outs || l.a === m.fork || (l.a === m.fan && !turned) -> {
                     cubic(a, b, 1.7 * s, 0.3 * s)
                 }
 

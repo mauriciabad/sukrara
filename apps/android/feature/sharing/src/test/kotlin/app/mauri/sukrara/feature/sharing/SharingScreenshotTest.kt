@@ -21,7 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,11 @@ import app.mauri.sukrara.feature.sharing.followers.NearbyPage
 import app.mauri.sukrara.feature.sharing.profile.ProfileSave
 import app.mauri.sukrara.feature.sharing.profile.ProfileScreen
 import app.mauri.sukrara.feature.sharing.setup.AlertThresholds
+import app.mauri.sukrara.feature.sharing.setup.DexcomConnectOutcome
+import app.mauri.sukrara.feature.sharing.setup.DexcomConnection
+import app.mauri.sukrara.feature.sharing.setup.DexcomCountry
+import app.mauri.sukrara.feature.sharing.setup.DexcomLocked
+import app.mauri.sukrara.feature.sharing.setup.DexcomUi
 import app.mauri.sukrara.feature.sharing.setup.DirectReadContent
 import app.mauri.sukrara.feature.sharing.setup.DirectUi
 import app.mauri.sukrara.feature.sharing.setup.JoinUi
@@ -187,6 +193,10 @@ class SharingScreenshotTest {
             people = listOf(LluChoice("p1", "Alex Example")),
             health = OnlineHealth.Connecting,
         )
+
+    /** Your glucose from Dexcom Share (docs/56). */
+    private val dexcom = facts.copy(spec = SourceSpec(Person.Yours, SourceKind.DexcomShare))
+    private val dexcomSignedIn = DexcomConnection(name = "ana.example", signedIn = true)
 
     /** Your glucose from a Nightscout site (docs/44 step 1). */
     private val nightscout = facts.copy(spec = SourceSpec(Person.Yours, SourceKind.Nightscout))
@@ -398,6 +408,50 @@ class SharingScreenshotTest {
                     a,
                 )
             },
+            // docs/56: Dexcom Share's Connect step in each state
+            "setup-5-dexcom-form" to { SetupContent(ui(SetupStep.Sensor, 5, dexcom), a) },
+            "setup-5-dexcom-theirs" to {
+                SetupContent(ui(SetupStep.Sensor, 5, dexcom.copy(spec = SourceSpec(Person.Theirs, SourceKind.DexcomShare))), a)
+            },
+            "setup-5-dexcom-refused" to {
+                SetupContent(ui(SetupStep.Sensor, 5, dexcom).copy(dexcom = DexcomUi(result = DexcomConnectOutcome.Refused)), a)
+            },
+            "setup-5-dexcom-refused-again" to {
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, dexcom).copy(
+                        dexcom = DexcomUi(DexcomConnection(refusals = 2), result = DexcomConnectOutcome.Refused),
+                    ),
+                    a,
+                )
+            },
+            // a fixed clock time under a real clock: far ahead, so it always shows
+            "setup-5-dexcom-locked" to {
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, dexcom).copy(
+                        dexcom =
+                            DexcomUi(
+                                DexcomConnection(
+                                    name = "ana.example",
+                                    locked = DexcomLocked(DexcomCountry.Another, "ana.example", Instant.parse("2099-01-01T10:15:00Z")),
+                                ),
+                                result = DexcomConnectOutcome.Locked,
+                            ),
+                    ),
+                    a,
+                )
+            },
+            "setup-5-dexcom-no-glucose" to {
+                SetupContent(ui(SetupStep.Sensor, 5, dexcom).copy(dexcom = DexcomUi(waiting = true)), a)
+            },
+            "setup-5-dexcom-received" to {
+                SetupContent(
+                    ui(SetupStep.Sensor, 5, dexcom.copy(ownSensorLive = true)).copy(
+                        dexcom = DexcomUi(dexcomSignedIn.copy(health = OnlineHealth.Live, newest = Instant.now().minusSeconds(70))),
+                    ),
+                    a,
+                )
+            },
+            "setup-7-history-dexcom" to { SetupContent(ui(SetupStep.History, 7, dexcom.copy(ownSensorLive = true)), a) },
             "setup-7-history-llu" to { SetupContent(ui(SetupStep.History, 7, llu.copy(ownSensorLive = true)), a) },
             "setup-7-history-nightscout" to { SetupContent(ui(SetupStep.History, 7, nightscout.copy(ownSensorLive = true)), a) },
             "setup-4-sensor-waiting" to { SetupContent(ui(SetupStep.Sensor, 4), a) },
@@ -415,7 +469,7 @@ class SharingScreenshotTest {
             },
             // *Read your sensor directly?*: the sheet's content (a sheet's window isn't in the capture), drops held mid-way
             "setup-3-direct-read" to {
-                Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) { DirectReadContent(null, {}, {}, dropAt = DROP_PHASE) }
+                Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) { DirectReadContent(null, {}, {}, stillAt = DROP_MS) }
             },
             "setup-4-sensor-live" to { SetupContent(ui(SetupStep.Sensor, 4, live), a) },
             "setup-5-alerts" to { SetupContent(ui(SetupStep.Alerts, 5, live), a) },
@@ -766,8 +820,10 @@ class SharingScreenshotTest {
                 for ((name, content) in scenes().filter { it.first !in SEARCHING }) {
                     val suffix = (if (dark) "-dark" else "-light") + if (largest) "-largest" else ""
                     captureRoboImage("build/outputs/roborazzi/$name$suffix.png", roborazziComposeOptions = options) {
-                        SukraraTheme(dark = dark, dynamic = false) {
-                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            SukraraTheme(dark = dark, dynamic = false) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                            }
                         }
                     }
                 }
@@ -777,7 +833,7 @@ class SharingScreenshotTest {
 }
 
 /** The explainer's drops in screenshots: the direct one landed, LibreLinkUp's between the Libre app and LibreView. */
-private const val DROP_PHASE = 0.3f
+private const val DROP_MS = 1_050f
 
 /** The scenes with Find phones nearby's search spinner, which never goes idle. */
 internal val SEARCHING = setOf("setup-join-find-nearby", "setup-join-find-nearby-update", "setup-join-find-nearby-off")
@@ -803,7 +859,10 @@ class SharingSearchingScreenshotTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, scale),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { scene() }
                 }
@@ -866,8 +925,10 @@ class SharingUpdateGallery {
                 for ((name, content) in scenes) {
                     val suffix = (if (d) "-dark" else "-light") + if (largest) "-largest" else ""
                     captureRoboImage("build/outputs/roborazzi/$prefix$name$suffix.png", roborazziComposeOptions = options) {
-                        SukraraTheme(dark = d, dynamic = false) {
-                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            SukraraTheme(dark = d, dynamic = false) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { content() }
+                            }
                         }
                     }
                 }

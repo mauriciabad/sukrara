@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.LockLook
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.core.model.pump.PartKind
 import app.mauri.sukrara.core.model.pump.PumpFlow
@@ -25,7 +26,8 @@ import kotlin.math.sin
 /**
  * The settings pages' example (#315, docs/SETTINGS.md "Previews are real"): a made-up day drawn by the renderer itself
  * (surface `settings-example`) with the person's own settings, so a page shows what each of its choices does whatever
- * their card has now: every pump status once in the last 12 h, a sensor, a set, the reservoir and the battery.
+ * their card has now: every pump status once in the last 12 h, a sensor, a set, the reservoir and the battery. Its
+ * treatments quiet the alerts as long as the person's own do (`quiet`: no default, so no picture can forget it).
  */
 object ExampleCard {
     /** What the day ends with. */
@@ -74,10 +76,11 @@ object ExampleCard {
         colour: Boolean,
         dark: Boolean,
         wDp: Float,
+        quiet: TreatmentQuiet,
     ): NotificationPicture =
         NotificationCard.picture(
             context,
-            model(Card(pump, Moment.HIGH), CardWords.of(context.resources)),
+            model(Card(pump, Moment.HIGH), CardWords.of(context.resources), quiet),
             config,
             colour,
             dark,
@@ -149,6 +152,7 @@ object ExampleCard {
         words: CardWords,
         dark: Boolean,
         surface: CardSurface,
+        quiet: TreatmentQuiet,
         ground: Int? = null,
     ): CardLayout {
         val pal = palette(dark, ground)
@@ -162,7 +166,7 @@ object ExampleCard {
         val dim = (p as? Metric)?.let { Slots.emphasis(it.rank, it.spec) } ?: 1f
         val saved = if (dim < 1f) cv.saveLayerAlpha(RectF(0f, 0f, w, h), (255 * dim).roundToInt()) else cv.save()
         return try {
-            GlucoseCard.draw(cv, w, h, model(p, words), st, pal, d, surface, part)
+            GlucoseCard.draw(cv, w, h, model(p, words, quiet), st, pal, d, surface, part)
         } finally {
             cv.restoreToCount(saved)
         }
@@ -184,7 +188,8 @@ object ExampleCard {
         config: GraphConfig,
         words: CardWords,
         surface: CardSurface,
-    ): String = A11y.card(model(p, words), style(p, config), surface)
+        quiet: TreatmentQuiet,
+    ): String = A11y.card(model(p, words, quiet), style(p, config), surface)
 
     /**
      * The lock-screen widget with the example's day in [look] ([LockWidgetArt]), [LOCK_W] × [LOCK_H] dp at [d] px per dp
@@ -198,18 +203,40 @@ object ExampleCard {
         config: GraphConfig,
         words: CardWords,
         surface: CardSurface,
+        quiet: TreatmentQuiet,
     ): Bitmap =
         LockWidgetArt.image(
             (LOCK_W * d).roundToInt().coerceAtLeast(16),
             (LOCK_H * d).roundToInt().coerceAtLeast(16),
             d,
             LockHole.centred(LOCK_W),
-            model(Card(pump), words),
+            model(Card(pump), words, quiet),
             lockWidgetCardStyle(config),
             look,
             dark,
             surface,
         )
+
+    /** The song's cover [art] with the example's glucose on it ([GlucoseCover]), [width] px wide. */
+    fun cover(
+        art: Bitmap?,
+        pump: Boolean,
+        options: CoverOptions,
+        shape: CoverShape,
+        width: Int,
+        config: GraphConfig,
+        words: CardWords,
+        surface: CardSurface,
+        quiet: TreatmentQuiet,
+    ): Bitmap = GlucoseCover.image(art, model(Card(pump), words, quiet), config, options, shape, width, surface)
+
+    /** What the car gives its play button beside [cover] ([GlucoseCover.accent]). */
+    fun coverAccent(
+        pump: Boolean,
+        config: GraphConfig,
+        words: CardWords,
+        quiet: TreatmentQuiet,
+    ): Int? = GlucoseCover.accent(model(Card(pump), words, quiet), config)
 
     /** The widget's size on a phone 411 dp wide (contracts/graph/surfaces `lock-widget`). */
     const val LOCK_W = 380f
@@ -231,7 +258,8 @@ object ExampleCard {
                 none,
                 widthDp,
                 80f,
-                model(Header(pump), words),
+                // how many metrics fit: no treatment shows here
+                model(Header(pump), words, TreatmentQuiet()),
                 st,
                 GraphPalette.of(false),
                 d,
@@ -303,9 +331,10 @@ object ExampleCard {
     private const val H = 3600L
     private const val DAY = 24 * H
 
-    private fun model(
+    internal fun model(
         p: Picture,
         words: CardWords,
+        quiet: TreatmentQuiet,
     ): CardModel {
         val pump =
             when (p) {
@@ -339,7 +368,7 @@ object ExampleCard {
             treatments = treatments,
             nowS = NOW,
             words = words,
-            muteRule = { t -> if (t.kind == TreatmentKind.RapidInsulin) t.at.epochSecond + 2 * H else null },
+            muteRule = muteRuleOf(quiet),
             sensor = SensorInfo(NOW - 15 * DAY + left, NOW + left),
             metricsOf = { spec, bands ->
                 metrics.getOrPut(spec.windowS to bands) {

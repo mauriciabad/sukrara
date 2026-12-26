@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,7 +18,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -282,12 +283,18 @@ class SettingsGallery {
             // a follower on the wearer's settings: the mirrored rows read-only under the note, no threshold review
             "alerts-follower" to {
                 AlertsSettingsContent(
-                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true),
+                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false),
                     null,
                     clock,
                     AlertsActions(),
                     header = { SettingsFromNote(fromWearer, {}) },
                 ) {}
+            },
+            // someone else's glucose with no data off: *Sensor ended* says that it has no sound
+            "alerts-theirs-no-data-off" to {
+                val set = AlertSettings()
+                val off = set.withRule(AlertKind.NO_DATA, set.rule(AlertKind.NO_DATA).copy(on = false))
+                AlertsSettingsContent(AlertsUi(off, AlertUiState(), owner = false), null, clock, AlertsActions()) {}
             },
             "alerts" to { AlertsSettingsContent(AlertsUi(AlertSettings(), AlertUiState()), null, clock, AlertsActions()) {} },
             "alerts-lately" to {
@@ -573,6 +580,11 @@ class SettingsGallery {
             },
             "sensor-ended" to
                 { SensorSettingsContent(sensorWorking.copy(state = SensorState.Ended), now, zone, SensorSettingsActions()) {} },
+            // its readings still come (#343)
+            "sensor-past-end" to {
+                val past = sensorWorking.copy(state = SensorState.PastEnd(now.minusSeconds(540)))
+                SensorSettingsContent(past, now, zone, SensorSettingsActions()) {}
+            },
             "sensor-juggluco-signed-out" to {
                 SensorSettingsContent(
                     sensorWorking.copy(source = SourceChoice.Juggluco, sensor = null, account = null, family = null),
@@ -639,6 +651,14 @@ class SettingsGallery {
                     onBack = {},
                 )
             },
+            "sensorend-past-end" to {
+                SensorEndContent(
+                    SensorEndPrefs(SensorEndConfig(), 8, SensorState.PastEnd(now.minusSeconds(540))),
+                    now,
+                    SensorEndActions(),
+                    onBack = {},
+                )
+            },
             "sensorend-calendar" to {
                 SensorEndContent(
                     SensorEndPrefs(SensorEndConfig(), 8, SensorState.Active(now.plusSeconds(86_400 + 3600))),
@@ -666,6 +686,18 @@ class SettingsGallery {
             },
             "sensor-site-unknown" to { SensorSettingsContent(sensorSiteUnknown, now, zone, SensorSettingsActions()) {} },
             "sensor-site-manual" to { SensorSettingsContent(sensorSiteManual, now, zone, SensorSettingsActions()) {} },
+            "sensor-site-past-end" to {
+                val end = now.minusSeconds(2 * 3600)
+                SensorSettingsContent(
+                    sensorSiteManual.copy(
+                        state = SensorState.PastEnd(end),
+                        life = sensorSiteManual.life!!.copy(start = end.minusSeconds(10 * 86_400), end = end),
+                    ),
+                    now,
+                    zone,
+                    SensorSettingsActions(),
+                ) {}
+            },
             "sensor-site-ended" to {
                 SensorSettingsContent(
                     sensorSiteManual.copy(
@@ -726,7 +758,10 @@ class SettingsGallery {
         var current by mutableStateOf(pages.first().second)
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) { current() }
             }
         }
@@ -828,6 +863,8 @@ class SettingsGallery {
             only =
                 setOf(
                     "alerts",
+                    "alerts-follower",
+                    "alerts-theirs-no-data-off",
                     "alert-kind-low-muted",
                     "threshold-review",
                     "threshold-review-off",
@@ -889,7 +926,9 @@ class SettingsGallery {
         row: String,
         page: @Composable () -> Unit,
     ) {
-        compose.setContent { SukraraTheme(dark = dark, dynamic = false) { page() } }
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { SukraraTheme(dark = dark, dynamic = false) { page() } }
+        }
         compose.onNodeWithText(row).performScrollTo().performClick()
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/settings-$name-${if (dark) "dark" else "light"}-font1x.png")
@@ -917,13 +956,19 @@ class SettingsGallery {
     ) {
         val reminders = listOf(SensorReminder(3, 9 * 60), SensorReminder(1, 9 * 60), SensorReminder.hours(3))
         compose.setContent {
-            SukraraTheme(dark = dark, dynamic = false) {
-                SensorEndContent(
-                    SensorEndPrefs(SensorEndConfig(reminders = reminders), 8, SensorState.Active(now.plusSeconds(4 * 86_400 + 8 * 3600))),
-                    now,
-                    SensorEndActions(),
-                    onBack = {},
-                )
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = dark, dynamic = false) {
+                    SensorEndContent(
+                        SensorEndPrefs(
+                            SensorEndConfig(reminders = reminders),
+                            8,
+                            SensorState.Active(now.plusSeconds(4 * 86_400 + 8 * 3600)),
+                        ),
+                        now,
+                        SensorEndActions(),
+                        onBack = {},
+                    )
+                }
             }
         }
         taps.forEachIndexed { i, t ->

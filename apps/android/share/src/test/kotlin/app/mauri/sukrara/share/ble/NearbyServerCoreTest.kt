@@ -10,6 +10,8 @@ import app.mauri.sukrara.protocol.ble.BleFraming
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.protocol.testing.OutsideMessages
+import app.mauri.sukrara.protocol.testing.OutsideMessages.onAPhonesThread
 import app.mauri.sukrara.share.OwnerFixtures.crypto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,34 +95,61 @@ class NearbyServerCoreTest {
         fun events() = received.filter { it.type == "EVENT" }.map { SignedEvent.parse(it.body.toString())!! }
     }
 
-    private fun event(kind: Int, tags: List<List<String>> = emptyList(), expires: Long = nowS + Wire.HOUR, n: Int = 0) =
+    private fun event(
+        kind: Int,
+        tags: List<List<String>> = emptyList(),
+        expires: Long = nowS + Wire.HOUR,
+        n: Int = 0,
+        at: Long = nowS,
+    ) =
         SignedEvent(
             id = "%064x".format(kind * 1000 + n + tags.hashCode().toLong().and(0xffff)),
             pubkey = identity.hex,
-            createdAt = nowS,
+            createdAt = at,
             kind = kind,
             tags = tags + listOf(listOf("expiration", expires.toString())),
             content = "c".repeat(200),
             sig = "0".repeat(128),
         )
 
-    private fun data(d: String, c: String? = null, expires: Long = nowS + Wire.DAY) =
-        event(Wire.KIND_DATA, listOfNotNull(listOf("d", d), c?.let { listOf("c", it) }), expires)
+    private fun data(d: String, c: String? = null, expires: Long = nowS + Wire.DAY, at: Long = nowS) =
+        event(Wire.KIND_DATA, listOfNotNull(listOf("d", d), c?.let { listOf("c", it) }), expires, at = at)
+
+    /** The hour [ago] hours ago, as the wearer's phone stamps it. */
+    private fun hour(ago: Long, expires: Long = nowS + Wire.DAY) =
+        data(Wire.chunkD(sid, Wire.hourOf(nowS) - ago * Wire.HOUR), Wire.glucoseC(sid), expires, nowS - ago)
 
     @Test fun helloGetsInfoThenTheBacklogInOrderWithoutExpiredEvents() {
-        val chunk = data(Wire.chunkD(sid, 0))
+        val (now, before, first) = listOf(hour(0), hour(1), hour(2))
         val roster = data(Wire.rosterD(sid))
+        val settings = data(Wire.settingsD(sid))
+        val alert = event(Wire.KIND_ALERT)
         val treatment = data(Wire.treatmentD(sid, "t1"), c = Wire.treatmentsC(sid))
         val live = event(Wire.KIND_LIVE)
         val wrap = event(Wire.KIND_WRAP)
-        val stale = data(Wire.chunkD(sid, 3600), expires = nowS - 1)
-        listOf(chunk, live, treatment, wrap, roster, stale).forEach { core.publish(it) }
+        // as after a start: the day's hours at once, the newest first, then the one of now as it goes on
+        listOf(before, first, now, live, settings, alert, treatment, wrap, roster, hour(3, expires = nowS - 1)).forEach { core.publish(it) }
 
         val mac = Device("mac")
         mac.connect()
         assertEquals("INFO", mac.received.first().type)
         assertTrue(mac.link.verified)
-        assertEquals(listOf(roster, chunk, treatment, live, wrap), mac.events())
+        assertEquals(listOf(roster, settings, alert, treatment, live, now, before, first, wrap), mac.events())
+    }
+
+    /** Somebody was removed before their phone came near: what waited for them stays here, the rest is there. */
+    @Test fun whatIsForgottenIsInNoBacklog() {
+        val key = event(Wire.KIND_WRAP, listOf(listOf("p", mom.public.hex)))
+        val ended = event(Wire.KIND_WRAP, listOf(listOf("p", mom.public.hex)), n = 1)
+        val chunk = data(Wire.chunkD(sid, 0))
+        val treatment = data(Wire.treatmentD(sid, "t1"), c = Wire.treatmentsC(sid))
+        listOf(key, chunk, treatment, event(Wire.KIND_LIVE)).forEach { core.publish(it) }
+        core.forgetEvents { it.kind == Wire.KIND_WRAP || it.kind == Wire.KIND_LIVE || it.id == treatment.id }
+        core.publish(ended)
+
+        val mac = Device("mac")
+        mac.connect()
+        assertEquals(listOf(chunk, ended), mac.events())
     }
 
     @Test fun theIdentityProofNamesTheLinkOnlyForAnActiveFollowerAndNoReplay() {
@@ -241,6 +270,27 @@ class NearbyServerCoreTest {
         assertEquals(listOf(NearbyServerCore.Effect.Disconnect("p8")), core.connected("p8"))
     }
 
+    /**
+     * The longest message a phone nobody knows yet may write within its minute's bytes, all of it one inside the other:
+     * dropped, that phone stays connected and its next event is read.
+     */
+    @Test fun aDamagedMessageFromAnyPhoneIsDroppedAndTheNextIsRead() {
+        core.connected("a", mtu = 517)
+        core.subscribed("a", true)
+        val ev = event(Wire.KIND_WRAP)
+        onAPhonesThread {
+            for (arrays in listOf(false, true)) {
+                val damaged = "[\"EVENT\",${OutsideMessages.deep(ev, LONGEST_WRITTEN, arrays)}]".toByteArray()
+                for (f in BleFraming.frames(1, damaged, 517)) {
+                    assertEquals(true to emptyList<NearbyServerCore.Effect>(), core.write("a", f, true, false, 0))
+                }
+                nowMs += 60_000
+            }
+            val next = BleFraming.frames(2, BleMessages.event(ev), 517).flatMap { core.write("a", it, true, false, 0).second }
+            assertEquals(listOf(NearbyServerCore.Effect.Incoming(ev, "a")), next)
+        }
+    }
+
     @Test fun eventsFromACentralGoToTheEngineAndForwardSkipsTheSender() {
         val a = Device("a")
         val b = Device("b")
@@ -256,5 +306,10 @@ class NearbyServerCoreTest {
         assertEquals(ev, b.events().last())
         assertEquals(aBefore, a.events().size)
         assertTrue(forwarded.none { it is NearbyServerCore.Effect.Notify && it.peer == "a" })
+    }
+
+    private companion object {
+        /** About all that fits the 256 KiB a minute the wearer's phone takes from one, each frame's header with it. */
+        const val LONGEST_WRITTEN = 255 * 1024 - 4096
     }
 }

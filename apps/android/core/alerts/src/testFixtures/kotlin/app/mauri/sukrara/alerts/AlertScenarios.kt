@@ -36,24 +36,52 @@ interface ScenarioDevice {
      */
     fun wrist(): Set<String>? = null
 
+    /** Import history stored a reading of [mgdl] taken at [at] (epoch s), the newest there is: nothing for the bare machine. */
+    fun imported(
+        mgdl: Int,
+        at: Long,
+        t: Long,
+        elapsed: Long,
+    ) {}
+
     /** The phone was locked or unlocked (SPEC §1 "On the wrist"; it starts locked). */
     fun lock(locked: Boolean) {}
 
+    /** The phone is in [zone] now (it starts in UTC); a tick follows, as the system's notice does. */
+    fun zone(zone: ZoneOffset)
+
     /** The person swiped the alert of [kind] away on the phone (#195): it stays away until the next ring. */
     fun swiped(kind: AlertKind) {}
+
+    /**
+     * Whether the ring of the firing [id] was posted like an alarm (#385); null = the driver works it out from the settings (the
+     * bare machine posts nothing).
+     */
+    fun alarm(id: String): Boolean? = null
 }
 
 /** The machine alone; a restart goes through the saved state's JSON like the runtime's store. */
-class MachineDevice(settings: AlertSettings, t0: Long) : ScenarioDevice {
-    private var machine = AlertMachine(AlertRole.WEARER, settings, zone = { ZoneOffset.UTC }).also { it.start(null, null, null, t0, t0) }
+class MachineDevice(
+    settings: AlertSettings,
+    t0: Long,
+    /** A computer: it asks its source, and is never the wearer's own phone ([AlertScenarios.Scenario.asks]). */
+    private val asks: Boolean = false,
+) : ScenarioDevice {
+    private val role = if (asks) AlertRole.FOLLOWER_OWN else AlertRole.WEARER
+    private var zone = ZoneOffset.UTC
+    private var machine = AlertMachine(role, settings, zone = { zone }, asks = asks).also { it.start(null, null, null, t0, t0) }
 
     override fun handle(input: AlertInput, t: Long, elapsed: Long) = machine.handle(input, t, elapsed)
 
     override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> {
         val saved = AlertStateCodec.decode(AlertStateCodec.encode(machine.snapshot()))
         val last = machine.engine.last
-        machine = AlertMachine(AlertRole.WEARER, settings, doses, zone = { ZoneOffset.UTC })
+        machine = AlertMachine(role, settings, doses, zone = { zone }, asks = asks)
         return machine.start(saved, last, sensor, t, elapsed)
+    }
+
+    override fun zone(zone: ZoneOffset) {
+        this.zone = zone
     }
 }
 
@@ -63,6 +91,9 @@ class MachineDevice(settings: AlertSettings, t0: Long) : ScenarioDevice {
  * [AlertEffect.Mirror] events. Strict: an unknown line, event or setting fails the scenario.
  */
 object AlertScenarios {
+    /** How old an imported reading newer than the source's own last one is when followers get it all the same (SPEC §1). */
+    private const val IMPORTED_HOLD_S = 5 * 3600L
+
     data class Line(val minute: Int, val at: Int, val events: List<String>, val expect: List<String>)
 
     data class Scenario(
@@ -86,6 +117,12 @@ object AlertScenarios {
          * like an alarm, `<headline> (silent)` shown without sound, the bare headline at notification volume.
          */
         val sound: Boolean = false,
+        /** `mirror own`: that follower runs its own rules (the wearer's settings), its no data too (SPEC §7). */
+        val own: Boolean = false,
+        /** `ended`: also a follower's phone's, or any Mac's, own *Sensor ended* (SPEC §10), with or without `mirror`. */
+        val ended: Boolean = false,
+        /** `asks`: the device is a computer, whose source has to be asked (SPEC §1): `sleep` and `answers` are for it. */
+        val asks: Boolean = false,
     )
 
     /** The scenarios' pump source sends every minute (SPEC §7): its data is old 5 min after its `t`. */
@@ -118,23 +155,29 @@ object AlertScenarios {
         var lines = mutableListOf<Line>()
         var end: Int? = null
         var mirror = false
+        var own = false
+        var ended = false
         var shows = false
         var at: Int? = null
         var wrist = false
         var sound = false
+        var asks = false
 
         fun flush() {
             val t = title ?: return
-            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound)
+            out += Scenario(file, t, settings, lines, end ?: lines.maxOf { it.minute }, mirror, shows, at, wrist, sound, own, ended, asks)
             title = null
             settings = emptyList()
             lines = mutableListOf()
             end = null
             mirror = false
+            own = false
+            ended = false
             shows = false
             at = null
             wrist = false
             sound = false
+            asks = false
         }
         for (raw in text.lines()) {
             val l = raw.substringBefore('#').trim()
@@ -157,12 +200,25 @@ object AlertScenarios {
                     mirror = true
                 }
 
+                l == "mirror own" -> {
+                    mirror = true
+                    own = true
+                }
+
+                l == "ended" -> {
+                    ended = true
+                }
+
                 l == "shows" -> {
                     shows = true
                 }
 
                 l == "wrist" -> {
                     wrist = true
+                }
+
+                l == "asks" -> {
+                    asks = true
                 }
 
                 l == "sound" -> {
@@ -250,8 +306,9 @@ object AlertScenarios {
                 s.copy(persistence = s.persistence.copy(marginMgdl = v.toInt()))
             }
 
+            // as the night's page does it: the first time, a copy of the day (SPEC §1 "The first night")
             "night" -> {
-                s.copy(night = s.night.copy(on = v == "on"))
+                s.turnNight(v == "on")
             }
 
             "escalate" -> {
@@ -273,6 +330,11 @@ object AlertScenarios {
             // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn off)
             "highcheck" -> {
                 s.copy(highCheck = v == "on")
+            }
+
+            // SPEC §10: *Sensor ended* on a follower's phone and on every Mac
+            "sensor.ended" -> {
+                s.copy(sensorEnded = v == "on")
             }
 
             // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
@@ -297,7 +359,7 @@ object AlertScenarios {
                 val night = k.startsWith("night.")
                 val key = k.removePrefix("night.")
                 val kind = requireNotNull(AlertKind.fromWire(key.substringBefore('.'))) { "unknown setting $kv" }
-                val r = if (night) s.night.rule(kind) else s.rule(kind)
+                val r = if (night) s.nightOrDay.rule(kind) else s.rule(kind)
                 val rule =
                     when (key.substringAfter('.', "")) {
                         "" -> {
@@ -320,7 +382,7 @@ object AlertScenarios {
                             error("unknown setting $kv")
                         }
                     }
-                if (night) s.copy(night = s.night.withRule(kind, rule)) else s.withRule(kind, rule)
+                if (night) s.withNightRule(kind) { rule } else s.withRule(kind, rule)
             }
         }
     }
@@ -334,11 +396,21 @@ object AlertScenarios {
         return (m.groupValues[1].toIntOrNull() ?: 0) * 60 + (m.groupValues[2].toIntOrNull() ?: 0)
     }
 
+    /** How long a computer sleeps, in s: [minutes], and seconds after them ("14 min 53 s"). */
+    private fun seconds(text: String): Long {
+        val s = Regex("""(\d+)\s*s$""").find(text)
+        val before = if (s == null) text else text.removeRange(s.range).trim()
+        return (if (before.isEmpty()) 0 else minutes(before)) * 60L + (s?.groupValues?.get(1)?.toLong() ?: 0)
+    }
+
     /**
      * Runs [sc] (driver: SPEC §7) on the wearer [device] made from the scenario's settings and start time; one line per
      * minute that differs, empty when it all matches.
      */
-    fun run(sc: Scenario, device: (AlertSettings, Long) -> ScenarioDevice = ::MachineDevice): List<String> {
+    fun run(
+        sc: Scenario,
+        device: (AlertSettings, Long) -> ScenarioDevice = { s, t -> MachineDevice(s, t, sc.asks) },
+    ): List<String> {
         // the trend setting and the source aren't alert settings: they decide how the readings are annotated (SPEC §7)
         fun trendOf(kv: String) = TrendSetting.entries.first { it.id == kv.substringAfter('=') }
 
@@ -355,11 +427,14 @@ object AlertScenarios {
         var s = sc.settings.filterNot(::annotates).fold(AlertSettings()) { acc, kv -> set(acc, kv) }
         val got = HashMap<Int, MutableList<String>>()
         val t0 = sc.at?.let { DAY0 + it * 60L } ?: T0
-        // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back`
+        // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back|forward`
         var t = t0
         var offset = 0L
 
         fun wall() = t + offset
+
+        // where the wearer's phone is (`zone`)
+        var zone = ZoneOffset.UTC
 
         fun note(what: String) {
             got.getOrPut(((t - t0) / 60).toInt()) { mutableListOf() } += what
@@ -478,28 +553,67 @@ object AlertScenarios {
             nextPumpEvent = if (pumpFlow && !pumpGone) t + PUMP_EVERY_S else null
         }
 
-        // the follower's own no_data isn't run (SPEC §7)
-        fun followerSettings() = s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
-        val follower =
+        // SPEC §10 (`ended`): the follower's *Sensor ended*, what its source says of the sensor's end and its newest reading
+        var sensorEnded = SensorEndedNotice()
+        var sensorNow: SensorEndNow? = null
+        var newestRead: Long? = null
+
+        fun endedSaw(e: SensorEndedEffect?) {
+            when (e) {
+                SensorEndedEffect.RING -> note("follower Sensor ended")
+                SensorEndedEffect.SHOW -> note("follower resume sensor_ended")
+                SensorEndedEffect.CLEAR -> note("follower clear sensor_ended")
+                null -> Unit
+            }
+        }
+
+        // `follower alerts off|on`: its own switch, beside the wearer's
+        var followerOn = true
+
+        // `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor does it wake for anything
+        var offline = false
+        var asleep = false
+
+        // a mirroring follower's own no_data isn't run (SPEC §7)
+        fun followerSettings() =
+            (if (sc.own) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))).copy(on = s.on && followerOn)
+
+        // the wearer's log as this device has it, which a new process reads first
+        var followerLog = Doses()
+
+        fun followerMachine() =
             AlertMachine(
-                AlertRole.FOLLOWER_MIRROR,
+                if (sc.own) AlertRole.FOLLOWER_OWN else AlertRole.FOLLOWER_MIRROR,
                 followerSettings(),
+                followerLog,
                 zone = { ZoneOffset.UTC },
-            ).also { it.start(null, null, null, t0, t0) }
+            )
+        var follower = followerMachine().also { it.start(null, null, null, t0, t0) }
         val doses = mutableListOf<Pair<TreatmentKind, Long>>()
         val deleted = mutableSetOf<Int>()
+
+        // when each dose was taken, on the scenario's time: the checklist counts it as old as it is (SPEC §9)
+        val taken = mutableListOf<Long>()
         var sensor: SensorWindow? = null
 
         // when each device asked to be woken, on the scenario's time
         var timer: Long? = null
         var followerTimer: Long? = null
 
+        // the follower is another device: its clock is the scenario's, moved by `follower clock back|forward`
+        var followerOffset = 0L
+
         fun followerSaw(effects: List<AlertEffect>) =
             effects.forEach { e ->
                 when (e) {
                     is AlertEffect.Fire -> {
-                        wristOf.getValue("follower ").rang(e.firing)
-                        note("follower ${Headlines.english(e.firing.kind, e.firing.treated, e.firing.escalated)}")
+                        if (e.silent) {
+                            wristOf.getValue("follower ").shown(e.firing)
+                            if (sc.shows || "follower ${e.firing.id}" !in silent) note("follower resume ${e.firing.kind.wire}")
+                        } else {
+                            wristOf.getValue("follower ").rang(e.firing)
+                            note("follower ${Headlines.english(e.firing.kind, e.firing.treated, e.firing.escalated)}")
+                        }
                     }
 
                     is AlertEffect.Show -> {
@@ -530,24 +644,48 @@ object AlertScenarios {
                     }
 
                     is AlertEffect.Schedule -> {
-                        followerTimer = e.at
+                        followerTimer = e.at?.let { it - followerOffset }
                     }
                 }
             }
 
-        // the follower is another device: its clock is the scenario's
         fun follow(input: AlertInput) {
-            if (sc.mirror) followerSaw(follower.handle(input, t, t))
+            if (!sc.mirror || asleep || (offline && ScenarioWays.isHers(input))) return
+            if (input is AlertInput.Treatments) followerLog = input.doses
+            followerSaw(follower.handle(input, t + followerOffset, t))
         }
 
-        fun wearer(input: AlertInput) = wearer.handle(input, wall(), t)
+        // SPEC §1 "A disproved end": the follower's own rules hear of it from its *Sensor ended*, as the apps' do
+        var disproved = false
+
+        fun endedEvaluate() {
+            if (!sc.ended) return
+            endedSaw(
+                sensorEnded.evaluate(
+                    sensorNow,
+                    newestRead,
+                    s.on && s.sensorEnded,
+                    pumpMuteAll,
+                    t,
+                    quietUntil = s.noDataOffUntil(t, ZoneOffset.UTC),
+                ),
+            )
+            val now = sensorEnded.disproves(sensorNow, newestRead)
+            if (sc.own && now != disproved) follow(AlertInput.Sensor(sensor?.copy(disproved = now)))
+            disproved = now
+        }
+
+        // `closed`: the wearer's app has no process until `restart`, so it hears nothing and nobody hears of it
+        var closed = false
+
+        fun wearer(input: AlertInput) = if (closed) emptyList() else wearer.handle(input, wall(), t)
 
         // `sound`: how the wearer's own phone rings it (SPEC §2 "Alert sources")
         fun ringWord(e: AlertEffect.Fire): String =
             when {
                 !sc.sound -> ""
                 e.quiet -> " (silent)"
-                s.at(wall(), ZoneOffset.UTC).ring(e.firing.kind) == AlertRing.ALARM -> " (alarm)"
+                wearer.alarm(e.firing.id) ?: (s.at(wall(), zone).ring(e.firing.kind) == AlertRing.ALARM) -> " (alarm)"
                 else -> ""
             }
 
@@ -595,6 +733,23 @@ object AlertScenarios {
                 }
             }
 
+        /** What the wearer's phone shares as it is (the sensor, the treatments): a follower's own rules get it too. */
+        fun shared(input: AlertInput) {
+            wearerDid(wearer(input))
+            if (sc.own) follow(input)
+        }
+
+        // SPEC §1 "Imported readings": what Import history brought back that the wearer's phone hasn't sent yet, and the time of
+        // the source's own newest reading (`:share` PublishReadings), on the scenario's time
+        val imports = mutableListOf<AlertReading>()
+        var ownNewest = 0L
+
+        fun sendImports() {
+            val due = imports.filter { it.t <= ownNewest || t - it.t >= IMPORTED_HOLD_S }
+            imports -= due
+            due.sortedBy { it.t }.forEach { follow(AlertInput.Reading(it)) }
+        }
+
         fun doses() =
             Doses(
                 carbs = doses.filterIndexed { i, d -> i !in deleted && d.first == TreatmentKind.CARBS }.map { it.second },
@@ -616,7 +771,9 @@ object AlertScenarios {
                 }
             }
 
-        fun highEvaluate() = highSaw(highCheck.evaluate(s, pumpSet, doses().rapid, muteAll, wall(), ZoneOffset.UTC))
+        fun boluses() = doses.indices.filter { it !in deleted && doses[it].first == TreatmentKind.RAPID }.map { taken[it] + offset }
+
+        fun highEvaluate() = highSaw(highCheck.evaluate(s, pumpSet, boluses(), muteAll, wall(), zone))
 
         var glucose = 0
         var rate: Double? = null
@@ -630,6 +787,36 @@ object AlertScenarios {
         var every = 1
         var nextReading: Long? = null
         val byTime = sc.lines.associateBy { t0 + it.at }
+
+        // `asks`: until when the computer sleeps, since when, whether its source answers, and what that knows and it doesn't yet
+        var wakesAt: Long? = null
+        var sleptAt = 0L
+        var answers = true
+        var unheard: AlertReading? = null
+        var unheardSensor = false
+        var knownEnd: SensorWindow? = null
+
+        /** The source answers: what it has of the sensor, then its newest reading. */
+        fun hear() {
+            if (!sc.asks || wakesAt != null || !answers) return
+            if (unheardSensor) wearerDid(wearer(AlertInput.Sensor(sensor)))
+            unheardSensor = false
+            unheard?.let { wearerDid(wearer(AlertInput.Reading(it))) }
+            unheard = null
+        }
+
+        /** The sensor's life changed: a phone hears it at once, a computer with the next answer; its end was known before. */
+        fun sensorIs(
+            window: SensorWindow,
+            known: Boolean = false,
+        ) {
+            sensor = window
+            if (!sc.asks) return shared(AlertInput.Sensor(window))
+            unheardSensor = true
+            if (known && wakesAt != null) knownEnd = window
+            if (known && wakesAt == null) wearerDid(wearer(AlertInput.Sensor(window)))
+            hear()
+        }
         val stop = t0 + (sc.end + 1) * 60L
 
         fun allEnd(w: List<String>, from: Int, now: Long = wall()): Long =
@@ -645,6 +832,14 @@ object AlertScenarios {
                 ?.let(::minutes) ?: s.actions.muteMin
 
         while (t < stop) {
+            if (wakesAt == t) {
+                wakesAt = null
+                wearerDid(wearer(AlertInput.Slept(t - sleptAt)))
+                // the end of the sensor it knew has come meanwhile, whoever answers
+                knownEnd?.let { wearerDid(wearer(AlertInput.Sensor(it))) }
+                knownEnd = null
+                hear()
+            }
             byTime[t]?.events?.forEach { ev ->
                 val w = ev.split(Regex("\\s+"))
                 when (w[0]) {
@@ -665,14 +860,28 @@ object AlertScenarios {
                         when (w[1]) {
                             "ended" -> {
                                 sensorOn = false
-                                sensor = SensorWindow(wall() - 15 * 86_400L, wall(), wall() - 15 * 86_400L + 3600)
-                                wearerDid(wearer(AlertInput.Sensor(sensor)))
+                                sensorNow = SensorEndNow(t, start = t - 15 * 86_400L)
+                                val start = wall() - 15 * 86_400L
+                                sensorIs(SensorWindow(start, wall(), start + 3600, saidAt = if (sc.asks) 0 else null), known = true)
                             }
 
                             "started" -> {
                                 sensorOn = false
-                                sensor = SensorWindow.started(wall(), 15 * 1440)
-                                wearerDid(wearer(AlertInput.Sensor(sensor)))
+                                sensorNow = SensorEndNow(t + 15 * 86_400L, start = t)
+                                sensorIs(SensorWindow.started(wall(), 15 * 1440).copy(saidAt = if (sc.asks) 0 else null))
+                            }
+
+                            // SPEC §10: the wearer's phone (or the source) says now that the sensor has ended
+                            "said" -> {
+                                sensorNow = sensorNow?.copy(endedAt = t)
+                                if (sc.asks) sensor?.let { sensorIs(it.copy(saidAt = wall())) }
+                            }
+
+                            "warming" -> {
+                                sensorOn = false
+                                sensorNow = null
+                                sensor = SensorWindow.said(wall())
+                                shared(AlertInput.Sensor(sensor))
                             }
 
                             "on", "off" -> {
@@ -686,20 +895,47 @@ object AlertScenarios {
                         }
                     }
 
+                    "sleep" -> {
+                        require(sc.asks) { "only a computer sleeps: $ev" }
+                        sleptAt = t
+                        wakesAt = t + seconds(w.drop(1).joinToString(" "))
+                    }
+
+                    "answers" -> {
+                        require(sc.asks && w.getOrNull(1) in setOf("on", "off")) { "unknown event: $ev" }
+                        answers = w[1] == "on"
+                        hear()
+                    }
+
                     "source" -> {
                         require(w.getOrNull(1) == "started") { "unknown event: $ev" }
                         wearerDid(wearer(AlertInput.Source(wall())))
                     }
 
+                    "import" -> {
+                        require(w.size == 4 && w[2] == "age") { "unknown event: $ev" }
+                        wearer.imported(w[1].toInt(), wall() - w[3].toInt() * 60L, wall(), t)
+                        imports += AlertReading(t - w[3].toInt() * 60L, w[1].toInt(), null, null)
+                    }
+
                     "clock" -> {
-                        require(w.getOrNull(1) == "back") { "unknown event: $ev" }
-                        offset -= minutes(w.drop(2).joinToString(" ")) * 60L
+                        require(w.getOrNull(1) in setOf("back", "forward")) { "unknown event: $ev" }
+                        val by = minutes(w.drop(2).joinToString(" ")) * 60L
+                        offset += if (w[1] == "back") -by else by
+                        if (w[1] == "back") highCheck.shiftBack(by)
                         wearerDid(wearer(AlertInput.Tick)) // the system's clock-change notice (TIME_SET)
+                    }
+
+                    "zone" -> {
+                        zone = ZoneOffset.of(w[1])
+                        wearer.zone(zone)
+                        wearerDid(wearer(AlertInput.Tick)) // the system's notice (TIMEZONE_CHANGED)
                     }
 
                     "carbs", "insulin" -> {
                         doses += (if (w[0] == "carbs") TreatmentKind.CARBS else TreatmentKind.RAPID) to wall()
-                        wearerDid(wearer(AlertInput.Treatments(doses())))
+                        taken += t
+                        shared(AlertInput.Treatments(doses()))
                     }
 
                     "pump" -> {
@@ -735,7 +971,8 @@ object AlertScenarios {
                         val fields = w.drop(3).associate { it.substringBefore('=') to it.substringAfter('=', "").replace('_', ' ') }
                         if (!AutomaticDose.of(w[2], fields)) {
                             doses += TreatmentKind.RAPID to wall()
-                            wearerDid(wearer(AlertInput.Treatments(doses())))
+                            taken += t
+                            shared(AlertInput.Treatments(doses()))
                         }
                     }
 
@@ -760,7 +997,7 @@ object AlertScenarios {
                     "delete" -> {
                         val k = if (w[1] == "carbs") TreatmentKind.CARBS else TreatmentKind.RAPID
                         deleted += doses.indices.last { it !in deleted && doses[it].first == k }
-                        wearerDid(wearer(AlertInput.Treatments(doses())))
+                        shared(AlertInput.Treatments(doses()))
                     }
 
                     "mute" -> {
@@ -818,6 +1055,21 @@ object AlertScenarios {
                                 val saved = PumpAlerts.decode(PumpAlerts.encode(pumpAlerts.snapshot()))
                                 pumpAlerts = PumpAlerts(saved)
                                 pumpAlerts.resume().forEach { note("follower resume ${it.kind.wire}") }
+                                sensorEnded = SensorEndedNotice(sensorEnded.state)
+                                sensorNow = sensorNow?.copy(sourceStart = t)
+                                if (sc.ended) endedSaw(sensorEnded.resume())
+                                // the wearer's alerts here too, from what was saved (SPEC §4)
+                                if (sc.mirror && !sc.own) {
+                                    val memory = AlertStateCodec.decode(AlertStateCodec.encode(follower.snapshot()))
+                                    val last = follower.engine.last
+                                    follower = followerMachine()
+                                    followerSaw(follower.start(memory, last, null, t + followerOffset, t))
+                                }
+                                return@forEach
+                            }
+
+                            w[1] == "swipe" && w[2] == "sensor_ended" -> {
+                                sensorEnded.seen()
                                 return@forEach
                             }
 
@@ -839,6 +1091,26 @@ object AlertScenarios {
                         if (!sc.mirror && w[1] in setOf("mute", "unmute") && w[2] == "all") return@forEach
                         require(sc.mirror) { "follower event without mirror: $ev" }
                         when (w[1]) {
+                            "offline", "online" -> {
+                                offline = w[1] == "offline"
+                                if (!offline) follow(AlertInput.Treatments(doses())) // the log comes whole
+                                return@forEach
+                            }
+
+                            "asleep", "awake" -> {
+                                asleep = w[1] == "asleep"
+                                follow(AlertInput.Tick)
+                                follow(AlertInput.Treatments(doses()))
+                                return@forEach
+                            }
+
+                            "alerts" -> {
+                                require(w.getOrNull(2) in setOf("on", "off")) { "unknown event: $ev" }
+                                followerOn = w[2] == "on"
+                                follow(AlertInput.Settings(followerSettings()))
+                                return@forEach
+                            }
+
                             "lock", "unlock" -> {
                                 wristOf.getValue("follower ").lock(w[1] == "lock")
                                 return@forEach
@@ -848,6 +1120,14 @@ object AlertScenarios {
                                 wristOf.getValue("follower ").swipe(kind(w[2]))
                                 return@forEach
                             }
+
+                            "clock" -> {
+                                require(w.getOrNull(2) in setOf("back", "forward")) { "unknown event: $ev" }
+                                val by = minutes(w.drop(3).joinToString(" ")) * 60L
+                                followerOffset += if (w[2] == "back") -by else by
+                                follow(AlertInput.Tick)
+                                return@forEach
+                            }
                         }
                         follow(
                             when (w[1]) {
@@ -855,7 +1135,7 @@ object AlertScenarios {
                                     if (w[2] ==
                                         "all"
                                     ) {
-                                        AlertInput.MuteAll(allEnd(w, 3, t))
+                                        AlertInput.MuteAll(allEnd(w, 3, t + followerOffset))
                                     } else {
                                         AlertInput.Mute(kind(w[2]), length(w, 3))
                                     }
@@ -907,8 +1187,14 @@ object AlertScenarios {
                         pumpEvaluate()
                     }
 
+                    "closed" -> {
+                        closed = true
+                        timer = null
+                    }
+
                     // the process restarts: the device resumes from its saved state and last reading
                     "restart" -> {
+                        closed = false
                         wearerDid(wearer.restart(s, doses(), sensor, wall(), t))
                         highCheck = HighCheck(HighCheck.decode(HighCheck.encode(highCheck.snapshot())))
                         highSaw(highCheck.resume())
@@ -925,7 +1211,9 @@ object AlertScenarios {
                 pumpEvaluate()
             }
             val due = nextReading
-            if (sensorOn && due != null && due <= t) {
+            if (closed && sensorOn && due != null && due <= t) {
+                nextReading = t + every * 60L // nobody heard it
+            } else if (sensorOn && due != null && due <= t) {
                 // stamped by the wearer's clock; the follower gets it with the wearer's own time
                 val mgdl = floor(glucose + moving * (t - movingFrom) / 60.0 + 0.5).toInt()
                 delivered += Reading(Instant.ofEpochSecond(t - age * 60L), mgdl, rate, SourceId.Libre3)
@@ -939,27 +1227,37 @@ object AlertScenarios {
                 val use = same.use(trend?.takeIf { it != TrendSetting.Pump } ?: TrendSetting.DEFAULT, pump)
                 val tr = TrendRate.annotate(delivered, use).last { it.t.epochSecond == t - age * 60L }.trend
                 val r = AlertReading(wall() - age * 60L, mgdl, tr?.rate, tr?.held)
-                wearerDid(wearer(AlertInput.Reading(r)))
+                if (sc.asks) unheard = r else wearerDid(wearer(AlertInput.Reading(r)))
+                hear()
                 highCheck.reading(r)
                 follow(AlertInput.Reading(r.copy(t = t - age * 60L)))
+                ownNewest = maxOf(ownNewest, t - age * 60L)
+                newestRead = ownNewest
                 nextReading = t + every * 60L
-            } else if (timer.let { it != null && it <= t }) {
+            } else if (wakesAt == null && timer.let { it != null && it <= t }) {
                 wearerDid(wearer(AlertInput.Tick))
                 follow(AlertInput.Tick)
             } else if (sc.mirror && followerTimer.let { it != null && it <= t }) {
                 follow(AlertInput.Tick)
             }
+            // a reading the computer didn't hear is no input of its rules: what was due then still is
+            if (sc.asks && wakesAt == null && timer.let { it != null && it <= t }) wearerDid(wearer(AlertInput.Tick))
+            sendImports()
             if (muteAll in 1..wall()) muteAll = 0
-            highEvaluate()
+            if (!closed) highEvaluate()
+            endedEvaluate()
             tellWrist()
             t =
                 listOfNotNull(
                     byTime.keys.filter { it > t }.minOrNull(),
                     nextReading?.takeIf { sensorOn },
-                    timer,
+                    timer.takeIf { wakesAt == null },
+                    wakesAt,
                     followerTimer?.takeIf { sc.mirror },
+                    imports.minOfOrNull { it.t + IMPORTED_HOLD_S },
                     nextPumpEvent,
                     pumpAlerts.nextCheckAt(pumpMuteAll, t),
+                    sensorEnded.nextCheckAt(sensorNow, newestRead, pumpMuteAll, t, s.noDataOffUntil(t, ZoneOffset.UTC)).takeIf { sc.ended },
                 ).filter { it > t }.minOrNull()
                     ?: break
         }

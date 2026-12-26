@@ -212,17 +212,22 @@ PRODUCT=Sukrara
 [ "$APP_STORE" = 1 ] && PRODUCT=SukraraAppStore
 swift build -c release --product "$PRODUCT"
 swift build -c release --product SukraraWidget
+swift build -c release --product SukraraRestart
 BIN=$(swift build -c release --show-bin-path)
 
 OUT=$PKG/build
 APP=$OUT/Sukrara.app
 APPEX=$APP/Contents/PlugIns/SukraraWidget.appex
+RESTART=$APP/Contents/Helpers/SukraraRestart
 rm -rf "$APP" "$OUT/entitlements"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Sounds" "$APPEX/Contents/MacOS" "$OUT/entitlements"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Sounds" "$APPEX/Contents/MacOS" \
+  "$APP/Contents/Helpers" "$OUT/entitlements"
 cp "$BIN/$PRODUCT" "$APP/Contents/MacOS/Sukrara"
 cp "$BIN/SukraraWidget" "$APPEX/Contents/MacOS/SukraraWidget"
+# starts the app again after a crash (#321); both versions
+cp "$BIN/SukraraRestart" "$RESTART"
 # SwiftPM adds its own build folders to the rpaths: a shipped binary searches only its bundle and the system
-for B in "$APP/Contents/MacOS/Sukrara" "$APPEX/Contents/MacOS/SukraraWidget"; do
+for B in "$APP/Contents/MacOS/Sukrara" "$APPEX/Contents/MacOS/SukraraWidget" "$RESTART"; do
   otool -l "$B" | awk '/cmd LC_RPATH/ {getline; getline; print $2}' | while read -r R; do
     case "$R" in "$PKG"/*) install_name_tool -delete_rpath "$R" "$B" 2>/dev/null ;; esac
   done
@@ -312,10 +317,19 @@ if [ -d "$SPARKLE" ]; then
   codesign --force --sign "$SIGN" $RUNTIME $TS "$SV/Updater.app"
   codesign --force --sign "$SIGN" $RUNTIME $TS "$SPARKLE"
 fi
+# The restart helper has no entitlements, except in the sandbox: there it runs in the app's own (inherit, and nothing
+# beside it, or macOS ends it at its start).
+if [ "$APP_STORE" = 1 ]; then
+  fill "$HERE/restart-appstore.entitlements.in" "$OUT/entitlements/restart.plist"
+  codesign --force --sign "$SIGN" $RUNTIME $TS -i app.mauri.sukrara.restart \
+    --entitlements "$OUT/entitlements/restart.plist" "$RESTART"
+else
+  codesign --force --sign "$SIGN" $RUNTIME $TS -i app.mauri.sukrara.restart "$RESTART"
+fi
 codesign --force --sign "$SIGN" $RUNTIME $TS --entitlements "$OUT/entitlements/widget.plist" "$APPEX"
 codesign --force --sign "$SIGN" $RUNTIME $TS --entitlements "$OUT/entitlements/app.plist" "$APP"
 codesign --verify --deep --strict "$APP"
-for C in "$APP" "$APPEX"; do
+for C in "$APP" "$APPEX" "$RESTART"; do
   if codesign -d --entitlements - "$C" 2>/dev/null | grep -q get-task-allow; then die "$C has get-task-allow"; fi
 done
 # sandboxed only as the App Store version (the GitHub version reads nothing outside it either, but stays as it is)

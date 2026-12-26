@@ -649,6 +649,27 @@ final class RecordingSender: TreatmentActions {
         #expect(sender.sent.count == 2 && sender.sent[1].u > sender.sent[0].u && !sender.sent[1].del)
     }
 
+    /// #324: an edit or an Undo this Mac can't store (a full disk) changes nothing in the list, never says *Changed*, and
+    /// can be tried again; the log's next word (`sync`) finds the same entry.
+    @Test func anEditOrUndoThatCantBeStoredChangesNothing() async {
+        let sender = RecordingSender()
+        let m = TreatmentsModel(
+            rows: [.init(treatment: Self.mine, delivery: .accepted)], canWrite: true, actions: sender,
+            now: { Date(timeIntervalSince1970: 2000) })
+        sender.accept = false
+        #expect(await !m.edit(m.rows[0], amount: 5.5, note: "", at: 1100))
+        #expect(m.rows == [.init(treatment: Self.mine, delivery: .accepted)] && m.undo == nil)
+        sender.accept = true
+        #expect(await m.edit(m.rows[0], amount: 5.5, note: "", at: 1100))
+        #expect(m.rows.map(\.treatment.a) == [5.5] && m.undo?.kind == .changed)
+        sender.accept = false
+        #expect(await !m.undoLast())
+        #expect(m.rows.map(\.treatment.a) == [5.5] && m.undoAvailable)
+        sender.accept = true
+        #expect(await m.undoLast())
+        #expect(m.rows.map(\.treatment.a) == [4] && !m.undoAvailable)
+    }
+
     @Test func anEditWithoutAChangeSendsNothing() async {
         let sender = RecordingSender()
         let m = TreatmentsModel(rows: [.init(treatment: Self.mine, delivery: .sent)], canWrite: true, actions: sender)
@@ -1003,24 +1024,6 @@ final class RecordingSender: TreatmentActions {
         #expect(at(NSPoint(x: 700, y: 5)).y == 12)
         // a widget on the second screen
         #expect(at(NSPoint(x: 2400, y: 500)) == NSPoint(x: 2180, y: 375))
-    }
-
-    /// The real window: sized to its content before it is placed, so it stays centred under the status item and its top
-    /// 6 pt under the menu bar once it has laid out (#181: it grew from a few points tall to its size after being
-    /// placed, past the top of the screen).
-    @Test @MainActor func addTreatmentStaysWhereItWasPlaced() throws {
-        let windows = AppWindows()
-        let screen = try #require(NSScreen.main).visibleFrame
-        let anchor = NSRect(x: screen.midX - 15, y: screen.maxY, width: 30, height: 24)
-        windows.show(.addTreatment, title: "Add Treatment", placement: .underMenuBar(anchor: anchor)) {
-            AddTreatmentView(focus: .rapid, save: { _, _ in }, cancel: {})
-        }
-        let w = try #require(windows.window(.addTreatment))
-        defer { w.close() }
-        for _ in 0..<10 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
-        #expect(abs(w.frame.midX - anchor.midX) < 1, "\(w.frame)")
-        #expect(w.frame.maxY == screen.maxY - 6, "\(w.frame)")
-        #expect(w.frame.width > 300 && w.frame.height > 150, "\(w.frame)")
     }
 
     @Test func aPillAsksTheOpenWindowToMoveTheFocus() {

@@ -13,7 +13,6 @@ import app.mauri.sukrara.monitor.service.StartReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The monitor's broadcasts (not exported; system broadcasts still arrive):
@@ -106,9 +105,10 @@ abstract class MonitorReceiver : BroadcastReceiver() {
             NotificationManager.ACTION_NOTIFICATION_CHANNEL_GROUP_BLOCK_STATE_CHANGED,
             NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED,
             -> {
-                // Android shows the glucose notification again, or stopped (docs/36 §14): an alert up moves to the side
-                // that can carry it now, and the notification is posted again (a post while it was off was dropped)
-                context.awaitAlertsModule()?.presenter?.recheck()
+                // Android shows the glucose notification again, or stopped (docs/36 §14): an alert up and the warm-up
+                // countdown move to the side that can carry them now, and the notification is posted again (a post while it
+                // was off was dropped)
+                context.awaitAlertsModule()?.recheckShown()
                 if (MonitoringService.isRunning) monitor.repost()
             }
         }
@@ -116,8 +116,7 @@ abstract class MonitorReceiver : BroadcastReceiver() {
 
     /** Alerts first (they don't wait for the graph): no data, a mute ending or a sensor end while the phone was off. */
     private suspend fun checkAlerts(context: Context) {
-        val alerts = context.awaitAlertsModule() ?: return
-        withTimeoutOrNull(ALERT_CHECK_BUDGET_MS) { alerts.check() } ?: Log.w(TAG, "alert check timed out")
+        afterAlertCheck({ context.checkAlerts() }) {}
     }
 
     private suspend fun restart(

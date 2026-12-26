@@ -41,10 +41,11 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The wearer's GATT server + advertiser for nearby followers (ogs-ble B§2–B§8; the protocol is [NearbyServerCore]).
- * Serves while the sharing engine runs, the switch ([enabled], Settings › Sharing › Bluetooth) is on, there is at least
- * one follower (B§3), Bluetooth is on and Nearby devices is allowed. Advertises connectable with the service UUID only
- * (no name, B§3). Bluetooth off → closed, on → opened again (a NEW server; never a stale one). A revoked permission or
- * any stack exception closes it with a visible state, never a crash. Every callback runs on one handler thread.
+ * Serves while the sharing engine runs, the switch ([enabled], Settings › Sharing › Bluetooth) is on, somebody follows or
+ * pairs ([NearbyServerCore.Host.wanted]), Bluetooth is on and Nearby devices is allowed. Advertises connectable with the
+ * service UUID only (no name, B§3). Bluetooth off → closed, on → opened again (a NEW server; never a stale one). A revoked
+ * permission or any stack exception closes it with a visible state, never a crash. Every callback runs on one handler
+ * thread.
  */
 @SuppressLint("MissingPermission") // every call is behind granted() and wrapped for a SecurityException
 class AndroidNearbyServer(
@@ -125,15 +126,15 @@ class AndroidNearbyServer(
 
     override fun forget(follower: String) = post { core?.let { run(it.forget(follower)) } }
 
+    override fun forgetEvents(which: (SignedEvent) -> Boolean) = post { core?.forgetEvents(which) }
+
     /** Opens or closes the server for what holds now, and says why in [status]. */
     private fun evaluate() {
         val h = host ?: return
         val adapter = manager?.adapter
-        // advertise while someone follows, or while *Pair nearby* is open (B§3)
-        val wanted = switchOn && h.sid() != null && (h.followers().isNotEmpty() || h.pairing() != null)
         val next =
             when {
-                !wanted -> NearbyStatus.Stopped
+                !switchOn || !h.wanted() -> NearbyStatus.Stopped
                 adapter == null || !context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE) -> NearbyStatus.Unsupported
                 !adapter.isEnabled -> NearbyStatus.BluetoothOff
                 !granted() -> NearbyStatus.NeedsPermission

@@ -1,0 +1,123 @@
+---
+title: Settings gallery
+description: Sukrara’s settings on the phone and on the computer, each page whole, from top to bottom, with made-up data.
+editUrl: false
+lastUpdated: false
+---
+
+import Gallery from '../../components/Gallery.astro';
+import OnWindows from '../../components/OnWindows.astro';
+
+Each page whole, from top to bottom, with made-up data. Pick one to see it large.
+
+## Android
+
+### First page, source and pump
+
+<Gallery
+  pages={[
+    'setStart',
+    'setStartPen',
+    'setStartFollower',
+    'setSource',
+    'setSourcePen',
+    'setSourceFollowing',
+    'setChoosePump',
+    'setChooseSource',
+    'setConnectPump',
+    'setPump',
+    'setPumpNone',
+    'setModeNames',
+  ]}
+/>
+
+### Sensor, infusion set and pens
+
+<Gallery
+  pages={[
+    'setSensor',
+    'setSensorEnd',
+    'setSet',
+    'setSetNoPump',
+    'setMySets',
+    'setAddSet',
+    'setCustomSet',
+    'setOneSet',
+    'setPens',
+    'setPensNoNfc',
+  ]}
+/>
+
+### Graph
+
+<Gallery
+  pages={[
+    'setGraph',
+    'setTimeShown',
+    'setTreatments',
+    'setIobGraph',
+    'setStatusLine',
+    'setSensorOnGraph',
+    'setSetOnGraph',
+    'setReservoir',
+    'setPumpBattery',
+    'setShape',
+    'setScale',
+    'setGraphPen',
+  ]}
+/>
+
+### Metrics and trend arrow
+
+<Gallery
+  pages={[
+    'setMetrics',
+    'setMainMetric',
+    'setSecondMetric',
+    'setMetricsShown',
+    'setMetricsOrder',
+    'setPumpStatus',
+    'setLastTreatment',
+    'setRing',
+    'setMetricsPen',
+    'setPumpStatusPen',
+    'setTrend',
+  ]}
+/>
+
+### Alerts
+
+<Gallery
+  pages={[
+    'setAlertSources',
+    'setNight',
+    'setMute',
+    'setReliability',
+  ]}
+/>
+
+### Everything else
+
+<Gallery
+  pages={[
+    'setCar',
+    'setFiles',
+    'setFrom',
+    'setAdvanced',
+    'setHelp',
+    'setReport',
+    'setAbout',
+  ]}
+/>
+
+## Mac
+
+<Gallery pages={['macSetSource', 'macSetPump', 'macSetModeNames', 'macSetSet']} />
+
+## Windows
+
+<OnWindows>
+  <p slot="before">[Sukrara for Windows](/windows/) isn’t out yet. This is how its settings will look.</p>
+</OnWindows>
+
+<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />

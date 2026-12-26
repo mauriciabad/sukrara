@@ -1,0 +1,7 @@
+• Now also on Android 13, 14 and 15.
+• Where Android Auto silences alerts, Sukrara rings from the phone's speaker. Do Not Disturb has to allow alarms. Try it parked.
+• When nobody answers a very low, your followers are told.
+• Alarms open over the lock screen, with Treatment and Mute.
+• After the phone's clock is set back, a low rings at once.
+• New source, untested: Dexcom Share.
+Coming from before 0.26? Update every phone and Mac that shares glucose, or followers get no low or high alert.

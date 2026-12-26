@@ -108,7 +108,7 @@ class AppMoveBack(
                 waitFirst = MoveBackRules.waitFirst(g.latest?.mgdl, LOW_MGDL, g.alerts.firingKinds.isNotEmpty()),
                 app = app,
                 appPackage = pkg,
-                newSensor = g.sensor == SensorState.Ended,
+                newSensor = g.sensor.over(),
             )
         }
 
@@ -177,7 +177,7 @@ class AppMoveBack(
         scope.launch {
             val sensor = sensorNow()
             val llu = lluConfigured.first()
-            val ended = glucose.value.sensor == SensorState.Ended
+            val ended = glucose.value.sensor.over()
             val now = clock.now().epochSecond
             val mail = email.first()
             store.update {
@@ -260,3 +260,6 @@ class AppMoveBack(
         const val LOW_MGDL = 70
     }
 }
+
+/** Its end is behind it, whether it still sends or not: the Libre app starts a new one. */
+private fun SensorState.over(): Boolean = this == SensorState.Ended || this is SensorState.PastEnd

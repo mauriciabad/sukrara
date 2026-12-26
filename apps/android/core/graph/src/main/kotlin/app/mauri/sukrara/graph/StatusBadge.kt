@@ -19,8 +19,8 @@ import app.mauri.sukrara.core.model.pump.PumpFlow
  * The pill under the glucose value, from [CardStatus]: nothing in range; "Eat carbs" / "Take insulin" filled in the
  * colour of what to log; tonal with the "paused" bell and the time left while a treatment or this device's mute
  * covers it ("45m left", "Muted" without an end); the neutral "Muted · 1h 20m" with the "off" bell for Mute all.
- * The same pill says "Replace sensor" on an ended sensor ("Ended · Replace sensor" beside a value while its readings
- * keep arriving) and "Now" over a scrolled chart.
+ * The same pill says "Replace sensor" on a sensor past its end or ended ("Ended · Replace sensor" beside its last
+ * value) and "Now" over a scrolled chart.
  */
 object StatusBadge {
     /** [kind] = the treatment kind whose colour and marker the pill uses ("muted", "sensor", "now": neutral). */
@@ -34,8 +34,15 @@ object StatusBadge {
     /** Kind of the Mute all pill (neutral colour, the "notifications off" bell). */
     const val MUTED = "muted"
 
-    /** Whether [s] draws a pill at [now] ([look] isn't null): not for none, nor for a mute that has already ended. */
+    /** Whether the card draws an alert's or the pump's pill at [now] ([card] isn't null): not for a mute already over. */
     fun shows(
+        s: CardStatus,
+        p: PumpCard?,
+        now: Long,
+    ): Boolean = pumpKind(p, now) != null || runs(shown(s, p, now), now)
+
+    /** Whether [s] has a pill at [now]: not for none, nor for a mute that has already ended. */
+    private fun runs(
         s: CardStatus,
         now: Long,
     ): Boolean =
@@ -52,7 +59,7 @@ object StatusBadge {
         s: CardStatus,
         now: Long,
         w: CardWords,
-    ): Look? = if (shows(s, now)) pill(s, now, w) else null
+    ): Look? = if (runs(s, now)) pill(s, now, w) else null
 
     private fun pill(
         s: CardStatus,
@@ -87,7 +94,8 @@ object StatusBadge {
         }
 
     /**
-     * The action pill on an ended sensor whose readings have stopped, under "Sensor ended": where the new one is started
+     * The action pill beside the value of a sensor past its end that still sends (the badge says since when, "−9m"), and
+     * under "Sensor ended": where the new one is started
      * ([renew]: *Replace sensor* in Sukrara, *Replace in Libre app* with LibreLinkUp).
      */
     fun replaceSensor(
@@ -96,7 +104,7 @@ object StatusBadge {
     ) = Look("sensor", w.replaceSensor(renew), w.replaceSensorShort, false)
 
     /**
-     * The pill beside the value of a sensor past its end whose readings keep arriving (#3): "Ended · Replace sensor".
+     * The pill beside the last value of a sensor that has just ended (it said so itself): "Ended · Replace sensor".
      * An alert's pill wins over it (the action that matters now); it comes back once that one is gone.
      */
     fun sensorEnded(
@@ -104,15 +112,27 @@ object StatusBadge {
         renew: SensorRenew = SensorRenew.HERE,
     ) = Look("sensor", w.sensorEndedPill(renew), w.sensorEndedPillShort, false)
 
-    /** The sensor's pill for [face] (contracts/graph/sensor `pill`): ended with a value, ended without one, or none. */
+    /**
+     * The sensor's pill for [face] (contracts/graph/sensor `pill`): past its end, ended with its last value or without one, or none.
+     * [verb] = its one short word is the action (*Replace*), not *Sensor*: the notification's row, where nothing else says what to do.
+     */
     fun sensor(
         face: GlucoseLook,
         w: CardWords,
+        verb: Boolean = false,
     ): Look? =
         when {
-            face.state == GlucoseLook.State.ENDED -> replaceSensor(w, face.renew)
-            face.ended -> sensorEnded(w, face.renew)
-            else -> null
+            face.state == GlucoseLook.State.ENDED || face.pastEnd -> {
+                replaceSensor(w, face.renew).let { if (verb) it.copy(short = w.replaceSensorVerb) else it }
+            }
+
+            face.ended -> {
+                sensorEnded(w, face.renew)
+            }
+
+            else -> {
+                null
+            }
         }
 
     /** The pill over a scrolled chart. */
@@ -139,76 +159,113 @@ object StatusBadge {
         now: Long,
         w: CardWords,
     ): Look? {
-        if (p == null || !PumpSlots.live(p, now)) return null
-        return when {
-            p.flow == PumpFlow.Stopped && p.alarm == AlarmKind.Occlusion -> {
-                Look(PUMP_STOP, w.pillFlowBlocked, w.pillBlockedShort, false)
+        val kind = pumpKind(p, now) ?: return null
+        return when (kind) {
+            PUMP_STOP -> {
+                val blocked = p?.alarm == AlarmKind.Occlusion
+                Look(
+                    kind,
+                    if (blocked) w.pillFlowBlocked else w.pillDeliveryStopped,
+                    if (blocked) w.pillBlockedShort else w.pillStoppedShort,
+                    false,
+                )
             }
 
-            p.flow == PumpFlow.Stopped -> {
-                Look(PUMP_STOP, w.pillDeliveryStopped, w.pillStoppedShort, false)
+            PUMP_OVER -> {
+                Look(kind, w.pillInsulinStopped, w.pillStoppedShort, false)
             }
 
-            p.flow == PumpFlow.PauseOver -> {
-                Look(PUMP_OVER, w.pillInsulinStopped, w.pillStoppedShort, false)
-            }
-
-            p.alarm == AlarmKind.BgRequired -> {
-                Look(PUMP_BG, w.pillEnterBg, w.pillEnterBgShort, false)
-            }
-
-            OverrideKind.Limited in p.overrides && (p.alarm == AlarmKind.PumpLinkLost || p.alarm == AlarmKind.AutomationExit) -> {
-                Look(PUMP_LIMITED, w.pillLimited, w.pillLimitedShort, false)
+            PUMP_BG -> {
+                Look(kind, w.pillEnterBg, w.pillEnterBgShort, false)
             }
 
             else -> {
-                null
+                Look(kind, w.pillLimited, w.pillLimitedShort, false)
             }
         }
     }
 
+    /** The alarms that say what she can do about automation being limited: bring the pump near, turn it back on. */
+    private val RESTORES = setOf(AlarmKind.PumpLinkLost, AlarmKind.AutomationExit)
+
+    /** Which of the pump's action pills [p] asks for at [now] ([pump]); null = none. */
+    private fun pumpKind(
+        p: PumpCard?,
+        now: Long,
+    ): String? =
+        when {
+            p == null || !PumpSlots.live(p, now) -> null
+            p.flow == PumpFlow.Stopped -> PUMP_STOP
+            p.flow == PumpFlow.PauseOver -> PUMP_OVER
+            p.alarm == AlarmKind.BgRequired -> PUMP_BG
+            OverrideKind.Limited in p.overrides && p.alarm in RESTORES -> PUMP_LIMITED
+            else -> null
+        }
+
     /**
      * Whether [p]'s pump corrects highs by itself at [now], or could and nobody knows (contracts/alerts/SPEC.md §2
      * "Automatic doses"; docs/50 "Pills: only for actions"): its automation is *automatic* and insulin flows or the
-     * algorithm holds it; or its data, or only its automation's, is older than the source's freshness, whatever it said last
-     * (a dose on top of the pump's own would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off,
-     * unknown, a pause or a stop: it doesn't, so *Take insulin* shows. No card ([p] null): the hub answers for a pump
-     * nothing is heard of (`GlucoseHubImpl.setPumpUnheard`).
+     * algorithm holds it; or its source doesn't say its automation, or says one Sukrara doesn't know (#339); or its data, or
+     * only its automation's, is older than the source's freshness, whatever it said last (a dose on top of the pump's own
+     * would be a double one, #315). Fresh data that says limited (Safe Basal), manual, off, a pause or a stop: it doesn't, so
+     * *Take insulin* shows. No card ([p] null): the hub answers for a pump nothing is heard of
+     * (`GlucoseHubImpl.setPumpUnheard`).
      */
-    fun automatic(
+    private fun automatic(
         p: PumpCard?,
         now: Long,
     ): Boolean =
         when {
-            p == null -> false
-            !PumpSlots.live(p, now) -> true
-            p.flow != PumpFlow.Flowing && p.flow != PumpFlow.Holding -> false
-            p.automation == null || p.automation == Automation.Unknown -> false
-            now - (p.automationT ?: p.t) >= p.stale -> true
-            else -> p.automation == Automation.Automatic
+            p == null -> {
+                false
+            }
+
+            !PumpSlots.live(p, now) -> {
+                true
+            }
+
+            p.flow != PumpFlow.Flowing && p.flow != PumpFlow.Holding -> {
+                false
+            }
+
+            now - (p.automationT ?: p.t) >= p.stale -> {
+                true
+            }
+
+            else -> {
+                when (p.automation) {
+                    Automation.Limited, Automation.Manual, Automation.Off -> false
+                    Automation.Automatic, Automation.Unknown, null -> true
+                }
+            }
         }
 
     /**
-     * The card's one pill: an alert's ([look] of [s]) or the pump's ([pump]). By what she must do first: *Eat carbs*,
-     * then the pump's red pills (insulin isn't going in), then *Take insulin* (never while the pump corrects by itself, or
-     * may: [automatic]), then the pump's grey ones, then a mute's countdown.
+     * THE alert status whose pill the card draws: [s], or [CardStatus.None] while it draws the pump's pill or none. By what
+     * she must do first: *Eat carbs*, then the pump's red pills (insulin isn't going in), then *Take insulin* (never while
+     * the pump corrects by itself, or may: [automatic]), then the pump's grey ones, then a mute's countdown. Every place that
+     * says or does the pill without drawing it (home's button, the notification's title, the watch) asks this, never the raw
+     * status: a second dose on top of the pump's own must not be suggested anywhere.
      */
+    fun shown(
+        s: CardStatus,
+        p: PumpCard?,
+        now: Long,
+    ): CardStatus {
+        val needed = s as? CardStatus.Needed
+        if (needed?.lowSide == false && automatic(p, now)) return CardStatus.None
+        val pump = pumpKind(p, now) ?: return s
+        val alertFirst = needed != null && (needed.lowSide || !red(pump))
+        return if (alertFirst) s else CardStatus.None
+    }
+
+    /** The card's one pill: the alert's ([look] of [shown]), else the pump's ([pump]); null = none. */
     fun card(
         s: CardStatus,
         p: PumpCard?,
         now: Long,
         w: CardWords,
-    ): Look? {
-        val take = s is CardStatus.Needed && !s.lowSide
-        val alert = look(s, now, w)?.takeUnless { take && automatic(p, now) }
-        val pumpPill = pump(p, now, w) ?: return alert
-        return when {
-            s is CardStatus.Needed && s.lowSide -> alert
-            red(pumpPill.kind) -> pumpPill
-            alert != null && take -> alert
-            else -> pumpPill
-        }
-    }
+    ): Look? = look(shown(s, p, now), now, w) ?: pump(p, now, w)
 
     /** Minutes left of a mute ending at [until]: partial minutes round up ("1m" to the end). */
     private fun leftMin(

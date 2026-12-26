@@ -42,10 +42,13 @@ class RoomReadingsRepository(
     private val live: LiveDao<ReadingDao>,
     /** What was set aside of this database: it goes with a person's readings ([DamagedDatabase.emptied]). */
     private val damaged: DamagedDatabase<*>? = null,
+    /** A stored reading of the clock from before it was set back (`EarlierClock`): never a new one's measurement (#355). */
+    private val earlier: (Reading) -> Boolean = { false },
     private val fence: suspend () -> Instant? = { null },
 ) : ReadingsRepository {
     /** On one database for good. */
-    constructor(dao: ReadingDao, fence: suspend () -> Instant? = { null }) : this(LiveDao.of(dao), null, fence)
+    constructor(dao: ReadingDao, earlier: (Reading) -> Boolean = { false }, fence: suspend () -> Instant? = { null }) :
+        this(LiveDao.of(dao), null, earlier, fence)
 
     private val dao get() = live.now
 
@@ -71,16 +74,34 @@ class RoomReadingsRepository(
         return dao.spanIn(a, b).toSpan().copy(slots = dao.slotsIn(a, b))
     }
 
-    override suspend fun deleteAll(): Int = damaged.emptying { dao.deleteAll() }
+    /**
+     * A part at a time: one delete of a year's minutes needs as much free space as the history takes, so on a full phone it never
+     * worked, and a new reading waited for all of it. What went stays gone when it is cut.
+     */
+    override suspend fun deleteAll(before: Instant?): Int =
+        damaged.emptying {
+            val until = before?.toEpochMilli() ?: Long.MAX_VALUE
+            var gone = 0
+            do {
+                val part = dao.deletePart(until, DELETE_PART)
+                gone += part
+            } while (part == DELETE_PART)
+            gone
+        }
 
     override suspend fun upsert(readings: List<Reading>) {
         if (readings.isEmpty()) return
         val window = ReadingRank.REACH.toMillis()
         val kept = fence()
         dao.upsertRanked(readings.minOf { it.t.toEpochMilli() } - window, readings.maxOf { it.t.toEpochMilli() } + window) { stored ->
-            val plan = ReadingRank.plan(stored.map { it.toReading() }, readings, kept)
+            val plan = ReadingRank.plan(stored.map { it.toReading() }.filterNot(earlier), readings, kept)
             plan.upsert.map { it.toEntity() } to plan.remove.map { it.toEntity() }
         }
+    }
+
+    private companion object {
+        /** Two weeks of a reading a minute: about 4 MB of the database's log, used again by the next part. */
+        const val DELETE_PART = 20_000
     }
 }
 
@@ -114,6 +135,11 @@ class RoomTreatmentsRepository(
             it.toRecord()
         }
 
+    override suspend fun recent(
+        since: Instant,
+        newest: Int,
+    ): List<TreatmentRecord> = dao.recent(since.toEpochMilli(), newest).mapNotNull { it.toRecord() }
+
     override suspend fun replace(record: TreatmentRecord) = dao.upsert(record.toEntity())
 
     override suspend fun span(
@@ -126,7 +152,8 @@ class RoomTreatmentsRepository(
         to: Instant,
     ): List<TreatmentRecord> = dao.records(from.toEpochMilli(), to.toEpochMilli()).mapNotNull { it.toRecord() }
 
-    override suspend fun deleteAll() = damaged.emptying { dao.deleteAll() }
+    override suspend fun deleteAll(before: Instant?) =
+        damaged.emptying { if (before == null) dao.deleteAll() else dao.deleteAllBut(before.toEpochMilli()) }
 }
 
 /**

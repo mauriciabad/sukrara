@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -57,7 +58,10 @@ class MetricsGallery {
         var page: @Composable () -> Unit by mutableStateOf({})
         var dark by mutableStateOf(false)
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, font),
+                LocalInspectionMode provides true,
+            ) {
                 SukraraTheme(dark = dark, dynamic = false) { page() }
             }
         }
@@ -89,7 +93,9 @@ class MetricsGallery {
     @Config(qualifiers = "en-rGB-w411dp-h891dp-xxhdpi")
     fun dialogs() {
         var page: @Composable () -> Unit by mutableStateOf({})
-        compose.setContent { SukraraTheme(dark = false, dynamic = false) { page() } }
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { SukraraTheme(dark = false, dynamic = false) { page() } }
+        }
         for ((name, at) in listOf(
             "metric-second" to "Period",
             "metrics-shown" to "Notification",

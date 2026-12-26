@@ -38,6 +38,8 @@ data class GlucoseState(
      * the source gives none. Never a name another source gave (docs/44 Appendix G finding 3).
      */
     val name: String? = null,
+    /** The source [sensor] is of: as the source changes, the last one's sensor stays until the next one starts. null = none read yet. */
+    val sensorOf: SourceSpec? = null,
 ) {
     /** Why nothing is monitored yet ("Not monitoring: no sensor yet"), or null while monitoring. */
     val notMonitoring: NotMonitoringReason?
@@ -47,6 +49,18 @@ data class GlucoseState(
                 monitoringStartedAt == null -> NotMonitoringReason.NoSensorYet
                 else -> null
             }
+
+    /**
+     * The newest reading [spec]'s own source brought, null = none: what the words about a source may call its last. A
+     * change of source keeps the history, so [latest] can be another source's. A reading no source is declared to bring
+     * (a debug build's synthetic sensor) counts for whichever is in use; an imported one for none.
+     */
+    val lastOfSource: Reading?
+        get() {
+            val s = spec ?: return latest
+            val others = SourceId.FirstHand + SourceId.Relayed + SourceId.Imported - s.kind.readings
+            return (latest?.let { recent + it } ?: recent).lastOrNull { it.source !in others }
+        }
 
     companion object {
         /** Before anything is known: nothing is shown as a value and no data alarm can fire. */
@@ -78,12 +92,33 @@ sealed interface SensorState {
     /** No sensor set up yet ("Not monitoring: no sensor yet"). */
     data object None : SensorState
 
-    /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
-    data class WarmingUp(val readyAt: Instant, val id: String? = null) : SensorState
+    /**
+     * Warming up until [readyAt]; null = the source only says that it warms up, not until when (MiniMed's notification):
+     * every place then says that alone, and no countdown, reminder or sensor's end comes from it. The source says it until
+     * its first reading. [id]: the source's identity of the sensor (its serial; null = the source doesn't know one).
+     * [saidAt]: when a source that doesn't know the end began saying it, no end either: only the no-data alert's quiet
+     * counts from it (`AlertRuntime.windowOf`). [from]: when it really started, or was paired if that came later (a Dexcom put
+     * on while the last one still sent): the readings up to then are the last sensor's. null = the source doesn't say.
+     */
+    data class WarmingUp(
+        val readyAt: Instant?,
+        val id: String? = null,
+        val saidAt: Instant? = null,
+        val from: Instant? = null,
+    ) : SensorState
 
     /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
     data class Active(val endsAt: Instant?, val id: String? = null) : SensorState
 
+    /**
+     * Past its end at [endedAt] and still sending readings, which can stop at any moment (#343,
+     * [SensorTiming.phase]); [id] as in [Active]. A source without a reading yet says this too, never [Ended]: whether its
+     * readings have stopped is the hub's to decide, from the stored ones. [sourceStart]: the source started then and no
+     * reading has come since, so nobody knows yet whether the sensor still sends (the hub's only; null = known).
+     */
+    data class PastEnd(val endedAt: Instant, val id: String? = null, val sourceStart: Instant? = null) : SensorState
+
+    /** Past its end and its readings have stopped (the hub says so), or the sensor itself said it ended (its source does). */
     data object Ended : SensorState
 
     /** This build has no Libre 3 native core (a debug build made without Juggluco). */
@@ -94,6 +129,22 @@ sealed interface SensorState {
     /** The sensor can't be read until the person does something (the UI words live in the new-sensor flow and Settings › Sensor). */
     data class ActionNeeded(val action: SensorAction) : SensorState
 }
+
+/** When this sensor ends or ended while it sends readings ([SensorState.Active], [SensorState.PastEnd]); null = not known. */
+val SensorState.endsAt: Instant?
+    get() =
+        when (this) {
+            is SensorState.Active -> endsAt
+            is SensorState.PastEnd -> endedAt
+            else -> null
+        }
+
+/**
+ * When the warm-up that ends at [readyS] began (epoch s), for the card and the alerts alike: the default length before, or
+ * [SensorState.WarmingUp.from] when that is later. A reading since then is the sensor's first and ends its warm-up.
+ */
+fun SensorState.WarmingUp.startS(readyS: Long): Long =
+    maxOf(readyS - SensorTiming.DEFAULT_WARMUP_MIN * 60L, from?.epochSecond ?: Long.MIN_VALUE)
 
 /** What the person has to do so the sensor can be read again (home's no-data reason and Settings › Sensor say it). */
 enum class SensorAction {
@@ -175,15 +226,27 @@ data class AlertUiState(
     /**
      * What this phone's watches say on the wrist (contracts/alerts/SPEC.md §1 "On the wrist", #248): the [firingKinds]
      * whose own notification is up on this phone (posted, or its stand-in; not swiped or tapped away, #195) and rang
-     * while the phone was locked, with no unlock since (an unlock = the person saw it). The runtime decides it.
+     * while the phone was locked, with no unlock since (an unlock = the person saw it), also while nobody has heard it on
+     * the phone. The runtime decides it.
      */
     val wristKinds: Set<String> = emptySet(),
+    /**
+     * How often each of the [wristKinds] has rung again because nobody had heard it on the phone (none: never): one more, and
+     * the watch says it anew, as it does an alert that comes (#377).
+     */
+    val wristAgain: Map<String, Int> = emptyMap(),
     val status: CardStatus = CardStatus.None,
     val treatmentQuiet: TreatmentQuiet = TreatmentQuiet(),
     val mutedUntil: Instant? = null,
     val quiet: List<AlertQuietSide> = emptyList(),
     /** The night alerts apply until then (contracts/alerts/SPEC.md §1 "Night alerts", #38); null = the day rules. */
     val nightUntil: Instant? = null,
+    /**
+     * A sensor whose readings have stopped past its end is told as *Sensor ended*; false = only as *No readings*, on a phone
+     * that shows someone else's glucose while the source doesn't stand behind that end (contracts/alerts/SPEC.md §10): it
+     * can't be reached, or somebody typed the sensor's start in. A new sensor may be on.
+     */
+    val sensorEndSure: Boolean = true,
     /**
      * The runtime's steps that failed on their last attempt, each with the exception's class (`Show:level
      * NotFoundException`, `Alarm SecurityException`, `Save IOException`…; never a value), each until it works again.

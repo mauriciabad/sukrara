@@ -199,7 +199,8 @@ func fixtureSetHasCases(_ set: String) {
         let e = c.expect
         let l = Freshness.look(
             sgv: c.number("sgv").map { Int($0) }, t: c.number("age").map { now - $0 }, rate: c.number("rate"), now: now,
-            ended: c.bool("ended") ?? false, stale: c.number("stale_s") ?? Freshness.staleS)
+            ended: c.bool("ended") ?? false, pastEnd: c.bool("past_end") ?? false,
+            stale: c.number("stale_s") ?? Freshness.staleS)
         #expect(l.state.rawValue == e.string("state"))
         #expect(l.text == e.string("text"))
         #expect(l.strike == (e.bool("strike") ?? false))
@@ -207,6 +208,7 @@ func fixtureSetHasCases(_ set: String) {
         #expect(l.fresh.showTime == (e.bool("time") ?? false))
         #expect(l.fresh.showGraph == (e.bool("graph") ?? false))
         #expect(l.ended == (e.bool("ended") ?? false))
+        #expect(l.pastEnd == (e.bool("past_end") ?? false))
     }
 
     /// The card draws what `look` decided: the value (struck), the no-trend ring, the time, the chart.
@@ -221,8 +223,11 @@ func fixtureSetHasCases(_ set: String) {
             readings.append(GraphReading(t: t, v: sgv, rate: c.number("rate"), stale: c.number("stale_s")))
         }
         var st = CardStyle(graph: GraphStyle(), rings: [], sensorTime: false, bands: Bands())
-        if c.bool("ended") == true {
-            st.sensor = SensorInfo(start: now - 15 * 86400 - 3600, end: now - 3600, warmupEnd: now - 15 * 86400)
+        let ended = c.bool("ended") == true
+        if ended || c.bool("past_end") == true {
+            st.sensor = SensorInfo(
+                start: now - 15 * 86400 - 3600, end: now - 3600, warmupEnd: now - 15 * 86400, endedAt: ended ? now : nil
+            )
         }
         let size = CGSize(width: 360, height: 200)
         let lay = GlucoseCard.draw(
@@ -234,8 +239,10 @@ func fixtureSetHasCases(_ set: String) {
             #expect((lay.first("value.trend")?.info == "ring") == (e.string("trend") == "none"))
             // the late time; a fresh value shows none (no "now" either: the PoC's look, #181)
             #expect((lay.first("value.time") != nil) == (e.bool("time") ?? false))
-            // a sensor past its end that keeps sending: the value with its pill (#3)
-            if e.bool("ended") == true { #expect(lay.first("value.status")?.info.hasPrefix("sensor") == true) }
+            // a sensor past its end (#343) or just ended (#3): the value with its pill
+            if e.bool("ended") == true || e.bool("past_end") == true {
+                #expect(lay.first("value.status")?.info.hasPrefix("sensor") == true)
+            }
         case "no_readings": #expect(lay.first("value.none")?.info == "NO_READINGS")
         case "none": #expect(lay.first("value.none")?.info == "NONE")
         case "ended": #expect(lay.first("value.ended") != nil)
@@ -382,20 +389,22 @@ func fixtureSetHasCases(_ set: String) {
         let info = SensorInfo(
             start: start, end: now + (c.number("end") ?? 0),
             warmupEnd: c.number("warmup").map { now + $0 } ?? start + 3600,
-            renew: c.string("renew").flatMap(SensorRenew.init(rawValue:)))
+            renew: c.string("renew").flatMap(SensorRenew.init(rawValue:)), endedAt: c.number("said").map { now + $0 })
         let e = c.expect
         let look = try #require(
             SensorBadge.look(info, now: now, latest: c.number("latest").map { now + $0 }, words: .en))
         let ring = SensorBadge.ring(look, info, now: now, hours: Int(c.number("countdownHours") ?? 8))
         #expect(look.label == e.string("label"))
         #expect(look.ended == e.bool("ended"))
+        #expect(look.pastEnd == (e.bool("pastEnd") ?? false))
         #expect(abs(look.life - (e.number("life") ?? .nan)) <= 0.001)
         #expect(look.warmup == e.string("warmup"))
         if let want = e.number("ring") { #expect(abs((ring ?? .nan) - want) <= 0.001) } else { #expect(ring == nil) }
         // the sensor's pill as the value's place draws it, for a reading at `latest`
         let latest = c.number("latest").map { now + $0 }
         var face = Freshness.look(
-            sgv: latest == nil ? nil : 120, t: latest, rate: 0, now: now, ended: look.ended, warmup: look.warmup)
+            sgv: latest == nil ? nil : 120, t: latest, rate: 0, now: now, ended: look.ended, pastEnd: look.pastEnd,
+            warmup: look.warmup)
         face.renew = look.renew
         let pill = StatusBadge.sensor(face, .en)
         let wp = e.child("pill")
@@ -428,7 +437,8 @@ func fixtureSetHasCases(_ set: String) {
             switch kind {
             case "live": SensorInfo(start: now - 2 * 86400, end: now + 13 * 86400, warmupEnd: now - 2 * 86400 + 3600)
             case "warmup": SensorInfo(start: now - 600, end: now + 15 * 86400 - 600, warmupEnd: now + 3000)
-            case "ended": SensorInfo(start: now - 15 * 86400 - 3600, end: now - 3600, warmupEnd: now - 15 * 86400)
+            case "ended", "past_end":
+                SensorInfo(start: now - 15 * 86400 - 3600, end: now - 3600, warmupEnd: now - 15 * 86400)
             default: nil
             }
         let look = SensorBadge.look(info, now: now, latest: kind == "warmup" ? nil : latest, words: .en)

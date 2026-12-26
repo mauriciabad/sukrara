@@ -38,6 +38,22 @@ public final class NightscoutModel {
     /// Another site typed while one is read: its address can't say whether it is the same person's (a site that moved) or
     /// someone else's, so it is asked first.
     var confirmingSite: String?
+    /// The question shows (`NightscoutWhose`). Closing it without an answer (Cancel, Escape) puts the fields back to the
+    /// site that is read; the answers bring the address and token they are about (`asked`).
+    var asksWhose: Bool {
+        get { confirmingSite != nil }
+        set {
+            guard !newValue, confirmingSite != nil else { return }
+            confirmingSite = nil
+            siteDraft = site
+            secretDraft = ""
+        }
+    }
+    /// What the question was about, with the token typed for it: whichever of the dialog's closing and its button's action
+    /// comes first, the answer has both.
+    @ObservationIgnored private var asked: (root: String, token: String)?
+    /// The last *Same Person* under way (tests wait for it).
+    @ObservationIgnored private(set) var moving: Task<Void, Never>?
     /// The same person's site moved from one root to another: this Mac's history of it goes on under the new one (awaited
     /// before the new site is read, or it would start without it).
     @ObservationIgnored var moveSite: (_ from: String, _ to: String) async -> Void = { _, _ in }
@@ -92,7 +108,8 @@ public final class NightscoutModel {
     }
 
     /// Connect (setup) and Return (Settings): checks the address, then saves it and a new token; the source asks the
-    /// site at once. Another site than the one read asks whose it is first (`confirmingSite`).
+    /// site at once. Another site than the one read asks whose it is first (`confirmingSite`); one that never answered (a
+    /// mistyped address in setup) has no history to ask about.
     func connect() {
         let parsed = NightscoutSite.parse(siteDraft)
         if let p = parsed.problem {
@@ -100,25 +117,38 @@ public final class NightscoutModel {
             return
         }
         siteDraft = parsed.root
-        if !site.isEmpty, !NightscoutSite.same(site, parsed.root) {
+        asked = nil
+        if !site.isEmpty, !NightscoutSite.same(site, parsed.root), !neverRead {
             confirmingSite = parsed.root
+            asked = (parsed.root, secretDraft)
             return
         }
         commit(parsed.root)
     }
 
-    /// *Same Person* on another site: it moved, so what this Mac holds of it goes on with the new address.
-    @MainActor func commitMoved() async {
-        guard let root = confirmingSite else { return }
+    /// The source reads the saved site and says it never answered (not known while the source is off).
+    private var neverRead: Bool {
+        let s = snapshot()
+        return s.host == NightscoutSite.parse(site).host && !s.everRead
+    }
+
+    /// *Same Person* about `root`: it moved, so what this Mac holds of it goes on with the new address. The answer brings
+    /// the address with it: the dialog forgets `confirmingSite` as it closes, before any task runs (#352).
+    @MainActor func samePerson(_ root: String) {
         confirmingSite = nil
-        await moveSite(site, root)
-        commit(root, moved: true)
+        moving = Task {
+            await moveSite(site, root)
+            commit(root, moved: true)
+        }
     }
 
     /// Saves `root` and the typed token (after the confirmation when one was asked).
     func commit(_ root: String, moved: Bool = false) {
         confirmingSite = nil
-        let token = secretDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        siteDraft = root
+        let typed = asked?.root == root ? asked?.token ?? "" : secretDraft
+        asked = nil
+        let token = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if !token.isEmpty, let secrets {
             try? secrets.write(Data(token.utf8), account: MacSettings.nightscoutSecretAccount)
             hasSecret = true
@@ -157,8 +187,13 @@ public final class NightscoutModel {
     }
 
     static func secret(_ secrets: (any SecretStoring)?) -> String {
-        guard let data = try? secrets?.read(account: MacSettings.nightscoutSecretAccount) else { return "" }
-        return String(decoding: data, as: UTF8.self)
+        (try? readSecret(secrets)) ?? ""
+    }
+
+    /// The same ("" = none), throwing when the Keychain won't be read.
+    static func readSecret(_ secrets: (any SecretStoring)?) throws -> String {
+        try secrets?.read(account: MacSettings.nightscoutSecretAccount).map { String(decoding: $0, as: UTF8.self) }
+            ?? ""
     }
 
     /// A typed address's problem in words.
@@ -181,6 +216,9 @@ struct NightscoutStatus: Equatable {
     static func of(_ s: NightscoutSnapshot, now: Date) -> NightscoutStatus {
         let minutes = s.readings.last.map { max(0, Int(now.timeIntervalSince($0.t) / 60)) }
         let upload = L10n.t("Check the app that uploads to it.")
+        if let t = SourceTrouble.status(SourceTrouble.of(s)) {
+            return NightscoutStatus(text: t.text, symbol: t.symbol, action: t.tryAgain ? .tryAgain : nil)
+        }
         switch s.health(at: now) {
         case .connecting:
             return NightscoutStatus(text: L10n.t("Connecting…"), symbol: "arrow.triangle.2.circlepath")
@@ -274,6 +312,22 @@ struct NightscoutStatusRow: View {
     }
 }
 
+/// *Is it the same person?*, asked wherever the address is typed (Settings › Source, setup's Connect) before another
+/// site is read. Each answer holds the address it is about.
+struct NightscoutWhose: ViewModifier {
+    @Bindable var model: NightscoutModel
+
+    func body(content: Content) -> some View {
+        let question = model.confirmingSite.map { root in
+            Question.whose(
+                L10n.t(
+                    "This Mac reads \(NightscoutSite.parse(model.site).host) now. If \(NightscoutSite.parse(root).host) is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
+                ), same: { model.samePerson(root) }, another: { model.commit(root) })
+        }
+        return content.question(question, isPresented: $model.asksWhose)
+    }
+}
+
 /// The site and token fields (Settings › Source and setup's Connect), with the address problem and the help under them.
 struct NightscoutFields: View {
     @Bindable var model: NightscoutModel
@@ -332,21 +386,7 @@ struct NightscoutRows: View {
         } header: {
             PageHeader(title: SourceChoiceModel.title(.nightscout), service: .nightscout, back: back)
         }
-        .confirmationDialog(
-            L10n.t("Is it the same person?"),
-            isPresented: Binding(get: { model.confirmingSite != nil }, set: { if !$0 { model.confirmingSite = nil } })
-        ) {
-            Button(L10n.t("Same Person")) { Task { await model.commitMoved() } }
-            Button(L10n.t("Someone Else")) {
-                if let root = model.confirmingSite { model.commit(root) }
-            }
-            Button(L10n.t("Cancel"), role: .cancel) { model.confirmingSite = nil }
-        } message: {
-            Text(
-                L10n.t(
-                    "This Mac reads \(NightscoutSite.parse(model.site).host) now. If \(NightscoutSite.parse(model.confirmingSite ?? "").host) is the same person's, the history on this Mac goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again."
-                ))
-        }
+        .modifier(NightscoutWhose(model: model))
         Section {
             let snap = model.snapshot()
             Toggle(isOn: $model.treatments) {
@@ -428,6 +468,7 @@ struct NightscoutConnect: View {
                 .accessibilityElement(children: .combine)
             }
             .modifier(Effects(model: model, received: $received, isIn: stage == .received))
+            .modifier(NightscoutWhose(model: model))
         case .settings:
             // rows of Settings › Source's section, as `NightscoutRows`; Connect at the trailing edge as the pane's
             // other buttons
@@ -440,6 +481,7 @@ struct NightscoutConnect: View {
             .animation(stageAnimation, value: stage)
             .accessibilityElement(children: .combine)
             .modifier(Effects(model: model, received: $received, isIn: stage == .received))
+            .modifier(NightscoutWhose(model: model))
         }
     }
 

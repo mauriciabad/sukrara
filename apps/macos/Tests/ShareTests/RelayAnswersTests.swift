@@ -7,7 +7,7 @@ import SukraraShare
 import Testing
 
 /// contracts/protocol/relays/relay-answers.json: which relay a URL names and what an `OK` says (Android runs it too).
-struct RelayAnswersTests {
+@Suite(.endsInTime) struct RelayAnswersTests {
     let fixture = loadJSON("protocol/relays/relay-answers.json")
 
     @Test func everyURLNamesItsRelay() {

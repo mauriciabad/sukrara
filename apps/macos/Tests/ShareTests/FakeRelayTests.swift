@@ -7,7 +7,7 @@ import SukraraTesting
 import Testing
 
 /// The follower session over the fake relay, end to end, without a network.
-struct FakeRelayTests {
+@Suite(.endsInTime) struct FakeRelayTests {
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 

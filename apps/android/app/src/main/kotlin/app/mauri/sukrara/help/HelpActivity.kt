@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.MainActivity
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.byItself
 import app.mauri.sukrara.Store
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.support.ReportKind
@@ -86,7 +87,8 @@ class HelpActivity : ComponentActivity() {
     override fun onRestart() {
         super.onRestart()
         if (model.ui.value.stack == listOf(HelpScreen.CannotOpen) && StartGuard.mended(this)) {
-            openPage(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // on a phone without a screen lock the screen that wakes is enough for it
+            openPage(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).byItself())
             finish()
         }
     }
@@ -148,7 +150,7 @@ class HelpActivity : ComponentActivity() {
         val places = rememberSaveableStateHolder()
         LaunchedEffect(ui.stack) { (HelpScreen.entries - ui.stack.toSet()).forEach(places::removeState) }
         SettingsChrome {
-            ScreenHost(ui.stack, { it }, { ScreenMotion.Page }, model::pop) { screen ->
+            ScreenHost(ui.stack, { it }, { ScreenMotion.Page }, { model.pop() }) { screen ->
                 places.SaveableStateProvider(screen) { Page(screen, ui) }
             }
         }
@@ -253,7 +255,11 @@ class HelpActivity : ComponentActivity() {
 
     /** Sukrara opens the normal way; if it crashes again, [StartGuard] brings this page back. */
     private fun tryAgain() {
-        openPage(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        openPage(
+            Intent(this, MainActivity::class.java)
+                .putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
         finish()
     }
 

@@ -11,5 +11,5 @@ package app.mauri.sukrara.monitor.systemui
  * `HookCodeTest` recomputes it and fails with the new value when the code changed: update it in the same change.
  */
 object HookCode {
-    const val VERSION = "4eeff7c1c755d2af"
+    const val VERSION = "9c39b21eb5a523cc"
 }

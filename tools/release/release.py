@@ -8,7 +8,7 @@ docs/DEVELOPMENT.md › Release):
     tools/release/release.py                              every app: its version, its change files, its next version
     tools/release/release.py <app>[=<version>] … [--dry-run] [--from <step>] [--skip <store step>]
 
-<app> is an id of contracts/apps/apps.json (android, mac, aura, garmin-app, garmin-field, face-sdk). Each app's next
+<app> is an id of contracts/apps/apps.json (android, mac, windows, aura, garmin-app, garmin-field, face-sdk). Each app's next
 version comes from the change files naming it (changes/*.md: the highest kind, fix → patch, feature → minor);
 <app>=<version> sets it. An app without a change file isn't released.
 
@@ -22,7 +22,8 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  current one, no tag <tag><version> yet; android: the Play notes
                  (apps/android/fastlane/metadata/android/<en-US|es-ES>/changelogs/<versionCode>.txt, at most 500
                  characters) and its keys; mac: the App Store notes (apps/macos/AppStore/whats-new/…, see appstore)
-                 and the App Store Connect key; a Garmin app: the store key, its Connect IQ listing
+                 and the App Store Connect key; windows: the update key in the keychain is the one the app has
+                 (windows-release.py key); a Garmin app: the store key, its Connect IQ listing
                  (apps/garmin/<app>/store: listing_problems) and its Spanish What's New; then every RELEASE_CHECKS function (#262); gh
   version        per app: its version source, its CHANGELOG.md entry from its change files (each file loses the app,
                  and goes once it names none), the files that link its release ('mentions'); one commit, pushed to
@@ -31,14 +32,17 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  emulator, play-bundle.sh; mac: mac-release.sh (notarized, Sparkle-signed, verify-app.sh --notarized
                  inside, writes website/public/appcast.xml), Bundle/smoke.sh, mac-appstore.sh (build + validate);
                  a Garmin app: garmin-release.sh <app> <version> (its .iq and sideload zip, verified, signed with the
-                 pinned store key); face-sdk: garmin-release.sh sdk (the SukraraFace barrel). ./gradlew check and
+                 pinned store key); face-sdk: garmin-release.sh sdk (the SukraraFace barrel). windows: nothing here, no
+                 Mac builds it: the release commit's own Checks run does (its job windows-release). ./gradlew check and
                  swift test aren't repeated: the release commit's green Checks run ran them (the Mac job on the newest
                  green commit with the same Mac sources: apps/macos/VERSION reaches only the bundle, which this gate
                  builds and smokes).
   github         the release commit's Checks run green (its push or one started by hand, any branch; the one wait for
-                 CI); main fast-forwarded once; per app a tag <tag><version> and a normal GitHub release titled
+                 CI; a release without windows doesn't wait for the Windows jobs, nor mind a red one); main fast-forwarded once; per app a tag <tag><version> and a normal GitHub release titled
                  "<name> <version>" with only its files, its CHANGELOG entry as notes; Android's is GitHub's Latest
-                 (the updater, Obtainium, IzzyOnDroid), every other one --latest=false. main's own run isn't awaited:
+                 (the updater, Obtainium, IzzyOnDroid), every other one --latest=false. windows: first the files that run
+                 built are fetched and signed here (windows-release.py sign, which writes
+                 website/public/appcast-windows.xml). main's own run isn't awaited:
                  the commit's green run is what it finds (tools/ci/changes.py)
   garmin         a Garmin app (first of the channels: Connect IQ's review is the slowest): garmin-upload.py uploads the
                  gate's .iq to its Connect IQ listing and submits it with its What's New (the CHANGELOG entry; Spanish
@@ -46,7 +50,8 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  signs in when Garmin asks (an app's first upload, with its listing, is by hand:
                  docs/20-publishing.md › Connect IQ store: the owner's steps)
   sparkle        mac: website/public/appcast.xml committed to main and next once the release's dmg is there, Pages
-                 deployed, the feed at https://sukrara.mauri.app/appcast.xml serves the item
+                 deployed, the feed at https://sukrara.mauri.app/appcast.xml serves the item; windows: the same with
+                 appcast-windows.xml and its two packages (x64, arm64)
   homebrew       mac: the tap's workflow committed the cask for this version (the dmg's sha256)
   play           android: the play bundle on Google Play's internal and production tracks with the en-US / es-ES
                  notes (Android Publisher API; managed publishing is off, so production goes live once Google
@@ -111,6 +116,11 @@ ASC_OTHER_PLATFORMS = re.compile(r"\b(Android|Google Play|Wear ?OS)\b", re.I)
 DIST = "apps/android/app/build/dist"
 MAC_BUILD = "apps/macos/build"
 APPCAST = "website/public/appcast.xml"
+WINDOWS_APPCAST = "website/public/appcast-windows.xml"
+# The apps that update themselves from a feed of the website: its file, and where it is served.
+FEEDS = {"mac": (APPCAST, FEED_URL), "windows": (WINDOWS_APPCAST, "https://sukrara.mauri.app/appcast-windows.xml")}
+WINDOWS_DIST = "apps/windows/artifacts/release/%s"
+WINDOWS_ARTIFACT = "windows-release"  # what checks.yml's job of that name keeps: windows-release.py build's folder
 # The Garmin apps (contracts/watchface/payload/apps.json; apps.json's 'garmin' names the entry)
 GARMIN_REGISTRY = "contracts/watchface/payload/apps.json"
 GARMIN_FILES = {"aura": "SukraraAura", "app": "Sukrara", "field": "SukraraField"}  # garmin-release.sh's <Name>
@@ -164,6 +174,8 @@ def plan(apps, current, changes, asked):
     for app_id, v in asked.items():
         if app_id not in known:
             raise ValueError("%s isn't an app of %s (%s)" % (app_id, versions.REGISTRY, ", ".join(known)))
+        if known[app_id].get("unreleased"):
+            raise ValueError("%s isn't released yet: %s" % (app_id, known[app_id]["unreleased"]))
         names = [n for n, _ in versions.pending(changes, app_id)]
         if not names:
             raise ValueError("%s: no change file names it (changes/*.md): nothing to release" % app_id)
@@ -231,6 +243,11 @@ def release_files(app, version, garmin=None):
         return {"apk": "%s/Sukrara-%s.apk" % (DIST, v), "mapping": "%s/Sukrara-%s-android-mapping.txt.gz" % (DIST, v)}
     if app["id"] == "mac":
         return {"dmg": "%s/Sukrara-%s.dmg" % (MAC_BUILD, v), "zip": "%s/Sukrara-mac-%s.zip" % (MAC_BUILD, v)}
+    if app["id"] == "windows":
+        d = WINDOWS_DIST % v
+        return {"x64": "%s/Sukrara-%s-x64-Setup.exe" % (d, v), "arm64": "%s/Sukrara-%s-arm64-Setup.exe" % (d, v),
+                "x64 update": "%s/Sukrara-%s-x64.nupkg" % (d, v), "arm64 update": "%s/Sukrara-%s-arm64.nupkg" % (d, v),
+                "sums": "%s/SHA256SUMS.txt" % d}
     if app["id"] == "face-sdk":
         return {"barrel": "%s/SukraraFace-%s.barrel" % (GARMIN_DIST, v)}
     if garmin:
@@ -243,13 +260,20 @@ def files_notes(app, version, cert_sha256=None, garmin=None):
     """The release notes' Files section: each file the release carries, what it is."""
     v = version
     if app["id"] == "android":
-        lines = ["- `Sukrara-%s.apk`: Android 16+, arm64. Signed with Sukrara's release key, certificate SHA-256 `%s`."
+        lines = ["- `Sukrara-%s.apk`: Android 13+, arm64. Signed with Sukrara's release key, certificate SHA-256 `%s`."
                  % (v, cert_sha256),
                  "- `Sukrara-%s-android-mapping.txt.gz`: the R8 mapping that makes an Android crash trace readable (for "
                  "bug reports; not something to install)." % v]
     elif app["id"] == "mac":
         lines = ["- `Sukrara-%s.dmg` (or `Sukrara-mac-%s.zip`): Mac, Apple Silicon, macOS 15+. Notarized. The GitHub and "
                  "Homebrew Mac app updates itself (Sparkle)." % (v, v)]
+    elif app["id"] == "windows":
+        lines = ["- `Sukrara-%s-x64-Setup.exe`: Windows 10 (1809) or 11, Intel or AMD. `Sukrara-%s-arm64-Setup.exe`: Windows 11 "
+                 "on ARM (Snapdragon). It has no certificate that Windows knows, so Windows asks before it opens: "
+                 "[what to press](https://sukrara.mauri.app/windows/). It installs without an administrator and updates "
+                 "itself." % (v, v),
+                 "- `Sukrara-%s-x64.nupkg` and `Sukrara-%s-arm64.nupkg`: what the app updates itself from, signed with "
+                 "Sukrara's update key; nothing to install by hand. `SHA256SUMS.txt`: the checksum of each file." % (v, v)]
     elif app["id"] == "face-sdk":
         lines = ["- `SukraraFace-%s.barrel`: SukraraFace %s, the Monkey Barrel a Connect IQ watch face reads Sukrara's "
                  "glucose with, for developers (0BSD; [docs/GARMIN-FACES.md](%s/blob/%s/docs/GARMIN-FACES.md))."
@@ -312,11 +336,17 @@ def read_appstore_notes(root, version):
 
 def appcast_item(feed, version):
     """{length, signature, url} of the version's item in website/public/appcast.xml, or None."""
-    m = re.search(r"<item>\s*<title>Sukrara %s</title>(.*?)</item>" % re.escape(version), feed, re.S)
-    if not m:
-        return None
-    e = re.search(r'<enclosure url="([^"]+)" length="(\d+)"[^>]*?sparkle:edSignature="([^"]+)"', m.group(1), re.S)
-    return {"url": e.group(1), "length": int(e.group(2)), "signature": e.group(3)} if e else None
+    return next(iter(feed_items(feed, version)), None)
+
+
+def feed_items(feed, version):
+    """[{length, signature, url}] of the version's items in a feed: the Mac's has one, Windows' one a processor."""
+    out = []
+    for m in re.finditer(r"<item>\s*<title>Sukrara %s(?: \(\w+\))?</title>(.*?)</item>" % re.escape(version), feed, re.S):
+        e = re.search(r'<enclosure url="([^"]+)" length="(\d+)"[^>]*?sparkle:edSignature="([^"]+)"', m.group(1), re.S)
+        if e:
+            out.append({"url": e.group(1), "length": int(e.group(2)), "signature": e.group(3)})
+    return out
 
 
 def garmin_apps(registry):
@@ -480,10 +510,11 @@ def start_problems(head, origin_next, dirty):
 
 
 def resume_problems(dirty):
-    """Why --from a later step can't go on ([] when it can): changes besides website/public/appcast.xml, which the gate
-    writes and the sparkle step commits. The branch doesn't matter."""
-    extra = [f for f in dirty if f != APPCAST]
-    return ["the tree has changes besides %s: %s" % (APPCAST, ", ".join(extra))] if extra else []
+    """Why --from a later step can't go on ([] when it can): changes besides the update feeds, which the gate (the Mac's)
+    and the github step (Windows') write and the sparkle step commits. The branch doesn't matter."""
+    feeds = [feed for feed, _ in FEEDS.values()]
+    extra = [f for f in dirty if f not in feeds]
+    return ["the tree has changes besides %s: %s" % (" and ".join(feeds), ", ".join(extra))] if extra else []
 
 
 def commit_runs(runs):
@@ -500,6 +531,34 @@ def pick_run(runs):
     if not runs or any(r.get("status") != "completed" for r in runs):
         return "pending"
     return "failure"
+
+
+WINDOWS_JOBS = ("windows", "windows-logic", "windows-logic-tests", "windows-release")  # checks.yml's
+
+
+def gate_needs(workflow):
+    """The jobs that checks.yml's `gate` waits for, by their names."""
+    m = re.search(r"^  gate:\n.*?^    needs: \[([^\]]+)\]", workflow, re.S | re.M)
+    if not m:
+        raise ValueError("checks.yml has no gate with its jobs in needs: [...]")
+    return [n.strip() for n in m.group(1).split(",")]
+
+
+def other_jobs(jobs, names):
+    """A run's jobs (gh run view --json jobs) but for the Windows ones and the gate, which waits for those too: ('success' |
+    'pending' | 'failure', the Windows jobs that aren't green). A job that GitHub hasn't listed yet is pending: it lists one
+    only once those it needs have ended. One in parts, "windows-logic-tests (2)", is as its worst part is."""
+    state = {}
+    for j in jobs:
+        name, end = j["name"].split(" (")[0], j.get("conclusion") if j.get("status") == "completed" else None
+        ends = [state[name], end] if name in state else [end]
+        state[name] = next((e for e in ends if e not in (None, "success", "skipped")), None if None in ends else ends[0])
+    others = [n for n in names if n not in WINDOWS_JOBS]
+    left = ["%s (%s)" % (n, state.get(n) or "not finished") for n in WINDOWS_JOBS if n in names
+            and state.get(n) not in ("success", "skipped")]
+    if any(state.get(n) not in (None, "success", "skipped") for n in others):
+        return "failure", left
+    return ("success" if all(state.get(n) for n in others) and state.get("changes") == "success" else "pending"), left
 
 
 # --- running ---------------------------------------------------------------------------------------------------------
@@ -597,11 +656,26 @@ class Release:
         pushed), or on `branch` only (Pages deploys from main)."""
         where = ["--branch", branch] if branch else []
         runs = commit_runs(self.gh_json(["run", "list", "-R", REPO, "--workflow", workflow, "--commit", sha] + where
-                                        + ["--json", "event,status,conclusion,url", "-L", "20"]) or [])
+                                        + ["--json", "event,status,conclusion,url,databaseId", "-L", "20"]) or [])
         state = pick_run(runs)  # one green run is enough: a stuck or failed-to-start one beside it doesn't count
+        if state != "success" and workflow == "checks.yml" and not self.has("windows"):
+            state = self.without_windows(runs, state)
         if state == "failure":
             return "failure (%s)" % ", ".join(r.get("url", "") for r in runs)
         return state
+
+    def without_windows(self, runs, state):
+        """The commit's runs for a release without Windows: its jobs are the slowest and say nothing of the other apps, so what is
+        red or still running of them holds up nobody else. On next they count as every other does (the job `gate`)."""
+        names = gate_needs(self.read(".github/workflows/checks.yml"))
+        mine = [other_jobs(self.gh_json(["run", "view", str(r["databaseId"]), "-R", REPO, "--json", "jobs"])["jobs"], names)
+                for r in runs if r.get("databaseId")]
+        good = next((left for s, left in mine if s == "success"), None)
+        if good is not None:
+            print("  going on without the Windows jobs, which this release doesn't have: %s" % ", ".join(good))
+            return "success"
+        # red for another reason than Windows: a run that goes on elsewhere may still be good
+        return state if not mine or all(s == "failure" for s, _ in mine) else "pending"
 
     def git_ok(self, args):
         return subprocess.run(["git"] + args, cwd=ROOT, capture_output=True).returncode == 0
@@ -705,6 +779,11 @@ class Release:
                 self.ok(False, str(e))
             key, issuer = stores.asc_key_paths()
             self.ok(bool(key and issuer), "no App Store Connect API key / issuer (~/.apple-dev)")
+        if self.has("windows"):
+            try:
+                self.sh(["python3", "tools/release/windows-release.py", "key"], mutate=False)
+            except Stop as e:
+                self.ok(False, str(e))
         if self.garmin_ids():
             try:
                 self.sh(["tools/release/garmin-release.sh", "--key-check"], mutate=False)
@@ -807,11 +886,13 @@ class Release:
             self.sh([r + "garmin-release.sh", self.apps[i]["garmin"], self.v[i]], capture=False)
         if self.has("face-sdk"):  # a barrel that doesn't build stops the release
             self.sh([r + "garmin-release.sh", "sdk"], capture=False)
+        if self.has("windows"):
+            print("  Windows: built by the release commit's Checks run (job %s); github fetches and signs it" % WINDOWS_ARTIFACT)
         if self.dry:
             print("  would check the files it leaves%s, and that nothing else changed"
                   % (", website/public/appcast.xml's %s item" % self.v["mac"] if self.has("mac") else ""))
             return
-        left = [p for i in self.v for p in self.files(i).values()]
+        left = [p for i in self.v if i != "windows" for p in self.files(i).values()]
         if self.has("android"):
             left.append("%s/Sukrara-%s-play.aab" % (DIST, self.v["android"]))
         if self.has("mac"):
@@ -822,6 +903,41 @@ class Release:
             self.ok(os.path.exists(self.path(rel)), "the gate left no %s" % rel)
         extra = [f for f in self.dirty() if f != APPCAST]
         self.ok(not extra, "the gate changed files it shouldn't: %s" % ", ".join(extra))
+
+    def windows_files(self, sha):
+        """What the Checks run of the release commit built for Windows, here and signed with the key of this Mac. A Mac
+        can't build it, so nothing is built twice: the files are fetched from the very run that tested the commit."""
+        version = self.v["windows"]
+        folder = WINDOWS_DIST % version
+        # --from github at a later commit (next after other apps' releases): its files are still the release commit's
+        commits = list(dict.fromkeys([sha, self.sh(["git", "log", "-1", "--format=%H", "--", "apps/windows/VERSION"],
+                                                   mutate=False)]))
+        if self.dry:
+            print("  would fetch %s of the Checks run of %s into %s" % (WINDOWS_ARTIFACT, " or ".join(c[:8] for c in commits), folder))
+            print("  would run: python3 tools/release/windows-release.py sign %s" % folder)
+            return
+        said = os.path.join(self.path(folder), "release.json")
+        if not (os.path.exists(said) and json.loads(self.read(folder + "/release.json"))["commit"] in commits):
+            shutil.rmtree(self.path(folder), ignore_errors=True)
+            runs = [r for c in commits for r in commit_runs(self.gh_json(
+                ["run", "list", "-R", REPO, "--workflow", "checks.yml", "--commit", c, "--json",
+                 "event,conclusion,databaseId", "-L", "20"]) or []) if r.get("conclusion") == "success"]
+            for r in runs:  # a second run of a commit that was green already built nothing
+                if self.did(["gh", "run", "download", str(r["databaseId"]), "-R", REPO, "-n", WINDOWS_ARTIFACT, "-D",
+                                  self.path(folder)]):
+                    break
+            self.ok(os.path.exists(said), "no green Checks run of %s has the files of its job %s" % (
+                " or ".join(c[:8] for c in commits), WINDOWS_ARTIFACT))
+        built = json.loads(self.read(folder + "/release.json"))
+        self.ok(built["version"] == version and built["commit"] in commits,
+                "%s has %s of %s" % (folder, built["version"], built["commit"][:8]))
+        # signed once: a feed that has these very files, each with its own signature, stays as it is
+        if not self.did(["python3", "tools/release/windows-release.py", "signed", self.path(folder)]):
+            self.sh(["python3", "tools/release/windows-release.py", "sign", self.path(folder)], capture=False)
+
+    def did(self, cmd):
+        """Whether a command that may fail did what it was asked."""
+        return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True).returncode == 0
 
     def check_dmg_is_the_signed_one(self):
         if self.dry:
@@ -846,6 +962,8 @@ class Release:
         self.wait("Checks on %s" % sha[:8], lambda: self.checks_state(sha), 150 * 60)
         if self.has("mac"):
             self.check_dmg_is_the_signed_one()
+        if self.has("windows"):
+            self.windows_files(sha)
         for i in self.v:
             for rel in self.files(i).values():
                 self.ok(self.dry or os.path.exists(self.path(rel)), "no %s: run the gate" % rel)
@@ -872,50 +990,68 @@ class Release:
             self.sh(["git", "push", "origin", "refs/tags/" + t])
         files = self.files(i)
         exists = subprocess.run(["gh", "release", "view", t, "-R", REPO], capture_output=True).returncode == 0
+        latest = "--latest" if app.get("latest") else "--latest=false"
         if not exists:
             notes = github_notes(app, self.changelog(i), self.v[i], cert, self.garmin(i))
             if self.dry:
                 print("  %s's notes:\n%s" % (t, "\n".join("    " + line for line in notes.splitlines())))
             with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
                 f.write(notes)
-            latest = "--latest" if app.get("latest") else "--latest=false"
             self.sh(["gh", "release", "create", t, "-R", REPO, "--verify-tag", "--title", self.name(i),
                      "--notes-file", f.name, latest] + [self.path(p) for p in files.values()])
             os.unlink(f.name)
         if not self.dry:
-            assets = {a["name"]: a for a in self.gh_json(["release", "view", t, "-R", REPO, "--json", "assets"])["assets"]}
+            there = self.gh_json(["release", "view", t, "-R", REPO, "--json", "assets,isDraft"])
+            assets = {a["name"]: a for a in there["assets"]}
             for rel in files.values():
                 name, want = os.path.basename(rel), "sha256:" + sha256(self.path(rel))
                 if name not in assets:
                     self.sh(["gh", "release", "upload", t, "-R", REPO, self.path(rel)])
                 elif assets[name].get("digest") and assets[name]["digest"] != want:
                     raise Stop("%s's %s isn't the local file (%s)" % (t, name, assets[name]["digest"]))
+            # gh makes a draft, uploads and then publishes: cut off in between it stays one, which only the owner sees
+            if there["isDraft"]:
+                print("  %s was left as a draft: publishing it" % t)
+                self.sh(["gh", "release", "edit", t, "-R", REPO, "--draft=false", latest])
 
     def sparkle(self):
-        if self.skip("sparkle", ["mac"]):
+        """The update feeds: each committed once the files its items name can be downloaded (#91), then served."""
+        if self.skip("sparkle", list(FEEDS)):
             return
-        v = self.v["mac"]
-        item = appcast_item(self.read(APPCAST), v)
-        if self.dry and item is None:
-            print("  would check %s has the %s item (mac-release.sh writes it in the gate) and the release's dmg "
-                  "matches it" % (APPCAST, v))
-            print("  would run: git commit %s; git push origin HEAD:main" % APPCAST)
+        mine = [i for i in FEEDS if self.has(i)]
+        items = {i: feed_items(self.read(FEEDS[i][0]), self.v[i]) for i in mine}
+        if self.dry and not all(items.values()):
+            for i in mine:
+                print("  would check %s has the %s item (%s) and the release's files match it" % (
+                    FEEDS[i][0], self.v[i], "mac-release.sh writes it in the gate" if i == "mac" else
+                    "windows-release.py sign writes it in github"))
+            print("  would run: git commit %s; git push origin HEAD:main" % " ".join(FEEDS[i][0] for i in mine))
             self.push_next()
-            print("  would wait for GitHub Pages and %s to serve %s" % (FEED_URL, v))
+            for i in mine:
+                print("  would wait for GitHub Pages and %s to serve %s" % (FEEDS[i][1], self.v[i]))
             return
-        self.ok(item is not None, "%s has no item for %s" % (APPCAST, v))
-        committed = APPCAST not in self.dirty()
-        if not committed:
-            # the download the item names must be there first (#91)
-            asset = self.gh_json(["release", "view", self.tag("mac"), "-R", REPO, "--json", "assets"]) if not self.dry \
-                else None
-            if asset is not None:
-                dig = {a["name"]: a.get("digest") for a in asset["assets"]}.get(os.path.basename(item["url"]))
-                self.ok(dig == "sha256:" + sha256(self.path(self.files("mac")["dmg"])),
-                        "the release has no dmg matching the appcast (%s)" % dig)
-            self.sh(["git", "add", APPCAST])
-            self.sh(["git", "commit", "-q", "-m", "Sparkle feed: %s" % self.name("mac"), "-m",
-                     "The GitHub release %s with its dmg is published (#91)." % self.tag("mac"), "-m",
+        fresh = []
+        for i in mine:
+            feed = FEEDS[i][0]
+            self.ok(items[i], "%s has no item for %s" % (feed, self.v[i]))
+            if feed not in self.dirty():
+                continue
+            # the download an item names must be there first (#91)
+            if not self.dry:
+                out = self.gh_json(["release", "view", self.tag(i), "-R", REPO, "--json", "assets,isDraft"])
+                self.ok(not out["isDraft"], "the release %s is a draft: nobody could download what the feed names "
+                                            "(--from github publishes it)" % self.tag(i))
+                there = {a["name"]: a.get("digest") for a in out["assets"]}
+                here = {os.path.basename(p): p for p in self.files(i).values()}
+                for item in items[i]:
+                    name = os.path.basename(item["url"])
+                    self.ok(name in here and there.get(name) == "sha256:" + sha256(self.path(here[name])),
+                            "the release has no %s matching its feed (%s)" % (name, there.get(name)))
+            fresh.append(i)
+        if fresh:
+            self.sh(["git", "add"] + [FEEDS[i][0] for i in fresh])
+            self.sh(["git", "commit", "-q", "-m", "Sparkle feed: %s" % ", ".join(self.name(i) for i in fresh), "-m",
+                     "The GitHub release %s with its files is published (#91)." % ", ".join(self.tag(i) for i in fresh), "-m",
                      "Features-skip: the update feed only"])
         sha = self.head()
         self.sh(["git", "push", "origin", "HEAD:main"])  # fast-forward: main is the release commit
@@ -923,14 +1059,15 @@ class Release:
         self.wait("GitHub Pages (website.yml on %s)" % sha[:8],
                   lambda: self.checks_state(sha, "main", "website.yml"), 30 * 60)
 
-        def served():
+        def served(i):
             try:
-                with urllib.request.urlopen("%s?r=%d" % (FEED_URL, time.time()), timeout=30) as r:
+                with urllib.request.urlopen("%s?r=%d" % (FEEDS[i][1], time.time()), timeout=30) as r:
                     body = r.read().decode()
             except OSError:
                 return "pending"
-            return "success" if appcast_item(body, v) == item else "pending"
-        self.wait("%s to serve %s" % (FEED_URL, v), served, 20 * 60)
+            return "success" if feed_items(body, self.v[i]) == items[i] else "pending"
+        for i in mine:
+            self.wait("%s to serve %s" % (FEEDS[i][1], self.v[i]), lambda: served(i), 20 * 60)
 
     def homebrew(self):
         if self.skip("homebrew", ["mac"]):
@@ -1142,9 +1279,11 @@ class Release:
                 return "%s (%d files%s)" % (r["url"], len(r["assets"]), pre)
             return get
 
-        def sparkle():
-            with urllib.request.urlopen("%s?r=%d" % (FEED_URL, time.time()), timeout=30) as r:
-                return "%s %s" % (FEED_URL, "serves it" if appcast_item(r.read().decode(), self.v["mac"]) else "NOT yet")
+        def sparkle(i):
+            def get():
+                with urllib.request.urlopen("%s?r=%d" % (FEEDS[i][1], time.time()), timeout=30) as r:
+                    return "%s %s" % (FEEDS[i][1], "serves it" if feed_items(r.read().decode(), self.v[i]) else "NOT yet")
+            return get
 
         def homebrew():
             out = self.sh(["gh", "api", "repos/%s/contents/Casks/sukrara.rb" % TAP, "-H",
@@ -1184,9 +1323,11 @@ class Release:
         for i in self.garmin_ids():
             line("Connect IQ " + i, connectiq(i))
         if self.has("mac"):
-            for name, fn in [("Sparkle", sparkle), ("Homebrew", homebrew), ("TestFlight", testflight),
+            for name, fn in [("Sparkle", sparkle("mac")), ("Homebrew", homebrew), ("TestFlight", testflight),
                              ("App Store", appstore)]:
                 line(name, fn)
+        if self.has("windows"):
+            line("Windows updates", sparkle("windows"))
         if self.has("android"):
             line("Play", play)
         for n in self.notes_state:

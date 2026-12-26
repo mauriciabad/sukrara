@@ -32,7 +32,8 @@ con [Sukrara para Android](/es/android/): el tuyo, o el de la persona a la que c
 - Un informe de glucosa de 1 a 90 días, con exportación CSV.
 - Widgets en el escritorio y en el Centro de notificaciones.
 - [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil, o directamente de CareLink o Nightscout.
-- O lee otra fuente: Juggluco en tu red de casa, un sitio de Nightscout, LibreLinkUp o MiniMed CareLink. Con una
+- O lee otra fuente: Juggluco en tu red de casa, un sitio de Nightscout, LibreLinkUp, Dexcom Share (aún sin
+  probar) o MiniMed CareLink. Con una
   MiniMed 780G y Sukrara en tu móvil, sigue al móvil: un usuario de CareLink solo mantiene la sesión en un dispositivo.
 
 <Gallery shots={[['macTreatment', 340], ['macWidget', 300]]} />
@@ -41,13 +42,15 @@ con [Sukrara para Android](/es/android/): el tuyo, o el de la persona a la que c
 
 Ordenados como en el móvil, en una sola ventana.
 
-<Gallery groups={[{ shots: ['macSetSource', 'macSetPump', 'macSetSet'] }]} />
+<Gallery pages={['macSetSource', 'macSetPump', 'macSetModeNames', 'macSetSet']} />
+
+[Ver la galería de ajustes, también con los del móvil](/es/gallery/)
 
 ## Requisitos
 
 - Apple silicon (M1 o posterior), macOS 15 o posterior.
 - Un móvil con [Sukrara para Android](/es/android/) al que seguir, u otra fuente: Juggluco en la misma red, un sitio de
-  Nightscout, LibreLinkUp o CareLink.
+  Nightscout, LibreLinkUp, Dexcom Share o CareLink.
 
 ## Versiones
 
@@ -63,7 +66,21 @@ Si Sukrara en este Mac y en el móvil no leen la misma versión, el panel dice c
 <summary>¿Necesito un iPhone, una cuenta o un servicio en la nube?</summary>
 
 No. Sigue directamente a un móvil con Sukrara para Android: por Bluetooth cerca, o por relés de Nostr desde cualquier
-sitio, cifrado de extremo a extremo.
+sitio, cifrado de extremo a extremo. Otra fuente, como LibreLinkUp o Dexcom Share, usa la cuenta que tengas allí.
+
+</details>
+
+<details id="dexcom">
+<summary>Tengo un Dexcom y no un móvil Android. ¿Puedo verlo en el Mac?</summary>
+
+Sí, con Dexcom Share, aunque nadie lo ha probado aún con un Dexcom real. Funciona con un G6, G7, G7 15 Day u ONE+, y la app
+Dexcom en cualquier móvil, también un iPhone. En esa app, activa **Conexiones › Share** con al menos un seguidor (puedes invitarte
+a ti). En la configuración inicial de Sukrara elige **No · Leerla aquí**, luego **Dexcom Share**, e inicia sesión con la cuenta de esa
+app Dexcom.
+
+Las condiciones de Dexcom no permiten que otras apps inicien sesión, y Dexcom podría suspender la cuenta: es tuya, así que
+decides tú. Share solo trae la glucosa, necesita internet y se para cuando Dexcom cambia algo; Sukrara te avisa. Deja activadas las
+alarmas de la app Dexcom.
 
 </details>
 

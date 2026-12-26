@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.secure.SecretName
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.libreview.LibreViewUploader
 import app.mauri.sukrara.integrations.localserver.NightscoutApiServer
@@ -33,6 +34,7 @@ class SecretNamesTest {
                 NightscoutApiServer.LAN_SECRET,
                 NightscoutAccount.NAME,
                 LluAccount.NAME,
+                DexcomShareAccount.NAME,
                 TidepoolUploader.NAME,
                 TidepoolUploader.EMAIL,
                 LibreViewUploader.NAME,

@@ -50,6 +50,12 @@ internal object Steps {
             "core-missing" to NewSensorStep.CoreMissing,
             "no-nfc" to NewSensorStep.NoNfc,
             "nfc-off" to NewSensorStep.NfcOff,
+            // #375: pairing now would end a sensor that still gives readings
+            "still-working" to NewSensorStep.StillWorking(WorkingSensor(NOW.plus(Duration.ofHours(52))), warmupMin = 60),
+            "still-working-juggluco" to
+                NewSensorStep.StillWorking(WorkingSensor(NOW.plus(Duration.ofHours(52)), juggluco = true), warmupMin = 60),
+            "still-working-past-end" to
+                NewSensorStep.StillWorking(WorkingSensor(NOW.minus(Duration.ofMinutes(9)), pastEnd = true), warmupMin = 120),
             "needs-libreview" to NewSensorStep.NeedsLibreViewSignIn,
             "stop-other-app" to NewSensorStep.StopOtherApps(listOf(LIBRE_APP)),
             // two apps: the Libre app force-stopped (ticked), Juggluco still running

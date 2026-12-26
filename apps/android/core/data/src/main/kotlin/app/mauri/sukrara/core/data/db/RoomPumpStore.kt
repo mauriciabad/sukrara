@@ -108,6 +108,11 @@ class RoomPumpStore(
         now: Long,
     ): PumpUpdate? = dao.window(id, now - PumpFeed.KEEP_S, now)?.toUpdate()
 
+    override suspend fun move(
+        from: String,
+        to: String,
+    ) = dao.move(from, to)
+
     override suspend fun rows(id: String): PumpUpdate? = dao.rows(id)?.toUpdate()
 
     override suspend fun deleteAll() = damaged.emptying { dao.deleteAll() }

@@ -77,3 +77,8 @@ enum class NotificationIcon(
 object GlucoseNotificationChannel {
     const val ID = "glucose.live"
 }
+
+/** The sensor countdowns' channel id: off in Android is no countdown anywhere, the glucose notification's chip too. */
+object CountdownChannel {
+    const val ID = "sensor.countdowns"
+}

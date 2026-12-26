@@ -1,6 +1,6 @@
 ---
 title: Funciones
-description: Todo lo que hace Sukrara, de un vistazo. La glucosa de tu sensor donde mires, alertas discretas, compartida en directo sin nube, registro rápido, informes, los sensores y las bombas de insulina que lee y las apps con las que funciona. Android, Mac y Garmin, gratis y de código abierto.
+description: Todo lo que hace Sukrara, de un vistazo. La glucosa de tu sensor donde mires, alertas discretas, compartida en directo sin nube, registro rápido, informes, los sensores y las bombas de insulina que lee y las apps con las que funciona. En tu móvil, tu ordenador y tu reloj Garmin, gratis y de código abierto.
 editUrl: false
 lastUpdated: false
 ---
@@ -8,6 +8,8 @@ lastUpdated: false
 import FeatureGrid from '../../../components/features/FeatureGrid.astro';
 import FeatureLead from '../../../components/features/FeatureLead.astro';
 import FeatureTile from '../../../components/features/FeatureTile.astro';
+import OnWindows from '../../../components/OnWindows.astro';
+import WindowsSources from '../../../components/WindowsSources.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
 {/* The English page in Spanish: the same groups (same ids, the home page links them) and tiles, in the same order. */}
@@ -17,10 +19,11 @@ import guide from '@repo/contracts/guide/guide.json';
 ## La glucosa de un vistazo
 
 <FeatureGrid>
-  <FeatureTile icon="status_bar_notification" title="Barra de estado" shot="statusBar" shotWidth={400}>Un chip de actualización en directo, un icono o, con root, texto junto al reloj. También con la insulina activa de tu bomba.</FeatureTile>
+  <FeatureTile icon="status_bar_notification" title="Barra de estado" shot="statusBar" shotWidth={400}>Un chip de actualización en directo desde Android 16, un icono o, con root, texto junto al reloj. También con la insulina activa de tu bomba.</FeatureTile>
   <FeatureTile icon="widgets" title="Widgets de inicio" shot="widget">Glucosa, gráfica y tiempo en rango, sin abrir la app.</FeatureTile>
   <FeatureTile icon="screen_lock_portrait" title="Pantalla de bloqueo" shot="lockscreen">Un widget alrededor del sensor de huellas, con root. Sin la notificación repetida debajo.</FeatureTile>
   <FeatureTile icon="notifications" title="Notificación">Tu glucosa con su gráfica, también en la pantalla de bloqueo. O ninguna.</FeatureTile>
+  <FeatureTile icon="music_note" title="Android Auto" shot="carCard" shotWidth={246}>Tu glucosa en el coche, en la portada de la música que suena. Necesita una pantalla ancha y acceso a las notificaciones. Probado en un solo coche real hasta ahora.</FeatureTile>
   <FeatureTile icon="trending_up" title="Una flecha de tendencia fiable">Calculada con tus lecturas, minutos antes que la del sensor. Con una bomba MiniMed, las flechas de la propia bomba.</FeatureTile>
   <FeatureTile icon="keyboard_double_arrow_up" title="Estilos de flecha">Como en tu bomba o en la app de tu sensor, o la tuya: un ángulo preciso, el número de flechas como en una bomba MiniMed, o pasos de 45° como en un FreeStyle Libre.</FeatureTile>
   <FeatureTile icon="donut_large" title="Junto a la glucosa" shot="card">Tres métricas a tu elección: la insulina activa de tu bomba, tiempo en rango, GMI, media o variabilidad. El estado de tu bomba y tu último tratamiento se les unen mientras duran, y tú dices cuántas se ven y en qué orden.</FeatureTile>
@@ -33,7 +36,7 @@ import guide from '@repo/contracts/guide/guide.json';
 
 <FeatureGrid>
   <FeatureTile icon="dia_pump" title="Qué bombas">MiniMed 780G y cualquier bomba que maneje AAPS, Loop, Trio u OpenAPS. Omnipod 5 en el mismo móvil, aún sin probar con uno real. Tandem, solo historial. <a href="/es/pumps/">Cómo se conecta cada una</a></FeatureTile>
-  <FeatureTile icon="dia_insulin_rapid" title="Insulina activa" shot="pumpCard">Junto a tu glucosa, con la insulina que entra ahora, y como gráfica bajo la de glucosa. También en la barra de estado y la barra de menús, si quieres.</FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Insulina activa" shot="pumpCard">Junto a tu glucosa, con la insulina que entra ahora, y como gráfica bajo la de glucosa. También en la barra de menús, <OnWindows>la barra de tareas </OnWindows>o la barra de estado, si quieres.</FeatureTile>
   <FeatureTile icon="sync_alt" title="Lo que hace la bomba">El modo automático, los objetivos temporales y la insulina suspendida o detenida, junto a tu glucosa y en la Live Update.</FeatureTile>
   <FeatureTile icon="timer" title="Equipo de infusión, reservorio, batería">Cuánto dura cada uno. Elige los equipos que usas de una lista con dibujos. Registra un cambio de equipo desde el widget, la notificación o la barra de menús, sin abrir Sukrara. Android te recuerda cuándo toca cambiarlo, y cada día hasta que lo cambies.</FeatureTile>
   <FeatureTile icon="receipt_long" title="Los bolos en tus tratamientos">De solo lectura, con lo que la bomba puso de verdad. Las dosis automáticas van aparte y nunca silencian una alerta.</FeatureTile>
@@ -52,6 +55,7 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="bedtime" title="Alertas de noche">Con sus propios umbrales y reglas por la noche.</FeatureTile>
   <FeatureTile icon="snooze" title="Avisar menos o silenciar">En la propia alerta. Silencia todas hasta 8 horas.</FeatureTile>
   <FeatureTile icon="notifications_active" title="En No molestar">Si dejas pasar a Sukrara.</FeatureTile>
+  <FeatureTile icon="screen_lock_portrait" title="Sobre la pantalla de bloqueo">En Android, una alarma muestra tu glucosa con *Tratamiento* y *Silenciar* en botones grandes. Lo demás sigue bloqueado.</FeatureTile>
   <FeatureTile icon="notification_add" title="En tu reloj">Las alertas como notificaciones propias, si quieres.</FeatureTile>
   <FeatureTile icon="group" title="Tus seguidores se enteran">Cuando una muy baja queda sin respuesta.</FeatureTile>
 </FeatureGrid>
@@ -62,11 +66,11 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="share" title="Invita con un enlace o un QR" shot="share" shotWidth={300}>De un solo uso. Apruebas a cada persona.</FeatureTile>
   <FeatureTile icon="key" title="Cifrada de extremo a extremo">Por relés Nostr públicos. Sin cuenta ni servidor que mantener.</FeatureTile>
   <FeatureTile icon="bluetooth" title="Bluetooth de cerca">Sin internet cuando estáis cerca.</FeatureTile>
-  <FeatureTile icon="person" title="Sigue a alguien">En Android o en un Mac, con tus propias alertas.</FeatureTile>
+  <FeatureTile icon="person" title="Sigue a alguien">En un Mac, <OnWindows>un PC </OnWindows>u otro móvil Android, con tus propias alertas.</FeatureTile>
   <FeatureTile icon="water_drop" title="La tuya o la de otra persona">Una sola app para llevar el sensor o seguir: elígelo al empezar y cámbialo cuando quieras en Ajustes › Fuente. El Mac solo pregunta de dónde viene.</FeatureTile>
   <FeatureTile icon="edit_note" title="Tus seguidores registran">Insulina e hidratos, si les dejas.</FeatureTile>
   <FeatureTile icon="person_remove" title="Sabes quién deja de seguirte">Tu móvil te lo dice, aunque el suyo estuviera sin conexión en ese momento.</FeatureTile>
-  <FeatureTile icon="smartphone" title="Dónde se cortan las lecturas">Quien te sigue ve tu fuente y tu sensor. Sin lecturas, sabe si es tu móvil o, por ejemplo, LibreLinkUp.</FeatureTile>
+  <FeatureTile icon="smartphone" title="Dónde se cortan las lecturas">Quien te sigue ve tu fuente y tu sensor. Sin lecturas, sabe si es tu móvil o, por ejemplo, LibreLinkUp, y se le avisa cuando el sensor ha terminado.</FeatureTile>
   <FeatureTile icon="history" title="Deja de seguir sin perder el historial">Sigue a un Sukrara o lee otra fuente, nunca las dos: otra fuente pregunta antes, y al dejarlo eliges qué ajustes e historial se quedan.</FeatureTile>
   <FeatureTile icon="backup" title="Móvil nuevo">Tus seguidores vienen contigo, con un código de recuperación o tu gestor de contraseñas.</FeatureTile>
 </FeatureGrid>
@@ -76,7 +80,7 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="dia_insulin_rapid" title="Insulina, hidratos y notas" shot="treatments" shotWidth={300}>Insulina rápida y lenta en un solo formulario, ahora o antes.</FeatureTile>
   <FeatureTile icon="lock_open" title="Sin desbloquear" shot="lockTreatment" shotWidth={300}>Desde la notificación, un widget, una alerta o los Ajustes rápidos.</FeatureTile>
-  <FeatureTile icon="dia_pen" title="NovoPen Echo® Plus">Acércala al teléfono: la dosis se ve en grande, con el purgado aparte. Añade los hidratos ahí mismo.</FeatureTile>
+  <FeatureTile icon="dia_pen" title="NovoPen Echo® Plus">Acércala al móvil: la dosis se ve en grande, con el purgado aparte. Añade los hidratos ahí mismo. Cada pluma, en su modelo y color.</FeatureTile>
   <FeatureTile icon="receipt_long" title="Tu registro">31 días con la glucosa de ese momento. Edita, añade una nota o deshaz.</FeatureTile>
 </FeatureGrid>
 
@@ -85,7 +89,7 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="bar_chart" title="Informe de glucosa" shot="macReport" shotWidth={400}>Tiempo en rangos, glucosa media, GMI y variabilidad, de 1 a 90 días.</FeatureTile>
   <FeatureTile icon="crown" title="Premios">Un laurel desde el 90 % en rango, flores desde el 95 %, una corona al 100 %.</FeatureTile>
-  <FeatureTile icon="history" title="Todo tu historial">Cada lectura y tratamiento se queda, sin límite de tiempo, en el móvil y el Mac. Igual de rápida después de años.</FeatureTile>
+  <FeatureTile icon="history" title="Todo tu historial">Cada lectura y tratamiento se queda, sin límite de tiempo, en el móvil, <OnWindows>el PC </OnWindows>y el Mac. Igual de rápida después de años.</FeatureTile>
   <FeatureTile icon="file_upload" title="Importa tu historial">Todo desde LibreView, Tidepool (también el historial de tu bomba), Tandem Source, tu sitio de Nightscout o un archivo CSV que abras con Sukrara, años incluidos; de CareLink, sus 90 días, todo lo que guarda, con los cambios de equipo, suspensiones y alarmas de la bomba. Con un aviso en el inicio los primeros días. LibreView se abre dentro de Sukrara: inicia sesión, toca su descarga y el archivo llega directo. Tu propio sitio de Nightscout trae todo solo una vez; con él o tu propio CareLink, los días que faltan vuelven solos.</FeatureTile>
   <FeatureTile icon="file_export" title="Exporta">Un CSV con el formato de LibreView, sin tu nombre.</FeatureTile>
 </FeatureGrid>
@@ -96,9 +100,10 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="dia_sensor" title="FreeStyle Libre 3 / 3 Plus">Leído directamente. Inícialo acercando el móvil.</FeatureTile>
   <FeatureTile app="juggluco" title="A través de Juggluco">FreeStyle Libre 2 / 2 Plus, Sibionics GS1, CareSens Air, y Dexcom G7 / ONE+, Accu-Chek SmartGuide, Aidex X.</FeatureTile>
   <FeatureTile icon="science" title="Directamente, aún sin probar">Dexcom G6, G7 / ONE+, G7 15 Day / Stelo, Accu-Chek SmartGuide, Aidex X / LinX.</FeatureTile>
+  <FeatureTile icon="cloud" title="A través de Dexcom Share, aún sin probar">Dexcom G6, G7, G7 15 Day y ONE+, con la app Dexcom en cualquier móvil, también un iPhone.</FeatureTile>
   <FeatureTile icon="dia_pump" title="A través de una MiniMed 780G">Instinct, Simplera Sync o Guardian 4, el sensor que lee tu bomba. Sin internet, con MiniMed Mobile en el mismo móvil Android.</FeatureTile>
   <FeatureTile icon="dia_sensor" title="Tu sensor, dibujado">Los ajustes muestran tu sensor y los días que le quedan. Si la fuente no dice cuál llevas, elígelo entre 30, por marca: así también se sabe cuánto dura. En Android.</FeatureTile>
-  <FeatureTile icon="timer" title="Fin del sensor">Una cuenta atrás, recordatorios y tu calendario si quieres. Con cualquier fuente: indica el inicio y la duración donde no los dice. Cuando termina, un botón abre la app que inicia el siguiente.</FeatureTile>
+  <FeatureTile icon="timer" title="Fin del sensor">Una cuenta atrás, recordatorios y tu calendario si quieres. Con cualquier fuente: indica el inicio y la duración donde no los dice. Si sigue después de su fin, la cuenta también, y ves cuánto lleva. Cuando para, un botón abre la app que inicia el siguiente.</FeatureTile>
 </FeatureGrid>
 
 ## Funciona con
@@ -115,6 +120,7 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="sync_alt" title="Directo o LibreLinkUp, lado a lado">Al elegir LibreLinkUp para tu propio Libre 3, primero ves los dos caminos dibujados: leer el sensor directamente es cada minuto, sin internet, sigue subiendo a LibreView y puedes volver a la app Libre cualquier día.</FeatureTile>
   <FeatureTile icon="schedule" title="Mantenimiento de LibreView">LibreLinkUp se para mientras Abbott hace mantenimiento de LibreView: Sukrara lo dice y hasta cuándo, te avisa antes de una ventana prevista y la alerta sin datos dice por qué.</FeatureTile>
   <FeatureTile app="libreview" title="Tratamientos junto a la app Libre">Mientras la app Libre sube tu glucosa, Sukrara también envía tu insulina, carbohidratos y notas a LibreView, como un segundo dispositivo. Anota cada uno en una sola app.</FeatureTile>
+  <FeatureTile icon="cloud" title="Sigue con la app Dexcom">Lee tu glucosa, o la de otra persona, de Dexcom Share, por internet, mientras la app Dexcom se queda el sensor y sus alarmas. Aún sin probar con un Dexcom real, y puede dejar de funcionar cualquier día. Las condiciones de Dexcom no permiten que otras apps inicien sesión, y Dexcom podría suspender la cuenta: es tuya, así que decides tú. <a href="/es/android/#dexcom">Qué necesita</a></FeatureTile>
   <FeatureTile icon="cloud" title="MiniMed CareLink">La glucosa, los bolos y las comidas de tu 780G, y tus últimos 90 días. También con MiniMed Mobile en un iPhone, o para seguir a alguien con una cuenta de cuidador. Sukrara nunca ve tu contraseña.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Tandem Source">Recupera el historial de una t:slim X2 o Mobi: las lecturas de su sensor, los bolos y los hidratos. Las condiciones de Tandem no permiten otras apps, así que Sukrara te avisa antes.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Omnipod 5">En Android, con la app de Omnipod 5 en el mismo móvil, tu bomba aparece junto a tu propia glucosa, a partir de sus notificaciones, sin internet: el modo, la insulina activa y sus alarmas, con las palabras de la propia app en cualquier idioma. Nunca probado con un Omnipod 5 real.</FeatureTile>
@@ -137,9 +143,32 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile app="juggluco" title="Juggluco en tu red">Lo lee en el wifi de casa, con sus propias alertas.</FeatureTile>
   <FeatureTile app="nightscout" title="Sin app en el móvil">Lee un sitio de Nightscout: la glucosa en la barra de menús, alertas y tratamientos, y todo su historial vuelve solo.</FeatureTile>
   <FeatureTile app="libreview" title="LibreLinkUp en el Mac">Lee la glucosa de la app Libre, la tuya o la de otra persona con tu propia cuenta, unos 30 segundos tarde: sin app en el móvil. Tus tratamientos se quedan en el Mac.</FeatureTile>
+  <FeatureTile icon="cloud" title="Dexcom Share en el Mac">La glucosa de tu Dexcom en la barra de menús, con alertas, desde la app Dexcom en cualquier móvil: sin Sukrara en el móvil. Aún sin probar. Tus tratamientos se quedan en el Mac. <a href="/es/mac/#dexcom">Antes de iniciar sesión</a></FeatureTile>
   <FeatureTile icon="dia_pump" title="MiniMed CareLink en el Mac">La glucosa, los bolos y las comidas de una 780G, unos 2 minutos tarde: sin app en el móvil, o los de otra persona con una cuenta de cuidador. Si tu móvil usa Sukrara, el Mac sigue al móvil.</FeatureTile>
   <FeatureTile icon="volume_up" title="En voz alta">⌃⇧⌘G, desde cualquier app.</FeatureTile>
 </FeatureGrid>
+
+## En tu PC con Windows
+
+<OnWindows>
+  <p slot="before">Sukrara para Windows aún no ha salido. Esto es lo que hará.</p>
+</OnWindows>
+
+<FeatureGrid>
+  <FeatureTile icon="status_bar_notification" title="En la barra de tareas" shot="winPanel" shotWidth={300}>Tu glucosa o la de otra persona junto al reloj, con su flecha y las últimas 3 horas. El panel, a un clic.</FeatureTile>
+  <FeatureTile icon="open_in_new" title="O flotando">Arrástrala fuera de la barra de tareas y se queda sobre las demás ventanas, en cualquier pantalla y en tres tamaños. Devuélvela cuando quieras.</FeatureTile>
+  <FeatureTile icon="palette" title="Tu barra de tareas, a tu manera">Una píldora si está muy baja o muy alta, o siempre; el color de tu rango o el de la barra; la flecha, las últimas 3 horas, o las dos.</FeatureTile>
+  <FeatureTile icon="monitoring" title="Una ventana para lo demás" shot="winHome" shotWidth={400}>La gráfica tan grande como quieras, tus tratamientos, el informe y tu bomba de insulina.</FeatureTile>
+  <FeatureTile icon="notifications_active" title="Las mismas alarmas">Los sonidos, el silencio automático y las repeticiones del móvil. Una muy baja suena hasta que respondes. En un PC suspendido o apagado no suena nada.</FeatureTile>
+  <FeatureTile icon="edit_note" title="Registro e informe" shot="winTreatment" shotWidth={360}>Tratamientos y el informe de glucosa, con exportación CSV.</FeatureTile>
+  <FeatureTile icon="restart_alt" title="Si se detiene, te lo dice">Se vuelve a abrir sola tras un fallo. Si no puede, Windows te dice que puede que Sukrara se haya detenido.</FeatureTile>
+  <FeatureTile icon="visibility_off" title="Oculta mientras compartes la pantalla">Una hora o hasta mañana, con el botón derecho. Con una película o un juego se oculta sola.</FeatureTile>
+  <FeatureTile icon="volume_up" title="Leer en voz alta">Ctrl+Alt+Mayús+G, desde cualquier app.</FeatureTile>
+</FeatureGrid>
+
+<WindowsSources />
+
+[Cómo conseguirla, y qué no puede hacer](/es/windows/)
 
 ## En tu reloj Garmin
 
@@ -178,11 +207,13 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="privacy" title="Sin cuenta ni rastreo">Sin anuncios ni analíticas. Tus datos se quedan en tu móvil.</FeatureTile>
   <FeatureTile icon="code" title="Libre y de código abierto">GPL-3.0, en GitHub.</FeatureTile>
-  <FeatureTile icon="restart_alt" title="Sigue funcionando">Se reinicia sola, y vigila incluso antes de desbloquear.</FeatureTile>
+  <FeatureTile icon="restart_alt" title="Sigue funcionando">Se reinicia sola, en el móvil, <OnWindows>en el PC </OnWindows>y en el Mac, y monitoriza incluso antes de desbloquear el móvil.</FeatureTile>
   <FeatureTile icon="mail" title="Informa de un problema">Por correo, desde la app. Ves todo lo que se envía y puedes tapar lo privado de una imagen. Nunca un valor de glucosa ni un nombre. Android.</FeatureTile>
   <FeatureTile icon="warning" title="Nada falla en silencio">Una función bloqueada lo dice, con su solución.</FeatureTile>
   <FeatureTile icon="update" title="Dice qué app actualizar">Móvil, reloj o seguidor con otra versión: el que miras dice qué app actualizar, con su botón, y al más antiguo también se le avisa. El reloj sigue mostrando tu glucosa.</FeatureTile>
   <FeatureTile icon="battery_full" title="Bajo consumo de batería">Hecha para funcionar todo el día en segundo plano.</FeatureTile>
-  <FeatureTile icon="settings" title="Ajustes explicados">Ordenados, con búsqueda y buenos valores por defecto.</FeatureTile>
+  <FeatureTile icon="settings" title="Ajustes explicados">Ordenados, con búsqueda y buenos valores predeterminados. <a href="/es/gallery/">Ver la galería</a></FeatureTile>
   <FeatureTile icon="public" title="En inglés y español">Con tu formato de hora y de números.</FeatureTile>
 </FeatureGrid>
+
+Sukrara para iPhone está en desarrollo.

@@ -10,7 +10,6 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.storage.StateStore
-import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -56,9 +55,9 @@ class AlertEffectIsolationTest {
             inner.showPlain(firing, settings, silent, who)
         }
 
-        override fun showProblem(group: AlertGroup, silent: Boolean) {
+        override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
             if (failing) throw SecurityException("refused")
-            inner.showProblem(group, silent)
+            inner.showProblem(group, kind, silent)
         }
 
         override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) {
@@ -82,7 +81,7 @@ class AlertEffectIsolationTest {
         }
     }
 
-    private class FlakyStore<T>(private val inner: InMemoryStateStore<T>) : StateStore<T> {
+    private class FlakyStore<T>(private val inner: StateStore<T>) : StateStore<T> {
         var failing = false
         override val data: Flow<T> get() = inner.data
 

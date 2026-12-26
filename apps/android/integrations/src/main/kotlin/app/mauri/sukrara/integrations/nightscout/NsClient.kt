@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.nightscout
 
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -13,12 +14,16 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
+import kotlin.coroutines.resume
 
 /** One call's result, already classified for the uploader ([reason] is for the log; [trouble] for the screen). */
 sealed interface Outcome {
@@ -77,24 +82,34 @@ class NsClient(
         body: String?,
     ): Answer =
         try {
-            val b =
-                Request
-                    .Builder()
-                    .url(cfg.root + path)
-                    .header("Accept", "application/json")
-            headers.forEach { (k, v) -> b.header(k, v) }
-            b.method(method, body?.toRequestBody(JSON))
-            http.newCall(b.build()).execute().use { r -> Answer(r.code, r.body?.string().orEmpty(), r.header("Retry-After"), null, null) }
+            http.newCall(request(method, path, headers, body)).execute().use { r ->
+                Answer(r.code, r.body?.string().orEmpty(), r.header("Retry-After"), null, null)
+            }
         } catch (e: IOException) {
             Answer(0, "", null, UserErrors.of(e), e.javaClass.simpleName)
         } catch (e: IllegalArgumentException) {
             Answer(0, "", null, Trouble.BadAddress, "bad address")
         }
 
+    private fun request(
+        method: String,
+        path: String,
+        headers: Map<String, String>,
+        body: String?,
+    ): Request {
+        val b =
+            Request
+                .Builder()
+                .url(cfg.root + path)
+                .header("Accept", "application/json")
+        headers.forEach { (k, v) -> b.header(k, v) }
+        return b.method(method, body?.toRequestBody(JSON)).build()
+    }
+
     private fun authHeaders(forceRefresh: Boolean = false): Pair<Map<String, String>, Outcome?> =
         when (val a = cfg.auth) {
             is NsAuth.ApiSecret -> {
-                mapOf("api-secret" to NsDocs.sha1Hex(a.value)) to null
+                signed() to null
             }
 
             is NsAuth.AccessToken -> {
@@ -116,8 +131,15 @@ class NsClient(
                         return emptyMap<String, String>() to classify(r, "token exchange", treatOkAs = "unreadable token answer")
                     }
                 }
-                mapOf("Authorization" to "Bearer $jwt") to null
+                signed() to null
             }
+        }
+
+    /** What signs a call: the hashed secret, or the token's sign-in as it is now. */
+    private fun signed(): Map<String, String> =
+        when (val a = cfg.auth) {
+            is NsAuth.ApiSecret -> mapOf("api-secret" to NsDocs.sha1Hex(a.value))
+            is NsAuth.AccessToken -> mapOf("Authorization" to "Bearer $jwt")
         }
 
     /** One authenticated call; a 401 with a token retries once with a fresh JWT (it may just have expired). */
@@ -154,6 +176,36 @@ class NsClient(
         }
         return Read(r.code, r.body, r.retryAfter?.trim()?.toLongOrNull())
     }
+
+    /**
+     * A GET like [read]'s for what can wait (a page of old history), with the sign-in [read] used last: its answer may take as long
+     * as it needs, and cancelling the coroutine ends the call at once, whatever it waits for.
+     */
+    suspend fun readAside(path: String): Read =
+        suspendCancellableCoroutine { cont ->
+            val call = http.newCall(request("GET", path, signed(), null))
+            call.timeout().clearTimeout()
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(
+                        call: Call,
+                        e: IOException,
+                    ) = cont.resume(Read(0, ""))
+
+                    override fun onResponse(
+                        call: Call,
+                        response: Response,
+                    ) = cont.resume(
+                        try {
+                            response.use { r -> Read(r.code, r.body?.string().orEmpty(), r.header("Retry-After")?.trim()?.toLongOrNull()) }
+                        } catch (e: IOException) {
+                            Read(0, "")
+                        },
+                    )
+                },
+            )
+        }
 
     /** The site's version, or the failure (Test: read-only, nothing is written). */
     fun status(): Pair<String?, Outcome> {
@@ -254,8 +306,13 @@ class NsClient(
         return Outcome.Ok()
     }
 
-    private fun treatmentsById(identifier: String): Pair<List<JsonObject>?, Outcome> {
-        val (r, o) = call("GET", "/api/v1/treatments.json?find[identifier]=${enc(identifier)}&count=10")
+    /**
+     * The site's documents with our [identifier], whatever day they are of; null = no answer that says so. The date is asked for
+     * because a question without one gets the last four days only.
+     */
+    fun treatmentsById(identifier: String): Pair<List<JsonObject>?, Outcome> {
+        val ever = enc(NsDocs.isoUtc(java.time.Instant.EPOCH))
+        val (r, o) = call("GET", "/api/v1/treatments.json?find[identifier]=${enc(identifier)}&find[created_at][\$gte]=$ever&count=10")
         if (o !is Outcome.Ok) return null to o
         val list =
             runCatching {

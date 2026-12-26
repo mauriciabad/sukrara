@@ -1,0 +1,22 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="HarfBuzzSharp" Version="15.0.0.100" />
+    <!-- Windows' Widgets board, for the package's Sukrara.Widget.exe alone. The same version as WinUI's -->
+    <PackageVersion Include="Microsoft.WindowsAppSDK.Widgets" Version="2.7.2" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
+    <!-- libsodium's Ed25519: whether an update is Sukrara's (UpdateKey). MIT, libsodium ISC; it pins libsodium itself -->
+    <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
+    <!-- swaps an update's folder for the old one's, and makes the installer; whose the update is, UpdateKey checks -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+</Project>

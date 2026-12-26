@@ -17,7 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -146,10 +147,12 @@ class HelpGallery {
     ) {
         var page by mutableStateOf(pages.keys.first())
         compose.setContent {
-            SukraraTheme(dark = dark, dynamic = false) {
-                CompositionLocalProvider(
-                    LocalDensity provides Density(LocalDensity.current.density, font),
-                ) { key(page) { pages.getValue(page)() } }
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = dark, dynamic = false) {
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(LocalDensity.current.density, font),
+                    ) { key(page) { pages.getValue(page)() } }
+                }
             }
         }
         for (p in pages.keys) {

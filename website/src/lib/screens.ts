@@ -8,7 +8,9 @@
  *     and dark; recording the goldens (`recordGoldens`, the Goldens workflow) refreshes these copies;
  *   - the example day's card, drawn by `sukrara-snap showcase` (website/src/assets/showcase);
  *   - Mac renders by `sukrara-snap` (website/src/assets/mac: how to render them again is in website/README.md);
+ *   - the Windows app's own windows, living the example day (website/src/assets/windows, the same README);
  *   - Sukrara Aura renders by its reference implementation (website/src/assets/garmin, the same README);
+ *   - Android Auto's card, cut out of the test head unit's screen (website/src/assets/car, docs/58-android-auto.md);
  *   - the pages of the apps' settings (lib/settings-screens.ts);
  *   - report pictures in docs/img.
  * A golden that's renamed or deleted fails the build here, never a broken picture on the site.
@@ -35,6 +37,10 @@ import shareDark from '../assets/android/share-screen-new-dark.webp';
 import shareLight from '../assets/android/share-screen-new-light.webp';
 import lockTreatmentDark from '../assets/android/treatment-dialog-lock-dark.webp';
 import lockTreatmentLight from '../assets/android/treatment-dialog-lock-light.webp';
+import carCardDark from '../assets/car/en/card-dark.webp';
+import carCardLight from '../assets/car/en/card-light.webp';
+import carCardDarkEs from '../assets/car/es/card-dark.webp';
+import carCardLightEs from '../assets/car/es/card-light.webp';
 import home from '@repo/docs/img/home/home.webp';
 import alert from '@repo/docs/img/notification/alert-actions.webp';
 import statusBar from '@repo/docs/img/statusbar-chip.webp';
@@ -54,6 +60,22 @@ import macTreatmentDark from '../assets/mac/en/treatment-add-dark.webp';
 import macTreatmentLight from '../assets/mac/en/treatment-add-light.webp';
 import macTreatmentDarkEs from '../assets/mac/es/treatment-add-dark.webp';
 import macTreatmentLightEs from '../assets/mac/es/treatment-add-light.webp';
+import winPanelDark from '../assets/windows/en/panel-dark.webp';
+import winPanelLight from '../assets/windows/en/panel-light.webp';
+import winPanelDarkEs from '../assets/windows/es/panel-dark.webp';
+import winPanelLightEs from '../assets/windows/es/panel-light.webp';
+import winHomeDark from '../assets/windows/en/home-dark.webp';
+import winHomeLight from '../assets/windows/en/home-light.webp';
+import winHomeDarkEs from '../assets/windows/es/home-dark.webp';
+import winHomeLightEs from '../assets/windows/es/home-light.webp';
+import winReportDark from '../assets/windows/en/report-dark.webp';
+import winReportLight from '../assets/windows/en/report-light.webp';
+import winReportDarkEs from '../assets/windows/es/report-dark.webp';
+import winReportLightEs from '../assets/windows/es/report-light.webp';
+import winTreatmentDark from '../assets/windows/en/treatment-add-dark.webp';
+import winTreatmentLight from '../assets/windows/en/treatment-add-light.webp';
+import winTreatmentDarkEs from '../assets/windows/es/treatment-add-dark.webp';
+import winTreatmentLightEs from '../assets/windows/es/treatment-add-light.webp';
 import garminHero from '../assets/garmin/en/hero.webp';
 import garminHeroEs from '../assets/garmin/es/hero.webp';
 import garminHigh from '../assets/garmin/en/high.webp';
@@ -144,6 +166,13 @@ export const SCREENS = {
 			es: 'El inicio en el móvil: quien lleva el sensor, con seis seguidores, un aviso para compartir con la consulta por LibreView o Tidepool, un recordatorio de copia de seguridad, y la glucosa y su gráfica con Añadir tratamiento.',
 		},
 	},
+	carCard: {
+		pictures: { en: { light: carCardLight, dark: carCardDark }, es: { light: carCardLightEs, dark: carCardDarkEs } },
+		alt: {
+			en: 'Android Auto’s music card: 107 mg/dL with its arrow, the time, a mini graph and two time-in-range rings on the song’s cover; below, the song’s title, pause, previous and next.',
+			es: 'La tarjeta de música de Android Auto: 109 mg/dL con su flecha, la hora, una minigráfica y dos anillos de tiempo en rango en la portada de la canción; debajo, el título de la canción, pausa, anterior y siguiente.',
+		},
+	},
 	lockscreen: {
 		pictures: { en: { light: lockscreenLight, dark: lockscreenDark } },
 		alt: {
@@ -203,6 +232,46 @@ export const SCREENS = {
 		alt: {
 			en: 'A Sukrara widget on the Mac desktop: 108 with its trend arrow, the last treatment, the time in range and the graph of the day.',
 			es: 'Un widget de Sukrara en el escritorio del Mac: 108 con su flecha de tendencia, el último tratamiento, el tiempo en rango y la gráfica del día.',
+		},
+	},
+	winPanel: {
+		pictures: {
+			en: { light: winPanelLight, dark: winPanelDark },
+			es: { light: winPanelLightEs, dark: winPanelDarkEs },
+		},
+		alt: {
+			en: 'Sukrara for Windows: its panel with 108, the trend arrow and the graph of the day as on the phone, Add treatment, Mute all, Treatments and Report, and whose glucose it is, over the internet; below, the floating glucose with the same value, arrow and the last hours.',
+			es: 'Sukrara para Windows: su panel con 108, la flecha de tendencia y la gráfica del día como en el móvil, Añadir tratamiento, Silenciar todo, Tratamientos e Informe, y de quién es la glucosa, por internet; debajo, la glucosa flotante con el mismo valor, la flecha y las últimas horas.',
+		},
+	},
+	winHome: {
+		pictures: {
+			en: { light: winHomeLight, dark: winHomeDark },
+			es: { light: winHomeLightEs, dark: winHomeDarkEs },
+		},
+		alt: {
+			en: 'The window of Sukrara for Windows: Home, Treatments, Report, Guides and Settings at the left, the glucose and its graph in large, and today’s treatments with Add treatment and Mute all alerts.',
+			es: 'La ventana de Sukrara para Windows: Inicio, Tratamientos, Informe, Guías y Ajustes a la izquierda, la glucosa y su gráfica en grande, y los tratamientos de hoy con Añadir tratamiento y Silenciar todas las alertas.',
+		},
+	},
+	winReport: {
+		pictures: {
+			en: { light: winReportLight, dark: winReportDark },
+			es: { light: winReportLightEs, dark: winReportDarkEs },
+		},
+		alt: {
+			en: 'The glucose report on Windows: time in ranges over 14 days, average glucose, GMI and variability, each against the international consensus goal, and Export CSV.',
+			es: 'El informe de glucosa en Windows: tiempo en rangos durante 14 días, glucosa media, GMI y variabilidad, cada uno frente al objetivo del consenso internacional, y Exportar CSV.',
+		},
+	},
+	winTreatment: {
+		pictures: {
+			en: { light: winTreatmentLight, dark: winTreatmentDark },
+			es: { light: winTreatmentLightEs, dark: winTreatmentDarkEs },
+		},
+		alt: {
+			en: 'Add treatment on Windows: 6 units of rapid insulin and 55 g of carbs, now, with room for long insulin and a note; it says that highs stay quiet for 1 h and lows for 15 min.',
+			es: 'Añadir tratamiento en Windows: 6 unidades de insulina rápida y 55 g de hidratos, ahora, con sitio para insulina lenta y una nota; dice que las altas se callan 1 h y las bajas 15 min.',
 		},
 	},
 	garmin: {

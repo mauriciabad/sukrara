@@ -1,0 +1,6 @@
+• Android Auto: your glucose comes to the front when the music starts, also if the car connected first.
+• Android Auto: previous and next work with Spotify, and songs wait for their cover.
+• Alerts are right after an update or a restart: a low that is still there rings.
+• A widget one row tall always has its graph.
+• Following: no more wrong notice that the other phone needs an update.
+Coming from before 0.26? Update every phone and Mac that shares glucose, or followers get no alerts.

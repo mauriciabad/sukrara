@@ -22,7 +22,10 @@ data class Firing(
     val treated: Int = 0,
     /** A follower shows the wearer's very low escalated: nobody answered it on the wearer's phone (#39). */
     val escalated: Boolean = false,
-)
+) {
+    /** The clock was set back by [delta] s: its reading and when it rang move with it, so a newer reading is newer (#355). */
+    fun shiftedBack(delta: Long): Firing = copy(reading = reading?.shiftedBack(delta), at = at.shiftedBack(delta))
+}
 
 /**
  * This device's notification actions on one side: muted until [until] (0 = not), repeats relaxed to [relaxMin]
@@ -78,6 +81,7 @@ class Episode(val side: Side, var start: Long, var kind: AlertKind) {
         next = next.shiftedBack(delta)
         lifted = lifted.shiftedBack(delta)
         outSince = outSince.shiftedBack(delta)
+        shown = shown?.shiftedBack(delta)
     }
 
     fun copy(): Episode =
@@ -113,7 +117,35 @@ data class AlertMemory(
     val recent: List<AlertReading> = emptyList(),
     val sourceStart: Long = 0,
     val sourceDelivered: Boolean = false,
+    /** The source was being asked ([AlertEngine.slept]): the time waited counts on. */
+    val asking: Asking? = null,
 )
+
+/**
+ * No data fell due while a device that has to ask its source slept or was off (SPEC §1 "A source that must be asked"). It asks since
+ * [from]; [awake] s before that count too, so one opened for a minute at a time rings all the same. [since]: what no data
+ * counted from then: something newer, and the source has answered.
+ */
+@Serializable
+data class Asking(
+    val from: Long,
+    val since: Long,
+    val awake: Long = 0,
+) {
+    companion object {
+        /** How long the source is waited for, awake, before no data rings (s). */
+        const val WAIT_S = 120L
+
+        /**
+         * The shortest time awake in which it can answer (s): a computer asleep wakes by itself for some seconds many times a
+         * night. Those never count, and none of them, nor the real waking after them, rings before the source had this long.
+         */
+        const val ANSWER_S = 30L
+
+        /** Off for no longer than this (s) is a crash or an update: the count of the time waited just goes on. */
+        const val CLOSED_S = 60L
+    }
+}
 
 /** Which rules a device runs (SPEC §2/§3): the wearer, or a follower with its own rules or mirroring the wearer. */
 @Serializable
@@ -136,6 +168,8 @@ data class AlertState(
     val lastNow: Long = 0,
     /** The wearer's wait for an answer to a very low (#39): kept, so a restart neither escalates twice nor forgets it. */
     val escalation: EscalationMemory = EscalationMemory(),
+    /** The doses of the last two days and what is known of their ages (#359). */
+    val doses: KnownDoses = KnownDoses(),
 ) {
     companion object {
         const val VERSION = 1

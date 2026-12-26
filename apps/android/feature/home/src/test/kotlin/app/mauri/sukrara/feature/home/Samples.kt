@@ -56,6 +56,34 @@ object Samples {
         )
     }
 
+    /**
+     * Noon on two days with years of the real clock between them: code that reads the phone's clock, not the moment it is
+     * given, takes everything on the first for long past and everything on the second for far ahead, whatever day the tests run.
+     */
+    val FAR_DAYS: List<Instant> = listOf(Instant.parse("2001-02-03T12:00:00Z"), Instant.parse("2037-02-03T12:00:00Z"))
+
+    /** [wearer] as it is at [now] instead of [NOW]. */
+    fun wearerAt(
+        now: Instant,
+        sensor: SensorState,
+        ageMin: Long = 1,
+    ): GlucoseState {
+        val shift = Duration.between(NOW, now)
+        val recent = readings(ageMin = ageMin).map { it.copy(t = it.t.plus(shift)) }
+        return wearer(sensor = sensor).copy(
+            latest = recent.last(),
+            recent = recent,
+            source = SourceStatus.Live(recent.last().t),
+            monitoringStartedAt = now.minus(Duration.ofDays(3)),
+        )
+    }
+
+    /** The same glucose read from [spec], its readings that source's own. */
+    fun GlucoseState.from(spec: SourceSpec): GlucoseState {
+        val source = spec.kind.readings.first()
+        return copy(spec = spec, latest = latest?.copy(source = source), recent = recent.map { it.copy(source = source) })
+    }
+
     fun noSensorYet(role: SourceSpec = SourceSpec.YourSensor) =
         GlucoseState.Initial.copy(
             spec = role,

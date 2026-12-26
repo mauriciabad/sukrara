@@ -108,6 +108,18 @@ import Testing
         #expect(!read.contains(2940) && read.contains(3000) && read.contains(7200))
     }
 
+    /// #343: past its end without a new reading: each minute of the badge, then *Sensor ended* 15 min after the last reading.
+    @Test func aSensorPastItsEndThenEndedAreEntries() {
+        let sensor = SensorInfo(start: now - 15 * 86_400, end: now - 120, warmupEnd: now - 14 * 86_400)
+        let o = offsets(WidgetTimeline.dates(snapshot(readingAge: 30, sensor: sensor), now: nowDate))
+        #expect(o.contains(60) && o.contains(120) && o.contains(871))
+        #expect(!offsets(WidgetTimeline.dates(snapshot(readingAge: 1200, sensor: sensor), now: nowDate)).contains(60))
+        // its source has just started: *Sensor ended* waits for the readings from there
+        var started = sensor
+        started.sourceStart = now - 100
+        #expect(offsets(WidgetTimeline.dates(snapshot(readingAge: 1200, sensor: started), now: nowDate)).contains(801))
+    }
+
     /// #277: an entry a minute through a warm-up made a timeline of 99 full pictures, which the Mac's chronod refused
     /// to archive: the widget stayed blank the whole warm-up, every size. The countdown fits the budget and is never
     /// low; the rest of the warm-up comes with the next timeline.
@@ -136,5 +148,61 @@ import Testing
         #expect(dates == dates.sorted())
         #expect(dates.first == nowDate)
         #expect(dates.last! <= nowDate.addingTimeInterval(24 * 3600))
+    }
+
+    /// *6u 12m* beside a dose: with the app asleep it must go on, or an old dose looks like one just taken.
+    @Test func theTimeSinceADoseGoesOnWithoutTheApp() {
+        var snap = snapshot(readingAge: 30)
+        snap.data.marks = [GraphMark(t: now - 720, k: "rapid", a: 6, id: "a")]
+        let dates = WidgetTimeline.dates(snap, now: nowDate)
+        let o = offsets(dates)
+        // never more than 5 min behind in the first hour, 10 min until the graph goes
+        #expect(zip(o, o.dropFirst()).allSatisfy { $0 >= 3600 || $1 - $0 <= 300 })
+        #expect(zip(o, o.dropFirst()).allSatisfy { $0 >= 10771 || $1 - $0 <= 600 })
+        #expect(Set(o).isSuperset(of: [61, 271, 1171, 10771]) && dates.count <= WidgetTimeline.maxEntries)
+        // a dose from before the graph's hours isn't written
+        snap.data.marks[0].t = now - 13 * 3600
+        #expect(offsets(WidgetTimeline.dates(snap, now: nowDate)) == [0, 61, 271, 1171, 10771, 43171])
+    }
+
+    /// What the iPhone's widgets read: a day of readings, with the longer rings as counted over all of them.
+    @Test func aLightSnapshotDrawsTheSameCard() throws {
+        var snap = snapshot(readingAge: 30)
+        // high until yesterday, in range since
+        snap.data.readings = stride(from: 20.0 * 86_400, through: 0, by: -60).map {
+            GraphReading(t: now - $0, v: $0 > 86_400 ? 220 : 110)
+        }
+        let light = snap.light()
+        #expect(light.data.readings.count <= 25 * 60 + 1 && light.data.latest == snap.data.latest)
+        for spec in GraphConfig.defaultSlots {
+            let (all, few) = (snap.data.metrics(spec, Bands()), light.data.metrics(spec, Bands()))
+            #expect(abs(all.mean - few.mean) < 0.5, "\(spec.window)")
+        }
+        #expect(try light.encoded().count < 120_000)
+        // the last reading stays, however old
+        let old = snapshot(readingAge: 3 * 86_400)
+        #expect(old.light().data.latest == old.data.latest)
+    }
+
+    /// A picture that may stand for hours says nothing that goes on counting.
+    @Test func aStandingSnapshotHasNothingThatAges() {
+        var snap = snapshot(readingAge: 600, alerts: CardAlerts(status: .muted(until: now + 3600)))
+        snap.data.marks = [GraphMark(t: now - 720, k: "rapid", a: 6, id: "a")]
+        snap.data.pump = PumpCard(t: Int64(now), iob: 2.4, rate: 0, flow: .flowing, states: [], stale: 420, lost: 3600)
+        let still = snap.standing()
+        #expect(still.data.alerts == .none && still.data.pump == nil && still.data.marks == snap.data.marks)
+        #expect(!still.config.lastOn && !still.config.sensorTime)
+        #expect(MarkShow.kinds.allSatisfy { !still.config.marks.has($0, MarkShow.time) })
+        #expect(still.config.marks.has("rapid", MarkShow.amount))
+    }
+
+    @Test func theValuesColourIsTheCards() {
+        let colour = { (age: Double, v: Double) in
+            GlucoseCard.valueColor(
+                CardData(readings: [GraphReading(t: self.now - age, v: v)], now: self.now), config: GraphConfig(),
+                dark: true)
+        }
+        #expect(colour(30, 60) == Band.low.color(dark: true) && colour(30, 112) == Band.tight.color(dark: true))
+        #expect(colour(400, 60) == nil && colour(4000, 60) == nil)
     }
 }

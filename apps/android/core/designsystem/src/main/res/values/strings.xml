@@ -9,6 +9,8 @@
     <string name="ds_not_available">Not available</string>
     <string name="ds_working">One moment…</string>
     <string name="ds_from_their_phone">Comes from their phone</string>
+    <!-- why something is greyed on an older phone: %1$s = Android's version ("16") -->
+    <string name="ds_needs_android">Needs Android %1$s or newer</string>
     <string name="ds_needs_switch">Needs the switch above on</string>
     <string name="ds_pick_one">Pick one first</string>
     <string name="ds_needs_time">Type a valid time</string>
@@ -285,6 +287,11 @@
     <string name="ds_source_librelinkup">LibreLinkUp</string>
     <string name="ds_source_librelinkup_means">The Libre app shares your glucose here · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
     <string name="ds_source_librelinkup_means_theirs">Their Libre app shares with your LibreLinkUp account · about 30 s late · nothing arrives while Abbott\'s LibreView is down, maintenance included · may stop working any day</string>
+    <string name="ds_source_dexcom_app">Dexcom app</string>
+    <string name="ds_source_dexcom_app_means">Its notification on this phone, offline. A glucose that doesn’t change shows as late</string>
+    <string name="ds_source_dexcom_share">Dexcom Share</string>
+    <string name="ds_source_dexcom_share_means">The Dexcom app sends your glucose there · nothing arrives while Dexcom’s servers don’t work · it can stop working any day</string>
+    <string name="ds_source_dexcom_share_means_theirs">Their Dexcom app sends the glucose there · nothing arrives while Dexcom’s servers don’t work · it can stop working any day</string>
     <string name="ds_source_minimed">MiniMed Mobile + CareLink</string>
     <string name="ds_source_carelink">MiniMed CareLink</string>
     <string name="ds_source_minimed_means">Every 5 min from its notification · CareLink adds boluses and meals</string>
@@ -298,6 +305,12 @@
     <string name="ds_online_llu_terms">LibreLinkUp needs you: open the LibreLinkUp app, sign in and accept the new terms.</string>
     <string name="ds_online_llu_not_shared">No one shares glucose with this account now. In the Libre app: Menu › Connected apps › LibreLinkUp, invite this email.</string>
     <string name="ds_online_llu_stopped">LibreLinkUp stopped answering Sukrara: Abbott changed it. An update of Sukrara may bring it back.</string>
+    <string name="ds_online_dexcom_no_new">Nothing new from Dexcom Share: its last reading was %1$s. Check that the phone with the Dexcom app is on and has internet.</string>
+    <string name="ds_online_dexcom_no_glucose">Dexcom Share has no glucose. In the Dexcom app, Connections › Share must be on with at least one follower.</string>
+    <string name="ds_online_dexcom_signed_out">Dexcom refused the password. Sign in again.</string>
+    <string name="ds_online_dexcom_unreachable">Dexcom doesn’t answer. Sukrara tries again by itself.</string>
+    <string name="ds_online_dexcom_rate_limited">Dexcom asked Sukrara to wait after too many sign-ins. It tries again by itself.</string>
+    <string name="ds_online_dexcom_stopped">Dexcom Share stopped answering Sukrara: Dexcom changed it. An update of Sukrara may bring it back.</string>
     <string name="ds_online_carelink_no_new">Nothing new from CareLink since %1$s: MiniMed Mobile hasn’t uploaded. It catches up when it’s online.</string>
     <string name="ds_online_carelink_no_glucose">CareLink has no glucose yet. MiniMed Mobile sends it once the pump’s sensor runs.</string>
     <string name="ds_online_carelink_signed_out">CareLink signed Sukrara out. Another device may have signed in with this login.</string>
@@ -393,6 +406,10 @@
     <string name="ds_wearer_from_nightscout">their Nightscout site</string>
     <string name="ds_wearer_name_libre_link_up">LibreLinkUp</string>
     <string name="ds_wearer_from_libre_link_up">LibreLinkUp</string>
+    <string name="ds_wearer_name_dexcom_app">Dexcom app</string>
+    <string name="ds_wearer_from_dexcom_app">their Dexcom app</string>
+    <string name="ds_wearer_name_dexcom_share">Dexcom Share</string>
+    <string name="ds_wearer_from_dexcom_share">Dexcom Share</string>
     <string name="ds_wearer_name_mini_med">MiniMed</string>
     <string name="ds_wearer_from_mini_med">MiniMed</string>
     <string name="ds_wearer_from_phone">their phone</string>
@@ -422,6 +439,10 @@
     <string name="ds_wearer_st_pump_out_of_range">Their pump is out of range of their phone.</string>
     <string name="ds_wearer_st_pump_app_quiet">MiniMed Mobile on their phone isn\'t posting.</string>
     <string name="ds_wearer_st_pump_app_changed">Sukrara can\'t read MiniMed Mobile since its update.</string>
+    <string name="ds_wearer_st_dexcom_access">Sukrara on their phone can\'t read the Dexcom app\'s notification.</string>
+    <string name="ds_wearer_st_dexcom_missing">The Dexcom app isn\'t installed on their phone.</string>
+    <string name="ds_wearer_st_dexcom_quiet">The Dexcom app on their phone shows no notification with the glucose.</string>
+    <string name="ds_wearer_st_dexcom_changed">Sukrara can\'t read the Dexcom app since its update.</string>
     <!-- MiniMed's notification channel, the wearer's own source (docs/51 "States and exits"); the words of M2's screens may refine them -->
     <string name="ds_minimed_lane">From MiniMed Mobile\'s notification</string>
     <string name="ds_minimed_late">About 1 min late</string>
@@ -496,6 +517,7 @@
     <string name="ds_flow_the_pump">the pump</string>
     <string name="ds_flow_an_app">an app</string>
     <string name="ds_flow_the_omnipod5_app">the Omnipod 5 app</string>
+    <string name="ds_flow_the_dexcom_app">the Dexcom app</string>
     <string name="ds_flow_say_nothing">Nothing is connected yet. Choose where your glucose comes from.</string>
     <string name="ds_flow_say_choose_glucose">Choose where your glucose comes from.</string>
     <string name="ds_flow_say_direct">%1$s sends the glucose to Sukrara by Bluetooth.</string>
@@ -507,6 +529,10 @@
     <string name="ds_flow_say_on_phone_only">Juggluco gives Sukrara the glucose on this phone.</string>
     <string name="ds_flow_say_on_network">%1$s sends the glucose to Juggluco by Bluetooth, and Sukrara reads it on your network.</string>
     <string name="ds_flow_say_libre_link_up">%1$s sends the glucose to the Libre app by Bluetooth. The app shares it with LibreLinkUp, and Sukrara reads it through the internet.</string>
+    <string name="ds_flow_say_dexcom_share">%1$s sends the glucose to the Dexcom app by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet.</string>
+    <string name="ds_flow_say_dexcom_share_pump">%1$s sends the glucose to the Dexcom app and to %2$s, by Bluetooth. The app shares it with Dexcom Share, and Sukrara reads it through the internet.</string>
+    <string name="ds_flow_say_dexcom_on_phone">%1$s sends the glucose to the Dexcom app by Bluetooth, and Sukrara reads it in the app\'s notification on this phone.</string>
+    <string name="ds_flow_say_dexcom_on_phone_pump">%1$s sends the glucose to the Dexcom app and to %2$s, by Bluetooth, and Sukrara reads it in the app\'s notification on this phone.</string>
     <string name="ds_flow_say_site">%1$s sends the glucose to the Nightscout site, and Sukrara reads it through the internet.</string>
     <string name="ds_flow_say_site_both">%1$s and %2$s send their data to %3$s, which sends it to the Nightscout site. Sukrara reads the site through the internet.</string>
     <string name="ds_flow_say_glucose_waiting">No glucose has arrived yet.</string>

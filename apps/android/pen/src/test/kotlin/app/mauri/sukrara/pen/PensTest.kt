@@ -35,6 +35,9 @@ class PensTest {
         var ledger: String? = null
         var writer = true
 
+        /** The next commit: 1 = refused, nothing stored; 2 = stored, then an error all the same. */
+        var fails = 0
+
         /** Each commit's entry ids, in order (one commit per pen change). */
         val commits = mutableListOf<List<String>>()
 
@@ -51,9 +54,12 @@ class PensTest {
             ledger: String,
             records: List<TreatmentRecord>,
         ) {
+            val how = fails.also { fails = 0 }
+            if (how == 1) throw IllegalStateException("refused")
             commits += records.map { it.treatment.id }
             this.ledger = ledger
             records.forEach(::store)
+            if (how == 2) throw IllegalStateException("after it was stored")
         }
 
         fun store(record: TreatmentRecord) {
@@ -68,6 +74,7 @@ class PensTest {
     private val log = Log()
     private var reading = PenReading.On
     private var wearer = true
+    private var noticesFail = false
 
     private val pens =
         Pens(
@@ -77,6 +84,7 @@ class PensTest {
             available = { wearer },
             reading = { reading },
             setReading = { reading = it },
+            changed = { if (noticesFail) throw IllegalStateException("no notifications") },
         )
 
     /** A pen whose clock started 400 days ago; doses at [minutes] before now with [units]. */
@@ -122,6 +130,43 @@ class PensTest {
             )
         }
 
+    @Test fun aReadRefusedOrStoredWithAnErrorIsLoggedOnceWhenItIsReadAgain() =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            for (how in 1..2) {
+                val before = log.live().size
+                val doses = arrayOf(600 to 4.5, -8 to 8.5, -30 to 6.0).take(how + 1).toTypedArray()
+                log.fails = how
+                assertTrue(runCatching { pens.onRead(read(*doses)) }.isFailure)
+                assertEquals(before + how - 1, log.live().size)
+                pens.onRead(read(*doses))
+                assertEquals("logged once", before + 1, log.live().size)
+                clock.instant = clock.instant.plusSeconds(1500)
+            }
+            assertEquals(listOf(8.5, 6.0), log.live().map { it.treatment.amount })
+        }
+
+    @Test fun aRefusedChangeLeavesTheUndoOfTheReadOnTheScreen() =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            val shown = pens.onRead(read(600 to 4.5, -8 to 8.5))!!
+            log.fails = 1
+            clock.instant = clock.instant.plusSeconds(60)
+            assertTrue(runCatching { pens.onRead(read(600 to 4.5, -8 to 8.5)) }.isFailure)
+            assertTrue(pens.canUndo(shown.undo))
+        }
+
+    /** Said as failed, a stored dose would be typed again by hand. */
+    @Test fun aStoredReadIsShownAlsoWhenItsNotificationsFail() =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            noticesFail = true
+            assertEquals(1, pens.onRead(read(600 to 4.5, -8 to 8.5))!!.entries.size)
+        }
+
     @Test fun askHoldsTheReadAndLogsNothingUntilTurnOn() =
         runTest {
             reading = PenReading.Ask
@@ -135,6 +180,23 @@ class PensTest {
                 pens.ledger.value.pens
                     .containsKey("AB1234567"),
             )
+        }
+
+    @Test fun aTurnOnThatCouldNotBeSavedCanBeTriedAgain() =
+        runTest {
+            reading = PenReading.Ask
+            pens.onRead(read(600 to 4.5))
+            log.fails = 1
+            assertTrue(runCatching { pens.turnOn() }.isFailure)
+            assertEquals("its card stays", PenReadState.Stage.Ask, pens.read.value!!.stage)
+            assertTrue(pens.turnOn())
+            assertEquals(PenReadState.Stage.Done, pens.read.value!!.stage)
+            assertTrue(log.ledger!!.contains("AB1234567"))
+            // a phone that can't log it never says that it did
+            reading = PenReading.Ask
+            pens.onRead(read(600 to 4.5))
+            log.writer = false
+            assertFalse(pens.turnOn())
         }
 
     @Test fun declineTurnsReadingOffAndDropsTheRead() =
@@ -178,7 +240,7 @@ class PensTest {
                     .getValue("AB1234567")
                     .check,
             )
-            pens.update("AB1234567") { it.copy(kind = "long", name = "Night") }
+            pens.update("AB1234567") { it.copy(kind = "long", name = "Night", look = "novopen-6-blue") }
             assertTrue(pens.checkPassed("AB1234567", r.scanTime))
             val p =
                 pens.ledger.value.pens
@@ -186,6 +248,7 @@ class PensTest {
             assertEquals(Pens.CHECK_OK, p.check)
             assertEquals("long", p.kind)
             assertEquals("Night", p.name)
+            assertEquals("novopen-6-blue", p.look)
             // the real first scan: earlier doses left out, nothing logged
             assertEquals(1, p.older)
             assertTrue(log.records.isEmpty())
@@ -369,6 +432,30 @@ class PensTest {
             assertTrue(pens.undo(latest!!))
             assertTrue(pens.read.value!!.undone)
         }
+
+    /** The entry deleted in the treatment list, or changed on the Mac, since the read: *Undo* never writes over that. */
+    private fun undoAfter(change: (Treatment) -> Treatment) =
+        runTest {
+            pens.onRead(read(600 to 4.5))
+            clock.instant = clock.instant.plusSeconds(600)
+            val undo = pens.onRead(read(600 to 4.5, -9 to 8.5))!!.undo!!
+            val stored = log.live().single()
+            val changed = change(stored.treatment).copy(modifiedAt = stored.treatment.modifiedAt.plusSeconds(5))
+            log.store(stored.copy(treatment = changed))
+            clock.instant = clock.instant.plusSeconds(60)
+            assertFalse(pens.undo(undo))
+            assertFalse(pens.undoLast())
+            assertEquals(
+                changed,
+                log.records.values
+                    .single()
+                    .treatment,
+            )
+        }
+
+    @Test fun undoLeavesAnEntryDeletedSince() = undoAfter { it.copy(deleted = true) }
+
+    @Test fun undoLeavesAnEntryEditedSince() = undoAfter { it.copy(amount = 7.0) }
 
     @Test fun aHandTypedEntryIsReplacedNotDuplicated() =
         runTest {

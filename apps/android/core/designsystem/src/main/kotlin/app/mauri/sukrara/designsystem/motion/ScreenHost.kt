@@ -16,15 +16,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -42,13 +46,16 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * The app's screens: [stack] bottom to top (the last one shows), each drawn by [content], moving between them the
- * way their [ScreenMotion] says ([ScreenMoves]). One page at rest, two while moving. Back (the system back, the
- * predictive back gesture) calls [onBack] while there is a page under the top one; a page's own back handler, composed
- * inside it, comes first. A page's lifecycle is RESUMED only while it's at rest on top, STARTED while it moves.
+ * way their [ScreenMotion] says ([ScreenMoves]). One page at rest, two while moving. Back is this host's alone: the
+ * system back, the predictive back gesture and the pages' back arrow ([LocalPageBack]) all do the same, the top page's
+ * own Back if it has one ([PageBackHandler]), else [onBack] with that page while there is one under it. So a page moves with the
+ * gesture and goes where it was opened from without doing anything itself. A page's lifecycle is RESUMED only while
+ * it's at rest on top, STARTED while it moves.
  *
  * Every page keeps its composition for as long as it's drawn (a fixed slot, z-order by zIndex): composing it again
  * when it starts or stops moving drew its first frame from scratch (an empty chart, rows before their final layout;
@@ -60,7 +67,7 @@ fun <E : Any> ScreenHost(
     stack: List<E>,
     key: (E) -> Any,
     motion: (E) -> ScreenMotion,
-    onBack: () -> Unit,
+    onBack: (E) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (E) -> Unit,
 ) {
@@ -87,9 +94,8 @@ fun <E : Any> ScreenHost(
     // the latest entry of every page still drawn (a popped one until its move ends)
     val entries = remember { HashMap<Any, E>() }
     stack.forEach { entries[key(it)] = it }
-    // a new top that was already in the stack, under the old top, is a back; anything else opens
     val lastKeys = remember { arrayOf(keys) }
-    val back = remember(top) { top != lastKeys[0].last() && top in lastKeys[0] }
+    val back = remember(keys) { goesBack(lastKeys[0], keys) }
     lastKeys[0] = keys
 
     var shown by remember { mutableStateOf(top) } // the page at rest / the one being left
@@ -105,27 +111,53 @@ fun <E : Any> ScreenHost(
 
     val currentOnBack by rememberUpdatedState(onBack)
     val currentMotion by rememberUpdatedState(motion)
+    val onTop = LocalOnTop.current
+    val currentTop by rememberUpdatedState(top)
+    val currentParent by rememberUpdatedState(parent)
+    // the pages' own Back ([PageBackHandler]), by page
+    val owns = remember { HashMap<Any, PageBacks>() }
+    owns.keys.retainAll { it in entries.keys }
+    val own = owns.getOrPut(top) { PageBacks() }.current
+    // the page follows the finger when Back closes it; its own Back that stays on the page moves nothing
+    val closes = parent != null && own?.closes != false
+    // the held page springs back to rest: the gesture was let go, or its Back kept the page after all
+    val settle: suspend () -> Unit = {
+        g.animateTo(0f, spring(1f, 1500f))
+        if (move == ScreenMove.Gesture) {
+            other = null
+            startY = null
+            dy = 0f
+            move = ScreenMove.Open
+        }
+    }
+    val goBack = {
+        val from = currentTop
+        val page = owns[from]?.current
+        if (page != null) {
+            page.onBack()
+        } else if (currentParent != null) {
+            entries[from]?.let(currentOnBack)
+        }
+        if (move == ScreenMove.Gesture) {
+            scope.launch {
+                // a page that writes its answer first leaves a moment later ([PageBackHandler]'s closes)
+                delay(STAYED_MS)
+                if (currentTop == from && move == ScreenMove.Gesture) settle()
+            }
+        }
+    }
     val navState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         navState,
-        isBackEnabled = parent != null,
-        onBackCancelled = {
-            scope.launch {
-                g.animateTo(0f, spring(1f, 1500f))
-                if (move == ScreenMove.Gesture) {
-                    other = null
-                    startY = null
-                    dy = 0f
-                    move = ScreenMove.Open
-                }
-            }
-        },
-        onBackCompleted = { currentOnBack() },
+        // pages inside a page (a setup step's lists) go back only while that page is on top itself
+        isBackEnabled = onTop && (parent != null || own != null),
+        onBackCancelled = { scope.launch { settle() } },
+        onBackCompleted = goBack,
     )
     val ts = navState.transitionState
     LaunchedEffect(ts) {
         // with reduced motion the gesture shows nothing: Back just changes the page when it's done
-        if (ts !is NavigationEventTransitionState.InProgress || parent == null || reduced) return@LaunchedEffect
+        if (ts !is NavigationEventTransitionState.InProgress || !closes || reduced) return@LaunchedEffect
         if (move != ScreenMove.Gesture || other == null) {
             // a move still running ends where it was going: the gesture takes the page on top now
             shown = top
@@ -166,6 +198,15 @@ fun <E : Any> ScreenHost(
         g.snapTo(0f)
         startY = null
         dy = 0f
+    }
+
+    // the back arrow of a page here: what the system back does, once per page (a second tap while it leaves does nothing);
+    // the host's only page asks the host around it, if any
+    val outer = LocalPageBack.current
+    val arrows = remember { HashMap<Any, () -> Unit>() }
+    arrows.keys.retainAll { it in entries.keys }
+    val arrow = { page: Any ->
+        arrows.getOrPut(page) { { if (page == currentTop) goBack() } }
     }
 
     val background = MaterialTheme.colorScheme.background
@@ -230,7 +271,13 @@ fun <E : Any> ScreenHost(
                         ) {
                             val atRest = o == null && s == top
                             val lifecycle = rememberLifecycleOwner(if (atRest) Lifecycle.State.RESUMED else Lifecycle.State.STARTED)
-                            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) { content(entry) }
+                            val alone = keys.size == 1 && owns[s]?.current == null
+                            CompositionLocalProvider(
+                                LocalLifecycleOwner provides lifecycle,
+                                LocalPageBack provides if (alone) outer else arrow(s),
+                                LocalOnTop provides (onTop && s == top),
+                                LocalPageBacks provides owns.getOrPut(s) { PageBacks() },
+                            ) { content(entry) }
                         }
                     }
                 }
@@ -240,17 +287,67 @@ fun <E : Any> ScreenHost(
 }
 
 /**
- * A page's own Back while [enabled] (a flow's step going back a step, a search clearing itself): composed inside a
- * [ScreenHost] page it comes before the host's, so the system back and the predictive back gesture call [onBack]
- * instead of closing the page (the gesture shows no preview). While it's off, Back closes the page with the host's
- * motion.
+ * Whether going from the pages [from] to [to] is a back: fewer of them, and the one on top now was already under the old
+ * one. Anything else opens, also a page that is lower in the stack too (opened again from another one's *See also*).
+ */
+internal fun goesBack(
+    from: List<Any>,
+    to: List<Any>,
+): Boolean = to.size < from.size && to.last() != from.last() && to.last() in from
+
+/**
+ * What Back does on the page around, as the system back and the gesture do it: the back arrow of every page's scaffold
+ * calls it, so the two can't differ. Null outside a [ScreenHost], and on the first page of an activity's (the
+ * scaffold's own `onBack` then).
+ */
+val LocalPageBack = compositionLocalOf<(() -> Unit)?> { null }
+
+/** The [PageBackHandler]s that are on in a [ScreenHost]'s page, the last composed one first. */
+private class PageBacks {
+    private val on = mutableStateListOf<PageBack>()
+    val current: PageBack? get() = on.lastOrNull()
+
+    fun add(b: PageBack) = on.add(b)
+
+    fun remove(b: PageBack) = on.remove(b)
+}
+
+private class PageBack(
+    val closes: Boolean,
+    val onBack: () -> Unit,
+)
+
+/** Whether the page around is the one on top, in every [ScreenHost] around it. */
+private val LocalOnTop = compositionLocalOf { true }
+
+private val LocalPageBacks = staticCompositionLocalOf<PageBacks?> { null }
+
+/** How long a page whose own Back closes it may take to leave (it writes an answer first) before it springs back. */
+private const val STAYED_MS = 1_000L
+
+/**
+ * A page's own Back while [enabled] (a flow's step going back a step, a search clearing itself): inside a [ScreenHost]
+ * page the system back, the predictive back gesture and the page's back arrow call [onBack] instead of closing the page,
+ * and the gesture shows no preview, because the page stays. [closes]: this Back does leave the page (after writing or
+ * stopping something), so the gesture previews the page under it like on any page. While it's off, Back closes the page
+ * with the host's motion.
  */
 @Composable
 fun PageBackHandler(
     enabled: Boolean = true,
+    closes: Boolean = false,
     onBack: () -> Unit,
 ) {
-    val state = rememberNavigationEventState(NavigationEventInfo.None)
     val currentOnBack by rememberUpdatedState(onBack)
-    NavigationBackHandler(state, isBackEnabled = enabled, onBackCompleted = { currentOnBack() })
+    val page = LocalPageBacks.current
+    if (page == null) {
+        val state = rememberNavigationEventState(NavigationEventInfo.None)
+        NavigationBackHandler(state, isBackEnabled = enabled, onBackCompleted = { currentOnBack() })
+        return
+    }
+    DisposableEffect(page, enabled, closes) {
+        val own = PageBack(closes) { currentOnBack() }
+        if (enabled) page.add(own)
+        onDispose { page.remove(own) }
+    }
 }

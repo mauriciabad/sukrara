@@ -349,12 +349,14 @@ public struct TreatmentPayload: Equatable, Sendable {
             guard let p = o.string("pen"), p.utf8.count <= 32 else { throw PayloadError("pen must be ≤ 32 bytes") }
             pen = p
         }
+        // a set change's alone (contracts/treatments/received.json)
+        let site = kind == "site"
         var setType: String?
-        if o.has("st") {
+        if site, o.has("st") {
             guard let st = o.string("st"), st.utf8.count <= 32 else { throw PayloadError("st must be ≤ 32 bytes") }
             setType = st
         }
-        let setDays = try o.optionalInt("sd")
+        let setDays = site ? try o.optionalInt("sd") : nil
         if let setDays, !(1...30).contains(setDays) { throw PayloadError("sd must be 1–30") }
         return TreatmentPayload(
             id: id, kind: kind, amount: amount, t: try o.int("t"), note: note, u: try o.int("u"),

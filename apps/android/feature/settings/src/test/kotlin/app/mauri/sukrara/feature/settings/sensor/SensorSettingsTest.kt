@@ -16,10 +16,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -27,12 +28,14 @@ import app.mauri.sukrara.core.model.CatalogSensor
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorCatalog
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorSale
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -139,6 +143,28 @@ class SensorSettingsTest {
         assertEquals(listOf("s3cret", ""), saved)
     }
 
+    /** #374: whose readings these are, what comes next, and the way to change it. Review image: build/outputs/roborazzi. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `two sensors in Juggluco say which one counts, and the other can be used now`() {
+        val used = mutableListOf<String>()
+        val two =
+            working.copy(
+                source = SourceChoice.Juggluco,
+                spec = SourceSpec(Person.Yours, SourceKind.PhoneApp),
+                worn = WornSensor(),
+                two = TwoSensorsNow("3MH00ABCDEF", "3MH00NEW002"),
+            )
+        show(two, SensorSettingsActions(useOther = { used += it }))
+        compose.onNodeWithText("Juggluco reads two sensors. Sukrara uses 3MH00ABCDEF until it stops, then 3MH00NEW002.").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/sensor-two-in-juggluco.png")
+        compose.onNodeWithText("Use the other now").performClick()
+        assertEquals("asked first", emptyList<String>(), used)
+        compose.onNodeWithText("Use 3MH00NEW002 now?").assertExists()
+        compose.onNodeWithText("Use it now").performClick()
+        assertEquals(listOf("3MH00NEW002"), used)
+    }
+
     @Test
     fun `an ended sensor offers Pair new sensor`() {
         var paired = 0
@@ -152,6 +178,45 @@ class SensorSettingsTest {
     fun `an ended sensor shows no time left`() {
         show(working.copy(state = SensorState.Ended))
         compose.onNodeWithText(" left", substring = true).assertDoesNotExist()
+    }
+
+    /** #343: its readings still come: the time since its end, and that they can stop, never *Sensor ended*. */
+    @Test
+    fun `a sensor past its end says for how long, with Pair new sensor`() {
+        fun past(s: Long) = now.minusSeconds(s).let { working.copy(state = SensorState.PastEnd(it), sensor = sensor.copy(endsAt = it)) }
+        var state by mutableStateOf(past(540))
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) { SensorSettingsContent(state, now, ZoneOffset.UTC, SensorSettingsActions()) {} }
+        }
+        compose.onNodeWithText("9 min past its end").assertExists()
+        compose.onNodeWithText("Since Tue, Oct 27", substring = true).assertExists()
+        compose.onNodeWithText("Readings can stop at any moment", substring = true).assertExists()
+        compose.onNodeWithText("Pair new sensor").assertExists()
+        compose.onNodeWithText("Working: Sukrara reads the sensor").assertExists()
+        compose.onNodeWithText("ended", substring = true, ignoreCase = true).assertDoesNotExist()
+        state = past(10)
+        compose.onNodeWithText("1 min past its end").assertExists()
+        state = past(2 * 86_400 + 3600)
+        compose.onNodeWithText("2 days past its end").assertExists()
+    }
+
+    /** A site that says no start: the new sensor's readings look like the old one's past its end until you set it. */
+    @Test
+    fun `a site's sensor past its end asks for a new one's start`() {
+        val end = now.minusSeconds(2 * 3600)
+        show(
+            working.copy(
+                state = SensorState.PastEnd(end),
+                sensor = null,
+                spec = SourceSpec(Person.Yours, SourceKind.Nightscout),
+                life = LifeRows(end.minusSeconds(10 * 86_400), end, true, true, 14400, "source.nightscoutWear"),
+                worn = WornSensor(canChoose = true),
+            ),
+        )
+        compose.onNodeWithText("2 h past its end").assertExists()
+        compose.onNodeWithText("Applied a new one?", substring = true).assertExists()
+        compose.onNodeWithText("Set start").assertExists()
+        compose.onNodeWithText("Running").assertDoesNotExist()
     }
 
     @Test
@@ -221,7 +286,7 @@ class SensorSettingsTest {
         compose.onAllNodesWithTextFirst("No sensor paired yet").assertExists()
         compose.onNodeWithText("Your sensor").assertDoesNotExist()
         state = working.copy(sensor = sensor.copy(endsAt = now.plusSeconds(5 * 3600)))
-        compose.onNodeWithText("5h left").assertExists()
+        compose.onNodeWithText("5 h left").assertExists()
     }
 
     @Test
@@ -262,8 +327,8 @@ class SensorSettingsTest {
         val res = RuntimeEnvironment.getApplication().resources
         for (days in listOf(10, 14, 15)) {
             val names = SensorCatalog.SENSORS.filter { it.days == days }.map { it.name }
-            for (libre in listOf(false, true)) {
-                val hint = wearHint(res, days * 1440.0, libre) ?: continue
+            for (only in listOf(null, SensorLook.Libre3, SensorLook.DexcomG7)) {
+                val hint = wearHint(res, days * 1440.0, only) ?: continue
                 for (n in hint.split(", ", " or ")) {
                     assertTrue(
                         "$n: $days days",
@@ -387,4 +452,30 @@ class SensorSettingsTest {
     }
 
     private fun ComposeContentTestRule.onAllNodesWithTextFirst(text: String) = onAllNodes(hasText(text)).onFirst().performScrollTo()
+
+    /** Signed out, the hub says no end: a start just set by hand read *Start not known*. */
+    @Test
+    fun `a start set by hand counts while its source isn't read`() {
+        val at = Instant.parse("2026-12-23T16:00:00Z")
+
+        fun life(end: Instant?) =
+            LifeRows(
+                end?.minusSeconds(15 * 86_400L),
+                end,
+                manual = true,
+                canSetStart = true,
+                21_600,
+                "source.dexcomWear",
+            )
+        val unknown = SensorState.Active(endsAt = null)
+        val end = at.plusSeconds(86_400)
+        assertEquals(SensorState.Active(end), unknown.knowing(life(end), at))
+        assertEquals(SensorState.Active(end), SensorState.None.knowing(life(end), at))
+        assertEquals(SensorState.Ended, unknown.knowing(life(at.minusSeconds(60)), at))
+        assertEquals(unknown, unknown.knowing(life(null), at))
+        assertEquals(unknown, unknown.knowing(null, at))
+        // what the hub knows stays
+        assertEquals(SensorState.WarmingUp(end), SensorState.WarmingUp(end).knowing(life(end), at))
+        assertEquals(SensorState.Ended, SensorState.Ended.knowing(life(end), at))
+    }
 }

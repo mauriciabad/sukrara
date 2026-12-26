@@ -61,6 +61,8 @@
     <string name="alert_context_wearer_phone_app">nothing from Juggluco</string>
     <string name="alert_context_wearer_nightscout">nothing from their Nightscout site</string>
     <string name="alert_context_wearer_libre_link_up">nothing from LibreLinkUp</string>
+    <string name="alert_context_wearer_dexcom_app">nothing from their Dexcom app</string>
+    <string name="alert_context_wearer_dexcom_share">nothing from Dexcom Share</string>
     <string name="alert_context_wearer_mini_med">nothing from MiniMed</string>
     <string name="alert_text_value">%1$s %2$s</string>
     <!-- a late reading (#195): %1$s = the value as alert_text_value (and the rate), %2$s = the reading's time (14:05, Tue 14:05) -->
@@ -104,12 +106,21 @@
     <string name="sensor_end_tonight_text">Change it before bed</string>
     <string name="sensor_countdown_title">Sensor ends at %1$s</string>
     <!-- The warm-up countdown, its only line (#226: title only); %1$s = when the warm-up ends (time of day) -->
+    <!-- The end countdown's place once the sensor is past its end and still sends readings; %1$s = the end's time -->
+    <string name="sensor_past_end_title">Sensor past its end since %1$s</string>
+    <string name="sensor_past_end_text">Readings can stop at any moment</string>
     <string name="sensor_warmup_title">Sensor warming up until %1$s</string>
     <string name="sensor_waiting_first_reading">Waiting for the first reading</string>
     <string name="sensor_ready_title">Sensor ready</string>
     <string name="sensor_ready_text">Readings have started. The first 12 hours can be less accurate.</string>
     <string name="sensor_ended_title">Sensor ended</string>
     <string name="sensor_ended_text">No readings until you start a new sensor.</string>
+    <!-- "Sensor ended" on a phone that shows someone else's glucose -->
+    <string name="sensor_ended_there_title">Sensor ended</string>
+    <string name="sensor_ended_there_text">No readings until a new sensor starts.</string>
+    <!-- the same when it isn't known for sure: this phone is offline, or a Nightscout site has an old sensor's start -->
+    <string name="sensor_ended_unsure_title">No readings</string>
+    <string name="sensor_ended_unsure_text">The last sensor known reached its end. A new one may have started.</string>
 
     <!-- notification groups and channels (names the person sees in Android's notification settings) -->
     <string name="monitor_group_alerts">Glucose alerts</string>
@@ -177,6 +188,8 @@
     <string name="monitor_notif_public_text">Monitoring</string>
     <string name="monitor_notif_sensor_ended">Sensor ended</string>
     <!-- under the value while a sensor past its end keeps sending readings -->
+    <string name="monitor_notif_sensor_past_end_line">Sensor past its end · Replace sensor</string>
+    <!-- under the last value of a sensor that has just ended -->
     <string name="monitor_notif_sensor_ended_line">Sensor ended · Replace sensor</string>
     <!-- %1$s = the time it will be ready ("14:05") -->
     <string name="monitor_notif_warming_up">Sensor warming up · ready at %1$s</string>
@@ -184,10 +197,6 @@
     <string name="monitor_notif_core_missing">This build can\'t read a Libre 3 sensor</string>
     <!-- The glucose notification's line while another app on this phone has the sensor too -->
     <string name="monitor_notif_two_apps">Your sensor is in two apps: open Sukrara to choose one</string>
-    <!-- Live Update chip (keep it under 7 characters): %1$s = value; the chip's icon is the trend arrow -->
-    <string name="monitor_chip_value">%1$s</string>
-    <!-- Live Update chip once the value is 5 min old: the reading's time -->
-    <string name="monitor_chip_stale">%1$s</string>
         <!-- the muted side's countdown in the Android 17 Live Update (the title says which side is muted) -->
     <string name="monitor_metric_mute_left">Time left</string>
     <!-- the value metric's label while a rate alert (Falling fast) is up: how fast, %1$s = the rate in the unit ("2.4") -->

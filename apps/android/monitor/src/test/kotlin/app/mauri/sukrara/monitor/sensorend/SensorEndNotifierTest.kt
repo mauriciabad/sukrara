@@ -6,12 +6,16 @@ package app.mauri.sukrara.monitor.sensorend
 import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -36,6 +40,10 @@ class SensorEndNotifierTest {
 
             override fun countdown(end: Long, hours: Int, now: Long, promote: Boolean) {
                 shown += "countdown:promote=$promote"
+            }
+
+            override fun pastEnd(end: Long, now: Long, promote: Boolean) {
+                shown += "past-end:promote=$promote"
             }
 
             override fun warmup(start: Long, warmupEnd: Long, now: Long, waiting: Boolean) {
@@ -70,6 +78,100 @@ class SensorEndNotifierTest {
         notifier.check()
     }
 
+    /** #361: *Sensor ended* is saved as said before it shows; a check whose time is over in between shows it all the same. */
+    @Test fun whatIsSavedAsSaidIsSaidWhenTheTimeIsOver() =
+        runTest {
+            hub()
+            val slow =
+                object : StateStore<SensorEndMemory> by store {
+                    override suspend fun update(transform: (SensorEndMemory) -> SensorEndMemory) {
+                        store.update(transform)
+                        delay(1_000)
+                    }
+                }
+            val receiver = SensorEndNotifier(slow, presenter, { event, tick -> alarm = event to tick }, clock) { settings }
+            clock.instant = end
+            assertNull(withTimeoutOrNull(100) { receiver.check() })
+            assertEquals(listOf("ended"), shown.filter { it == "ended" })
+        }
+
+    /** Past the end the clock goes back 3 h, and the end with it (#358): the last reading's time and the wait must follow. */
+    @Test fun aClockSetBackPastTheEndPutsEndedOffByNothing() =
+        runTest {
+            val moved = end - Duration.ofHours(3)
+            for (reads in listOf(true, false)) {
+                store.update { SensorEndMemory() }
+                shown.clear()
+                clock.instant = end + Duration.ofMinutes(10)
+                hub(SensorState.PastEnd(end, id = "s"))
+                clock.instant = moved + Duration.ofMinutes(11)
+                if (reads) {
+                    hub(SensorState.PastEnd(moved, id = "s"))
+                } else {
+                    notifier.update(true, SensorState.PastEnd(moved, id = "s"), (moved - Duration.ofHours(1)).epochSecond, settings)
+                }
+                assertEquals("reads $reads", (moved + Duration.ofMinutes(26)).epochSecond + 1, alarm?.first)
+                clock.instant = moved + Duration.ofMinutes(27)
+                notifier.check()
+                assertEquals("reads $reads", 1, shown.count { it == "ended" })
+            }
+        }
+
+    /** An online source's readings and end keep the service's times: a clock put back for a while must not ring the told stop again. */
+    @Test fun aClockSetBackForAWhileRingsAToldStopOnce() =
+        runTest {
+            clock.instant = end
+            hub(SensorState.PastEnd(end, id = "s"))
+            clock.instant = end + Duration.ofMinutes(16)
+            notifier.check()
+            hub(SensorState.Ended, latest = end)
+            assertEquals(1, shown.count { it == "ended" })
+            // the receiver's check, then the source's next word with the same last reading
+            clock.instant = end - Duration.ofMinutes(60)
+            notifier.check()
+            hub(SensorState.Active(end, id = "s"), latest = end)
+            // put right again
+            clock.instant = end + Duration.ofMinutes(45)
+            hub(SensorState.Ended, latest = end)
+            assertEquals(1, shown.count { it == "ended" })
+        }
+
+    /** *Sensor ended* repeats from when it last showed, also when the clock has gone back behind that since. */
+    @Test fun aClockSetBackAfterItRangPutsTheRepeatOffByNothing() =
+        runTest {
+            settings = settings.copy(config = SensorEndConfig(endedRepeatHours = 2, nightStart = 0, nightEnd = 0))
+            clock.instant = end + Duration.ofMinutes(10)
+            hub(SensorState.PastEnd(end, id = "s"))
+            clock.instant = end + Duration.ofMinutes(26)
+            notifier.check()
+            assertEquals(1, shown.count { it == "ended" })
+            val moved = end - Duration.ofHours(3)
+            clock.instant = moved + Duration.ofMinutes(30)
+            hub(SensorState.PastEnd(moved, id = "s"), latest = moved + Duration.ofMinutes(10))
+            clock.instant = moved + Duration.ofMinutes(151)
+            notifier.check()
+            assertEquals(2, shown.count { it == "ended" })
+        }
+
+    /** The wait after a start, asked for just before the clock went back, isn't hours long either. */
+    @Test fun aWaitFromBeforeTheClockWasSetBackIsNoLonger() =
+        runTest {
+            clock.instant = end + Duration.ofMinutes(30)
+            val start = clock.instant
+            notifier.update(
+                true,
+                SensorState.PastEnd(end, id = "s", sourceStart = start),
+                (end - Duration.ofHours(1)).epochSecond,
+                settings,
+            )
+            val moved = end - Duration.ofHours(3)
+            clock.instant = moved + Duration.ofMinutes(31)
+            notifier.update(true, SensorState.PastEnd(moved, id = "s"), (moved - Duration.ofHours(1)).epochSecond, settings)
+            clock.instant = moved + Duration.ofMinutes(47)
+            notifier.check()
+            assertTrue("ended" in shown)
+        }
+
     @Test fun remindersThenCountdownThenEndedOnce() =
         runTest {
             hub()
@@ -85,6 +187,229 @@ class SensorEndNotifierTest {
             assertEquals("ended", shown.last())
             notifier.check()
             assertEquals(1, shown.count { it == "ended" })
+        }
+
+    /**
+     * #343, the owner's Libre 3 Plus: it sends for 12 min after its end. The countdown goes on without a timer, and *Sensor
+     * ended* comes when the readings stop: at once when the sensor says so.
+     */
+    @Test fun aSensorThatStillSendsAtItsEndHasNotEnded() =
+        runTest {
+            clock.instant = end - Duration.ofHours(2)
+            hub()
+            clock.instant = end
+            hub(SensorState.PastEnd(end))
+            assertEquals("past-end:promote=false", shown.last())
+            repeat(12) {
+                clock.advance(Duration.ofMinutes(1))
+                hub(SensorState.PastEnd(end))
+            }
+            assertFalse("ended" in shown)
+            assertEquals("the alarm for the readings' stop", clock.now().epochSecond + 901, alarm?.first)
+            clock.advance(Duration.ofSeconds(20))
+            hub(SensorState.Ended, latest = clock.now().minusSeconds(20))
+            assertEquals("ended", shown.last())
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            notifier.check()
+            assertEquals(1, shown.count { it == "ended" })
+            assertEquals("its repeat counts from there", clock.now().plus(Duration.ofHours(2)).epochSecond, alarm?.first)
+        }
+
+    /** A source that never says it: 15 min after the last reading, by the alarm alone (the phone asleep). */
+    @Test fun readingsThatStopPastTheEndSayEndedByTheAlarm() =
+        runTest {
+            clock.instant = end - Duration.ofHours(2)
+            hub()
+            clock.instant = end.plus(Duration.ofHours(20)) // a Dexcom's extra hours, a wrong length: past 12 h too
+            hub(SensorState.PastEnd(end))
+            assertFalse("ended" in shown)
+            clock.instant = end.plus(Duration.ofHours(20)).plusSeconds(900)
+            notifier.check()
+            assertFalse("a reading 15 min old still counts", "ended" in shown)
+            wake()
+            assertEquals(end.plus(Duration.ofHours(20)).plusSeconds(901), clock.now())
+            assertEquals("ended", shown.last())
+        }
+
+    /** They come back: *Sensor ended* goes, and it says it again when they stop again (no data is quiet by then). */
+    @Test fun readingsBackAfterEndedTakeItBackAndItComesAgain() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            clock.advance(Duration.ofMinutes(16))
+            hub(SensorState.Ended, latest = end.plusSeconds(60))
+            assertEquals("ended", shown.last())
+            cancelled.clear()
+            clock.advance(Duration.ofMinutes(5))
+            hub(SensorState.BluetoothOff, latest = end.plusSeconds(60))
+            assertFalse("no new reading: it stays", SensorNotice.ENDED in cancelled)
+            hub(SensorState.PastEnd(end))
+            assertTrue(SensorNotice.ENDED in cancelled)
+            assertTrue(shown.last().startsWith("past-end"))
+            clock.advance(Duration.ofSeconds(901))
+            notifier.check()
+            assertEquals(2, shown.count { it == "ended" })
+        }
+
+    /** The phone was off at the end: 15 min for the readings to come back, then *Sensor ended*; days later nothing. */
+    @Test fun aPhoneThatWasOffAtTheEndWaitsForTheReadingsFirst() =
+        runTest {
+            clock.instant = end - Duration.ofHours(1)
+            hub()
+            clock.instant = end.plus(Duration.ofHours(3))
+            val on = restarted()
+            shown.clear()
+            on.check()
+            on.update(true, SensorState.PastEnd(end, sourceStart = clock.now()), (end - Duration.ofHours(1)).epochSecond, settings)
+            assertFalse("ended" in shown)
+            assertEquals(clock.now().epochSecond + 901, alarm?.first)
+            clock.advance(Duration.ofSeconds(901))
+            on.check()
+            assertEquals("ended", shown.last())
+        }
+
+    /**
+     * Android ends the app again and again and something starts it every few minutes (at night, the health check's 15 min
+     * too): *Sensor ended* comes 15 min after the first start all the same, no data being silent by then.
+     */
+    @Test fun startsAFewMinutesApartNeverPutEndedOff() =
+        runTest {
+            val last = end + Duration.ofMinutes(1)
+            for ((every, late) in listOf(600L to 0L, 900L to 0L, 905L to 60L)) {
+                store.update { SensorEndMemory() }
+                clock.instant = last
+                hub(SensorState.PastEnd(end))
+                shown.clear()
+                // stopped with its alarms, until an hour later
+                alarm = null
+                val first = last.plusSeconds(3600)
+                var on = notifier
+                var said: Instant? = null
+                for (t in 0L..3600L) {
+                    clock.instant = first.plusSeconds(t)
+                    // its alarm, which Android may bring [late]
+                    if (alarm?.first.let { it != null && it + late <= clock.now().epochSecond }) on.check()
+                    if (t % every == 0L) {
+                        on = restarted()
+                        on.update(true, SensorState.PastEnd(end, sourceStart = clock.now()), last.epochSecond, settings)
+                    }
+                    if ("ended" in shown) {
+                        said = clock.now()
+                        break
+                    }
+                }
+                assertEquals("a start every $every s", first.plusSeconds(if (late > 0) every else 901), said)
+            }
+        }
+
+    /** The last stored reading, still fresh at the first starts, moves nothing either. */
+    @Test fun aStoredReadingNeverMovesTheWait() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            val last = clock.now()
+            clock.advance(Duration.ofMinutes(2))
+            val first = clock.now()
+            repeat(2) {
+                hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = last)
+                clock.advance(Duration.ofMinutes(7))
+            }
+            hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = last)
+            assertEquals(first.epochSecond + 901, alarm?.first)
+        }
+
+    @Test fun aPhoneThatWasOffAtTheEndFindsItStillSending() =
+        runTest {
+            clock.instant = end - Duration.ofHours(1)
+            hub()
+            clock.instant = end.plus(Duration.ofHours(3))
+            val on = restarted()
+            shown.clear()
+            val last = (end - Duration.ofHours(1)).epochSecond
+            on.update(true, SensorState.PastEnd(end, sourceStart = clock.now()), last, settings) // nothing read yet
+            clock.advance(Duration.ofMinutes(2))
+            on.update(true, SensorState.PastEnd(end), clock.now().epochSecond, settings)
+            clock.advance(Duration.ofMinutes(13))
+            on.check()
+            assertEquals(setOf("past-end:promote=false"), shown.toSet())
+        }
+
+    /**
+     * The same process (the service restarted, another source and back): the source has no reading yet, which is no news of the
+     * sensor. *Sensor ended* waits, and so does its repeat; the source's own word doesn't.
+     */
+    @Test fun aSourceThatHasJustStartedNeverSaysEnded() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            notifier.gone()
+            clock.advance(Duration.ofMinutes(40))
+            shown.clear()
+            val last = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = last)
+            clock.advance(Duration.ofMinutes(5))
+            notifier.check()
+            assertFalse("$shown", "ended" in shown)
+            hub(SensorState.PastEnd(end))
+            assertTrue(shown.last().startsWith("past-end"))
+
+            // back again after its readings had stopped and *Sensor ended* had come: the repeat, due by now, waits too
+            clock.advance(Duration.ofMinutes(16))
+            hub(SensorState.Ended, latest = end.plusSeconds(60 + 45 * 60))
+            assertEquals(1, shown.count { it == "ended" })
+            notifier.gone()
+            clock.advance(Duration.ofHours(3))
+            hub(SensorState.PastEnd(end, sourceStart = clock.now()), latest = null)
+            assertEquals(1, shown.count { it == "ended" })
+            assertEquals(clock.now().epochSecond + 901, alarm?.first)
+            hub(SensorState.Ended, latest = null) // the source says so itself
+            assertEquals(2, shown.count { it == "ended" })
+        }
+
+    /** A source chosen when its sensor is already past its end: it still sends, so it hasn't ended. */
+    @Test fun aSensorMetPastItsEndHasNotEndedWhileItSends() =
+        runTest {
+            clock.instant = end.plus(Duration.ofHours(1))
+            hub(SensorState.PastEnd(end))
+            assertEquals(listOf("past-end:promote=false"), shown)
+        }
+
+    /** Swiped past the end: gone for this sensor; swiped before it: nothing past it either. *Show countdown* brings it back. */
+    @Test fun aSwipePastTheEndKeepsItAway() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            notifier.dismissed(warmup = false, pastEnd = true)
+            assertTrue(store.data.first().countdownDismissed)
+            shown.clear()
+            hub(SensorState.PastEnd(end))
+            assertTrue(shown.isEmpty())
+            notifier.showAgain()
+            assertTrue(shown.last().startsWith("past-end"))
+        }
+
+    /** The countdown's own timeout at the end, heard late: what comes after it is there. */
+    @Test fun theCountdownsTimeoutLeavesThePastEndShowing() =
+        runTest {
+            clock.instant = end
+            hub(SensorState.PastEnd(end))
+            notifier.dismissed(warmup = false)
+            assertTrue(shown.last().startsWith("past-end"))
+        }
+
+    /** A wrong length corrected (14 → 15 days) while it sends: the countdown is back. A new sensor: nothing of the old one. */
+    @Test fun aLaterEndOrANewSensorLeavesTheState() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end))
+            hub(SensorState.Active(end.plus(Duration.ofHours(5))))
+            assertTrue(shown.last().startsWith("countdown"))
+            hub(SensorState.PastEnd(end))
+            cancelled.clear()
+            shown.clear()
+            hub(SensorState.WarmingUp(clock.now().plus(Duration.ofMinutes(60)), id = "new"), latest = clock.now().minusSeconds(60))
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            assertEquals(listOf("warmup"), shown)
         }
 
     @Test fun theEndCountdownAsksForTheChipOnlyWhileTheGlucoseChipIsOff() =
@@ -170,6 +495,124 @@ class SensorEndNotifierTest {
             hub(SensorState.Active(readyAt.plus(Duration.ofDays(15))), latest = clock.now())
             assertFalse(shown.contains("ready"))
             assertEquals(HiddenCountdowns(), notifier.hidden.first())
+        }
+
+    /**
+     * MiniMed's notification says that the sensor warms up, not until when: nothing to count down to, and no sensor's end
+     * is made up from it, so 15 days on there is no reminder and no *Sensor ended*.
+     */
+    @Test fun aWarmUpWithoutAKnownEndHasNoCountdownAndNoEnd() =
+        runTest {
+            hub(SensorState.WarmingUp(readyAt = null, saidAt = clock.now()), latest = null)
+            assertEquals(SensorEndMemory(), store.data.first())
+            repeat(16) {
+                clock.instant = clock.now().plus(Duration.ofDays(1))
+                hub(SensorState.Active(null))
+                notifier.check()
+            }
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+        }
+
+    /** Saved by a version that worked an end out from MiniMed's message: it goes with its countdown, and never says *ended*. */
+    @Test fun anEndNobodyGaveIsForgotten() =
+        runTest {
+            val start = clock.now().epochSecond - 14 * 86_400L - 20 * 3600L
+            store.update { SensorEndMemory(start = start, end = start + 15 * 86_400L, warmupEnd = start + 3600) }
+            hub(SensorState.Active(null))
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            assertEquals(SensorEndMemory(), store.data.first())
+            clock.instant = clock.now().plus(Duration.ofDays(1))
+            hub(SensorState.Active(null), latest = clock.now().minus(Duration.ofHours(3)))
+            notifier.check()
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+        }
+
+    /** A source that has just started doesn't know its sensor yet: what was planned for one with an identity holds. */
+    @Test fun aSensorWithAnIdKeepsItsEndWhileItsSourceStarts() =
+        runTest {
+            hub(SensorState.Active(clock.now().plus(Duration.ofHours(3)), "0D00NEW456"))
+            val planned = store.data.first()
+            hub(SensorState.Active(null))
+            assertEquals(planned.end, store.data.first().end)
+            assertTrue(shown.toString(), shown.last().startsWith("countdown"))
+        }
+
+    /** It is a new sensor all the same: the one before has no countdown any more. */
+    @Test fun aWarmUpWithoutAKnownEndTakesTheOldSensorsCountdownDown() =
+        runTest {
+            hub(SensorState.Active(clock.now().plus(Duration.ofHours(3))))
+            assertTrue(shown.last().startsWith("countdown"))
+            cancelled.clear()
+            shown.clear()
+            hub(SensorState.WarmingUp(readyAt = null, saidAt = clock.now()))
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            hub(SensorState.Active(null))
+            notifier.check()
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+        }
+
+    /** Forgotten, or another source, with the service stopped: no alarm brings a notice back; the same sensor read again does. */
+    @Test fun aSensorThatIsGoneTakesItsCountdownWithIt() =
+        runTest {
+            val warming = SensorState.WarmingUp(clock.now().plus(Duration.ofMinutes(50)), id = "A")
+            hub(warming, latest = null)
+            assertEquals("warmup", shown.last())
+            shown.clear()
+            cancelled.clear()
+            notifier.gone()
+            assertTrue(SensorNotice.WARMUP in cancelled)
+            assertEquals(null to null, alarm)
+            notifier.check()
+            assertTrue(shown.toString(), shown.isEmpty())
+            hub(warming, latest = null)
+            assertEquals("warmup", shown.last())
+        }
+
+    /** The same past its end (#343): the live update goes, and no *Sensor ended* comes for a sensor nobody reads any more. */
+    @Test fun aSensorPastItsEndThatIsGoneTakesItsLiveUpdateWithIt() =
+        runTest {
+            clock.instant = end.plusSeconds(60)
+            hub(SensorState.PastEnd(end, "A"))
+            assertTrue(shown.last().startsWith("past-end"))
+            shown.clear()
+            cancelled.clear()
+            notifier.gone()
+            assertTrue(SensorNotice.COUNTDOWN in cancelled)
+            assertEquals(null to null, alarm)
+            clock.advance(Duration.ofMinutes(16))
+            notifier.check()
+            hub(SensorState.Active(null)) // another source, which says no dates
+            assertTrue(shown.toString(), shown.isEmpty())
+            assertEquals(null to null, alarm)
+            hub(SensorState.PastEnd(end, "A"))
+            assertTrue("read again: it is back", shown.last().startsWith("past-end"))
+        }
+
+    /** Replaced past its end by one whose dates nobody says (MiniMed's warm-up) or by one with its own: nothing of the old one. */
+    @Test fun aSensorPastItsEndThatIsReplacedLeavesNothing() =
+        runTest {
+            // the second one's dates are known, and it has no reading yet: its own warm-up shows, and that alone
+            val cases =
+                listOf(
+                    SensorState.WarmingUp(null, saidAt = end) to emptySet<String>(),
+                    SensorState.Active(end.plus(Duration.ofDays(15)), "B") to setOf("warmup"),
+                )
+            for ((new, own) in cases) {
+                store.update { SensorEndMemory() }
+                clock.instant = end.plusSeconds(60)
+                hub(SensorState.PastEnd(end, "A"))
+                assertTrue(shown.last().startsWith("past-end"))
+                shown.clear()
+                cancelled.clear()
+                hub(new, latest = end.minusSeconds(60))
+                assertTrue("$new", SensorNotice.COUNTDOWN in cancelled)
+                clock.advance(Duration.ofMinutes(16))
+                notifier.check()
+                assertEquals("$new", own, shown.toSet())
+            }
         }
 
     @Test fun anEarlyEndSaysEndedNow() =
@@ -265,6 +708,37 @@ class SensorEndNotifierTest {
             assertTrue(shown.last().startsWith("countdown"))
         }
 
+    /** #370: an alarm that lights a phone without a screen lock is an unlock for Android, and the reminder would end its sound. */
+    @Test fun withAnAlertUpAReminderWaitsForAnotherUnlockOrItsOwnTime() =
+        runTest {
+            for (alertEnds in listOf(true, false)) {
+                store.update { SensorEndMemory() }
+                shown.clear()
+                clock.instant = Instant.parse("2026-01-15T12:00:00Z")
+                var alertUp = true
+                val notifier =
+                    SensorEndNotifier(store, presenter, { event, tick -> alarm = event to tick }, clock, { alertUp }) { settings }
+                notifier.update(true, SensorState.Active(end), clock.now().epochSecond, settings)
+                val at = Instant.ofEpochSecond(requireNotNull(alarm?.first))
+                val before = store.data.first()
+
+                clock.instant = at - Duration.ofHours(2)
+                notifier.unlocked()
+                assertTrue("$shown", shown.isEmpty())
+                assertEquals("not taken for told", before, store.data.first())
+                assertEquals("still planned", at.epochSecond, alarm?.first)
+                if (alertEnds) {
+                    alertUp = false
+                    notifier.unlocked()
+                    assertEquals(1, shown.count { it.startsWith("remind") })
+                    notifier.unlocked()
+                }
+                clock.instant = at
+                notifier.check()
+                assertEquals("once, alert over $alertEnds", 1, shown.count { it.startsWith("remind") })
+            }
+        }
+
     /** #140: the end countdown's timeout at the end sends the swipe's intent; it is no swipe. */
     @Test fun theCountdownsTimeoutAtTheEndIsNoSwipe() =
         runTest {
@@ -273,6 +747,23 @@ class SensorEndNotifierTest {
             clock.instant = end
             notifier.dismissed(warmup = false)
             assertFalse(store.data.first().countdownDismissed)
+        }
+
+    /** #343: its timer goes a minute before the end by an alarm of its own, and what follows comes by the end's. */
+    @Test fun theLastMinuteAndTheEndEachHaveTheirAlarm() =
+        runTest {
+            clock.instant = end - Duration.ofMinutes(10)
+            hub()
+            wake()
+            assertEquals(end - Duration.ofMinutes(1), clock.now())
+            assertTrue(shown.last().startsWith("countdown"))
+            // it goes by itself should that alarm be late: no swipe
+            clock.instant = end - Duration.ofSeconds(30)
+            notifier.dismissed(warmup = false)
+            assertFalse(store.data.first().countdownDismissed)
+            assertTrue(shown.last().startsWith("countdown"))
+            wake()
+            assertEquals(end, clock.now())
         }
 
     /** #140: the countdown takes the place of the reminder from before its window. */

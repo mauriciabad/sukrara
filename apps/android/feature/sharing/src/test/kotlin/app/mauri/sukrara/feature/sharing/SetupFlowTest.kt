@@ -4,20 +4,24 @@
 package app.mauri.sukrara.feature.sharing
 
 import android.app.Application
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,6 +33,8 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.designsystem.motion.ScreenHost
+import app.mauri.sukrara.designsystem.motion.ScreenMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
 import app.mauri.sukrara.feature.sharing.setup.SetupScreen
@@ -85,6 +91,7 @@ class SetupFlowTest {
             pens = pens,
             garmin = garmin,
             systemAccess = access,
+            sourceReads = { true },
         )
     }
 
@@ -283,8 +290,10 @@ class SetupFlowTest {
         shows("Status bar")
         tap("Continue")
         shows(
-            "With a smart insulin pen such as NovoPen 6 or NovoPen Echo Plus, hold it to the back of the phone after you inject: Sukrara logs the dose.",
+            "Hold one of these pens to the back of the phone after you inject: Sukrara logs the dose. With Sukrara on the screen, you can't pay with the phone.",
         )
+        // NovoPen 6's alone: the other one is logged from the first tap
+        compose.onAllNodesWithText("Untested: check it once against its display before Sukrara logs it").assertCountEquals(1)
         tap("Read my pens")
         shows("Bring your history back")
         assertEquals(true, penReading.value)
@@ -426,5 +435,66 @@ class SetupFlowTest {
     private companion object {
         const val HOME = "Home stand-in"
         const val OPEN = "Open setup"
+    }
+
+    /**
+     * #341: the steps Settings opens are pages. The back gesture shows the page under each one: *Whose glucose* under the
+     * sources, the page that opened them under *Whose glucose*.
+     */
+    @Test
+    fun `a step opened from Settings and the one it goes on to follow the back gesture`() {
+        roles.role.value = SourceSpec.YourSensor
+        val stack = mutableStateListOf(HOME, "step")
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                ScreenHost(stack.toList(), { it }, { ScreenMotion.Page }, { stack.removeAt(stack.lastIndex) }) { page ->
+                    if (page == HOME) {
+                        Text(HOME)
+                    } else {
+                        SetupScreen(
+                            viewModel = viewModel(factory = SetupViewModel.factory(module, startAt = SetupStep.Person)),
+                            onOpenSensorSetup = {},
+                            thresholdRows = { _, _ -> },
+                            onExportHistory = {},
+                            onDone = { stack.remove("step") },
+                        )
+                    }
+                }
+            }
+        }
+        val gesture = compose.activity.onBackPressedDispatcher
+
+        fun hold() {
+            compose.runOnUiThread {
+                gesture.dispatchOnBackStarted(BackEventCompat(10f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+                gesture.dispatchOnBackProgressed(BackEventCompat(200f, 400f, 0.5f, BackEventCompat.EDGE_LEFT))
+            }
+            compose.waitForIdle()
+        }
+        hold()
+        shows(HOME)
+        shows("Yours")
+        compose.runOnUiThread { gesture.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        compose.onNodeWithText(HOME).assertDoesNotExist()
+
+        tap("Yours")
+        compose.waitForIdle()
+        // the card's first beat, then the sources slide in
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        shows("Choose source")
+        compose.onNodeWithText("Yours").assertDoesNotExist()
+        hold()
+        shows("Choose source")
+        shows("Yours")
+        compose.onNodeWithText(HOME).assertDoesNotExist()
+        back()
+        compose.waitForIdle()
+        shows("Yours")
+        compose.onNodeWithText("Choose source").assertDoesNotExist()
+        back()
+        compose.waitForIdle()
+        shows(HOME)
     }
 }

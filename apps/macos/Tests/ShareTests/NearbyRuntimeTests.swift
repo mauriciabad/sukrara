@@ -28,7 +28,7 @@ final class FakeNearby: NearbyTransport {
 }
 
 /// Which phones the follower avoids, and for how long (B§6 "Which owner").
-struct NearbyRuntimeTests {
+@Suite(.endsInTime) struct NearbyRuntimeTests {
     let v = OgsVectors.shared
 
     private func runtime(_ h: RuntimeHarness, _ nearby: FakeNearby) -> FollowerRuntime {
@@ -139,6 +139,29 @@ struct NearbyRuntimeTests {
             try await runtime.joinNearby(NearbyOffer(invite: offer!.invite, commit: "", update: .wearer))
         }
         #expect(await !runtime.isFollowing)
+        await runtime.stop()
+    }
+
+    /// Anybody's phone can offer again and again, each time as somebody else: this app doesn't write to all of them.
+    @Test func manyOffersOfAnotherVersionAreNotAllAnswered() async throws {
+        let h = RuntimeHarness(now: v.now)
+        let nearby = FakeNearby()
+        let runtime = runtime(h, nearby)
+        let crypto = NostrSDKCrypto()
+        let this = try Offerer(crypto).info(now: v.now)
+        await runtime.start()
+        await runtime.searchNearby(true)
+        for _ in 0..<60 {
+            let somebody = try crypto.publicKey(of: crypto.generateSecret())
+            nearby.info(
+                BleInfo(
+                    nonce: this.nonce, m: this.m, identity: somebody, relays: [], pairing: this.pairing,
+                    version: Wire.version - 1), .unknown, phone: UUID())
+        }
+        #expect(await eventually { nearby.left.count == 60 })
+        #expect(await eventually { await h.hub.published().count == 20 })
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await h.hub.published().count == 20)
         await runtime.stop()
     }
 

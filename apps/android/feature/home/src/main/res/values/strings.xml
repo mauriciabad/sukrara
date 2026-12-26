@@ -9,7 +9,6 @@
     <string name="home_treatment">Treatment</string>
 
     <!-- TalkBack: the card as one sentence ("112 milligrams per decilitre, falling slowly, in range, 2 minutes ago") -->
-    <string name="home_a11y_just_now">just now</string>
 
     <!-- No-data reasons: title, why, action -->
     <string name="reason_setup_title">Sukrara isn\'t set up yet</string>
@@ -69,7 +68,9 @@
     <!-- The sensor ended, with LibreLinkUp as the source: the new one starts in the Libre app -->
     <string name="reason_ended_body_libre">This sensor has reached its end. Apply a new one and start it in the Libre app.</string>
     <string name="reason_ended_body_libre_move">This sensor has reached its end. Start the new one in the Libre app, or in Sukrara to read it directly.</string>
+    <string name="reason_ended_body_dexcom">This sensor has reached its end. Apply a new one and start it in the Dexcom app.</string>
     <string name="reason_ended_open_libre">Open the Libre app</string>
+    <string name="reason_ended_open_dexcom">Open the Dexcom app</string>
     <string name="reason_ended_open_juggluco">Open Juggluco</string>
     <string name="reason_ended_start_here">Start it in Sukrara</string>
     <string name="banner_minimed_title">Read MiniMed Mobile here too</string>
@@ -104,13 +105,19 @@
     <string name="reason_wearer_silent_never">Nothing heard yet. Their phone may be off, offline or out of battery.</string>
     <string name="reason_site_title">No readings from Nightscout</string>
     <string name="reason_llu_title">No readings from LibreLinkUp</string>
+    <string name="reason_dexcom_title">No readings from Dexcom Share</string>
     <string name="reason_site_unreachable">Your Nightscout site doesn’t answer. Sukrara keeps trying; check the address in Settings › Source.</string>
     <string name="reason_site_action">Source</string>
     <!-- LibreView's maintenance (docs/45): an expected wait, not an error. The title is ds_maintenance(_until). -->
     <string name="reason_maintenance_body">Abbott is servicing LibreView, so LibreLinkUp sends no glucose. It comes back by itself when that ends. To get glucose meanwhile, change the source.</string>
     <string name="reason_maintenance_action">Change source</string>
     <string name="reason_maintenance_read_sensor">Read the sensor in Sukrara</string>
-    <string name="reason_site_not_connected">Connect your Nightscout site in Settings › Source, or wait a moment while Sukrara reaches it.</string>
+    <!-- Home, an online source with nobody signed in: %1$s = LibreLinkUp, Dexcom Share, CareLink -->
+    <string name="reason_not_signed_in_title">Not signed in to %1$s</string>
+    <string name="reason_not_signed_in_body">Sign in to see the glucose here. No alerts ring until then.</string>
+    <string name="reason_sign_in_action">Sign in</string>
+    <string name="reason_no_site_title">No Nightscout site connected</string>
+    <string name="reason_no_site_body">Connect it to see the glucose here. No alerts ring until then.</string>
     <string name="reason_no_readings_title">No readings from the sensor</string>
     <string name="reason_no_readings_body">Last reading %1$s. Keep the phone near the sensor; it reconnects on its own.</string>
     <string name="reason_no_readings_never">No reading yet. Keep the phone near the sensor; it reconnects on its own.</string>
@@ -140,6 +147,8 @@
     <string name="home_quiet_hidden">Warning hidden. Settings › Alert reliability shows it again.</string>
     <string name="req_unlocked">Check once that alerts make a sound while the phone is unlocked: send a test alert.</string>
     <string name="req_bluetooth">Bluetooth or the nearby devices permission is off.</string>
+    <string name="banner_earlier_title">The earlier history is still on this phone</string>
+    <string name="banner_earlier_text">Sukrara couldn\'t delete it and keeps trying. Free space on the phone helps. Until it\'s gone, nothing is shared or uploaded. Readings and alerts go on.</string>
     <string name="banner_full_title">Your phone\'s storage is full</string>
     <string name="banner_full_text">Sukrara can\'t save new readings. Alerts still work, but what isn\'t saved is lost if the phone restarts.</string>
     <string name="banner_full_action">Free up space</string>
@@ -174,6 +183,8 @@
     <string name="banner_garmin_on">Sending to your watch. Settings › Share with apps › Garmin changes it.</string>
     <string name="banner_lv_behind_title">LibreView isn\'t getting your glucose</string>
     <string name="banner_lv_behind_text">Nothing since %1$s.</string>
+    <string name="banner_lv_waits_title">Earlier glucose not sent to LibreView</string>
+    <string name="banner_lv_waits_text">Another app or phone may have sent it already. You decide.</string>
     <string name="banner_clinic_title">Share your data with your clinic</string>
     <string name="banner_clinic_text">Upload your readings and treatments to LibreView or Tidepool so your care team sees them.</string>
     <string name="banner_clinic_libreview">LibreView</string>
@@ -192,7 +203,7 @@
     <!-- Under the card while a sensor countdown (the end or the warm-up) was swiped away: shows it again (#226) -->
     <string name="home_show_countdown">Show countdown</string>
     <!-- Under the graph once the end time has passed; %1$s = "5 min", "2 h 10 min", "3 days" -->
-    <string name="home_sensor_ended">Sensor ended %1$s ago</string>
+    <string name="home_sensor_past_end">Sensor %1$s past its end. Readings can stop at any moment.</string>
     <!-- A new sensor's first 12 hours; %1$s = when they end (time of day) -->
     <string name="home_sensor_early">New sensor: readings can be less accurate until %1$s. If one doesn\'t match how you feel, check with a meter.</string>
 
@@ -205,7 +216,7 @@
     <!-- Treatments -->
     <string name="home_treatments">Last 24 hours</string>
     <string name="home_treatment_rapid">%1$s rapid insulin</string>
-    <string name="home_treatment_long">%1$s long insulin</string>
+    <string name="home_treatment_long">%1$s long-acting insulin</string>
     <string name="home_treatment_carbs">%1$s carbs</string>
     <string name="home_pump_open">Pump</string>
     <string name="home_treatment_note">Note</string>
@@ -246,6 +257,10 @@
     <string name="home_treatment_retry_label">Retry sending %1$s</string>
     <string name="home_treatment_deleted">Deleted: %1$s</string>
     <string name="home_treatment_deleted_clinic">Deleted: %1$s. It is removed from LibreView too.</string>
+    <!-- the phone couldn't store a delete, a note or an Undo (no room left): nothing changed -->
+    <string name="home_treatment_not_deleted">Treatment not deleted. Try again.</string>
+    <string name="home_treatment_not_saved">Treatment not saved. Try again.</string>
+    <string name="home_treatment_not_undone">Not undone. Try again.</string>
     <string name="home_treatment_in_clinic">In LibreView</string>
     <string name="home_treatment_not_in_clinic">Not in LibreView yet</string>
     <string name="home_treatment_clinic_updating">LibreView has an older version: updating</string>
@@ -411,7 +426,20 @@
     <string name="banner_crash_text">It has worked again since %1$s. A report helps to fix it.</string>
     <!-- the tip of Graph and metrics (#303) -->
     <string name="banner_guide_action">See examples</string>
+    <!-- the tip after a car was connected once (#366) -->
+    <string name="banner_car_title">Glucose in your car</string>
+    <string name="banner_car_text">On your music\'s cover, with Android Auto</string>
+    <string name="banner_car_action">Set up</string>
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">Your pump\'s clock is %1$s behind this phone\'s: set its time to the phone\'s</string>
     <string name="pump_page_clock_ahead">Your pump\'s clock is %1$s ahead of this phone\'s: set its time to the phone\'s</string>
+    <!-- An alarm's page over the lock screen (#368) -->
+    <string name="alarm_over">The alert has ended</string>
+    <!-- the other alerts up, as in the notification: "Also: Falling fast" -->
+    <string name="alarm_also">Also: %1$s</string>
+    <string name="alarm_mute">Mute</string>
+    <string name="alarm_close">Close</string>
+    <!-- TalkBack, after Close: "Double tap to stop the sound and leave the alert up" -->
+    <string name="alarm_close_does">stop the sound and leave the alert up</string>
+    <string name="alarm_open_app">Open Sukrara</string>
 </resources>

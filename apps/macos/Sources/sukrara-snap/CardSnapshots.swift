@@ -12,8 +12,8 @@
 
     /// `sukrara-snap card <dir>`: every card surface at its registered sizes (contracts/graph/surfaces/surfaces.json),
     /// light and dark, with synthetic data only (a believable seeded day, a just-taken bolus, a sensor mid-life), plus
-    /// the states a person meets: late, stale, no readings, warming up, sensor ended, a low with its badge, a new source;
-    /// and the card guide's pictures (`guide-<item>-<theme>`).
+    /// the states a person meets: late, stale, no readings, warming up, sensor past its end or ended, a low with its
+    /// badge, a new source; and the card guide's pictures (`guide-<item>-<theme>`).
     enum CardSnapshots {
         static let sizes: [(CardSurface, [CGSize])] = [
             (.menubarCard, [CGSize(width: 340, height: 196)]),
@@ -88,6 +88,10 @@
             let bolus = GraphMark(t: now - 1500, k: "rapid", a: 4.5, id: "i1")
             let meal = GraphMark(t: now - 1320, k: "carbs", a: 45, id: "c1")
             let sensor = SensorInfo(start: now - 6 * 86400, end: now + 8 * 86400, warmupEnd: now - 6 * 86400 + 3600)
+            func pastEnd(_ since: TimeInterval, _ renew: SensorRenew? = nil) -> SensorInfo {
+                let end = now - since
+                return SensorInfo(start: end - 15 * 86400, end: end, warmupEnd: end - 15 * 86400 + 3600, renew: renew)
+            }
             let live = CardAlerts(
                 last: LastTreatment.Info(tr: bolus, until: bolus.t + 3600),
                 muteEnds: ["i1": bolus.t + 3600, "c1": meal.t + 900])
@@ -114,6 +118,21 @@
                         readings: [],
                         sensor: SensorInfo(start: now - 1200, end: now + 14 * 86400, warmupEnd: now + 2400), now: now)
                 ),
+                // past its end, still sending (#343): since when below zero, Replace sensor beside the value
+                (
+                    "pastend",
+                    CardData(readings: ending(60, 118, 0.2), sensor: pastEnd(540), now: now)
+                ),
+                (
+                    "pastend-low",
+                    CardData(
+                        readings: ending(60, 64, -1.2), sensor: pastEnd(2 * 3600 + 600),
+                        alerts: CardAlerts(status: .needed(.low)), now: now)
+                ),
+                (
+                    "pastend-librelinkup",
+                    CardData(readings: ending(200, 118, 0.2), sensor: pastEnd(86_400, .libreApp), now: now)
+                ),
                 (
                     "ended",
                     CardData(
@@ -126,6 +145,14 @@
                     CardData(
                         readings: ending(4200, 120, 0),
                         sensor: SensorInfo(start: now - 15 * 86400, end: now - 3600, warmupEnd: 0, renew: .libreApp),
+                        now: now)
+                ),
+                (
+                    // a Dexcom read through Dexcom Share: replaced in the Dexcom app
+                    "ended-dexcomshare",
+                    CardData(
+                        readings: ending(4200, 120, 0),
+                        sensor: SensorInfo(start: now - 15 * 86400, end: now - 3600, warmupEnd: 0, renew: .dexcomApp),
                         now: now)
                 ),
                 (

@@ -1,0 +1,262 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraShare
+import SukraraTesting
+import Synchronization
+
+@testable import PhoneModel
+
+/// The hub with a desk, a clock and a notifier a test holds in its hand; its files are real ones, in a folder of its own.
+final class LiveWorld {
+    let clock: FakeClock
+    let notifier = Rings()
+    let home = URL.temporaryDirectory.appending(path: "hub-" + UUID().uuidString, directoryHint: .isDirectory)
+    private(set) var desk = HandDesk()
+    private(set) var wake = HandWake()
+    private(set) var logic: LiveLogic
+    private(set) var seen = Seen()
+    /// Who sends to the followers; made anew with each start of the app, as the real one.
+    typealias Shares = (LiveFiles) -> (engine: LiveShare.Engine, secrets: any SecretStoring)?
+    private let shares: Shares
+    /// The wake of the followers' alerts.
+    private(set) var followersWake = HandWake()
+    /// How often the app asked iOS for time, and how many pieces it hasn't given back.
+    let held = Held()
+
+    /// What the widgets and the Live Activity get, for the tests that look there.
+    private let outside: (any Outside)?
+
+    init(
+        at now: Date = Date(timeIntervalSince1970: 1_800_000_000), outside: (any Outside)? = nil,
+        shares: @escaping Shares = { _ in nil }
+    ) {
+        clock = FakeClock(now, steady: true)
+        self.outside = outside
+        self.shares = shares
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
+    }
+
+    isolated deinit { try? FileManager.default.removeItem(at: home) }
+
+    private static func make(
+        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL,
+        _ outside: (any Outside)?, _ shares: Shares, _ followersWake: HandWake, _ held: Held
+    ) -> LiveLogic {
+        let files = LiveFiles(paths: SukraraPaths(home: home))
+        return LiveLogic(
+            desk: desk, files: files, notifier: notifier, outside: outside,
+            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files),
+            hold: { _ in held.take() }, followersWake: { followersWake })
+    }
+
+    /// Starts the hub; `source` and `history` are what the desk says at once.
+    func start(
+        _ source: SourceFacts? = SourceFacts(person: .yours, kind: .sensor, pairing: .paired),
+        _ history: String? = "me",
+        opens: Bool = true
+    )
+        async
+    {
+        let seen = seen
+        logic.start { seen.take($0) }
+        await logic.settled()
+        if opens { logic.cameToFront() }
+        if let source { await tell(.source(source)) }
+        await tell(.history(history))
+    }
+
+    /// iOS ended the app and starts it again; the desk hasn't said anything yet.
+    func endAndMakeAgain() {
+        desk = HandDesk()
+        wake = HandWake()
+        seen = Seen()
+        followersWake = HandWake()
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
+    }
+
+    func tell(_ news: SourceNews) async { await tell([news]) }
+
+    /// All that a source says in one go.
+    func tell(_ news: [SourceNews]) async {
+        news.forEach(desk.tell)
+        await logic.settled()
+    }
+
+    /// Stamped as a sensor's: a time with any fraction of a second.
+    func reading(_ mgdl: Int, minutesAgo: Double = 0) async {
+        let t = clock.now.addingTimeInterval(-minutesAgo * 60)
+        await tell([.answered(clock.now), .readings([Reading(t: t, mgdl: mgdl)])])
+    }
+
+    /// Time passes; what the rules asked to be woken for happens on the way.
+    func pass(minutes: Double) async {
+        let end = clock.now.addingTimeInterval(minutes * 60)
+        while let at = wake.at, at <= end {
+            clock.advance(by: max(0, at.timeIntervalSince(clock.now)))
+            wake.ring()
+            await logic.settled()
+            if wake.at == at { break }
+        }
+        clock.advance(by: end.timeIntervalSince(clock.now))
+    }
+
+    /// Where the readings of `me` are.
+    var readingsFolder: URL {
+        SukraraPaths(home: home).appSupport.appending(
+            path: "live/histories/" + LiveFiles.folderName("me"), directoryHint: .isDirectory)
+    }
+
+    /// Where what came from files is.
+    var imports: URL {
+        SukraraPaths(home: home).appSupport.appending(path: "live/imports", directoryHint: .isDirectory)
+    }
+
+    /// As a full disk does.
+    func refuseWrites(in folder: URL, _ refuses: Bool) throws {
+        let fm = FileManager.default
+        let all =
+            [folder] + (fm.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])
+        for url in refuses ? all.reversed() : all {
+            let isFolder = url.hasDirectoryPath
+            try fm.setAttributes(
+                [.posixPermissions: refuses ? (isFolder ? 0o500 : 0o400) : (isFolder ? 0o700 : 0o600)],
+                ofItemAtPath: url.path)
+        }
+    }
+
+    func entry(_ kind: Treatment.Kind, _ amount: Double, minutesAgo: Double = 0) -> Treatment {
+        let now = clock.now.timeIntervalSince1970
+        return Treatment(
+            k: kind, a: amount, t: Int64(now - minutesAgo * 60), u: Int64(now * 1000), o: .phone)
+    }
+}
+
+nonisolated final class Held: Sendable {
+    private let counts = Mutex((taken: 0, open: 0))
+    var taken: Int { counts.withLock { $0.taken } }
+    var open: Int { counts.withLock { $0.open } }
+
+    func take() -> @Sendable () -> Void {
+        counts.withLock { $0 = ($0.taken + 1, $0.open + 1) }
+        return { [self] in counts.withLock { $0.open -= 1 } }
+    }
+}
+
+/// What the screens were told last.
+final class Seen {
+    var sharing = SharingFacts()
+    var glucose = GlucoseFacts()
+    var why = WhyFacts()
+    var values: [Int] = []
+    var sensorEnd: TimeInterval?
+    var log = LogFacts()
+    var alerts = AlertFacts()
+    var source = SourceFacts()
+    var link = LinkFacts()
+    var isReady = false
+
+    func take(_ fact: Fact) {
+        switch fact {
+        case .glucose(let it): glucose = it
+        case .why(let it): why = it
+        case .readings(let it): values = it.map(\.sgv)
+        case .sensor(let it): sensorEnd = it?.end
+        case .pump, .look, .sensorEnd, .accounts, .olderReadings: break
+        case .sharing(let it): sharing = it
+        case .treatments(let it): log = it
+        case .alerts(let it): alerts = it
+        case .link(let it): link = it
+        case .source(let it): source = it
+        case .ready: isReady = true
+        }
+    }
+}
+
+final class ShownOutside: Outside {
+    private(set) var last: OutsideFacts?
+    var told: (OutsideFacts) -> Void = { _ in }
+    func show(_ facts: OutsideFacts) {
+        last = facts
+        told(facts)
+    }
+}
+
+final class HandDesk: Desk {
+    var tell: (SourceNews) -> Void = { _ in }
+    var newest: (String) async -> Date? = { _ in nil }
+    var looked = 0
+    /// What it says of entries (nil = the hub's own log).
+    var takes: Answer?
+    func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
+        self.tell = tell
+        self.newest = newest
+    }
+    func look() { looked += 1 }
+    func refresh(within seconds: Double) async {}
+    func rest() async {}
+    let accounts: any Accounts = NoAccounts()
+    func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {
+        tell(.source(SourceFacts(person: person, kind: kind)))
+        return .success(())
+    }
+    func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.offline) }
+    func open(invite: String) async -> Answer { .failure(.offline) }
+    func forgetInvite() async {}
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.offline) }
+    func stopFollowing() async -> Answer { .success(()) }
+    func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
+    func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
+    var forgets: () -> Void = {}
+    func forgetSensor() async -> Answer {
+        forgets()
+        return .success(())
+    }
+    func log(_ entries: [Treatment]) async -> Answer? { takes }
+}
+
+final class HandWake: WakeScheduling {
+    private(set) var at: Date?
+    private var fire: () -> Void = {}
+    func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {
+        at = date
+        self.fire = fire
+    }
+    func ring() { fire() }
+}
+
+/// Writes down what would ring.
+final class Rings: AlertNotifying {
+    /// One line a call: the kind when it rang, `(kind)` when it is only shown, `-group` when it goes.
+    private(set) var lines: [String] = []
+    /// What iOS would ring by itself, by the newest plan.
+    private(set) var ahead: [RingAhead] = []
+    var aheadKinds: Set<String> {
+        Set(ahead.map { if case .alert(let firing, _) = $0.what { firing.kind.rawValue } else { "sensor ended" } })
+    }
+    func plan(_ rings: [RingAhead]) { ahead = rings }
+    var rang: [String] { lines.filter { !$0.hasPrefix("(") && !$0.hasPrefix("-") } }
+    var heard: ((AlertFiring, _ sound: Bool) -> Void)?
+    var gone: ((AlertGroup) -> Void)?
+    var noted: ((String) -> Void)?
+
+    func clearLines() { lines = [] }
+    func post(_ firing: AlertFiring, sound: Bool, category: String, escalated: Bool) {
+        lines.append(sound ? firing.kind.rawValue : "(\(firing.kind.rawValue))")
+        heard?(firing, sound)
+    }
+    func clear(_ group: AlertGroup) {
+        lines.append("-\(group.rawValue)")
+        gone?(group)
+    }
+    func postMuted(_ side: AlertSide, until: Date, category: String) {}
+    func removeMuted(_ side: AlertSide) {}
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {}
+    func clearPump(_ kind: PumpAlertKind) {}
+    func postTest(_ kind: AlertKind) {}
+    func log(_ line: String) { noted?(line) }
+    func monitoringStopped(_ reason: String?) {}
+}

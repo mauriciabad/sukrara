@@ -39,7 +39,7 @@ class LinkContractTest {
             assertEquals(c.str("name"), asks, Link.pick(linked, picked)?.name?.let(::enumId))
             checked++
         }
-        assertEquals("every Android pick case", 9, checked)
+        assertEquals("every Android pick case", 11, checked)
     }
 
     @Test

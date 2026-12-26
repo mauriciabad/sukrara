@@ -25,7 +25,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  * to a light theme with light system bars in light mode and a dark one in dark mode, and has no platform action bar.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class)
+@Config(sdk = [33, 36], application = Application::class)
 class WindowThemesTest {
     private val ns = "http://schemas.android.com/apk/res/android"
     private val root: Element =

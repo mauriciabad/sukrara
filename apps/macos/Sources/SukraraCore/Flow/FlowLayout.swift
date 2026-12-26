@@ -110,7 +110,9 @@ public enum FlowLayout {
         let outs: [Put]
         /// What gets the data and sends none on: the Dexcom app, a pump that only hears the sensor.
         let ends: [Put]
-        /// Two ways that start apart: the upper one, and the lower one, which is longer as it passes more stops.
+        /// The one sensor of two ways that both pass other stops before they meet in Sukrara: neither is the straight one.
+        let fork: Put?
+        /// Two ways that start apart, or part at the `fork`: the upper one, and the lower one.
         let upper: [Put]
         let lower: [Put]
         /// The sensor, when what hears it stands in Sukrara's own column, one step away: they fan out of it.
@@ -135,11 +137,20 @@ public enum FlowLayout {
             func sends(_ p: Put) -> Bool { legs.contains { $0.a === p } }
             let ends = puts.filter { $0 !== sukrara && !outs.contains($0) && sent($0) && !sends($0) }
             let starts = puts.filter { !sent($0) && sends($0) }
+            var fork: Put?
+            if starts.count == 1 {
+                let next = legs.filter { $0.a === starts[0] }.map(\.b)
+                let apart = next.allSatisfy { b in
+                    b !== sukrara && after(b).contains(sukrara) && !next.contains { after($0).contains(b) }
+                }
+                if next.count == 2, apart { fork = starts[0] }
+            }
+            let heads = fork.map { f in legs.filter { $0.a === f }.map(\.b) } ?? starts
             var own: [[Put]] = [[], []]
-            if starts.count == 2 {
+            if heads.count == 2 {
                 own = [(0, 1), (1, 0)].map { i, other in
-                    let theirs = after(starts[other])
-                    return [starts[i]] + after(starts[i]).filter { !theirs.contains($0) && !ends.contains($0) }
+                    let theirs = after(heads[other])
+                    return [heads[i]] + after(heads[i]).filter { !theirs.contains($0) && !ends.contains($0) }
                 }
             }
             // a start with listeners of its own runs below: they stand under Sukrara
@@ -153,6 +164,7 @@ public enum FlowLayout {
                 let between = puts.filter { next.contains($0) && after($0).contains(d.b) }
                 if !between.isEmpty { twin = Twin(from: d.a, to: d.b, direct: d, on: between) }
             }
+            self.fork = fork
             self.twin = twin
             self.puts = puts
             self.legs = legs
@@ -308,7 +320,11 @@ public enum FlowLayout {
         } else if passes {
             for p in m.ends { p.y = under(lineHeight) }
         } else {
-            for p in pumps { p.y = -24 }
+            // over the way it isn't on; a stop of that way in its column needs a row of its own
+            for p in pumps {
+                let taken = m.puts.contains { $0 !== p && !m.ends.contains($0) && $0.col == p.col }
+                p.y = taken ? -2 * row : -24
+            }
             for p in apps {
                 let least = m.puts.filter { $0 !== p && $0.col == p.col }.map(\.y).min()
                 p.y = (least.flatMap { $0 < 0 ? $0 : nil } ?? -2) - 30
@@ -350,7 +366,7 @@ public enum FlowLayout {
             let last = m.puts.filter { $0.col == l.b.col - 1 }.map(\.x).max()!
             let k = FlowPoint(m.twin == nil ? last : max(last, b.x - 2 * abs(b.y - a.y) / 0.95), a.y)
             whole = [a] + cubic(k, b, 0, 2 * (b.y - k.y) / (b.x - k.x))
-        } else if m.ends.contains(l.b) || m.outs.contains(l.b) || (l.a === m.fan && !turned) {
+        } else if m.ends.contains(l.b) || m.outs.contains(l.b) || l.a === m.fork || (l.a === m.fan && !turned) {
             // out of one sensor, or out of Sukrara
             whole = cubic(a, b, 1.7 * s, 0.3 * s)
         } else if m.into(l.b).count > 1, l.b !== m.sukrara {
@@ -524,11 +540,11 @@ public enum FlowLayout {
         }
         if let t = m.twin { for p in t.on { p.x = bowed(t, apart, p.y, true) } }
         for p in m.puts { p.y += 10 }
-        let texts = m.puts.flatMap { p in
-            (p.lines + p.notes).enumerated().map { i, t in
+        let texts = m.puts.flatMap { p -> [FlowText] in
+            let top = p.y - lh * p.rows / 2
+            return (p.lines + p.notes).enumerated().map { i, t in
                 FlowText(
-                    place: p.place, text: t, x: names, y: p.y - lh * p.rows / 2 + lh * Double(i), start: true,
-                    note: i >= p.lines.count)
+                    place: p.place, text: t, x: names, y: top + lh * Double(i), start: true, note: i >= p.lines.count)
             }
         }
         let tracks = tracks(m, true, apart, 0, Boxes(texts: texts, wide: ink.width, lineHeight: lh))

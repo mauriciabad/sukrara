@@ -12,11 +12,15 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.PumpSetNow
+import app.mauri.sukrara.car.CarInflow
+import app.mauri.sukrara.car.CarModule
+import app.mauri.sukrara.car.CarRecord
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
@@ -38,7 +42,6 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.PumpArrows
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.SensorConflict
-import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -47,9 +50,11 @@ import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.AapsSystem
@@ -68,12 +73,14 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
+import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
@@ -118,6 +125,8 @@ import app.mauri.sukrara.integrations.IntegrationsModule
 import app.mauri.sukrara.integrations.aaps.AapsFeed
 import app.mauri.sukrara.integrations.broadcasts.BcState
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.garmin.ConnectIq
 import app.mauri.sukrara.integrations.garmin.GarminWatches
 import app.mauri.sukrara.integrations.garmin.WatchEntries
@@ -187,6 +196,7 @@ import app.mauri.sukrara.sensor.SensorModule
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.SensorGlucose
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
+import app.mauri.sukrara.sensor.juggluco.JugglucoTurns
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import app.mauri.sukrara.sensor.pairing.ReceiverIdState
 import app.mauri.sukrara.sensor.source.ReaderApps
@@ -195,7 +205,9 @@ import app.mauri.sukrara.sensor.source.SensorStatus
 import app.mauri.sukrara.settings.SettingsSpec
 import app.mauri.sukrara.share.FollowerModule
 import app.mauri.sukrara.share.ShareOwnerModule
+import app.mauri.sukrara.share.ble.AndroidNearbyCentral
 import app.mauri.sukrara.share.ble.NearbyStatus
+import app.mauri.sukrara.share.crypto.SdkNostrCrypto
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.FollowerNotifications
 import app.mauri.sukrara.share.follower.LeaveNotifications
@@ -207,6 +219,7 @@ import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.SeenWraps
 import app.mauri.sukrara.share.owner.followSource
 import app.mauri.sukrara.share.owner.requests.AndroidRequestNotifications
+import app.mauri.sukrara.share.transport.AndroidNetworkWatch
 import app.mauri.sukrara.widgets.WidgetPlacements
 import app.mauri.sukrara.widgets.WidgetsModule
 import kotlinx.coroutines.CancellationException
@@ -423,6 +436,28 @@ class AppGraph(
     }
 
     /**
+     * [spec] for everything that leaves this phone (sharing, uploads, the local servers, Health Connect, broadcasts, the watch): null
+     * while a change of whose glucose isn't finished ([outgoingSource], #402). A new sender takes this, never [spec].
+     */
+    val outgoing: Flow<SourceSpec?> by lazy { outgoingSource(source.data, inferred.filterNotNull().map { it.spec }) }
+
+    /** Whether all that is stored here is of the person shown now ([outgoing]'s gate alone). */
+    private val settled: Flow<Boolean> by lazy { source.data.map { it.settled }.distinctUntilChanged() }
+
+    /** While a change of whose glucose isn't finished, its moment: what is older is the person's before. */
+    private val leftAt: Flow<Instant?> by lazy {
+        source.data.map { r -> r.leftAt.takeIf { it > 0 }?.let(Instant::ofEpochMilli) }.distinctUntilChanged()
+    }
+
+    /** That change couldn't be finished for a while (a full phone): home says what waits for it. */
+    val changeUnfinished: Flow<Boolean> by lazy {
+        settled.transformLatest { done ->
+            if (!done) delay(CHANGE_LASTS_MS)
+            emit(!done)
+        }
+    }
+
+    /**
      * What this phone reads when no answer is stored ([inferredSource]): following another Sukrara (once unlocked: the
      * follow is credential-encrypted), what it read itself last (once unlocked: the history), a sensor pairing,
      * Juggluco on this phone after setup began (its welcome answered), else whose the history is. Not a migration:
@@ -529,7 +564,7 @@ class AppGraph(
                     .map { (it as? FollowState.Following)?.source }
                     .distinctUntilChanged()
             },
-            changed = ::forgetRings,
+            changed = { chosen -> forgetRings { chosen } },
         )
     }
 
@@ -550,7 +585,7 @@ class AppGraph(
                 medtrum = easyView,
                 heard = read.status != null || read.withheld.isNotEmpty(),
                 sets = sets,
-            ).takeIf { chosen.isEmpty() && s?.owner == true && it.any }
+            ).takeIf { it.counts(chosen, s) }
         }.distinctUntilChanged()
     }
 
@@ -566,10 +601,8 @@ class AppGraph(
             spec,
             monitor.pumpHub.state,
             data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
-        ) { used, signs, s, read, log ->
-            val theirs = s?.owner == false && (read.withheld.isNotEmpty() || PumpCard.siteEntries(log).any { !it.deleted })
-            (read.source == null || read.status == null) && (used != null || signs != null || theirs)
-        }.distinctUntilChanged()
+            PumpUnheard::of,
+        ).distinctUntilChanged()
     }
 
     /**
@@ -602,12 +635,17 @@ class AppGraph(
 
     /**
      * Where the alarms ring was answered about another pump than [pump] ("" = none): the answer goes, every alert rings as set
-     * and home asks again, also when its tip was closed for the pump before.
+     * and home asks again, also when its tip was closed for the pump before. [pump] is read after the answer, and only the
+     * answer it was read for goes: one given about a pump chosen meanwhile stays.
      */
-    private suspend fun forgetRings(pump: String) {
-        val stale = { s: AlertSettings -> s.rings.isNotEmpty() && (pump.isEmpty() || s.ringsPump != pump) }
-        if (!stale(alerts.store.settings.first())) return
-        alerts.store.updateSettings { if (stale(it)) it.copy(rings = emptySet()) else it }
+    private suspend fun forgetRings(pump: suspend () -> String) {
+        val said = alerts.store.settings.first()
+        if (said.rings.isEmpty()) return
+        val now = pump()
+        if (now.isNotEmpty() && said.ringsPump == now) return
+        alerts.store.updateSettings {
+            if (it.rings == said.rings && it.ringsPump == said.ringsPump) it.copy(rings = emptySet()) else it
+        }
         askRingsAgain()
     }
 
@@ -626,7 +664,8 @@ class AppGraph(
         ) { p, _ -> p }
             .collect {
                 alarmPump.value = PumpSystem.of(it)
-                forgetRings(it)
+                // not [it]: right after a choice the settings can come here first, with the pump before
+                forgetRings { pump.alarms.first() }
             }
 
     /**
@@ -639,7 +678,7 @@ class AppGraph(
     ) {
         source.update { it.answerPump(pump, same) }
         // an account's pump shows from this yes on: where the alarms ring was said of none, or of the person's before
-        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings("")
+        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings { "" }
         if (!same) monitor.pumpHubImpl.restart(pump)
     }
 
@@ -669,6 +708,22 @@ class AppGraph(
                     val next = r.copy(libreLinkUpPatient = settings.patient)
                     if (settings.patient == r.libreLinkUpPatient) next else next.maybeAnother(SourceKind.LibreLinkUp)
                 }
+        }
+
+    /** Which account the Dexcom Share source reads, kept in [source] next to the answer. */
+    val dexcomShareConfig: DexcomShareConfig =
+        object : DexcomShareConfig {
+            override val account: Flow<String> = source.data.map { it.dexcomShareAccount }.distinctUntilChanged()
+
+            override suspend fun set(
+                account: String,
+                samePerson: Boolean,
+            ) = source.update { r ->
+                val next = r.copy(dexcomShareAccount = account)
+                // signing out says nothing of another person
+                val another = account.isNotEmpty() && account != r.dexcomShareAccount
+                if (another && !samePerson) next.maybeAnother(SourceKind.DexcomShare) else next
+            }
         }
 
     /**
@@ -713,6 +768,7 @@ class AppGraph(
             when (s.kind) {
                 SourceKind.MiniMed -> SensorApp.MiniMedMobile
                 SourceKind.LibreLinkUp -> SensorApp.Libre
+                SourceKind.DexcomApp, SourceKind.DexcomShare -> SensorApp.Dexcom
                 SourceKind.PhoneApp -> SensorApp.Juggluco
                 SourceKind.Nightscout, SourceKind.Sensor, SourceKind.Sukrara -> return null
             }
@@ -723,6 +779,7 @@ class AppGraph(
         when (a) {
             SensorApp.MiniMedMobile -> integrations.miniMedPhone.installed()
             SensorApp.Libre -> ReaderApps.OFFICIAL.firstOrNull(::appInstalled)
+            SensorApp.Dexcom -> Service.Dexcom.packages.firstOrNull(::appInstalled)
             SensorApp.Juggluco -> JUGGLUCO_PACKAGE
         }?.takeIf { launch(it) != null }
 
@@ -761,6 +818,9 @@ class AppGraph(
             jugglucoWearMin = { jugglucoWear.value },
             // a lost memory reads Juggluco's history once more (what is stored already isn't added twice)
             jugglucoHistory = data.typedStore("juggluco-history", FillMemory.serializer(), FillMemory(), whenCorrupt = FillMemory()),
+            // a lost memory: the sensor that has run longest counts, as the first time
+            jugglucoSensors =
+                data.typedStore("juggluco-sensors", JugglucoTurns.serializer(), JugglucoTurns(), whenCorrupt = JugglucoTurns()),
             wakes = wakes,
             diag = { data.diagLog.log("sensor", it) },
         )
@@ -901,6 +961,7 @@ class AppGraph(
             canLogTreatments = { userUnlocked() && runCatching { treatments.canAdd() }.getOrDefault(false) },
             // the glucose notification IS the alert while one is up (docs/36), unless *Separate alert notifications*
             glucose = monitor.notification,
+            warmup = monitor.notification,
             // the set's reminders and the reservoir prompt: inputs once the stores are open (the pump hub replayed, the
             // log unlocked), so a restart never takes the set for a new one
             setCareRecord = data.typedStore("set_care", SetCareMemory.serializer(), SetCareMemory(), SetCareMemory()),
@@ -1038,6 +1099,7 @@ class AppGraph(
             // Settings › Metrics' coverage (a metric hidden for want of readings says why)
             stored = { from -> data.readings.window(from) },
             systemAccess = monitor.root.access,
+            car = { car.port },
             distribution = Store.distribution,
             updates = { updates },
             pensAvailable = { pens.available() },
@@ -1047,6 +1109,7 @@ class AppGraph(
             infusionSet = infusionSet,
             pump = monitor.pumpHub.state,
             sourceNow = flow { emitAll(pump.now) },
+            hiddenCountdowns = alerts.sensorEnd.hidden,
             clinicBanner =
                 combine(integrations.clinicUploadSet, home.bannerMemory.data) { set, memory ->
                     set == false && !memory.dismissed(BannerKind.ShareWithClinic, clock.now())
@@ -1072,6 +1135,10 @@ class AppGraph(
             source = spec,
             sourceName = flow { emitAll(monitor.hub.state) }.map { it.name }.distinctUntilChanged(),
             pumpArrows = pumpArrows,
+            accessReader =
+                combine(source.data.map { it.careLinkOnly }, flow { emitAll(pump.now) }) { careLinkOnly, now ->
+                    AccessReader.of(now.spec, careLinkOnly, now.pump)
+                }.distinctUntilChanged(),
             advanced = {
                 AppAdvanced(
                     spec,
@@ -1184,6 +1251,11 @@ class AppGraph(
             libreLinkUpState =
                 data.typedStore("librelinkup-source", LluSourceState.serializer(), LluSourceState(), whenCorrupt = LluSourceState()),
             libreLinkUpConfig = libreLinkUpConfig,
+            // a lost state forgets whose readings these are (another account isn't asked about once) and a lock's end
+            dexcomShareState =
+                data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), whenCorrupt = DexcomShareState()),
+            dexcomShareConfig = dexcomShareConfig,
+            dexcomShareServer = { BuildVariant.dexcomShareServer(app) },
             // a lost state checks MiniMed Mobile again and learns the pump's grid again: nothing is read wrong meanwhile
             miniMedState =
                 data.typedStore(
@@ -1233,6 +1305,7 @@ class AppGraph(
                             source ?: SourceId.Libre3,
                             // the length the sensor itself reports; Juggluco reports none (its is the person's setting)
                             if (source != null) it.wearMin else 0,
+                            it.scannedEpoch.takeIf { s -> s > 0 }?.let(Instant::ofEpochSecond),
                         )
                     }
                 },
@@ -1250,7 +1323,9 @@ class AppGraph(
                     }
                 }.filterNotNull().distinctUntilChanged(),
             libreViewLogin = data.libreViewLogin,
-            role = spec,
+            role = outgoing,
+            settled = settled,
+            stores = { data.storage.trouble.first() == null },
             jugglucoIsSource = spec.map { it?.kind == SourceKind.PhoneApp },
             http = data.http,
             clock = clock,
@@ -1258,8 +1333,19 @@ class AppGraph(
             log = { data.diagLog.log("integrations", it) },
             // a pen entry waits for its session to close (the pens module is built on first use)
             uploadHold = UploadHold { pens.uploadHold.until(it) },
-            // Sukrara Aura shows what the card and the glucose notification show
-            glucose = flow { emitAll(monitor.hub.state) },
+            // Sukrara Aura shows what the card and the glucose notification show, and never a reading of the person before
+            glucose =
+                flow {
+                    emitAll(
+                        combine(monitor.hub.state, leftAt) { g, at ->
+                            if (at == null) {
+                                g
+                            } else {
+                                g.copy(latest = g.latest?.takeIf { it.t >= at }, recent = g.recent.filter { it.t >= at })
+                            }
+                        },
+                    )
+                },
             connectIq =
                 BuildVariant.connectIq(app) { data.diagLog.log("integrations", it) }
                     ?: ConnectIq(app) { data.diagLog.log("integrations", it) },
@@ -1278,6 +1364,7 @@ class AppGraph(
             omnipod5Again = ::omnipod5Again,
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },
             restartPump = { id -> monitor.pumpHubImpl.restart(id) },
+            movePump = { from, to -> monitor.pumpHubImpl.moved(from, to) },
             omnipod5On = pump.omnipod5,
             whosePump = flow { emitAll(pump.whose) },
             answerPump = ::answerPump,
@@ -1359,43 +1446,44 @@ class AppGraph(
     }
 
     /**
+     * Whose glucose and where from, and THE change of it. The hub's readings: it also clears this phone's recent readings kept for the
+     * next restart.
+     */
+    internal val sources: AppSources by lazy {
+        AppSources(
+            source,
+            spec,
+            hubReadings,
+            data.treatments,
+            leaving = integrations::leavePerson,
+            left = { resetMonitoring() },
+            anotherPerson = { was, now ->
+                // the other person's site is only offered to confirm
+                if (now.kind == SourceKind.Nightscout && was.nightscoutUrl.isNotEmpty()) siteSource.confirm(was.nightscoutUrl)
+                // still the same link (yours ↔ someone else's): the wearer's history comes again
+                if (now.stream) follower.engine.refetch()
+            },
+            setFence = ::setFence,
+            // the other person's pump history goes with their glucose
+            forgetPump = { monitor.pumpHubImpl.forget() },
+            reread = { checkNotNull(withTimeoutOrNull(REREAD_MS) { monitor.hubImpl.reread() }) { "the hub still holds the readings" } },
+            late = { if (spec.first()?.stream == true) follower.engine.refetch() },
+            clock = clock,
+            scope = scope,
+        )
+    }
+
+    /**
      * [kind] (LibreLinkUp, CareLink) reads another person from now on (the person said so): the one before's history goes
      * first, and the other sources' site and sign-ins were theirs.
      */
-    private suspend fun anotherPersonRead(kind: SourceKind) {
-        integrations.leavePerson(except = kind)
-        source.update { it.forAnotherPerson(except = kind) }
-        hubReadings.deleteAll()
-        data.treatments.deleteAll()
-        monitor.pumpHubImpl.forget()
-        resetMonitoring()
-    }
+    private suspend fun anotherPersonRead(kind: SourceKind) = sources.another(kind)
 
     override val setup by lazy {
         SetupModule(
             context = app,
             setupStore = data.typedStore("setup", SetupRecord.serializer(), SetupRecord(), whenCorrupt = SetupRecord()),
-            // the hub's readings: a change of whose glucose also clears this phone's recent readings kept for the next restart
-            sources =
-                AppSources(
-                    source,
-                    spec,
-                    hubReadings,
-                    data.treatments,
-                    leaving = integrations::leavePerson,
-                    // the other person's pump history goes with their glucose
-                    left = {
-                        monitor.pumpHubImpl.forget()
-                        resetMonitoring()
-                    },
-                    anotherPerson = { was, now ->
-                        // the other person's site is only offered to confirm
-                        if (now.kind == SourceKind.Nightscout && was.nightscoutUrl.isNotEmpty()) siteSource.confirm(was.nightscoutUrl)
-                        // still the same link (yours ↔ someone else's): the wearer's history comes again
-                        if (now.stream) follower.engine.refetch()
-                    },
-                    setFence = ::setFence,
-                ),
+            sources = sources,
             hub = monitor.hub,
             sharing =
                 EngineOwnerSharing(shareOwner.ownerEngine, scope, data.settings, diag = { data.diagLog.log("sharing", it) }) {
@@ -1453,6 +1541,8 @@ class AppGraph(
             site = siteSource,
             // LibreLinkUp's Connect step (its own account; *Sign in as …* with THE LibreView account)
             llu = AppLluSource(integrations.libreLinkUpSource, data.libreViewLogin),
+            // Dexcom Share's Connect step
+            dexcom = AppDexcomSource(integrations.dexcomShareSource),
             miniMed =
                 AppMiniMedSetup(
                     app,
@@ -1466,6 +1556,7 @@ class AppGraph(
                 ),
             // what a source change says stays: a sensor's pairing only when one is paired
             sensorPaired = { sensor.pairings.exists() },
+            sourceReads = { sourceReadiness(it) != Readiness.Nothing },
             sensorRead = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile?.id },
             libre3Read = { (sensor.pairings.load() as? PairingLoad.Ok)?.pairing?.profile == SensorProfile.Libre3 },
             // *Read your sensor directly?*: the LibreLinkUp account's sensor when known, else the Libre 3 app here
@@ -1624,7 +1715,6 @@ class AppGraph(
             integrations.nightscoutAccount,
             integrations.nightscoutSource,
             nightscoutSourceConfig,
-            moved = { from, to -> monitor.pumpHubImpl.moved(NsPump.sourceId(from), NsPump.sourceId(to)) },
             unasked = { source.update { it.maybeAnother(SourceKind.Nightscout) } },
         )
     }
@@ -1634,10 +1724,11 @@ class AppGraph(
         val info = NotificationGroups.Group.INFO
         val notifications =
             FollowerNotifications(app, Channels.REQUESTS, info.key) {
-                NotificationGroups.post(app, NotificationIds.FOLLOWING, it, info, Channels.REQUESTS)
+                NotificationGroups.post(app, NotificationIds.FOLLOWING, Channels.REQUESTS, it)
             }
         FollowerModule(
-            context = app,
+            network = AndroidNetworkWatch(app),
+            nearby = { identity -> AndroidNearbyCentral(app, SdkNostrCrypto(), identity) },
             secure = data.secureStore,
             http = data.http,
             // the database first: before the unlock it refuses, and this block runs again at the next use (the typed
@@ -1680,7 +1771,7 @@ class AppGraph(
                     NotificationGroups.cancel(app, NotificationIds.LEAVE_UNTOLD, info)
                 } else {
                     delay(LeaveSender.WAIT_MS)
-                    NotificationGroups.post(app, NotificationIds.LEAVE_UNTOLD, untold.untold(wearer), info, Channels.REQUESTS)
+                    NotificationGroups.post(app, NotificationIds.LEAVE_UNTOLD, Channels.REQUESTS) { untold.untold(wearer) }
                 }
             }
         }
@@ -1709,6 +1800,7 @@ class AppGraph(
                     when (kind) {
                         SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                         SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                        SourceKind.DexcomShare -> integrations.dexcomShareSource.sensorLife
                         SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                         else -> null
                     }
@@ -1794,6 +1886,7 @@ class AppGraph(
                 when (kind) {
                     SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                     SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                    SourceKind.DexcomShare -> integrations.dexcomShareSource.sensorLife
                     SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                     else -> null
                 }?.map { Triple(it?.start, it?.end, it?.manual == true) }
@@ -1889,10 +1982,10 @@ class AppGraph(
             pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
             answer = { alerts.setCare?.answerRefill(it) },
             reminded = flow { emitAll(alerts.setCare?.reminded ?: flowOf(0L)) },
-            // the set-and-sensor hint (docs/54 L3): her own sensor's end, and the day she closed it for
+            // the set-and-sensor hint (docs/54 L3): her own sensor's end (past it too: still due), and the day she closed it for
             sensorEnd =
                 monitor.hub.state
-                    .map { s -> (s.sensor as? SensorState.Active)?.endsAt?.takeIf { s.spec?.owner == true } }
+                    .map { s -> s.sensor.endsAt?.takeIf { s.spec?.owner == true } }
                     .distinctUntilChanged(),
             sameDayClosed = flow { emitAll(alerts.setCare?.sameDayClosed ?: flowOf(0L)) },
             closeDay = { alerts.setCare?.closeSameDay(it) },
@@ -1919,6 +2012,7 @@ class AppGraph(
                 widgets.presence.placed.value
             },
             widgetPinnable = { widgets.presence.canPin() },
+            car = { car.port.state },
             treatmentLog = { treatments.log },
             sharing = { shareOwner.ownerEngine.state },
             nearbyFollowers = { shareOwner.ownerEngine.nearbyLinks.map { links -> links.mapTo(HashSet()) { it.follower } } },
@@ -1931,7 +2025,9 @@ class AppGraph(
             penReadOf = { pens.lastRead.map { r -> r?.let { PenRead(it.first, it.second) } } },
             clinicUploadSet = { integrations.clinicUploadSet },
             clinicBehind = { integrations.libreView.glucoseBehind },
+            earlierWaits = { integrations.libreView.glucoseWaits },
             libreAppStopped = { integrations.libreView.libreAppStopped },
+            changeUnfinished = { changeUnfinished },
             updateChecksOff = { updateSuggestion?.checksOff ?: emptyFlow() },
             clinicMarks = { integrations.libreView.entryMarks.map { m -> m?.let(::LibreViewMarks) } },
             untestedSensor =
@@ -2145,6 +2241,34 @@ class AppGraph(
             lockLook = SurfaceSettings.lockLook(data.settings),
             olderHistory = monitor.olderHistory,
             pump = monitor.pumpHub.state,
+            // `car` is built only as this is collected: the widgets don't need it to stand
+            connected = flow { emitAll(car.port.state.map { it.connected }) },
+        )
+    }
+
+    /** The glucose on the music's cover in Android Auto (docs/58): nothing runs until a car connects and the switch is on. */
+    val car by lazy {
+        CarModule(
+            context = app,
+            scope = scope,
+            dispatchers = dispatchers,
+            clock = clock,
+            from =
+                CarInflow(
+                    // this phone's own: its car, also while a follower mirrors the wearer's settings
+                    choices = CarSettings.choices(data.settings),
+                    glucose = monitor.hub.state,
+                    treatments = recentTreatments,
+                    config = graphConfig,
+                    stored = monitor.storedHistory,
+                    older = monitor.olderHistory,
+                    pump = monitor.pumpHub.state,
+                    ticks = monitor.freshnessTicks,
+                    facts = BuildVariant.carFacts(app),
+                ),
+            record = data.typedStore("car", CarRecord.serializer(), CarRecord(), whenCorrupt = CarRecord()),
+            access = CarMusicAccess(app),
+            log = { data.diagLog.log("car", it) },
         )
     }
 
@@ -2199,9 +2323,9 @@ class AppGraph(
                     channel = Channels.REQUESTS,
                     group = info.key,
                     time = { ClockText.time(it) },
-                    post = { NotificationGroups.post(app, NotificationIds.REQUESTS, it, info, Channels.REQUESTS) },
+                    post = { NotificationGroups.post(app, NotificationIds.REQUESTS, Channels.REQUESTS, it) },
                     remove = { NotificationGroups.cancel(app, NotificationIds.REQUESTS, info) },
-                    postLeft = { NotificationGroups.post(app, NotificationIds.FOLLOWER_LEFT, it, info, Channels.REQUESTS) },
+                    postLeft = { NotificationGroups.post(app, NotificationIds.FOLLOWER_LEFT, Channels.REQUESTS, it) },
                 ),
             // what followers on *Settings from: Wearer* use (cold: the alert runtime is built when the engine reads it)
             mirrored = WearerSettingsSource(data.settings, flow { emitAll(alerts.store.settings) }),
@@ -2221,6 +2345,7 @@ class AppGraph(
             // the pump for followers (docs/54 P1): what this phone's hub reads, her usual and peak by her own settings
             pump = toldPump(),
             pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
+            mine = { outgoing.first()?.owner == true },
         )
     }
 
@@ -2269,9 +2394,7 @@ class AppGraph(
                         DraftNotificationPorts(
                             channel = Channels.TREATMENT_DRAFT,
                             group = info.key,
-                            post = { n ->
-                                NotificationGroups.post(app, NotificationIds.TREATMENT_DRAFT, n, info, Channels.TREATMENT_DRAFT)
-                            },
+                            post = { NotificationGroups.post(app, NotificationIds.TREATMENT_DRAFT, Channels.TREATMENT_DRAFT, it) },
                             cancel = { NotificationGroups.cancel(app, NotificationIds.TREATMENT_DRAFT, info) },
                         )
                     },
@@ -2285,6 +2408,7 @@ class AppGraph(
             pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
             // the reservoir prompt's refill, unanswered: the quick actions dialog opens on *Set* at its time
             pendingRefill = { alerts.setCare?.pendingRefill?.first() },
+            leftAt = { leftAt.first() },
         )
     }
 
@@ -2356,7 +2480,7 @@ class AppGraph(
                     readsChannel = Channels.PEN_RESULTS,
                     checkChannel = Channels.PEN_CHECK,
                     group = info.key,
-                    post = { kind, n -> NotificationGroups.post(app, id(kind), n, info, channel(kind)) },
+                    post = { kind, build -> NotificationGroups.post(app, id(kind), channel(kind), build) },
                     cancel = { kind -> NotificationGroups.cancel(app, id(kind), info) },
                 ),
         )
@@ -2441,7 +2565,10 @@ class AppGraph(
             step("known names") { KnownNames(this@AppGraph).start() }
             step("support") { SupportKeeper(this@AppGraph).start() }
             must("widgets") { widgets.start() }
+            step("car") { car.start() }
             must("sign-ins") { integrations.load(scope) }
+            // a change of whose glucose that Android cut: the history of the person before goes before anything more is read
+            step("person before") { sources.goOn() }
             step("integrations") { integrations.start(scope) }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)
@@ -2565,9 +2692,11 @@ class AppGraph(
             }
             // the alerts' source follows *Settings from* (the wearer's alerts, or rules run here)
             step("settingsFrom") { scope.keep("settingsFrom") { followerSettings.keepAlertSource() } }
+            // alert settings an earlier version stored: whether the night was ever set is said once
+            step("night") { scope.keep("night") { followerSettings.settleNight() } }
             // sharing runs while this phone reads your glucose first-hand (needs an identity: created / restored in
             // Settings › Sharing)
-            step("share") { scope.keep("share", vital = true) { shareOwner.ownerEngine.followSource(spec, scope) } }
+            step("share") { scope.keep("share", vital = true) { shareOwner.ownerEngine.followSource(outgoing, scope) } }
             must("follower", late = { startMonitoring(StartReason.App) }) { follower.engine.load() }
             step("follows") {
                 followFoundBehind()
@@ -2596,6 +2725,12 @@ class AppGraph(
 
             // its account is credential-encrypted: nothing to ask LibreLinkUp before the unlock
             SourceKind.LibreLinkUp -> if (unlocked.value) integrations.libreLinkUpSource else null
+
+            // its account is credential-encrypted: nothing to ask Dexcom before the unlock
+            SourceKind.DexcomShare -> if (unlocked.value) integrations.dexcomShareSource else null
+
+            // not built: never offered, so never stored
+            SourceKind.DexcomApp -> null
 
             // the follower engine's identity and state are credential-encrypted: nothing to follow before the unlock
             SourceKind.Sukrara -> if (unlocked.value) follower.engine.takeIf { it.isFollowing() } else null
@@ -2648,6 +2783,19 @@ class AppGraph(
                 }
             }
 
+            // signed in (the Connect step); a refused password later is the source's own state
+            SourceKind.DexcomShare -> {
+                when {
+                    !unlocked.value -> Readiness.AfterUnlock
+                    dexcomShareConfig.account.first().isNotEmpty() -> Readiness.Ready
+                    else -> Readiness.Nothing
+                }
+            }
+
+            SourceKind.DexcomApp -> {
+                Readiness.Nothing
+            }
+
             SourceKind.Sukrara -> {
                 when {
                     !unlocked.value -> Readiness.AfterUnlock
@@ -2672,6 +2820,27 @@ class AppGraph(
     /** Whether the source talks to the sensor over Bluetooth: the sensor Sukrara reads (not Juggluco, not a stream). */
     private fun needsBluetooth(): Flow<Boolean> = spec.map { it?.readsSensor == true }
 
+    /** What an alarm's page draws its card with (#368), as every card; its age moves on without a reading too. */
+    fun alarmGlucose(): Flow<AlarmGlucose> =
+        combine(
+            monitor.hub.state,
+            recentTreatments,
+            graphConfig,
+            // a setting that can't be read shows nothing over the lock screen
+            data.settings.flow(SurfaceSettings.LockScreen).keptReading("alarm on the lock screen") { false },
+            everyTick(),
+        ) { glucose, treatments, config, onLockScreen, _ ->
+            AlarmGlucose(glucose, treatments, config, clock.now(), onLockScreen)
+        }
+
+    private fun everyTick(): Flow<Unit> =
+        flow {
+            while (true) {
+                emit(Unit)
+                delay(CARD_TICK_MS)
+            }
+        }
+
     /**
      * THE treatments of the last [TREATMENTS_WINDOW] (and any later), the window moving forward every hour: one query
      * for the glucose notification, the alert runtime and the widgets. None before the unlock (they are
@@ -2684,7 +2853,12 @@ class AppGraph(
                     emit(clock.now() - TREATMENTS_WINDOW)
                     delay(Duration.ofHours(1).toMillis())
                 }
-            }.flatMapLatest { from -> data.treatments.since(from) }
+            }.flatMapLatest { from ->
+                // another person's insulin never counts as this one's, nor mutes their alert, while its delete isn't done (#402)
+                leftAt.flatMapLatest { at ->
+                    data.treatments.since(from).map { all -> if (at == null) all else all.filter { it.modifiedAt >= at } }
+                }
+            }
         }.keptReading("recent treatments") { emptyList() }
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
     }
@@ -2744,8 +2918,17 @@ class AppGraph(
         val ALERT_NEWS: Duration = Duration.ofMinutes(5)
         val TREATMENTS_WINDOW: Duration = Duration.ofHours(25)
 
+        /** An alarm's page moves its card's age on this often: well under the minute the card counts in. */
+        const val CARD_TICK_MS = 10_000L
+
         /** A config nobody draws with stops being read after this (a screen rotation keeps it). */
         const val SHARE_STOP_MS = 5_000L
+
+        /** A change of whose glucose lasts this long before home says so: a year of readings goes in a few seconds. */
+        const val CHANGE_LASTS_MS = 20_000L
+
+        /** How long the hub may take to read the stored readings again. */
+        const val REREAD_MS = 10_000L
 
         /** How long the pump hub may take to put a pump off the card. */
         const val OFF_CARD_MS = 5_000L

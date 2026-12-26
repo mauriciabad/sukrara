@@ -21,13 +21,17 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** What a test's fake notification shade shows: one entry per group slot. */
@@ -41,14 +45,26 @@ class FakePresenter : AlertPresenter {
     /** How many times an alert waited for its turn to ring ([beforeRing]: every loud post, never a silent one). */
     var waits = 0
 
+    /** How long each of them waits (ms). */
+    var turn = 0L
+
     override suspend fun beforeRing() {
         waits++
+        delay(turn)
     }
 
     /** Every post of an alert: its kind, the value it showed, without sound or not, and when (#195). */
     val posts = mutableListOf<Post>()
 
-    data class Post(val kind: AlertKind, val mgdl: Int?, val silent: Boolean, val now: Long, val id: String = "")
+    /** [alarm]: like an alarm, as the notifier reads it from the settings it is given (`AlertNotifier`). */
+    data class Post(
+        val kind: AlertKind,
+        val mgdl: Int?,
+        val silent: Boolean,
+        val now: Long,
+        val id: String = "",
+        val alarm: Boolean = false,
+    )
 
     /** Groups the person swiped or tapped away (gone from the shade, [isShowing] false). */
     val gone = mutableSetOf<AlertGroup>()
@@ -64,7 +80,7 @@ class FakePresenter : AlertPresenter {
         slots[firing.kind.group] = firing.kind.wire
         gone.remove(firing.kind.group)
         log += (if (silent) "resume " else "show ") + firing.kind.wire
-        posts += Post(firing.kind, firing.reading?.mgdl, silent, now, firing.id)
+        posts += Post(firing.kind, firing.reading?.mgdl, silent, now, firing.id, settings.rule(firing.kind).alarm || firing.escalated)
         this.who += who
     }
 
@@ -75,7 +91,7 @@ class FakePresenter : AlertPresenter {
         log += (if (silent) "plain resume " else "plain ") + firing.kind.wire
     }
 
-    override fun showProblem(group: AlertGroup, silent: Boolean) {
+    override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
         slots[group] = "problem"
         log += (if (silent) "problem resume " else "problem ") + group.wire
     }
@@ -105,6 +121,48 @@ class FakePresenter : AlertPresenter {
         pump.remove(kind)
         pumpLog += "clear ${kind.wire}"
     }
+
+    /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10). */
+    val endedLog = mutableListOf<String>()
+
+    /** How each one sounds: no data like an alarm, at notification volume, or null: no data off, no sound. */
+    val endedAlarm = mutableListOf<Boolean?>()
+
+    override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) {
+        endedAlarm += alarm
+        endedLog += (if (silent) "show " else "ring ") + who + if (sure) "" else ", not sure"
+    }
+
+    override fun clearSensorEnded() {
+        endedLog += "clear"
+    }
+}
+
+/** [base], and what a person reads on each alert's notification: its kind, its glucose and how old that looks. */
+class ReadPresenter(private val base: FakePresenter) : AlertPresenter by base {
+    private val texts = HashMap<AlertGroup, String>()
+
+    /** What [group]'s notification says ("low 63 late"), or null: none is on screen. */
+    fun says(group: AlertGroup): String? = texts[group].takeIf { base.isShowing(group) }
+
+    override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
+        base.show(firing, settings, silent, who, relaxedMin, now)
+        val look = firing.reading?.let { AlertLiveValue.look(it, now) }
+        texts[firing.kind.group] =
+            listOfNotNull(
+                firing.kind.wire,
+                look?.mgdl,
+                "late".takeIf { look?.late == true && !look.struck },
+                "old".takeIf { look?.struck == true },
+                "no response".takeIf { firing.escalated },
+                "less often".takeIf { relaxedMin > 0 },
+            ).joinToString(" ")
+    }
+
+    override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) {
+        base.showMuted(group, side, kind, until, settings, now)
+        texts[group] = "${side.wire} muted"
+    }
 }
 
 /** The checklist's notification (SPEC §9): `true` a post with sound, `false` without, null a clear. */
@@ -123,15 +181,21 @@ class FakeHighCheck : HighCheckPresenter {
 class FakeAlarm : AlertAlarm {
     var at: Long? = null
 
+    /** Every time it was set. */
+    val sets = mutableListOf<Long?>()
+
     override fun set(at: Long?) {
         this.at = at
+        sets += at
     }
 }
 
 /** One phone's alert runtime over in-memory stores that outlive it (a "process death" = a new [runtime()]). */
-class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L))) {
+class AlertRig(
+    val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_040L)),
+    val record: StateStore<AlertRecord> = InMemoryStateStore(AlertRecord()),
+) {
     val settingsRepo = InMemorySettingsRepository()
-    val record = InMemoryStateStore(AlertRecord())
 
     /** The pump in use when *Alert sources* is answered. */
     var pump = "miniMed"
@@ -141,6 +205,13 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     val highCheck = FakeHighCheck()
     val treatments = MutableStateFlow<List<Treatment>>(emptyList())
     var published = AlertUiState()
+        set(value) {
+            field = value
+            publishes += value
+        }
+
+    /** Every [published], in order. */
+    val publishes = mutableListOf<AlertUiState>()
 
     /** The last plan the runtime saved for the time before the first unlock (lockedboot). */
     var lockedBoot: LockedBootPlan? = null
@@ -150,26 +221,59 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
 
     /** Whether the phone is locked (the runtime reads it at every ring, #248); it starts so, in a pocket. */
     var locked = true
+
+    /** Runs as the runtime asks that: a ring is decided by then, and not posted yet. */
+    var asksLocked: () -> Unit = {}
+
+    /** The diagnostic log's lines. */
+    val logged = mutableListOf<String>()
+
+    /** The diagnostic log's events: what rang and how. */
+    val said = mutableListOf<String>()
     private var ids = 0
 
-    fun runtime(ringsHold: (String, Long) -> Boolean = { _, _ -> true }) =
-        AlertRuntime(
-            store,
-            treatments,
-            presenter,
-            alarm,
-            { },
-            { published = it },
-            clock,
-            newId = { "id${++ids}" },
-            lockedBoot = { lockedBoot = it },
-            elapsed = { elapsed },
-            zone = { ZoneOffset.UTC },
-            locked = { locked },
-            highCheckPresenter = highCheck,
-            log = { SentLog.line(it) },
-            ringsHold = ringsHold,
-        )
+    /** Where the phone is. */
+    var zone: ZoneId = ZoneOffset.UTC
+
+    fun runtime(
+        stored: Flow<List<Treatment>> = treatments,
+        presenter: AlertPresenter = this.presenter,
+        calls: AndroidCalls = AndroidCalls.Direct,
+        alarmCalls: AndroidCalls = AndroidCalls.Direct,
+        alarm: AlertAlarm = this.alarm,
+        events: AlertEventSink = AlertEventSink { },
+        asked: SourceAsked? = null,
+        ringsHold: (String, Long) -> Boolean = { _, _ -> true },
+    ) = AlertRuntime(
+        store,
+        stored,
+        presenter,
+        alarm,
+        events,
+        { published = it },
+        clock,
+        newId = { "id${++ids}" },
+        lockedBoot = { lockedBoot = it },
+        elapsed = { elapsed },
+        zone = { zone },
+        locked = {
+            asksLocked()
+            locked
+        },
+        highCheckPresenter = highCheck,
+        log = {
+            logged += it
+            SentLog.line(it)
+        },
+        logEvent = {
+            said += it
+            SentLog.line(it)
+        },
+        ringsHold = ringsHold,
+        calls = calls,
+        alarmCalls = alarmCalls,
+        asked = asked,
+    )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)
 

@@ -12,6 +12,10 @@ protocol AlertNotifying {
     /// = shown again without sound (another cause, a relaunch).
     func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool)
     func clearPump(_ kind: PumpAlertKind)
+    /// *Sensor ended* (SPEC §10): `sure` false = only that no readings come past the last end known; `sound` false = shown
+    /// again without sound (a relaunch).
+    func postSensorEnded(sure: Bool, sound: Bool)
+    func clearSensorEnded()
     /// The unexplained-high checklist (SPEC §9): `sound` false = shown without sound (a relaunch, or her Alert sources
     /// quiet highs).
     func postHighCheck(sound: Bool)
@@ -31,11 +35,20 @@ protocol AlertNotifying {
     func log(_ line: String)
     /// The passive "Sukrara stopped monitoring" note with why (`reason`, the panel's line); nil removes it.
     func monitoringStopped(_ reason: String?)
+    /// The person let go of the sensor themselves: the same note, `what` as it is.
+    func monitoringEnded(_ what: String)
+    /// Everything that rings from now on if nothing new comes, whole, soonest first (`RingsAhead`): the iPhone hands it to
+    /// iOS, which rings with the app dead. The Mac never plans.
+    func plan(_ rings: [RingAhead])
 }
 
 extension AlertNotifying {
+    func plan(_ rings: [RingAhead]) {}
+    func monitoringEnded(_ what: String) {}
     func postHighCheck(sound: Bool) {}
     func clearHighCheck() {}
+    func postSensorEnded(sure: Bool, sound: Bool) {}
+    func clearSensorEnded() {}
 
     func post(_ firing: AlertFiring, sound: Bool, category: String) {
         post(firing, sound: sound, category: category, escalated: false)
@@ -53,6 +66,48 @@ protocol NotificationPosting {
     func removeDelivered(ids: [String])
     /// Whether Time Sensitive delivery is on for the app (System Settings > Notifications).
     var timeSensitiveAllowed: Bool { get }
+    /// What rings later if nothing new comes, whole: what was planned before and isn't here goes.
+    func plan(_ notes: [PlannedNote])
+}
+
+extension NotificationPosting {
+    func plan(_ notes: [PlannedNote]) {}
+}
+
+/// A notification that rings at a time to come (the iPhone's; `RingsAhead`).
+struct PlannedNote {
+    let at: Date
+    /// The same ring planned again has the same id.
+    let id: String
+    let content: UNNotificationContent
+}
+
+/// Whether macOS lets Sukrara post Time Sensitive notifications on this Mac. Decided from the build's entitlement
+/// (`Entitlements.timeSensitive`: only a build with a provisioning profile has it) and what the person allows
+/// (`UNNotificationSettings.timeSensitiveSetting`), re-read at launch, on activation and when the panel opens. Whether
+/// Sukrara uses it is the person's choice ([FocusStatus], #184).
+enum TimeSensitive: Equatable {
+    /// Sukrara may post Time Sensitive notifications.
+    case on
+    /// The build may post Time Sensitive, but the person turned it off for Sukrara (System Settings › Notifications).
+    case turnedOff
+    /// The build has no Time Sensitive entitlement (built without a provisioning profile).
+    case unavailable
+
+    /// `setting` is the system's answer, `entitled` the build's entitlement, `permission` whether notifications were
+    /// asked for yet: before that the system's answer means nothing, and an entitled build may post Time Sensitive. An
+    /// entitled build the system still reports as not supported is told the truth: it can't.
+    init(setting: UNNotificationSetting, entitled: Bool, permission: NotificationPermission) {
+        if setting == .enabled {
+            self = .on
+        } else if !entitled {
+            self = .unavailable
+        } else if permission == .notAsked {
+            self = .on
+        } else {
+            self = setting == .disabled ? .turnedOff : .unavailable
+        }
+    }
 }
 
 /// Builds the alert notifications: self-contained text in the user's language, the pack sound (copied where
@@ -65,6 +120,15 @@ final class Notifier: AlertNotifying {
     /// The unexplained-high checklist's notification (SPEC §9): its value is `highCheckSide`.
     nonisolated static let highCheckKey = "highCheck"
     nonisolated static let highCheckSide = "high_check"
+    /// *Sensor ended*'s notification (SPEC §10): its value is `sensorEndedSide`.
+    nonisolated static let sensorEndedKey = "sensorEnded"
+    nonisolated static let sensorEndedSide = "sensor_ended"
+    /// Set (the alert's kind) on what rings like an alarm by the settings: the iPhone's center rings the system's alarm.
+    nonisolated static let alarmKey = "alarm"
+    /// What an alarm of the system says for it.
+    nonisolated static let alarmTitleKey = "alarmTitle"
+    /// The file the notification's sound is, when it is one of the packs' (a notification doesn't tell it).
+    nonisolated static let soundKey = "sound"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
     nonisolated static let monitoringStoppedID = "app.mauri.sukrara.monitoring-stopped"
 
@@ -77,6 +141,8 @@ final class Notifier: AlertNotifying {
     private let throughFocus: () -> Bool
     /// The glucose unit now (`general.unit`): the body writes the value in it.
     private let unit: () -> GlucoseUnit
+    /// The time zone the night's hours are read in.
+    private let zone: () -> TimeZone
     /// Why no data comes now, when the source knows and it isn't an error (LibreView's maintenance): the no-data
     /// alert's words say it (contracts/alerts/copy.json `why`); its timing never changes. Set by the app model.
     var why: () -> AlertText.Why? = { nil }
@@ -97,9 +163,10 @@ final class Notifier: AlertNotifying {
     init(
         center: any NotificationPosting, sounds: SoundLibrary?, text: AlertText = .preferred(), clock: any TimeSource,
         unit: @escaping () -> GlucoseUnit = { .mgdl }, throughFocus: @escaping () -> Bool = { false },
-        settings: @escaping () -> AlertSettings
+        zone: @escaping () -> TimeZone = { .current }, settings: @escaping () -> AlertSettings
     ) {
         self.unit = unit
+        self.zone = zone
         self.throughFocus = throughFocus
         self.center = center
         self.sounds = sounds
@@ -108,26 +175,12 @@ final class Notifier: AlertNotifying {
         self.settings = settings
     }
 
+    /// The settings an alert rings with at `t`: the night's rules in its hours (SPEC §1), then *like an alarm* only where her Alert
+    /// sources leave it (§2). In this order: the night's rules replace every kind's, and what was softened with them (#385).
+    private func rules(at t: Date) -> AlertSettings { settings().at(t, in: zone()).ringing() }
+
     func post(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool) {
-        // like an alarm only where her Alert sources leave it (SPEC §2)
-        let s = settings().ringing()
-        let content = UNMutableNotificationContent()
-        let why = why()
-        content.title = text.title(f, escalated: escalated, why: why)
-        var words = text
-        words.unit = unit()
-        words.stale = stale
-        content.body = words.body(f, now: clock.now, why: why)
-        // this Mac is the one to update: *Update* comes first (copy.json `why: update`)
-        content.categoryIdentifier =
-            f.kind == .noData && why == .update(thisApp: true) ? category + AlertNotificationIDs.updateSuffix : category
-        content.threadIdentifier = AlertNotificationIDs.alertCategory
-        content.userInfo = [Self.sideKey: f.kind.side.rawValue, Self.firingKey: f.id]
-        // a post without sound (its value updated, shown again silently, after an action or a relaunch, #195) never
-        // presents a banner again: passive, it only replaces what the list shows; the ring already broke through
-        content.interruptionLevel =
-            !sound ? .passive : (s[f.kind].alarm || escalated) && timeSensitive() ? .timeSensitive : .active
-        content.sound = sound ? notificationSound(f.kind, s) : nil
+        let content = content(f, sound: sound, category: category, escalated: escalated, at: clock.now)
         let group = f.kind.group
         let mine = next(group)
         center.add(
@@ -143,6 +196,63 @@ final class Notifier: AlertNotifying {
         }
         eventLog?.write("alert \(f.kind.rawValue) n=\(f.n) \(sound ? "posted" : "resumed silently")")
     }
+
+    /// `f`'s notification as it reads and rings at `now` (a planned ring's: its time).
+    private func content(
+        _ f: AlertFiring, sound: Bool, category: String, escalated: Bool, at now: Date, planned: Bool = false
+    ) -> UNMutableNotificationContent {
+        let s = rules(at: now)
+        let content = UNMutableNotificationContent()
+        let why = why()
+        content.title = text.title(f, escalated: escalated, why: why)
+        var words = text
+        words.unit = unit()
+        words.stale = stale
+        content.body = words.body(f, now: now, why: why)
+        content.categoryIdentifier = category + Self.suffix(f, why, now: now)
+        content.threadIdentifier = AlertNotificationIDs.alertCategory
+        content.userInfo = [Self.sideKey: f.kind.side.rawValue, Self.firingKey: f.id]
+        let alarm = sound && (s[f.kind].alarm || escalated)
+        if alarm {
+            content.userInfo[Self.alarmKey] = f.kind.rawValue
+            // its reason comes and goes, and an iPhone would have to set the alarm anew for each: only the notification says it
+            content.userInfo[Self.alarmTitleKey] = text.title(f, escalated: escalated)
+        }
+        // a post without sound (its value updated, shown again silently, after an action or a relaunch, #195) never
+        // presents a banner again: passive, it only replaces what the list shows; the ring already broke through
+        content.interruptionLevel = !sound ? .passive : alarm && timeSensitive() ? .timeSensitive : .active
+        if sound { ring(content, f.kind, s, plannedAt: planned ? now : nil) }
+        return content
+    }
+
+    /// What helps: *Update* when this Mac is the one to update (copy.json `why: update`), *Forget This Sensor* when another
+    /// phone has, or may have, the iPhone's (`elsewhere`).
+    private static func suffix(_ f: AlertFiring, _ why: AlertText.Why?, now: Date) -> String {
+        if AlertText.mayBeElsewhere(f, why, now: now) { return AlertNotificationIDs.forgetSuffix }
+        return f.kind == .noData && why == .update(thisApp: true) ? AlertNotificationIDs.updateSuffix : ""
+    }
+
+    func plan(_ rings: [RingAhead]) {
+        center.plan(
+            rings.map { ring in
+                switch ring.what {
+                case .alert(let f, let category):
+                    PlannedNote(
+                        at: ring.at, id: Self.plannedID(firing: f.id),
+                        content: content(
+                            f, sound: true, category: category, escalated: false, at: ring.at, planned: true))
+                case .sensorEnded(let sure):
+                    PlannedNote(
+                        at: ring.at,
+                        id: "\(Self.plannedID).\(Self.sensorEndedSide).\(Int(ring.at.timeIntervalSince1970))",
+                        content: sensorEndedContent(sure: sure, sound: true, at: ring.at, planned: true))
+                }
+            })
+    }
+
+    /// Every planned notification's id starts with this.
+    nonisolated static let plannedID = "app.mauri.sukrara.ahead"
+    nonisolated static func plannedID(firing: String) -> String { "\(plannedID).\(firing)" }
 
     /// macOS refused the alert (0.14.1 on Android: an alert that failed was dropped silently): the same words again,
     /// plain, in the same place and with the same urgency, without what could have been refused (actions, the pack
@@ -246,9 +356,13 @@ final class Notifier: AlertNotifying {
             center.removeDelivered(ids: [Self.monitoringStoppedID])
             return
         }
+        monitoringEnded(reason + "\n" + L10n.t("No glucose readings or alerts until it's back."))
+    }
+
+    func monitoringEnded(_ what: String) {
         let content = UNMutableNotificationContent()
         content.title = L10n.t("Sukrara stopped monitoring")
-        content.body = reason + "\n" + L10n.t("No glucose readings or alerts until it's back.")
+        content.body = what
         content.interruptionLevel = .passive
         content.sound = nil
         add(UNNotificationRequest(identifier: Self.monitoringStoppedID, content: content, trigger: nil), "stopped note")
@@ -294,7 +408,10 @@ final class Notifier: AlertNotifying {
             "No glucose from LibreLinkUp from \(start) to \(end). Readings come back by themselves after.")
         content.interruptionLevel = .passive
         content.sound = nil
-        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: at)
+        // the moment itself, wherever the Mac is by then: without its zone it would come by the clock of another place
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let parts = calendar.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: at)
         let id = Self.maintenanceID + ".\(Int(w.start.timeIntervalSince1970))"
         add(
             UNNotificationRequest(
@@ -328,6 +445,37 @@ final class Notifier: AlertNotifying {
         center.removeDelivered(ids: [AlertNotificationIDs.pumpNotificationID(kind)])
     }
 
+    /// *Sensor ended* (SPEC §10) rings as no data does on this Mac, whose place it takes: its sound, and like an alarm through
+    /// a Focus where the person lets Sukrara; `.passive` without sound when shown again or with no data off. No actions (a new sensor is started where it is read); the click opens the panel.
+    func postSensorEnded(sure: Bool, sound: Bool) {
+        let content = sensorEndedContent(sure: sure, sound: sound, at: clock.now)
+        add(
+            UNNotificationRequest(identifier: AlertNotificationIDs.sensorEndedID, content: content, trigger: nil),
+            "sensor ended")
+        eventLog?.write("sensor ended \(content.interruptionLevel != .passive ? "posted" : "shown silently")")
+    }
+
+    private func sensorEndedContent(sure: Bool, sound: Bool, at now: Date, planned: Bool = false)
+        -> UNMutableNotificationContent
+    {
+        let content = UNMutableNotificationContent()
+        content.title = text.sensorEnded(sure: sure)
+        content.body = text.sensorEndedBody(sure: sure)
+        content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
+        content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
+        let s = rules(at: now)
+        let rings = sound && s[.noData].on
+        if rings, s[.noData].alarm { content.userInfo[Self.alarmKey] = AlertKind.noData.rawValue }
+        content.interruptionLevel = !rings ? .passive : s[.noData].alarm && timeSensitive() ? .timeSensitive : .active
+        if rings { ring(content, .noData, s, plannedAt: planned ? now : nil) }
+        return content
+    }
+
+    func clearSensorEnded() {
+        eventLog?.write("sensor ended cleared")
+        center.removeDelivered(ids: [AlertNotificationIDs.sensorEndedID])
+    }
+
     /// The unexplained-high checklist (SPEC §9): `.active` at notification volume (never Time Sensitive) with the pack's
     /// high sound, or `.passive` without sound; *Set Changed* and *Turn Off*; its dismissal reaches the app.
     func postHighCheck(sound: Bool) {
@@ -353,15 +501,32 @@ final class Notifier: AlertNotifying {
     nonisolated static let maintenanceID = "app.mauri.sukrara.maintenance-ahead"
 
     private func notificationSound(_ kind: AlertKind, _ s: AlertSettings) -> UNNotificationSound? {
-        var rng = SystemRandomNumberGenerator()
-        switch SoundLibrary.pick(kind, s, last: lastVariant[kind], using: &rng) {
-        case .none: return nil
-        case .system: return .default
+        let content = UNMutableNotificationContent()
+        ring(content, kind, s)
+        return content.sound
+    }
+
+    /// Gives `content` `kind`'s sound. A planned ring's variant hangs on its time alone: the same each time it is planned.
+    private func ring(
+        _ content: UNMutableNotificationContent, _ kind: AlertKind, _ s: AlertSettings, plannedAt: Date? = nil
+    ) {
+        let sound: AlertSound
+        if let plannedAt {
+            var numbers = SeededNumbers(plannedAt)
+            sound = SoundLibrary.pick(kind, s, using: &numbers)
+        } else {
+            var numbers = SystemRandomNumberGenerator()
+            sound = SoundLibrary.pick(kind, s, last: lastVariant[kind], using: &numbers)
+        }
+        switch sound {
+        case .none: content.sound = nil
+        case .system: content.sound = .default
         case .pack(let name):
-            lastVariant[kind] = name.split(separator: "_").last.flatMap { Int($0) }
+            if plannedAt == nil { lastVariant[kind] = name.split(separator: "_").last.flatMap { Int($0) } }
             // a sound that can't be copied rings the default one, never silence
-            guard let file = sounds?.install(name) else { return .default }
-            return UNNotificationSound(named: UNNotificationSoundName(file))
+            guard let file = sounds?.install(name) else { return content.sound = .default }
+            content.userInfo[Self.soundKey] = file
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(file))
         }
     }
 
@@ -369,8 +534,9 @@ final class Notifier: AlertNotifying {
     /// empty = the default); one whose repeats Remind Less wouldn't slow has Mute alone. The muted note: *Unmute* only
     /// (the person unmutes and mutes again for another length). Each also with *Treatment* first (`treatmentSuffix`: a
     /// kind a treatment answers, on a Mac that can add entries), which brings Sukrara forward with Add Treatment, or with
-    /// *Update* first (`updateSuffix`: a follower's no data while this Mac must update, docs/48). No title
-    /// has an ellipsis (the owner's review, 2026-11-14).
+    /// *Update* first (`updateSuffix`: a follower's no data while this Mac must update, docs/48), or on an iPhone with *Forget
+    /// This Sensor* last (`forgetSuffix`: it ends every alert, so it never stands where *Mute* did, and Sukrara opens to ask).
+    /// No title has an ellipsis (the owner's review, 2026-11-14).
     static func categories(_ text: AlertText) -> Set<UNNotificationCategory> {
         let treatment = UNNotificationAction(
             identifier: AlertNotificationIDs.treatmentAction, title: text.treatment, options: [.foreground])
@@ -383,6 +549,9 @@ final class Notifier: AlertNotifying {
         let unmute = UNNotificationAction(identifier: AlertNotificationIDs.unmuteAction, title: text.unmute)
         let update = UNNotificationAction(
             identifier: AlertNotificationIDs.updateAction, title: text.update, options: [.foreground])
+        let forget = UNNotificationAction(
+            identifier: AlertNotificationIDs.forgetAction, title: text.forget,
+            options: [.destructive, .foreground])
         let plain: [(String, [UNNotificationAction])] = [
             (AlertNotificationIDs.alertCategory, [less, mute]),
             (AlertNotificationIDs.alertRelaxedCategory, [usual, mute]),
@@ -393,6 +562,10 @@ final class Notifier: AlertNotifying {
         let pump = UNNotificationCategory(
             identifier: AlertNotificationIDs.pumpCategory, actions: [], intentIdentifiers: [],
             options: [.customDismissAction])
+        // *Sensor ended* (SPEC §10): the same
+        let ended = UNNotificationCategory(
+            identifier: AlertNotificationIDs.sensorEndedCategory, actions: [], intentIdentifiers: [],
+            options: [.customDismissAction])
         // the unexplained-high checklist (SPEC §9): Set Changed, Turn Off; its dismissal reaches the app
         let check = UNNotificationCategory(
             identifier: AlertNotificationIDs.highCheckCategory,
@@ -402,19 +575,22 @@ final class Notifier: AlertNotifying {
                 UNNotificationAction(identifier: AlertNotificationIDs.highCheckOffAction, title: text.highCheckOff),
             ], intentIdentifiers: [], options: [.customDismissAction])
         return Set(
-            [pump, check]
+            [pump, ended, check]
                 + plain.flatMap { id, actions in
                     // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
                     let options: UNNotificationCategoryOptions =
                         id == AlertNotificationIDs.mutedCategory ? [] : [.customDismissAction]
-                    let firsts: [(String, UNNotificationAction?)] =
-                        [("", nil), (AlertNotificationIDs.treatmentSuffix, treatment)]
+                    let sets: [(String, [UNNotificationAction])] =
+                        [("", actions), (AlertNotificationIDs.treatmentSuffix, [treatment] + actions)]
                         + (id == AlertNotificationIDs.mutedCategory
-                            ? [] : [(AlertNotificationIDs.updateSuffix, update)])
-                    return firsts.map { suffix, first in
+                            ? []
+                            : [
+                                (AlertNotificationIDs.updateSuffix, [update] + actions),
+                                (AlertNotificationIDs.forgetSuffix, actions + [forget]),
+                            ])
+                    return sets.map { suffix, actions in
                         UNNotificationCategory(
-                            identifier: id + suffix, actions: [first].compactMap { $0 } + actions,
-                            intentIdentifiers: [], options: options)
+                            identifier: id + suffix, actions: actions, intentIdentifiers: [], options: options)
                     }
                 })
     }
@@ -426,7 +602,7 @@ final class Notifier: AlertNotifying {
         let silentAlert =
             content.interruptionLevel == .passive
             && (content.userInfo[firingKey] != nil || content.userInfo[pumpKey] != nil
-                || content.userInfo[highCheckKey] != nil)
+                || content.userInfo[highCheckKey] != nil || content.userInfo[sensorEndedKey] != nil)
         return silentAlert ? [.list] : [.banner, .sound, .list]
     }
 
@@ -455,41 +631,6 @@ final class Notifier: AlertNotifying {
         case AlertNotificationIDs.unmuteAction: return .unmute(side)
         default: return nil
         }
-    }
-}
-
-/// `UNUserNotificationCenter` behind `NotificationPosting`. Created only by `AppServices` (a launch whose plan allows
-/// notifications), never by tests or offline runs.
-final class SystemNotificationCenter: NotificationPosting {
-    private let center = UNUserNotificationCenter.current()
-    /// The build's Time Sensitive entitlement (`Entitlements.timeSensitive`).
-    private let entitled: Bool
-    /// Whether the alarms break through a Focus, as of the last `refresh`.
-    private(set) var timeSensitive: TimeSensitive
-    var timeSensitiveAllowed: Bool { timeSensitive == .on }
-
-    init(entitled: Bool) {
-        self.entitled = entitled
-        timeSensitive = entitled ? .on : .unavailable
-    }
-
-    func add(_ request: UNNotificationRequest, done: @escaping @MainActor ((any Error)?) -> Void) {
-        center.add(request) { error in
-            if let error {
-                AppLog.alerts.error("notification not posted: \(error.localizedDescription, privacy: .public)")
-            }
-            Task { @MainActor in done(error) }
-        }
-    }
-
-    func removeDelivered(ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids) }
-
-    /// Re-reads what the user allows (launch, app activation, panel open).
-    func refresh() async -> NotificationPermission {
-        let s = await center.notificationSettings()
-        let permission = NotificationPermission(s)
-        timeSensitive = TimeSensitive(setting: s.timeSensitiveSetting, entitled: entitled, permission: permission)
-        return permission
     }
 }
 

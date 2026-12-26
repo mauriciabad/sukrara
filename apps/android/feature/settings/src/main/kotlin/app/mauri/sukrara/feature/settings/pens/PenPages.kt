@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.pens
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -64,6 +68,7 @@ import app.mauri.sukrara.core.model.PenCheck
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenInfo
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PenReadUndo
@@ -75,6 +80,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.Choice
 import app.mauri.sukrara.designsystem.dialog.ChoiceDialog
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.looks.drawable
 import app.mauri.sukrara.designsystem.pen.PenDoseRow
 import app.mauri.sukrara.designsystem.pen.PenEntrySheet
 import app.mauri.sukrara.designsystem.pen.PenQuestionAnswers
@@ -92,6 +98,9 @@ import app.mauri.sukrara.designsystem.rows.NumberButton
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsHeader
 import app.mauri.sukrara.designsystem.rows.ValueRow
+import app.mauri.sukrara.designsystem.rows.WORN_STATE
+import app.mauri.sukrara.designsystem.rows.WornCard
+import app.mauri.sukrara.designsystem.rows.WornState
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.feature.settings.R
@@ -226,6 +235,8 @@ class PenActions(
 
     fun setKind(kind: String) = launch { port.setKind(serial, kind) }
 
+    fun setLook(look: PenLook) = launch { port.setLook(serial, look) }
+
     fun forget() = launch { port.forget(serial) }
 
     fun checkPassed(readAt: Long) =
@@ -327,9 +338,94 @@ private fun PenSnackbar(
     }
 }
 
+/** A pen's picture: the model and colour chosen for it, else the plain pen (never a guess). */
+internal val PenInfo.picture: Int get() = (look ?: PenLook.Other).drawable
+
 /**
- * One pen: the facts card, the untested model's display check (or *Not usable*), a new pen's last injection to log,
- * *Name*, *Insulin*, *Doses read*, *Check again* (untested) and *Forget this pen*. Opening it is reviewing the pen.
+ * The pen's newest injection among its [sessions] (logged or not), or null: only priming, doses still waiting to be told
+ * apart, and ones whose time isn't known (the pen's clock changed) are no injection to name.
+ */
+internal fun lastInjection(sessions: List<PenSessionInfo>): PenSessionInfo? =
+    sessions
+        .filter {
+            it.units > 0 &&
+                when (it.status) {
+                    PenSessionStatus.Priming, PenSessionStatus.Review, PenSessionStatus.Ignored -> false
+                    PenSessionStatus.Waiting -> it.sameQuestion
+                    else -> true
+                }
+        }.maxByOrNull { it.t }
+
+/** "today, 13:14", "yesterday, 22:05", "3 Nov 09:20". */
+@Composable
+private fun whenText(
+    t: Long,
+    now: Long,
+): String =
+    when (dayOf(t, now)) {
+        0L -> stringResource(R.string.st_pen_at_today, ClockText.time(t))
+        1L -> stringResource(R.string.st_pen_at_yesterday, ClockText.time(t))
+        else -> ClockText.dayTime(t)
+    }
+
+/**
+ * The top of a pen's page (#348), as Insulin pump's and Sensor's: its picture and its name large, its insulin under it
+ * with its mark, when it was read last; the button that says which pen it is while nobody has (not while the display
+ * check asks for something more important). *Doses read* is in the same card.
+ */
+@Composable
+private fun PenHeader(
+    pen: PenInfo,
+    sessions: List<PenSessionInfo>?,
+    now: Long,
+    openLook: () -> Unit,
+    openDoses: () -> Unit,
+    openReview: () -> Unit,
+) = SettingsGroup {
+    WornCard(
+        pen.picture,
+        pen.name,
+        tag = if (pen.untested) stringResource(R.string.st_pen_untested_tag) else null,
+        state =
+            WornState(stringResource(kindLabel(pen))) {
+                Icon(painterResource(kindIcon(pen)), null, Modifier.size(WORN_STATE))
+            },
+        detail = if (pen.lastScan > 0) stringResource(R.string.st_pen_read_at, whenText(pen.lastScan, now)) else null,
+        action = if (pen.look == null && usable(pen)) stringResource(R.string.st_pen_look_choose) to openLook else null,
+    )
+    pen.review?.takeIf { now - it.at < REVIEW_SHOWN_S }?.let { r ->
+        NavigationRow(
+            stringResource(R.string.st_pen_review_row),
+            openReview,
+            summary = pluralStringResource(R.plurals.st_pen_review_line, r.entries, r.entries, ClockText.dayLabel(r.at)),
+            // not Doses read's history icon right under it: checking one read is another thing to do
+            icon = DsR.drawable.ds_ic_fact_check,
+        )
+    }
+    val last =
+        sessions?.let { all ->
+            lastInjection(all)?.let { stringResource(R.string.st_pen_last_injection, units(it.units), whenText(it.t, now)) }
+                ?: stringResource(R.string.st_pen_no_doses).takeIf { all.isEmpty() }
+        }
+    NavigationRow(
+        stringResource(R.string.st_pen_doses_read),
+        openDoses,
+        summary = last,
+        icon = DsR.drawable.ds_ic_history,
+        summaryDescription = last?.let { penSpoken(it) },
+    )
+}
+
+@StringRes
+private fun kindLabel(pen: PenInfo) = if (pen.kind == "long") R.string.st_pen_kind_long else R.string.st_pen_kind_rapid
+
+@DrawableRes
+private fun kindIcon(pen: PenInfo) = if (pen.kind == "long") DsR.drawable.ds_ic_dia_insulin_long else DsR.drawable.ds_ic_dia_insulin_rapid
+
+/**
+ * One pen: its header, the untested model's display check (or *Not usable*), a new pen's last injection to log, *Name*,
+ * *Insulin*, *Model and colour*, *Check again* (untested), its serial number and *Forget this pen*. Opening it is
+ * reviewing the pen.
  */
 @Composable
 fun PenPage(
@@ -338,9 +434,11 @@ fun PenPage(
     openDoses: () -> Unit,
     modifier: Modifier = Modifier,
     openReview: () -> Unit = {},
+    openLook: () -> Unit = {},
 ) {
     val p by vm.pen.collectAsStateWithLifecycle()
     val offer by vm.offer.collectAsStateWithLifecycle()
+    val sessions by vm.sessions.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf(false) }
     var choosingKind by rememberSaveable { mutableStateOf(false) }
     var forgetting by rememberSaveable { mutableStateOf(false) }
@@ -353,37 +451,9 @@ fun PenPage(
     val back by rememberUpdatedState(onBack)
     if (gone) LaunchedEffect(Unit) { back() }
     val pen = p ?: return
-    val kindLabel = stringResource(if (pen.kind == "long") R.string.st_pen_kind_long else R.string.st_pen_kind_rapid)
     PenSnackbar(vm.actions, host)
-    SettingsPage(pen.name, onBack, modifier, snackbar = host) {
-        SettingsGroup {
-            CardRow {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (pen.untested) Text(stringResource(R.string.st_pen_untested_tag), color = MaterialTheme.colorScheme.error)
-                    Text(stringResource(R.string.st_pen_model, pen.model), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.st_pen_serial, pen.serial), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.st_pen_started, ClockText.dayTime(pen.since)), style = MaterialTheme.typography.bodyMedium)
-                    if (pen.lastScan > 0) {
-                        Text(
-                            stringResource(R.string.st_pen_last_read, ClockText.dayTime(pen.lastScan)),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    val back = pen.returningSince
-                    if (back != null) {
-                        Text(
-                            stringResource(R.string.st_pen_returning, ClockText.dayTime(back)),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    } else if (pen.older > 0) {
-                        Text(
-                            pluralStringResource(R.plurals.st_pen_older, pen.older, pen.older),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            }
-        }
+    SettingsPage(stringResource(R.string.st_pen_title), onBack, modifier, snackbar = host) {
+        PenHeader(pen, sessions, vm.now(), openLook, openDoses, openReview)
         if (pen.untested && pen.check == PenCheck.None) {
             SettingsGroup(title = stringResource(R.string.st_pen_check_title)) {
                 CardRow { DisplayCheck(pen, confirmed, { confirmed = true }, vm.actions, vm.now) }
@@ -404,20 +474,11 @@ fun PenPage(
             ValueRow(stringResource(R.string.st_pen_name), pen.name, { renaming = true }, icon = DsR.drawable.ds_ic_edit_note)
             ValueRow(
                 stringResource(R.string.st_pen_insulin),
-                kindLabel,
+                stringResource(kindLabel(pen)),
                 { choosingKind = true },
-                icon = if (pen.kind == "long") DsR.drawable.ds_ic_dia_insulin_long else DsR.drawable.ds_ic_dia_insulin_rapid,
+                icon = kindIcon(pen),
             )
-            pen.review?.takeIf { vm.now() - it.at < REVIEW_SHOWN_S }?.let { r ->
-                NavigationRow(
-                    stringResource(R.string.st_pen_review_row),
-                    openReview,
-                    summary = pluralStringResource(R.plurals.st_pen_review_line, r.entries, r.entries, ClockText.dayLabel(r.at)),
-                    // not Doses read's history icon right under it: checking one read is another thing to do
-                    icon = DsR.drawable.ds_ic_fact_check,
-                )
-            }
-            NavigationRow(stringResource(R.string.st_pen_doses_read), openDoses, icon = DsR.drawable.ds_ic_history)
+            ValueRow(stringResource(R.string.st_pen_look), penLookText(pen.look), openLook, icon = DsR.drawable.ds_ic_palette)
             if (pen.untested && pen.check != PenCheck.None) {
                 NavigationRow(
                     stringResource(R.string.st_pen_check_again),
@@ -426,9 +487,26 @@ fun PenPage(
                     icon = DsR.drawable.ds_ic_science,
                 )
             }
-            NavigationRow(stringResource(R.string.st_pen_forget), { forgetting = true }, icon = DsR.drawable.ds_ic_delete)
         }
         FooterText(stringResource(R.string.st_pen_footer))
+        SettingsGroup {
+            val back = pen.returningSince
+            InfoRow(
+                stringResource(R.string.st_pen_serial),
+                summary =
+                    listOfNotNull(
+                        pen.serial,
+                        stringResource(R.string.st_pen_started, ClockText.dayTime(pen.since)),
+                        when {
+                            back != null -> stringResource(R.string.st_pen_returning, ClockText.dayTime(back))
+                            pen.older > 0 -> pluralStringResource(R.plurals.st_pen_older, pen.older, pen.older)
+                            else -> null
+                        },
+                    ).joinToString("\n"),
+                icon = DsR.drawable.ds_ic_info,
+            )
+            NavigationRow(stringResource(R.string.st_pen_forget), { forgetting = true }, icon = DsR.drawable.ds_ic_delete)
+        }
     }
     if (renaming) {
         var name by rememberSaveable { mutableStateOf(pen.name) }
@@ -603,7 +681,7 @@ fun DosesReadPage(
     PenSnackbar(vm.actions, host)
     if (review) {
         val ui by vm.review.collectAsStateWithLifecycle()
-        ReviewPage(ui, pen, host, vm.actions::undoRead, onBack, { open = it }, modifier, vm.now())
+        ReviewPage(ui, pen, host, vm.now(), vm.actions::undoRead, onBack, { open = it }, modifier)
         open?.let { s -> SessionSheet(s, questions, vm.actions) { open = null } }
         return
     }
@@ -679,11 +757,11 @@ private fun ReviewPage(
     ui: ReviewUi?,
     pen: PenInfo?,
     host: SnackbarHostState,
+    now: Long,
     onUndo: () -> Unit,
     onBack: () -> Unit,
     onOpen: (PenSessionInfo) -> Unit,
     modifier: Modifier = Modifier,
-    now: Long = System.currentTimeMillis() / 1000,
 ) {
     var undoing by rememberSaveable { mutableStateOf(false) }
     val haptics = rememberHaptics()

@@ -120,8 +120,8 @@ class FlowGallery {
                         CompositionLocalProvider(LocalInspectionMode provides true) {
                             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    DirectReadExplainer(Modifier.width(336.dp), dropAt = 0.06f)
-                                    MiniMedLanes(Modifier.width(336.dp), dropAt = 0.35f)
+                                    DirectReadExplainer(Modifier.width(336.dp), stillAt = 360f)
+                                    MiniMedLanes(Modifier.width(336.dp), stillAt = 1_600f)
                                 }
                             }
                         }

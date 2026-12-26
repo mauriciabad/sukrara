@@ -9,6 +9,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -276,6 +278,24 @@ fun AlertsSettingsContent(
                         switchGreyed = greyedReadOnly(ui.mirrors(kind)),
                     )
                 }
+                // SPEC §10: no data is quiet from the sensor's end on, and this tells instead. Your own sensor's is on Sensor end
+                if (AlertKind.NO_DATA in kinds && !ui.owner) {
+                    SwitchRow(
+                        stringResource(R.string.st_sensor_ended_title),
+                        s.sensorEnded,
+                        // off, nothing tells that the readings stopped after the end: it asks first, as No data does
+                        { on -> if (on) actions.edit { it.copy(sensorEnded = true) } else dialog = "sensorEndedOff" },
+                        summary =
+                            stringResource(
+                                if (s.rule(AlertKind.NO_DATA).on) {
+                                    R.string.st_sensor_ended_alert_summary
+                                } else {
+                                    R.string.st_sensor_ended_alert_quiet_summary
+                                },
+                            ),
+                        icon = DsR.drawable.ds_ic_dia_sensor,
+                    )
+                }
             }
         }
         // #38: a second set of the rules for the night, with its hours; says when it is on now
@@ -316,7 +336,7 @@ fun AlertsSettingsContent(
                     )
                 }
             }
-            FooterText(stringResource(R.string.st_escalation_footer))
+            FooterText(stringResource(SwipeTexts.escalation))
         }
         // the wearer's pump alarms this phone sounds (SPEC §8): each phone's own, only while it follows someone
         if (ui.follower) {
@@ -443,6 +463,15 @@ private fun AlertsDialogs(
             ) { actions.edit(AlertEdits.kindOn(kind, false)) }
         }
 
+        dialog == "sensorEndedOff" -> {
+            ConfirmDialog(
+                stringResource(R.string.st_sensor_ended_off_title),
+                stringResource(R.string.st_sensor_ended_off_text),
+                stringResource(R.string.st_turn_off),
+                close,
+            ) { actions.edit { it.copy(sensorEnded = false) } }
+        }
+
         dialog == "alertsOff" -> {
             ConfirmDialog(
                 stringResource(R.string.st_alerts_off_title),
@@ -490,26 +519,30 @@ private fun AlertsDialogs(
     }
 }
 
-/** A confirmation for turning off something that protects the person (all alerts, the very low alarm). */
+/**
+ * One question before something is done: turning off what protects the person (all alerts), or leaving for Android's page. A text
+ * too long for the screen (large letters, a small phone) scrolls, as Material's own dialog would cut its end off.
+ */
 @Composable
 fun ConfirmDialog(
     title: String,
     text: String,
     confirm: String,
     onClose: () -> Unit,
+    dismiss: String = stringResource(R.string.st_cancel),
     onConfirm: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
-        text = { Text(text) },
+        text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 onConfirm()
                 onClose()
             }) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.st_cancel)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(dismiss) } },
     )
 }
 

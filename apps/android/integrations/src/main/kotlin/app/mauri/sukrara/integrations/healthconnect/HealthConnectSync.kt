@@ -44,8 +44,11 @@ data class HcGlucose(
     /** Manufacturer and model of the sensor that measured it; null parts are left out. */
     val manufacturer: String?,
     val model: String?,
-    /** Its value was corrected after it went in: the same record, a newer version. */
-    val corrected: Boolean = false,
+    /**
+     * When it was written (epoch ms, or one more than the last write's when the clock went back): Health Connect takes a
+     * record it has again only with a higher version, so every correction needs one higher than the last (#324).
+     */
+    val version: Long = 0,
 )
 
 /** Health Connect refused a write: [code] is `HealthConnectException.errorCode` (rate limit, not allowed, …). */
@@ -72,7 +75,12 @@ interface HealthStore {
 @Serializable
 data class HcState(
     val written: List<List<Long>> = emptyList(),
-    /** The stored history (up to [HealthConnectSync.BACKFILL]) went in completely once since switching on. */
+    /** The last write's [HcGlucose.version], saved before it is sent: the clock may go back, the next one must be higher. */
+    val version: Long = 0,
+    /**
+     * The stored history (up to [HealthConnectSync.BACKFILL]) is in completely; false from switching on, a correction, a new
+     * reading or a lost permission until everything is.
+     */
     val backfillDone: Boolean = false,
     val lastWriteMs: Long = 0,
     val lastCount: Int = 0,
@@ -88,6 +96,17 @@ object MinuteRuns {
         runs: List<List<Long>>,
         m: Long,
     ): Boolean = runs.any { m >= it[0] && m <= it[1] }
+
+    /** [runs] without [minutes]: they are written again. */
+    fun without(
+        runs: List<List<Long>>,
+        minutes: Collection<Long>,
+    ): List<List<Long>> =
+        minutes.fold(runs) { all, m ->
+            all.flatMap { (a, b) ->
+                if (m < a || m > b) listOf(listOf(a, b)) else listOf(listOf(a, m - 1), listOf(m + 1, b)).filter { it[0] <= it[1] }
+            }
+        }
 
     /** [runs] plus [minutes], merged, without anything before [keepFrom]. */
     fun add(
@@ -131,8 +150,9 @@ sealed interface HcStatus {
  * reading's stored source, so a follower feed kept from another role never goes in, nor imported history: Health
  * Connect has it already or got it from the same place) and never LO / HI (no number).
  *
- * Idempotent: each record's clientRecordId is its minute ([clientId]), so writing a minute again updates it. The
- * written minutes are remembered ([MinuteRuns]), so each pass writes only new minutes: a new reading, or readings a
+ * Idempotent: each record's clientRecordId is its minute ([clientId]), so writing a minute again updates it (each write
+ * with a higher version). A reading corrected after it went in counts as not written until its new value is in, whatever
+ * fails meanwhile. The written minutes are remembered ([MinuteRuns]), so each pass writes only new minutes: a new reading, or readings a
  * reconnect backfilled in the last [RECHECK]. A rate limit backs off from 15 minutes. Every failure (rate limit,
  * permission revoked, Health Connect missing) becomes a state on the page: nothing here can crash the process the
  * alerts run in.
@@ -155,6 +175,9 @@ class HealthConnectSync(
     private val lock = Mutex()
     private val corrections = CorrectedReadings()
 
+    /** Minutes corrected since they went in that [HcState.written] still has: gone from here once the state is saved. */
+    private val owed = HashSet<Long>()
+
     val status: Flow<HcStatus> =
         combine(on, role, store.data, granted) { o, r, st, g ->
             when {
@@ -171,7 +194,7 @@ class HealthConnectSync(
     /** On after the permission was granted (the page asks first); off stops writing, the records stay. */
     suspend fun setOn(value: Boolean) {
         // switched on again: the whole stored history goes in again (idempotent), as the first time
-        if (value) store.update { HcState() }
+        if (value) store.update { HcState(version = it.version) }
         settings.set(SETTING, value)
         recheck()
     }
@@ -184,6 +207,13 @@ class HealthConnectSync(
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     fun start(scope: CoroutineScope) {
         recheck()
+        // no pass runs without the permission, and what comes until it is granted again may be older than [RECHECK] by then:
+        // noted as soon as it is seen missing, once the pass under way is over (#324)
+        scope.keep("health connect permission") {
+            combine(on, granted) { o, g -> o && !g }.distinctUntilChanged().collect { missing ->
+                if (missing) lock.withLock { store.update { it.copy(backfillDone = false) } }
+            }
+        }
         scope.keep("health connect") {
             combine(on, role, granted, recheck) { o, r, g, _ -> o && g && r?.owner == true }
                 .flatMapLatest { active ->
@@ -255,23 +285,35 @@ class HealthConnectSync(
             return
         }
         val now = clock.now()
+        // looked at while backing off too: only the newest readings' values are remembered
+        val recent = readings.range(now - RECHECK, now + MAX_AHEAD)
+        // asked after each read: a pass settles for a moment first, and what is stored may be another person's by now (#402)
+        if (role.first()?.owner != true) return
+        owed += corrections.of(recent).map { it.t.epochSecond / 60 }
+        if (owed.isNotEmpty()) {
+            // looked for in the whole history until it is in: Health Connect may refuse it for longer than [RECHECK]
+            store.update { it.copy(written = MinuteRuns.without(it.written, owed), backfillDone = false) }
+            owed.clear()
+        }
         val st = store.data.first()
         if (now.toEpochMilli() < st.retryAtMs) return
         val keepFrom = (now - BACKFILL).epochSecond / 60
         // until the whole stored history went in once (a rate limit or a stop can cut the first copy short), each pass
         // looks at all of it; then at the last day, where a reconnect's backfill lands: only minutes not written yet
         // go in (a new reading, or a gap the sensor filled)
-        val from = if (!st.backfillDone) now - BACKFILL else now - RECHECK
-        val all = readings.range(from, now + MAX_AHEAD)
-        val again = corrections.of(all).mapTo(HashSet()) { it.t }
+        val all = if (st.backfillDone) recent else readings.range(now - BACKFILL, now + MAX_AHEAD)
+        if (role.first()?.owner != true) return
+        val version = maxOf(now.toEpochMilli(), st.version + 1)
         val rows =
             qualifying(all, now)
-                .filter { it.t in again || !MinuteRuns.contains(st.written, it.t.epochSecond / 60) }
-                .map { if (it.t in again) it.copy(corrected = true) else it }
+                .filter { !MinuteRuns.contains(st.written, it.t.epochSecond / 60) }
+                .map { it.copy(version = version) }
         if (rows.isEmpty()) {
             if (!st.backfillDone) store.update { it.copy(backfillDone = true) }
             return
         }
+        // refused now, they are looked for in the whole history until they are in, however long that takes (#324)
+        store.update { it.copy(version = version, backfillDone = false) }
         // oldest first, and the written minutes saved after each batch: a failure mid-way keeps what went in
         for (batch in rows.chunked(BATCH)) {
             health.insert(batch)

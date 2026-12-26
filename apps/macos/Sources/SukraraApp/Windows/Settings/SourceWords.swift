@@ -87,6 +87,7 @@ enum SourceWords {
         case nil: (L10n.t("Nobody's yet"), L10n.t("Its source says whose it is"))
         case .sukrara: (now.name ?? L10n.t("Not known yet"), L10n.t("The person whose Sukrara you follow"))
         case .libreLinkUp: (now.name ?? L10n.t("Not known yet"), L10n.t("The person you read on LibreLinkUp"))
+        case .dexcomShare: (now.name ?? L10n.t("The account's"), L10n.t("The person whose Dexcom account this is"))
         case .miniMed: (now.name ?? L10n.t("The account's"), L10n.t("The person CareLink shows"))
         case .nightscout: (now.site ?? L10n.t("Not known yet"), L10n.t("The person this site is for"))
         case .lanJuggluco: (L10n.t("Not known"), L10n.t("Juggluco doesn't say whose glucose it sends"))
@@ -115,6 +116,11 @@ extension SettingsModel {
             libreLinkUp.snapshot().email.isEmpty
                 ? L10n.t("Sign in to LibreLinkUp")
                 : LibreLinkUpStatus.of(libreLinkUp.snapshot(), now: libreLinkUp.now()).text
+        case .dexcomShare:
+            dexcomShare.account.isEmpty
+                ? L10n.t("Sign in to Dexcom Share")
+                : DexcomShareStatus.of(dexcomShare.snapshot(), sensor: dexcomShare.sensor(), now: dexcomShare.now())
+                    .text
         case .miniMed:
             careLink.snapshot().username.isEmpty
                 ? L10n.t("Sign in to CareLink") : CareLinkStatus.of(careLink.snapshot(), now: careLink.now()).text

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings.sensor
 
 import android.content.Intent
+import android.content.res.Resources
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.OtherReader
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorAction
+import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.designsystem.dialog.NumberDialog
@@ -114,6 +116,8 @@ class SensorSettingsActions(
     val keepHere: () -> Unit = {},
     /** *Choose sensor*: which one it is, for a source that doesn't say. */
     val chooseSensor: () -> Unit = {},
+    /** *Use the other now*, of the two sensors Juggluco reads (its serial). */
+    val useOther: (String) -> Unit = {},
 )
 
 /** Settings › Sensor with its ViewModel; the "ends in" time moves every minute. */
@@ -163,6 +167,7 @@ fun SensorSettingsScreen(
             onMoveToLibreApp,
             onKeepHere,
             onChooseSensor,
+            viewModel::useOther,
         ),
         onBack,
     )
@@ -189,6 +194,7 @@ fun SensorSettingsContent(
         if (state == null) return@SettingsPage
         var confirming by rememberSaveable { mutableStateOf<SourceChoice?>(null) }
         var editingSecret by rememberSaveable { mutableStateOf(false) }
+        var changingTo by rememberSaveable { mutableStateOf<String?>(null) }
         var editingStart by rememberSaveable { mutableStateOf(false) }
         var editingWear by rememberSaveable { mutableStateOf(false) }
         val life = state.life
@@ -209,7 +215,9 @@ fun SensorSettingsContent(
         if (state.online) {
             OnlineNotice(state) { editingStart = true }
         } else {
-            StateNotice(state, actions, editSecret = { editingSecret = true }) { confirming = SourceChoice.Juggluco }
+            StateNotice(state, actions, editSecret = { editingSecret = true }, useOther = { changingTo = it }) {
+                confirming = SourceChoice.Juggluco
+            }
         }
         // Android blocks the sensor taps while *Open Sukrara when you scan a sensor* is on: the pens page's card
         if (state.source == SourceChoice.Libre3Direct && state.openOnScan?.let { it.on && it.blocked } == true) {
@@ -225,11 +233,12 @@ fun SensorSettingsContent(
                 icon = Section.SensorEnd.icon,
             )
         }
-        // a Nightscout site: no sensor is paired or started on this phone, no LibreView account is needed
-        val nightscout = state.spec?.kind == SourceKind.Nightscout
-        if (state.source == SourceChoice.Libre3Direct && !nightscout && !state.pump) ThisPhoneGroup(state, actions)
+        // a Nightscout site, a Dexcom's app or Dexcom Share: no sensor is paired or started on this phone, no LibreView
+        // account is needed
+        val apart = state.spec?.kind in listOf(SourceKind.Nightscout, SourceKind.DexcomApp, SourceKind.DexcomShare)
+        if (state.source == SourceChoice.Libre3Direct && !apart && !state.pump) ThisPhoneGroup(state, actions)
         // nor for a pump's sensor (never sent to LibreView, docs/51 D10)
-        if (!nightscout && !state.pump) AccountGroup(state.account, actions)
+        if (!apart && !state.pump) AccountGroup(state.account, actions)
         if (life != null && editingStart && life.canSetStart) {
             val set = remember { life.start.takeIf { life.manual } }
             SensorStartSheet(
@@ -250,7 +259,12 @@ fun SensorSettingsContent(
         }
         if (life != null && editingWear) {
             val spec = SchemaPrefs.spec(life.wearSetting)
-            val libre = spec.presets.size == 2 && !spec.custom
+            val only =
+                when (life.wearSetting) {
+                    "source.dexcomWear" -> SensorLook.DexcomG7
+                    "source.libreLinkUpWear" -> SensorLook.Libre3
+                    else -> null
+                }
             val res = LocalContext.current.resources
             NumberDialog(
                 stringResource(R.string.st_sensor_lasts_title),
@@ -258,9 +272,18 @@ fun SensorSettingsContent(
                 life.wearMin.toDouble(),
                 { days(res, it) },
                 { editingWear = false },
-                sub = { wearHint(res, it, libre) },
+                sub = { wearHint(res, it, only) },
                 live = { res.getString(R.string.st_sensor_lasts_live, days(res, it)) },
             ) { actions.setWear(it.toInt()) }
+        }
+        changingTo?.let { other ->
+            ConfirmDialog(
+                title = stringResource(R.string.st_sensor_two_change_title, other),
+                text = stringResource(R.string.st_sensor_two_change_text),
+                confirm = stringResource(R.string.st_sensor_two_change_confirm),
+                onClose = { changingTo = null },
+                onConfirm = { actions.useOther(other) },
+            )
         }
         if (editingSecret) {
             JugglucoSecretDialog(
@@ -274,7 +297,7 @@ fun SensorSettingsContent(
             val silent = if (state.worn.canChoose) R.string.st_sensor_which_footer else R.string.st_sensor_life_footer
             state.spec?.let { FooterText(stringResource(silent, serviceName(it.kind))) }
         }
-        if (!nightscout && !state.pump) FooterText(stringResource(R.string.st_sensor_footer))
+        if (!apart && !state.pump) FooterText(stringResource(R.string.st_sensor_footer))
         SeeAlso(
             listOf(
                 SeeAlsoLink(
@@ -306,9 +329,12 @@ private fun hasNotices(state: SensorSettingsState): Boolean {
     val life = state.life
     if (state.pump) return true
     if (state.source == SourceChoice.Libre3Direct && state.openOnScan?.let { it.on && it.blocked } == true) return true
-    if (state.online) return life != null && (state.state == SensorState.Ended || (life.start == null && life.canSetStart))
+    if (state.online) {
+        val pastEnd = state.state is SensorState.PastEnd
+        return life != null && (state.state == SensorState.Ended || ((life.start == null || pastEnd) && life.canSetStart))
+    }
     if (state.stopped || state.moveBack?.let { it.midway || !it.viaLlu } == true) return true
-    if (state.link == SourceLink.JugglucoRefused || state.link == SourceLink.JugglucoUnreachable) return true
+    if (state.link == SourceLink.JugglucoRefused || state.link == SourceLink.JugglucoUnreachable || state.two != null) return true
     return when (state.state) {
         SensorState.None, SensorState.Ended -> false
         SensorState.CoreMissing -> state.source == SourceChoice.Libre3Direct
@@ -316,6 +342,9 @@ private fun hasNotices(state: SensorSettingsState): Boolean {
         else -> state.link == SourceLink.NoValueSensorError || (state.link == SourceLink.Searching && (state.family?.skippedOld ?: 0) > 0)
     }
 }
+
+/** It warms up or sends readings, past its end too. */
+private fun SensorState.runs(): Boolean = this is SensorState.Active || this is SensorState.WarmingUp || this is SensorState.PastEnd
 
 /** Sukrara reads the sensor itself and has none. */
 private fun noSensor(state: SensorSettingsState): Boolean =
@@ -337,8 +366,9 @@ internal fun WornRow(
     val name = if (none) null else state.worn.name ?: stringResource(if (theirs) R.string.st_sensor_theirs else R.string.st_sensor_yours)
     val end = state.life?.end ?: state.sensor?.endsAt
     // only a running sensor has time left: an ended one (also ended early) has none
-    val running = !state.stopped && (state.state is SensorState.Active || state.state is SensorState.WarmingUp)
+    val running = !state.stopped && state.state.runs()
     val left = end?.takeIf { running }?.let { Duration.between(at, it).toMinutes() }?.takeIf { it > 0 }
+    val pastEnd = (state.state as? SensorState.PastEnd)?.endedAt?.takeIf { running }
     val res = LocalContext.current.resources
     val ended = Color(GraphPalette.of(MaterialTheme.colorScheme.surface.luminance() < 0.5f).veryLow)
 
@@ -368,6 +398,10 @@ internal fun WornRow(
                 timeLeft(stringResource(R.string.st_sensor_warming_title))
             }
 
+            pastEnd != null -> {
+                timeLeft(pastEndText(res, Duration.between(pastEnd, at).toMinutes()), ended)
+            }
+
             left == null -> {
                 null
             }
@@ -381,7 +415,7 @@ internal fun WornRow(
             }
 
             else -> {
-                timeLeft(stringResource(R.string.st_sensor_left, Durations.whole(left, CardWords.of(res).durations)))
+                timeLeft(stringResource(R.string.st_sensor_left, Durations.text(left, CardWords.of(res).durations)))
             }
         }
     WornCard(
@@ -390,14 +424,26 @@ internal fun WornRow(
         tag = stringResource(R.string.st_sensor_untested).takeIf { state.family?.untested == true },
         state = now,
         detail =
-            end?.takeIf { running || state.state == SensorState.Ended }?.let {
-                stringResource(if (it > at) R.string.st_sensor_worn_ends else R.string.st_sensor_worn_ended, dayTime(it, zone))
-            },
+            pastEnd?.let { stringResource(R.string.st_sensor_worn_past_end, dayTime(it, zone)) }
+                ?: end?.takeIf { running || state.state == SensorState.Ended }?.let {
+                    stringResource(if (it > at) R.string.st_sensor_worn_ends else R.string.st_sensor_worn_ended, dayTime(it, zone))
+                },
         action =
             (stringResource(R.string.st_sensor_pair_new) to actions.pairNewSensor)
                 .takeIf { !state.online && state.spec?.stream != true && state.source == SourceChoice.Libre3Direct },
     )
 }
+
+/** "9 min past its end", "2 days past its end": [min] minutes since it, never "0 min". */
+private fun pastEndText(
+    res: Resources,
+    min: Long,
+): String =
+    if (min >= MIN_PER_DAY) {
+        (min / MIN_PER_DAY).toInt().let { res.getQuantityString(R.plurals.st_sensor_days_past_end, it, it) }
+    } else {
+        res.getString(R.string.st_sensor_past_end, Durations.text(min.coerceAtLeast(1), CardWords.of(res).durations))
+    }
 
 /** "Fri 25 Dec, 08:12". */
 private fun dayTime(
@@ -414,6 +460,7 @@ private fun StateNotice(
     state: SensorSettingsState,
     actions: SensorSettingsActions,
     editSecret: () -> Unit,
+    useOther: (String) -> Unit,
     useJuggluco: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -445,6 +492,14 @@ private fun StateNotice(
         )
         return
     }
+    state.two?.let { two ->
+        StateStrip(
+            DsR.drawable.ds_ic_dia_sensor,
+            stringResource(R.string.st_sensor_two_text, two.counts, two.other),
+            listOf(stringResource(R.string.st_sensor_two_other) to { useOther(two.other) }),
+        )
+        return
+    }
     // the way back to the Libre app: left midway, or given back without LibreLinkUp
     state.moveBack?.takeIf { it.midway || !it.viaLlu }?.let { m ->
         val takeBack = stringResource(R.string.st_sensor_take_back) to actions.pairNewSensor
@@ -460,7 +515,7 @@ private fun StateNotice(
         return
     }
     val skipped = state.family?.skippedOld ?: 0
-    val running = state.state is SensorState.Active || state.state is SensorState.WarmingUp
+    val running = state.state.runs()
     if (running && state.link == SourceLink.Searching && skipped > 0) {
         val text = pluralStringResource(R.plurals.st_sensor_skipped_old, skipped, skipped, state.family?.label.orEmpty())
         StateStrip(DsR.drawable.ds_ic_dia_sensor, text, listOf(pair))
@@ -558,7 +613,7 @@ private fun StateNotice(
             }
         }
 
-        is SensorState.WarmingUp, is SensorState.Active -> {
+        is SensorState.WarmingUp, is SensorState.Active, is SensorState.PastEnd -> {
             Unit
         }
     }
@@ -569,7 +624,8 @@ private const val JUGGLUCO_PACKAGE = "tk.glucodata"
 
 /**
  * An online source's sensor that needs the person: its start isn't known (*Set start*, where they may set it: a
- * Nightscout site without a *Sensor Start*), or it ended (a new one's start, or where it's started: its app).
+ * Nightscout site without a *Sensor Start*), it is past its end (it may be a new one whose start nobody said), or it
+ * ended (a new one's start, or where it's started: its app).
  */
 @Composable
 private fun OnlineNotice(
@@ -586,6 +642,10 @@ private fun OnlineNotice(
 
         state.state == SensorState.Ended -> {
             StateStrip(DsR.drawable.ds_ic_dia_sensor, stringResource(R.string.st_sensor_ended_elsewhere, name), emptyList())
+        }
+
+        state.state is SensorState.PastEnd && life.canSetStart -> {
+            StateStrip(DsR.drawable.ds_ic_dia_sensor, stringResource(R.string.st_sensor_past_end_manual), listOf(set))
         }
 
         life.start == null && life.canSetStart -> {
@@ -638,13 +698,30 @@ internal fun days(
 internal fun wearHint(
     res: android.content.res.Resources,
     minutes: Double,
-    libre: Boolean,
+    only: SensorLook?,
 ): String? =
     when ((minutes / MIN_PER_DAY).toInt()) {
-        10 -> res.getString(R.string.st_sensor_lasts_10)
-        14 -> res.getString(if (libre) R.string.st_sensor_lasts_14_libre else R.string.st_sensor_lasts_14)
-        15 -> res.getString(if (libre) R.string.st_sensor_lasts_15_libre else R.string.st_sensor_lasts_15)
-        else -> null
+        10 -> {
+            res.getString(R.string.st_sensor_lasts_10)
+        }
+
+        14 -> {
+            res.getString(if (only == SensorLook.Libre3) R.string.st_sensor_lasts_14_libre else R.string.st_sensor_lasts_14)
+        }
+
+        15 -> {
+            res.getString(
+                when (only) {
+                    SensorLook.Libre3 -> R.string.st_sensor_lasts_15_libre
+                    SensorLook.DexcomG7 -> R.string.st_sensor_lasts_15_dexcom
+                    else -> R.string.st_sensor_lasts_15
+                },
+            )
+        }
+
+        else -> {
+            null
+        }
     }
 
 private const val MIN_PER_DAY = 1440L
@@ -654,6 +731,7 @@ private fun serviceName(kind: SourceKind): String =
     when (kind) {
         SourceKind.Nightscout -> "Nightscout"
         SourceKind.LibreLinkUp -> "LibreLinkUp"
+        SourceKind.DexcomShare -> "Dexcom Share"
         SourceKind.PhoneApp -> "Juggluco"
         SourceKind.MiniMed -> "MiniMed Mobile"
         else -> "Sukrara"
@@ -694,7 +772,8 @@ private fun SensorRows(
         icon = DsR.drawable.ds_ic_input,
     )
     // the line on top already says these
-    val said = state.stopped || state.state == SensorState.Ended || noSensor(state)
+    val said =
+        state.stopped || state.state == SensorState.Ended || noSensor(state) || (state.online && state.state is SensorState.PastEnd)
     if (!said) InfoRow(stringResource(R.string.st_sensor_status), summary = statusText(state, zone), icon = DsR.drawable.ds_ic_info)
     val life = state.life
     if (life != null) {
@@ -797,6 +876,15 @@ private fun ThisPhoneGroup(
     }
 }
 
+/** *Warming up · first reading at 19:45*, or the warm-up alone when the source doesn't say until when. */
+@Composable
+private fun warmingText(
+    s: SensorState.WarmingUp,
+    zone: ZoneId,
+): String =
+    s.readyAt?.let { stringResource(R.string.st_sensor_status_warming, ClockText.time(it.epochSecond, zone = zone)) }
+        ?: stringResource(R.string.st_sensor_warming_title)
+
 /** The sensor's state in words, for the Status row. */
 @Composable
 private fun statusText(
@@ -813,7 +901,7 @@ private fun statusText(
             }
 
             is SensorState.WarmingUp -> {
-                stringResource(R.string.st_sensor_status_warming, ClockText.time(s.readyAt.epochSecond, zone = zone))
+                warmingText(s, zone)
             }
 
             SensorState.Ended -> {
@@ -851,10 +939,10 @@ private fun statusText(
         }
 
         is SensorState.WarmingUp -> {
-            stringResource(R.string.st_sensor_status_warming, ClockText.time(s.readyAt.epochSecond, zone = zone))
+            warmingText(s, zone)
         }
 
-        is SensorState.Active -> {
+        is SensorState.Active, is SensorState.PastEnd -> {
             when (state.link) {
                 SourceLink.JugglucoUnreachable -> {
                     stringResource(R.string.st_sensor_status_juggluco_unreachable)

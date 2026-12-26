@@ -9,7 +9,8 @@ public protocol WebSocket: Sendable {
     func send(_ text: String) async throws
     /// The next text frame; throws when the connection ends.
     func receive() async throws -> String
-    /// Returns when the relay answers; throws when it can't, or when the caller's task is cancelled.
+    /// Returns when the relay answers; throws when it can't, or when the caller's task is cancelled. Someone must be
+    /// receiving meanwhile: the answer may be read only for a `receive()` (Network.framework), else this can wait forever.
     func ping() async throws
     func cancel()
 }

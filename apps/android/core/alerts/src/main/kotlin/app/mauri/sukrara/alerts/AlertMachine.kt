@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
+import app.mauri.sukrara.core.model.TrendRate
 import java.time.ZoneId
 
 /** Everything that can change what alerts (one call of [AlertMachine.handle] each). */
@@ -15,6 +16,12 @@ sealed interface AlertInput {
 
     /** The timer ([AlertEffect.Schedule]) or any re-check. */
     data object Tick : AlertInput
+
+    /**
+     * A device whose source must be asked slept [seconds] until now (SPEC §1): given before anything else after it. A phone that
+     * reads its own sensor never gives it.
+     */
+    data class Slept(val seconds: Long) : AlertInput
 
     /** The treatment log changed (logged, edited, deleted; deleted ones already left out). */
     data class Treatments(val doses: Doses) : AlertInput
@@ -54,8 +61,9 @@ sealed interface AlertInput {
 /** What the runtime does, in order; [Schedule] is always the last effect of a call. */
 sealed interface AlertEffect {
     /**
-     * Post [firing]'s notification ([silent]: shown again after a restart, no sound). [quiet]: a new alert shown
-     * without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings for it.
+     * Post [firing]'s notification ([silent]: shown again after a restart, the wearer's maybe once a glucose confirms it, no sound).
+     * [quiet]: a new alert shown without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings
+     * for it.
      */
     data class Fire(val firing: Firing, val silent: Boolean = false, val quiet: Boolean = false) : AlertEffect
 
@@ -96,9 +104,17 @@ class AlertMachine(
     newId: () -> String = AlertEngine::randomId,
     /** The local time zone of this device: the night window is read in it (SPEC §1 "Night alerts"). */
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    /** This device's source has to be asked (SPEC §1 "A source that must be asked"): the time it was off is time slept. */
+    private val asks: Boolean = false,
 ) {
     var settings: AlertSettings = settings
         private set
+
+    /** The log as it came, and what the rules know of its doses' ages. */
+    private var logged = doses
+    private var known = KnownDoses()
+
+    /** The doses at the times the rules count them: as old as they are, whatever the clock did since ([KnownDoses]). */
     var doses: Doses = doses
         private set
     private val local = AlertEngine(zone, wearersOwn = role == AlertRole.WEARER, newId = newId)
@@ -113,6 +129,10 @@ class AlertMachine(
 
     /** [lastNow]'s moment on the monotonic clock (null = not seen in this process). */
     private var lastElapsed: Long? = null
+
+    /** How far every kept time was moved back since this machine was made (s): whoever keeps times beside it moves them too. */
+    var movedBack = 0L
+        private set
 
     /**
      * The rules [local] runs at [now]: a mirroring follower checks only `no_data` itself (its day or night rule, read at
@@ -163,7 +183,8 @@ class AlertMachine(
     /**
      * Restores [saved] (ignored when it belongs to another role) and seeds the newest stored reading [seed], sensor
      * [sensor], then evaluates once (whatever came due while the process was down; a stale reading never alerts).
-     * Returns the notifications to show again silently, what alerts now, and the timer.
+     * Returns the notifications to show again silently (on a mirroring follower the wearer's too, unless their glucose is too old:
+     * those go), the end of those that are over (here and for the followers), what alerts now, and the timer.
      */
     fun start(
         saved: AlertState?,
@@ -175,16 +196,36 @@ class AlertMachine(
         val state = saved?.let { if (it.role == role) it else carried(it) }
         local.sensor = sensor
         shared?.sensor = sensor
-        val shown = state?.let { local.restore(it.local, localSettings(now), now) }.orEmpty()
-        state?.shared?.let { shared?.restore(it, settings, now) }
+        val mine = state?.let { local.restore(it.local, localSettings(now), now) }
+        val sent = state?.shared?.let { shared?.restore(it, settings, now) }
         state?.mirror?.let { if (role == AlertRole.FOLLOWER_MIRROR) mirror = WearerMirror(it) }
         if (role == AlertRole.WEARER) escalation = state?.escalation ?: EscalationMemory()
-        lastNow = state?.lastNow ?: 0
+        // the clock and the ages of what is logged are this device's, whatever it watches now
+        lastNow = saved?.lastNow ?: 0
+        known = saved?.doses ?: KnownDoses()
         observe(now, elapsed) // a clock set back while the process was down
+        log(logged, now)
         local.seed(seed?.notAfter(now))
         shared?.seed(seed?.notAfter(now))
+        val closed = if (asks && state != null) now - state.lastNow + movedBack else 0
+        if (closed > Asking.CLOSED_S) {
+            local.slept(closed, localSettings(now), now)
+        } else if (closed > 0 && state?.local?.asking == null) {
+            local.slept(closed, localSettings(now), now, early = 0)
+        }
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
-        return rang(shown.map { AlertEffect.Fire(it, silent = true) } + reevaluate(now), now) + schedule(now)
+        // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
+        val again = mine?.up.orEmpty().map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
+        // what is over goes: these rules have forgotten it, so nothing after this would take it away (#406)
+        val over =
+            mine?.over.orEmpty().map { AlertEffect.Clear(it.kind, it.id) } +
+                sent?.over.orEmpty().map { AlertEffect.Mirror(AlertEvent.clear(it.kind, it.id, now, shared?.last)) }
+        val gone = mirror?.dropOld(local.last, now).orEmpty()
+        val did = withAllDue((again + over + gone.map { AlertEffect.Clear(it.kind, it.id) }).toMutableList(), AlertInput.Tick, now)
+        // the wearer's alerts that are up here show again as this phone's own do (#399), but for one posted already, as a Mute all ended
+        val rings = did.filterIsInstance<AlertEffect.Fire>().map { it.firing }
+        val theirs = mirror?.up.orEmpty() - rings.toSet()
+        return theirs.map { AlertEffect.Fire(it, silent = true) } + did
     }
 
     /**
@@ -225,7 +266,11 @@ class AlertMachine(
     }
 
     /** The badge under the value at [now] (the effective rules, also a mirroring follower's: the wearer's). */
-    fun status(now: Long): AlertStatus = AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now))
+    fun status(now: Long): AlertStatus =
+        AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now), local.recent).let {
+            // the card finds the treatment by its time in the log
+            if (it is AlertStatus.Taken) it.copy(at = known.loggedAt(it.treatment, it.at)) else it
+        }
 
     fun snapshot(): AlertState =
         AlertState(
@@ -235,23 +280,59 @@ class AlertMachine(
             mirror = mirror?.snapshot(),
             lastNow = lastNow,
             escalation = escalation,
+            doses = known,
         )
+
+    /**
+     * When no data rings next if nothing new comes: these rules, run ahead on a copy, so with the night, the mutes and a sleep's
+     * wait. For whoever has to ring when this process no longer can. null = not within [AHEAD_S].
+     */
+    fun noDataRingsAt(now: Long): Long? {
+        val ahead = AlertMachine(role, settings, logged, { "" }, zone)
+        var effects = ahead.start(snapshot(), null, local.sensor, now)
+        var t = now
+        while (effects.none { it is AlertEffect.Fire && !it.silent && it.firing.kind == AlertKind.NO_DATA }) {
+            t = effects.firstNotNullOfOrNull { (it as? AlertEffect.Schedule)?.at }?.takeIf { it <= now + AHEAD_S } ?: return null
+            effects = ahead.handle(AlertInput.Tick, t)
+        }
+        return t
+    }
+
+    /** The treatment log is [d] at [now]. */
+    private fun log(d: Doses, now: Long) {
+        logged = d
+        known = known.with(d, now)
+        doses = known.counted(d, now)
+    }
 
     /**
      * Notes [now] at [elapsed] (the monotonic clock in s, `SystemClock.elapsedRealtime`; null = unknown). A clock set
      * back (beyond NTP noise) moves every kept time back with it ([AlertEngine.shiftBack]): by exactly the jump when
      * the monotonic clock says how much time passed since the last input, else (the first input after a restart) as if
-     * none had, so what was due comes at most that long later.
+     * none had, so what was due comes at most that long later. Every input does it by itself ([handle]).
+     *
+     * The doses keep their age ([KnownDoses]), back and forward: a clock put forward moves them too, and what is compared with
+     * their times goes with them, so a quiet the person lifted stays lifted, and carbs from before a very low are no answer to it.
      */
-    private fun observe(now: Long, elapsed: Long?) {
+    fun observe(now: Long, elapsed: Long?) {
         val passed = lastElapsed?.let { prev -> elapsed?.minus(prev)?.takeIf { it >= 0 } }
         val delta = lastNow + (passed ?: 0) - now
         if (delta > Rules.CLOCK_BACK_TOLERANCE_S) {
+            known = known.setBack(logged, delta, measured = passed != null, now)
             local.shiftBack(delta)
             shared?.shiftBack(delta)
             mirror?.shiftBack(delta)
             escalation = escalation.copy(since = escalation.since.shiftedBack(delta))
+            movedBack += delta
+        } else if (passed == null) {
+            known = known.away(-delta)
+        } else if (-delta > Rules.CLOCK_BACK_TOLERANCE_S) {
+            known = known.putForward(-delta)
+            local.dosesForward(-delta)
+            shared?.dosesForward(-delta)
+            escalation = escalation.copy(since = escalation.since.shiftedBack(delta))
         }
+        doses = known.counted(logged, now)
         if (passed != null || delta > Rules.CLOCK_BACK_TOLERANCE_S || now > lastNow) lastNow = now
         if (elapsed != null) lastElapsed = elapsed
     }
@@ -262,37 +343,36 @@ class AlertMachine(
         val out = mutableListOf<AlertEffect>()
         when (input) {
             is AlertInput.Reading -> {
-                out += published(shared?.reading(input.reading, settings, doses, now, input.delivered))
+                shared?.reading(input.reading, settings, now, input.delivered)
+                local.reading(input.reading, localSettings(now), now, input.delivered)
                 out += mirrorReading(input.reading, now)
-                out += own(local.reading(input.reading, localSettings(now), doses, now, input.delivered))
             }
 
             AlertInput.Tick -> {
-                out += published(shared?.evaluate(settings, doses, now))
                 out += mirrorReading(local.last, now)
-                out += own(local.evaluate(localSettings(now), doses, now))
+            }
+
+            is AlertInput.Slept -> {
+                shared?.slept(input.seconds, settings, now)
+                local.slept(input.seconds, localSettings(now), now)
             }
 
             is AlertInput.Treatments -> {
-                doses = input.doses
-                out += reevaluate(now)
+                log(input.doses, now)
             }
 
             is AlertInput.Settings -> {
                 settings = input.settings
-                if (!settings.on) mirror?.let { m -> m.hideAll().forEach { out += AlertEffect.Clear(it.kind, it.id) } }
-                out += reevaluate(now)
             }
 
             is AlertInput.Sensor -> {
                 local.sensor = input.sensor
                 shared?.sensor = input.sensor
-                out += reevaluate(now)
             }
 
             is AlertInput.Source -> {
-                out += published(shared?.sourceStarted(input.startedAt, settings, doses, now))
-                out += own(local.sourceStarted(input.startedAt, localSettings(now), doses, now))
+                shared?.sourceStarted(input.startedAt)
+                local.sourceStarted(input.startedAt)
             }
 
             is AlertInput.Remote -> {
@@ -300,28 +380,46 @@ class AlertMachine(
             }
 
             is AlertInput.Acknowledge -> {
-                Unit // only an answer (below): nothing to evaluate
+                Unit // only an answer ([escalate])
             }
 
             else -> {
                 out += action(input, now)
             }
         }
+        return withAllDue(out, input, now)
+    }
+
+    /**
+     * The end of everything that comes in, and of a start: [out], what [input] did itself, then all that is due by [now], then when
+     * to look next. This is the one place where the rules look, because [schedule] leaves out what is due by [now]: an input after
+     * which they didn't, the wearer's alert or a tapped one, took a *No data* due in that second away for good (#394).
+     */
+    private fun withAllDue(out: MutableList<AlertEffect>, input: AlertInput, now: Long): List<AlertEffect> {
+        out += published(shared?.evaluate(settings, doses, now))
+        out += own(local.evaluate(localSettings(now), doses, now))
         if (role == AlertRole.WEARER) escalate(out, input, now)
-        // a follower's Mute all over by its time (the timer, or any input that comes first): the wearer's newest alert
-        // still up shows at once — after the input, so a firing arriving at that moment shows once
-        mirror?.let { m -> m.expire(now).forEach { out += AlertEffect.Fire(it) } }
+        // the wearer's alerts here: those that are over by the glucose go, and what a Mute that ended held back rings if it lasts.
+        // After the input, so a firing arriving at that moment shows once
+        mirror?.look(local.last, settingsAt(now), doses, now)?.let { theirs ->
+            theirs.gone.forEach { out += AlertEffect.Clear(it.kind, it.id) }
+            theirs.rings.forEach { out += AlertEffect.Fire(it) }
+            theirs.shows.forEach { out += AlertEffect.Fire(it, silent = true) }
+        }
         return rang(out, now) + schedule(now)
     }
 
-    private fun reevaluate(now: Long): List<AlertEffect> =
-        published(shared?.evaluate(settings, doses, now)) + own(local.evaluate(localSettings(now), doses, now))
-
     private fun mirrorsKind(kind: AlertKind) = mirror != null && kind != AlertKind.NO_DATA
 
+    /**
+     * What [input] does to the wearer's alerts shown here. What it changes for this phone's own rules, and what of the wearer's a way
+     * out lets ring, comes with the look that follows ([withAllDue]).
+     */
     private fun action(input: AlertInput, now: Long): List<AlertEffect> {
         val s = localSettings(now)
         val m = mirror
+
+        fun rules(change: () -> Unit): List<AlertEffect> = emptyList<AlertEffect>().also { change() }
         return when (input) {
             is AlertInput.Mute -> {
                 if (input.minutes <= 0) {
@@ -329,7 +427,7 @@ class AlertMachine(
                 } else if (m != null && mirrorsKind(input.kind)) {
                     listOfNotNull(m.mute(input.kind, now + input.minutes * 60L)?.let { AlertEffect.Clear(it.kind, it.id) })
                 } else {
-                    own(local.mute(input.kind, input.minutes, s, doses, now))
+                    rules { local.mute(input.kind, input.minutes, now) }
                 }
             }
 
@@ -337,33 +435,35 @@ class AlertMachine(
                 if (m != null && mirrorsKind(input.kind)) {
                     emptyList<AlertEffect>().also { m.relax(input.kind, settings.actions.relaxMin) }
                 } else {
-                    own(local.relax(input.kind, s, doses, now))
+                    rules { local.relax(input.kind, s) }
                 }
             }
 
             is AlertInput.RemindAsUsual -> {
                 if (m != null && mirrorsKind(input.kind)) {
-                    listOfNotNull(m.unrelax(input.kind, now)?.let { AlertEffect.Fire(it) })
+                    rules { m.unrelax(input.kind) }
                 } else {
-                    own(local.unrelax(input.kind, s, doses, now))
+                    rules { local.unrelax(input.kind) }
                 }
             }
 
             is AlertInput.Unmute -> {
                 if (m != null && mirrorsKind(input.kind)) {
-                    listOfNotNull(m.unmute(input.kind, now)?.let { AlertEffect.Fire(it) })
+                    rules { m.unmute(input.kind, now) }
                 } else {
-                    own(local.unmute(input.kind, s, doses, now))
+                    rules { local.unmute(input.kind, s, doses, now) }
                 }
             }
 
             is AlertInput.MuteAll -> {
-                m?.muteAll(input.until).orEmpty().map { AlertEffect.Clear(it.kind, it.id) } +
-                    own(local.muteAll(input.until, s, doses, now))
+                m?.muteAll(input.until).orEmpty().map { AlertEffect.Clear(it.kind, it.id) } + rules { local.muteAll(input.until, now) }
             }
 
             AlertInput.UnmuteAll -> {
-                m?.unmuteAll(now).orEmpty().map { AlertEffect.Fire(it) } + own(local.unmuteAll(s, doses, now))
+                rules {
+                    m?.unmuteAll()
+                    local.unmuteAll(now)
+                }
             }
 
             else -> {
@@ -374,14 +474,16 @@ class AlertMachine(
 
     private fun remote(e: AlertEvent, now: Long): List<AlertEffect> {
         val m = mirror ?: return emptyList()
-        if (!settings.on || now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
+        // with alerts off here it is heard all the same, so that what is still so when they are turned on again rings
+        if (now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
         return when (e.state) {
             AlertEvent.State.FIRE -> {
-                e.toFiring(escalated = settings.escalation.follow).let { f -> if (m.fire(f)) listOf(AlertEffect.Fire(f)) else emptyList() }
+                val f = e.toFiring(escalated = settings.escalation.follow)
+                if (m.fire(f, now, local.last, settings.on)) listOf(AlertEffect.Fire(f)) else emptyList()
             }
 
             AlertEvent.State.SHOW -> {
-                listOfNotNull(m.show(e.toFiring())?.let { AlertEffect.Show(it) })
+                listOfNotNull(m.show(e.toFiring(), now, local.last, settings.on)?.let { AlertEffect.Show(it) })
             }
 
             AlertEvent.State.CLEAR -> {
@@ -462,7 +564,7 @@ class AlertMachine(
             is AlertInput.RemindAsUsual -> input.kind.side == Side.LOW
             is AlertInput.Unmute -> input.kind.side == Side.LOW
             is AlertInput.MuteAll, AlertInput.UnmuteAll -> true
-            is AlertInput.Treatments -> input.doses.carbs.any { it >= since }
+            is AlertInput.Treatments -> doses.carbs.any { it >= since }
             else -> false
         }
 
@@ -496,13 +598,38 @@ class AlertMachine(
             }
         }
 
+    /**
+     * When the fall that the pill of a mirroring follower counts is over for want of readings. Its engine has no episode of the
+     * high to wake for (the wearer's phone wakes by [AlertEngine.nextCheckAt], at the same time).
+     */
+    private fun fallEnds(now: Long): Long? {
+        if (mirror == null) return null
+        val s = settingsAt(now)
+        val falls = Rules.levelOf(local.last, s, now)?.let { Rules.fallingBackUntil(it, local.recent, s, now) } != null
+        return if (falls) local.recent.last().t + TrendRate.CLEAR_MAX_AGE_S + 1 else null
+    }
+
+    /**
+     * When a mirroring follower's own no data changes its rule: the night starts or ends, which [localSettings] leaves out for
+     * [local] (#394). The other roles' engines wake for it themselves ([AlertEngine.nextCheckAt]).
+     */
+    private fun nightSwitch(now: Long): Long? = if (mirror != null && settings.on) settings.night.nextSwitch(now, zone()) else null
+
+    /** When to look next, after everything due by [now] was looked at ([withAllDue]): what is over then may stay so for hours. */
     private fun schedule(now: Long) =
         AlertEffect.Schedule(
             listOfNotNull(
                 local.nextCheckAt(localSettings(now), now),
                 shared?.nextCheckAt(settings, now),
                 mirror?.nextCheckAt(now),
+                nightSwitch(now),
+                fallEnds(now),
                 escalationDue()?.takeIf { it > now },
             ).minOrNull(),
         )
+
+    private companion object {
+        /** How far [noDataRingsAt] looks: past any night, mute with an end or wait of the rules (s). */
+        const val AHEAD_S = 3 * 86_400L
+    }
 }

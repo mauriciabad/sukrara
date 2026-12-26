@@ -11,7 +11,7 @@ import Testing
 /// The MiniMed source's CareLink channel over a fake CareLink (no network, no real account): the sign-in through
 /// Medtronic's page (PKCE, the redirect), the tokens (rotation written before use, reuse = signed out), whose glucose,
 /// display/message anchored, the pump's manual boluses and meals, its health.
-@Suite struct CareLinkSourceTests {
+@Suite(.endsInTime) struct CareLinkSourceTests {
     let clock = FakeClock()
     static let tz = 3600
 
@@ -187,6 +187,7 @@ import Testing
         let secrets: InMemorySecretStore
         let waits: Waits
         let dir: URL
+        var kept: URL { dir.appending(path: "kept") }
     }
 
     func rig(offline: Bool = false) -> Rig {
@@ -201,8 +202,7 @@ import Testing
         let dir = FileManager.default.temporaryDirectory.appending(path: "carelink-test-\(UUID().uuidString)")
         let waits = Waits()
         let source = CareLinkSource(
-            http: http, live: InMemoryReadingsStore(), state: JSONFileStore(url: dir.appending(path: "state.json")),
-            secrets: secrets, kept: dir.appending(path: "kept"), clock: clock,
+            http: http, directory: dir, kept: dir.appending(path: "kept"), secrets: secrets, clock: clock,
             sleep: { s in
                 waits.list.withLock { $0.append(s) }
                 try await Task.sleep(for: .seconds(3600))
@@ -284,7 +284,9 @@ import Testing
         #expect(body.json == ["username": "wearer_a", "role": "patient", "appVersion": "3.8.0", "os": "android"])
         let item = String(data: r.secrets.read(account: MacSettings.careLinkSecretAccount) ?? Data(), encoding: .utf8)
         #expect(item?.contains("refresh-1") == true)
-        let state = try String(contentsOf: r.dir.appending(path: "state.json"), encoding: .utf8)
+        let state = try String(
+            contentsOf: KeptHistory.folder(KeptHistory.id(.miniMed, "wearer_a/wearer_a"), in: r.kept)
+                .appending(path: "state.json"), encoding: .utf8)
         #expect(!state.contains("refresh-1") && !state.contains("access-1"))
         // the next call waits for the next reading: 5 min after the newest plus the margin, 2 min at least
         let due = max(120, Double(r.server.newest + 300 + 90) - clock.now.timeIntervalSince1970)

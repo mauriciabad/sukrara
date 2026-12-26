@@ -32,7 +32,7 @@ extension GraphPart {
         switch self {
         case .iob: L10n.t("A blue area: how it went over these hours")
         case .line: L10n.t("Insulin suspended or stopped, and modes")
-        case .sensor: L10n.t("Until it ends")
+        case .sensor: L10n.t("Until it ends, then past its end (−9m)")
         case .set: L10n.t("Until you change it")
         case .reservoir: L10n.t("Insulin left, and for how long")
         case .battery: L10n.t("Charge left, and for how long")

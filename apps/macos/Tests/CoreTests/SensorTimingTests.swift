@@ -11,6 +11,7 @@ import Testing
     @Test func numbersAreTheContracts() throws {
         let f = try SensorTimingFixture.load(now: 0)
         #expect(SensorTiming.warmupGrace == f.warmupGrace)
+        #expect(SensorTiming.stoppedAfter == f.stoppedAfter)
         #expect(SensorTiming.defaultWarmup == f.defaultWarmup)
         #expect(SensorTiming.defaultWear == f.defaultWear)
     }
@@ -23,6 +24,18 @@ import Testing
             #expect(
                 SensorTiming.warming(start: c.start, warmupEnd: c.warmupEnd, latest: c.latest, now: now) == c.warming,
                 "\(c.name)")
+        }
+    }
+
+    @Test func phaseCases() throws {
+        let now: TimeInterval = 1_800_000_000
+        let f = try SensorTimingFixture.load(now: now)
+        #expect(f.phases.count >= 20)
+        for c in f.phases {
+            let phase = SensorTiming.phase(
+                start: c.start, warmupEnd: c.warmupEnd, end: c.end, latest: c.latest, now: now, endedAt: c.said,
+                sourceStart: c.sourceStart)
+            #expect(phase.rawValue == c.phase, "\(c.name)")
         }
     }
 }

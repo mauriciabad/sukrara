@@ -3,21 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// What the MiniMed source keeps on this Mac (`carelink/state.json`): whose glucose its readings and logs are (another
-/// person starts them again: two people's data never mix, `KeptHistory`), their name, the people a care partner account
-/// follows, the sensor CareLink last said, the pump's manual boluses and meals (read-only, D4), what the pump hub's
-/// mapping remembers (`pumpMemory`, `CareLinkPumpMap`), and this Mac's own treatment log beside them (nothing is
-/// uploaded).
+/// What the MiniMed source keeps of one person beside their readings (`state.json` in their folder, `KeptHistory`): their
+/// name, the sensor CareLink last said, the pump's manual boluses and meals (read-only, D4), what the pump hub's mapping
+/// remembers (`pumpMemory`, `CareLinkPumpMap`), and this Mac's own treatment log beside them (nothing is uploaded).
 public struct CareLinkState: Codable, Equatable, Sendable {
     public static let formatVersion = 1
 
     public var v: Int
-    /// `<account username>/<patient username>` the readings and logs belong to ("" = none yet).
+    /// Whose it is: `<account username>/<patient username>`.
     public var whose: String
     /// Their name as CareLink says it ("" = not known yet, or the account's own glucose).
     public var name: String
-    /// The people a care partner account followed at the last links answer.
-    public var patients: [CareLinkPatient]
     public var sensor: CareLinkSensor?
     public var pumpMemory: CareLinkPumpMemory?
     /// The pump's manual boluses and meals by id (a moving 24-hour window: never deleted when it leaves it; one an
@@ -29,7 +25,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var entries: [String: Treatment]
 
     public init(
-        whose: String = "", name: String = "", patients: [CareLinkPatient] = [], sensor: CareLinkSensor? = nil,
+        whose: String = "", name: String = "", sensor: CareLinkSensor? = nil,
         pumpMemory: CareLinkPumpMemory? = nil, fromPump: [String: CareLinkTreatment] = [:],
         clocks: CareLinkClocks? = nil,
         entries: [String: Treatment] = [:]
@@ -37,13 +33,15 @@ public struct CareLinkState: Codable, Equatable, Sendable {
         v = Self.formatVersion
         self.whose = whose
         self.name = name
-        self.patients = patients
         self.sensor = sensor
         self.pumpMemory = pumpMemory
         self.fromPump = fromPump
         self.clocks = clocks
         self.entries = entries
     }
+
+    /// Whether it holds anything of the person worth keeping (`KeptHistory`).
+    public var holds: Bool { !entries.isEmpty || !fromPump.isEmpty }
 
     /// This Mac's live entries, oldest first.
     public var live: [Treatment] { entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
@@ -57,4 +55,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public static func whose(account: String, patient: String?) -> String {
         "\(account)/\(patient.flatMap { $0.isEmpty ? nil : $0 } ?? account)"
     }
+
+    /// The account part of a `whose` ("" = none).
+    public static func account(of whose: String) -> String { String(whose.prefix { $0 != "/" }) }
 }

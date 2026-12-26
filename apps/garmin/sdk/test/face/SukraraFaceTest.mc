@@ -138,6 +138,23 @@ function sukraraFaceValue(logger as Logger) as Boolean {
     Test.assertMessage(!r.trend() && "180".equals(r.text()), "struck: the value without its trend");
     r = new SukraraFace.Reading(p, 0, now + 1201);
     Test.assertMessage(r.text() == null, "gone: no value");
+    // a value of a wrong kind: none, and no trend beside it
+    (p.get("g") as Dictionary).put("v", "180");
+    r = new SukraraFace.Reading(p, 0, now);
+    Test.assertMessage(r.text() == null && !r.trend() && r.level() == null, "no number: no value, no trend");
+    (p.get("g") as Dictionary).put("v", 180);
+    // a part without its times is left out alone: the glucose stays
+    var parts = {"tir" => {"pct" => 80}, "pump" => {"iob" => 2.5}, "last" => {"items" => [] as Array}, "sensor" => {"s" => "warmup"},
+        "bands" => [55, 70, 140, 180, 250, null]};
+    for (var i = 0; i < parts.size(); i++) {
+        var k = parts.keys()[i] as String;
+        var was = p.get(k);
+        p.put(k, parts.get(k));
+        r = new SukraraFace.Reading(p, 0, now);
+        Test.assertMessage("180".equals(r.text()) && r.tir == null && r.pumpAt == null && r.lastAt == null && r.warm == null
+            && r.level() == 1, "the glucose without " + k);
+        p.put(k, was);
+    }
     // a phone clock 60 s ahead: the reading is 60 s old on the watch's clock already
     r = new SukraraFace.Reading(p, 60, now);
     Test.assertEqualMessage(r.ageS, 60, "the skew");

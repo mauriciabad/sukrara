@@ -6,6 +6,7 @@ import Observation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 
 /// The settings window's state over the store: the panes, "Settings from", the card settings, the unit, the wearer's
 /// mirrored values. Every change applies at once; the app picks it up through the defaults change.
@@ -34,6 +35,8 @@ public final class SettingsModel {
     public let nightscout: NightscoutModel
     /// LibreLinkUp (Settings › Source, setup's Connect).
     public let libreLinkUp: LibreLinkUpModel
+    /// Dexcom Share (Settings › Source, setup's Connect).
+    public let dexcomShare: DexcomShareModel
     /// MiniMed's CareLink (Settings › Source, setup's sign-in).
     public let careLink: CareLinkModel
     /// Medtrum EasyView, a pump source (Settings › Insulin Pump).
@@ -56,8 +59,19 @@ public final class SettingsModel {
     /// Whether macOS lets Sukrara post Time Sensitive (Settings › Alerts, the setup's notification step); nil: this run
     /// posts no notifications.
     var timeSensitive: TimeSensitive?
+    /// What macOS allows Sukrara now.
+    var notifications: NotificationPermission = .allowed
+    /// The Mac is muted or its volume is at zero (`MacSound`), as of the last `checkNotifications`.
+    var macSoundOff = false
+    /// Reads both again (the app's; nothing in a render or a test).
+    @ObservationIgnored var checkNotifications: () -> Void = {}
+    /// Why a test alert of `kind` sent now can't be seen or heard; nil: nothing known.
+    func testAlertHold(_ kind: AlertKind) -> TestAlertHold? {
+        TestAlertHold.of(
+            permission: notifications, pack: alerts.settings.soundPack(for: kind), macSoundOff: macSoundOff)
+    }
     /// What macOS turns down for Sukrara now (`NotificationPermission.down`: banners, sound).
-    var quietDown: Set<String> = []
+    var quietDown: Set<String> { notifications.down }
     /// The panel's quiet-alerts warning hidden for these (schema `alerts.quietHidden`; the app keeps it in step).
     var quietHidden: Set<String> = []
     /// *Show Warning*: the app forgets the hidden warning (`AppModel.hideQuietWarning`).
@@ -113,6 +127,7 @@ public final class SettingsModel {
         self.juggluco = JugglucoModel(store: store)
         self.nightscout = NightscoutModel(store: store)
         self.libreLinkUp = LibreLinkUpModel(store: store)
+        self.dexcomShare = DexcomShareModel(store: store)
         self.careLink = CareLinkModel(store: store)
         self.easyView = EasyViewModel()
         self.source = SourceChoiceModel(store: store)
@@ -584,6 +599,18 @@ public final class SettingsModel {
     }
 
     // MARK: alert settings
+
+    /// The follow as its runtime says it: what an earlier version stored of the night is settled (`AlertSettingsStore`),
+    /// before the rules run with it. `theirs`: the wearer's settings while they are the source. Following nobody may only
+    /// mean that the follow isn't read yet.
+    func settleNight(_ link: LinkState, _ theirs: WearerSettings?) {
+        switch link {
+        case .following where theirs != nil:
+            alerts.settleNight(inTheirs: settingsFrom == .wearer && theirs?.bool("alerts.night.on") == true)
+        case .joining, .requested: alerts.settleNight(inTheirs: false)
+        default: break
+        }
+    }
 
     /// The alert rules in use as the Alerts pane shows them: the wearer's mirrored values, the defaults (Default) or
     /// this Mac's own; what isn't mirrored is always this Mac's. Her *Alert sources* only on her own glucose (SPEC §2).

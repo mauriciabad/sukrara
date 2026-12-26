@@ -103,7 +103,10 @@ class AndroidStoppedNotice(
         button: Int,
         tap: PendingIntent,
     ) {
-        val notification =
+        // at once, never waiting in SoundGap: Android is stopping the service, a waiting post could die with the process.
+        // Its sound holds back an alert that comes within the second (it waits the rest instead of ringing muted). In the
+        // info group: never ungrouped beside the glucose notification, Android would bundle the two (#156)
+        NotificationGroups.postNow(context, NotificationIds.MONITORING_STOPPED, Channels.STATUS) {
             Notification
                 .Builder(context, Channels.STATUS)
                 .setSmallIcon(GraphR.drawable.monitor_ic_no_readings)
@@ -114,12 +117,7 @@ class AndroidStoppedNotice(
                 .setContentIntent(tap)
                 .addAction(Notification.Action.Builder(null, context.getString(button), tap).build())
                 .setAutoCancel(true)
-                // never ungrouped beside the glucose notification: Android would bundle the two, and it could be missed (#156)
-                .setGroup(GROUP.key)
-                .build()
-        // at once, never waiting in SoundGap: Android is stopping the service, a waiting post could die with the process.
-        // Its sound holds back an alert that comes within the second (it waits the rest instead of ringing muted)
-        NotificationGroups.postNow(context, NotificationIds.MONITORING_STOPPED, notification, GROUP, Channels.STATUS)
+        }
     }
 
     override fun cancel() = NotificationGroups.cancel(context, NotificationIds.MONITORING_STOPPED, GROUP)
@@ -170,6 +168,18 @@ class AndroidAlarms(
                 set(Wakeup.AlertCheck, SystemClock.elapsedRealtime() + inMs, pi)
             }
         }
+
+    /**
+     * The alert check that starts now may never end: Android can end the app while it reads what was saved, or the app takes
+     * longer to start than a broadcast may, and the alarm that woke it is used up. So this one is set as it starts ([on]), a
+     * minute away, and cancelled once the check is done.
+     */
+    fun checkAgain(on: Boolean) {
+        val pi = alertIntent(ALERT_CHECK_AGAIN)
+        runCatching {
+            if (on) set(Wakeup.AlertCheck, SystemClock.elapsedRealtime() + CHECK_AGAIN_MS, pi) else am.cancel(pi)
+        }.onFailure { Log.w(TAG, "alert check not scheduled again: ${it.javaClass.simpleName}") }
+    }
 
     /**
      * THE one wake-up of [app.mauri.sukrara.core.model.wake.Wakes], [inMs] from now, replacing the last; null cancels it.
@@ -265,6 +275,10 @@ class AndroidAlarms(
         const val SET_CARE_CHECK = 5
 
         const val SOURCE_READ = 6
+
+        /** [checkAgain]: beside the checks' own alarms, which a finished check has set anew. */
+        const val ALERT_CHECK_AGAIN = 7
+        private const val CHECK_AGAIN_MS = 60_000L
     }
 }
 

@@ -172,6 +172,34 @@ scenario No data stays quiet once the sensor has ended; a running no-data alert 
 30  sensor ended         => clear no_data
 200                                          # no repeats: nothing more is expected from this sensor
 
+scenario MiniMed says that a sensor warms up, not until when: No data is quiet for 2 h 15 min; one that never starts rings (#344)
+  0  glucose 120
+  5  sensor warming                          # its message, a minute after the last sensor's reading
+140                      => No glucose data  # 5 + 2 h, the longest warm-up, + 15 min
+141
+
+scenario MiniMed's warm-up message takes a ringing No data down, and the sensor's readings count again (#344)
+  0  glucose 120
+  1  sensor off
+ 20                      => No glucose data
+ 30  sensor warming      => clear no_data
+120  sensor on
+121  sensor off                              # it read once
+140                      => No glucose data
+141
+
+scenario Nobody said when a sensor that MiniMed warmed up ends: 15 days later No data still rings (#344)
+settings no_data.repeat=0
+    0  glucose 120
+    1  sensor warming
+  120  sensor on
+  121  sensor off
+  140                    => No glucose data
+21600  sensor on         => clear no_data    # 15 days after the message
+21601  sensor off
+21620                    => No glucose data
+21621
+
 scenario A sensor past its end that keeps sending: its readings alert as usual; the card shows them with the ended pill, issue 3
  0  glucose 120
  1  sensor ended, sensor on                  # a Dexcom in its grace period, a sensor kept on past its estimated end
@@ -179,6 +207,53 @@ scenario A sensor past its end that keeps sending: its readings alert as usual; 
  7  glucose 61 rate -1   => Low glucose      # its repeat
  8  glucose 75           => clear low
  9
+
+scenario A sensor goes on past its end and stops 12 min later: No data never rings, Sensor ended says it (#343)
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on                  # past its end, still sending (a Libre 3 Plus, 12 and 35 min)
+13  sensor off                               # the readings really stop
+300
+
+scenario Past its end a low rings and repeats; when the readings stop with it No data stays quiet (#343)
+settings low.repeat=5
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on
+ 5  glucose 62               => Low glucose
+10                           => Low glucose
+12  sensor off
+15                           => Low glucose
+20                           => Low glucose
+25                           => Low glucose
+26                           => clear low       # the last reading, at 11, is too old for a level alert (§1)
+200
+
+scenario Out of range past its end, then back: nothing for the gap, and the readings alert again (#343)
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on
+ 5  sensor off
+45  sensor on, glucose 61    => Low glucose
+46  glucose 110              => clear low
+47
+
+scenario Its readings stop an hour before its end: No data rings and repeats until the end, as for any sensor (#343)
+settings no_data.repeat=15
+ 0  readings every 1, glucose 120
+ 1  sensor off
+20                           => No glucose data
+35                           => No glucose data
+50                           => No glucose data
+60  sensor ended             => clear no_data
+200
+
+scenario The sensor after one that went on past its end: No data is back with its warm-up over (#343)
+ 0  readings every 1, glucose 120
+ 1  sensor ended, sensor on
+13  sensor off
+40  sensor started           # warm-up 60 min: ends at 100
+100 sensor on
+120 sensor off
+139                          => No glucose data
+140
 
 scenario A new sensor's warm-up doesn't alert no data; a warm-up that brings nothing does, 15 min after its end
  0  glucose 120
@@ -222,6 +297,41 @@ scenario Another person's source whose phone is off: only old readings come, and
 61                       => No glucose data
 62
 
+scenario Import history never puts off No data: it counts from the source's own readings (#324)
+ 0  glucose 120
+ 1  sensor off
+18  import 130 age 15                  # a file with newer readings than the source's last one, the newest 15 min old
+20                       => No glucose data
+22  import 140 age 15                  # while it rings: it goes on, and repeats at its time
+80                       => No glucose data
+82  sensor on            => clear no_data   # the source's own reading ends it
+83
+
+scenario Nor on a follower's device: it gets the imported readings with the source's next one (#324)
+mirror own
+ 0  glucose 120
+ 1  sensor off
+18  import 130 age 15
+20                       => No glucose data; follower No glucose data
+22  import 140 age 15
+80                       => No glucose data; follower No glucose data
+82  sensor on            => clear no_data; follower clear no_data
+83
+
+scenario The source stays silent, no data after 4 h: followers get an imported reading 5 h old, and it changes nothing (#324)
+mirror own
+settings no_data=240
+  0  glucose 120
+  1  sensor off
+200  import 130 age 15                 # taken at 185: on its way at 485
+240                      => No glucose data; follower No glucose data
+300                      => No glucose data; follower No glucose data
+360                      => No glucose data; follower No glucose data
+420                      => No glucose data; follower No glucose data
+480                      => No glucose data; follower No glucose data
+540                      => No glucose data; follower No glucose data   # still at its time: the late reading left it alone
+541
+
 scenario The clock set back an hour: a Mute and the repeats stay on real time
  0  glucose 65           => Low glucose
  2  mute low 10          => clear low
@@ -236,3 +346,139 @@ scenario The clock set back an hour: no data still comes 20 min after the last r
  5  clock back 1h
 20                       => No glucose data
 21
+
+scenario The clock set back an hour: a low minutes after it alerts at once  # #355
+ 0  glucose 110
+ 1  clock back 1h                      # the reading of minute 0 is dated after everything that follows
+ 6  glucose 62           => Low glucose
+ 7
+
+scenario The clock an hour ahead for some minutes, then right: a low minutes after it alerts at once  # #385
+settings no_data=off                   # the last reading looks an hour old for a moment
+ 0  glucose 110
+ 1  clock forward 1h                   # the readings that follow are dated an hour ahead of those after minute 5
+ 5  clock back 1h
+ 8  glucose 62           => Low glucose
+ 9
+
+# Insulin and carbs keep their age for the rules whatever the clock does, back or ahead; the log keeps their times  # #359
+scenario The clock set back an hour after insulin: the highs stay quiet for the rest of its hour
+ 0  insulin 4, glucose 200
+ 5  clock back 1h                      # the insulin is dated after everything that follows
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back an hour after carbs: a low an hour later isn't quiet for them
+ 0  glucose 75
+ 5  carbs 10
+10  clock back 1h
+66  glucose 65           => Low glucose     # a minute after the carbs' time comes again
+67
+
+scenario Carbs an hour old, then the clock set back an hour: they don't pass for new
+ 0  glucose 75
+ 5  carbs 10
+70  clock back 1h                      # by the clock they were eaten 5 minutes ago
+72  glucose 65           => Low glucose
+73
+
+scenario The clock set back, then a restart: the insulin from before still counts from when it was taken
+ 0  insulin 4, glucose 200
+ 5  clock back 1h
+10  restart
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back an hour, then right again: insulin from before counts where it was
+settings no_data=off                   # the last reading looks an hour old for a moment
+ 0  insulin 4, glucose 200
+ 5  clock back 1h
+15  clock forward 1h
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back twice: insulin from before still counts from when it was taken
+ 0  insulin 4, glucose 200
+ 5  clock back 1h
+10  clock back 30
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back an hour and put forward by a little: carbs from before quiet no low when their time comes again
+ 0  glucose 75
+ 5  carbs 10
+10  clock back 1h
+12  clock forward 2                    # only nearer to right
+64  glucose 65           => Low glucose
+65
+
+scenario The clock an hour ahead for some minutes, then right: insulin just taken quiets the highs for its hour
+settings no_data=off                   # the last reading looks an hour old for a moment
+ 0  insulin 4, glucose 200
+ 5  clock forward 1h                   # by the clock it was taken an hour ago
+10  clock back 1h
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock an hour ahead for some minutes, then right: carbs just eaten quiet a low for their 15 minutes
+settings no_data=off
+ 0  glucose 72
+ 1  carbs 10
+ 2  glucose 65
+ 4  clock forward 1h
+ 8  clock back 1h
+16                       => Low glucose · eat more
+17
+
+scenario Insulin logged while the clock is an hour ahead: right again, it counts from when it was taken
+settings no_data=off
+ 0  glucose 120
+ 1  clock forward 1h
+ 5  insulin 4, glucose 200
+10  clock back 1h
+65                       => High glucose · still high after insulin
+66
+
+scenario Insulin logged on a clock an hour behind, then put right: it doesn't look an hour old
+settings no_data=off
+ 0  glucose 120
+ 1  clock back 1h
+ 5  insulin 4, glucose 200
+10  clock forward 1h
+65                       => High glucose · still high after insulin
+66
+
+scenario The date set back by a day: yesterday's dinner at about this time doesn't pass for just eaten
+   0  glucose 100
+   1  carbs 10
+1445  clock back 24h                   # by the clock it was eaten 4 minutes ago
+1446  glucose 65         => Low glucose
+1447
+
+scenario The date set back by a day: nor does yesterday's insulin pass for just taken
+   0  glucose 100
+   1  insulin 4
+1445  clock back 24h
+1446  glucose 200        => High glucose
+1447
+
+scenario Alert me anyway while the clock is set back: right again, the same carbs don't quiet the low any more
+ 0  glucose 72
+ 3  carbs 10
+ 5  glucose 68                         # quiet after carbs
+ 6  clock back 10
+ 7  unmute low           => Low glucose · eat more
+ 8  clock forward 10     => Low glucose · eat more    # its repeat, due by the clock
+13                       => Low glucose · eat more
+14
+
+scenario Readings lost, one comes, lost again: No data goes on ringing at its repeat
+ 0  glucose 120, readings every 5
+ 1  sensor off
+20                          => No glucose data
+25  sensor on, glucose 122  => clear no_data
+26  sensor off
+80                          => No glucose data        # its repeat, an hour after it rang
+140                         => No glucose data
+200                         => No glucose data
+201

@@ -11,6 +11,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import app.mauri.sukrara.core.model.storage.ImportCount
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.supersedes
 import kotlinx.coroutines.flow.Flow
 
@@ -118,9 +119,16 @@ interface ReadingDao {
         to: Long,
     ): List<HourSlots>
 
-    /** A person change: the previous person's readings go. */
-    @Query("DELETE FROM readings")
-    suspend fun deleteAll(): Int
+    /** The readings of these sources go, and only theirs (a link that is left). */
+    @Query("DELETE FROM readings WHERE source IN (:sources)")
+    suspend fun deleteOf(sources: List<String>): Int
+
+    /** A person change: [most] of the previous person's readings go, of those before [before]; returns how many went. */
+    @Query("DELETE FROM readings WHERE rowid IN (SELECT rowid FROM readings WHERE t < :before LIMIT :most)")
+    suspend fun deletePart(
+        before: Long,
+        most: Int,
+    ): Int
 }
 
 @Dao
@@ -149,6 +157,18 @@ interface RejectDao {
     suspend fun deleteBefore(cutoff: Long): Int
 }
 
+/** Neither imported history nor the log of a link this phone left ([TreatmentRecord.imported], [TreatmentRecord.fromLink]). */
+private const val NOT_BROUGHT = "imported_from IS NULL AND (via IS NULL OR via != '${TreatmentRecord.FROM_LINK}')"
+
+/** Logged on this phone or on its watch: nobody else's entry, whatever its time says. */
+private const val LOGGED_HERE =
+    "creator IS NULL AND imported_from IS NULL AND (via IS NULL OR via = '${TreatmentRecord.FROM_WATCH}')"
+
+/** A followed Sukrara sent it: neither an online source, nor this phone's watch, nor a link that was left (its log was kept). */
+private const val RECEIVED =
+    "via IS NOT NULL AND via NOT IN ('${TreatmentRecord.FROM_NIGHTSCOUT}', '${TreatmentRecord.FROM_CARELINK}', " +
+        "'${TreatmentRecord.FROM_WATCH}', '${TreatmentRecord.FROM_LINK}')"
+
 @Dao
 interface TreatmentDao {
     @Query("SELECT * FROM treatments WHERE deleted = 0 AND at >= :from AND at < :to ORDER BY at")
@@ -166,6 +186,17 @@ interface TreatmentDao {
     @Query("SELECT * FROM treatments WHERE modified_at > :since ORDER BY modified_at")
     suspend fun changedSince(since: Long): List<TreatmentEntity>
 
+    /** Those changed or dated after [since], and the [newest] last changed and last dated ones, neither imported nor a left link's. */
+    @Query(
+        "SELECT * FROM treatments WHERE modified_at > :since OR at > :since " +
+            "OR id IN (SELECT id FROM treatments WHERE $NOT_BROUGHT ORDER BY modified_at DESC LIMIT :newest) " +
+            "OR id IN (SELECT id FROM treatments WHERE $NOT_BROUGHT ORDER BY at DESC LIMIT :newest) ORDER BY modified_at",
+    )
+    suspend fun recent(
+        since: Long,
+        newest: Int,
+    ): List<TreatmentEntity>
+
     @Upsert
     suspend fun upsert(treatment: TreatmentEntity)
 
@@ -182,8 +213,18 @@ interface TreatmentDao {
         to: Long,
     ): List<TreatmentEntity>
 
+    @Query("DELETE FROM treatments WHERE $RECEIVED")
+    suspend fun deleteReceived(): Int
+
+    @Query("SELECT EXISTS(SELECT 1 FROM treatments WHERE $RECEIVED)")
+    suspend fun anyReceived(): Boolean
+
     @Query("DELETE FROM treatments")
     suspend fun deleteAll()
+
+    /** [deleteAll] but for what was logged on this phone, or on its watch, since [since]. */
+    @Query("DELETE FROM treatments WHERE NOT ($LOGGED_HERE AND modified_at >= :since)")
+    suspend fun deleteAllBut(since: Long)
 
     /** Every entry with `at` in [from, to], tombstones included (the import path compares with all of them). */
     @Query("SELECT * FROM treatments WHERE at >= :from AND at <= :to")

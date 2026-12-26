@@ -9,8 +9,8 @@ import SukraraCore
 /// drawn words of both languages, contracts/graph/spoken the sentences both say). Kept in code, not a String Catalog:
 /// the widget extension links this module and a SwiftPM resource bundle isn't packaged into the appex.
 public struct CardWords: Sendable {
-    /// The language: a sentence's capital letter, the decimal separator.
-    let locale: Locale
+    /// The language: a sentence's capital letter, the decimal separator (`current`: with this Mac's region).
+    private(set) var locale: Locale
     /// What the card draws.
     let drawn: Drawn
 
@@ -32,14 +32,16 @@ public struct CardWords: Sendable {
         let periodDays, periodHours: @Sendable (Int) -> String
         let average, gmi, cv: String
         let noReadingsYet, noReadingSince, sensorEnded, warmingUp, almostReady, waitingReading: String
+        /// A moment of the chart without a reading, and the days a chart that has left now looks at (`GraphMoment`).
+        let noReading, today, yesterday: String
         let readyAt: @Sendable (String) -> String
         /// LibreView's maintenance in the value's place (`CardPause`): "LibreView maintenance", "until 23:00".
         let maintenance: String
         let until: @Sendable (String) -> String
         /// Where a new sensor is started, named on the ended sensor's pill ("Replace in %@", "Ended · Replace in %@")
-        /// with the app (`SensorRenew`): the Libre app, Juggluco, a site's uploader ("its app").
+        /// with the app (`SensorRenew`): the Libre app, the Dexcom app, Juggluco, a site's uploader ("its app").
         let replaceInApp, sensorEndedInApp: @Sendable (String) -> String
-        let appLibre, appJuggluco, appIts: String
+        let appLibre, appDexcom, appJuggluco, appIts: String
         /// MiniMed's pump starts the new sensor: whole sentences ("on", not the app template's "in").
         let replaceOnPump, sensorEndedOnPump: String
         /// The active-insulin shape (`PumpShape`): alone and stopped; no pump data; a bolus's "of 6.5u"; old data's
@@ -54,6 +56,7 @@ public struct CardWords: Sendable {
             switch renew {
             case .here, .pump: nil
             case .libreApp: appLibre
+            case .dexcomApp: appDexcom
             case .juggluco: appJuggluco
             case .itsApp: appIts
             }
@@ -131,6 +134,8 @@ public struct CardWords: Sendable {
         p.until.map { maintenanceUntil(Clock.time(Date(timeIntervalSince1970: $0))) } ?? maintenance
     }
     let sensorEnds: @Sendable (_ left: String) -> String
+    /// "Sensor 9 min past its end": it still sends (#343).
+    let sensorPastEnd: @Sendable (_ since: String) -> String
     let days, hours: @Sendable (Int) -> String
     /// The status pill's sentence: the action an alert asks for, and the mutes with the time left.
     let eatCarbs, takeInsulin, mutedForever: String
@@ -147,6 +152,8 @@ public struct CardWords: Sendable {
     let lastNote: @Sendable (_ age: String) -> String
     let chart: @Sendable (_ hours: Int, _ inRange: Int, _ below: Int, _ above: Int) -> String
     let chartEmpty: @Sendable (_ hours: Int) -> String
+    /// The same shares for a window that isn't the last hours (`GlucoseCard.spokenWindow`).
+    let shares: @Sendable (_ inRange: Int, _ below: Int, _ above: Int) -> String
 
     public static let en = CardWords(
         locale: Locale(identifier: "en"),
@@ -158,9 +165,11 @@ public struct CardWords: Sendable {
             periodDays: { "\($0)d" }, periodHours: { "\($0)h" }, average: "avg", gmi: "GMI", cv: "CV",
             noReadingsYet: "No readings yet", noReadingSince: "No reading since", sensorEnded: "Sensor ended",
             warmingUp: "Warming up", almostReady: "Almost ready", waitingReading: "Waiting for the first reading",
+            noReading: "No reading", today: "Today", yesterday: "Yesterday",
             readyAt: { "Ready at \($0)" }, maintenance: "LibreView maintenance", until: { "until \($0)" },
             replaceInApp: { "Replace in \($0)" },
-            sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appJuggluco: "Juggluco",
+            sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appDexcom: "Dexcom app",
+            appJuggluco: "Juggluco",
             appIts: "its app", replaceOnPump: "Replace on your pump", sensorEndedOnPump: "Ended · Replace on your pump",
             pumpStopped: "stopped", pumpNoData: "no data", pumpOf: { "of \($0)" }, pumpAgo: { "\($0) ago" },
             pump: PumpDrawn(
@@ -198,7 +207,8 @@ public struct CardWords: Sendable {
         almostReady: "Sensor almost ready, waiting for the first reading", sensorEnded: "Sensor ended. Replace sensor",
         sensorEndedInApp: { "Sensor ended. Replace it in \($0)" },
         sensorEndedOnPump: "Sensor ended. Replace it on your pump",
-        sensorEnds: { "Sensor ends in \($0)" }, days: { $0 == 1 ? "1 day" : "\($0) days" },
+        sensorEnds: { "Sensor ends in \($0)" }, sensorPastEnd: { "Sensor \($0) past its end" },
+        days: { $0 == 1 ? "1 day" : "\($0) days" },
         hours: { $0 == 1 ? "1 hour" : "\($0) hours" },
         eatCarbs: "Eat carbs", takeInsulin: "Take insulin", mutedForever: "Alerts muted until you turn it off",
         mutedLeft: { left, _ in "Alerts muted, \(left) left" },
@@ -213,7 +223,8 @@ public struct CardWords: Sendable {
         lastRapid: { "\($1), rapid insulin \($0)" }, lastLong: { "\($1), long-acting insulin \($0)" },
         lastCarbs: { "\($1), carbs \($0)" }, lastNote: { "\($0), note" },
         chart: { "Last \($0) hours: \($1)% in range, \($2)% below, \($3)% above" },
-        chartEmpty: { "Last \($0) hours: no data" })
+        chartEmpty: { "Last \($0) hours: no data" },
+        shares: { "\($0)% in range, \($1)% below, \($2)% above" })
 
     public static let es = CardWords(
         locale: Locale(identifier: "es"),
@@ -226,10 +237,12 @@ public struct CardWords: Sendable {
             timeLeft: { "\(queda($1)) \($0)" }, periodDays: { "\($0) d" }, periodHours: { "\($0) h" },
             average: "media", gmi: "GMI", cv: "CV", noReadingsYet: "Aún no hay lecturas",
             noReadingSince: "Sin lecturas desde", sensorEnded: "Sensor terminado", warmingUp: "Calentando",
-            almostReady: "Casi listo", waitingReading: "Esperando la primera lectura", readyAt: { "Listo a las \($0)" },
+            almostReady: "Casi listo", waitingReading: "Esperando la primera lectura",
+            noReading: "Sin lectura", today: "Hoy", yesterday: "Ayer", readyAt: { "Listo a las \($0)" },
             maintenance: "Mantenimiento de LibreView", until: { "hasta las \($0)" },
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
-            appLibre: "la app Libre", appJuggluco: "Juggluco", appIts: "su app", replaceOnPump: "Cambiar en tu bomba",
+            appLibre: "la app Libre", appDexcom: "la app Dexcom", appJuggluco: "Juggluco", appIts: "su app",
+            replaceOnPump: "Cambiar en tu bomba",
             sensorEndedOnPump: "Terminado · Cambiar en tu bomba", pumpStopped: "parada", pumpNoData: "sin datos",
             pumpOf: { "de \($0)" }, pumpAgo: { "hace \($0)" },
             pump: PumpDrawn(
@@ -266,7 +279,8 @@ public struct CardWords: Sendable {
         almostReady: "Sensor casi listo, esperando la primera lectura", sensorEnded: "Sensor terminado. Cambiar sensor",
         sensorEndedInApp: { "Sensor terminado. Cámbialo en \($0)" },
         sensorEndedOnPump: "Sensor terminado. Cámbialo en tu bomba",
-        sensorEnds: { "El sensor termina en \($0)" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
+        sensorEnds: { "El sensor termina en \($0)" },
+        sensorPastEnd: { "El sensor lleva \($0) en tiempo extra" }, days: { $0 == 1 ? "1 día" : "\($0) días" },
         hours: { $0 == 1 ? "1 hora" : "\($0) horas" },
         eatCarbs: "Come hidratos", takeInsulin: "Ponte insulina",
         mutedForever: "Alertas silenciadas hasta que lo desactives",
@@ -282,16 +296,22 @@ public struct CardWords: Sendable {
         lastRapid: { "\($1), insulina rápida \($0)" }, lastLong: { "\($1), insulina lenta \($0)" },
         lastCarbs: { "\($1), hidratos \($0)" }, lastNote: { "\($0), nota" },
         chart: { "Últimas \($0) horas: \($1)% en rango, \($2)% por debajo, \($3)% por encima" },
-        chartEmpty: { "Últimas \($0) horas: sin datos" })
+        chartEmpty: { "Últimas \($0) horas: sin datos" },
+        shares: { "\($0)% en rango, \($1)% por debajo, \($2)% por encima" })
 
     private static func queda(_ one: Bool) -> String { one ? "queda" : "quedan" }
 
     /// The user's language among the two the app speaks (`AppLanguage`: the system's preferred order; English
     /// otherwise).
-    public static var current: CardWords { AppLanguage.current == .es ? .es : .en }
+    public static var current: CardWords {
+        let language = AppLanguage.current
+        var words = language == .es ? es : en
+        words.locale = language.locale
+        return words
+    }
 
     /// The language's code ("en", "es").
-    public var language: String { locale.identifier }
+    public var language: String { locale.language.languageCode?.identifier ?? "en" }
 
     // MARK: drawn words
 
@@ -440,9 +460,12 @@ enum A11y {
                 pill.kind.hasPrefix("pump-") ? pill.text : status(data.alerts.status, now: data.now, words: w)
             } else { nil }
         let alert = style.badge && look.state == .value ? said : nil
-        // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
-        let ended = look.ended ? w.sensorEnded(look.renew) : nil
-        return sentences([glucose, alert, ended].compactMap { $0 }, w)
+        // a sensor past its end (#343) or just ended: that and its pill's words after the value
+        var over = look.ended ? w.sensorEnded(look.renew) : nil
+        if look.pastEnd, let end = data.sensor?.end {
+            over = sentences([pastEnd(data.now - end, words: w), w.drawn.replaceIn(look.renew)], w)
+        }
+        return sentences([glucose, alert, over].compactMap { $0 }, w)
     }
 
     /// "Last 12 hours: 82% in range, 3% below, 15% above" (or "no data"): the window the chart shows.
@@ -470,8 +493,13 @@ enum A11y {
         let spoken = slots.compactMap { slot($0, now: data.now, unit: unit, words: w) }
         let now = data.now
         let fr = Freshness.of(data.latest, now: now)
-        let life = SensorBadge.look(style.sensor, now: now, latest: data.latest?.t, words: w).flatMap { s in
-            GlucoseCard.sensorSpot(style, s, fr) == .graph
+        let life = SensorBadge.look(style.sensor, now: now, latest: data.latest?.t, words: w).flatMap { s -> String? in
+            // past its end the value's sentence says it already
+            if s.pastEnd {
+                let drawn = !style.value && GlucoseCard.sensorSpot(style, s, fr) == .graph
+                return drawn ? pastEnd(now - s.end, words: w) : nil
+            }
+            return GlucoseCard.sensorSpot(style, s, fr) == .graph
                 || (s.warmup == nil && !s.ended && !slots.isEmpty
                     && SensorLife.countdownFraction(end: s.end, now: now, hours: style.countdownHours) != nil)
                 ? sensorLeft(s.end - now, words: w) : nil
@@ -502,7 +530,7 @@ enum A11y {
         let face = GlucoseCard.face(data, unit: .mgdl, surface: surface)
         switch face.state {
         case .ended, .warmingUp: return sensorState(data, words: w)
-        default: if face.ended { return sensorState(data, words: w) }
+        default: if face.ended { return sensorState(data, words: w) }  // past its end: the reading's time, as any other
         }
         guard let t = data.latest?.t else { return w.noReadings }
         let time = Freshness.timeText(t, now: data.now)
@@ -592,7 +620,7 @@ enum A11y {
         switch face.ringKind {
         case .bolus:
             ring = p.bolus.map { b in
-                if let pct = b.percent { return s.bolusShare(w.floor.percent("\(Int(pct.rounded()))")) }
+                if let pct = b.percent { return s.bolusShare(w.floor.percent("\(Int(clamping: pct.rounded()))")) }
                 return s.bolus(
                     w.decimal(String(format: "%.1f", b.delivered)), units(PumpAmount.of(b.programmed, locale: w.locale))
                 )
@@ -675,20 +703,34 @@ enum A11y {
     /// One treatment, its age first as the slot draws it (#206), then its kind and amount ("just now, carbs 45 grams",
     /// "10 min ago, note"); `last` makes it a sentence.
     static func treatment(_ k: String, amount: Double, age: TimeInterval, words w: CardWords) -> String {
+        logged(k, amount: amount, at: w.age(age), words: w)
+    }
+
+    /// The same with its time in words of its own (`GraphMoment`: "2:12 PM, carbs 45 grams").
+    static func logged(_ k: String, amount: Double, at time: String, words w: CardWords) -> String {
         let number = k == "carbs" ? AmountText.grams(amount) : AmountText.of(amount, locale: w.locale)
-        let ago = w.age(age)
         switch k {
-        case "rapid": return w.lastRapid(w.units(number, amount == 1), ago)
-        case "long": return w.lastLong(w.units(number, amount == 1), ago)
-        case "carbs": return w.lastCarbs(w.grams(number, amount == 1), ago)
-        default: return w.lastNote(ago)
+        case "rapid": return w.lastRapid(w.units(number, amount == 1), time)
+        case "long": return w.lastLong(w.units(number, amount == 1), time)
+        case "carbs": return w.lastCarbs(w.grams(number, amount == 1), time)
+        default: return w.lastNote(time)
         }
     }
 
     /// "Sensor ends in 13 days" (whole days from 24 h, as the badge), "… in 5 h", "… in 45 min".
     private static func sensorLeft(_ s: TimeInterval, words w: CardWords) -> String {
-        let min = Int(max(0, s)) / 60
-        return w.sensorEnds(min >= 1440 ? w.days(min / 1440) : Durations.text(min))
+        w.sensorEnds(span(Int(max(0, s)) / 60, w))
+    }
+
+    /// "Sensor 9 min past its end", `s` seconds after it (at least 1 min: its badge says "0m" then).
+    private static func pastEnd(_ s: TimeInterval, words w: CardWords) -> String { w.sensorPastEnd(since(s, w)) }
+
+    /// The time since a sensor's end, `s` seconds after it, in words: "9 min", "2 days"; at least 1 min.
+    static func since(_ s: TimeInterval, _ w: CardWords) -> String { span(max(1, Int(s) / 60), w) }
+
+    /// "13 days" (whole days from 24 h), "5 h 20 min", "45 min".
+    private static func span(_ min: Int, _ w: CardWords) -> String {
+        min >= 1440 ? w.days(min / 1440) : Durations.text(min)
     }
 
     /// The sensor's own states where the value goes: warming up (its time left) or ended.

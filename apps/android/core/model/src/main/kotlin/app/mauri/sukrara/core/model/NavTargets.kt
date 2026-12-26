@@ -8,6 +8,13 @@ package app.mauri.sukrara.core.model
  * post them don't depend on the module that shows them. Intents set the app's package explicitly.
  */
 object NavTargets {
+    /**
+     * Boolean extra of every intent of Sukrara's own that opens the app from something a person has just tapped: a notification, a
+     * widget, the tile's dialog, a button. It answers what rings also in a car, whose tap on the music's card opens Sukrara as its icon
+     * does (`OpenedByPersonActivity`). Never on one that Sukrara sends by itself.
+     */
+    const val EXTRA_BY_PERSON = "app.mauri.sukrara.extra.BY_PERSON"
+
     /** The quick "Add treatment" dialog over any app (activity declares this action). */
     const val ACTION_QUICK_TREATMENT = "app.mauri.sukrara.action.QUICK_TREATMENT"
 
@@ -37,6 +44,15 @@ object NavTargets {
      * is a Live Update, where Android drops the direct reply that offers the lengths as chips (docs/36 §8.5).
      */
     const val ACTION_MUTE_ALERT = "app.mauri.sukrara.action.MUTE_ALERT"
+
+    /**
+     * An alarm's own page over the lock screen (#368): what the full-screen intent of an alert that rings *Like an alarm*
+     * opens, by the name of the page ([ALARM_ACTIVITY], not exported). [EXTRA_ALARM_TITLE]: that alert's headline, shown
+     * until the alerts say what is up.
+     */
+    const val ACTION_ALARM = "app.mauri.sukrara.action.ALARM"
+    const val ALARM_ACTIVITY = "app.mauri.sukrara.AlarmActivity"
+    const val EXTRA_ALARM_TITLE = "app.mauri.sukrara.extra.ALARM_TITLE"
 
     /**
      * The new-sensor / sensor setup flow. Intents for it target [SENSOR_SETUP_ACTIVITY] explicitly (not exported:
@@ -70,11 +86,11 @@ object NavTargets {
     /** Boolean extra of [ACTION_REPORT]: about the last crash. */
     const val EXTRA_REPORT_CRASH = "app.mauri.sukrara.extra.REPORT_CRASH"
 
-    /** Settings, and Settings › Help and feedback (App info's link, the icon's shortcut), on top of what is open. */
+    /** Settings, and Settings › Help and feedback (App info's link, the icon's shortcut). */
     const val ACTION_SETTINGS = "app.mauri.sukrara.action.SETTINGS"
     const val ACTION_HELP = "app.mauri.sukrara.action.HELP"
 
-    /** Settings › About (the update notification's tap, #188): MainActivity opens it on top of what is open. */
+    /** Settings › About (the update notification's tap, #188): MainActivity opens it. */
     const val ACTION_ABOUT_PAGE = "app.mauri.sukrara.action.ABOUT_PAGE"
 
     /**
@@ -83,10 +99,13 @@ object NavTargets {
      */
     const val ADD_SET_ACTIVITY = "app.mauri.sukrara.AddSetActivity"
 
-    /** Settings › Infusion set (the set's reminder and the reservoir prompt's tap): MainActivity opens it on top of what is open. */
+    /** Settings › Infusion set (the set's reminder and the reservoir prompt's tap): MainActivity opens it. */
     const val ACTION_INFUSION_SET = "app.mauri.sukrara.action.INFUSION_SET"
 
-    /** The Pump page (the new-time-zone prompt's tap): MainActivity opens it on top of what is open. */
+    /** The glucose (*Open Sukrara* on an alarm's page, #368), wherever Sukrara was left: MainActivity opens it. */
+    const val ACTION_GLUCOSE = "app.mauri.sukrara.action.GLUCOSE"
+
+    /** The Pump page (the new-time-zone prompt's tap): MainActivity opens it. */
     const val ACTION_PUMP_PAGE = "app.mauri.sukrara.action.PUMP_PAGE"
 
     /**

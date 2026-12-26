@@ -52,15 +52,27 @@ final class FakeCenter: NotificationPosting {
             "app.mauri.sukrara.muted",
         ]
         // and the wearer's pump alarms' (SPEC §8): no actions, its dismissal reaches the app; the unexplained-high
-        // checklist's (SPEC §9): Set Changed, Turn Off
+        // checklist's (SPEC §9): Set Changed, Turn Off; *Sensor ended*'s (SPEC §10): as the pump's
         #expect(
             ids
                 == Set(
-                    plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
-                        + [AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory]))
+                    plain + plain.map { $0 + ".treatment" }
+                        + plain.dropLast().flatMap { [$0 + ".update", $0 + ".forget"] }
+                        + [
+                            AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory,
+                            AlertNotificationIDs.sensorEndedCategory,
+                        ]))
         let categories = Notifier.categories(AlertText(language: .en))
         func actions(_ id: String) -> [String]? { categories.first { $0.identifier == id }?.actions.map(\.identifier) }
+        // it ends every alert: never where *Mute* was, and never without the question that Sukrara asks
+        let forget = categories.first {
+            $0.identifier == AlertNotificationIDs.alertMuteOnlyCategory + AlertNotificationIDs.forgetSuffix
+        }
+        #expect(
+            forget?.actions.map(\.identifier) == [AlertNotificationIDs.muteAction, AlertNotificationIDs.forgetAction])
+        #expect(forget?.actions.last?.options.contains(.foreground) == true)
         #expect(actions(AlertNotificationIDs.pumpCategory) == [])
+        #expect(actions(AlertNotificationIDs.sensorEndedCategory) == [])
         #expect(
             actions(AlertNotificationIDs.highCheckCategory) == [
                 AlertNotificationIDs.highCheckChangedAction, AlertNotificationIDs.highCheckOffAction,
@@ -70,6 +82,9 @@ final class FakeCenter: NotificationPosting {
                 .customDismissAction) == true)
         #expect(
             categories.first { $0.identifier == AlertNotificationIDs.pumpCategory }?.options.contains(
+                .customDismissAction) == true)
+        #expect(
+            categories.first { $0.identifier == AlertNotificationIDs.sensorEndedCategory }?.options.contains(
                 .customDismissAction) == true)
         // the order everywhere: Remind less / as usual, then Mute; the muted note only Unmute (no Change time)
         #expect(
@@ -260,6 +275,20 @@ final class FakeCenter: NotificationPosting {
         center.timeSensitiveAllowed = false
         notifier(settings: s, throughFocus: true).post(firing(.veryLow, mgdl: 50), sound: true, category: "")
         #expect(center.added.map(\.content.interruptionLevel) == [.active, .active, .active, .timeSensitive, .active])
+    }
+
+    /// *Sensor ended* takes no data's place (SPEC §10), so it rings as no data would: a parent asleep wakes.
+    @Test func sensorEndedRingsAsNoDataDoes() {
+        var s = AlertSettings()
+        s.rules[.noData]?.alarm = true
+        notifier(settings: s, throughFocus: true).postSensorEnded(sure: true, sound: true)
+        notifier(settings: s).postSensorEnded(sure: true, sound: true)
+        notifier(settings: s, throughFocus: true).postSensorEnded(sure: true, sound: false)
+        s.rules[.noData]?.on = false
+        notifier(settings: s, throughFocus: true).postSensorEnded(sure: false, sound: true)
+        #expect(center.added.map(\.content.interruptionLevel) == [.timeSensitive, .active, .passive, .passive])
+        #expect(center.added.map { $0.content.sound != nil } == [true, true, false, false])
+        #expect(center.added.map(\.content.title) == ["Sensor ended", "Sensor ended", "Sensor ended", "No readings"])
     }
 
     @Test func actionsMapToAlertActions() {

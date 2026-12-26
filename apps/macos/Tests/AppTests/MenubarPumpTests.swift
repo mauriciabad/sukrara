@@ -44,9 +44,9 @@ import Testing
 
     @Test func activeInsulinAfterTheValueWhenChosen() {
         let t = title()
-        #expect(t.iob == "2.4u" && !t.iobStruck)
-        #expect(t.text.hasSuffix(" 2.4u"))
-        #expect(t.accessibilityLabel.hasSuffix(". Active insulin 2.4 units"))
+        #expect(t.iob == "\(here("2.4"))u" && !t.iobStruck)
+        #expect(t.text.hasSuffix(" \(here("2.4"))u"))
+        #expect(t.accessibilityLabel.hasSuffix(". Active insulin \(here("2.4")) units"))
         // last in the picture, after the arrow and the sparkline (they are the glucose's)
         #expect(MenubarPicture.parts(t) == [.mark, .spark, .iob])
         #expect(MenubarPicture.size(t).width > MenubarPicture.size(title(style: MenubarStyle())).width)
@@ -54,7 +54,7 @@ import Testing
 
     @Test func oldIsStruckAndLostIsGone() {
         let old = title(pumpAge: 22 * 60)
-        #expect(old.iob == "2.4u" && old.iobStruck)
+        #expect(old.iob == "\(here("2.4"))u" && old.iobStruck)
         #expect(old.accessibilityLabel.contains("old pump data"))
         let lost = title(pumpAge: 2 * 3600)
         #expect(lost.iob == nil)
@@ -68,7 +68,9 @@ import Testing
                 let t = title(value == .pill ? 50 : 124, style: MenubarStyle(value: value, trend: trend, pumpIob: true))
                 if MenubarPicture.leading(t) {
                     #expect(!MenubarPicture.parts(t).contains(.iob), "\(trend) \(value)")
-                    #expect(StatusItemController.buttonTitle(t).string.hasSuffix(" 2.4u"), "\(trend) \(value)")
+                    #expect(
+                        StatusItemController.buttonTitle(t).string.hasSuffix(" \(here("2.4"))u"),
+                        "\(trend) \(value)")
                 } else {
                     #expect(MenubarPicture.parts(t).last == .iob, "\(trend) \(value)")
                     #expect(StatusItemController.iobText(t) == nil, "\(trend) \(value)")

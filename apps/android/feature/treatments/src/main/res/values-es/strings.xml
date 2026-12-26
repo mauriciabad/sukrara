@@ -6,6 +6,7 @@
     <string name="tile_add_treatment">Añadir tratamiento</string>
     <string name="tile_sensor_ended">Sensor terminado</string>
     <string name="tile_warming_up">Calentando · %1$s</string>
+    <string name="tile_warming_up_only">Sensor calentando</string>
     <string name="tile_no_reading_since">Sin lecturas desde las %1$s</string>
     <string name="tile_unavailable">Abre Sukrara para configurarlo</string>
     <string name="treatment_title">Añadir tratamiento</string>
@@ -44,6 +45,7 @@
     <string name="treatment_deleted_snack">Eliminado: %1$s</string>
     <string name="treatment_undo">Deshacer</string>
     <string name="treatment_undone">Deshecho</string>
+    <string name="treatment_not_undone">Sin deshacer. Inténtalo de nuevo.</string>
     <string name="treatment_entry_rapid">%1$s de insulina rápida</string>
     <string name="treatment_entry_long">%1$s de insulina lenta</string>
     <string name="treatment_entry_carbs">%1$s de hidratos</string>
@@ -64,11 +66,13 @@
     <string name="treatment_quiet_highs">Altas silenciadas %1$s</string>
     <string name="treatment_quiet_lows">Bajas silenciadas %1$s</string>
     <string name="treatment_quiet_both">Altas silenciadas %1$s · bajas silenciadas %2$s</string>
-    <string name="treatment_pen_duplicate_title">¿Ya registrada por tu pluma?</string>
-    <string name="treatment_pen_duplicate_text">Tu pluma registró %1$s a las %2$s. ¿Registrar también esta dosis?</string>
+    <string name="treatment_pen_duplicate_title">¿Ya lo registró tu pluma?</string>
+    <string name="treatment_pen_duplicate_text">Tu pluma registró %1$s a las %2$s.</string>
     <string name="treatment_pen_duplicate_log">Registrar igualmente</string>
     <string name="treatment_pump_duplicate_title">¿Ya la puso tu bomba?</string>
-    <string name="treatment_pump_duplicate_text">Tu bomba puso %1$s a las %2$s. ¿Registrar también esta dosis?</string>
+    <string name="treatment_pump_duplicate_text">Tu bomba puso %1$s a las %2$s.</string>
+    <string name="treatment_duplicate_again">Se acaba de registrar otra dosis</string>
+    <string name="treatment_duplicate_ask">¿Registrar también lo que has escrito?</string>
     <string name="treatment_pen_reading">Leyendo la pluma…</string>
     <string name="treatment_pen_logged">Registrada desde tu pluma</string>
     <string name="treatment_pen_logged_primed">Registrada desde tu pluma · %1$s de purgado</string>

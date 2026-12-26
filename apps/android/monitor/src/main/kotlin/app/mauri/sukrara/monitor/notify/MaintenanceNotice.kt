@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.notify
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.util.Log
@@ -14,8 +15,8 @@ import java.time.Instant
 /**
  * The one heads-up an hour before a LibreView maintenance window stops LibreLinkUp (docs/45 "In Sukrara",
  * contracts/sources/librelinkup/status.json `notify_s`): silent, on its own channel (the person turns it off there),
- * gone by itself when the window ends; the tap opens the app. Never during the window: home and the glucose
- * notification say it then.
+ * gone by itself when the window starts (at its end without the glucose notification); the tap opens the app. Not during
+ * the window: home and the glucose notification say it then.
  */
 object MaintenanceNotice {
     private const val TAG = "Sukrara"
@@ -29,10 +30,13 @@ object MaintenanceNotice {
     ) {
         runCatching {
             Channels.create(ctx)
-            val from = ClockText.time(start.epochSecond)
-            val to = ClockText.time(end.epochSecond)
-            val open = PendingIntent.getActivity(ctx, REQUEST_OPEN, AppActivities.launch(ctx), PendingIntent.FLAG_IMMUTABLE)
-            val n =
+            val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            val open = PendingIntent.getActivity(ctx, REQUEST_OPEN, AppActivities.launch(ctx), flags)
+            // the glucose notification says it from the start on (#344): this one goes then; without it, at the end
+            val until = if (Channels.glucoseShown(ctx.getSystemService(NotificationManager::class.java))) start else end
+            NotificationGroups.post(ctx, NotificationIds.MAINTENANCE, Channels.MAINTENANCE) {
+                val from = ClockText.time(start.epochSecond)
+                val to = ClockText.time(end.epochSecond)
                 Notification
                     .Builder(ctx, Channels.MAINTENANCE)
                     .setSmallIcon(app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara)
@@ -42,10 +46,8 @@ object MaintenanceNotice {
                     .setCategory(Notification.CATEGORY_REMINDER)
                     .setContentIntent(open)
                     .setAutoCancel(true)
-                    .setTimeoutAfter((end.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(60_000L))
-                    .setGroup(NotificationGroups.Group.INFO.key)
-                    .build()
-            NotificationGroups.post(ctx, NotificationIds.MAINTENANCE, n, NotificationGroups.Group.INFO, Channels.MAINTENANCE)
+                    .setTimeoutAfter((until.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(60_000L))
+            }
         }.onFailure { Log.w(TAG, "maintenance notice: ${it.javaClass.simpleName}") }
     }
 }

@@ -12,11 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -269,5 +270,122 @@ class ScreenHostTest {
         frames(3)
         assertEquals(listOf("home"), stack.toList())
         assertEquals(listOf("home"), alive)
+    }
+
+    private fun hold(progress: Float = 0.5f) =
+        compose.runOnIdle {
+            val back = compose.activity.onBackPressedDispatcher
+            back.dispatchOnBackStarted(BackEventCompat(10f, 1200f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(300f, 1200f, progress, BackEventCompat.EDGE_LEFT))
+        }
+
+    private fun release() = compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    /**
+     * #341: a page whose own Back leaves it (it stops or writes something first) follows the finger like any page; one
+     * whose Back stays on the page moves nothing.
+     */
+    @Test fun aPagesOwnBackPreviewsWhenItLeaves() {
+        var closes by mutableStateOf(true)
+        var own = 0
+        host { s ->
+            if (s == "settings") {
+                PageBackHandler(closes = closes) {
+                    own++
+                    if (closes) stack.removeAt(stack.lastIndex)
+                }
+            }
+        }
+        settle()
+        compose.runOnIdle { stack += "settings" }
+        settle()
+        hold()
+        frames(4)
+        assertEquals(setOf("home", "settings"), alive.toSet())
+        release()
+        settle()
+        assertEquals(1, own)
+        assertEquals(listOf("home"), alive)
+
+        compose.runOnIdle {
+            closes = false
+            stack += "settings"
+        }
+        settle()
+        hold()
+        frames(4)
+        assertEquals("a step back in the page shows no other page", listOf("settings"), alive)
+        release()
+        settle()
+        assertEquals(2, own)
+        assertEquals(listOf("settings"), alive)
+    }
+
+    /** A Back that said it leaves and didn't (what it writes failed): the page springs back, never stuck small. */
+    @Test fun aPageThatStaysAfterAllSpringsBack() {
+        host { s -> if (s == "settings") PageBackHandler(closes = true) {} }
+        settle()
+        compose.runOnIdle { stack += "settings" }
+        settle()
+        hold()
+        frames(4)
+        release()
+        frames(150)
+        assertEquals(listOf("settings"), alive)
+    }
+
+    /** The arrow of a page does what the gesture does: the page's own Back first, else it closes, once per page. */
+    @Test fun theArrowIsTheGesture() {
+        val arrows = mutableMapOf<String, (() -> Unit)?>()
+        var on by mutableStateOf(true)
+        var own = 0
+        host { s ->
+            arrows[s] = LocalPageBack.current
+            if (s == "sensor") PageBackHandler(enabled = on) { own++ }
+        }
+        settle()
+        assertEquals("the first page's arrow is its activity's", null, arrows["home"])
+        compose.runOnIdle { stack += listOf("settings", "sensor") }
+        settle()
+        compose.runOnIdle { arrows.getValue("sensor")!!() }
+        settle()
+        assertEquals(1, own)
+        compose.runOnIdle { on = false }
+        settle()
+        compose.runOnIdle { arrows.getValue("sensor")!!() }
+        frames(3)
+        compose.runOnIdle { arrows.getValue("sensor")!!() }
+        settle()
+        assertEquals(1, own)
+        assertEquals("a second tap while it leaves closes nothing more", listOf("home", "settings"), stack.toList())
+    }
+
+    /** Pages inside a page (a setup step's lists) don't take the Back of the page opening over them. */
+    @Test fun pagesInsideACoveredPageStay() {
+        val inner = mutableStateListOf("pumps", "sources")
+        host { s ->
+            if (s == "step") ScreenHost(inner.toList(), { it }, { ScreenMotion.Page }, { inner.remove(it) }) {}
+        }
+        settle()
+        compose.runOnIdle { stack += "step" }
+        settle()
+        compose.runOnIdle { stack += "export" }
+        frames(6)
+        release()
+        settle()
+        assertEquals(listOf("home", "step"), stack.toList())
+        assertEquals(listOf("pumps", "sources"), inner.toList())
+        release()
+        settle()
+        assertEquals(listOf("pumps"), inner.toList())
+    }
+
+    /** Settings › Source › Sensor › *Source* again opens forward; only fewer pages is a back. */
+    @Test fun aPageOpenedAgainOpens() {
+        assertFalse(goesBack(listOf("home", "source", "sensor"), listOf("home", "source", "sensor", "source")))
+        assertTrue(goesBack(listOf("home", "source", "sensor", "source"), listOf("home", "source", "sensor")))
+        assertTrue(goesBack(listOf("home", "a", "b"), listOf("home")))
+        assertFalse(goesBack(listOf("home", "a"), listOf("home", "b")))
+        assertFalse(goesBack(listOf("home", "a", "b"), listOf("home", "c")))
     }
 }

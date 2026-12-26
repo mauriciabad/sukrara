@@ -50,7 +50,7 @@ struct InsulinShapePage: View {
 
     /// An insulin rate as this page writes it, to the cent: "1.14u/h".
     static func rate(_ uh: Double) -> String {
-        uh.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.locale)) + "u/h"
+        uh.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.numbers)) + "u/h"
     }
 
     static func name(_ k: PumpShapeKind) -> String { k == .drop ? L10n.t("Drop") : L10n.t("Cookie") }
@@ -161,7 +161,7 @@ private struct HowToReadSection: View {
                 GridRow {
                     Color.clear.frame(width: 1, height: 1)
                     ForEach(columns, id: \.self) { v in
-                        Text(PumpAmount.units(v, locale: L10n.locale)).font(.callout).foregroundStyle(.secondary)
+                        Text(PumpAmount.units(v, locale: L10n.numbers)).font(.callout).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -236,14 +236,14 @@ private struct ScaleSections: View {
         }
         TopSection(
             title: L10n.t("Darkest colour"),
-            value: L10n.t("\(PumpAmount.units(scale.colour(data.typical), locale: L10n.locale)) of active insulin"),
+            value: L10n.t("\(PumpAmount.units(scale.colour(data.typical), locale: L10n.numbers)) of active insulin"),
             made: made(
-                scale.used.colourTimes, PumpAmount.units(data.typical, locale: L10n.locale), scale.used.colourExtra,
-                { PumpAmount.units($0, locale: L10n.locale) }, L10n.t("your typical daily peak")),
+                scale.used.colourTimes, PumpAmount.units(data.typical, locale: L10n.numbers), scale.used.colourExtra,
+                { PumpAmount.units($0, locale: L10n.numbers) }, L10n.t("your typical daily peak")),
             times: (SettingsSpec.colourTimes, \.colourTimes, L10n.t("Times your typical daily peak")),
             days: \.colourDays, extra: (SettingsSpec.colourExtra, \.colourExtra),
             typical: data.typical,
-            least: (PumpScale.colourLeast, PumpAmount.units(PumpScale.colourLeast, locale: L10n.locale)), model: model,
+            least: (PumpScale.colourLeast, PumpAmount.units(PumpScale.colourLeast, locale: L10n.numbers)), model: model,
             greyed: off)
         TopSection(
             title: drop ? L10n.t("Longest tip") : L10n.t("Deepest waves"),
@@ -266,7 +266,7 @@ private struct ScaleSections: View {
         -> String
     {
         guard times > 0 else { return L10n.t("A fixed maximum") }
-        let k = times.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.locale))
+        let k = times.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.numbers))
         let base = "\(k) × \(typical), \(name)"
         return extra > 0 ? "\(base), + \(word(extra))" : base
     }

@@ -73,6 +73,8 @@ struct NumberSettingRow: View {
         }
     }
 
+    private func number(_ v: Double) -> String { L10n.decimal(shown.text(v)) }
+
     /// The value the span line speaks of: a valid value being typed, else the one set.
     private var spanValue: Double {
         guard !readOnly, isCustom, shown.custom, let v = shown.parse(text) else { return value }
@@ -104,15 +106,15 @@ struct NumberSettingRow: View {
             }
             if isCustom && shown.custom {
                 NumberField(label: label, text: $text, unit: shown.unit, step: nudge, submit: commit)
-                Text(L10n.t("Enter \(shown.text(shown.min))–\(shown.text(shown.max)) \(shown.unit)"))
+                Text(L10n.t("Enter \(number(shown.min))–\(number(shown.max)) \(shown.unit)"))
                     .font(.caption)
                     .foregroundStyle(shown.parse(text) == nil ? .red : .secondary)
             }
         }
         .frame(minHeight: 24)
-        .onAppear { text = shown.text(shownValue) }
-        .onChange(of: value) { text = shown.text(shownValue) }
-        .onChange(of: unit) { text = shown.text(shownValue) }
+        .onAppear { text = L10n.decimal(shown.text(shownValue)) }
+        .onChange(of: value) { text = L10n.decimal(shown.text(shownValue)) }
+        .onChange(of: unit) { text = L10n.decimal(shown.text(shownValue)) }
     }
 
     /// The format's presets and special values (the place's `same_as_app` aside), then Custom… (after a separator in a
@@ -144,7 +146,7 @@ struct NumberSettingRow: View {
                     take(format.stored(new, unit))
                 } else {
                     // a place that followed starts its own from the value it followed
-                    if let follows, shownValue == same { text = shown.text(follows) }
+                    if let follows, shownValue == same { text = L10n.decimal(shown.text(follows)) }
                     custom = true
                 }
             })
@@ -179,13 +181,8 @@ struct NumberSettingRow: View {
         // whole hours of a format by halves without their decimal ("4 h" beside "2.5 h")
         case nil where f.unit == "h" && f.scale == 1 && v == v.rounded(): "\(Int(v)) \(f.unit)"
         case nil where f.id == SettingsSpec.setDays.id: SetTypeLook.days(Int(v))
-        default: f.unit.isEmpty ? decimal(f.text(v)) : "\(decimal(f.text(v))) \(f.unit)"
+        default: f.unit.isEmpty ? L10n.decimal(f.text(v)) : "\(L10n.decimal(f.text(v))) \(f.unit)"
         }
-    }
-
-    /// A number's text with the language's decimal mark ("2.5", es "2,5").
-    private static func decimal(_ text: String) -> String {
-        text.replacingOccurrences(of: ".", with: L10n.locale.decimalSeparator ?? ".")
     }
 
     /// A stored value as VoiceOver says it in `unit`: hours in full ("12 hours"), the rest as `word`.

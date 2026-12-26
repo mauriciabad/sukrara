@@ -70,6 +70,7 @@ struct PanelView: View {
                 if model.showsRingsTip, let links { ringsTip(links) }
                 if let blocked = model.blocked.first { blockedWarning(blocked) }
                 if let failed = model.alerts?.failedSteps, !failed.isEmpty { alertNotShownWarning(failed) }
+                if let stop = model.stopNews(at: context.date) { stoppedNote(stop.news, missed: stop.missed) }
                 if let alerts = model.alerts {
                     NightRow(alerts: alerts, open: links.map { l in { l.openSettingsPane(.alerts) } })
                     AlertBlocks(
@@ -109,8 +110,10 @@ struct PanelView: View {
         case nil: nil
         case .follow: links.openFollow
         case .following, .source: { links.openSettingsPane(.source) }
-        case .juggluco, .nightscout, .libreLinkUp, .careLink: { links.openSettingsPane(.source) }
+        case .juggluco, .nightscout, .libreLinkUp, .dexcomShare, .careLink: { links.openSettingsPane(.source) }
         case .update: links.updateSukrara
+        case .clock: SourceTrouble.openClockSettings
+        case .retry: { model.retrySource() }
         }
     }
 
@@ -180,6 +183,19 @@ struct PanelView: View {
         }
     }
 
+    /// Sukrara stopped by its own fault (or was closed from outside for a while) and is back (#321): when, since when it
+    /// works again, and whether alerts may have been missed. For a day, or until *OK*.
+    private func stoppedNote(_ news: StopNews, missed: Bool) -> some View {
+        Notice(StopText.title(news), text: StopText.text(news, missed: missed), tone: missed ? .warning : .note) {
+            Button(L10n.t("OK")) {
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35)) {
+                    model.stops?.closeNews()
+                }
+            }
+        }
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+    }
+
     /// A feature macOS blocks (docs/40): what it costs, the way to allow it, and Turn Off or Not Now beside it.
     private func blockedWarning(_ feature: BlockedFeature) -> some View {
         Notice(feature.title, text: feature.text) {
@@ -243,7 +259,9 @@ struct PanelView: View {
 
     /// What is off, in the warning's words.
     static func notificationsTitle(_ permission: NotificationPermission) -> String {
-        if permission == .denied { return L10n.t("Notifications are off: alerts can't reach you.") }
+        if permission == .denied || permission == .notAsked {
+            return L10n.t("Notifications are off: alerts can't reach you.")
+        }
         let down = permission.down
         return switch (down.contains(NotificationPermission.banners), down.contains(NotificationPermission.sound)) {
         case (true, true): L10n.t("Alert banners and sounds are off: alerts may go unnoticed.")
@@ -368,7 +386,7 @@ struct PanelCard: View {
                         .frame(width: PanelView.cardSize.width, height: PanelView.cardSize.height)
                     }
                 }
-                .overlay(alignment: .topLeading) { pill(data, at: rects.pill) }
+                .overlay(alignment: .topLeading) { pill(rects.pillStatus, at: rects.pill) }
                 .overlay(alignment: .topLeading) { pumpSpot(rects.pumpShape, label: L10n.t("Active insulin")) }
                 .overlay(alignment: .topLeading) { pumpSpot(rects.pumpBadges, label: L10n.t("Pump parts")) }
                 .overlay(alignment: .topLeading) {
@@ -424,11 +442,11 @@ struct PanelCard: View {
 
     /// The card's pill as a control over the spot the renderer drew it: Eat carbs / Take insulin opens Add Treatment
     /// (THE kinds' order focuses the field the alert asks for), a mute pill opens its ways out (the same as the blocks
-    /// below).
-    @ViewBuilder private func pill(_ data: CardData, at rect: CGRect?) -> some View {
+    /// below). `status` = the alert whose pill it drew (`Picture.pillStatus`), never the raw one: over the pump's pill or
+    /// the ended sensor's there is no button.
+    @ViewBuilder private func pill(_ status: AlertStatus, at rect: CGRect?) -> some View {
         let canAdd = AddTreatmentAvailability(model) == .available && links != nil
-        let action = PillAction.of(
-            data.alerts.status, canAdd: canAdd, muteAll: model.alerts?.ui.muteAllUntil != nil)
+        let action = PillAction.of(status, canAdd: canAdd, muteAll: model.alerts?.ui.muteAllUntil != nil)
         if action != .none, let rect {
             let spot = Color.clear.contentShape(Capsule()).frame(width: rect.width, height: rect.height)
             Group {
@@ -551,10 +569,9 @@ private struct ReasonView: View {
         } else {
             ReasonBlock(
                 text: text, act: act,
-                symbol: reason.action == .follow ? "person.badge.plus" : "gearshape",
-                icon: retrying
-                    ? "arrow.triangle.2.circlepath"
-                    : reason.isMaintenance ? "clock" : GlucoseCard.noReadingsSymbol)
+                symbol: reason.action == .follow
+                    ? "person.badge.plus" : reason.action == .retry ? "arrow.clockwise" : "gearshape",
+                icon: retrying ? "arrow.triangle.2.circlepath" : reason.symbol)
         }
     }
 }
@@ -564,6 +581,11 @@ extension NoDataReason {
     fileprivate var isUpdate: Bool {
         if case .updateToFollow = self { return true }
         return false
+    }
+
+    /// The reason's own symbol, the same as Settings › Source's status line.
+    fileprivate var symbol: String {
+        troubleSymbol ?? (isMaintenance ? "clock" : GlucoseCard.noReadingsSymbol)
     }
 }
 

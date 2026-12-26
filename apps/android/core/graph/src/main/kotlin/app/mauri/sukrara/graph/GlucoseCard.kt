@@ -28,6 +28,9 @@ object GlucoseCard {
     /** A slot is only drawn when its window has at least this much data. */
     const val MIN_COVERAGE = 0.25
 
+    /** The value's place beside the chart is at least this wide (dp). */
+    const val BESIDE_CHART_DP = 72f
+
     /** Tests: every [CardLayout] drawn and every [GlucoseLook] decided, as it happens (null in the app). */
     @Volatile var observer: ((CardLayout) -> Unit)? = null
 
@@ -59,7 +62,19 @@ object GlucoseCard {
         val last = lastTreatment(model, st)
         val fr = Freshness.of(latest, nowS)
         val sl = SensorBadge.look(model.sensor, nowS, latest?.t, model.words)
-        val graph = st.graph?.takeIf { fr.showGraph }?.let { g -> view?.spanS?.let { g.copy(windowS = it) } ?: g }
+        val rowH = (h * 0.34f).coerceIn(30 * d, 80 * d)
+        // a low, wide card has its value beside the chart (a widget one row tall); a less wide one too where a chart under
+        // the value had no room for its line and what was logged (the iPhone's Lock Screen, 143 x 58)
+        val roomUnder = h - rowH - 6 * d >= GlucoseGraph.LINE_ROOM_DP * d
+        val low =
+            part == CardPart.ALL && st.graph != null && st.value && h < 100 * d && w > (if (roomUnder) 2.6f else 2f) * h
+        // words instead of a value have no room there on a narrow one: they take all of it. No slot either: a ring's number
+        // would be the only one, the largest of all, and read as the glucose
+        val wordsAlone =
+            low && w * 0.32f < BESIDE_CHART_DP * d && !face(latest, nowS, sl, surface, st.unit).shown
+        if (wordsAlone && fr.showGraph) rec.add("chart.gone")
+        val graph =
+            st.graph?.takeIf { fr.showGraph && !wordsAlone }?.let { g -> view?.spanS?.let { g.copy(windowS = it) } ?: g }
         val bands = st.bands.sane()
         val spot = sensorSpot(st, sl, fr)
         val countdown = SensorBadge.ring(sl, model.sensor, nowS, st.countdownHours)
@@ -70,11 +85,10 @@ object GlucoseCard {
             drawSlots(cv, RectF(0f, 0f, w, h), st, last, model, pal, d, countdown, rec, dedicated = true, pill = false, motion?.pump)
             return rec.also { observer?.invoke(it) }
         }
-        val sideBySide = part == CardPart.ALL && graph != null && st.value && h < 100 * d && w > 2.6f * h
+        val sideBySide = low && graph != null
         // a chart card whose chart is gone (3 h+ / none yet): the value's face takes the chart's place, the slots stay
         // in the header's row when the card is tall enough
         val noChart = st.graph != null && graph == null && part == CardPart.ALL
-        val rowH = (h * 0.34f).coerceIn(30 * d, 80 * d)
         val stacked = noChart && st.value && h - rowH - 6 * d >= 48 * d
         val headerH =
             when {
@@ -84,7 +98,7 @@ object GlucoseCard {
                 graph == null || sideBySide -> h
                 else -> rowH
             }
-        val valueRight = if (sideBySide) min(w * 0.32f, 120 * d) else w
+        val valueRight = if (sideBySide) (w * 0.32f).coerceIn(BESIDE_CHART_DP * d, 120 * d) else w
         val chart =
             when {
                 sideBySide -> RectF(valueRight + 6 * d, 0f, w, h)
@@ -121,6 +135,7 @@ object GlucoseCard {
             val box = RectF(0f, 0f, valueRight, if (sideBySide) h else headerH)
             val slotsW =
                 if (sideBySide ||
+                    wordsAlone ||
                     part == CardPart.VALUE
                 ) {
                     0f
@@ -160,7 +175,7 @@ object GlucoseCard {
         val paused = pause?.takeIf { warmup == null && !ended && age == Freshness.AgeMark.NO_READINGS }
         val text =
             when {
-                warmup != null -> if (sensor?.waiting(nowS) == true) warmup else "${w.warmingUp} · $warmup"
+                warmup != null -> checkNotNull(sensor).warmupTitle(nowS, w)
                 ended -> w.sensorEnded
                 paused != null -> w.pauseLines(paused).joinToString(" · ")
                 else -> Freshness.timeText(t, nowS)
@@ -262,6 +277,7 @@ object GlucoseCard {
                 nowS,
                 band = latest?.band,
                 ended = sensor?.ended == true,
+                pastEnd = sensor?.pastEnd == true,
                 warmup = sensor?.warmup,
                 unit = unit,
                 locale = locale,

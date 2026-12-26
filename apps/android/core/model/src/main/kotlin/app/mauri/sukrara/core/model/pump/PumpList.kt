@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import java.lang.Math
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -121,15 +122,15 @@ object PumpList {
         return PumpListRows(piles, runs)
     }
 
-    /** The pump bolus within [NEAR_S] of [t] (the nearest; a tie: the later) as (time, units), else null. */
+    /** Every pump bolus within [NEAR_S] of [t], oldest first, as (time, units). */
     fun near(
         boluses: List<PumpBolusDetail>,
         t: Long,
-    ): Pair<Long, Double>? =
+    ): List<Pair<Long, Double>> =
         boluses
             .filter { abs(it.t - t) <= NEAR_S && (it.treatment != null || it.unconfirmed) }
-            .minWithOrNull(compareBy<PumpBolusDetail>({ abs(it.t - t) }, { -it.t }))
-            ?.let { it.t to bolus(it).units }
+            .sortedBy { it.t }
+            .map { it.t to bolus(it).units }
 
     /**
      * Her boluses for the reservoir's daily use: with bolus details from the pump its boluses only (what she injected
@@ -147,5 +148,5 @@ object PumpList {
     private fun day(
         t: Long,
         zone: ZoneId,
-    ): LocalDate = LocalDate.ofInstant(Instant.ofEpochSecond(t), zone)
+    ): LocalDate = Instant.ofEpochSecond(t).atZone(zone).toLocalDate() // LocalDate.ofInstant is Android 14's
 }

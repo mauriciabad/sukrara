@@ -3,15 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -78,9 +80,7 @@ class ServiceIconRowsTest {
         assertTrue("$title has no $tag", icons.isNotEmpty())
     }
 
-    /** The icons load off the main thread: let them arrive before the review image. */
     private fun capture(name: String) {
-        Thread.sleep(300)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/icons-$name.png")
     }
@@ -90,8 +90,10 @@ class ServiceIconRowsTest {
 
     private fun sourcePage() =
         compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                SourcePageContent(SourcePageState(source, careLinkOnly = careLinkOnly), now, SourceActions())
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = false, dynamic = false) {
+                    SourcePageContent(SourcePageState(source, careLinkOnly = careLinkOnly), now, SourceActions())
+                }
             }
         }
 
@@ -143,15 +145,17 @@ class ServiceIconRowsTest {
     @Test
     fun overviewClinicBannerShowsTheServices() {
         compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                SettingsOverviewContent(
-                    true,
-                    AlertUiState(),
-                    AlertReadiness.Ready,
-                    FakeClock(now, zone),
-                    OverviewActions(),
-                    clinicBanner = true,
-                ) {}
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = false, dynamic = false) {
+                    SettingsOverviewContent(
+                        true,
+                        AlertUiState(),
+                        AlertReadiness.Ready,
+                        FakeClock(now, zone),
+                        OverviewActions(),
+                        clinicBanner = true,
+                    ) {}
+                }
             }
         }
         compose.onAllNodesWithTag(serviceIconTag(Service.LibreView), useUnmergedTree = true).assertCountEquals(1)

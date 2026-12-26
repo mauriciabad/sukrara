@@ -4,6 +4,7 @@
 package app.mauri.sukrara.share.follower
 
 import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
@@ -16,7 +17,9 @@ import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -24,6 +27,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.core.testing.SleepingPhone
 import app.mauri.sukrara.protocol.SignedEvent
+import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.Rumor
@@ -31,6 +35,9 @@ import app.mauri.sukrara.protocol.event.RumorCodec
 import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.event.SettingsCodec
 import app.mauri.sukrara.protocol.event.SettingsPayload
+import app.mauri.sukrara.protocol.event.StatusPayload
+import app.mauri.sukrara.protocol.event.TreatmentCodec
+import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
 import app.mauri.sukrara.protocol.invite.Invite
@@ -46,9 +53,11 @@ import app.mauri.sukrara.share.owner.usecase.CreateInvite
 import app.mauri.sukrara.share.owner.usecase.DenyRequest
 import app.mauri.sukrara.share.owner.usecase.HandleInbox
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
+import app.mauri.sukrara.share.owner.usecase.PublishStatus
 import app.mauri.sukrara.share.owner.usecase.RemoveFollower
 import app.mauri.sukrara.share.owner.usecase.SetWriter
 import app.mauri.sukrara.share.owner.usecase.SyncTreatments
+import app.mauri.sukrara.share.owner.usecase.TreatmentWire
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,8 +65,15 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -72,7 +88,17 @@ class FollowerEngineTest {
     private val clock = FakeClock(Instant.ofEpochSecond(NOW))
     private val secure = InMemorySecureStore()
     private val readings = InMemoryReadingsRepository()
-    private val treatments = InMemoryTreatmentsRepository()
+
+    /** The phone has no room left: the log refuses what comes in. */
+    private var full = false
+    private val stored = InMemoryTreatmentsRepository()
+    private val treatments =
+        object : TreatmentsRepository by stored {
+            override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
+                if (full) throw java.io.IOException("disk full")
+                return stored.upsertIfNewer(record)
+            }
+        }
     private val lookup = FakeRelayTransport()
     private val relay = FakeRelayTransport()
     private var links = mutableListOf<LinkState?>()
@@ -208,6 +234,30 @@ class FollowerEngineTest {
             assertEquals(1, network.closed)
             network.networkBack()
             assertEquals("detached: nothing to reconnect", 1, relay.reconnects)
+        }
+
+    /** On Windows who reads changes with the source, and the two overlap: the one that goes must not end the other's connection. */
+    @Test fun theLastToCollectKeepsTheConnectionAsTheOneBeforeGoes() =
+        runTest {
+            val e = engine()
+            val invite = lookedUp(e)
+            backgroundScope.launch { e.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { e.readings.collect { } }
+            runCurrent()
+            val last = backgroundScope.launch { e.readings.collect { } }
+            runCurrent()
+            assertEquals("one connection at a time", 1, network.open)
+
+            before.cancel()
+            runCurrent()
+            assertEquals(1, network.open)
+            assertTrue(relay.started)
+
+            last.cancel()
+            runCurrent()
+            assertEquals(0, network.open)
+            assertFalse(relay.started)
         }
 
     @Test fun joinOpensTheInviteAndTheRequestGoesOutOnConnect() =
@@ -382,8 +432,34 @@ class FollowerEngineTest {
             clock.instant = Instant.ofEpochSecond(NOW + 3600)
             deliverAll(publisher.onSensor(wearer, fresh.copy(end = NOW + 3590), NOW + 3600))
             runCurrent()
-            assertEquals(SensorState.Ended, e.sensor.value)
+            val end = Instant.ofEpochSecond(NOW + 3590)
+            assertEquals("the hub says that it ended: no reading here is no news of it", SensorState.PastEnd(end), e.sensor.value)
             assertTrue(received.isEmpty())
+            // the wearer's phone says it
+            val ended = StatusPayload("sensor", "ended", "libre3", null, 1800)
+            deliverAll(PublishStatus(ctx).onStatus(wearer, ended, NOW + 3600))
+            runCurrent()
+            assertEquals(SensorState.Ended, e.sensor.value)
+        }
+
+    /** #343: the wearer's sensor past its end is that here too while its readings come. */
+    @Test fun aSensorPastItsEndStaysThatWhileReadingsCome() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val publisher = PublishReadings(ctx)
+            val life = SensorLife(NOW - 15 * Wire.DAY, NOW + 60, NOW - 15 * Wire.DAY + 3600)
+            deliverAll(publisher.onSensor(wearer, life, NOW))
+            runCurrent()
+            val end = Instant.ofEpochSecond(NOW + 60)
+            assertEquals(SensorState.Active(end), e.sensor.value)
+            clock.instant = Instant.ofEpochSecond(NOW + 600)
+            val r = Reading(Instant.ofEpochSecond(NOW + 590), 123, 0.5, SourceId.Libre3)
+            deliverAll(publisher.onReadings(wearer, listOf(r), NOW + 600).filter { it.kind == Wire.KIND_LIVE })
+            runCurrent()
+            assertEquals(SensorState.PastEnd(end), e.sensor.value)
         }
 
     @Test fun aStrangerSigningLiveEventsIsNotBelieved() =
@@ -584,6 +660,203 @@ class FollowerEngineTest {
             deliverAll(listOf(echo))
             runCurrent()
             assertEquals(TreatmentDelivery.Delivered, treatments.get(entryId)!!.delivery)
+        }
+
+    /** The wearer's phone sends [p] at [at], signed by its device key. */
+    private fun sent(
+        wearer: OwnerState,
+        p: TreatmentPayload,
+        at: Long,
+    ) = ctx.events.treatment(wearer.device(crypto), wearer.readKey(crypto).public, wearer.sid, p, at)
+
+    /** contracts/treatments/received.json: what is in the follower's log after each entry (the Mac's the same, #324). */
+    @Test fun whatAFollowerKeepsOfAnEntry() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            runCurrent()
+            val cases =
+                Json
+                    .parseToJsonElement(Contracts.file("treatments/received.json").readText())
+                    .jsonObject
+                    .getValue("cases")
+                    .jsonArray
+            assertTrue(cases.size > 10)
+            cases.forEachIndexed { i, case ->
+                val c = case.jsonObject
+                val name = c.getValue("name").jsonPrimitive.content
+                val id = "6f1c2b9a-0d3e-4c5f-8a7b-0123456789%02x".format(i)
+                val body =
+                    JsonObject(c.getValue("entry").jsonObject + mapOf("v" to JsonPrimitive(Wire.TREATMENT_V), "id" to JsonPrimitive(id)))
+                val p = runCatching { TreatmentCodec.decode(body) }.getOrNull()
+                val kept = c.getValue("kept") as? JsonObject
+                assertEquals(name, kept != null, p != null)
+                if (p == null || kept == null) return@forEachIndexed
+                deliverAll(listOf(sent(wearer, p, NOW + i)))
+                runCurrent()
+                val t = treatments.get(id)?.let(TreatmentWire::toPayload)
+                assertNotNull("$name: not in the log", t)
+                val got =
+                    buildJsonObject {
+                        put("k", t!!.kind)
+                        put("a", t.amount)
+                        put("n", t.note)
+                        put("del", t.deleted)
+                        put("o", t.origin)
+                        t.siteType?.let { put("st", it) }
+                        t.siteDays?.let { put("sd", it) }
+                    }
+                val expected = JsonObject(kept + ("a" to JsonPrimitive(kept.getValue("a").jsonPrimitive.double)))
+                assertEquals(name, expected, got)
+            }
+        }
+
+    /**
+     * A set change an earlier version dropped (or one a full phone refused) is marked as held without being in the log: the
+     * wearer's phone sending it again brings it in, instead of being refused as already held.
+     */
+    @Test fun whatIsHeldButNotInTheLogComesInAgain() =
+        runTest {
+            val first = engine()
+            val invite = lookedUp(first)
+            backgroundScope.launch { first.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { first.readings.collect {} }
+            runCurrent()
+            val (wearer, published) = approve(relay.published.single { it.kind == Wire.KIND_WRAP })
+            deliverAll(published)
+            runCurrent()
+            val change = TreatmentPayload(entryId, "site", 0.0, NOW, "", NOW * 1000, false, "phone", siteType = "omnipod-5", siteDays = 3)
+            deliverAll(listOf(sent(wearer, change, NOW + 1)))
+            runCurrent()
+            treatments.deleteAll()
+            // the wearer's phone starts: the same version again, before and after this phone's next start
+            deliverAll(listOf(sent(wearer, change, NOW + 2)))
+            runCurrent()
+            assertNull(treatments.get(entryId))
+            before.cancel()
+            runCurrent()
+            attach(engine())
+            deliverAll(listOf(sent(wearer, change, NOW + 3)))
+            runCurrent()
+            assertEquals(
+                3,
+                treatments
+                    .get(entryId)
+                    ?.treatment
+                    ?.site
+                    ?.days,
+            )
+        }
+
+    /**
+     * #408: after a start the relays bring back what the wearer's phone sent before its own update. Neither the person nor
+     * the wearer's phone hears of it; a phone that really is older is told at its next message.
+     */
+    @Test fun anOldMessageAfterAStartTellsNobodyToUpdate() =
+        runTest {
+            val first = engine()
+            val invite = lookedUp(first)
+            backgroundScope.launch { first.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { first.readings.collect {} }
+            runCurrent()
+            val (wearer, published) = approve(relay.published.single { it.kind == Wire.KIND_WRAP })
+            deliverAll(published)
+            runCurrent()
+            before.cancel()
+            runCurrent()
+
+            fun told() =
+                relay.published.count { ev ->
+                    val u = ev.takeIf { it.kind == Wire.KIND_WRAP }?.let { crypto.unwrap(wearer.identity(crypto).secret, it) }
+                    u != null && RumorCodec.decode(u.kind, u.content) == Rumor.Version
+                }
+            links.clear()
+            attach(engine())
+            deliverAll(listOf(sentBeforeItsUpdate(wearer, NOW - 9 * Wire.DAY)))
+            runCurrent()
+            assertTrue(links.isNotEmpty())
+            assertTrue(links.all { it?.update == null })
+            assertEquals(0, told())
+
+            deliverAll(listOf(sentBeforeItsUpdate(wearer, NOW)))
+            runCurrent()
+            assertEquals(LinkUpdate.Wearer, links.last()?.update)
+            assertEquals(1, told())
+        }
+
+    /** A dose of the treatment format's version before this one. */
+    private fun sentBeforeItsUpdate(wearer: OwnerState, at: Long): SignedEvent {
+        val dose = dose(4.0, at * 1000)
+        val json = TreatmentCodec.encode(dose).replaceFirst("\"v\":${Wire.TREATMENT_V}", "\"v\":${Wire.TREATMENT_V - 1}")
+        val device = wearer.device(crypto)
+        val content = crypto.encrypt(device.secret, wearer.readKey(crypto).public, json)
+        return crypto.sign(device, UnsignedEvent(Wire.KIND_DATA, content, sent(wearer, dose, at).tags, at))
+    }
+
+    private suspend fun logged() = stored.get(entryId)?.treatment
+
+    private fun dose(
+        units: Double,
+        u: Long,
+        deleted: Boolean = false,
+    ) = TreatmentPayload(entryId, "rapid", units, NOW, "", u, deleted, "phone")
+
+    /** #324: a full phone refuses the wearer's correction of a dose: the relay's next copy of the same event is taken. */
+    @Test fun aCorrectionAFullPhoneRefusedIsTakenFromTheNextCopy() =
+        runTest {
+            val e = engine()
+            val (wearer, published) = approve(joined(e))
+            deliverAll(published)
+            deliverAll(listOf(sent(wearer, dose(10.0, NOW * 1000), NOW + 1)))
+            runCurrent()
+            assertEquals(10.0, logged()!!.amount, 0.0)
+            val corrected = sent(wearer, dose(1.0, NOW * 1000 + 1), NOW + 2)
+            full = true
+            deliverAll(listOf(corrected))
+            runCurrent()
+            assertEquals(10.0, logged()!!.amount, 0.0)
+            full = false
+            deliverAll(listOf(corrected))
+            runCurrent()
+            assertEquals(1.0, logged()!!.amount, 0.0)
+        }
+
+    @Test fun anEditHeldButNotStoredComesInAgain() = heldButNotStored(deleted = false)
+
+    @Test fun aDeleteHeldButNotStoredComesInAgain() = heldButNotStored(deleted = true)
+
+    /**
+     * #324: an earlier version marked an edit or a delete as held although the phone had no room for it. After the next start
+     * the wearer's copy of it is taken, and an older version of the entry never comes back over it.
+     */
+    private fun heldButNotStored(deleted: Boolean) =
+        runTest {
+            val first = engine()
+            val invite = lookedUp(first)
+            backgroundScope.launch { first.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { first.readings.collect {} }
+            runCurrent()
+            val (wearer, published) = approve(relay.published.single { it.kind == Wire.KIND_WRAP })
+            deliverAll(published)
+            val old = dose(10.0, NOW * 1000)
+            val new = dose(1.0, NOW * 1000 + 1, deleted)
+            deliverAll(listOf(sent(wearer, old, NOW + 1)))
+            runCurrent()
+            val had = stored.get(entryId)!!
+            deliverAll(listOf(sent(wearer, new, NOW + 2)))
+            runCurrent()
+            stored.replace(had)
+            before.cancel()
+            runCurrent()
+            attach(engine())
+            deliverAll(listOf(sent(wearer, new, NOW + 3), sent(wearer, old, NOW + 4)))
+            runCurrent()
+            assertEquals(1.0, logged()!!.amount, 0.0)
+            assertEquals(deleted, logged()!!.deleted)
         }
 
     @Test fun stopFollowingWipesTheWearersDataAndTheKey() =
@@ -843,6 +1116,29 @@ class FollowerEngineTest {
             val e = engine(secureStore = locked)
             e.load()
             assertEquals(payload, e.wearerSettings.first())
+        }
+
+    /** The next start would have the old name again: it is said as not done, and nobody is told of the new one. */
+    @Test fun aNameThatCantBeSavedStaysAsItWas() =
+        runTest {
+            var full = false
+            val disk =
+                object : SecureStore by secure {
+                    override suspend fun write(
+                        name: String,
+                        bytes: ByteArray,
+                    ) {
+                        if (full) throw java.io.IOException("disk full")
+                        secure.write(name, bytes)
+                    }
+                }
+            val e = engine(secureStore = disk)
+            joined(e)
+            full = true
+            assertFalse(e.changeMe(Profile("Bea's PC", null)))
+            full = false
+            assertTrue(e.changeMe(Profile("Bea's PC", null)))
+            assertTrue("already so", e.changeMe(Profile("Bea's PC", null)))
         }
 
     @Test fun aJoinThatCantForgetThePreviousWearersSettingsDoesntHappen() =

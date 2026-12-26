@@ -14,12 +14,15 @@ import Screenshot from '../Screenshot.astro';
 const { data } = Astro.locals.starlightRoute.entry;
 const { lang } = Astro.locals.starlightRoute;
 const t = Astro.locals.t;
-const { title = data.title, tagline, actions = [] } = data.hero ?? {};
-/** Each app has its own version (docs/48): both, with the newer release's date. */
-const [android, mac] = await Promise.all([latestRelease('android'), latestRelease('mac')]);
+const { title = data.title, tagline, actions: all = [] } = data.hero ?? {};
+/** Each app has its own version (docs/48): every one, with the newest release's date. */
+const [android, mac, windows] = await Promise.all([latestRelease('android'), latestRelease('mac'), latestRelease('windows')]);
+/** Windows' action waits for its first release. */
+const actions = all.filter(({ link }) => windows.version || !/\/windows\//.test(link));
 /** An action to an app's page wears that platform's mark. */
-const mark = (link: string) => (/\/android\//.test(link) ? 'android' : /\/mac\//.test(link) ? 'apple' : undefined);
-const newest = android.date && mac.date ? new Date(Math.max(+android.date, +mac.date)) : undefined;
+const mark = (link: string) =>
+	/\/android\//.test(link) ? 'android' : /\/mac\//.test(link) ? 'apple' : /\/windows\//.test(link) ? 'windows' : undefined;
+const newest = android.date && mac.date ? new Date(Math.max(+android.date, +mac.date, +(windows.date ?? 0))) : undefined;
 const date = newest && new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(newest);
 ---
 
@@ -39,7 +42,11 @@ const date = newest && new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).fo
 			}
 		</div>
 		{android.version && mac.version && date && (
-			<p class="sk-hero__version">{t('site.hero.version', { android: android.version, mac: mac.version, date })}</p>
+			<p class="sk-hero__version">
+				{windows.version
+					? t('site.hero.versions', { android: android.version, mac: mac.version, windows: windows.version, date })
+					: t('site.hero.version', { android: android.version, mac: mac.version, date })}
+			</p>
 		)}
 	</div>
 	<div class="sk-hero__art">

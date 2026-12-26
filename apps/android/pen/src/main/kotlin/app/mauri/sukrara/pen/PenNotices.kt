@@ -13,14 +13,17 @@ import app.mauri.sukrara.core.model.KindOrder
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PenEntry
+import app.mauri.sukrara.pen.engine.Question
 import kotlinx.coroutines.launch
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Where the pen notifications go (`AppGraph` wires the `:monitor` channels and Sukrara's info group). */
 class PenNotificationPorts(
     val readsChannel: String,
     val checkChannel: String,
     val group: String,
-    val post: (Kind, Notification) -> Unit,
+    /** Gets what builds the notification: it is built again when the app's language changes. */
+    val post: (Kind, () -> Notification.Builder) -> Unit,
     val cancel: (Kind) -> Unit,
 ) {
     enum class Kind { Read, Check }
@@ -40,14 +43,19 @@ class PenNotices(
     private fun base(channel: String) =
         Notification
             .Builder(ctx, channel)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             .setOnlyAlertOnce(true)
             .setGroup(ports.group)
             .setContentIntent(openApp())
 
     private fun openApp(): PendingIntent? =
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-            PendingIntent.getActivity(ctx, 400, it, PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(
+                ctx,
+                400,
+                it.putExtra(NavTargets.EXTRA_BY_PERSON, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         }
 
     private fun action(
@@ -81,6 +89,13 @@ class PenNotices(
         canUndo: Boolean,
     ) {
         if (!enabled || st.stage != PenReadState.Stage.Done || st.undone) return
+        ports.post(PenNotificationPorts.Kind.Read) { logged(st, canUndo) }
+    }
+
+    private fun logged(
+        st: PenReadState,
+        canUndo: Boolean,
+    ): Notification.Builder {
         val card = text.card(st)
         val b =
             base(ports.readsChannel)
@@ -94,7 +109,7 @@ class PenNotices(
                 .setPublicVersion(
                     Notification
                         .Builder(ctx, ports.readsChannel)
-                        .setSmallIcon(ctx.applicationInfo.icon)
+                        .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                         .setContentTitle(ctx.getString(R.string.pen_notif_public))
                         .setGroup(ports.group)
                         .build(),
@@ -132,21 +147,20 @@ class PenNotices(
             )
             if (canUndo) b.addAction(action(PenAction.Undo, label(PenAction.Undo)))
         }
-        ports.post(PenNotificationPorts.Kind.Read, b.build())
+        return b
     }
 
     fun cancelRead() = ports.cancel(PenNotificationPorts.Kind.Read)
 
     /** The notification's *Undo* came too late (something changed since, or Sukrara restarted): say so, never silently. */
-    fun undoFailed() {
-        val b =
+    fun undoFailed() =
+        ports.post(PenNotificationPorts.Kind.Read) {
             base(ports.readsChannel)
                 .setContentTitle(ctx.getString(R.string.pen_undo_failed))
                 .setContentText(ctx.getString(R.string.pen_undo_failed_text))
                 .setTimeoutAfter(2 * 3600_000L)
                 .setAutoCancel(true)
-        ports.post(PenNotificationPorts.Kind.Read, b.build())
-    }
+        }
 
     /** The questions still open: the oldest with its answers, or a count; cancelled when none is open. */
     fun sync(
@@ -158,6 +172,14 @@ class PenNotices(
             ports.cancel(PenNotificationPorts.Kind.Check)
             return
         }
+        ports.post(PenNotificationPorts.Kind.Check) { asked(open, l, log) }
+    }
+
+    private fun asked(
+        open: List<Question>,
+        l: Ledger,
+        log: List<app.mauri.sukrara.pen.engine.PenEntry>,
+    ): Notification.Builder {
         val q = open.first()
         val b =
             base(ports.checkChannel)
@@ -176,7 +198,7 @@ class PenNotices(
                 }
             }
         }
-        ports.post(PenNotificationPorts.Kind.Check, b.build())
+        return b
     }
 
     /** *Pen reads* can't show: the app's notifications or that channel are blocked in Android settings. */
@@ -213,7 +235,11 @@ class PenNotices(
         /** Sukrara's home (a question chosen on its card). */
         fun home(
             ctx: Context,
-        ): Intent? = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ): Intent? =
+            ctx.packageManager
+                .getLaunchIntentForPackage(ctx.packageName)
+                ?.putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Settings › Insulin pens › this pen (the app's main screen); [review]: its last big read in Doses read. */
         fun penPage(
@@ -226,6 +252,7 @@ class PenNotices(
                 .setAction(NavTargets.ACTION_PEN_PAGE)
                 .putExtra(NavTargets.EXTRA_PEN_SERIAL, serial)
                 .putExtra(NavTargets.EXTRA_PEN_REVIEW, review)
+                .putExtra(NavTargets.EXTRA_BY_PERSON, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

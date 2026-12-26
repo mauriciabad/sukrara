@@ -77,7 +77,7 @@ import Testing
     @Test func writtenInTheUnit() {
         #expect(
             RangeSpans.text(RangeSpans.ofBand(Bands(), 1), unit: .mmol)
-                == "Low: 3.1–3.8 mmol/L\nIn range: 3.9–9.9 mmol/L")
+                == here("Low: 3.1–3.8 mmol/L\nIn range: 3.9–9.9 mmol/L"))
         #expect(RangeSpans.text([Span(name: .tight, lo: 181, hi: 179)], unit: .mgdl) == nil)
         #expect(RangeSpans.text([Span(name: .low, lo: 69, hi: 69)], unit: .mgdl) == "Low: 69 mg/dL")
     }

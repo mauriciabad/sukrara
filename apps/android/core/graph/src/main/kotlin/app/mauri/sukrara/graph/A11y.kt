@@ -87,9 +87,15 @@ object A11y {
                 pill.kind.startsWith("pump-") -> pill.text
                 else -> status(model.status, now, w)
             }.takeIf { badge && face.state == GlucoseLook.State.VALUE }
-        // a sensor past its end whose readings keep arriving: its pill's words after the value (#3)
-        val ended = w.sensorEndedSpoken(face.renew).takeIf { face.ended && age }
-        return sentences(w, listOfNotNull(glucose, alert, ended))
+        // a sensor past its end (#343) or just ended: that and its pill's words after the value
+        val over =
+            when {
+                !age || sensor == null -> null
+                face.pastEnd -> sentences(w, listOf(pastEnd(now - sensor.end, w), w.replaceSensor(face.renew)))
+                face.ended -> w.sensorEndedSpoken(face.renew)
+                else -> null
+            }
+        return sentences(w, listOfNotNull(glucose, alert, over))
     }
 
     /**
@@ -137,7 +143,9 @@ object A11y {
         val slots = if (style.value) GlucoseCard.slotItems(model, style, Slots.MAX) else emptyList()
         val spoken = slots.mapNotNull { slot(it, now, w) }
         val life =
+            // past its end the value's sentence says it already
             sensor?.takeIf { s ->
+                if (s.pastEnd && style.value) return@takeIf false
                 val fr = Freshness.of(model.latest, now)
                 GlucoseCard.sensorSpot(style, s, fr) == SensorSpot.GRAPH ||
                     (
@@ -151,7 +159,10 @@ object A11y {
                 ?.takeIf { it.axisLabels }
                 ?.let { g -> model.pump?.let { p -> PumpBadges.items(p.parts, w, g).map { it.spoken } } }
                 .orEmpty()
-        val parts = listOfNotNull(first) + spoken + listOfNotNull(life?.let { sensorLeft(it.end - now, w) }) + badges
+        val parts =
+            listOfNotNull(first) + spoken +
+                listOfNotNull(life?.let { if (it.pastEnd) pastEnd(now - it.end, w) else sensorLeft(it.end - now, w) }) +
+                badges
         // the chart's pump words after its summary; its active insulin only when no shape said it already
         val shape = slots.any { it is SlotItem.Pump }
         val pump =
@@ -542,11 +553,19 @@ object A11y {
     private fun sensorLeft(
         s: Long,
         w: CardWords,
-    ): String {
-        val min = s.coerceAtLeast(0) / 60
-        val left = if (min >= 1440) w.plural(R.plurals.a11y_days, (min / 1440).toInt(), min / 1440) else Durations.text(min, w.durations)
-        return w.string(R.string.a11y_sensor_ends, left)
-    }
+    ): String = w.string(R.string.a11y_sensor_ends, span(s.coerceAtLeast(0) / 60, w))
+
+    /** "Sensor 9 min past its end", [s] seconds after it (at least 1 min: its badge says "0m" then). */
+    private fun pastEnd(
+        s: Long,
+        w: CardWords,
+    ): String = w.string(R.string.a11y_sensor_past_end, span((s / 60).coerceAtLeast(1), w))
+
+    /** "13 days" (whole days from 24 h), "5 h 20 min", "45 min". */
+    private fun span(
+        min: Long,
+        w: CardWords,
+    ): String = if (min >= 1440) w.plural(R.plurals.a11y_days, (min / 1440).toInt(), min / 1440) else Durations.text(min, w.durations)
 
     /** The sensor's own states where the value goes: warming up (its time left) or ended. */
     private fun sensorState(
@@ -557,7 +576,7 @@ object A11y {
         when {
             look.ended -> w.sensorEndedSpoken(look.renew)
             look.waiting(now) -> w.string(R.string.a11y_almost_ready)
-            else -> left(R.plurals.a11y_warming_up, look.readyAt, now, w)
+            else -> look.readyAt?.let { left(R.plurals.a11y_warming_up, it, now, w) } ?: w.string(R.string.a11y_warming_up_only)
         }
 
     private fun range(

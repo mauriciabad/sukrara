@@ -101,17 +101,19 @@ object SystemUiWords {
         val sensor =
             when (val s = state.sensor) {
                 SensorState.Ended -> {
-                    SensorInfo(startS = nowS - LIFE_S, endS = nowS)
+                    SensorInfo(startS = nowS - LIFE_S, endS = nowS, endedAtS = nowS)
                 }
 
                 is SensorState.WarmingUp -> {
-                    val ready = s.readyAt.epochSecond
-                    val start = maxOf(ready - WARMUP_S, latest + 1).coerceAtMost(nowS)
-                    SensorInfo(startS = start, endS = start + LIFE_S, warmupEndS = ready)
+                    s.readyAt?.epochSecond?.let { ready ->
+                        val start = maxOf(ready - WARMUP_S, latest + 1).coerceAtMost(nowS)
+                        SensorInfo(startS = start, endS = start + LIFE_S, warmupEndS = ready)
+                    } ?: model.sensor
                 }
 
+                // past its end or not (#343), the bar shows the reading alone, so the words are the reading's at every age
                 else -> {
-                    model.sensor
+                    null
                 }
             }
         return model.copy(sensor = sensor)

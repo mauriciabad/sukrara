@@ -12,6 +12,7 @@ import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.RateLimit
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -38,6 +39,15 @@ class NearbyServerCore(
 
         /** *Pair nearby* while open and unexpired: INFO then carries `i`, `relays` and `pair` (B§7.3). */
         fun pairing(): BleMessages.Pairing? = null
+
+        /**
+         * A request with the *Pair nearby* invite waits for the wearer's answer. The offer is closed by then, but the
+         * phone that asked still has to get the code both people compare, maybe over Bluetooth alone.
+         */
+        fun answerDue(): Boolean = false
+
+        /** Whether the server is there at all (B§3): somebody follows, *Pair nearby* is open or its request waits. */
+        fun wanted(): Boolean = sid() != null && (followers().isNotEmpty() || pairing() != null || answerDue())
     }
 
     sealed interface Effect {
@@ -188,7 +198,7 @@ class NearbyServerCore(
         if (BleFraming.header(value) == null) return refuse(peer, p)
         val message = p.rx.add(value) ?: return true to emptyList()
         if (!p.limit.message()) return true to emptyList()
-        val m = BleMessages.parse(message) ?: return true to emptyList()
+        val m = fromOutside("nearby message") { BleMessages.parse(message) } ?: return true to emptyList()
         return true to
             when (m.type) {
                 "HELLO" -> {
@@ -196,9 +206,7 @@ class NearbyServerCore(
                 }
 
                 "EVENT" -> {
-                    listOfNotNull(
-                        (m.body as? JsonObject)?.let { SignedEvent.parse(it.toString()) }?.let { Effect.Incoming(it, peer) },
-                    )
+                    listOfNotNull(fromOutside("nearby message") { SignedEvent.of(m.body) }?.let { Effect.Incoming(it, peer) })
                 }
 
                 else -> {
@@ -258,6 +266,15 @@ class NearbyServerCore(
             Effect.Disconnect(id)
         }
 
+    /** Takes the events of [which] out of the backlog. */
+    fun forgetEvents(which: (SignedEvent) -> Boolean) {
+        if (roster?.let(which) == true) roster = null
+        if (live?.let(which) == true) live = null
+        others.values.removeAll(which)
+        treatments.values.removeAll(which)
+        wraps.removeAll(which)
+    }
+
     /** Bluetooth went off / the server closed: every central is gone. */
     fun reset() {
         peers.clear()
@@ -301,15 +318,25 @@ class NearbyServerCore(
         p.backlogAt = nowMs()
         val now = nowMs() / 1000
         // expired events never go out again
-        others.entries.removeIf { it.value.isExpired(now) }
-        treatments.entries.removeIf { it.value.isExpired(now) }
+        others.entries.removeAll { it.value.isExpired(now) }
+        treatments.entries.removeAll { it.value.isExpired(now) }
         wraps.removeAll { it.isExpired(now) }
         if (roster?.isExpired(now) == true) roster = null
         if (live?.isExpired(now) == true) live = null
         enqueue(p, BleMessages.info(sid, nonce, host.pairing(), now), urgent = true)
-        val ordered = listOfNotNull(roster) + others.values + treatments.values + listOfNotNull(live) + wraps
-        ordered.forEach { enqueue(p, BleMessages.event(it)) }
+        kept().forEach { enqueue(p, BleMessages.event(it)) }
         return pump(peer, p)
+    }
+
+    /**
+     * The backlog in the order it is sent (PROTOCOL-v2 "Bluetooth link"). What an alert depends on goes before the glucose: a follower
+     * with its own rules knows of the carbs when it hears of the low. Of the glucose the newest goes first, the live event and then the
+     * hours, as the live one may have no reading: one of hours ago would ring *No data* there.
+     */
+    internal fun kept(): List<SignedEvent> {
+        val glucose = host.sid()?.let(Wire::glucoseC)
+        val (hours, rest) = others.values.partition { glucose != null && it.tag("c") == glucose }
+        return listOfNotNull(roster) + rest + treatments.values + listOfNotNull(live) + hours.sortedByDescending { it.createdAt } + wraps
     }
 
     /** The backlog slot an event takes (B§6): roster, treatments, live and wraps apart, the rest by `d` / kind. */

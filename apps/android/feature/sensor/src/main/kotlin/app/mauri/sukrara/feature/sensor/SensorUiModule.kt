@@ -25,6 +25,7 @@ import app.mauri.sukrara.feature.sensor.libreview.LibreViewSignInViewModel
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorPort
 import app.mauri.sukrara.feature.sensor.newsensor.NewSensorViewModel
 import app.mauri.sukrara.feature.sensor.newsensor.SensorEnv
+import app.mauri.sukrara.feature.sensor.newsensor.workingSensor
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.sensor.SensorModule
 import app.mauri.sukrara.sensor.SensorProfile
@@ -78,6 +79,13 @@ class SensorUiModule(
                     bluetoothOn = app.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true,
                     notificationsAllowed = NotificationManagerCompat.from(app).areNotificationsEnabled(),
                     scanPermission = granted(Manifest.permission.BLUETOOTH_SCAN),
+                    working =
+                        workingSensor(
+                            sensors.source.detail.value,
+                            sensors.source.sensor.value,
+                            glucose.first().latest?.t,
+                            clock.now(),
+                        ),
                 )
             }
 

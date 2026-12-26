@@ -1,0 +1,6 @@
+• Con Nightscout como fuente, las lecturas y alertas nuevas siguen llegando mientras carga tu historial.
+• Cerrar en una alarma para el sonido al momento. Si nadie responde, vuelve a sonar al repetirse.
+• Las alertas suenan fuerte mientras una llamada aún suena.
+• De noche, Sin datos ya no suena si Sukrara no lee a nadie.
+• Si sigues a alguien, una alerta pasada ya no suena al acabar Silenciar todo.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa.

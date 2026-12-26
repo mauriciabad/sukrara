@@ -19,8 +19,12 @@ import Foundation
 ///
 /// A merge of readings newer than the newest stored appends to `readings.csv` (the common case: one reading a minute);
 /// anything else rewrites the file it touches atomically. A last line cut short by a crash during an append is
-/// dropped; any other unreadable line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
+/// dropped, or kept when only its line end is missing, and the file is written again either way: the next append would join
+/// it. Any other unreadable line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
 /// sets `issue`.
+///
+/// A write the disk refuses (full) throws, and the open part's readings stay in memory: every load has them, and the
+/// next write that works puts them all in the file. Reading never needs room on the disk.
 public actor ReadingsFileStore: ReadingsStoring {
     public static let fileName = "readings.csv"
     public static let monthsFolder = "readings-months"
@@ -37,6 +41,8 @@ public actor ReadingsFileStore: ReadingsStoring {
     private let clock: any TimeSource
     /// `readings.csv`'s readings (nil = not read yet).
     private var cache: [Reading]?
+    /// `cache` holds readings a refused write left out of the file: the next one writes the whole file.
+    private var unsaved = false
     public private(set) var issue: StoreIssue?
 
     public init(directory: URL, clock: any TimeSource = SystemClock()) {
@@ -46,7 +52,7 @@ public actor ReadingsFileStore: ReadingsStoring {
     }
 
     public func load(since: Date) throws -> [Reading] {
-        let open = try openPart()
+        let open = openPart()
         let reach = Month(since)
         let sealed = sealedMonths().filter { $0 >= reach }
         guard !sealed.isEmpty else { return Array(open[Self.firstIndex(in: open) { $0.t >= since }...]) }
@@ -55,6 +61,22 @@ public actor ReadingsFileStore: ReadingsStoring {
         all += open
         all = Self.ordered(all)
         return Array(all[Self.firstIndex(in: all) { $0.t >= since }...])
+    }
+
+    /// Reads only the month files it touches: a far day costs that day's month, whatever was stored since. (`async`, as `oldest`:
+    /// who has a `ReadingsFileStore` and awaits would else get the protocol's own, which reads all the years.)
+    public func load(from: Date, to: Date) async throws -> [Reading] {
+        var all = openPart()
+        let reach = Month(from)...Month(max(from, to))
+        let sealed = sealedMonths().filter { reach.contains($0) }.flatMap(monthReadings)
+        if !sealed.isEmpty { all = Self.ordered(sealed + all) }
+        let start = Self.firstIndex(in: all) { $0.t >= from }
+        return Array(all[start..<max(start, Self.firstIndex(in: all) { $0.t >= to })])
+    }
+
+    public func oldest() async throws -> Date? {
+        for month in sealedMonths() { if let first = monthReadings(month).first { return first.t } }
+        return openPart().first?.t
     }
 
     /// The first index of sorted `all` where `after` holds (binary search; `endIndex` when none).
@@ -73,16 +95,26 @@ public actor ReadingsFileStore: ReadingsStoring {
     public func correct(_ new: [Reading]) throws { try add(new, correcting: true) }
 
     private func add(_ new: [Reading], correcting: Bool) throws {
-        var open = try openPart()
+        var open = openPart()
         let boundary = Month(clock.now.addingTimeInterval(-Self.hotWindow)).start
         let sorted = new.sorted(by: { $0.t < $1.t })
-        // a sealed month's readings go into its own file, one rewrite per month touched (a backfill, an import)
+        // a sealed month's readings go into its own file, one rewrite per month touched (a backfill, an import), after the
+        // newer ones: a month that can't be written never keeps today's out
         let split = Self.firstIndex(in: sorted) { $0.t >= boundary }
-        var byMonth: [Month: [Reading]] = [:]
-        for reading in sorted[..<split] { byMonth[Month(reading.t), default: []].append(reading) }
-        for (month, readings) in byMonth.sorted(by: { $0.key < $1.key }) { try add(readings, to: month) }
-        // only the stored readings from the oldest new one on can be the same (a new reading a minute checks none)
         let newer = sorted[split...]
+        try addOpen(newer, to: &open, correcting: correcting)
+        try seal(sorted[..<split])
+    }
+
+    /// `readings` (sorted, all of months sealed by now) into their months' files.
+    private func seal(_ readings: ArraySlice<Reading>) throws {
+        var byMonth: [Month: [Reading]] = [:]
+        for reading in readings { byMonth[Month(reading.t), default: []].append(reading) }
+        for (month, readings) in byMonth.sorted(by: { $0.key < $1.key }) { try add(readings, to: month) }
+    }
+
+    private func addOpen(_ newer: ArraySlice<Reading>, to open: inout [Reading], correcting: Bool) throws {
+        // only the stored readings from the oldest new one on can be the same (a new reading a minute checks none)
         let from = newer.first.map { first in Self.firstIndex(in: open) { $0.t >= first.t } } ?? open.endIndex
         var known = Set(open[from...].map(\.t))
         // a stored reading sent again with another value was corrected by its source: the new value holds
@@ -95,8 +127,8 @@ public actor ReadingsFileStore: ReadingsStoring {
         }
         let added = newer.filter { known.insert($0.t).inserted }
         guard corrected || !added.isEmpty else { return }
-        let appendable = !corrected && (open.last.map { added[0].t > $0.t } ?? false)
-        cache = nil  // the only copy: appending copies no month of readings (a failed write reads the file again)
+        let appendable = !corrected && !unsaved && (open.last.map { added[0].t > $0.t } ?? false)
+        cache = nil  // the only copy: appending copies no month of readings
         open.append(contentsOf: added)
         if appendable {
             cache = open
@@ -109,14 +141,16 @@ public actor ReadingsFileStore: ReadingsStoring {
 
     public func removeAll() throws {
         cache = []
+        unsaved = false
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(at: months)
     }
 
     // MARK: - the open part
 
-    /// `readings.csv`'s readings, read once; the months that ended more than `hotWindow` ago are sealed first.
-    private func openPart() throws -> [Reading] {
+    /// `readings.csv`'s readings, read once; the months that ended more than `hotWindow` ago are sealed first (when the
+    /// disk has room for it: until then they stay here).
+    private func openPart() -> [Reading] {
         var open: [Reading]
         if let cache {
             open = cache
@@ -124,29 +158,31 @@ public actor ReadingsFileStore: ReadingsStoring {
             let loaded = parse(url)
             open = loaded.readings
             cache = open
-            if loaded.needsRewrite { try rewrite() }
+            if loaded.needsRewrite { try? rewrite() }
         }
         let boundary = Month(clock.now.addingTimeInterval(-Self.hotWindow)).start
         guard let first = open.first, first.t < boundary else { return open }
         let split = Self.firstIndex(in: open) { $0.t >= boundary }
-        var byMonth: [Month: [Reading]] = [:]
-        for reading in open[..<split] { byMonth[Month(reading.t), default: []].append(reading) }
-        for (month, readings) in byMonth.sorted(by: { $0.key < $1.key }) { try add(readings, to: month) }
+        guard (try? seal(open[..<split])) != nil else { return open }
         open = Array(open[split...])
         cache = open
-        try rewrite()
+        try? rewrite()
         return open
     }
 
     private func rewrite() throws {
+        unsaved = true
         try Self.write(cache ?? [], to: url)
+        unsaved = false
     }
 
     private func append(_ readings: [Reading]) throws {
         guard let handle = try? FileHandle(forWritingTo: url) else { return try rewrite() }
+        unsaved = true
         defer { try? handle.close() }
         try handle.seekToEnd()
         try handle.write(contentsOf: Data((readings.map(Self.encode).joined(separator: "\n") + "\n").utf8))
+        unsaved = false
     }
 
     // MARK: - sealed months
@@ -215,6 +251,8 @@ public actor ReadingsFileStore: ReadingsStoring {
                 }
                 if let reading = fastDecode(line) ?? decode(Substring(String(decoding: line, as: UTF8.self))) {
                     out.append(reading)
+                    // whole but for its line end: the next reading would be written right behind it, and both be lost (#385)
+                    if end == bytes.count { truncatedTail = true }
                 } else if end == bytes.count {
                     truncatedTail = true
                 } else {
@@ -284,7 +322,9 @@ public actor ReadingsFileStore: ReadingsStoring {
 
     static func decode(_ line: Substring) -> Reading? {
         let fields = line.split(separator: ",", omittingEmptySubsequences: false)
-        guard fields.count == 3, let millis = Int64(fields[0]), let mgdl = Int(fields[1]), mgdl > 0 else { return nil }
+        guard fields.count == 3, let millis = Int64(fields[0]), AnswerNumber.sane(Double(millis)) != nil,
+            let mgdl = Int(fields[1]), mgdl > 0
+        else { return nil }
         let rate: Double?
         if fields[2].isEmpty {
             rate = nil

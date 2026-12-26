@@ -127,14 +127,15 @@ public enum Freshness: Sendable {
     /// at `now`: the one
     /// decision behind the card (menubar dropdown, widgets) and the menubar title. Android's `Freshness.look`
     /// (graph/Freshness.kt) is the same rule; both run contracts/graph/freshness. `warmup` = a new sensor's warm-up time
-    /// left: its own state, before any value. `ended` = the sensor is past its end: while its readings keep arriving (the
-    /// value is neither struck nor gone) the value with the `GlucoseLook.ended` flag, since whether a reading is valid is
-    /// the sensor's own call and the alerts act on it (#3); once they stop, the ended state. Surfaces ask
-    /// `GlucoseCard.face`.
+    /// left: its own state, before any value. `pastEnd` = the sensor is past its end and its readings still come (#343):
+    /// the value as always, with the `GlucoseLook.pastEnd` flag, since whether a reading is valid is the sensor's own call
+    /// and the alerts act on it (#3). `ended` = it has ended: its last value while it is neither struck nor gone, with the
+    /// `GlucoseLook.ended` flag, then the ended state. Surfaces ask `GlucoseCard.face`.
     /// `format` writes a value in the user's unit (mg/dL by default); LO / HI outside 40–400 mg/dL. `stale` = the age it
     /// turns old at (`GraphReading.stale`).
     static func look(
         sgv: Int?, t: TimeInterval?, rate: Double?, band: Int? = nil, now: TimeInterval, ended: Bool = false,
+        pastEnd: Bool = false,
         warmup: String? = nil, stale: TimeInterval = staleS,
         format: (Int) -> String = { "\($0)" }
     ) -> GlucoseLook {
@@ -155,7 +156,8 @@ public enum Freshness: Sendable {
             state: .value, fresh: fr, text: valueText(sgv, format: format),
             strike: fr.strike,
             trend: rate != nil && !fr.strike ? TrendMark.arrow : TrendMark.noTrend, rate: rate,
-            band: rate == nil ? nil : band ?? rate.map(TrendRate.plainBand), ended: ended)
+            band: rate == nil ? nil : band ?? rate.map(TrendRate.plainBand), ended: ended,
+            pastEnd: pastEnd && !ended)
     }
 
     /// A value as the card writes it: the number in the user's unit ("112", "6.2"), or LO / HI outside the sensor's
@@ -292,9 +294,10 @@ public struct GlucoseLook: Equatable, Sendable {
     public var rate: Double? = nil
     /// The trend's band (-3 … 3), nil without a trend: the text arrow, the words and the doubled arrow.
     public var band: Int? = nil
-    /// A value whose sensor is past its end while its readings keep arriving (#3): the card adds the "Ended · Replace
-    /// sensor" pill (`StatusBadge.sensor`).
+    /// A sensor's last value once it has ended (#3): the card adds the "Ended · Replace sensor" pill (`StatusBadge.sensor`).
     public var ended = false
+    /// A value of a sensor past its end that still sends (#343): the card adds the "Replace sensor" pill.
+    public var pastEnd = false
     /// Where a new sensor is started (`SensorInfo.renew`): the ended sensor's pill names it.
     public var renew: SensorRenew = .here
     public var grey: Bool { strike }

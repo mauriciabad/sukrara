@@ -6,9 +6,11 @@ package app.mauri.sukrara
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.byItself
 import app.mauri.sukrara.core.model.NavTargets
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.sensor.pairing.Pairing
 import java.security.SecureRandom
-import java.util.HexFormat
 
 /**
  * The new-sensor flow's one way in ([NavTargets.SENSOR_SETUP_ACTIVITY]): Sukrara's notifications, widgets and the
@@ -21,6 +23,8 @@ class SensorSetupActivity : Activity() {
         super.onCreate(savedInstanceState)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             val fromTap = intent?.getBooleanExtra(NavTargets.EXTRA_FROM_SENSOR_TAP, false) ?: false
+            // a phone that lies against the sensor in bed reads it as an alarm lights the screen: nobody opened Sukrara (#372)
+            if (fromTap) launch.byItself() else launch.putExtra(NavTargets.EXTRA_BY_PERSON, true)
             startActivity(SensorSetupGate.sign(launch, fromTap).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         finish()
@@ -41,7 +45,7 @@ object SensorSetupGate {
     private const val EXTRA_TOKEN = "app.mauri.sukrara.extra.SENSOR_SETUP_TOKEN"
     private const val TOKEN_BYTES = 16
 
-    private val token: String = HexFormat.of().formatHex(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
+    private val token: String = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).toHexString()
 
     /** [launch] asking for the new-sensor flow, with this process's token. */
     fun sign(
@@ -61,4 +65,15 @@ object SensorSetupGate {
         if (!signed) return null
         return NewSensorRequest(fromSensorTap = intent.getBooleanExtra(NavTargets.EXTRA_FROM_SENSOR_TAP, false))
     }
+
+    /**
+     * Whether a tap on a sensor opens the flow: only when the [paired] one isn't read any more. Resting the phone on the
+     * running sensor must not re-pair it (a new pairing would interrupt its readings). One whose readings stopped at its
+     * end (#343) isn't read, though it never said it ended: the hub says so ([shown]; null = nothing is being read, so its
+     * silence says nothing about the sensor).
+     */
+    fun tapOpensPairing(
+        paired: Pairing?,
+        shown: SensorState?,
+    ): Boolean = paired == null || paired.ended || paired.failed != null || shown == SensorState.Ended
 }

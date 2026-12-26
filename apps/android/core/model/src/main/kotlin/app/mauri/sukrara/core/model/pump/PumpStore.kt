@@ -33,6 +33,16 @@ interface PumpStore {
         now: Long,
     ): PumpUpdate?
 
+    /**
+     * What is stored of source [from] is source [to]'s from here on (the person's Nightscout site moved), all of it or, when
+     * the store fails, none; a row or status [to] has itself stays, and [to] isn't attached by it. Nothing stored = nothing
+     * changes.
+     */
+    suspend fun move(
+        from: String,
+        to: String,
+    )
+
     /** Every row of source [id], no age limit (history, export); null = nothing stored. */
     suspend fun rows(id: String): PumpUpdate?
 
@@ -75,7 +85,7 @@ object PumpRecord {
     ): String =
         MessageDigest
             .getInstance("SHA-256")
-            .digest("$source:$record".toByteArray())
-            .take(16)
-            .joinToString("") { "%02x".format(it) }
+            .digest("$source:$record".encodeToByteArray())
+            .copyOf(16)
+            .toHexString()
 }

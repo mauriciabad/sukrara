@@ -12,7 +12,7 @@ import Foundation
 /// slots alone, `graph` = the chart alone.
 public enum CardPart: String, Sendable { case all, header, value, slots, graph }
 
-/// Every place on the Mac that shows the card or its value: the registry of contracts/graph/surfaces/surfaces.json
+/// Every place on the Mac and the iPhone that shows the card or its value: the registry of contracts/graph/surfaces/surfaces.json
 /// (CardSurface.kt is Android's). A card surface draws only through `GlucoseCard.draw` / `image` and names itself; a
 /// glyph surface (the menubar title) takes its value from `GlucoseCard.face`. tools/check (card-surface, card-api) and
 /// the layout tests (GraphTests/LayoutTests.swift) enforce it.
@@ -30,6 +30,11 @@ public enum CardSurface: String, CaseIterable, Sendable {
     case guide = "guide"
     /// The settings panes' preview (#315): the example day, or the person's own card, with their settings (`ExampleCard`).
     case settingsExample = "settings-example"
+    /// The iPhone app's home (apps/ios). Its widgets and the card on its Lock Screen share the widgets' cases.
+    case appPanel = "app-panel"
+    /// The iPhone's Dynamic Island, opened: the combined widget's card in three boxes, the value and the slots beside the camera
+    /// and the graph under them.
+    case island = "island"
     /// Snapshots and tests that draw the card outside any registered surface.
     case test = "test"
 
@@ -95,12 +100,12 @@ extension CardSurface {
         rc.sensorTime = overrides.sensor ?? cfg.sensorTime
         var st: CardStyle
         switch self {
-        case .menubarCard, .menubarTitle, .alertNotification, .trendPreview, .guide, .settingsExample, .test:
+        case .menubarCard, .menubarTitle, .alertNotification, .trendPreview, .guide, .settingsExample, .appPanel, .test:
             st = cfg.cardStyle(graph: cfg.graphStyle())
         case .widgetValue: st = rc.cardStyle(graph: nil)
         case .widgetGraph:
             st = CardStyle(graph: g, rings: [], value: false, sensorTime: rc.sensorTime, bands: cfg.bands)
-        case .widgetCombined: st = rc.cardStyle(graph: g)
+        case .widgetCombined, .island: st = rc.cardStyle(graph: g)
         }
         if let n = overrides.slots { st.maxSlots = Swift.max(0, Swift.min(Slots.maxCount, n)) }
         st.sensor = sensor

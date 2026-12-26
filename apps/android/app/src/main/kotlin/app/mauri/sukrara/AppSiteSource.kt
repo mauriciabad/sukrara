@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
+import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.feature.sharing.setup.SiteAnswer
 import app.mauri.sukrara.feature.sharing.setup.SiteConnectResult
 import app.mauri.sukrara.feature.sharing.setup.SiteConnection
@@ -12,6 +13,7 @@ import app.mauri.sukrara.integrations.nightscout.site.NightscoutSite
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
 import app.mauri.sukrara.integrations.nightscout.site.NsConnectResult
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,8 +33,6 @@ class AppSiteSource(
     private val account: NightscoutAccount,
     private val source: NightscoutSource,
     private val config: NsSourceConfig,
-    /** The same person's site moved: its pump rows go on under the new address ([NsPump.sourceId]). */
-    private val moved: suspend (from: String, to: String) -> Unit = { _, _ -> },
     /** Another site is read and nobody said whose it is: what was said of a pump may have been of someone else. */
     private val unasked: suspend () -> Unit = {},
 ) : SiteSourcePort {
@@ -57,6 +57,7 @@ class AppSiteSource(
         earlier.value = root
     }
 
+    @Suppress("TooGenericExceptionCaught") // connected already: nothing after it may say it isn't
     override suspend fun connect(
         address: String,
         credential: String,
@@ -77,17 +78,26 @@ class AppSiteSource(
         if (site != null && asks) return SiteConnectResult.Whose(before.host, site.host)
         if (site != null) {
             earlier.value = ""
-            // nothing more is read from the site before while its history goes, or goes on under the new address
-            if (other) config.set(saved.copy(url = ""))
             if (whose is SiteAnswer.Another) {
+                // nothing more is read from the site before while its history goes
+                if (other) config.set(saved.copy(url = ""))
+                source.movesNowhere()
                 whose.leave()
             } else if (other) {
-                source.moved(site.root)
-                // unasked, the pump before may be another person's: it isn't carried on
-                if (whose == SiteAnswer.Same) moved(before.root, site.root)
+                // the site before is read until the address changes below: nothing to ask again or to find if this is cut
+                // short (#324). Unasked, the pump before may be another person's: it isn't carried on
+                source.moves(before.root, site.root, pump = whose == SiteAnswer.Same)
             }
             if (before?.root != site.root && whose != SiteAnswer.Same) unasked()
             config.set(config.data.first().copy(url = site.root))
+            // a full phone keeps it a while longer: it is only ever sent to the site it is for
+            try {
+                account.settled()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Survived.report("secret of the site before", e)
+            }
             source.retryWrites()
         }
         return when (result) {

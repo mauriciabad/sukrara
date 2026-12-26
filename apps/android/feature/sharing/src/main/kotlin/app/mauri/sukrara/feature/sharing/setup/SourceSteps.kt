@@ -84,6 +84,8 @@ internal fun ColumnScope.PersonStep(
         val picked = tapped ?: return@LaunchedEffect
         if (!reduced) delay(PICK_BEAT_MS)
         actions.choosePerson(picked)
+        // Back while the sources still slide in: this page is the same one, and takes a tap again
+        tapped = null
     }
     StepHeader(stringResource(R.string.sh_setup_person_title), null)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -295,6 +297,15 @@ private fun YourSources(
                 SourceRow(
                     u,
                     actions,
+                    SourceKind.DexcomShare,
+                    Service.Dexcom,
+                    stringResource(DsR.string.ds_source_dexcom_share),
+                    stringResource(R.string.sh_source_dexcom_share_means),
+                    untested,
+                )
+                SourceRow(
+                    u,
+                    actions,
                     SourceKind.LibreLinkUp,
                     Service.LibreLinkUp,
                     stringResource(R.string.sh_source_libre_plus),
@@ -373,6 +384,15 @@ private fun YourSources(
                 Service.LibreLinkUp,
                 stringResource(DsR.string.ds_source_librelinkup),
                 stringResource(R.string.sh_source_llu_means),
+            )
+            SourceRow(
+                u,
+                actions,
+                SourceKind.DexcomShare,
+                Service.Dexcom,
+                stringResource(DsR.string.ds_source_dexcom_share),
+                stringResource(R.string.sh_source_dexcom_share_means),
+                untested,
             )
         }
         SourceRow(
@@ -453,6 +473,15 @@ private fun TheirSources(
             Service.LibreLinkUp,
             stringResource(DsR.string.ds_source_librelinkup),
             stringResource(R.string.sh_source_theirs_llu),
+        )
+        SourceRow(
+            u,
+            actions,
+            SourceKind.DexcomShare,
+            Service.Dexcom,
+            stringResource(DsR.string.ds_source_dexcom_share),
+            stringResource(R.string.sh_source_theirs_dexcom_share),
+            stringResource(DsR.string.ds_tag_untested),
         )
     }
     SettingsGroup(title = stringResource(R.string.sh_source_group_app)) {
@@ -608,6 +637,11 @@ internal fun sourceChangeText(
                 theirs -> R.string.sh_setup_source_change_llu_theirs
                 else -> R.string.sh_setup_source_change_llu
             }
+        }
+
+        // the notification isn't offered yet: both ways leave the sensor and its alarms to the Dexcom app
+        SourceKind.DexcomApp, SourceKind.DexcomShare -> {
+            if (theirs) R.string.sh_setup_source_change_dexcom_theirs else R.string.sh_setup_source_change_dexcom
         }
 
         SourceKind.MiniMed -> {

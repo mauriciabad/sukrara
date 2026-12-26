@@ -19,7 +19,7 @@ import Testing
     /// A chart area of 300 × 100 pt at (50, 40) in an offscreen window, its gestures recorded; `done` removes it.
     @MainActor
     func chart() -> (window: NSWindow, calls: Calls, done: () -> Void) {
-        _ = NSApplication.shared
+        _ = TestApp.shared
         let window = NSWindow(
             contentRect: CGRect(x: -20_000, y: -20_000, width: 400, height: 200), styleMask: [.borderless],
             backing: .buffered, defer: false)
@@ -84,7 +84,7 @@ import Testing
     /// zoom"; the cooperative `NSApp.activate()` left it behind). The front goes back to that app after. A run without
     /// another app in front (no window server session) has nothing to check.
     @Test @MainActor func openingThePanelPutsSukraraInFront() throws {
-        _ = NSApplication.shared
+        _ = TestApp.shared
         NSApp.setActivationPolicy(.accessory)  // the app's own policy (LSUIElement)
         let me = ProcessInfo.processInfo.processIdentifier
         guard let other = NSWorkspace.shared.frontmostApplication, other.processIdentifier != me else { return }

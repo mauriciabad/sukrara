@@ -20,8 +20,8 @@ beside it: a MiniMed 780G, any pump AAPS, Loop or Trio runs, or an Omnipod 5, no
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
 carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
-bar** (or your own), shared **end-to-end encrypted** over public Nostr relays or Bluetooth nearby. There's no cloud
-account to create and no server to host. It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...), and
+bar** or on the taskbar of a **Windows** PC (or your own), shared **end-to-end encrypted** over
+public Nostr relays or Bluetooth nearby. There's no cloud account to create and no server to host. It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...), and
 its glucose charts are advanced, beautiful and easy to understand.
 The name is Catalan-ish: *sucre* (sugar) + *ara* (now).
 
@@ -50,22 +50,23 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 ### Interconnectivity
 
 - Send to LibreView, Tidepool, Nightscout and Health Connect. LibreView gets glucose from a Libre 3 Sukrara reads itself
-  or a Libre 1 / 2 read through Juggluco, earlier glucose of the current sensor when you ask; home warns when LibreView
-  stops getting your glucose. Your insulin, carbs and notes go too, a note written on a dose included.
+  or a Libre 1 / 2 read through Juggluco, earlier glucose when you ask; home warns when LibreView stops getting your
+  glucose. Your insulin, carbs and notes go too, a note written on a dose included.
 - Can act as an xDrip+ or Nightscout API, and broadcast glucose to apps like AAPS.
 - Sukrara companion apps:
   - Family and friends see your glucose live on their devices.
   - Via Bluetooth when nearby, or Nostr (internet) when far away. Both sides see which: your header marks the
-    followers nearby, the followers list who is paired nearby, and their phone or Mac shows Nearby, Internet or Offline.
-  - Platforms: macOS and Android.
+    followers nearby, the followers list who is paired nearby, and their phone, Mac or PC shows Nearby, Internet or Offline.
+  - Platforms: Android, macOS and Windows.
   - End-to-end encrypted, no server to host.
   - Choose who can add treatments to your log when you invite them; change it any time from their sheet.
   - When someone stops following, your phone is told and lists them as a past follower, even if their phone was
     offline then; following again takes a new invite.
-  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout, LibreLinkUp or MiniMed) and the
+  - Followers see where your glucose comes from (your sensor, Juggluco, Nightscout, LibreLinkUp, Dexcom Share or MiniMed) and the
     sensor when your phone reads it. When readings stop, they see which side went quiet: your phone (off, offline, no
     battery) or its source (*No readings from LibreLinkUp*, Bluetooth off, the sensor out of range, the pump out of
-    range of the phone, LibreView maintenance), and the no-data alert says it too.
+    range of the phone, LibreView maintenance), and the no-data alert says it too. When the sensor has ended, their
+    phone or Mac tells them once.
   - When the phones (or the phone and the watch) run different versions, the one you look at says which app to
     update, with one button to that update; the watch keeps showing your glucose meanwhile. The older phone is told
     too, even when nobody looks at the newer one.
@@ -91,6 +92,15 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   change or end LibreLinkUp any day: Sukrara says so when it stops. LibreLinkUp stops during LibreView's maintenance
   too: Sukrara says so and until when (Abbott's status page), warns before a planned window, and the no-data alert
   says why.
+- Can read Dexcom Share as the source while the Dexcom app keeps the sensor and its alarms, on any phone, iPhone too (your own
+  glucose, or someone else's with the account of their Dexcom app), on the phone and on a Mac without Sukrara on the phone:
+  the glucose and its arrow every 5 minutes, once the Dexcom app has uploaded them, the last 24 hours at once, and what was missed
+  when it comes back. Not yet tested: nobody has tried it with a real Dexcom. For a G6, G7, G7 15 Day or ONE+; a Stelo and a
+  Dexcom ONE have no Share. It needs internet and, in the Dexcom app, Share on with at least one follower (you can invite
+  yourself). It brings no treatments and doesn't say when the sensor started: you set it (on the phone, only for your own). On
+  the Mac, your treatments stay on the Mac. One tap makes one sign-in, because Dexcom locks an account after a few wrong
+  ones. Dexcom may change or end Share any day: Sukrara says so when it stops. Dexcom's terms don't allow other apps to
+  sign in, and Dexcom could suspend the account: it's your account, so it's your decision.
 - Can read a MiniMed 780G pump's glucose while the pump keeps its sensor and its alarms. On the phone, from MiniMed
   Mobile's notification: offline, every 5 minutes, about a minute after the pump, the pump's arrow kept with each
   reading (the trend follows it by default, shown as the pump's stacked arrows); Sukrara checks each MiniMed Mobile version on the phone before it
@@ -183,6 +193,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - One notification on Android: the glucose notification rings as the alert itself, no duplicate. Optionally, alerts
   also as their own notifications for your watch.
 - Optionally, alarms can ring loud, even in Do Not Disturb.
+- On Android an alarm opens over the lock screen, if you allow it: your glucose, *Treatment* and *Mute* in big buttons, no
+  unlocking. The rest of Sukrara stays locked.
 - Configure how alarms repeat while your glucose stays out of range.
 - Falling fast / rising fast alerts on the readings' trend, once the fast move has lasted 5 minutes (with a MiniMed
   pump, on the pump's own arrows as it shows them).
@@ -196,13 +208,14 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 ### Ready in a few steps
 
 - Setup asks only what alerts and monitoring need: whose glucose (yours or someone else's, two illustrated choices) and
-  where it comes from (your sensor, Juggluco, a Nightscout site, LibreLinkUp, MiniMed Mobile or CareLink, or another
+  where it comes from (your sensor, Juggluco, a Nightscout site, LibreLinkUp, Dexcom Share, MiniMed Mobile or CareLink, or another
   Sukrara), then permissions, the sensor and alert levels;
   followers, insulin pens, updates and your old history come after, right away or later from Settings › Finish setup.
 - Change whose glucose and its source any time in Settings › Source: the same app wears or follows, no reinstall. The
   Mac asks only where the glucose comes from: names come from the source.
 - One person, one link: a device follows a Sukrara or reads another source, never both. Picking another source while
   following asks first; leaving asks which settings and history the device keeps, and the wearer is told.
+- Sukrara for Mac and for Windows open again by themselves after a crash, and say when it stopped and whether alerts may have been missed.
 - A feature you use that Android or macOS blocks (a missing permission, a login item waiting for you) never fails
   silently: home or the menu bar panel says so, with Allow and Turn off.
 
@@ -212,7 +225,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - NovoPen Echo® Plus.
   - Tap it to the phone from any app: the dose shows big over what you were doing, with Undo, and you can add carbs
     or the other insulin right there.
+  - With Sukrara open it reads the pen at once. Meanwhile the phone can't pay: leave Sukrara to pay.
   - Tells priming apart from injections.
+  - Each pen has its picture, in the model and colour you choose, so you can tell the rapid one from the long-acting one.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
 - Set when it happened in the same pop-up: 5 to 30 min ago with one more tap, or any past day and its time.
@@ -227,8 +242,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 ### Glucose always at a glance
 
-- Your glucose in the status bar as a Live Update chip, as the notification icon (glucose and trend, glucose, trend,
-  active insulin or just Sukrara's icon) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
+- Your glucose in the status bar as a Live Update chip (Android 16+), as the notification icon (glucose and trend, glucose, trend,
+  active insulin or just Sukrara's icon; some phones may show Sukrara's logo there instead) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
   to the signal icons), its notification optional: one choice in setup and in Settings › Status bar,
   root checked and picked for you when the phone has it. Or nothing at all: monitoring and every alert keep working.
 - Home screen widget. You never need to open the app.
@@ -236,8 +251,19 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   shows; alerts and anything that needs you stay.
 - Root is never needed: Settings › Advanced › Root says what it is, whether your phone has it, and what it adds.
 - Persistent notification with the widget.
+- In the car, with Android Auto on a wide screen: your glucose and its arrow, in the colour of their range, and a mini graph, on the cover of what plays. The music's
+  title, play, pause and next stay; browsing, searching and voice stay in your music app. Five looks. If you want, also a card of Sukrara's
+  own when no music app is open. Off until you turn it on in Settings › Android Auto. It needs notification access, to see what plays; for the
+  music, Sukrara reads no notification. A screen that the car draws itself, as some have behind the wheel, keeps the song's own cover. It
+  doesn't replace your alerts, which sound from the phone's own speaker in the car. Tried in one real car so far.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.
+- Windows companion app with glucose on the taskbar, with its arrow and a sparkline of the last hours, or floating over your
+  other windows, or only as an icon. A click opens the graph and the treatments; a window has the rest. It does what the Mac app
+  does: follows a phone by invite or Bluetooth nearby, or reads LibreLinkUp, Dexcom Share, Nightscout, MiniMed CareLink or Juggluco on the home
+  network by itself; the same alarms and sounds, a very low until you answer; treatments, the glucose report, the pump. It opens again by itself
+  after a crash or a hang, and says when it may have stopped. A PC that sleeps, is off or waits for you to sign in alerts nobody. No source has
+  been tried with a real account on Windows yet. Its widgets are for the Microsoft Store's version, in preparation.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
   Forerunner 570, Descent Mk3i 43 mm …), with four fields of your choice: time in range, your last treatment or anything the watch
   has (steps, heart rate, weather, sleep, training…).
@@ -267,13 +293,13 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,
   an amount of insulin, a name or a serial number. If Sukrara ever can't open, a page says so, says not to rely on it,
   and keeps trying in the background.
-- [Planned]: Android Auto, Home Assistant, Pebble...
+- [Planned]: Home Assistant, Pebble...
 
 ### Data analysis and reports
 
 - Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV), over 1, 7,
   14, 30 or 90 days.
-- Your whole history stays: every reading and treatment, with no time limit, on the phone and the Mac (a follower's
+- Your whole history stays: every reading and treatment, with no time limit, on the phone, the Mac and the PC (a follower's
   too), and Sukrara stays as fast after years.
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
 - Bring your history back: everything Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
@@ -300,7 +326,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - 12 h glucose chart with range bands and colors.
   - Glucose distribution.
   - Markers for insulin and carb logs.
-  - Handles edge cases: data gaps, a sensor about to expire, muted alarms...
+  - Handles edge cases: data gaps, a sensor about to end or past its end that still gives readings, muted alarms...
 - [Planned]: Advanced charts, more gamification...
 
 ### More
@@ -310,8 +336,9 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   stands beside the glucose: a pump's active insulin, time in range, GMI, average, variability, the pump's status, the last treatment; how many and in which order), Sensor end, your data; rare ones in Alerts › Fine-tuning; search finds every one, old names included. Trust the defaults.
   A setting that can differ in the notification or the widgets (time shown, the sensor's time left) is one row that
   says the app's value and only the places that differ; its page sets each place or keeps it the same as the app.
-- A nice sensor expiry flow with a Live Update and subtle reminders, whatever the source: where it doesn't say how
-  long a sensor lasts (LibreLinkUp's Libre 3 or 3 Plus, Nightscout, Juggluco) you pick the length, and where it doesn't
+- A nice sensor end with a Live Update and subtle reminders. Past its end it says for how long, while readings still
+  come, and *Sensor ended* only once they stop. Whatever the source: where it doesn't say how
+  long a sensor lasts (LibreLinkUp's Libre 3 or 3 Plus, Dexcom Share, Nightscout, Juggluco) you pick the length, and where it doesn't
   say when it started you set the start.
 - Real-time readings from almost any CGM.
 - Multilingual, but English is the main language.
@@ -326,6 +353,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   G7 15 Day / Stelo; Accu-Chek SmartGuide; Aidex X / LinX.
 - **Through [Juggluco](https://github.com/j-kaltes/Juggluco)** (Sukrara reads what Juggluco reads): FreeStyle Libre 2,
   2 Plus, 3 and 3 Plus; Sibionics GS1; Dexcom G7 / ONE+; Accu-Chek SmartGuide; CareSens Air; Aidex X.
+- **Through Dexcom Share** (the Dexcom app on any phone, and internet), not yet tested: Dexcom G6, G7, G7 15 Day and ONE+.
 - **Through a MiniMed 780G pump** (MiniMed Mobile's notification, CareLink): the sensor the pump reads (Instinct,
   Simplera Sync, Guardian 4; tested with the Instinct).
 
@@ -336,19 +364,19 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 
 | Pump | Through | On | Tried with a real pump |
 |---|---|---|---|
-| MiniMed 780G | CareLink | Android, Mac | Yes, on Android |
+| MiniMed 780G | CareLink | Android, Mac, Windows | Yes, on Android |
 | Any pump AAPS runs | AAPS on the same phone | Android | Not yet |
-| Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac | Not yet |
-| Medtrum TouchCare Nano | an EasyView follower account | Android, Mac | Not yet |
-| Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac | Not yet |
+| Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac, Windows | Not yet |
+| Medtrum TouchCare Nano | an EasyView follower account | Android, Mac, Windows | Not yet |
+| Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac, Windows | Not yet |
 | Omnipod 5 | the Omnipod 5 app's notifications, on the same phone | Android | Not yet |
-| Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac | Not yet |
+| Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac, Windows | Not yet |
 
 ## Install
 
 Downloads are on [GitHub releases](https://github.com/mauriciabad/sukrara/releases); Android also on
 [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara). What Sukrara keeps and what it
-sends where: the [privacy policy](https://sukrara.mauri.app/privacy).
+sends where: the [privacy policy](https://sukrara.mauri.app/privacy). Sukrara for iPhone is in development.
 
 Android comes in two versions, the same app with the same key (installs over each other, keeping the data): the
 **GitHub version** (GitHub releases, Obtainium), which **can update itself once you turn it on** (opt-in, so the
@@ -370,15 +398,20 @@ install; [docs/FEATURES.md › Updates](docs/FEATURES.md#updates-mac-github-vers
 preparation, TestFlight first), sandboxed and updated by the Mac App Store, so without an updater of its own. About Sukrara (app menu, right-click menu, Settings › General) says which one is installed, that Sukrara isn't a medical device,
 and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](docs/FEATURES.md#mac-app-store-version-mac)).
 
-- **Android** (Android 16+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
-  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile needs until you
-  allow restricted settings: setup walks you through it. Updates install over the old version and keep your data. With
+- **Android** (Android 13+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara) (a new version gets there later than here: if it says that Sukrara isn't for your phone, take the file), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
+  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile and Android Auto need until you
+  allow restricted settings: setup walks you through it, or Settings › Android Auto. Updates install over the old version and keep your data. With
   [Obtainium](https://obtainium.imranr.dev/), add `https://github.com/mauriciabad/sukrara`.
 - **Mac** (Apple Silicon, macOS 15+): download `Sukrara-<version>.dmg` and drag **Sukrara** onto **Applications**.
   It's signed with a Developer ID and notarized by Apple, so it opens like any other app. Sukrara lives in the menu
   bar (no Dock icon). Or with Homebrew: `brew install --cask mauriciabad/tap/sukrara`. Either way Sukrara then
   updates itself (the cask says `auto_updates`, so `brew upgrade` leaves it to the app; `brew upgrade --greedy` still
   works).
+- **Windows** (Windows 10 1809+ and 11): from [its page](https://sukrara.mauri.app/windows/), once its first version is there:
+  `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon. It needs no administrator. It has no certificate
+  that Windows knows, so Windows asks first; the page says what to press, and what it does. Sukrara then updates itself: once a day it looks for
+  a new version, signed by Sukrara and checked before it installs, and asks before it restarts for it
+  ([docs/FEATURES.md › Updates](docs/FEATURES.md#updates-windows-github-version)). Tried so far on Windows 11 with an Intel or AMD processor.
 - **Garmin**: from the Connect IQ store
   ([Sukrara Aura](https://apps.garmin.com/en-US/apps/2859fe48-7e9e-4e52-ae2a-a319fa76fcfc),
   [the watch app](https://apps.garmin.com/en-US/apps/c8c7b5e9-35e6-4941-b811-3bf7c9238c9a),
@@ -404,7 +437,9 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
 ```
 apps/
   android/       Sukrara for Android (Kotlin, Compose; Gradle root)               → apps/android/README.md
+  ios/           Sukrara for iPhone (Swift 6, SwiftUI), in development: nobody can install it yet
   macos/         Sukrara for Mac (Swift 6, SwiftPM; menu bar app + widget)         → apps/macos/README.md
+  windows/       Sukrara for Windows (C#, WinUI 3, over Android's Kotlin in a process of its own) → apps/windows/README.md
   garmin/        Sukrara on Garmin (Monkey C, Connect IQ): the faces, the app, the field → apps/garmin/README.md
 contracts/       what every app agrees on: alert rules + scenarios, card fixtures, settings schema, protocol,
                  treatments, export, sensor traces (every app's tests read it)      → contracts/README.md
@@ -412,7 +447,7 @@ assets/brand/    app icons and brand art
 docs/            FEATURES.md (behaviour catalog), ARCHITECTURE.md, DEVELOPMENT.md, QA.md, the investigation
                  reports (NN-*.md); published as the website's developers and research pages
 website/         sukrara.mauri.app (Astro + Starlight): the apps' pages in English and Spanish, privacy policy,
-                 invite fallback, sound test, the Mac update feed and App Links files → website/README.md
+                 invite fallback, sound test, the Mac and Windows update feeds and App Links files → website/README.md
 tools/           check/ (CLAUDE.md as checks), hooks/, install.sh, release/, settings/gen.py
 poc/             the frozen research PoC: spikes/ and spec/ (Open Glucose Stream); reference only
 third_party/     local only (gitignored): Juggluco, the Libre 3 native core's source
@@ -432,16 +467,18 @@ the rules in [CLAUDE.md](CLAUDE.md); the design in [docs/ARCHITECTURE.md](docs/A
 | Android: one module's tests | `cd apps/android && ./gradlew :core:alerts:test` |
 | Android: debug APK (GitHub build; `assemblePlayDebug` for the Google Play build) | `cd apps/android && ./gradlew :app:assembleFullDebug` |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
+| iPhone: tests (no simulator) | `cd apps/ios && swift test` ([docs/DEVELOPMENT.md › iPhone](docs/DEVELOPMENT.md#iphone)) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview / what CI runs | `cd website && npm run dev` / `npm run build && npm run check` |
+| Windows: build + tests (on a PC, in Git Bash) | `tools/windows/test.sh` ([PORTING.md](apps/windows/PORTING.md#build-and-test)) |
 | Mac: app bundle with the widget | `cd apps/macos && Bundle/bundle.sh` (`--unsigned` without the signing identity; the provisioning profiles in `~/.apple-dev/profiles` are used when there, `--no-profile` skips them) |
 | Settings code after a schema change | `python3 tools/settings/gen.py` |
 | What waits for a release (each app has its own version) | `tools/release/release.py` (the change files in `changes/`) |
 | Release apps to their channels (GitHub, Sparkle, Homebrew, Google Play, TestFlight / App Store, Connect IQ) | `tools/release/release.py android mac …` ([docs/DEVELOPMENT.md › Release](docs/DEVELOPMENT.md#release)) |
-| Release builds | `tools/release/android-release.sh`, `tools/release/play-bundle.sh` (Google Play), `tools/release/mac-release.sh`, `tools/release/mac-appstore.sh` (Mac App Store) |
+| Release builds | `tools/release/android-release.sh`, `tools/release/play-bundle.sh` (Google Play), `tools/release/mac-release.sh`, `tools/release/mac-appstore.sh` (Mac App Store), `tools/release/windows-release.py` (on GitHub) |
 
 Manual checks per surface: [docs/QA.md](docs/QA.md). Release history: each app's own CHANGELOG
-([Android](apps/android/CHANGELOG.md), [Mac](apps/macos/CHANGELOG.md), [Sukrara Aura](apps/garmin/aura/CHANGELOG.md),
+([Android](apps/android/CHANGELOG.md), [Mac](apps/macos/CHANGELOG.md), [Windows](apps/windows/CHANGELOG.md), [Sukrara Aura](apps/garmin/aura/CHANGELOG.md),
 [watch app](apps/garmin/app/CHANGELOG.md), [data field](apps/garmin/field/CHANGELOG.md),
 [SukraraFace](apps/garmin/sdk/CHANGELOG.md)), up to 0.17.1 [CHANGELOG.md](CHANGELOG.md). The investigations, one
 report each: `docs/NN-*.md`.
@@ -457,11 +494,13 @@ respective owners. Sukrara is an independent project, not affiliated with them.
   and is never committed here.
 - The direct-sensor code also compiles [Juggluco](https://github.com/j-kaltes/Juggluco)'s GPLv3 sources, which are
   fetched separately and not included in this repo.
+- The iPhone app reads the Libre 3 with [RoundWhiteDiscKit](https://github.com/airedev326/RoundWhiteDiscKit) (MIT).
 
 ## License
 
 [GPL-3.0-or-later](LICENSE). Use it, change it, share it — but anything you build on it has to stay open source
-under the same terms, and if you distribute a binary you have to offer its source too.
+under the same terms, and if you distribute a binary you have to offer its source too. The Windows app has
+[an additional permission](apps/windows/LICENSE-EXCEPTION.md) for Microsoft's Windows App SDK, which ships with it.
 
 ```
 Copyright (C) 2026 Maurici Abad

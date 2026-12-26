@@ -472,7 +472,9 @@ class AuraDial {
 
 // The dial's cache and the seconds sweep (SPEC.md §6.11).
 module AuraDials {
-    var cache as Graphics.BufferedBitmapReference? = null;
+    // the bitmap itself, not its reference: the watch may take back the memory of a picture only referred to, and a drawn
+    // one comes back empty (Garmin's Graphics › Buffered Bitmaps and the Graphics Pool)
+    var cache as Graphics.BufferedBitmap? = null;
     var cacheKey as String = "";
     var pending as AuraDial? = null; // a dial still being painted into the cache
     const BUDGET = 400; // line pieces a frame
@@ -509,9 +511,12 @@ module AuraDials {
                 return false;
             }
             if (cache == null) {
-                cache = Graphics.createBufferedBitmap({:width => 390, :height => 390});
+                // 2 bytes a pixel, the screen's own 16-bit colours; without these two a pixel takes 4 (#365)
+                cache = AuraDraw.held(Graphics.createBufferedBitmap({
+                    :width => 390, :height => 390, :colorDepth => 16, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL,
+                })) as Graphics.BufferedBitmap;
             }
-            var bdc = (cache as Graphics.BufferedBitmapReference).get().getDc();
+            var bdc = (cache as Graphics.BufferedBitmap).getDc();
             bdc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
             bdc.clear();
             pending = d;
@@ -521,12 +526,12 @@ module AuraDials {
         }
         if (pending != null) {
             // a few units a frame (the watchdog); the next frame (1 Hz while awake) goes on
-            var bdc = (cache as Graphics.BufferedBitmapReference).get().getDc();
+            var bdc = (cache as Graphics.BufferedBitmap).getDc();
             if ((pending as AuraDial).paintSome(bdc, 194.5, 194.5, BUDGET)) {
                 pending = null;
             }
         }
-        dc.drawBitmap(AuraDraw.cx - 194.5, AuraDraw.cy - 194.5, cache);
+        dc.drawBitmap(AuraDraw.cx - 194.5, AuraDraw.cy - 194.5, cache as Graphics.BufferedBitmap);
         return true;
     }
 

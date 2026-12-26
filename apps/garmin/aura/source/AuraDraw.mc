@@ -14,19 +14,34 @@ module AuraDraw {
     // at cx + 0.5
     var cx as Float = 194.5;
     var cy as Float = 194.5;
-    // the fonts of the part being drawn: dropped after each part (drop()), so the heap holds one part's glyph tables,
-    // never the whole face's (the face's 128 KB ran out at the last part on the watch, #217)
+    // the fonts and icons of the part being drawn: dropped after each part (drop()), so the heap holds one part's glyph
+    // tables, never the whole face's (the face's 128 KB ran out at the last part on the watch, #217)
     var atlases as Dictionary = {};
-    var icons as Graphics.BitmapReference or Graphics.BitmapType or Null = null;
+
+    // The picture or font of a resource. Its reference isn't kept: one takes 344 B of the heap, and the graphics pool finds
+    // the picture again by its resource (README › Memory)
+    function picture(id as ResourceId) {
+        return held(WatchUi.loadResource(id) as Graphics.ResourceReference);
+    }
+
+    // The picture itself, in the graphics pool for as long as it's kept. Never draw a reference: with no room in the pool
+    // that stops the face, where get() throws, which AuraView.onUpdate catches (#365). It can answer null, too.
+    function held(r as Graphics.ResourceReference) {
+        var p = r.get();
+        if (p == null) {
+            throw new Lang.InvalidValueException("no picture");
+        }
+        return p;
+    }
 
     // a font: its atlas (8-bit alpha, white), glyphs, boxes and baseline (AuraFontTable, tools/fonts.py); or, for the
-    // small straight texts, [the Connect IQ font, baseline]
+    // small straight texts and the halo, [the Connect IQ font, baseline]
     function atlas(key as String) as Array {
         var a = atlases[key];
         if (a == null) {
             var t = AuraFontTable.atlas(key);
             if (t[1] instanceof Number) {
-                a = [WatchUi.loadResource(t[0]), t[1]];
+                a = [picture(t[0]), t[1]];
                 atlases[key] = a;
                 return a;
             }
@@ -35,23 +50,15 @@ module AuraDraw {
                 :fromRepresentation => StringUtil.REPRESENTATION_STRING_BASE64,
                 :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY,
             });
-            a = [WatchUi.loadResource(t[0]), j[0], m, j[2]];
+            a = [picture(t[0]), j[0], m, j[2]];
             atlases[key] = a;
         }
         return a as Array;
     }
 
-    function iconSheet() {
-        if (icons == null) {
-            icons = WatchUi.loadResource(Rez.Drawables.icons);
-        }
-        return icons;
-    }
-
-    // the face hidden: drop the icons and the dial's cache (the graphics pool may purge them; they reload on the next draw)
+    // the face hidden, or a frame failed: every picture goes, the dial's too (they load again on the next draw)
     function release() as Void {
         drop();
-        icons = null;
         AuraDials.release();
     }
 
@@ -92,9 +99,6 @@ module AuraDraw {
             // a Connect IQ font: centred by its own advance, rounded to the nearest pixel (the system's centring
             // truncates); the system draws bitmap fonts 1 px under the line
             var fr = a[0];
-            if (fr has :get) {
-                fr = fr.get();
-            }
             dc.setColor(col, Graphics.COLOR_TRANSPARENT);
             var left = cx + 0.5 + x;
             if (just == Graphics.TEXT_JUSTIFY_CENTER) {
@@ -161,18 +165,34 @@ module AuraDraw {
         dc.fillPolygon(q);
     }
 
-    // one icon of icons.png centred at (x, y), rotated by rot degrees, tinted
+    // one glyph of the halo (black, grown: AuraHalo) where text() centres the glyph itself: [key]'s advance, the pixels of
+    // its "h" font, a Connect IQ font whose glyphs sit HALO_X px right (tools/fonts.py)
+    const HALO_X = 8;
+
+    function grown(dc as Dc, key as String, x as Numeric, baseline as Numeric, ch as String) as Void {
+        var left = cx + 0.5 + x - arcWidth(key, ch, 0) / 2.0;
+        var h = atlas(key + "h");
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.floor(left + 0.5) - HALO_X, Math.floor(cy + 1 + baseline) - (h[1] as Number) - 1, h[0], ch, Graphics.TEXT_JUSTIFY_LEFT);
+    }
+
+    // one icon of its size's sheet centred at (x, y), rotated by rot degrees, tinted
     function icon(dc as Dc, name as String, size as Number, x as Numeric, y as Numeric, rot as Numeric, col as Number) as Void {
         var b = AuraFontTable.icon(name, size);
         if (b == null) {
             return;
         }
-        var box = b[2] as Number;
+        var sheet = atlases[b[0]];
+        if (sheet == null) {
+            sheet = picture(b[0] as ResourceId);
+            atlases[b[0]] = sheet;
+        }
+        var box = b[3] as Number;
         var t = new Graphics.AffineTransform();
         t.rotate(rot * Math.PI / 180);
-        t.translate(-box / 2.0 - (b[0] as Number), -box / 2.0 - (b[1] as Number));
-        dc.drawBitmap2(cx + 0.5 + x, cy + 0.5 + y, iconSheet(), {
-            :bitmapX => b[0], :bitmapY => b[1], :bitmapWidth => box, :bitmapHeight => box,
+        t.translate(-box / 2.0 - (b[1] as Number), -box / 2.0 - (b[2] as Number));
+        dc.drawBitmap2(cx + 0.5 + x, cy + 0.5 + y, sheet as WatchUi.BitmapResource, {
+            :bitmapX => b[1], :bitmapY => b[2], :bitmapWidth => box, :bitmapHeight => box,
             :tintColor => col, :filterMode => Graphics.FILTER_MODE_BILINEAR, :transform => t,
         });
     }

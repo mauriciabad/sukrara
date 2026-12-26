@@ -36,22 +36,41 @@ module AuraWatch {
     // the face reports it with the display mode (docs/43 "The screen").
     function screen(event as String, low as Boolean) as Void {
         lowPower = low;
-        Link.screen(event, Time.now().value(), displayMode());
+        try {
+            Link.screen(event, Time.now().value(), displayMode());
+        } catch (e) {
+            // no room for the report (#365)
+        }
     }
 
-    // The mode a draw used (a always-on, n night, w awake), reported when it changes (D<mode>).
+    // Garmin's burn-in rule: always-on moves the whole face up to 4 px a minute; a 9-step square walk, ±2 px
+    function shift() as Array<Number> {
+        var steps = [[0, 0], [2, 0], [2, 2], [0, 2], [-2, 2], [-2, 0], [-2, -2], [0, -2], [2, -2]];
+        return steps[(Time.now().value() / 60) % 9] as Array<Number>;
+    }
+
+    // The mode a draw used (a always-on, n night, w awake, p a plain frame), reported when it changes (D<mode>). A report
+    // that can't be kept never costs a frame: with a full storage the face would stay plain (#365).
     function drew(mode as String) as Void {
         if (!mode.equals(_drew)) {
             _drew = mode;
-            var now = Time.now().value();
-            Link.screen("D" + mode, now, displayMode());
-            var f = facts();
-            // the clock part always differs: compare without it
-            var key = f.substring(0, f.find("t")) + f.substring(f.find("d"), null);
-            if (!key.equals(_facts)) {
-                _facts = key;
-                Link.screen(f, now, displayMode());
+            try {
+                report(mode);
+            } catch (e) {
+                // no room for the report
             }
+        }
+    }
+
+    function report(mode as String) as Void {
+        var now = Time.now().value();
+        Link.screen("D" + mode, now, displayMode());
+        var f = facts();
+        // the clock part always differs: compare without it
+        var key = f.substring(0, f.find("t")) + f.substring(f.find("d"), null);
+        if (!key.equals(_facts)) {
+            _facts = key;
+            Link.screen(f, now, displayMode());
         }
     }
 

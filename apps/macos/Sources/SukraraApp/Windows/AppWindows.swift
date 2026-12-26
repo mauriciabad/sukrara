@@ -25,6 +25,20 @@ public final class AppWindows: NSObject, NSWindowDelegate {
     private var windows: [Kind: NSWindow] = [:]
     /// The bottom edge of each placed window, before it last moved or grew.
     private var bottoms: [NSWindow: CGFloat] = [:]
+    /// Where the cursor was in each window as another one took the keyboard. SwiftUI has one cursor for the whole app: a
+    /// field of the other window takes it out of this one, and nothing brings it back.
+    private let cursors = NSMapTable<NSWindow, Cursor>.weakToStrongObjects()
+
+    private final class Cursor {
+        weak var field: NSView?
+        /// Its place in the field's text, or what was selected (nil: no text there).
+        let selection: NSRange?
+
+        init(_ field: NSView, _ selection: NSRange?) {
+            self.field = field
+            self.selection = selection
+        }
+    }
 
     /// `placement`: where a new window opens (an open one stays where it is). A placed window is sized to its content
     /// before it is placed, and kept whole on its screen (#181: placed while its size was still unknown, Add Treatment
@@ -110,6 +124,30 @@ public final class AppWindows: NSObject, NSWindowDelegate {
         bottoms[w] = nil
         if windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow else { return }
+        let first = w.firstResponder
+        // a text field types through the window's shared editor
+        if let field = (first as? NSTextView)?.delegate as? NSView ?? first as? NSView {
+            cursors.setObject(Cursor(field, (first as? NSTextView)?.selectedRange()), forKey: w)
+        } else {
+            // the person had left the field (setting nil would keep the old one): the cursor must not go back into an amount
+            cursors.removeObject(forKey: w)
+        }
+    }
+
+    /// Back in a window whose cursor another one took: it is where it was, so what is typed isn't lost. A field that gets the
+    /// cursor selects its whole text: a "2" typed after the "1" of a dose would replace it instead of making 12.
+    public func windowDidBecomeKey(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow, w.firstResponder === w,
+            let was = cursors.object(forKey: w), let field = was.field, field.window === w, w.makeFirstResponder(field),
+            let selection = was.selection, let editor = w.firstResponder as? NSTextView,
+            NSMaxRange(selection) <= (editor.string as NSString).length
+        else { return }
+        editor.setSelectedRange(selection)
+    }
+
     public func windowDidMove(_ notification: Notification) {
         if let w = notification.object as? NSWindow, bottoms[w] != nil { bottoms[w] = w.frame.minY }
     }

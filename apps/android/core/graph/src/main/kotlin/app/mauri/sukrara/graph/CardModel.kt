@@ -64,13 +64,18 @@ fun interface MuteRule {
 
 /**
  * The sensor as the card needs it: start, end and warm-up end (epoch s), and [renew]: where a new one is started, so
- * an ended sensor's pill says where to replace it (contracts/graph/sensor `renew`).
+ * an ended sensor's pill says where to replace it (contracts/graph/sensor `renew`). [warmupEndS] null: it warms up and
+ * the source doesn't say until when, so the card says that alone (its other dates are never shown).
  */
 data class SensorInfo(
     val startS: Long,
     val endS: Long,
-    val warmupEndS: Long = startS + 60L * SensorTiming.DEFAULT_WARMUP_MIN,
+    val warmupEndS: Long? = startS + 60L * SensorTiming.DEFAULT_WARMUP_MIN,
     val renew: SensorRenew = SensorRenew.HERE,
+    /** When the source said it ended (epoch s; true until a newer reading): null = it doesn't say, its readings decide. */
+    val endedAtS: Long? = null,
+    /** When the source started, while no reading has come since: too soon to say that the readings stopped; null = known. */
+    val sourceStartS: Long? = null,
 ) {
     val lengthS: Long get() = (endS - startS).coerceAtLeast(1)
 }
@@ -214,7 +219,7 @@ enum class ArrowStyle(
 /**
  * Where a new sensor is started once this one ends (contracts/graph/sensor `renew`): [HERE] in Sukrara (it reads the
  * sensor, or the other Sukrara does: *Replace sensor*); else in the app that reads it for this source, which the ended
- * sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, Juggluco, or a Nightscout site's
+ * sensor's pill names (*Replace in Libre app*): the Libre app behind LibreLinkUp, the Dexcom app, Juggluco, or a Nightscout site's
  * uploader (*its app*: the site doesn't say which).
  */
 enum class SensorRenew(
@@ -222,6 +227,9 @@ enum class SensorRenew(
 ) {
     HERE("here"),
     LIBRE_APP("libreApp"),
+
+    /** A Dexcom read through its app's notification or Dexcom Share (one read over Bluetooth is replaced in Sukrara). */
+    DEXCOM_APP("dexcomApp"),
     JUGGLUCO("juggluco"),
     ITS_APP("itsApp"),
 
@@ -237,6 +245,7 @@ enum class SensorRenew(
             when (spec?.kind) {
                 SourceKind.PhoneApp -> JUGGLUCO
                 SourceKind.LibreLinkUp -> LIBRE_APP
+                SourceKind.DexcomApp, SourceKind.DexcomShare -> DEXCOM_APP
                 SourceKind.Nightscout -> ITS_APP
                 SourceKind.MiniMed -> PUMP
                 SourceKind.Sensor, SourceKind.Sukrara, null -> HERE

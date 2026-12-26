@@ -51,19 +51,24 @@ final class PumpPageModel {
     /// Takes the logged change back (deleted like any entry: the Treatments window can undo that too).
     func undo() async {
         guard let l = logged else { return }
+        // still offered while it is still in the log
+        if let row = treatments.rows.first(where: { $0.id == l.treatment.id }) {
+            guard await treatments.delete(row) else { return }
+        }
         logged = nil
-        if let row = treatments.rows.first(where: { $0.id == l.treatment.id }) { await treatments.delete(row) }
     }
 
     /// *Change*: the logged change gets another of her sets.
     func change(to type: String) async {
         guard let l = logged, let row = treatments.rows.first(where: { $0.id == l.treatment.id }) else { return }
         let days = app.setChoice.days(type)
+        guard
+            await treatments.edit(row, amount: 0, note: row.treatment.n, at: row.treatment.t, set: (type, days))
+        else { return }
         var t = l.treatment
         t.st = type
         t.sd = days
         logged = Logged(treatment: t, until: now().addingTimeInterval(Self.undoSeconds))
-        await treatments.edit(row, amount: 0, note: row.treatment.n, at: row.treatment.t, set: (type, days))
     }
 
     func dismiss() { logged = nil }

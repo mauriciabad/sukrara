@@ -52,8 +52,8 @@ object MiniMedFeed {
         /** A post Sukrara can't read: a package not signed by Medtronic, or one whose words didn't load. */
         fun refused(pkg: String)
 
-        /** MiniMed's status notification went away. */
-        fun removed(pkg: String)
+        /** MiniMed's status notification went away, or isn't there when the listener connects. */
+        fun removed()
 
         /** MiniMed was updated or installed: check the new version before trusting it. */
         fun updated(pkg: String)

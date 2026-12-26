@@ -10,12 +10,14 @@ import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.monitor.AlertSoundProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * #44: every alert sound is a direct `R.raw` reference, and System UI's player can only read them. The table holds
@@ -48,6 +50,25 @@ class AlertSoundFilesTest {
         }
         assertEquals(null, AlertSoundFiles.of(AlertSoundPicker.SYSTEM))
         assertEquals(null, AlertSoundFiles.of("config_statusBarIcons"))
+    }
+
+    /** #372: whoever else opens an alert's sound says nothing about whether Android plays it, and stops nothing. */
+    @Test fun onlyAndroidsOwnPlayerIsTheSignThatAnAlertSounds() {
+        val provider = Robolectric.setupContentProvider(AlertSoundProvider::class.java, "test.alertsound")
+        val uri = Uri.parse("content://test.alertsound/${AlertKind.LOW.wire}")
+        val asked = mutableListOf<AlertKind>()
+        provider.asked = {
+            asked += it
+            false
+        }
+        for (other in listOf(null, "android", "com.android.soundpicker", "com.example.watch", "app.mauri.sukrara")) {
+            shadowOf(provider).setCallingPackage(other)
+            assertNotNull("$other gets the sound", provider.openAssetFile(uri, "r"))
+        }
+        assertEquals(emptyList<AlertKind>(), asked)
+        shadowOf(provider).setCallingPackage("com.android.systemui")
+        assertNull("RingProof says no", provider.openAssetFile(uri, "r"))
+        assertEquals(listOf(AlertKind.LOW), asked)
     }
 
     @Test fun theProviderOnlyReads() {

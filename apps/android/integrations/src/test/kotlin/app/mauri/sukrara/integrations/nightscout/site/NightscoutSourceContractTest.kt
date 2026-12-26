@@ -37,13 +37,16 @@ class NightscoutSourceContractTest {
     @Test
     fun `entries become the readings the contract lists`() {
         for (c in load("entries.json").getValue("cases").jsonArray.map { it.jsonObject }) {
-            val got = NsEntries.parse(c.getValue("body").toString(), c.getValue("device").textOrNull())
+            val name = c.getValue("name").jsonPrimitive.content
+            val answer = runCatching { NsEntries.parse(c.getValue("body").toString(), c.getValue("device").textOrNull()) }
+            assertEquals(name, c.getValue("readings") == JsonNull, answer.isFailure)
+            val got = answer.getOrNull() ?: continue
             val want =
                 c.getValue("readings").jsonArray.map { r ->
                     val a = r.jsonArray
                     Triple(a[0].jsonPrimitive.long, a[1].jsonPrimitive.int, a[2].jsonPrimitive.doubleOrNull)
                 }
-            assertEquals(c.getValue("name").jsonPrimitive.content, want, got.map { Triple(it.t.epochSecond, it.mgdl, it.sensorRate) })
+            assertEquals(name, want, got.map { Triple(it.t.epochSecond, it.mgdl, it.sensorRate) })
         }
     }
 
@@ -75,6 +78,7 @@ class NightscoutSourceContractTest {
                 when (sensor.state(latest, now)) {
                     is SensorState.WarmingUp -> "warming"
                     is SensorState.Active -> "active"
+                    is SensorState.PastEnd -> "past_end"
                     SensorState.Ended -> "ended"
                     else -> "other"
                 }

@@ -3,55 +3,70 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.haptics
 
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.HapticFeedbackConstantsCompat
+import androidx.core.view.ViewCompat
 
 /**
  * Haptics that confirm what the person just did. Only call these from a user action (a tap, a toggle, a saved
  * value) — never from a passive update such as a new reading: alerts own the phone's vibration for glucose.
- * Goes through [View.performHapticFeedback], which honours the system's touch-feedback setting.
+ * Goes through androidx's [ViewCompat.performHapticFeedback]: it honours the system's touch-feedback setting and plays the
+ * nearest effect where Android doesn't have one yet (toggles, ticks and thresholds are Android 14's).
  */
 class Haptics internal constructor(
     private val view: View,
 ) {
     /** A change was accepted (saved, toggled, added). */
     fun confirm() {
-        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.CONFIRM)
     }
 
     /** An action was refused (invalid value, nothing to undo). */
     fun reject() {
-        view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+        ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.REJECT)
     }
 
     /** One option of a set picked (a shuffle, a swatch): a light tick. */
-    fun tick() {
-        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-    }
+    fun tick() = tick(view)
 
     /** A wheel passed one more value under the finger: the lightest, frequent tick. */
     fun scrollTick() {
-        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+        ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK)
     }
 
     /** A swipe crossed the point where letting go acts ([on]), or went back before it. */
     fun threshold(on: Boolean) {
-        view.performHapticFeedback(
-            if (on) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE,
+        ViewCompat.performHapticFeedback(
+            view,
+            if (on) {
+                HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_ACTIVATE
+            } else {
+                HapticFeedbackConstantsCompat.GESTURE_THRESHOLD_DEACTIVATE
+            },
         )
     }
 
     /** A long press opened something (a row's menu). */
     fun longPress() {
-        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.LONG_PRESS)
     }
 
     /** A toggle switched on / off. */
     fun toggle(on: Boolean) {
-        view.performHapticFeedback(if (on) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF)
+        ViewCompat.performHapticFeedback(
+            view,
+            if (on) HapticFeedbackConstantsCompat.TOGGLE_ON else HapticFeedbackConstantsCompat.TOGGLE_OFF,
+        )
+    }
+
+    companion object {
+        /** [Haptics.tick] for code that has only a window's [view]. */
+        fun tick(view: View) {
+            ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.SEGMENT_TICK)
+        }
     }
 }
 

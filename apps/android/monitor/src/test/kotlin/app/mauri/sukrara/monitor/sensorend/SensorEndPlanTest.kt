@@ -154,11 +154,31 @@ class SensorEndPlanTest {
     fun `a progress tick never stands in for an event`() {
         val m = mem("2026-03-10T14:30").copy(lastReminder = t("2026-03-10T09:00"))
         val p = SensorEndPlan.plan(cfg, 8, t("2026-03-10T14:20"), zone, m)
-        assertEquals(m.end, p.next)
+        assertEquals(m.end - 60, p.next)
         assertNull(p.tick) // it would land after the end
         val early = SensorEndPlan.plan(cfg, 8, t("2026-03-10T10:00"), zone, m)
-        assertEquals(m.end, early.next)
+        assertEquals(m.end - 60, early.next)
         assertEquals(t("2026-03-10T10:15"), early.tick)
+    }
+
+    /** #343: Android's timer ran on to −00:02 while the past-end text was on its way. The last minute is planned without one. */
+    @Test
+    fun `a countdown's last minute has its own alarm, then its end`() {
+        val m = mem("2026-03-10T14:30").copy(lastReminder = t("2026-03-10T09:00"))
+        val last = SensorEndPlan.plan(cfg, 8, m.end - 60, zone, m)
+        assertTrue(last.countdown)
+        assertEquals(m.end, last.next)
+        assertTrue(SensorEndPlan.timed(m.end, m.end - 61))
+        assertFalse(SensorEndPlan.timed(m.end, m.end - 60))
+        // swiped away, or off: no alarm for it
+        assertEquals(m.end, SensorEndPlan.plan(cfg, 8, m.end - 600, zone, m.copy(countdownDismissed = true)).next)
+
+        val start = t("2026-03-01T18:45")
+        val w = SensorEndMemory(start = start, end = start + 15 * 86_400, warmupEnd = start + 3600, lastReminder = start)
+        assertEquals(w.warmupEnd - 60, SensorEndPlan.plan(cfg, 8, start + 600, zone, w).next)
+        val almost = SensorEndPlan.plan(cfg, 8, w.warmupEnd - 60, zone, w)
+        assertFalse(almost.warmupWaiting)
+        assertEquals(w.warmupEnd, almost.next)
     }
 
     /**
@@ -307,7 +327,7 @@ class SensorEndPlanTest {
     fun `an early end stays when the source still reports the planned end`() {
         val m = mem("2026-03-10T14:30").copy(config = cfg.hashCode())
         val now = t("2026-03-09T12:00")
-        val ended = m.copy(end = now - 60)
+        val ended = m.copy(end = now - 60, stopped = true)
         val again = SensorEndPlan.remember(ended, m.start, m.end, m.warmupEnd, cfg.hashCode(), now)
         assertEquals(now - 60, again.end)
     }

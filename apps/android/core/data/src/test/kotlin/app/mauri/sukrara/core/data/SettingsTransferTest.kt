@@ -3,11 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.settings.DataStoreSettingsRepository
 import app.mauri.sukrara.core.data.settings.ImportResult
 import app.mauri.sukrara.core.data.settings.PreferenceStores
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SettingsTransfer
+import app.mauri.sukrara.core.model.CarChoices
+import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +66,119 @@ class SettingsTransferTest {
     }
 
     @Test
+    fun `what the file carries is decided setting by setting`() {
+        val now =
+            SettingsTransfer
+                .entries()
+                .groupBy({ "${it.store} ${kindOf(it.type)}" }, { it.key })
+                .map { (group, keys) -> "$group: ${keys.sorted().joinToString(" ")}" }
+                .sorted()
+        assertEquals(
+            "The settings file changed. A new setting: add it to CARRIED, or to SettingsTransfer.KEPT with the reason if it is " +
+                "about this phone and not a choice of the person's. A setting renamed or gone: files exported before lose it " +
+                "(the import says how many it couldn't use), so say so in the change file.",
+            CARRIED.trim().replace(Regex("\\s+"), " "),
+            now.joinToString(" "),
+        )
+    }
+
+    @Test
+    fun `every carried setting comes back on another phone with its value and type`() =
+        runTest {
+            val asIs = mapOf("alerts:alerts" to { t: String -> t })
+            val a = PreferenceStores(tmp.newFolder("a"), CorruptionLog(), FakeClock(), backgroundScope)
+            val b = PreferenceStores(tmp.newFolder("b"), CorruptionLog(), FakeClock(), backgroundScope)
+            val entries = SettingsTransfer.entries()
+            for ((store, list) in entries.groupBy { it.store }) {
+                a.store(store).updateData { prefs ->
+                    prefs.toMutablePreferences().apply {
+                        for (e in list) {
+                            when (e.type) {
+                                "number" -> this[doublePreferencesKey(e.key)] = otherThanDefault(e.id)
+
+                                "bool" -> this[booleanPreferencesKey(e.key)] = true
+
+                                // a text that looks like a number, or that is JSON, is still that text
+                                "enum" -> this[stringPreferencesKey(e.key)] = "3"
+
+                                else -> this[stringPreferencesKey(e.key)] = """[{"id":"${e.key}","days":3}]"""
+                            }
+                        }
+                    }
+                }
+            }
+            val result = SettingsTransfer(b, "2", asIs).import(SettingsTransfer(a, "1", asIs).export())
+            assertEquals(ImportResult.Done(entries.size, alertsChanged = true), result)
+            for (store in entries.map { it.store }.toSet()) {
+                assertEquals(
+                    store,
+                    a
+                        .store(store)
+                        .data
+                        .first()
+                        .asMap(),
+                    b
+                        .store(store)
+                        .data
+                        .first()
+                        .asMap(),
+                )
+            }
+        }
+
+    @Test
+    fun `a file of another version says how many settings couldn't be used`() =
+        runTest {
+            val s = setup(backgroundScope)
+            // one of now, one that is gone, a store that is gone, and what an older version said of its own phone
+            val file =
+                """{"kind":"sukrara-settings","v":1,"settings":{"graph":{"graphHours":6,"gone":true},"old":{"x":1},""" +
+                    """"alerts":{"unlockedSound":"heard","quietHidden":"low"}}}"""
+            assertEquals(ImportResult.Done(1, unused = 2), s.transfer.import(file))
+        }
+
+    @Test
+    fun `a sound test and a hidden warning are of one phone`() =
+        runTest {
+            val heard = SchemaSettings.text("alerts.unlockedSound", default = "unchecked")
+            val a = setup(backgroundScope, "a")
+            a.repo.set(heard, "heard")
+            assertFalse(a.transfer.export().contains("unlockedSound"))
+            val b = setup(backgroundScope, "b")
+            b.transfer.import("""{"kind":"sukrara-settings","v":1,"settings":{"alerts":{"unlockedSound":"heard"}}}""")
+            assertEquals("unchecked", b.repo.flow(heard).first())
+        }
+
+    /** On Android Auto's older design it cuts the glucose's first digit off, so its page asks first, and a file can't (docs/58). */
+    @Test
+    fun `a file never turns on the car's Whole cover, nor off the one chosen here`() =
+        runTest {
+            fun file(size: String) =
+                """{"kind":"sukrara-settings","v":1,"settings":{"car":{"carSize":"$size","carLook":"half"}}}"""
+            val s = setup(backgroundScope)
+            assertEquals(ImportResult.Done(1, unused = 1), s.transfer.import(file("whole")))
+            assertEquals(CarChoices(look = "half", size = CoverSize.ANY), CarSettings.choices(s.repo).first())
+            s.repo.set(CarSettings.Size, CoverSize.WHOLE.key)
+            s.transfer.import(file("whole"))
+            assertEquals(CoverSize.WHOLE, CarSettings.choices(s.repo).first().size)
+            assertEquals(ImportResult.Done(2), s.transfer.import(file("any")))
+            assertEquals(CoverSize.ANY, CarSettings.choices(s.repo).first().size)
+        }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a number or a switch can't be declared as a text`() {
+        SchemaSettings.text("graph.side", default = "")
+    }
+
+    private fun kindOf(type: String) = if (type == "number" || type == "bool") type else "text"
+
+    private fun otherThanDefault(id: String): Double {
+        val info = SettingsSpec.SETTINGS.first { it.id == id }
+        val format = SettingsSpec.NUMBERS.getValue(info.number!!)
+        return format.presets.firstOrNull { it != format.default } ?: format.max
+    }
+
+    @Test
     fun `export then import on another phone carries the options and nothing else`() =
         runTest {
             val a = setup(backgroundScope, "a")
@@ -92,7 +211,7 @@ class SettingsTransferTest {
             s.repo.set(alerts, """{"on":false}""")
             val file =
                 """{"kind":"sukrara-settings","v":1,"settings":{"graph":{"graphHours":500,"side":"yes"},"alerts":{"alerts":{"x":1}}}}"""
-            assertEquals(ImportResult.Done(1), s.transfer.import(file))
+            assertEquals(ImportResult.Done(1, unused = 2), s.transfer.import(file))
             assertEquals(48.0, s.repo.flow(graphHours).first(), 0.0)
             assertTrue(s.repo.flow(side).first())
             assertEquals("""{"on":false}""", s.repo.flow(alerts).first())
@@ -122,4 +241,43 @@ class SettingsTransferTest {
             assertEquals("42", s.repo.flow(calendar).first())
             assertEquals("", s.repo.flow(confirmed).first())
         }
+
+    private companion object {
+        /** What the settings file carries: `store kind: keys`. */
+        const val CARRIED =
+            """
+            alerts bool: separateAlerts
+            alerts text: alerts
+            car bool: carAxisLabels carOn carOwnCard
+            car text: carLook carMetrics carSize
+            graph bool: battery columnCrown iob lastTreatment pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
+                reservoir ringMarks sensorTime setTime side
+            graph number: bandExtremelyHigh bandHigh bandLow bandTight bandVeryHigh bandVeryLow colourDays colourExtra
+                colourTimes graphHours gridHours lastCarbsHours lastRapidHours placeHoursNotification
+                placeHoursWidgets pumpClockApart pumpWindow tipDays tipExtra tipTimes
+            graph text: arrowStyle batteryFormat lines marks metricsCount metricsFit metricsSide
+                placeBatteryNotification placeBatteryWidgets placeIobWidgets placeMetricsNotification
+                placeMetricsWidgets placePumpLineWidgets placeReservoirNotification placeReservoirWidgets
+                placeSensorTimeNotification placeSensorTimeWidgets placeSetTimeNotification placeSetTimeWidgets
+                pumpBands pumpLineKinds pumpModeNames pumpSetReminders pumpSets pumpShape pumpStatus reservoirFormat
+                ringOrder ringRange slots temporaryPlace trend trendSame
+            integrations bool: garmin
+            integrations number: libreviewInterval
+            lock bool: lockHideNotification lockWidget
+            lock number: lockTreatmentTime
+            lock text: lockAppearance lockBackground
+            pens bool: penNotify
+            pens number: penCluster penMatch penMatchShare penMatchUnits penOffer penPending penPrimeBefore
+                penPrimeBelow
+            pens text: penReading
+            sensor number: countdownHours
+            sensor text: sensorReminders
+            settings bool: updateChecks updateInstall
+            settings text: unit
+            sharing number: relayInterval
+            sharing text: settingsFrom
+            statusbar bool: colorize lockScreen statusHookColor
+            statusbar text: barText notifIcon statusHookPosition statusShow useRoot
+            """
+    }
 }

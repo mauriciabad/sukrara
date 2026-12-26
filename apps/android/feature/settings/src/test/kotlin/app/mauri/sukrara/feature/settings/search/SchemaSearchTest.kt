@@ -90,6 +90,8 @@ class SchemaSearchTest {
             put("source.nightscoutTreatments", R.string.st_source_ns_treatments to service)
             put("source.libreLinkUpPatient", R.string.st_source_llu_whose to service)
             put("source.libreLinkUpSecret", R.string.st_source_llu_account to service)
+            put("source.dexcomShareAccount", R.string.st_source_dexcom_account to service)
+            put("source.dexcomShareSecret", R.string.st_source_dexcom_account to service)
             put("source.careLinkSecret", R.string.st_source_carelink_account to service)
             put("pump.easyViewSecret", DsR.string.ds_choose_pump to source)
             put("source.careLinkCountry", R.string.st_source_carelink_region to service)
@@ -97,6 +99,7 @@ class SchemaSearchTest {
             put("source.careLinkTreatments", R.string.st_source_carelink_treatments to service)
             put("source.careLinkOnly", R.string.st_source_minimed_read to service)
             put("source.libreLinkUpWear", R.string.st_sensor_lasts to sensor)
+            put("source.dexcomWear", R.string.st_sensor_lasts to sensor)
             put("source.nightscoutWear", R.string.st_sensor_lasts to sensor)
             put("source.jugglucoWear", R.string.st_sensor_lasts to sensor)
             put("source.sensorLook", R.string.st_sensor_choose to sensor)
@@ -141,6 +144,7 @@ class SchemaSearchTest {
             put("alerts.separate", R.string.st_alerts_separate to page(SettingsRoute.Alerts))
             put("alerts.rings", DsR.string.ds_rings_pump to page(SettingsRoute.AlertSources))
             put("alerts.highCheck", R.string.st_high_check to page(SettingsRoute.Alerts))
+            put("alerts.sensorEnded", R.string.st_sensor_ended_title to page(SettingsRoute.Alerts))
             put("alerts.unlockedSound", AlertRequirement.SoundWhenUnlocked.nameRes() to page(SettingsRoute.Reliability))
             put("alerts.quietHidden", AlertRequirement.AlertChannel.nameRes() to page(SettingsRoute.Reliability))
             put("statusbar.show", DsR.string.ds_notif_style_chip to page(SettingsRoute.StatusBar))
@@ -155,6 +159,12 @@ class SchemaSearchTest {
             put("lock.background", R.string.st_lock_background to page(SettingsRoute.LockScreen))
             put("lock.appearance", R.string.st_lock_appearance to page(SettingsRoute.LockScreen))
             put("lock.treatmentTime", R.string.st_lock_time to page(SettingsRoute.LockScreen))
+            put("car.on", R.string.st_car_on to page(SettingsRoute.AndroidAuto))
+            put("car.look", R.string.st_car_look to page(SettingsRoute.AndroidAuto))
+            put("car.size", R.string.st_car_size_any to page(SettingsRoute.AndroidAuto))
+            put("car.axisLabels", R.string.st_car_labels to page(SettingsRoute.AndroidAuto))
+            put("car.metrics", R.string.st_shown to page(SettingsRoute.AndroidAuto))
+            put("car.ownCard", R.string.st_car_own to page(SettingsRoute.AndroidAuto))
             put("pump.shape", R.string.st_shape to page(SettingsRoute.InsulinShape))
             put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.InsulinShape))
             put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.InsulinShape))
@@ -200,6 +210,7 @@ class SchemaSearchTest {
         mapOf(
             "alerts.source" to "set by Settings from (wearer's alerts or own rules), not a row of its own",
             "alerts.v" to "the alert settings' format version",
+            "alerts.night.set" to "a state (the night was made on this phone), beside alerts.night.on",
             "alerts.ringsPump" to "a state (the pump Alert sources was answered about), beside alerts.rings",
             "alerts.thresholdsConfirmedAt" to "a state (when the thresholds were last confirmed), shown in the review's row",
             "settings.searchRecent" to "the search's own recent queries",
@@ -222,6 +233,7 @@ class SchemaSearchTest {
             "alerts" to setOf(Section.Alerts, Section.Reliability),
             "statusbar" to setOf(Section.StatusBar),
             "lock" to setOf(Section.LockScreen),
+            "car" to setOf(Section.AndroidAuto),
             "pens" to setOf(Section.Pens),
             // its shape is the metric's look, and active insulin beside the glucose the status bar's (the owner, #315)
             "pump" to setOf(Section.Metrics, Section.StatusBar, Section.Pump, Section.InfusionSet),

@@ -17,9 +17,11 @@ import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
 import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
+import app.mauri.sukrara.integrations.nightscout.site.SiteMove
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -31,6 +33,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 /**
  * *Connect* on a Nightscout site while another one is read (#315): its address can't say whether it is the same person's, so
@@ -39,12 +42,17 @@ import org.junit.Test
 class AppSiteSourceTest {
     private val server = MockWebServer()
     private var answers = true
+
+    /** The app ends before the new address is saved. */
+    private var cutShort = false
+    private val state = InMemoryStateStore(NsSourceState())
     private val steps = mutableListOf<String>()
     private val config =
         object : NsSourceConfig {
             override val data = MutableStateFlow(NsSourceSettings())
 
             override suspend fun set(settings: NsSourceSettings) {
+                if (cutShort && settings.url.isNotEmpty()) throw IOException("the app ended")
                 steps += "site:${settings.url.substringAfter("//").substringBefore(':')}"
                 data.value = settings
             }
@@ -80,7 +88,7 @@ class AppSiteSourceTest {
             NightscoutSource(
                 config,
                 account,
-                InMemoryStateStore(NsSourceState()),
+                state,
                 InMemoryTreatmentsRepository(),
                 { "Sukrara-aaaaaa" },
                 NetworkState.Always,
@@ -94,10 +102,6 @@ class AppSiteSourceTest {
                 account,
                 source,
                 config,
-                moved = { from, to ->
-                    steps +=
-                        "moved:${from.substringAfter("//").substringBefore(':')}>${to.substringAfter("//").substringBefore(':')}"
-                },
                 unasked = { steps += "unasked" },
             )
     }
@@ -109,11 +113,11 @@ class AppSiteSourceTest {
     fun `another site changes nothing until the person says whose it is`() =
         runBlocking {
             assertEquals(SiteConnectResult.Connected, site.connect(ana, "ana-token-0123456789abcdef"))
-            val saved = account.auth()
+            val saved = account.auth(ana)
             steps.clear()
             assertEquals(SiteConnectResult.Whose("127.0.0.1", "localhost"), site.connect(leo, "leo-token-0123456789abcdef"))
             assertEquals(emptyList<String>(), steps)
-            assertEquals("the site read keeps its token", saved, account.auth())
+            assertEquals("the site read keeps its token", saved, account.auth(ana))
 
             // someone else's: the site before is no longer read, its history goes, then the new one is
             assertEquals(
@@ -146,7 +150,26 @@ class AppSiteSourceTest {
             assertEquals(listOf("site:127.0.0.1"), steps)
             steps.clear()
             assertEquals(SiteConnectResult.Connected, site.connect(leo, "new-token-0123456789abcdef", SiteAnswer.Same))
-            assertEquals(listOf("site:", "moved:127.0.0.1>localhost", "site:localhost"), steps)
+            assertEquals(listOf("site:localhost"), steps)
+            assertEquals("the pump's rows follow", SiteMove(listOf(ana), leo), state.data.first().move)
+        }
+
+    /** #324: the app ends between the answer and the new address: the site before is still read, and it asks again. */
+    @Test
+    fun `a move cut short leaves the site before as it was`() =
+        runBlocking {
+            site.connect(ana, "ana-token-0123456789abcdef")
+            cutShort = true
+            runCatching { site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Same) }
+            cutShort = false
+            assertEquals(ana, config.data.value.url)
+            assertEquals("read with its own token", "ana-token-0123456789abcdef", account.auth(ana)?.value)
+            assertEquals(SiteConnectResult.Whose("127.0.0.1", "localhost"), site.connect(leo, "leo-token-0123456789abcdef"))
+            // this time it is someone else's: nothing of the one before goes on there
+            site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Another {})
+            assertEquals(null, state.data.first().move)
+            assertEquals("leo-token-0123456789abcdef", account.auth(leo)?.value)
+            assertEquals("nothing of the one before stays", null, account.auth(ana))
         }
 
     /** With no history nobody is asked whose the new site is: the pump of the one before isn't carried on to it. */
@@ -156,6 +179,7 @@ class AppSiteSourceTest {
             site.connect(ana, "ana-token-0123456789abcdef")
             steps.clear()
             assertEquals(SiteConnectResult.Connected, site.connect(leo, "leo-token-0123456789abcdef", SiteAnswer.Unasked))
-            assertEquals(listOf("site:", "unasked", "site:localhost"), steps)
+            assertEquals(listOf("unasked", "site:localhost"), steps)
+            assertEquals("nor its pump's rows", SiteMove(emptyList(), leo), state.data.first().move)
         }
 }

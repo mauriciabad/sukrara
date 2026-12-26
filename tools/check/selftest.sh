@@ -22,7 +22,7 @@ if [ -z "${SELFTEST_TMP:-}" ]; then  # the first call: the baseline, the workers
   trap 'rm -rf "$tmp"' EXIT
   trap 'exit 1' INT TERM
   cp "$real_index" "$tmp/index"
-  GIT_INDEX_FILE="$tmp/index" python3 -I "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' > "$tmp/baseline"
+  GIT_INDEX_FILE="$tmp/index" python3 -I -X utf8 "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' > "$tmp/baseline"
   jobs="${SELFTEST_JOBS:-$(getconf _NPROCESSORS_ONLN)}" workers="" cases=0
   while [ "$jobs" -gt 0 ]; do
     SELFTEST_TMP="$tmp" SELFTEST_WORKER="$jobs" sh "$0" &
@@ -72,7 +72,7 @@ judge() {
 # found <check.py args…>: its FAIL lines, or all it printed after STOPPED when it ended without a verdict (a crash, an
 # argument it doesn't take)
 found() {
-  if out="$(python3 -I "$root/tools/check/check.py" "$@" 2>&1)" || printf '%s' "$out" | grep -q '^Checks failed (tools/check/run.sh)'; then
+  if out="$(python3 -I -X utf8 "$root/tools/check/check.py" "$@" 2>&1)" || printf '%s' "$out" | grep -q '^Checks failed (tools/check/run.sh)'; then
     printf '%s\n' "$out" | grep '^FAIL'
   else
     printf 'STOPPED\n%s\n' "$out"
@@ -172,14 +172,15 @@ val r = DebugReceiver()"
 case_ "Mac debugsend outside #if DEBUG fails" fail debug apps/macos/Sources/SukraraApp/Launch.swift "$HDR
 let flag = \"-debugsend\"
 func debugsend() {}"
-case_ "Mac debugsend inside #if DEBUG passes" pass "" apps/macos/Sources/SukraraApp/Launch.swift "$HDR
+# about its own check only: a new Mac file without its Windows twin is one more finding (twins)
+case_ "Mac debugsend inside #if DEBUG passes" pass debug apps/macos/Sources/SukraraApp/Launch.swift "$HDR
 #if DEBUG
     func debugsend() {}
 #else
     let x = 1
 #endif"
 ALL_DEBUG='`SYNTHETIC --ez on true --ei cycle 135`, `ALERTS --es kinds high`, `PEN_READ …`, `PEN_TAGS --ez blocked
-true`, `PEN_JUGGLUCO --ez installed true`, `RELAYS --es urls off`, `FAULT --es at none`, `UPDATES --es server off`, `GARMIN_SIM --ez on false`, `GARMIN_FAKE --es apps off`, `LIBRELINKUP --es server off`, `MINIMED --es package off`, `CARELINK --es server off`, `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12`, `LIBREVIEW_WEB --es page off`, `HISTORY_BENCH`, `PUMP --es state pause --es kind loop`, `TANDEM --es server off`, `MEDTRUM --es server off`, `OMNIPOD --ez reader true`, `AAPS …`; Mac `sukrara-snap card|windows-es <dir>`,
+true`, `PEN_JUGGLUCO --ez installed true`, `RELAYS --es urls off`, `FAULT --es at none`, `UPDATES --es server off`, `GARMIN_SIM --ez on false`, `GARMIN_FAKE --es apps off`, `LIBRELINKUP --es server off`, `MINIMED --es package off`, `CARELINK --es server off`, `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12`, `LIBREVIEW_WEB --es page off`, `HISTORY_BENCH`, `PUMP --es state pause --es kind loop`, `TANDEM --es server off`, `DEXCOMSHARE --es server off`, `MEDTRUM --es server off`, `OMNIPOD --ez reader true`, `CAR --es way apart`, `AAPS …`; Mac `sukrara-snap card|windows-es <dir>`,
 `SUKRARA_DEV=1 SUKRARA_FIXTURE=1`.'
 case_ "the debug commands the code has pass" pass "" docs/DEVELOPMENT.md "Debug commands: $ALL_DEBUG"
 case_ "a debug command the code doesn't have fails" fail debug-docs docs/DEVELOPMENT.md "Debug commands: $ALL_DEBUG
@@ -196,6 +197,7 @@ val k = booleanPreferencesKey(\"graphHours\")"
 case_ "a hand-written defaults key fails" fail settings apps/macos/Sources/SukraraCore/Store.swift "$HDR
 let v = UserDefaults.standard.integer(forKey: \"graphHours\")"
 case_ "a sensor drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_sensor_other.xml "<vector/>"
+case_ "an insulin pen drawing edited by hand fails" fail looks apps/android/core/designsystem/src/main/res/drawable/ds_look_pen_other.xml "<vector/>"
 case_ "an infusion set drawing edited by hand fails" fail looks apps/android/core/graph/src/main/res/drawable/pump_look_round.xml "<vector/>"
 case_ "a Stepper in a Mac settings pane fails" fail settings apps/macos/Sources/SukraraApp/Windows/Settings/X.swift "$HDR
 let s = Stepper(\"x\", value: \$v, in: 1...9)"
@@ -261,8 +263,40 @@ case_ "a row greyed by hand (alpha) fails" fail greyed $greykt "$KTUI
 @Composable private fun Dim() = Box(Modifier.alpha(0.38f))"
 case_ "an empty reason fails" fail greyed $greykt "$KTUI
 @Composable private fun Row(on: Boolean) = SwitchRow(title, on, {}, greyed = greyedUnless(on, \"\"))"
+case_ "minutes in a log line marked as one pass" pass durations apps/macos/Sources/SukraraApp/X.swift 'let line = "worn \(wear) min"  // duration-ok: a log line'
+# the iPhone's own Swift is read too, and what it links of the Mac's is there
+case_ "the iPhone: a control dimmed without a reason fails" fail greyed apps/ios/App/Settings/X.swift 'struct X: View { var body: some View { Button("A") {}.disabled(off) } }'
+case_ "the iPhone: a stepper with a range of its own fails" fail settings apps/ios/App/Settings/X.swift 'let row = Stepper(value: $hours, in: 1...24) {}'
+case_ "the iPhone: ... with the schema's passes" pass settings apps/ios/App/Settings/X.swift 'let row = Stepper(value: $hours, in: 1...Int(SettingsSpec.reminderHours.max)) {}'
+case_ "the iPhone: a short list marked as one passes" pass settings apps/ios/App/Settings/X.swift 'let rows = ForEach(0...3, id: \.self) { _ in }  // settings-ok: an enum'"'"'s four values'
+case_ "the iPhone: a launch argument of a debug build is no setting" pass settings apps/ios/App/Debug/X.swift '#if DEBUG
+let scene = UserDefaults.standard.string(forKey: "scene")
+#endif'
+case_ "the iPhone: ... nor of one only for the simulator" pass settings apps/ios/App/Debug/X.swift '#if DEBUG && targetEnvironment(simulator)
+let words = UserDefaults.standard.string(forKey: "outside")
+#endif'
+case_ "the iPhone: ... but one that a release build can have fails" fail settings apps/ios/App/Debug/X.swift '#if DEBUG || targetEnvironment(simulator)
+let words = UserDefaults.standard.string(forKey: "outside")
+#endif'
+case_ "the iPhone: a key written by hand fails" fail settings apps/ios/App/Live/X.swift 'let on = UserDefaults.standard.bool(forKey: "alerts")'
+case_ "the iPhone: a link to a Mac file that is gone fails" fail paths apps/ios/App/Mac/X.swift '../../../macos/Sources/SukraraApp/Alerts/Gone.swift'
+case_ "the iPhone: ... to one parity.json doesn't share fails" fail paths apps/ios/App/Mac/X.swift '../../../macos/Sources/SukraraApp/AppModel.swift'
 case_ "a back handler's enabled passes" pass greyed $greykt "$KTUI
 @Composable private fun Back(on: Boolean) = PageBackHandler(enabled = on) {}"
+backkt=apps/android/x/src/main/kotlin/app/mauri/sukrara/B.kt
+case_ "a page with a back handler of its own fails" fail back $backkt "$HDR
+@Composable private fun Page() = BackHandler { close() }"
+case_ "a page with a predictive back of its own fails" fail back $backkt "$HDR
+@Composable private fun Page() = NavigationBackHandler(state, onBackCompleted = {})"
+case_ "a second back stack fails" fail back $backkt "$HDR
+@Composable private fun Pages() { val stack = rememberNavBackStack(HomeRoute) }"
+case_ "pages in a host of their own fail" fail back $backkt "$HDR
+@Composable private fun Pages() = ScreenHost(stack, key, motion, onBack) {}"
+case_ "a back arrow that isn't the page's Back fails" fail back $backkt "$HDR
+@Composable private fun Bar() = IconButton(onClick = close) { Icon(painterResource(DsR.drawable.ds_ic_arrow_back), text) }"
+case_ "a page's own Back through the host passes" pass back $backkt "$HDR
+@Composable private fun Page(on: Boolean) = PageBackHandler(enabled = on, closes = true) {}"
+case_ "a manifest that turns the back preview off fails" fail back apps/android/x/src/main/AndroidManifest.xml "<manifest><application android:enableOnBackInvokedCallback=\"false\" /></manifest>"
 case_ "a Mac control dimmed without a reason fails" fail greyed apps/macos/Sources/SukraraApp/G.swift "$HDR
 struct G: View { var body: some View { Toggle(title, isOn: value).disabled(!on) } }"
 case_ "a Mac control greyed with its reason passes" pass greyed apps/macos/Sources/SukraraApp/G.swift "$HDR
@@ -273,6 +307,41 @@ case_ "a cleartext URL in Mac Swift fails" fail cleartext apps/macos/Sources/Suk
 let u = URL(string: \"http://example.org\")"
 case_ "a new URLSession in Mac Swift fails" fail cleartext apps/macos/Sources/SukraraApp/N.swift "$HDR
 let s = URLSession(configuration: .ephemeral)"
+case_ "a cleartext URL in Windows C# fails" fail cleartext apps/windows/src/Sukrara.Share/N.cs "$HDR
+static class N { public const string U = \"http://example.org\"; }"
+case_ "a new HttpClient in Windows C# fails" fail cleartext apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static readonly HttpClient c = new(); }"
+case_ "a certificate judged by our own code fails" fail cleartext apps/windows/src/Sukrara.Share/N.cs "$HDR
+static class N { static void M(SocketsHttpHandler h) => h.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true; }"
+case_ "made-up data in Windows C# outside #if DEBUG fails" fail debug apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static object R => RealisticSynthetic.Readings(0, 1); }"
+case_ "made-up data in Windows C# inside #if DEBUG passes" pass debug apps/windows/src/Sukrara.App/N.cs "$HDR
+#if DEBUG
+static class N { static object R => RealisticSynthetic.Readings(0, 1); }
+#endif"
+case_ "a clock time written by hand in Windows C# fails" fail clock apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static string M(DateTimeOffset d) => d.ToString(\"HH:mm\"); }"
+case_ "Windows C# that takes the clock formatter passes" pass clock apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static string M(DateTimeOffset d) => Clock.Time(d); }"
+case_ "minutes written by hand in Windows C# fail" fail durations apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static string M(int m) => \$\"{m} min\"; }"
+case_ "a Windows control dimmed without a reason fails" fail greyed apps/windows/src/Sukrara/N.cs "$HDR
+static class N { static void M(Button b) => b.IsEnabled = false; }"
+case_ "a Windows control dimmed in XAML fails" fail greyed apps/windows/src/Sukrara/N.xaml "<Button IsEnabled=\"False\" />"
+case_ "an empty reason in Windows C# fails" fail greyed apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static Greyed? M(bool on) => Greyed.Unless(on, \"\"); }"
+case_ "a hand-written settings key in Windows C# fails" fail settings apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static readonly SettingSpec<string> S = new(\"glucosePlace\", \"\"); }"
+case_ "a number format made by hand in Windows C# fails" fail settings apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static readonly NumberSpec S = new(0, 1, 1, 0); }"
+case_ "a Slider in a Windows settings page fails" fail settings apps/windows/src/Sukrara/Settings/N.cs "$HDR
+static class N { static object M() => new Slider(); }"
+case_ "the sensor's own rate read by a Windows surface fails" fail trend apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static double? M(Reading r) => r.SensorRate; }"
+case_ "a trend arrow written by hand in Windows C# fails" fail trend apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { const string Up = \"↗\"; }"
+case_ "a Mac file without a word about its Windows twin fails" fail twins apps/macos/Sources/SukraraCore/Selftest.swift "$HDR"
+gone "a listed Windows twin that is gone fails" fail twins apps/windows/src/Sukrara.Graph/Ink.cs
 case_ "an image outside the allowed folders fails" fail images apps/android/x/shot.png 'not really a png'
 case_ "an image in the frozen PoC passes" pass "" poc/spikes/brand/assets/x/icon.png 'not really a png'
 case_ "a PNG docs picture fails (WebP)" fail images docs/img/x/shot.png 'not really a png'
@@ -289,6 +358,10 @@ case_ "an nsec in app code fails" fail secrets apps/android/x/src/main/kotlin/K.
 val k = \"nsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\""
 
 schema="$(GIT_INDEX_FILE="$real_index" git -C "$root" ls-files 'apps/android/core/data/schemas/*.json' | tail -1)"
+case_ "a Compose test on the old rule fails" fail compose-rule apps/android/x/src/test/kotlin/app/mauri/sukrara/RuleTest.kt "$HDR
+import androidx.compose.ui.test.junit4.createComposeRule"
+case_ "a Compose test on the v2 rule passes" pass compose-rule apps/android/x/src/test/kotlin/app/mauri/sukrara/RuleTest.kt "$HDR
+import androidx.compose.ui.test.junit4.v2.createComposeRule"
 case_ "a changed committed Room schema fails" fail room-schema "$schema" '{"formatVersion": 1}'
 case_ "a new Room schema version passes" pass "" \
   apps/android/core/data/schemas/app.mauri.sukrara.core.data.db.SukraraDatabase/99.json '{"formatVersion": 1}'
@@ -305,7 +378,7 @@ material3 = "1.5.0"'
 if command -v swift >/dev/null 2>&1; then  # the format check needs a Swift toolchain (NOTE without one)
   case_ "unformatted Mac Swift fails" fail format apps/macos/Sources/SukraraCore/F.swift "$HDR
 let  x=1"
-  case_ "formatted Mac Swift passes" pass "" apps/macos/Sources/SukraraCore/F.swift "$HDR
+  case_ "formatted Mac Swift passes" pass format apps/macos/Sources/SukraraCore/F.swift "$HDR
 let x = 1"
 fi
 
@@ -319,7 +392,7 @@ gone "a surface's file, gone, fails (strict)" fail card-surface \
 if mine; then
   cp "$real_index" "$GIT_INDEX_FILE"
   git -C "$root" update-index --force-remove tools/check/strict "$durations"
-  lax="$(python3 -I "$root/tools/check/check.py" --staged --only static 2>&1)"
+  lax="$(python3 -I -X utf8 "$root/tools/check/check.py" --staged --only static 2>&1)"
   judge "the same without tools/check/strict passes" pass paths "$lax"
   if printf '%s' "$lax" | grep -q '^NOTE \[pending\] 1 file'; then ok "... and is counted as pending"
   else bad "a missing named file without tools/check/strict isn't counted as pending" "$lax"; fi
@@ -353,6 +426,22 @@ coupling "a merge whose branch says Parity-skip passes" pass parity:graph --merg
 coupling "a Parity-skip on the merge commit itself passes" pass parity:graph --merge-of "$(merge "$base" "$one" "Merge one-sided
 
 Parity-skip: graph: said once for the whole branch")"
+
+# a Mac file that has a Windows twin changes with it (apps/windows/twins.json)
+twin=apps/macos/Sources/SukraraGraph/Ink.swift
+maconly="$(commit "$base" "Mac only
+
+Features-skip: self-test" "$twin" "$HDR")"
+macsaid="$(commit "$base" "Mac only
+
+Parity-skip: windows: a font of the Mac's own
+Features-skip: self-test" "$twin" "$HDR")"
+both="$(commit "$maconly" "and Windows
+
+Features-skip: self-test" apps/windows/src/Sukrara.Graph/Ink.cs "$HDR")"
+coupling "a Mac change without its Windows twin fails" fail twins --range "$base..$maconly"
+coupling "Parity-skip: windows passes" pass twins --range "$base..$macsaid"
+coupling "a Mac change with its Windows twin passes" pass twins --range "$base..$both"
 
 # words: GLOSSARY.md over the texts a commit adds or edits, in their language, with its switch (words-strict) on
 on="$(commit "$base" "the words check on" tools/check/words-strict "$base")"
@@ -405,9 +494,86 @@ git -C "$root" update-index --force-remove tools/check/words-strict
 off="$(git -C "$root" commit-tree "$(git -C "$root" write-tree)" -p "$base" -m "text, without the switch")"
 coupling "without tools/check/words-strict a word the glossary rules out passes" pass words --range "$base..$off"
 if mine; then
-  noted="$(python3 -I "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1)"
+  noted="$(python3 -I -X utf8 "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1)"
   if printf '%s' "$noted" | grep -q '^NOTE \[words\] "gráfico"'; then ok "... and is a NOTE"
   else bad "a word the glossary rules out isn't noted without tools/check/words-strict" "$noted"; fi
+fi
+
+# parity-features: a small registry of its own for what changes together (docs/64), and the real one for the whole tree
+feats=contracts/features/features.json
+registry() {  # registry <the Mac's word on log.pens> <the iPhone's on alerts.mute>
+  printf '%s' '{"platforms": [{"id": "android", "name": "Android", "family": "app", "stage": "out", "apps": ["android"]},
+{"id": "mac", "name": "Mac", "family": "app", "stage": "out", "apps": ["mac"]},
+{"id": "iphone", "name": "iPhone", "family": "app", "stage": "building", "like": "android", "apps": []},
+{"id": "garmin", "name": "Garmin", "family": "wrist", "stage": "out", "apps": ["garmin-app"]}], "not_features": [], "features": [
+{"id": "log.pens", "name": "Pens", "who": "wearer", "android": "yes", "mac": "'"$1"'", "wrist": "no"},
+{"id": "alerts.mute", "name": "Mute", "who": "both", "android": "yes", "mac": "yes", "iphone": "'"$2"'", "wrist": "wrist.mute"},
+{"id": "glance.live", "name": "In view", "who": "both", "android": "yes", "mac": "as: the menu bar", "wrist": "no"},
+{"id": "wrist.mute", "name": "Mute", "who": "both", "garmin": "yes"}]}'
+}
+change() { printf -- '---\napps: [%s]\nkind: %s\n%s---\n- **X**: y.' "$1" "$2" "${3:+$3
+}"; }  # change <apps> <kind> <more front matter>
+said="$(commit "$(commit "$base" "a registry" "$feats" "$(registry 'no: a Mac has no NFC' 'todo')")" "the switch" tools/check/features-strict on)"
+# feature <name> <expect> <path> <content> [message]
+feature() {
+  mine || return 0
+  judge "$1" "$2" parity-features "$(found --only coupling --range "$said..$(commit "$said" "${5:-change}" "$3" "$4")")"
+}
+if mine; then
+  silent="$(commit "$said" "an app changes" apps/android/app/src/main/kotlin/X.kt "val x = 1")"
+  judge "with the switch on, an app that changes without a change file fails" fail changes "$(found --only coupling --range "$said..$silent")"
+fi
+if mine; then
+  why="$(commit "$said" "an app changes
+
+Changes-skip: a refactor" apps/android/app/src/main/kotlin/X.kt "val x = 1")"
+  judge "... with the reason why nobody notices passes" pass changes "$(found --only coupling --range "$said..$why")"
+fi
+feature "a change file without its features fails" fail changes/x.md "$(change android fix)"
+feature "a feature the registry doesn't have fails" fail changes/x.md "$(change android fix 'features: [log.nothing]')"
+feature "a change that is about no feature passes" pass changes/x.md "$(change android fix 'features: []')"
+feature "a fix to what the Mac has too, without a word about the Mac, fails" fail changes/x.md "$(change android fix 'features: [alerts.mute]')"
+feature "... with the reason passes" pass changes/x.md "$(change android fix 'features: [alerts.mute]
+not-mac: its mute never had this, checked in Mute.swift
+not-garmin: the phone ends the mute')"
+feature "... on every app that has it passes" pass changes/x.md "$(change 'android, mac, garmin-app' fix 'features: [alerts.mute]')"
+feature "... whose rule a watch keeps too, without the watch, fails" fail changes/x.md "$(change 'android, mac' fix 'features: [alerts.mute]')"
+feature "a fix on the Mac to a form of its own passes" pass changes/x.md "$(change mac fix 'features: [glance.live]')"
+feature "a change to what the Mac lacks on purpose passes" pass changes/x.md "$(change android feature 'features: [log.pens]')"
+feature "a fix to what has another form on the Mac passes" pass changes/x.md "$(change android fix 'features: [glance.live]')"
+feature "... something new in it asks" fail changes/x.md "$(change android feature 'features: [glance.live]')"
+feature "a change file naming an app that hasn't got the feature fails" fail changes/x.md "$(change mac feature 'features: [log.pens]')"
+feature "a platform that gains a feature without its files fails" fail "$feats" "$(registry 'yes' 'todo')"
+feature "... correcting the registry passes" pass "$feats" "$(registry 'yes' 'todo')" "Registry
+
+Registry-fix: seen in the code"
+feature "a platform that goes from yes to part passes" pass "$feats" "$(registry 'no: a Mac has no NFC, it shows them' 'todo')"
+if mine; then  # later: an honest 'part' with its issue, in the same change, is an answer
+  later="$(commit "$(commit "$said" "one" "$feats" "$(registry 'no: a Mac has no NFC' 'todo' | sed 's/"mac": "yes"/"mac": "part: the new length #12"/')")" "two" changes/x.md "$(change 'android, garmin-app' fix 'features: [alerts.mute]')")"
+  judge "... put off with its issue passes" pass parity-features "$(found --only coupling --range "$said..$later")"
+fi
+real() { python3 -I - "$root/$feats" "$1" "$2" <<'PY'
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+assert sys.argv[2] in text, sys.argv[2]
+print(text.replace(sys.argv[2], sys.argv[3], 1), end="")
+PY
+}
+# the whole-tree half only notes while tools/check/features-strict is absent
+if [ -n "$(GIT_INDEX_FILE="$real_index" git -C "$root" ls-files tools/check/features-strict)" ]; then
+  case_ "an app people use that a feature says nothing about fails" fail parity-features "$feats" "$(real '"android": "yes", "mac": "yes", ' '"android": "yes", ')"
+  case_ "something missing in an app people use, without its issue, fails" fail parity-features "$feats" "$(real '"todo #335"' '"todo"')"
+  case_ "a setting no feature has fails" fail parity-features "$feats" "$(real '"pens.*"' '"pens.reading"')"
+  case_ "a section no feature has fails" fail parity-features docs/FEATURES.md "$(cat "$root/docs/FEATURES.md")
+
+## Telepathy (Android)
+
+**States and exits**: none."
+  case_ "a tile no feature has fails" fail parity-features website/src/content/docs/features.mdx "$(cat "$root/website/src/content/docs/features.mdx")
+<FeatureTile icon=\"x\" title=\"Telepathy\">Knows.</FeatureTile>"
+  case_ "a claim on nothing fails" fail parity-features "$feats" "$(real '"pens.*"' '"pens.*", "pencils.*"')"
+  case_ "'not there' about a platform whose setting is there fails" fail parity-features "$feats" "$(real '"settings": ["pens.*"]' '"settings": ["pens.*", "alerts.night.*"]' | sed 's/, "settings": \["alerts.night.\*"\]//')"
+  case_ "a platform being built that says nothing passes" pass parity-features "$feats" "$(real '"iphone": "todo: as Apple Health", ' '')"
 fi
 
 # rewritten: a commit of the old history (listed through SUKRARA_REWRITTEN_OLD) must never be an ancestor again

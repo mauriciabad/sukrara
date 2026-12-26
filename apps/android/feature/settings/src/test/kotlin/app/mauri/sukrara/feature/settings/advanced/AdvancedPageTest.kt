@@ -3,10 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.advanced
 
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -17,6 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
@@ -24,6 +29,49 @@ import java.time.LocalDate
 @Config(sdk = [36])
 class AdvancedPageTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun `an import says how many settings it couldn't use, only when there are`() {
+        val res = RuntimeEnvironment.getApplication().resources
+        assertEquals("42 settings imported", importedText(res, SettingsImport.Done(42)))
+        assertEquals("39 settings imported. 3 couldn't be used", importedText(res, SettingsImport.Done(39, unused = 3)))
+    }
+
+    /** The alert levels' review opens over the page as soon as an import has brought other alerts. */
+    @Test
+    fun `a result that a page covered at once is said on the way back, once`() {
+        var covered by mutableStateOf(false)
+        var say: (String) -> Unit = {}
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                val pages = rememberSaveableStateHolder()
+                if (!covered) {
+                    pages.SaveableStateProvider("files") {
+                        val snackbar = remember { SnackbarHostState() }
+                        say = rememberSay(snackbar)
+                        SnackbarHost(snackbar)
+                    }
+                }
+            }
+        }
+
+        fun goes() {
+            compose.mainClock.advanceTimeBy(15_000)
+            compose.waitForIdle()
+            compose.onNodeWithText("42 settings imported").assertDoesNotExist()
+        }
+        compose.runOnIdle {
+            say("42 settings imported")
+            covered = true
+        }
+        goes()
+        compose.runOnIdle { covered = false }
+        compose.onNodeWithText("42 settings imported").assertExists()
+        goes()
+        compose.runOnIdle { covered = true }
+        compose.runOnIdle { covered = false }
+        compose.onNodeWithText("42 settings imported").assertDoesNotExist()
+    }
 
     @Test
     fun `helpers name the file, the relay host and order the log`() {

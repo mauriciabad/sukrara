@@ -75,6 +75,8 @@ data class TrendArrowUi(
     val insulin: Boolean = pump,
     /** The readings are a FreeStyle Libre's. */
     val libre: Boolean = false,
+    /** The newest reading is a Dexcom's, through any way: the Dexcom app shows that arrow. */
+    val dexcom: Boolean = false,
     /** The newest reading as the card says it now; null = none. */
     val newest: GlucoseLook? = null,
     val from: TrendFrom? = null,
@@ -132,6 +134,7 @@ class TrendArrowViewModel(
                 pumpName = pumpName(state.source?.model),
                 insulin = state.source?.caps?.sendsIob == true,
                 libre = newest?.source in LIBRE,
+                dexcom = newest?.source in DEXCOM,
                 newest = TrendArrowPreview.look(readings, now, config.unit),
                 from = newest?.trend?.from,
                 config = config,
@@ -152,6 +155,7 @@ class TrendArrowViewModel(
 
     private companion object {
         val LIBRE = setOf(SourceId.Libre3, SourceId.LibreLinkUp, SourceId.Juggluco)
+        val DEXCOM = SourceId.Dexcom + SourceId.DexcomG7 + SourceId.DexcomG6
     }
 }
 
@@ -236,6 +240,10 @@ private fun sameNote(ui: TrendArrowUi): String {
 
         ui.libre -> {
             stringResource(if (ui.on) R.string.st_trend_same_libre_on else R.string.st_trend_same_libre_off)
+        }
+
+        ui.dexcom -> {
+            stringResource(if (ui.on) R.string.st_trend_same_dexcom_on else R.string.st_trend_same_dexcom_off)
         }
 
         else -> {

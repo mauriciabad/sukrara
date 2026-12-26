@@ -36,10 +36,14 @@ import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.CountdownChannel
 import app.mauri.sukrara.core.model.GlucoseNotificationChannel
+import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -48,6 +52,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.notification.GlucoseNotificationRows
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.platform.PhoneVersion
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.rows.Greyed
@@ -114,11 +119,12 @@ data class NotificationPagePrefs(
 /**
  * What Android allows and shows now (re-read on resume: the person changes them in Android's settings):
  * [liveUpdates] = Sukrara may post Live Updates, [shown] = the glucose notification's channel, its group and the app's
- * notifications are on.
+ * notifications are on, [countdowns] = the same for the sensor countdowns' channel.
  */
 data class AndroidNotification(
     val liveUpdates: Boolean,
     val shown: Boolean,
+    val countdowns: Boolean = true,
 )
 
 class StatusBarViewModel(
@@ -128,15 +134,28 @@ class StatusBarViewModel(
     private val clock: Clock? = null,
     pump: Flow<Boolean> = flowOf(false),
     pumpState: Flow<PumpState> = flowOf(PumpState()),
+    sensor: Flow<SensorState> = flowOf(SensorState.None),
+    source: Flow<SourceSpec?> = flowOf(null),
+    hidden: Flow<HiddenCountdowns> = flowOf(HiddenCountdowns()),
 ) : ViewModel() {
+    /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on, not swiped away). */
+    private val warming: Flow<Pair<SensorState, Long?>> =
+        combine(sensor, source, SurfaceSettings.sensorEnd(settings), hidden) { s, spec, config, swiped ->
+            val counts = spec?.owner == true && config.warmup && !swiped.warmup
+            s to (s as? SensorState.WarmingUp)?.takeIf { counts }?.readyAt?.epochSecond
+        }
+
     private val yours: Flow<BarScene> =
-        combine(recent, GraphSettings.config(settings, pump), pumpState) { readings, config, state ->
+        combine(recent, GraphSettings.config(settings, pump), pumpState, warming) { readings, config, state, (worn, ready) ->
             val now = clock?.now()
             BarScene(
-                now?.let { NotificationIconPreview.look(readings, it, config.unit) },
+                now?.let { NotificationIconPreview.look(readings, it, config.unit, worn) },
                 readings.lastOrNull()?.mgdl,
                 now?.let { BarInsulin.of(state, it.epochSecond) },
                 config,
+                at = readings.lastOrNull()?.t?.epochSecond ?: 0,
+                now = now?.epochSecond ?: 0,
+                warmupEnd = ready,
             )
         }.onStart { emit(BarScene(null, null, null, GraphConfig())) }
 
@@ -252,25 +271,29 @@ class NotificationPageActions(
 
 /** Whether Android lets Sukrara post Live Updates now (the person can turn them off per app; re-read on resume). */
 fun Context.liveUpdatesAllowed(): Boolean =
-    Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1 &&
+    PhoneVersion.hasLiveUpdates &&
         runCatching { getSystemService(NotificationManager::class.java).canPostPromotedNotifications() }.getOrDefault(false)
 
 /**
  * Whether Android shows the glucose notification: its channel, the channel's group and Sukrara's notifications are on
  * (any of them off drops every post; docs/36 §14). No channel yet (before monitoring ever ran): shown.
  */
-fun Context.glucoseNotificationShown(): Boolean =
+fun Context.glucoseNotificationShown(): Boolean = channelShown(GlucoseNotificationChannel.ID)
+
+private fun Context.channelShown(id: String): Boolean =
     runCatching {
         val nm = getSystemService(NotificationManager::class.java)
-        val channel = nm.getNotificationChannel(GlucoseNotificationChannel.ID) ?: return@runCatching nm.areNotificationsEnabled()
+        val channel = nm.getNotificationChannel(id) ?: return@runCatching nm.areNotificationsEnabled()
         val groupOff = channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true
         nm.areNotificationsEnabled() && channel.importance != NotificationManager.IMPORTANCE_NONE && !groupOff
     }.getOrDefault(true)
 
-fun Context.androidNotification() = AndroidNotification(liveUpdatesAllowed(), glucoseNotificationShown())
+fun Context.androidNotification() =
+    AndroidNotification(liveUpdatesAllowed(), glucoseNotificationShown(), channelShown(CountdownChannel.ID))
 
 /** Android's per-app Live Updates switch. */
 fun Context.openLiveUpdateSettings() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
     val intent =
         Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
@@ -332,9 +355,12 @@ fun StatusBarContent(
         }
     val example = remember(prefs.config, pump.sendsIob) { BarScene.example(prefs.config, pump.sendsIob) }
     val yours = preview.showsYours(null)
-    val scene = if (yours) prefs.yours else example
-    // the choices that need a pump they don't have are drawn with the example's insulin
-    val drawn = if (scene.insulin == null) scene.copy(insulin = BarInsulin(ExampleCard.INSULIN)) else scene
+    // Android refuses the countdown its chip or its channel: the notification has none, the picture neither
+    val counts = android.liveUpdates && android.countdowns
+    val scene = if (yours) prefs.yours.let { if (counts) it else it.copy(warmupEnd = null) } else example
+    // without a value now the choices are the example's; the ones that need a pump they don't have are drawn with the example's insulin
+    val valued = if (scene.look?.shown == false) example else scene
+    val drawn = if (valued.insulin == null) valued.copy(insulin = BarInsulin(ExampleCard.INSULIN)) else valued
     SettingsPage(stringResource(R.string.st_statusbar_title), onBack) {
         PreviewFrame(preview, ground = false) { own ->
             val coloured = prefs.colorize && !chip
@@ -400,7 +426,14 @@ fun StatusBarContent(
                 actions.setLockScreen,
                 summary =
                     stringResource(
-                        if (prefs.lockScreen) R.string.st_statusbar_lock_screen_on else R.string.st_statusbar_lock_screen_off,
+                        when {
+                            prefs.lockScreen -> R.string.st_statusbar_lock_screen_on
+
+                            // a watch gets each alert with its value: only Android can keep that off the lock screen
+                            !prefs.alertsInside -> R.string.st_statusbar_lock_screen_off_alerts
+
+                            else -> R.string.st_statusbar_lock_screen_off
+                        },
                     ),
                 icon = DsR.drawable.ds_ic_screen_lock_portrait,
                 greyed = needsNotification,
@@ -455,7 +488,8 @@ private fun Steps(
 }
 
 /**
- * *What the text shows* in the chip and the status bar text, each choice drawn as it would be. The insulin needs a pump
+ * *What the text shows* in the chip and the status bar text, each choice drawn as the one chosen above shows it (the chip's
+ * icon first, whatever the order; the text where neither is chosen). The insulin needs a pump
  * that sends it ([insulin] says why not); first, the status bar text; beside the glucose in the chip, room at this text
  * size ([roomy]).
  */
@@ -471,6 +505,8 @@ private fun TextShows(
 ) {
     val chip = style == NotificationStyle.Chip
     val inText = style == NotificationStyle.Text
+    // no value now, no chip: the example's
+    val inChip = if (scene.chip(shows) == null) BarScene.example(scene.config, pump = true) else scene
     SettingsGroup(
         Modifier.selectableGroup(),
         title = stringResource(R.string.st_bar_text_group),
@@ -498,11 +534,7 @@ private fun TextShows(
                     },
                 trailing = {
                     AsDrawn {
-                        if (inText || option == BarText.INSULIN_FIRST) {
-                            BarTextPicture(scene, option, colour)
-                        } else {
-                            ChipPicture(scene, option.insulin)
-                        }
+                        if (chip) ChipPicture(inChip, option) else BarTextPicture(scene, option, colour)
                     }
                 },
             )

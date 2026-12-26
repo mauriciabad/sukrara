@@ -11,7 +11,7 @@ import Testing
 /// reference): each step's verdict and the final follower state must match. Owner-side files (no `steps`, e.g.
 /// owner-conflict.json) and sections (replace-identity.json's `replace`: who the wearer's phone tells, and when it
 /// replaces its identity) belong to the wearer's app.
-struct SyncFixtureTests {
+@Suite(.endsInTime) struct SyncFixtureTests {
     static var followerSequences: [String] {
         let dir = Contracts.url("protocol/sync")
         let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []

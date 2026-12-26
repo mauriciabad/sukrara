@@ -28,6 +28,8 @@ class TreatmentLog(
     private val clock: Clock,
     /** Whether the pump hub's bolus details name [id]: her pump's bolus, read-only wherever it came from (docs/50). */
     private val pumpBolus: (String) -> Boolean = { false },
+    /** While the history of the person before a change of whose glucose can't be deleted, that change's moment (#402). */
+    private val leftAt: suspend () -> Instant? = { null },
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
     /** Thrown when this phone may not write (see [WriterScope]); the UI only offers writing when it may. */
@@ -103,9 +105,16 @@ class TreatmentLog(
         return !readOnly(stored) && WriterScope.mayChange(writer, stored.creator)
     }
 
-    /** Changed elsewhere, never here: the Nightscout site's, a left link's, her pump's (CareLink's, or the hub names it). */
-    private fun readOnly(stored: TreatmentRecord): Boolean =
-        stored.fromSite || stored.fromLink || stored.fromPump || pumpBolus(stored.treatment.id)
+    /**
+     * Changed elsewhere, never here: the Nightscout site's, a left link's, her pump's (CareLink's, or the hub names it). And what the
+     * person before left ([leftAt]): changed now it would count as logged since, stay, and go out as this person's.
+     */
+    private suspend fun readOnly(stored: TreatmentRecord): Boolean =
+        stored.fromSite ||
+            stored.fromLink ||
+            stored.fromPump ||
+            pumpBolus(stored.treatment.id) ||
+            leftAt()?.let { stored.treatment.modifiedAt < it } == true
 
     /** Brings [previous] (what [edit] or [delete] returned) back as the newest version. */
     suspend fun undo(previous: Treatment): Boolean = rewrite(previous.id) { previous } != null
@@ -156,7 +165,7 @@ class TreatmentLog(
                 val stored = repository.get(r.treatment.id)
                 r.copy(creator = stored?.creator ?: writer.key, author = writer.key, delivery = writer.delivery)
             }
-        for (r in commit(mine)) sync.publish(r)
+        for (r in commit(mine)) share(r)
     }
 
     /** Whether the pen reader may write now (the wearer's phone, sharing or not). */
@@ -165,9 +174,12 @@ class TreatmentLog(
     /** This phone has the wearer's own log, not a follower's way into it. */
     fun wearers(): Boolean = sync.writer.value?.throughOutbox == false
 
-    @Suppress("TooGenericExceptionCaught") // it is stored: sharing it is tried again, by its delivery state
     private suspend fun write(record: TreatmentRecord) {
-        if (!repository.upsertIfNewer(record)) return
+        if (repository.upsertIfNewer(record)) share(record)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // it is stored: sharing it is tried again, by its delivery state
+    private suspend fun share(record: TreatmentRecord) {
         try {
             sync.publish(record)
         } catch (e: CancellationException) {

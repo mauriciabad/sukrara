@@ -1,13 +1,13 @@
 {
-  "originHash" : "49d39aaaefabdd5a9e873c9ad97b0fda5109fbd7a535d2d09ae12ffc0d54d6a4",
+  "originHash" : "da530e85f1624e6f10f2cfb04e1bba8e6f5f494d05fc7f8668ba8d8a4f9e48a6",
   "pins" : [
     {
       "identity" : "nostr-sdk-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rust-nostr/nostr-sdk-swift",
       "state" : {
-        "revision" : "a0554770a2dbbcd6e292277cf217dc171cb252f3",
-        "version" : "0.45.1"
+        "revision" : "66c4ba365b7251cb814b1b5e5c12c16091d1679e",
+        "version" : "0.45.2"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
-        "version" : "2.10.1"
+        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
+        "version" : "2.11.1"
       }
     }
   ],

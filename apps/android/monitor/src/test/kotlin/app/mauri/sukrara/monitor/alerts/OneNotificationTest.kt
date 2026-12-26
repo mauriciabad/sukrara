@@ -7,6 +7,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
@@ -30,6 +31,8 @@ import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
+import app.mauri.sukrara.monitor.notify.WarmupCountdown
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import app.mauri.sukrara.monitor.systemui.LockHide
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,7 +59,7 @@ import java.time.Instant
  * check it on the emulators.)
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class OneNotificationTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -65,8 +68,6 @@ class OneNotificationTest {
     private val alarmSettings = settings.withRule(AlertKind.LOW, settings.rule(AlertKind.LOW).copy(alarm = true))
 
     @Before fun setUp() {
-        // a library test has no launcher icon; the notifier uses the app's
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         Channels.createCore(ctx)
         AlertChannels.ensure(ctx)
     }
@@ -83,7 +84,9 @@ class OneNotificationTest {
     }
 
     // the monitoring service runs (it owns the glucose notification)
-    private val live = LiveNotification(ctx, { state() }, serviceRunning = { true })
+    private var hub: GlucoseState = state()
+    private var locked = false
+    private val live = LiveNotification(ctx, { hub }, serviceRunning = { true }, locked = { locked })
 
     @After fun close() = live.close()
 
@@ -96,12 +99,15 @@ class OneNotificationTest {
     private fun presenter(
         watch: Boolean = false,
         fullScreen: Boolean = true,
+        page: Boolean = false,
+        onLockScreen: Boolean = true,
     ) = GlucoseAlertPresenter(
-        AlertNotifier(ctx, canLog = { true }),
+        AlertNotifier(ctx, canLog = { true }, onLockScreen = { onLockScreen }, locked = { locked }),
         live,
         watch = { watch },
         clock = { elapsed },
         canFullScreen = { fullScreen },
+        onPage = { page },
         later = { _, run -> later += run },
     )
 
@@ -116,10 +122,156 @@ class OneNotificationTest {
 
     /** The service has posted the glucose notification ([prefs]: the card by default); waits for its post to land. */
     private fun serviceShows(prefs: NotificationPrefs = NotificationPrefs(chip = false)) {
-        live.post(LiveNotificationContent.from(state(), now, LiveNotification::face, prefs), now)
-        val until = System.currentTimeMillis() + 3_000
-        while (glucose() == null && System.currentTimeMillis() < until) Thread.sleep(10)
+        firstPost(LiveNotificationContent.from(state(), now, LiveNotification::face, prefs))
         Thread.sleep(50)
+    }
+
+    /**
+     * The service's first post, drawn off this thread: returns once it is there, so that what follows never comes before it. A
+     * busy machine draws late (30 s at most).
+     */
+    private fun firstPost(
+        content: LiveNotificationContent,
+        at: Instant = now,
+        frame: CardFrame? = null,
+    ) {
+        live.post(content, at, frame)
+        val until = System.currentTimeMillis() + 30_000
+        while (glucose() == null && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertNotNull("the first post", glucose())
+    }
+
+    /** Waits for the glucose notification to be titled [title]: its posts are a second apart, drawn off this thread. */
+    private fun titled(title: String) {
+        val until = System.currentTimeMillis() + 30_000
+        while (glucose()?.let(::title) != title && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(title, title(posted()))
+    }
+
+    private fun texts(n: Notification) =
+        listOf(Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT).mapNotNull(n.extras::getCharSequence)
+
+    /** #370: also where Android shows sensitive notifications on the lock screen, and once an alarm's page is closed there. */
+    @Test fun `kept off the lock screen, the value goes with the screen and comes back with the unlock`() {
+        serviceShows(NotificationPrefs(chip = false, lockScreen = false))
+        val value = title(posted())
+        assertTrue(value, "62" in value)
+        locked = true
+        live.screenOff()
+        titled("Sukrara")
+        // a low that rings on the glucose notification: its name, its sound and its buttons, no value and not whose it is
+        val quiet = presenter(fullScreen = false, onLockScreen = false)
+        quiet.show(fire(AlertKind.LOW), settings, silent = false, who = "Ana", relaxedMin = 0)
+        val n = posted()
+        assertEquals(label(R.string.alert_headline_low), title(n))
+        assertEquals(emptyList<CharSequence>(), texts(n))
+        assertEquals(AlertChannels.id(ctx, AlertKind.LOW, false), n.channelId)
+        assertTrue(ringing(n) && titles(n).isNotEmpty())
+        // an alarm is a notification of its own for its ring
+        val alarm = presenter(onLockScreen = false)
+        alarm.show(fire(AlertKind.LOW, id = "alarm"), alarmSettings, silent = false, who = "Ana", relaxedMin = 0)
+        val own = separate()!!
+        assertEquals(label(R.string.alert_headline_low), title(own))
+        assertEquals(emptyList<CharSequence>(), texts(own))
+        assertTrue(titles(own).isNotEmpty())
+        // the unlock's broadcast can come while Android still says that the phone is locked
+        live.unlocked()
+        locked = false
+        live.unlocked()
+        val until = System.currentTimeMillis() + 30_000
+        while ("62" !in title(posted()) && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertTrue(title(posted()), "62" in title(posted()))
+    }
+
+    /** The alert is what is kept back then: its own line has the value. */
+    @Test fun `kept off the lock screen, an alert with no value beside it shows its name only`() {
+        val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.plusSeconds(1800)))
+        hub = warming
+        val prefs = NotificationPrefs(chip = false, lockScreen = false)
+        firstPost(LiveNotificationContent.from(warming, now, LiveNotification::face, prefs))
+        locked = true
+        presenter(fullScreen = false, onLockScreen = false).show(fire(AlertKind.LOW), settings, silent = false, who = "Ana", relaxedMin = 0)
+        val n = posted()
+        assertEquals(label(R.string.alert_headline_low), title(n))
+        assertEquals(emptyList<CharSequence>(), texts(n))
+        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+    }
+
+    /** *Separate alert notifications*: a watch gets these from the phone, and would say *Low* without a number. */
+    @Test fun `kept off the lock screen, an alert in a notification of its own keeps its value on a locked phone`() {
+        serviceShows(NotificationPrefs(chip = false, lockScreen = false))
+        locked = true
+        val watch = presenter(watch = true, onLockScreen = false)
+        for (silent in listOf(false, true)) {
+            watch.show(fire(AlertKind.LOW), alarmSettings, silent, who = "Ana", relaxedMin = 0)
+            val own = separate()!!
+            assertEquals("${texts(own)}", 2, texts(own).count { "62" in it || "Ana" in it })
+            // where Android hides sensitive notifications, its name
+            assertEquals(Notification.VISIBILITY_PRIVATE, own.visibility)
+            assertEquals(label(R.string.alert_headline_low), title(own.publicVersion))
+            assertEquals(emptyList<CharSequence>(), texts(own.publicVersion))
+        }
+    }
+
+    @Test fun `shown on the lock screen, the screen going off changes nothing`() {
+        serviceShows()
+        val before = title(posted())
+        locked = true
+        live.screenOff()
+        assertEquals(before, title(posted()))
+        presenter().show(fire(AlertKind.LOW), alarmSettings, silent = false, who = "Ana", relaxedMin = 0)
+        assertEquals("the alarm's own, for its ring", 2, texts(separate()!!).count { "62" in it || "Ana" in it })
+    }
+
+    /** #344: an alert during a warm-up takes the notification whole, the warm-up is its second line. */
+    @Test fun `an alert over the warm-up has no timer or bar, and says the warm-up under it`() {
+        val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.plusSeconds(1800)))
+        hub = warming
+        val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond + 1800, 460))
+        val content = LiveNotificationContent.from(warming, now, LiveNotification::face, prefs)
+        firstPost(content)
+        val presenter = presenter()
+        presenter.show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
+        val n = posted()
+        assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.BigTextStyle::class.java.name, n.extras.getString(Notification.EXTRA_TEMPLATE))
+        val line = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(line, "warming up until" in line)
+        assertTrue("the swipe is the alert's", shadowOf(n.deleteIntent).savedIntent.action == AlertActionReceiver.TIDY)
+
+        // cleared: the countdown is back
+        presenter.clear(AlertGroup.LEVEL)
+        val back = posted()
+        assertTrue(back.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            assertEquals(Notification.ProgressStyle::class.java.name, back.extras.getString(Notification.EXTRA_TEMPLATE))
+        } else {
+            assertEquals(460, back.extras.getInt(Notification.EXTRA_PROGRESS))
+        }
+
+        // the first reading is a low: it rings before the content that shows it is posted, without *warming up* beside it
+        hub = state()
+        presenter.show(fire(AlertKind.LOW, id = "first"), settings, silent = false, who = null, relaxedMin = 0)
+        val first = posted().extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(first, "62" in first)
+        assertFalse(first, "warming" in first)
+    }
+
+    /** The service ended mid warm-up, so its last words stay as they were: once their time has passed they aren't said. */
+    @Test fun `an alert after the warm-up's end doesn't repeat its time`() {
+        val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.minusSeconds(60)))
+        hub = warming
+        val then = now.minusSeconds(1800)
+        val prefs = NotificationPrefs(chip = false, warmup = WarmupCountdown(now.epochSecond - 60, 460))
+        firstPost(LiveNotificationContent.from(warming, then, LiveNotification::face, prefs), then)
+        presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
+        val line =
+            posted()
+                .extras
+                .getCharSequence(Notification.EXTRA_TEXT)
+                ?.toString()
+                .orEmpty()
+        assertFalse(line, "warming up until" in line)
     }
 
     private fun glucose(): Notification? = nm.activeNotifications.firstOrNull { it.id == NotificationIds.GLUCOSE }?.notification
@@ -199,7 +351,7 @@ class OneNotificationTest {
         val own = separate()
         assertNotNull("a notification Android adds", own)
         // with the platform's answer (Robolectric refuses full-screen intents)
-        assertEquals("its full-screen intent", nm.canUseFullScreenIntent(), own!!.fullScreenIntent != null)
+        assertEquals("its full-screen intent", nm.fullScreenAllowed, own!!.fullScreenIntent != null)
         assertEquals(AlertChannels.id(ctx, AlertKind.LOW, true), own.channelId)
         assertTrue("it rings", own.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0)
         assertEquals(label(R.string.alert_headline_low), title(own))
@@ -214,6 +366,108 @@ class OneNotificationTest {
         later.toList().forEach { it() }
         assertNull(separate())
         assertHeadline(R.string.alert_headline_low, posted())
+    }
+
+    /**
+     * Whether Android's System UI brings [n] down over what is on screen, by its own rules for a phone in use
+     * (`CommonVisualInterruptionSuppressors`, Android 14 to 17: importance, the group's alerting, the notification's time).
+     */
+    private fun comesDown(n: Notification): Boolean {
+        val high = nm.getNotificationChannel(n.channelId).importance >= NotificationManager.IMPORTANCE_HIGH
+        val quietChild = n.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY && n.flags and Notification.FLAG_GROUP_SUMMARY == 0
+        // the ongoing one is the monitoring service's: Android marks it so as the service starts
+        val foreground = n.flags and (Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_ONGOING_EVENT) != 0
+        val old = n.`when` > 0 && System.currentTimeMillis() - n.`when` >= Duration.ofDays(1).toMillis()
+        return high && !quietChild && ringing(n) && !(old && n.fullScreenIntent == null && !foreground)
+    }
+
+    /** All that Android makes a sound, a vibration or its Do Not Disturb choice from (`NotificationAttentionHelper`). */
+    private fun heard(n: Notification): List<Any?> {
+        val c = nm.getNotificationChannel(n.channelId)
+        return listOf(
+            n.channelId,
+            c.sound,
+            c.audioAttributes.usage,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) c.vibrationEffect else c.vibrationPattern.toList(),
+            c.shouldVibrate(),
+            c.importance,
+            c.canBypassDnd(),
+            n.category,
+            n.groupAlertBehavior,
+            n.group,
+            ringing(n),
+            n.flags and Notification.FLAG_INSISTENT,
+        )
+    }
+
+    /** #368: a worse alert's heads-up lay over the page's headline and number for seconds. */
+    @Test fun `with an alarm's page in front an alarm sounds the same and comes down over nothing`() {
+        for (kind in AlertKind.entries) {
+            val group = kind.group
+            val rules = settings.withRule(kind, settings.rule(kind).copy(on = true, alarm = true))
+            presenter().show(fire(kind), rules, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+            val before = separate(group)!!
+            nm.cancelAll()
+            val p = presenter(page = true)
+            p.show(fire(kind), rules, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+            val onPage = separate(group)!!
+            assertEquals("${kind.wire}: the ear and the hand get the same", heard(before), heard(onPage))
+            assertTrue("${kind.wire} did come down", comesDown(before))
+            assertFalse("${kind.wire} stays up in the shade", comesDown(onPage))
+            assertFalse("no odd time to read", onPage.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
+            assertEquals("the same words and buttons", title(before) to titles(before), title(onPage) to titles(onPage))
+            // under Android's own limit for a notification too old to post at all (14 days)
+            assertTrue(System.currentTimeMillis() - onPage.`when` < Duration.ofDays(2).toMillis())
+            later.forEach { it() }
+            assertNull("the ring window over, the glucose notification has it", separate(group))
+            later.clear()
+            nm.cancelAll()
+        }
+    }
+
+    /** The page may show it as a line, or be about to close: its route and its heads-up stay what they were. */
+    @Test fun `what doesn't ring like an alarm comes down as ever, page or not`() {
+        serviceShows()
+        val rings =
+            listOf(false, true).map { page ->
+                presenter(
+                    page = page,
+                ).show(fire(AlertKind.NO_DATA), settings, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+                assertNull("the glucose notification's, as ever", separate(AlertGroup.NO_DATA))
+                posted().also { assertTrue(comesDown(it)) }
+            }
+        assertEquals(heard(rings[0]), heard(rings[1]))
+        val ended =
+            listOf(false, true).map { page ->
+                presenter(page = page).showSensorEnded("Ana", sure = true, alarm = true, silent = false)
+                nm.activeNotifications.single { it.id == NotificationIds.SENSOR_ENDED_THERE }.notification
+            }
+        assertEquals("the time it was posted at", ended[0].`when`, ended[1].`when`)
+        assertEquals(heard(ended[0]), heard(ended[1]))
+    }
+
+    @Test fun `a watch gets its alerts as ever, and an update is no ring, page or not`() {
+        presenter(watch = true, page = true)
+            .show(fire(AlertKind.LOW), alarmSettings, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+        assertEquals("the reading's time", (now.epochSecond - 30) * 1000, separate()!!.`when`)
+        nm.cancelAll()
+        presenter(page = true).show(fire(AlertKind.LOW), alarmSettings, silent = true, who = null, relaxedMin = 0)
+        assertNull(separate())
+    }
+
+    @Test fun `a page that can't be asked leaves the ring as it is`() {
+        val p =
+            GlucoseAlertPresenter(
+                AlertNotifier(ctx),
+                live,
+                watch = { false },
+                clock = { elapsed },
+                canFullScreen = { true },
+                onPage = { error("gone") },
+                later = { _, run -> later += run },
+            )
+        p.show(fire(AlertKind.LOW), alarmSettings, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+        assertTrue(comesDown(separate()!!))
     }
 
     @Test fun `without full screen an alarm-level ring is the glucose notification's`() {
@@ -451,7 +705,7 @@ class OneNotificationTest {
     @Test fun `the card with an alert inflates its views as System UI does`() {
         val content = LiveNotificationContent.from(state(), now, LiveNotification::face, NotificationPrefs(chip = false))
         val frame = CardFrame(state(), emptyList(), GraphConfig(), dark = true)
-        live.post(content, now, frame)
+        firstPost(content, frame = frame)
         presenter().show(fire(AlertKind.LOW), settings, silent = false, who = null, relaxedMin = 0)
         val n = live.build(content, now, frame, LiveNotification.Mode.RING)
         val parent = FrameLayout(ctx)

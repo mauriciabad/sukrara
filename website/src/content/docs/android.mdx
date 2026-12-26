@@ -1,11 +1,12 @@
 ---
 title: Sukrara for Android
-description: Your CGM glucose and insulin pump in the status bar, widgets, lock screen and notifications, with discreet alarms, shared end-to-end encrypted. Or follow someone else, with alarms of your own. Android 16+, free.
+description: Your CGM glucose and insulin pump in the status bar, widgets, lock screen and notifications, with discreet alarms, shared end-to-end encrypted. Or follow someone else, with alarms of your own. Android 13+, free.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 import Download from '../../components/Download.astro';
 import Gallery from '../../components/Gallery.astro';
+import OnWindows from '../../components/OnWindows.astro';
 
 Sukrara reads your sensor, shows your glucose all over the phone, alerts you and shares it with the people you choose.
 Or follow someone else's.
@@ -28,10 +29,12 @@ Or follow someone else's.
 
 ### If you wear the sensor
 
-- Reads a FreeStyle Libre 3 directly; other sensors directly or through Juggluco.
+- Reads a FreeStyle Libre 3 directly; other sensors directly, through Juggluco or from an online account (LibreLinkUp, Dexcom
+  Share, Nightscout).
 - Shows [your insulin pump](/pumps/): MiniMed 780G, any pump AAPS, Loop or Trio runs, and Omnipod 5 (not yet tried with
   a real one).
 - Your glucose in widgets, the notification, the status bar and the lock screen.
+- In the car, on your music's cover, with [Android Auto](#android-auto).
 - Alerts with your thresholds and [sounds](/sounds/), quiet once you've acted.
 - Insulin, carbs and notes in seconds. A NovoPen Echo® Plus logs its own doses.
 - Uploads to LibreView, Tidepool, Nightscout and Health Connect, if you want.
@@ -46,32 +49,72 @@ Or follow someone else's.
 
 <Gallery shots={[['share', 170], ['treatments', 250], ['lockTreatment', 260]]} />
 
+## Android Auto
+
+Your glucose, its arrow and a mini graph, on the cover of the song or podcast that plays. If you follow someone, theirs. The title, play,
+pause and next stay the music's.
+
+<Gallery shots={[['carCard', 246]]} />
+
+<Steps>
+
+1. Before you drive, turn on **Glucose in the car** in **Settings › Android Auto**.
+2. Tap **Continue** and allow the access on Android's page. Without it, Android doesn't let Sukrara see what plays; for the music, Sukrara
+   reads no notification. If Android refuses, because you installed Sukrara from a file, close its message, go back and tap **Notification
+   access**: in the App info that opens, tap ⋮ › **Allow restricted settings**. Go back, and Android's page opens again.
+3. Choose its **Look**. Keep **Fits wide screens**, unless your car shows covers whole and bright: where a car cuts the sides off, 163 would read
+   63 with **Whole cover**, so Sukrara asks before it uses that. Two of the five looks need it.
+4. In the car, play music or a podcast.
+
+</Steps>
+
+<Gallery pages={['setCar']} />
+
+- It's off until you turn it on: everyone in the car sees that screen.
+- On a tall screen, the card of Android Auto's older design, still the usual one, has too little height to show your glucose.
+- Your glucose and its arrow have the colour of their range, every cover says the time of its reading, and an old one is struck through.
+- Swipe to another card, and your glucose stays one swipe away. Just after you swipe back it may show a reading from a few minutes
+  before for a moment, with its time.
+- To browse, search or use your voice, open your music app from the car's app list.
+- Some of the music app's own buttons, such as Spotify's like, don't show on this card.
+- With **Sukrara's card**, on the same page, your glucose has a small card of its own, one swipe away, when no music app is open. It's off,
+  because after an alert in the car, play on your headphones may then do nothing until you open your music app.
+- A screen that the car draws itself, as some have behind the wheel, keeps the song's own cover, because a car could leave an old glucose
+  there.
+- It doesn't replace your alerts. In the car they sound from the phone's own speaker, not the car's, and Do Not Disturb, if it's on, has to
+  allow alarms. Before you count on hearing one, try it parked and with music on: **Settings › Alerts**, an alert, **Send a test alert**. Nothing
+  you press in the car answers an alert, and a tap on the card only opens Sukrara on the phone: stop, treat, and answer it there with a
+  touch.
+- It has been tried in one real car so far.
+
 ## Settings
 
 Pages that change how your glucose looks show it at the top, with an example or your own data.
 
-<Gallery
-  groups={[
-    { title: 'What you see', shots: ['setGraph', 'setMetrics', 'setRing', 'setLock'] },
-    { title: 'When it alerts you', shots: ['setAlerts', 'setNight', 'setMute', 'setSensorEnd'] },
-    { title: 'Your sensor, pump and pens', shots: ['setSource', 'setPump', 'setSet', 'setPens'] },
-    { title: 'Where to start', shots: ['setStart', 'setChoosePump', 'setChooseSource', 'setGuide'] },
-  ]}
-/>
+<Gallery pages={['setStart', 'setGraph', 'setMetrics', 'setNight', 'setPump']} />
+
+[See the settings gallery](/gallery/)
 
 ## Requirements
 
-- Android 16 or newer, 64-bit.
+- Android 13 or newer, 64-bit. The Live Update chip needs Android 16; Health Connect and what uses root, Android 14.
+- Before Android 16, the status bar shows your glucose in the notification's icon. Some phones may show Sukrara's logo
+  there instead; the notification and the widgets still have it.
 - To read a sensor: NFC and Bluetooth. Starting a Libre 3 needs a LibreView account.
 - To read a MiniMed 780G: a CareLink account and internet. Without internet, its glucose comes from MiniMed Mobile on
   the same phone, with notification access for Sukrara.
+- To read Dexcom Share: the account of the Dexcom app on the phone with the sensor, and internet on both.
 - To show an Omnipod 5: the Omnipod 5 app on the same phone, with notification access for Sukrara.
+- To show your glucose in the car: Sukrara 0.28 or newer, an up-to-date Android Auto on a wide screen, and notification access for Sukrara.
 - Lock screen widget and status bar text: root with LSPosed.
 
 ## Versions
 
 The GitHub and the Google Play version are the same app, signed with the same key: either one installs over the other
 and keeps your data. F-Droid and Obtainium install the GitHub version. **Settings › About** shows which one you have.
+
+A new version gets to GitHub first. If Google Play says that Sukrara isn't for your phone (Android 13, 14 or 15), install
+the GitHub version.
 
 | | GitHub version | Google Play version |
 |---|---|---|
@@ -118,6 +161,22 @@ sensor back, and Sukrara can take it over again with one tap.
 
 </details>
 
+<details id="dexcom">
+<summary>Can I keep using the Dexcom app?</summary>
+
+Yes, in two ways, neither tested yet with a real Dexcom:
+
+- **The Dexcom app is on this phone:** Sukrara reads a G7, ONE+ or Stelo beside it, over Bluetooth, without internet. A G6 only
+  without the Dexcom app.
+- **It's on another phone, or an iPhone:** Sukrara reads Dexcom Share, for a G6, G7, G7 15 Day or ONE+. In the Dexcom app, turn on
+  **Connections › Share** with at least one follower (you can invite yourself). In Sukrara, choose **Dexcom Share** in **Settings
+  › Source** and sign in with the account of that Dexcom app. A Dexcom Follow account doesn't work.
+
+Dexcom's terms don't allow other apps to sign in, and Dexcom could suspend the account: it's yours, so you decide. Share brings
+only glucose, needs internet, and stops when Dexcom changes something; Sukrara tells you. Keep the Dexcom app's alarms on.
+
+</details>
+
 <details>
 <summary>How fast do followers see my glucose?</summary>
 
@@ -131,7 +190,8 @@ came and get a no-data alert.
 
 Directly: FreeStyle Libre 3 and 3 Plus. Directly, not yet tested on a real one: Dexcom G6, G7 / ONE+ and G7 15 Day /
 Stelo, Accu-Chek SmartGuide, Aidex X / LinX. Through Juggluco, whatever it reads: FreeStyle Libre 2 and 2 Plus,
-Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X. Through a MiniMed 780G pump, the
+Sibionics GS1, CareSens Air, and Dexcom G7 / ONE+, Accu-Chek SmartGuide and Aidex X. Through [Dexcom Share](#dexcom), not
+yet tested either: Dexcom G6, G7, G7 15 Day and ONE+. Through a MiniMed 780G pump, the
 sensor it reads (Instinct, Simplera Sync, Guardian 4), from MiniMed Mobile and CareLink.
 
 </details>
@@ -155,7 +215,7 @@ there.
 <details>
 <summary>Is there an iPhone version?</summary>
 
-No. Followers can use an Android phone or [a Mac](/mac/).
+It's in development. Today followers can use an Android phone or [a Mac](/mac/). <OnWindows>Or [a Windows PC](/windows/).</OnWindows>
 
 </details>
 

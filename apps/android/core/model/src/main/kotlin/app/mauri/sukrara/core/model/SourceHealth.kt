@@ -174,10 +174,12 @@ enum class OnlineHealth {
 /**
  * Why a source brings nothing now ([SourceStatus.Interrupted.problem]): home and Settings › Source say it.
  * [Maintenance] is an expected wait, nothing to fix: every surface says what is happening and until when
- * ([SourceStatus.Interrupted.until]), never in an error's colour. The last four are MiniMed's notification channel
+ * ([SourceStatus.Interrupted.until]), never in an error's colour. Then come MiniMed's notification channel
  * (docs/51 "States and exits", contracts/sources/minimed/health.json): Sukrara can't read notifications
  * ([NotificationAccess]); MiniMed Mobile reconnects to the pump ([PumpOutOfRange]); no status notification from it
- * ([PumpAppQuiet]); it updated and Sukrara's check of it failed ([PumpAppChanged]).
+ * ([PumpAppQuiet]); it updated and Sukrara's check of it failed ([PumpAppChanged]). The last four are the Dexcom app's
+ * notification (docs/56): Sukrara can't read notifications ([DexcomAccess]); the app isn't installed ([DexcomMissing]);
+ * it shows no notification with the glucose ([DexcomQuiet]); an update changed it ([DexcomChanged]).
  */
 enum class SourceProblem {
     NoNewReadings,
@@ -193,4 +195,8 @@ enum class SourceProblem {
     PumpOutOfRange,
     PumpAppQuiet,
     PumpAppChanged,
+    DexcomAccess,
+    DexcomMissing,
+    DexcomQuiet,
+    DexcomChanged,
 }

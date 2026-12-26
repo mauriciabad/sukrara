@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,10 +66,12 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.NotificationStyle
+import app.mauri.sukrara.core.model.PenCatalog
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.RootAccess
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.UNTESTED_PEN_MODELS
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
@@ -78,9 +82,13 @@ import app.mauri.sukrara.designsystem.banner.NoticeTone
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
+import app.mauri.sukrara.designsystem.looks.drawable
+import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.PageBackHandler
+import app.mauri.sukrara.designsystem.motion.ScreenHost
+import app.mauri.sukrara.designsystem.motion.ScreenMotion
 import app.mauri.sukrara.designsystem.notification.GlucoseNotificationChoice
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.root.AccessStepBanner
@@ -88,12 +96,14 @@ import app.mauri.sukrara.designsystem.root.accessStep
 import app.mauri.sukrara.designsystem.rows.DndChoice
 import app.mauri.sukrara.designsystem.rows.Greyable
 import app.mauri.sukrara.designsystem.rows.Greyed
+import app.mauri.sukrara.designsystem.rows.LookImage
 import app.mauri.sukrara.designsystem.rows.UnlockedSoundAnswer
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.greyedWhile
 import app.mauri.sukrara.designsystem.rows.groupCard
 import app.mauri.sukrara.designsystem.rows.groupsBackground
 import app.mauri.sukrara.designsystem.rows.nameRes
+import app.mauri.sukrara.designsystem.rows.onThisAndroid
 import app.mauri.sukrara.designsystem.rows.whyRes
 import app.mauri.sukrara.designsystem.source.DirectReadExplainer
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
@@ -152,22 +162,25 @@ fun SetupScreen(
     val search by viewModel.nearbySearch.collectAsStateWithLifecycle()
     val site by viewModel.site.collectAsStateWithLifecycle()
     val llu by viewModel.llu.collectAsStateWithLifecycle()
+    val dexcom by viewModel.dexcom.collectAsStateWithLifecycle()
     val miniMed by viewModel.miniMed.collectAsStateWithLifecycle()
     val garminApps by viewModel.garminApps.collectAsStateWithLifecycle()
     val garminUpdate by viewModel.garminUpdate.collectAsStateWithLifecycle()
     val direct by viewModel.direct.collectAsStateWithLifecycle()
     val sensor by viewModel.sensor.collectAsStateWithLifecycle()
     val u =
-        ui?.copy(
-            nearby = search,
-            site = site,
-            llu = llu,
-            miniMed = miniMed,
-            garminApps = garminApps,
-            garminUpdate = garminUpdate,
-            direct = direct,
-            sensor = sensor,
-        )
+        ui
+            ?.copy(
+                nearby = search,
+                site = site,
+                llu = llu,
+                dexcom = dexcom,
+                miniMed = miniMed,
+                garminApps = garminApps,
+                garminUpdate = garminUpdate,
+                direct = direct,
+                sensor = sensor,
+            )?.let(viewModel::placed)
             ?: return
     val haptics = rememberHaptics()
     // nothing left to show (the view model decides: the walk's end, the last Finish-setup step, the one step answered)
@@ -188,7 +201,7 @@ fun SetupScreen(
             currentMoveBack()
         }
     }
-    PageBackHandler { viewModel.back(onDone) }
+    PageBackHandler(closes = u.backLeaves) { viewModel.back(onDone) }
     val actions =
         viewModel.actions(
             onOpenSensorSetup,
@@ -286,6 +299,15 @@ data class SetupActions(
     /** *Cancel* on another person a sign-in found: the person read stays. */
     val keepLluPerson: () -> Unit = {},
     val clearLluResult: () -> Unit = {},
+    /** Dexcom Share's step: *Sign in*; on an account without glucose *Try again*, *Use it anyway*, *Change account*. */
+    val connectDexcom: (country: DexcomCountry, name: String, password: String) -> Unit = { _, _, _ -> },
+    val recheckDexcom: () -> Unit = {},
+    val useDexcomAnyway: () -> Unit = {},
+    val changeDexcom: () -> Unit = {},
+    /** *Same person* / *Someone else* on another account ([DexcomWhose]), and *Cancel* (the account read stays). */
+    val answerDexcom: (same: Boolean) -> Unit = {},
+    val cancelDexcomAnswer: () -> Unit = {},
+    val clearDexcomResult: () -> Unit = {},
     /** *Read MiniMed Mobile*: keep the listener bound while shown, look again, *Check again*, its screens, the unit. */
     val miniMedHold: () -> AutoCloseable = { AutoCloseable {} },
     val miniMedRefresh: () -> Unit = {},
@@ -396,6 +418,13 @@ private fun SetupViewModel.actions(
             chooseLlu = ::chooseLlu,
             keepLluPerson = ::keepLluPerson,
             clearLluResult = ::clearLluResult,
+            connectDexcom = ::connectDexcom,
+            recheckDexcom = ::recheckDexcom,
+            useDexcomAnyway = ::useDexcomAnyway,
+            changeDexcom = ::changeDexcom,
+            answerDexcom = ::answerDexcom,
+            cancelDexcomAnswer = ::cancelDexcomAnswer,
+            clearDexcomResult = ::clearDexcomResult,
             miniMedHold = ::miniMedHold,
             miniMedRefresh = ::miniMedRefresh,
             miniMedCheckAgain = ::miniMedCheckAgain,
@@ -441,22 +470,37 @@ fun SetupContent(
     modifier: Modifier = Modifier,
 ) {
     val step = u.step ?: return
-    val reduced = LocalReducedMotion.current
-    // opened from Settings › Source, the two lists are its pages
-    if (u.visit && (step == SetupStep.Pump || step == SetupStep.Source)) {
-        AnimatedContent(
-            step,
-            modifier,
-            transitionSpec = { Motion.fadeThrough(reduced) },
-            label = "source-list",
-        ) { if (it == SetupStep.Pump) ChoosePumpPage(u, actions) else ChooseSourcePage(u, actions) }
-        return
+    // opened from Settings, its steps are pages: one it went on to is over the one before, moving and going back as any
+    if (u.visit) {
+        ScreenHost(u.under + step, { it }, { ScreenMotion.Page }, { actions.back() }, modifier) {
+            // a step that leaves keeps what it showed: Back already dropped the source it was connecting
+            val last = remember { arrayOf(u) }
+            if (it == step) last[0] = u
+            when (it) {
+                SetupStep.Pump -> ChoosePumpPage(last[0], actions)
+                SetupStep.Source -> ChooseSourcePage(last[0], actions)
+                else -> SetupSteps(last[0], it, actions)
+            }
+        }
+    } else {
+        SetupSteps(u, step, actions, modifier)
     }
+}
+
+/** Setup's steps on their own ground: the walk (with its counter), or [step] alone. */
+@Composable
+private fun SetupSteps(
+    u: SetupUi,
+    step: SetupStep,
+    actions: SetupActions,
+    modifier: Modifier = Modifier,
+) {
+    val reduced = LocalReducedMotion.current
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.groupsBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (u.canBack || u.single) {
-                    IconButton(onClick = actions.back) {
+                    IconButton(onClick = LocalPageBack.current ?: actions.back) {
                         Icon(painterResource(R.drawable.sharing_ic_back), contentDescription = stringResource(R.string.sh_setup_back))
                     }
                 } else {
@@ -539,6 +583,7 @@ fun SetupContent(
                                 SourceKind.PhoneApp -> JugglucoStep(u, actions)
                                 SourceKind.Nightscout -> SiteStep(u, actions)
                                 SourceKind.LibreLinkUp -> LluStep(u, actions)
+                                SourceKind.DexcomShare -> DexcomStep(u, actions)
                                 SourceKind.MiniMed -> MiniMedStep(u, actions)
                                 else -> SensorStep(u, actions)
                             }
@@ -609,12 +654,21 @@ internal fun StepButtons(
     greyed: Greyed? = null,
     secondary: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
+    // the keyboard goes with the tap: it covered what the step answers (*Dexcom refused it…*)
+    val focus = LocalFocusManager.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (primary !=
             null
         ) {
             Greyable(greyed) { usable ->
-                Button(onClick = onPrimary, enabled = usable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(primary) }
+                Button(
+                    onClick = {
+                        focus.clearFocus()
+                        onPrimary()
+                    },
+                    enabled = usable,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(primary) }
             }
         }
         for ((label, action) in secondary) {
@@ -710,7 +764,10 @@ private fun ColumnScope.PermissionsStep(
     // Bluetooth is the sensor's: only while Sukrara reads your sensor (or before a source is known). Sharing over Bluetooth
     // asks for it itself when it is turned on; MiniMed, Juggluco and the online sources need none
     val spec = u.facts.spec ?: u.facts.running
-    val items = AlertRequirement.entries.filter { it.inSetup && (it != AlertRequirement.Bluetooth || spec == null || spec.readsSensor) }
+    val items =
+        AlertRequirement.entries.filter {
+            it.inSetup && it.onThisAndroid && (it != AlertRequirement.Bluetooth || spec == null || spec.readsSensor)
+        }
     for (r in items) {
         val ok = r !in u.readiness.missing
         if (r == AlertRequirement.SoundWhenUnlocked) {
@@ -961,6 +1018,20 @@ private fun ColumnScope.HistoryStep(
         StepButtons(stringResource(R.string.sh_setup_continue), actions.historyComing)
         return
     }
+    // Dexcom Share gave its last 24 hours, all it has: the rest is in Tidepool or a file. An account used without glucose
+    // (*Use it anyway*) gave nothing
+    if ((u.facts.spec ?: u.facts.running)?.kind == SourceKind.DexcomShare) {
+        val came = u.dexcom.connection.newest != null
+        val body = if (came) R.string.sh_setup_history_dexcom_body else R.string.sh_setup_history_dexcom_none
+        StepHeader(stringResource(R.string.sh_setup_history_title), stringResource(body))
+        NoticeCard(stringResource(R.string.sh_setup_history_note))
+        StepButtons(
+            stringResource(R.string.sh_setup_history_open),
+            actions.openHistoryImport,
+            secondary = listOf(stringResource(R.string.sh_setup_history_skip) to { actions.skip(SetupStep.History) }),
+        )
+        return
+    }
     // your own site keeps the history: it comes back by itself (#299), nothing to choose
     if ((u.facts.spec ?: u.facts.running)?.online == true) {
         StepHeader(stringResource(R.string.sh_setup_history_coming_title), stringResource(R.string.sh_setup_history_site_coming))
@@ -1066,6 +1137,23 @@ private fun ColumnScope.PensStep(
 ) {
     StepCircle(DsR.drawable.ds_ic_dia_pen)
     StepHeader(stringResource(R.string.sh_setup_pens_title), stringResource(R.string.sh_setup_pens_body))
+    // the pens Sukrara reads: a picture of each model with its name (not rows: there is nothing to choose here)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (pen in PenCatalog.PENS.distinctBy { it.model }) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                LookImage(pen.look.drawable, 96.dp)
+                Text(pen.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                if (pen.model in UNTESTED_PEN_MODELS) {
+                    Text(
+                        stringResource(R.string.sh_setup_pens_untested),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
     if (u.facts.pens == true) {
         NoticeCard(stringResource(R.string.sh_setup_pens_done), icon = DsR.drawable.ds_ic_check_circle)
         StepButtons(stringResource(R.string.sh_setup_continue), actions.completePens, greyed = greyedWhile(u.busy))

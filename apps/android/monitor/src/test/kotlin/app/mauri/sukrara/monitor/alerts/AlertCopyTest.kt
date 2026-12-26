@@ -122,6 +122,8 @@ class AlertCopyTest {
                 "wearer_phoneApp" to NoDataWhy.WearerPhoneApp,
                 "wearer_nightscout" to NoDataWhy.WearerNightscout,
                 "wearer_libreLinkUp" to NoDataWhy.WearerLibreLinkUp,
+                "wearer_dexcomApp" to NoDataWhy.WearerDexcomApp,
+                "wearer_dexcomShare" to NoDataWhy.WearerDexcomShare,
                 "wearer_miniMed" to NoDataWhy.WearerMiniMed,
             )
     }
@@ -232,13 +234,13 @@ class AlertCopyTest {
     /** A body case's reading time: `ageS` or `ageMin` before [AT]. */
     private fun readingAt(c: JsonObject): Long = AT - (c["ageS"]?.jsonPrimitive?.long ?: ((c["ageMin"]?.jsonPrimitive?.int ?: 0) * 60L))
 
-    /** [c] worded on Android in [w] (numbers in [locale]), or null: a case of the Mac's alone. */
+    /** [c] worded on Android in [w] (numbers in [locale]), or null: a case of the Mac's or the iPhone's alone. */
     private fun word(
         c: JsonObject,
         w: XmlWords,
         locale: Locale,
     ): String? {
-        if (c["platform"]?.jsonPrimitive?.content == "mac" || c["device"]?.jsonPrimitive?.content == "mac") return null
+        if (c["platform"]?.jsonPrimitive?.content in setOf("mac", "ios") || c["device"]?.jsonPrimitive?.content == "mac") return null
         val clock = { _: Long -> c["until"]?.jsonPrimitive?.content ?: "" }
 
         fun kind() = AlertKind.fromWire(c.str("kind"))!!
@@ -250,6 +252,22 @@ class AlertCopyTest {
             // a follower's pump alarm (SPEC §8)
             "pump_headline" -> {
                 AlertCopy.pumpHeadline(PumpAlertKind.fromWire(c.str("kind"))!!, w)
+            }
+
+            "sensor_ended" -> {
+                AlertCopy.sensorEndedTitle(w, sure = true)
+            }
+
+            "sensor_ended_body" -> {
+                AlertCopy.sensorEndedBody(w, sure = true)
+            }
+
+            "sensor_ended_unsure" -> {
+                AlertCopy.sensorEndedTitle(w, sure = false)
+            }
+
+            "sensor_ended_unsure_body" -> {
+                AlertCopy.sensorEndedBody(w, sure = false)
             }
 
             "pump_body" -> {

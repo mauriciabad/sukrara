@@ -23,7 +23,8 @@ class UpdateNotificationPorts(
     val channel: String,
     val channelGroup: String,
     val group: String,
-    val post: (Notification) -> Unit,
+    /** Gets what builds the notification: it is built again when the app's language changes. */
+    val post: (() -> Notification.Builder) -> Unit,
     val cancel: () -> Unit,
     val openAbout: () -> Intent,
 )
@@ -57,35 +58,34 @@ class UpdateNotifier(
         automatic: Boolean = false,
         confirm: Intent? = null,
     ) {
-        val n =
+        val build: (() -> Notification.Builder)? =
             when (state) {
-                is UpdateState.Available -> available(state.release)
-                is UpdateState.Downloading -> downloading(state)
-                is UpdateState.Waiting -> waiting(state.release)
-                is UpdateState.Confirm -> confirm(state.release, automatic, confirm)
-                is UpdateState.Installing -> installing(state.release)
-                is UpdateState.Failed -> failed(state.release, state.reason)
+                is UpdateState.Available -> ({ available(state.release) })
+                is UpdateState.Downloading -> ({ downloading(state) })
+                is UpdateState.Waiting -> ({ waiting(state.release) })
+                is UpdateState.Confirm -> ({ confirm(state.release, automatic, confirm) })
+                is UpdateState.Installing -> ({ installing(state.release) })
+                is UpdateState.Failed -> ({ failed(state.release, state.reason) })
                 UpdateState.Checking, UpdateState.UpToDate, UpdateState.Offline -> null
             }
-        if (n == null) {
+        if (build == null) {
             ports.cancel()
             return
         }
         ensureChannel()
-        ports.post(n)
+        ports.post(build)
     }
 
     /** After an automatic update: the new version says what happened, with its release notes. */
     fun updated(release: UpdateRelease) {
         ensureChannel()
-        ports.post(
+        ports.post {
             base()
                 .setContentTitle(ctx.getString(R.string.up_updated, release.version))
                 .setContentText(ctx.getString(R.string.up_updated_text))
                 .addAction(notes(release))
                 .setAutoCancel(true)
-                .build(),
-        )
+        }
     }
 
     fun cancel() = ports.cancel()
@@ -97,7 +97,14 @@ class UpdateNotifier(
             .setGroup(ports.group)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
-            .setContentIntent(PendingIntent.getActivity(ctx, REQ_ABOUT, ports.openAbout(), PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    ctx,
+                    REQ_ABOUT,
+                    ports.openAbout(),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
 
     private fun available(release: UpdateRelease) =
         base()
@@ -105,7 +112,6 @@ class UpdateNotifier(
             .setContentText(ctx.getString(if (release.installable) R.string.up_available_text else R.string.up_available_page))
             .addAction(action(R.string.up_action_update, UpdateReceiver.ACTION_UPDATE))
             .addAction(notes(release))
-            .build()
 
     private fun downloading(state: UpdateState.Downloading) =
         base()
@@ -113,20 +119,18 @@ class UpdateNotifier(
             .setProgress(100, ((state.progress ?: 0f) * 100).toInt(), state.progress == null)
             .setOngoing(true)
             .addAction(action(R.string.up_action_cancel, UpdateReceiver.ACTION_CANCEL))
-            .build()
 
     private fun waiting(release: UpdateRelease) =
         base()
             .setContentTitle(ctx.getString(R.string.up_waiting, release.version))
             .setContentText(ctx.getString(R.string.up_waiting_text))
             .addAction(action(R.string.up_action_cancel, UpdateReceiver.ACTION_CANCEL))
-            .build()
 
     private fun confirm(
         release: UpdateRelease,
         automatic: Boolean,
         intent: Intent?,
-    ): Notification {
+    ): Notification.Builder {
         // Android's own prompt; without it (the process restarted) the button checks and commits again
         val install =
             intent?.let {
@@ -144,7 +148,6 @@ class UpdateNotifier(
             .setContentIntent(install)
             .addAction(Notification.Action.Builder(null, ctx.getString(R.string.up_action_install), install).build())
             .addAction(action(R.string.up_action_cancel, UpdateReceiver.ACTION_CANCEL))
-            .build()
     }
 
     private fun installing(release: UpdateRelease) =
@@ -152,12 +155,11 @@ class UpdateNotifier(
             .setContentTitle(ctx.getString(R.string.up_installing, release.version))
             .setProgress(0, 0, true)
             .setOngoing(true)
-            .build()
 
     private fun failed(
         release: UpdateRelease,
         reason: UpdateFailure,
-    ): Notification {
+    ): Notification.Builder {
         val why =
             when (reason) {
                 UpdateFailure.Download -> R.string.up_failed_download
@@ -172,7 +174,6 @@ class UpdateNotifier(
             .setStyle(Notification.BigTextStyle().bigText(text))
             .addAction(action(R.string.up_action_retry, UpdateReceiver.ACTION_UPDATE))
             .addAction(notes(release))
-            .build()
     }
 
     private fun notes(release: UpdateRelease): Notification.Action {

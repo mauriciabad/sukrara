@@ -79,5 +79,11 @@ class ClinicSendsTest {
             assertEquals(listOf(FlowSend(FlowPlace.Tidepool)), clinicSends(noLv, tp(ok, from, kind)))
         }
         assertEquals(listOf(FlowSend(FlowPlace.Tidepool)), clinicSends(noLv, tp(ok, kind = SourceKind.LibreLinkUp)))
+        assertEquals(listOf(FlowSend(FlowPlace.Tidepool)), clinicSends(noLv, tp(ok, kind = SourceKind.DexcomShare)))
+        val noDexcom = TpSettings(on = true, fromDexcom = false)
+        assertEquals(
+            listOf(FlowSend(FlowPlace.Tidepool, glucose = false)),
+            clinicSends(noLv, tp(ok, noDexcom, SourceKind.DexcomShare)),
+        )
     }
 }

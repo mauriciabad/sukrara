@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.trended
@@ -74,6 +75,18 @@ class ReadAloudTest {
             ReadAloud.sentence(state(60, ageS = 6 * 60), Bands(), GlucoseUnit.MGDL, nowS, en),
         )
         assertEquals(setOf(CardSurface.READ_ALOUD), seen)
+    }
+
+    @Test fun `past the sensor's end it says so after the glucose`() {
+        val past = state().copy(sensor = SensorState.PastEnd(now.minusSeconds(540)))
+        assertEquals(
+            "112 milligrams per decilitre, falling, in range, 2 min ago. Sensor 9 min past its end. Replace sensor",
+            ReadAloud.sentence(past, Bands(), GlucoseUnit.MGDL, nowS, res(Locale.ENGLISH)),
+        )
+        assertEquals(
+            "112 miligramos por decilitro, bajando, en rango, hace 2 min. El sensor lleva 9 min en tiempo extra. Cambiar sensor",
+            ReadAloud.sentence(past, Bands(), GlucoseUnit.MGDL, nowS, res(Locale.forLanguageTag("es"))),
+        )
     }
 
     @Test fun `started again while it speaks, it stops`() {

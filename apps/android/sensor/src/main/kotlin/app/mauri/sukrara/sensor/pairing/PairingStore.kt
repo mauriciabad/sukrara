@@ -204,7 +204,7 @@ class PairingStore(private val secure: SecureStore) {
 
     /**
      * The first Bluetooth pairing after a scan finished: keep its authorization only if [ranWith] (the pairing the
-     * driver used) is still the saved one — same serial, start and PIN. A late call from a driver whose sensor was
+     * driver used) is still the saved one — same serial and PIN (its start may have moved since, [setStart]). A late call from a driver whose sensor was
      * re-scanned meanwhile (new PIN) is ignored, so an old authorization never lands on a new PIN.
      */
     suspend fun setAuthorization(ranWith: Pairing, kAuth: ByteArray) = updateIf({ it.sameSession(ranWith) }) { it.copy(kAuth = kAuth) }
@@ -216,7 +216,7 @@ class PairingStore(private val secure: SecureStore) {
     suspend fun setFound(ranWith: Pairing, address: String, name: String) =
         updateIf({ it.sameScanned(ranWith) }) { it.copy(address = address.uppercase(), deviceName = name) }
 
-    /** The sensor said when its session started (a scanned family): the warm-up and the end count from it. */
+    /** The sensor said when its session started, or the phone's clock was changed: the warm-up and the end count from it. */
     suspend fun setStart(ranWith: Pairing, startEpoch: Long) = updateIf({ it.sameScanned(ranWith) }) { it.copy(startEpoch = startEpoch) }
 
     /** Families a scan finds the same way (G7 10 d and 15 d / Stelo are one radio family). */
@@ -237,5 +237,5 @@ class PairingStore(private val secure: SecureStore) {
     /** The same pairing (family, id and when it was made): a late call from a replaced driver changes nothing. */
     private fun Pairing.sameScanned(o: Pairing) = profile == o.profile && serial == o.serial && pairedAt == o.pairedAt
 
-    private fun Pairing.sameSession(o: Pairing) = serial == o.serial && startEpoch == o.startEpoch && pin.contentEquals(o.pin)
+    private fun Pairing.sameSession(o: Pairing) = serial == o.serial && pin.contentEquals(o.pin)
 }

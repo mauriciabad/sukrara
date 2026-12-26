@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.sensor.SensorInfo
 import app.mauri.sukrara.sensor.SensorLife
 import app.mauri.sukrara.sensor.SensorProfile
+import app.mauri.sukrara.sensor.SensorStart
 import app.mauri.sukrara.sensor.aidex.AidexXDriver
 import app.mauri.sukrara.sensor.ble.BleScanner
 import app.mauri.sukrara.sensor.ble.GattConnector
@@ -34,9 +35,11 @@ import app.mauri.sukrara.sensor.dexcom.G6Driver
 import app.mauri.sukrara.sensor.dexcom.G7Driver
 import app.mauri.sukrara.sensor.juggluco.JugglucoEntry
 import app.mauri.sukrara.sensor.juggluco.JugglucoHistory
+import app.mauri.sukrara.sensor.juggluco.JugglucoPair
 import app.mauri.sukrara.sensor.juggluco.JugglucoSink
 import app.mauri.sukrara.sensor.juggluco.JugglucoSource
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
+import app.mauri.sukrara.sensor.juggluco.JugglucoTurns
 import app.mauri.sukrara.sensor.libre3.Libre3Driver
 import app.mauri.sukrara.sensor.libre3.Libre3Security
 import app.mauri.sukrara.sensor.pairing.Pairing
@@ -96,8 +99,12 @@ class SourceManager internal constructor(
     private val readerApp: () -> String? = { null },
     /** Everything Juggluco holds, brought back once by itself while Juggluco is the source (null: never; tests). */
     val jugglucoHistory: JugglucoHistory? = null,
+    /** Keeps whose readings counted while Juggluco read two sensors, for the next start (#374). */
+    private val rememberTurns: suspend (JugglucoTurns) -> Unit = {},
     /** Wakes a sleeping phone for what brings a sensor gone quiet back: its reconnection, the [watchdog]. */
     private val wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
+    /** The clock that runs on through the phone's sleep and never jumps (ms, `SystemClock.elapsedRealtime`). */
+    private val elapsed: () -> Long = { clock.now().toEpochMilli() },
 ) : ReadingSource {
     companion object {
         /** No reading for this long on a running (not warming, not ended) sensor → restart the link. */
@@ -149,7 +156,22 @@ class SourceManager internal constructor(
             infoState.value = value
         }
     private var latestReading: Instant? = null
+
+    /** The newest reading of the pairing being read ([readsNow]), kept when its link starts over: it isn't warming up again. */
+    private var newestReading: Instant? = null
+
+    /** Whose [newestReading] is: [SensorStatus.Direct.keyOf], or Juggluco's. */
+    private var newestOf: String? = null
+
+    /** When the pairing being read was made (epoch s; 0 = not known: a Libre's scan starts it or takes it over). */
+    private var pairedS = 0L
+
+    /** When the sensor itself said it ended (epoch s); null = it hasn't. A newer reading takes it back. */
+    private var endedAt: Long? = null
     private var link: GattLink? = null
+
+    /** [clock] minus [elapsed] (ms) when the times kept here were noted ([followClock]). */
+    private var clockOffset = clock.now().toEpochMilli() - elapsed()
 
     /** The [watchdog]'s restarts since the last reading. */
     private var restartsInARow = 0
@@ -180,6 +202,14 @@ class SourceManager internal constructor(
      */
     val sensorGlucose: Flow<SensorGlucoseBatch> = _sensorGlucose.asSharedFlow()
 
+    private val _jugglucoPair = MutableStateFlow<JugglucoPair?>(null)
+
+    /** Which sensor's readings come from Juggluco, and the other one it reads now (#374); null = not read, or not said. */
+    val jugglucoPair: StateFlow<JugglucoPair?> = _jugglucoPair.asStateFlow()
+
+    /** [useOther] on the Juggluco being read. */
+    @Volatile private var useOtherNow: ((String) -> Unit)? = null
+
     /** Two apps on one sensor, per pairing ([twoAppsKey]): kept across restarts of the link, reset by a new pairing. */
     private var twoApps: Pair<String, TwoAppsWatch>? = null
 
@@ -191,6 +221,9 @@ class SourceManager internal constructor(
 
     /** When Sukrara last went back on the link after a probe or stepping back (the watchdog counts from it). */
     private var backOnLink: Instant? = null
+
+    /** When the link being read started (the watchdog counts from it). */
+    private var linkStartedAt: Instant = clock.now()
 
     /** Starts following the setting; idempotent. */
     fun start() {
@@ -226,6 +259,9 @@ class SourceManager internal constructor(
     fun stop() {
         started?.cancel()
         started = null
+        // said at once, not once the link has closed: Juggluco is read by this same manager, and the hub would take the old
+        // sensor for the one Juggluco reads (#300)
+        _status.value = SourceStatus.NotStarted
         scope.launch {
             resetState()
             publish(SensorStatus.NotRunning)
@@ -255,6 +291,11 @@ class SourceManager internal constructor(
             twoApps?.second?.free()
             retry()
         }
+    }
+
+    /** *Use the other one* while Juggluco reads two sensors: [serial]'s readings count from now on, while it gives them. */
+    fun useOther(serial: String) {
+        useOtherNow?.invoke(serial)
     }
 
     /** The running sensor's events (null while no sensor is read directly): the person's answers go through it. */
@@ -305,7 +346,9 @@ class SourceManager internal constructor(
                     load.pairing
                 }
             }
+        readsNow(SensorStatus.Direct.keyOf(pairing))
         info = pairing.info
+        pairedS = if (pairing.profile.needsScan) pairing.pairedAt / 1000 else 0
         val core = security
         if (pairing.profile == SensorProfile.Libre3) {
             if (core == null) return publish(SensorStatus.CoreMissing)
@@ -348,8 +391,9 @@ class SourceManager internal constructor(
                 found.name?.let { name -> events.found(name) }
             }
             events.address = address
-            val startedAt = clock.now()
-            launch { watchdog(startedAt) }
+            followClock()
+            linkStartedAt = clock.now()
+            launch { watchdog() }
             if (!pairing.profile.holdsSession) {
                 return@coroutineScope runLink(
                     GattLink(connector, address, driver, events, this, log = log, wakes = wakes),
@@ -374,7 +418,8 @@ class SourceManager internal constructor(
                     link = null
                 }
                 // a new driver for the next connection: this one was closed with its link
-                next = driverFor(pairing, events, core)
+                // from the start as it is now: the pairing read above may be from before the phone's clock was changed
+                next = driverFor(pairing.copy(startEpoch = info?.startEpoch ?: pairing.startEpoch), events, core)
                 probeNow = true
             }
         }
@@ -413,12 +458,12 @@ class SourceManager internal constructor(
                 "two apps: ${watch.failedInRow} sessions without a reading or a start probe: off the link for up to ${TwoAppsWatch.PROBE_MS / 1000} s",
             )
             probing = true
-            val seen = LinkSeen(clock.now().toEpochMilli())
+            val seen = LinkSeen(elapsed())
             val ups =
                 launch {
                     probe.linkUps(address).collect {
                         log("two apps: probe: ACL link up while Sukrara is off it")
-                        seen.up(clock.now().toEpochMilli())
+                        seen.up(elapsed())
                     }
                 }
             try {
@@ -428,11 +473,12 @@ class SourceManager internal constructor(
                     waited += TwoAppsWatch.POLL_MS
                     val up = probe.connected(address)
                     log("two apps: probe ${waited / 1000} s: connection state ${up.words()}")
-                    if (up == true) seen.up(clock.now().toEpochMilli())
+                    if (up == true) seen.up(elapsed())
                 }
             } finally {
                 ups.cancel()
                 probing = false
+                followClock()
                 backOnLink = clock.now()
             }
             if (seen.any) {
@@ -440,7 +486,7 @@ class SourceManager internal constructor(
                 watch.probedHeld()
             } else {
                 log("two apps: no link without Sukrara: reconnecting (radio trouble, or another phone)")
-                watch.probedQuiet(clock.now().toEpochMilli())
+                watch.probedQuiet(elapsed())
             }
             seen.any
         }
@@ -456,17 +502,17 @@ class SourceManager internal constructor(
     ) = coroutineScope {
         publish(SensorStatus.OwnedByAnotherApp(SensorStatus.OwnedByAnotherApp.Cause.Connected))
         interrupted()
-        val seen = LinkSeen(clock.now().toEpochMilli())
-        seen.up(clock.now().toEpochMilli())
-        val ups = launch { probe.linkUps(address).collect { seen.up(clock.now().toEpochMilli()) } }
+        val seen = LinkSeen(elapsed())
+        seen.up(elapsed())
+        val ups = launch { probe.linkUps(address).collect { seen.up(elapsed()) } }
         try {
             var polls = 0
-            while (!seen.free(clock.now().toEpochMilli())) {
+            while (!seen.free(elapsed())) {
                 delay(TwoAppsWatch.POLL_MS)
                 val up = probe.connected(address)
                 // every minute is enough for the log
                 if (polls++ % 6 == 0) log("two apps: stepped back, connection state ${up.words()}")
-                if (up == true) seen.up(clock.now().toEpochMilli())
+                if (up == true) seen.up(elapsed())
             }
         } finally {
             ups.cancel()
@@ -474,6 +520,7 @@ class SourceManager internal constructor(
         log("two apps: the link stayed down ${TwoAppsWatch.FREE_AFTER_MS / 60_000} min: the other app let go, reconnecting")
         // the next connection says Connecting (GattLink), which replaces the state
         watch.free()
+        followClock()
         backOnLink = clock.now()
     }
 
@@ -492,44 +539,42 @@ class SourceManager internal constructor(
         val now = { clock.now().toEpochMilli() }
         return when (pairing.profile) {
             SensorProfile.DexcomG7, SensorProfile.DexcomG7Long -> {
-                G7Driver(pairing, events, now, log)
+                G7Driver(pairing, events, now, elapsed, log)
             }
 
             SensorProfile.DexcomG6 -> {
-                G6Driver(pairing, events, clockMs = now, log = log)
+                G6Driver(pairing, events, clockMs = now, elapsedMs = elapsed, log = log)
             }
 
             SensorProfile.SmartGuide -> {
-                SmartGuideDriver(pairing, events, now, log)
+                SmartGuideDriver(pairing, events, now, elapsed, log)
             }
 
             SensorProfile.AidexX -> {
-                AidexXDriver(pairing, events, now, log)
+                AidexXDriver(pairing, events, now, elapsed, log)
             }
 
             SensorProfile.Libre3, SensorProfile.Juggluco -> {
                 val known = lastLifeCount?.takeIf { it.first == pairing.serial }?.second ?: -1
-                Libre3Driver(pairing, events, checkNotNull(core), clockMs = now, log = log, lastLifeCount = known)
+                Libre3Driver(pairing, events, checkNotNull(core), clockMs = now, log = log, lastLifeCount = known, elapsedMs = elapsed)
             }
         }
     }
 
     /** Restarts the link when a running sensor has sent nothing for [WATCHDOG_MS] (a stuck stack, a silent link). */
-    private suspend fun watchdog(startedAt: Instant) {
+    private suspend fun watchdog() {
         val timer = wakes.timer()
-        timer.running { watch(startedAt, timer) }
+        timer.running { watch(timer) }
     }
 
     /**
      * A look every minute awake. A sleeping phone is woken for one only when a reading is [WATCHDOG_MS] overdue, which every
      * reading puts off: none while the sensor sends, and no more often than the health check once restarts don't help.
      */
-    private suspend fun watch(
-        startedAt: Instant,
-        timer: WakeTimer,
-    ) {
+    private suspend fun watch(timer: WakeTimer) {
         while (true) {
-            val quiet = Duration.between(listOfNotNull(latestReading, startedAt, backOnLink).max(), clock.now()).toMillis()
+            followClock()
+            val quiet = Duration.between(quietSince(), clock.now()).toMillis()
             val left = (WATCHDOG_MS - quiet) / 1000 + 1
             // past it and still here: a warm-up, Bluetooth off, another app on the sensor
             val asleep = if (left > 0 && restartsInARow < 2) maxOf(left, WATCHDOG_TICK_MS / 1000) else SleepPoll.RARE_S
@@ -543,13 +588,45 @@ class SourceManager internal constructor(
             val now = clock.now()
             val i = info
             if (i != null && SensorLife.warming(i, latestReading?.epochSecond, now.epochSecond)) continue
-            val quietSince = maxOf(latestReading ?: startedAt, startedAt, backOnLink ?: startedAt)
-            if (now.toEpochMilli() - quietSince.toEpochMilli() >= WATCHDOG_MS) {
+            if (Duration.between(quietSince(), now).toMillis() >= WATCHDOG_MS) {
                 log("watchdog: no reading for ${WATCHDOG_MS / 60_000} min, restarting the link")
                 restartsInARow++
                 return retry()
             }
         }
+    }
+
+    private fun quietSince(): Instant = listOfNotNull(latestReading, linkStartedAt, backOnLink).max()
+
+    /**
+     * The phone's clock was changed (more than a correction): the times kept here move with it. Else a new reading would
+     * count as older than the last one, and a silent link as fresh, until the clock got back there (#357).
+     */
+    private fun followClock() {
+        val offset = clock.now().toEpochMilli() - elapsed()
+        val by = Duration.ofMillis(offset - clockOffset)
+        if (by.abs().seconds <= SensorStart.JITTER_S) return
+        clockOffset = offset
+        latestReading = latestReading?.plus(by)
+        newestReading = newestReading?.plus(by)
+        lastLive = lastLive?.let { (key, at) -> key to at + by }
+        linkStartedAt += by
+        backOnLink = backOnLink?.plus(by)
+        endedAt = endedAt?.plus(by.seconds)
+        // Juggluco says its sensor's start itself
+        if (running != null) {
+            info =
+                info?.let {
+                    it.copy(
+                        startEpoch = it.startEpoch + by.seconds,
+                        endEpoch = it.endEpoch + by.seconds,
+                        warmupEndEpoch = it.warmupEndEpoch + by.seconds,
+                        scannedEpoch = if (it.scannedEpoch > 0) it.scannedEpoch + by.seconds else 0,
+                    )
+                }
+            if (pairedS > 0) pairedS += by.seconds
+        }
+        log("the phone's clock changed by ${by.seconds} s")
     }
 
     private inner class DirectEvents(private val pairing: Pairing) : SensorEvents {
@@ -573,7 +650,7 @@ class SourceManager internal constructor(
                 }
 
                 LinkStatus.WaitingForSensor -> {
-                    if (w.ended(clock.now().toEpochMilli())) onTrigger()
+                    if (w.ended(elapsed())) onTrigger()
                 }
 
                 is LinkStatus.WarmingUp, is LinkStatus.NoValue, LinkStatus.SensorEnded, is LinkStatus.ConfirmSensor,
@@ -642,6 +719,7 @@ class SourceManager internal constructor(
 
         override fun onReading(reading: Reading) {
             watch?.reading()
+            followClock()
             val last = lastLive?.takeIf { it.first == key }?.second
             if (last != null && !reading.t.isAfter(last)) return deliver(listOf(reading), live = false)
             lastLive = key to reading.t
@@ -658,7 +736,9 @@ class SourceManager internal constructor(
         }
 
         override fun onSensorEnded(serial: String) {
+            followClock()
             val now = clock.now().epochSecond
+            endedAt = now
             info = info?.let { if (it.endEpoch > now) it.copy(endEpoch = now) else it }
             refreshSensor()
         }
@@ -668,7 +748,8 @@ class SourceManager internal constructor(
         }
 
         override fun onSessionStart(startEpoch: Long) {
-            info = SensorLife.fromStart(label, startEpoch, pairing.wearMin, pairing.warmupMin)
+            if (info?.startEpoch != startEpoch) endedAt = null // another session: what the last one said is over
+            info = pairing.infoFrom(startEpoch).copy(serial = label)
             refreshSensor()
             scope.launch { pairings.setStart(pairing, startEpoch) }
         }
@@ -686,6 +767,7 @@ class SourceManager internal constructor(
     // MARK: Juggluco
 
     private suspend fun runJuggluco() {
+        readsNow(SensorProfile.Juggluco.id)
         publish(SensorStatus.Juggluco(JugglucoStatus.FetchingHistory))
         _status.value = SourceStatus.Connecting
         val source = juggluco()
@@ -696,7 +778,8 @@ class SourceManager internal constructor(
                 }
 
                 // what Juggluco names by sensor and life count, of the newest reading's sensor only (a history reaching
-                // into the sensor before must not replace the current one); the LibreView upload decides which family goes
+                // into the sensor before must not replace the current one); the LibreView upload decides which family goes.
+                // Only what counts comes here: never the other sensor's while two are on (#374)
                 override fun onSensorReadings(entries: List<JugglucoEntry>, live: Boolean) {
                     val serial = entries.maxByOrNull { it.reading.t }?.serial ?: return
                     val g =
@@ -723,15 +806,45 @@ class SourceManager internal constructor(
                         refreshSensor()
                     }
                 }
+
+                override fun onPair(pair: JugglucoPair?) {
+                    scope.launch { _jugglucoPair.value = pair }
+                }
+
+                override fun onTurns(turns: JugglucoTurns) {
+                    scope.launch {
+                        // not kept (a full disk): the next start decides again
+                        try {
+                            rememberTurns(turns)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            log("juggluco: whose readings count wasn't saved: ${e.javaClass.simpleName}")
+                        }
+                    }
+                }
             }
         // The blocking SSE read only ends when its call is cancelled: run it in its own job and cancel the call as soon
         // as this source is cancelled (a switch, a restart, stop), so the next source never waits for it.
         coroutineScope {
             val reader = launch(io) { source.run(sink) }
+            useOtherNow = { serial ->
+                launch(io) {
+                    // the change by hand can be made again: Juggluco didn't answer, or wants its API secret
+                    try {
+                        source.use(serial, sink)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log("juggluco: the other sensor: ${e.javaClass.simpleName}")
+                    }
+                }
+            }
             val back = jugglucoHistory?.let { h -> launch(io) { h.run(source) { r -> scope.launch { deliver(r, live = false) } } } }
             try {
                 reader.join()
             } finally {
+                useOtherNow = null
                 source.cancelCall()
                 reader.cancel()
                 back?.cancel()
@@ -741,22 +854,34 @@ class SourceManager internal constructor(
 
     // MARK: state
 
+    /** [sensor] is read from now on: another one's newest reading never counts for it (#343). */
+    private fun readsNow(sensor: String) {
+        if (newestOf == sensor) return
+        newestOf = sensor
+        newestReading = null
+    }
+
     private fun resetState() {
         info = null
+        pairedS = 0
         running = null
+        _jugglucoPair.value = null
         latestReading = null
+        endedAt = null
         _status.value = SourceStatus.NotStarted
     }
 
     /** [live] = the sensor's current value (marks the source live); otherwise history / backfill. */
     private fun deliver(readings: List<Reading>, live: Boolean) {
         if (readings.isEmpty()) return
+        followClock()
         readingsOut.trySend(readings)
         val newest = readings.maxOf { it.t }
         if (latestReading == null || newest > latestReading) {
             latestReading = newest
             restartsInARow = 0
         }
+        if (newestReading.let { it == null || newest > it }) newestReading = newest
         if (live) _status.value = SourceStatus.Live(newest)
         refreshSensor()
     }
@@ -772,6 +897,7 @@ class SourceManager internal constructor(
     }
 
     private fun refreshSensor() {
+        followClock()
         _sensor.value =
             when (val d = _detail.value) {
                 SensorStatus.NoSensor, SensorStatus.NotRunning -> {
@@ -805,5 +931,10 @@ class SourceManager internal constructor(
     }
 
     private fun lifeState(): SensorState =
-        info?.let { SensorLife.state(it, latestReading?.epochSecond, clock.now().epochSecond) } ?: SensorState.Active(null)
+        info?.let {
+            val state = SensorLife.state(it, (latestReading ?: newestReading)?.epochSecond, clock.now().epochSecond, endedAt)
+            // up to its start, and up to its pairing when it was put on while the last one still sent, the stored readings are
+            // the last one's
+            if (state is SensorState.WarmingUp) state.copy(from = Instant.ofEpochSecond(maxOf(it.startEpoch, pairedS))) else state
+        } ?: SensorState.Active(null)
 }

@@ -165,10 +165,11 @@ enum class Freshness(
         /**
          * THE look of the latest reading ([sgv] at [t], its trend's [rate] mg/dL/min and text [band]) at [nowS], behind every card and glyph
          * surface (the Mac's `Freshness.look` is the same rule; both run contracts/graph/freshness). [warmup] = a new
-         * sensor's warm-up time left ("42m"): its own state, before any value. [ended] = the sensor is past its end: while
-         * its readings keep arriving (the value is neither struck nor gone) the value with the [GlucoseLook.ended] flag,
-         * since whether a reading is valid is the sensor's own call and the alerts act on it (#3); once they stop, the
-         * ended state. The value is written in [unit] with [locale]'s decimal separator; [staleS] = the age it turns old
+         * sensor's warm-up time left ("42m"; "" = not known): its own state, before any value. [pastEnd] = the sensor is past
+         * its end and its readings still come (#343): the value as always, with the [GlucoseLook.pastEnd] flag, since whether a
+         * reading is valid is the sensor's own call and the alerts act on it (#3). [ended] = it has ended: its last value while
+         * it is neither struck nor gone, with the [GlucoseLook.ended] flag, then the ended state. The value is written in
+         * [unit] with [locale]'s decimal separator; [staleS] = the age it turns old
          * at ([GlucosePoint.staleS], null = 5 min). Surfaces ask `GlucoseCard.face`.
          */
         fun look(
@@ -178,6 +179,7 @@ enum class Freshness(
             nowS: Long,
             band: Int? = rate?.let(TrendAngle::step),
             ended: Boolean = false,
+            pastEnd: Boolean = false,
             warmup: String? = null,
             unit: GlucoseUnit = GlucoseUnit.MGDL,
             locale: Locale = Locale.getDefault(),
@@ -186,7 +188,7 @@ enum class Freshness(
             val fr = of(t?.let { nowS - it }, staleS)
             return when {
                 warmup != null -> {
-                    GlucoseLook(GlucoseLook.State.WARMING_UP, fr, null, false, null, warmup)
+                    GlucoseLook(GlucoseLook.State.WARMING_UP, fr, null, false, null, warmup.ifEmpty { null })
                 }
 
                 ended && (sgv == null || t == null || !fr.showValue || fr.strike) -> {
@@ -211,6 +213,7 @@ enum class Freshness(
                         rate = rate,
                         band = band,
                         ended = ended,
+                        pastEnd = pastEnd && !ended,
                     )
                 }
             }
@@ -299,8 +302,8 @@ enum class TrendMark {
 
 /**
  * [Freshness.look]'s answer: the [state]; for a value its [text] (number or LO / HI), whether it's [strike]n through
- * and grey, its [trend] (null without a value) and whether the sensor has [ended] while its readings keep arriving (the
- * card adds the "Ended · Replace sensor" pill); [fresh] for the time and the chart.
+ * and grey, its [trend] (null without a value) and whether the sensor is past its end and still sending
+ * ([pastEnd]: the "Replace sensor" pill) or has just [ended] (the "Ended · Replace sensor" pill); [fresh] for the time and the chart.
  */
 data class GlucoseLook(
     val state: State,
@@ -315,7 +318,11 @@ data class GlucoseLook(
     val renew: SensorRenew = SensorRenew.HERE,
     /** The trend's text band (contracts/trend): the text arrow, the words, doubled at ±3; null without a trend. */
     val band: Int? = rate?.let(TrendAngle::step),
+    val pastEnd: Boolean = false,
 ) {
+    /** A value whose sensor's end is behind it: the card's sensor pill ([StatusBadge.sensor]) stands beside it. */
+    val sensorOver: Boolean get() = ended || pastEnd
+
     enum class State {
         /** A value to show (fresh, late or struck through). */
         VALUE,
@@ -326,10 +333,10 @@ data class GlucoseLook(
         /** No reading at all yet. */
         NONE,
 
-        /** The sensor has ended and its readings have stopped (struck or gone): a fresh one shows as a [VALUE]. */
+        /** The sensor has ended and its last reading is old (struck or gone): until then it shows as a [VALUE]. */
         ENDED,
 
-        /** A new sensor warming up: its time left ([warmup]) where the number goes. */
+        /** A new sensor warming up: its time left ([warmup], null = not known) where the number goes. */
         WARMING_UP,
     }
 

@@ -12,8 +12,10 @@ import app.mauri.sukrara.protocol.ble.BleFraming
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
+import kotlin.concurrent.Volatile
 
 /**
  * The follower's protocol over one Bluetooth connection to a wearer's phone, without android.bluetooth (tests drive it
@@ -102,11 +104,14 @@ class NearbyLink(
     /** A notification on TX. */
     fun received(frame: ByteArray): List<Effect> {
         val whole = reassembler.add(frame) ?: return emptyList()
+        return fromOutside("nearby message") { read(whole) }.orEmpty()
+    }
+
+    private fun read(whole: ByteArray): List<Effect> {
         val message = BleMessages.parse(whole) ?: return emptyList()
         return when (message.type) {
             "EVENT" -> {
-                val ev = (message.body as? JsonObject)?.let { SignedEvent.parse(it.toString()) }
-                listOfNotNull(ev?.let { Effect.Event(it) })
+                listOfNotNull(SignedEvent.of(message.body)?.let { Effect.Event(it) })
             }
 
             "INFO" -> {
@@ -171,6 +176,6 @@ class NearbyLink(
         private val random = SecureRandom()
 
         /** 16 fresh random bytes, lowercase hex (B§5). */
-        fun nonce(): String = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+        fun nonce(): String = ByteArray(16).also(random::nextBytes).toHexString()
     }
 }

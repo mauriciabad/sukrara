@@ -239,6 +239,13 @@ class PenMomentTest {
         assertEquals(PenMoment.Leave.Close, PenMoment.leave(typed = false))
     }
 
+    /** The owner, 24 December (#234): carbs that nobody ate would quiet the lows. */
+    @Test fun onceUndoneOnlySaveSavesWhatWasTyped() {
+        assertEquals(PenMoment.Leave.Close, PenMoment.leave(typed = true, undone = true))
+        assertEquals(PenMoment.Leave.Save, PenMoment.leave(typed = true, undone = true, bySave = true))
+        assertEquals(PenMoment.Leave.Close, PenMoment.leave(typed = false, undone = true, bySave = true))
+    }
+
     @Test fun undoIsOnTheMomentOnlyWhileTheReadCanBeUndone() {
         val st = done(Report("P1", created = listOf("a")), listOf(entry("a", 8.5)))
         assertTrue(moment(st).undo)
@@ -256,7 +263,7 @@ class PenMomentTest {
                 readsChannel = "pen.results",
                 checkChannel = "pen.check",
                 group = "info",
-                post = { kind, n -> posted += kind to n },
+                post = { kind, build -> posted += kind to build().build() },
                 cancel = { },
             )
     }
@@ -275,6 +282,8 @@ class PenMomentTest {
         val (kind, n) = p.posted.single()
         assertEquals(PenNotificationPorts.Kind.Read, kind)
         assertEquals("8.5u logged", n.extras.getString(Notification.EXTRA_TITLE))
+        val drop = app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara
+        assertEquals("Sukrara's drop, also on the lock screen", listOf(drop, drop), listOf(n, n.publicVersion).map { it.smallIcon.resId })
         notices.sync(dosesQuestion, emptyList())
         assertEquals(PenNotificationPorts.Kind.Check, p.posted.last().first)
         assertEquals(

@@ -16,6 +16,13 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     public enum Origin: String, Sendable, Codable, Comparable {
         case follower, mac, phone
 
+        /// What this device's own entries are: `mac` on a Mac, `phone` on an iPhone.
+        #if os(macOS)
+            public static let here = Origin.mac
+        #else
+            public static let here = Origin.phone
+        #endif
+
         /// The merge's tie-break on equal `u`: compared by raw value, as both platforms do ("follower" < "mac" < "phone").
         public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     }
@@ -96,7 +103,10 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     /// `s` cut to whole characters within `bytes` UTF-8 bytes.
     public static func truncated(_ s: String, bytes: Int = noteBytes) -> String {
         var out = ""
-        for ch in s where out.utf8.count + String(ch).utf8.count <= bytes { out.append(ch) }
+        for ch in s {
+            guard out.utf8.count + String(ch).utf8.count <= bytes else { break }
+            out.append(ch)
+        }
         return out
     }
 

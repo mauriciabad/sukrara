@@ -262,6 +262,75 @@ interface PumpDao {
     @Query("DELETE FROM pump_bolus WHERE source = :source")
     suspend fun deleteBoluses(source: String)
 
+    @Query("UPDATE OR IGNORE pump_status SET source = :to, attached = 0 WHERE source = :from")
+    suspend fun moveStatus(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE iob SET source = :to WHERE source = :from")
+    suspend fun moveIob(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE auto_dose SET source = :to WHERE source = :from")
+    suspend fun moveDoses(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE delivery SET source = :to WHERE source = :from")
+    suspend fun moveIntervals(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE mode SET source = :to WHERE source = :from")
+    suspend fun moveModes(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE pump_part SET source = :to WHERE source = :from")
+    suspend fun moveParts(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE pump_alarm SET source = :to WHERE source = :from")
+    suspend fun moveAlarms(
+        from: String,
+        to: String,
+    )
+
+    @Query("UPDATE OR IGNORE pump_bolus SET source = :to WHERE source = :from")
+    suspend fun moveBoluses(
+        from: String,
+        to: String,
+    )
+
+    /**
+     * The same person's pump under another source: its rows and status go on as [to]'s, in one transaction. What [to] has
+     * itself is newer and stays (the move may come after its first reads).
+     */
+    @Transaction
+    suspend fun move(
+        from: String,
+        to: String,
+    ) {
+        moveStatus(from, to)
+        moveIob(from, to)
+        moveDoses(from, to)
+        moveIntervals(from, to)
+        moveModes(from, to)
+        moveParts(from, to)
+        moveAlarms(from, to)
+        moveBoluses(from, to)
+        // what [to] had already
+        deleteSource(from)
+    }
+
     /** Another person's pump read by [source]: its rows and status go, in one transaction. */
     @Transaction
     suspend fun deleteSource(source: String) {

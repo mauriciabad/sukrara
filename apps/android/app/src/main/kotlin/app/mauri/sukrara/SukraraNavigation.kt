@@ -33,15 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.NavEntryDecorator
-import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.data.nfc.TagIntents
 import app.mauri.sukrara.core.model.NavTargets
@@ -52,8 +44,6 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.flow.FlowPlace
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.findActivity
-import app.mauri.sukrara.designsystem.motion.ScreenHost
-import app.mauri.sukrara.designsystem.motion.ScreenMotion
 import app.mauri.sukrara.designsystem.openWeb
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.NavigationRow
@@ -68,6 +58,7 @@ import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
+import app.mauri.sukrara.feature.home.panelCard
 import app.mauri.sukrara.feature.home.panelNotification
 import app.mauri.sukrara.feature.home.pump.PumpPage
 import app.mauri.sukrara.feature.home.pump.PumpViewModel
@@ -145,43 +136,47 @@ import app.mauri.sukrara.feature.sharing.R as SharingR
 import app.mauri.sukrara.integrations.R as IntegrationsR
 
 /**
- * The app's screens. Each is a key on the back stack (Navigation 3), drawn by [AppScreens] with the motion
- * [screenMotion] gives it (predictive back included).
+ * The app's screens. Each is a key on the back stack (Navigation 3), with its parent, its motion and its Back
+ * from AppPages.kt.
  */
 @Serializable
-data object HomeRoute : NavKey
+data object HomeRoute : AppRoute
+
+/** Home again, over something half-way that an alarm's *Open Sukrara* found open ([AppBackStack.showHome]). */
+@Serializable
+data object GlucoseRoute : AppRoute
 
 @Serializable
-data object SetupRoute : NavKey
+data object SetupRoute : AppRoute
 
 /** Settings › Sharing: followers, requests, the identity conflict. */
 @Serializable
-data object SharingRoute : NavKey
+data object SharingRoute : AppRoute
 
 @Serializable
-data object ShareRoute : NavKey
+data object ShareRoute : AppRoute
 
 /** An invite link opened on a phone that can't follow with it (it wears the sensor, or follows someone already). */
 @Serializable
 data class InviteHereRoute(
     val link: String,
-) : NavKey
+) : AppRoute
 
 /** "How you appear": the wearer's name and picture for followers (home's profile row, Settings › Sharing). */
 @Serializable
-data object ProfileRoute : NavKey
+data object ProfileRoute : AppRoute
 
 /** Settings › Sharing › Over Bluetooth nearby: its switch, the fix, Pair nearby, the devices nearby. */
 @Serializable
-data object NearbyRoute : NavKey
+data object NearbyRoute : AppRoute
 
 /** Backup: password manager, recovery code, relay backup (home's "Not backed up" card, Settings › Sharing). */
 @Serializable
-data object BackupRoute : NavKey
+data object BackupRoute : AppRoute
 
 /** Backup › Replace this identity: restore another or start fresh over the working one (confirmed). */
 @Serializable
-data object ReplaceIdentityRoute : NavKey
+data object ReplaceIdentityRoute : AppRoute
 
 /** Setup opened on one [step] (Settings › Sharing's Set up opens the identity step); Back returns where it was opened. */
 @Serializable
@@ -196,73 +191,73 @@ data class SetupStepRoute(
     val review: String? = null,
     /** The pump stored with the source picked there (`PumpSystem.id`), not before. */
     val pump: String? = null,
-) : NavKey
+) : AppRoute
 
 @Serializable
-data object DataProblemsRoute : NavKey
+data object DataProblemsRoute : AppRoute
 
 /** Settings › Share with apps (LibreView, Tidepool, Nightscout upload, the xDrip+ server, apps on this phone). */
 @Serializable
-data object AppsRoute : NavKey
+data object AppsRoute : AppRoute
 
 /** Settings › Share with apps › Nightscout upload. */
 @Serializable
-data object NightscoutUploadRoute : NavKey
+data object NightscoutUploadRoute : AppRoute
 
 /** Settings › Import and export › Export data. */
 @Serializable
-data object ExportRoute : NavKey
+data object ExportRoute : AppRoute
 
 /** Settings › Import and export › Import history (also setup's *Bring your history back*). */
 @Serializable
-data object ImportRoute : NavKey
+data object ImportRoute : AppRoute
 
 /**
  * Import history with LibreView's page in Sukrara opened at once (home's and setup's *Bring back 90 days from LibreView*:
  * LibreView has no online way, the person downloads and Sukrara takes the file: docs/52 "LibreView in Sukrara").
  */
 @Serializable
-data object ImportLibreViewRoute : NavKey
+data object ImportLibreViewRoute : AppRoute
 
 /** Export data on everything this phone keeps: setup's *Export CSV first* before a role change deletes it. */
 @Serializable
-data object ExportAllRoute : NavKey
+data object ExportAllRoute : AppRoute
 
 /** Home › Last 24 hours › See all: the Treatments page (#207). */
 @Serializable
-data object TreatmentsRoute : NavKey
+data object TreatmentsRoute : AppRoute
 
 /** The Pump page (S3): the card's shape or its parts' badges. */
 @Serializable
-data object PumpRoute : NavKey
+data object PumpRoute : AppRoute
 
 /** Settings › Share with apps › LibreView. */
 @Serializable
-data object LibreViewRoute : NavKey
+data object LibreViewRoute : AppRoute
 
 /** Settings › Share with apps › Tidepool. */
 @Serializable
-data object TidepoolRoute : NavKey
+data object TidepoolRoute : AppRoute
 
 /** Settings › Insulin pump › Medtrum EasyView (docs/54 I5). */
 @Serializable
-data object MedtrumRoute : NavKey
+data object MedtrumRoute : AppRoute
 
 /** Settings › Insulin pump › Omnipod 5 (docs/54 I4). */
 @Serializable
-data object Omnipod5Route : NavKey
+data object Omnipod5Route : AppRoute
 
 /** Settings › Share with apps › Nightscout API on this phone. */
 @Serializable
-data object NightscoutApiRoute : NavKey
+data object NightscoutApiRoute : AppRoute
 
 /** Settings › Share with apps › Send glucose to apps. */
 @Serializable
-data object BroadcastsRoute : NavKey
+data object BroadcastsRoute : AppRoute
 
 /** Settings › Share with apps › Garmin (Sukrara's link to the watch: the face, later its data field and app). */
 @Serializable
-data object GarminRoute : NavKey
+data object GarminRoute : AppRoute
 
 /**
  * Settings › Share with apps › Garmin › a watch's *Sukrara*: that watch's own settings (the watch as a place, docs/38);
@@ -273,15 +268,15 @@ data class GarminWatchRoute(
     val watch: Long,
     val name: String,
     val page: String? = null,
-) : NavKey
+) : AppRoute
 
 /** Settings › Share with apps › xDrip+ server (also from the Garmin page, for other faces and data fields). */
 @Serializable
-data object XdripRoute : NavKey
+data object XdripRoute : AppRoute
 
 /** Settings › Share with apps › Health Connect (also what Health Connect opens as the privacy rationale). */
 @Serializable
-data object HealthConnectRoute : NavKey
+data object HealthConnectRoute : AppRoute
 
 /** One settings page ([SettingsRoute]) on the back stack: [page] names it, [kind] is an alert kind page's contract id. */
 @Serializable
@@ -290,11 +285,15 @@ data class SettingsKey(
     val kind: String? = null,
     val serial: String? = null,
     val review: Boolean = false,
-) : NavKey {
+) : AppRoute {
     fun route(): SettingsRoute =
         when (page) {
             "pen" -> {
                 serial?.let(SettingsRoute::Pen) ?: SettingsRoute.Pens
+            }
+
+            "penmodel" -> {
+                serial?.let(SettingsRoute::PenModel) ?: SettingsRoute.Pens
             }
 
             "pendoses" -> {
@@ -381,6 +380,10 @@ data class SettingsKey(
 
             "lock" -> {
                 SettingsRoute.LockScreen
+            }
+
+            "car" -> {
+                SettingsRoute.AndroidAuto
             }
 
             "pens" -> {
@@ -521,9 +524,11 @@ data class SettingsKey(
                 SettingsRoute.GraphMarks -> SettingsKey("marks")
                 is SettingsRoute.PartPage -> SettingsKey("graphpart", route.part.name)
                 SettingsRoute.LockScreen -> SettingsKey("lock")
+                SettingsRoute.AndroidAuto -> SettingsKey("car")
                 SettingsRoute.Pens -> SettingsKey("pens")
                 SettingsRoute.PenDetection -> SettingsKey("pendetection")
                 is SettingsRoute.Pen -> SettingsKey("pen", serial = route.serial)
+                is SettingsRoute.PenModel -> SettingsKey("penmodel", serial = route.serial)
                 is SettingsRoute.PenDoses -> SettingsKey("pendoses", serial = route.serial, review = route.review)
                 SettingsRoute.Reliability -> SettingsKey("reliability")
                 SettingsRoute.StatusBar -> SettingsKey("statusbar")
@@ -561,49 +566,45 @@ data class PenTarget(
 
 /** The new-sensor flow: home's Pair sensor, the "Sensor ended" notification, [SensorSetupActivity]. */
 @Serializable
-data object NewSensorKey : NavKey
+data object NewSensorKey : AppRoute
 
 /** THE LibreView account screen (one account for the app): the new-sensor flow, Settings › Sensor, Share with apps › LibreView. */
 @Serializable
-data object LibreViewSignInKey : NavKey
+data object LibreViewSignInKey : AppRoute
 
 /** Settings › Sensor (the settings start page's Sensor row; the new-sensor flow's "change it in Settings › Sensor"). */
 @Serializable
-data object SensorSettingsKey : NavKey
+data object SensorSettingsKey : AppRoute
 
 /** Settings › Sensor › Choose sensor: which one it is, for a source that doesn't say (#315). */
 @Serializable
-data object ChooseSensorKey : NavKey
+data object ChooseSensorKey : AppRoute
 
 /** *Move to the Libre app* (#272): Settings › Sensor, the source picker, the two-apps state, an ended sensor. */
 @Serializable
-data object MoveBackKey : NavKey
+data object MoveBackKey : AppRoute
 
 /** *Keep it in Sukrara* (two apps on one sensor). */
 @Serializable
-data object KeepHereKey : NavKey
+data object KeepHereKey : AppRoute
 
 /** Settings › Source: whose glucose and where it comes from, with the source's own rows (docs/44). */
 @Serializable
-data object SourceKey : NavKey
+data object SourceKey : AppRoute
 
 /** Settings › Source › the service that brings the glucose (Juggluco, a site, LibreLinkUp, MiniMed, another Sukrara). */
 @Serializable
-data object SourceServiceKey : NavKey
+data object SourceServiceKey : AppRoute
 
 /** Settings › Source › *Choose pump* › a pump ([system], a `PumpSystem` id). */
 @Serializable
 data class ConnectPumpKey(
     val system: String,
-) : NavKey
+) : AppRoute
 
 /** Settings › Source › MiniMed › CareLink: the MiniMed source's second channel (docs/51). */
 @Serializable
-data object CareLinkKey : NavKey
-
-/** *Choose pump* and the pump's page are over: what is under them (Settings › Source) shows. */
-private fun NavBackStack<NavKey>.leavePumpLists() =
-    removeAll { it is ConnectPumpKey || it == MedtrumRoute || it == SetupStepRoute(SetupStep.Pump) }
+data object CareLinkKey : AppRoute
 
 /**
  * A pump with a page of its own was picked (*Choose pump*, setup's pump step): true = its page opens. From Settings
@@ -611,7 +612,7 @@ private fun NavBackStack<NavKey>.leavePumpLists() =
  * notification access, EasyView's sign-in), over the step that follows.
  */
 private fun openPump(
-    backStack: NavBackStack<NavKey>,
+    backStack: AppBackStack,
     pump: PumpSystem?,
     visit: Boolean,
 ): Boolean {
@@ -665,76 +666,75 @@ fun SukraraNavigation(
     onPumpShow: () -> Unit = {},
     openSet: Boolean = false,
     onSetShow: () -> Unit = {},
+    openGlucose: Boolean = false,
+    onGlucoseShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
 ) {
-    val backStack = rememberNavBackStack(HomeRoute)
+    val backStack = rememberAppBackStack()
     // Health Connect's "why does this app need it" link: the page that says what is written and why
     val healthShown by rememberUpdatedState(onHealthConnectShow)
     LaunchedEffect(openHealthConnect) {
         if (!openHealthConnect) return@LaunchedEffect
-        if (backStack.last() != HealthConnectRoute) {
-            if (AppsRoute !in backStack) backStack.add(AppsRoute)
-            backStack.add(HealthConnectRoute)
-        }
+        backStack.openFromOutside(HealthConnectRoute)
         healthShown()
     }
-    // the update notification's tap (#188): Settings › About on top of what is open; Back returns there
+    // the update notification's tap (#188): Settings › About
     val aboutShown by rememberUpdatedState(onAboutShow)
     LaunchedEffect(openAbout) {
         if (!openAbout) return@LaunchedEffect
-        val about = SettingsKey("about")
-        if (backStack.last() != about) backStack.add(about)
+        backStack.openFromOutside(SettingsKey("about"))
         aboutShown()
     }
-    // the icon's Help and feedback, App info's Additional settings in the app (#312): on top of what is open
+    // the icon's Help and feedback, App info's Additional settings in the app (#312)
     val settingsShown by rememberUpdatedState(onSettingsShow)
     LaunchedEffect(openSettings) {
-        val page = SettingsKey.of(openSettings ?: return@LaunchedEffect)
-        if (backStack.last() != page) backStack.add(page)
+        backStack.openFromOutside(SettingsKey.of(openSettings ?: return@LaunchedEffect))
         settingsShown()
     }
-    // the set's reminder and the reservoir prompt (their tap): Settings › Infusion set on top of what is open
+    // the set's reminder and the reservoir prompt (their tap): Settings › Infusion set
     val setShown by rememberUpdatedState(onSetShow)
     LaunchedEffect(openSet) {
         if (!openSet) return@LaunchedEffect
-        val set = SettingsKey.of(SettingsRoute.InfusionSet)
-        if (backStack.last() != set) backStack.add(set)
+        backStack.openFromOutside(SettingsKey.of(SettingsRoute.InfusionSet))
         setShown()
     }
-    // the new-time-zone prompt (its tap): the Pump page on top of what is open; Back returns there
+    // an alarm's page, *Open Sukrara*: the glucose, not the page the app was left on
+    val glucoseShown by rememberUpdatedState(onGlucoseShow)
+    LaunchedEffect(openGlucose) {
+        if (!openGlucose) return@LaunchedEffect
+        backStack.showHome()
+        glucoseShown()
+    }
+    // the new-time-zone prompt (its tap): the Pump page
     val pumpShown by rememberUpdatedState(onPumpShow)
     LaunchedEffect(openPump) {
         if (!openPump) return@LaunchedEffect
-        if (backStack.last() != PumpRoute) backStack.add(PumpRoute)
+        backStack.openFromOutside(PumpRoute)
         pumpShown()
     }
-    // a CSV opened with Sukrara (Chrome's Open, Files' Open with, #299): Import history on top of what is open (Back
-    // returns there), which imports it at once or says why not; before setup, over setup (Back returns to it)
+    // a CSV opened with Sukrara (Chrome's Open, Files' Open with, #299): Import history, which imports it at once or
+    // says why not; before setup, over setup (Back returns to it)
     val fileShown by rememberUpdatedState(onFileShow)
     LaunchedEffect(openFile) {
         val file = openFile ?: return@LaunchedEffect
         graph.integrations.openedFile.value = file
-        if (graph.spec.first() == null && SetupRoute !in backStack) backStack.add(SetupRoute)
-        if (backStack.last() != ImportRoute && backStack.last() != ImportLibreViewRoute) backStack.add(ImportRoute)
+        if (graph.spec.first() == null && SetupRoute !in backStack) backStack.push(SetupRoute)
+        if (backStack.last() != ImportLibreViewRoute) backStack.openFromOutside(ImportRoute)
         fileShown()
     }
-    // the pen read card's *Check it* / *Review*: Settings › Insulin pens › that pen (› its last big read), on top of
-    // what is open; Back walks up through the pen's pages
+    // the pen read card's *Check it* / *Review*: Settings › Insulin pens › that pen (› its last big read)
     val penShown by rememberUpdatedState(onPenShow)
     LaunchedEffect(openPen) {
         val target = openPen ?: return@LaunchedEffect
-        val pen = SettingsKey("pen", serial = target.serial)
-        val page = if (target.review) SettingsKey("pendoses", serial = target.serial, review = true) else pen
-        if (backStack.last() != page) {
-            if (SettingsKey("pens") !in backStack) backStack.add(SettingsKey("pens"))
-            if (backStack.last() != pen) backStack.add(pen)
-            if (page != pen) backStack.add(page)
-        }
+        val serial = target.serial
+        backStack.openFromOutside(
+            SettingsKey.of(if (target.review) SettingsRoute.PenDoses(serial, review = true) else SettingsRoute.Pen(serial)),
+        )
         penShown()
     }
-    // a request (a notification tap, also while the app is open) opens the flow once, on top of home
+    // a request (a notification tap, also while the app is open) opens the flow once
     val newSensorShown by rememberUpdatedState(onNewSensorShow)
     val launcher = LocalContext.current
     LaunchedEffect(openNewSensor) {
@@ -748,14 +748,13 @@ fun SukraraNavigation(
                     // a cold start: the source says its sensor's state a moment later
                     withTimeoutOrNull(SENSOR_STATE_WAIT_MS) {
                         graph.monitor.hub.state
-                            .first { it.sensor == SensorState.Ended }
+                            .first { it.sensor == SensorState.Ended || it.sensor is SensorState.PastEnd }
                     } != null
                 }
             if (itsApp != null) {
                 open(launcher, itsApp)
             } else {
-                val key = if (spec?.online == true) SensorSettingsKey else NewSensorKey
-                if (backStack.last() != key) backStack.add(key)
+                backStack.openFromOutside(if (spec?.online == true) SensorSettingsKey else NewSensorKey)
             }
             newSensorShown()
         }
@@ -768,7 +767,7 @@ fun SukraraNavigation(
                 .first()
                 .spec == null && SetupRoute !in backStack
         ) {
-            backStack.add(SetupRoute)
+            backStack.push(SetupRoute)
         }
     }
     // a wearer whose only step left is Bring your history back (setup done before it existed, or the database was
@@ -779,7 +778,7 @@ fun SukraraNavigation(
         if (historyOffered) return@LaunchedEffect
         graph.setup.historyDue.first { it }
         historyOffered = true
-        if (backStack.none { it is SetupRoute || it is SetupStepRoute }) backStack.push(SetupStepRoute(SetupStep.History))
+        if (backStack.routes.none { it is SetupRoute || it is SetupStepRoute }) backStack.push(SetupStepRoute(SetupStep.History))
     }
     // a live follow found behind the source in use at start (link.json `behind`): Settings › Source opens with Keep
     // following {name}?, once per launch (it stays asked there until answered)
@@ -790,8 +789,7 @@ fun SukraraNavigation(
         behindShown = true
         if (SourceKey !in backStack) backStack.push(SourceKey)
     }
-    // an invite link says where it works, on top of whatever is open (Back returns there), once per link: a recreated
-    // activity keeps it
+    // an invite link says where it works, once per link: a recreated activity keeps it
     var handledLink by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(deepLink) {
         val link = deepLink?.toString()
@@ -799,9 +797,9 @@ fun SukraraNavigation(
             handledLink = link
             // the Garmin page works for a wearer and a follower alike; before setup is done, setup is where to act
             if (graph.spec.first() == null) {
-                if (SetupRoute !in backStack) backStack.add(SetupRoute)
-            } else if (backStack.lastOrNull() != GarminRoute) {
-                backStack.push(GarminRoute)
+                if (SetupRoute !in backStack) backStack.push(SetupRoute)
+            } else {
+                backStack.openFromOutside(GarminRoute)
             }
         }
         if (link != null && isInviteLink(deepLink) && link != handledLink) {
@@ -809,15 +807,15 @@ fun SukraraNavigation(
             val spec = graph.spec.first()
             val follow = graph.follower.engine.state.value
             if (spec != null && (!spec.stream || follow.following)) {
-                backStack.push(InviteHereRoute(link))
+                backStack.openFromOutside(InviteHereRoute(link))
             } else {
                 // a phone that can follow: setup's join step starts with the link (whose glucose and the source first if
                 // there is no source yet)
                 graph.setup.pendingInvite.value = link
                 if (spec?.stream == true) {
-                    backStack.push(SetupStepRoute(SetupStep.Join))
+                    backStack.openFromOutside(SetupStepRoute(SetupStep.Join))
                 } else if (SetupRoute !in backStack) {
-                    backStack.add(SetupRoute)
+                    backStack.push(SetupRoute)
                 }
             }
         }
@@ -825,20 +823,21 @@ fun SukraraNavigation(
     val context = LocalContext.current
     val navScope = rememberCoroutineScope()
     // *Example* or *Your data* on the settings pages: one choice while Settings is open, a new one each time it opens
-    val previewChoice = remember(backStack.any { it is SettingsKey }) { PreviewChoice() }
+    val previewChoice = remember(backStack.routes.any { it is SettingsKey }) { PreviewChoice() }
+    val home: @Composable () -> Unit = {
+        HomeScreen(
+            viewModel = viewModel(factory = HomeViewModel.factory(graph.home)),
+            onAction = { route(it, backStack, context, graph.home) },
+            onOpenDataProblems = { backStack.push(DataProblemsRoute) },
+        )
+    }
     Box(modifier) {
         AppScreens(
             backStack = backStack,
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
             entryProvider =
                 entryProvider {
-                    entry<HomeRoute> {
-                        HomeScreen(
-                            viewModel = viewModel(factory = HomeViewModel.factory(graph.home)),
-                            onAction = { route(it, backStack, context, graph.home) },
-                            onOpenDataProblems = { backStack.add(DataProblemsRoute) },
-                        )
-                    }
+                    entry<HomeRoute> { home() }
+                    entry<GlucoseRoute> { home() }
                     entry<TreatmentsRoute> {
                         TreatmentHistoryScreen(
                             viewModel = viewModel(factory = HomeViewModel.factory(graph.home, HomeViewModel.HISTORY_WINDOW)),
@@ -974,16 +973,16 @@ fun SukraraNavigation(
                         SetupScreen(
                             viewModel = viewModel(factory = SetupViewModel.factory(graph.setup)),
                             // the sensor step embeds the new-sensor flow; its Done / Cancel lands back on setup
-                            onOpenSensorSetup = { backStack.add(NewSensorKey) },
+                            onOpenSensorSetup = { backStack.push(NewSensorKey) },
                             onMoveToLibreApp = { backStack.push(MoveBackKey) },
                             thresholdRows = { settings, onThreshold -> AlertThresholdRows(settings, onThreshold) },
                             onExportHistory = { backStack.push(ExportAllRoute) },
-                            onDone = { backStack.remove(SetupRoute) },
+                            onDone = { backStack.pop(SetupRoute) },
                             sendTestAlert = rememberSendTestAlert(graph.settingsUi.deps),
                             onOpenHistoryImport = {
                                 // MiniMed with its CareLink signed in: *Bring back 90 days from CareLink* starts it
                                 graph.integrations.bringBackCareLink()
-                                backStack.remove(SetupRoute)
+                                backStack.pop(SetupRoute)
                                 backStack.push(historyImportRoute(load))
                             },
                             onUpdateGarmin = { app, newer -> updateGarmin(context, backStack, app, newer) },
@@ -1010,7 +1009,7 @@ fun SukraraNavigation(
                                             pump = key.pump,
                                         ),
                                 ),
-                            onOpenSensorSetup = { backStack.add(NewSensorKey) },
+                            onOpenSensorSetup = { backStack.push(NewSensorKey) },
                             onMoveToLibreApp = { backStack.push(MoveBackKey) },
                             thresholdRows = { settings, onThreshold -> AlertThresholdRows(settings, onThreshold) },
                             onExportHistory = { backStack.push(ExportAllRoute) },
@@ -1037,7 +1036,7 @@ fun SukraraNavigation(
                         when (theirs) {
                             true -> {
                                 LaunchedEffect(Unit) {
-                                    backStack.remove(NewSensorKey)
+                                    backStack.pop(NewSensorKey)
                                     backStack.push(SetupStepRoute(SetupStep.Source, yourSensor = true))
                                 }
                             }
@@ -1055,28 +1054,32 @@ fun SukraraNavigation(
                                 if ((source || installed) && !pairHere) {
                                     PumpSensorGate(
                                         onPump = {
-                                            backStack.remove(NewSensorKey)
+                                            backStack.pop(NewSensorKey)
                                             // MiniMed already reads it: nothing to do; else its own step
                                             if (!source) backStack.push(SetupStepRoute(SetupStep.Source))
                                         },
                                         onPairHere = {
                                             if (source) {
                                                 // never paired while MiniMed is the source: the source changes first
-                                                backStack.remove(NewSensorKey)
+                                                backStack.pop(NewSensorKey)
                                                 backStack.push(SetupStepRoute(SetupStep.Source, yourSensor = true))
                                             } else {
                                                 pairHere = true
                                             }
                                         },
-                                        onBack = { backStack.remove(NewSensorKey) },
+                                        onBack = { backStack.pop(NewSensorKey) },
                                     )
                                 } else {
                                     // the ground a group's rows read on (its first step is one)
                                     BareScreen(MaterialTheme.colorScheme.groupsBackground) {
                                         NewSensorRoute(
                                             viewModel = viewModel(factory = graph.sensorUi.newSensorViewModels),
-                                            onSignIn = { backStack.add(LibreViewSignInKey) },
-                                            onDone = { backStack.remove(NewSensorKey) },
+                                            onSignIn = { backStack.push(LibreViewSignInKey) },
+                                            onDone = { backStack.pop(NewSensorKey) },
+                                            onUseDexcomShare = {
+                                                backStack.pop(NewSensorKey)
+                                                backStack.push(SetupStepRoute(SetupStep.Source, review = SourceKind.DexcomShare.id))
+                                            },
                                         )
                                     }
                                 }
@@ -1091,7 +1094,7 @@ fun SukraraNavigation(
                         BareScreen {
                             LibreViewSignInRoute(
                                 viewModel = viewModel(factory = graph.sensorUi.libreViewViewModels),
-                                onBack = { backStack.remove(LibreViewSignInKey) },
+                                onBack = { backStack.pop(LibreViewSignInKey) },
                             )
                         }
                     }
@@ -1133,7 +1136,7 @@ fun SukraraNavigation(
                             openFinishSetup = {
                                 navScope.launch {
                                     graph.setup.continueExtras()
-                                    if (SetupRoute !in backStack) backStack.add(SetupRoute)
+                                    if (SetupRoute !in backStack) backStack.push(SetupRoute)
                                 }
                             },
                             // the Readings, Graph and Metrics pages show home's own panel, redrawn as each setting changes
@@ -1145,6 +1148,7 @@ fun SukraraNavigation(
                             ownNotification = { coloured ->
                                 panelNotification(viewModel(factory = HomeViewModel.factory(graph.home)), coloured)
                             },
+                            ownCard = { panelCard(viewModel(factory = HomeViewModel.factory(graph.home))) },
                             previewChoice = previewChoice,
                             // Import and export's Import history and Export data (`:integrations`' rows and state)
                             dataRows = {
@@ -1319,9 +1323,9 @@ fun SukraraNavigation(
                         SensorSettingsScreen(
                             viewModel = viewModel(factory = SensorSettingsViewModel.factory(graph.sensorSettings)),
                             clock = graph.clock,
-                            onPairNewSensor = { backStack.add(NewSensorKey) },
-                            onSignIn = { backStack.add(LibreViewSignInKey) },
-                            onBack = { backStack.remove(SensorSettingsKey) },
+                            onPairNewSensor = { backStack.push(NewSensorKey) },
+                            onSignIn = { backStack.push(LibreViewSignInKey) },
+                            onBack = { backStack.pop(SensorSettingsKey) },
                             onSensorEnd = { backStack.push(SettingsKey.of(SettingsRoute.SensorEnd)) },
                             onSource = { backStack.push(SourceKey) },
                             onMoveToLibreApp = { backStack.push(MoveBackKey) },
@@ -1332,21 +1336,21 @@ fun SukraraNavigation(
                     entry<ChooseSensorKey> {
                         ChooseSensorScreen(
                             viewModel = viewModel(factory = SensorSettingsViewModel.factory(graph.sensorSettings)),
-                            onBack = { backStack.remove(ChooseSensorKey) },
+                            onBack = { backStack.pop(ChooseSensorKey) },
                         )
                     }
                     entry<MoveBackKey> {
                         MoveBackRoute(
                             viewModel = viewModel(factory = MoveBackViewModel.factory(graph.moveBack)),
-                            onBack = { backStack.remove(MoveBackKey) },
+                            onBack = { backStack.pop(MoveBackKey) },
                             onSeeHere = { backStack.push(SourceKey) },
                         )
                     }
                     entry<KeepHereKey> {
                         KeepHereRoute(
                             viewModel = viewModel(factory = KeepHereViewModel.factory(graph.moveBack.keepHerePort())),
-                            onBack = { backStack.remove(KeepHereKey) },
-                            onScan = { backStack.add(NewSensorKey) },
+                            onBack = { backStack.pop(KeepHereKey) },
+                            onScan = { backStack.push(NewSensorKey) },
                         )
                     }
                     entry<SourceKey> {
@@ -1375,7 +1379,7 @@ fun SukraraNavigation(
                             openInsulinPump = { backStack.push(SettingsKey.of(SettingsRoute.Pump)) },
                             openImport = { backStack.push(ImportRoute) },
                             openClinic = { backStack.push(if (it == FlowPlace.Tidepool) TidepoolRoute else LibreViewRoute) },
-                            onBack = { backStack.remove(SourceKey) },
+                            onBack = { backStack.pop(SourceKey) },
                         )
                     }
                     entry<SourceServiceKey> {
@@ -1383,15 +1387,14 @@ fun SukraraNavigation(
                             graph,
                             openStep = { backStack.push(SetupStepRoute(it)) },
                             openSensor = { backStack.push(SensorSettingsKey) },
-                            openNewSensor = { backStack.add(NewSensorKey) },
+                            openNewSensor = { backStack.push(NewSensorKey) },
                             openImport = { backStack.push(ImportRoute) },
                             openSettingsFrom = { backStack.push(SettingsKey.of(SettingsRoute.SettingsFrom)) },
                             // the source is cleared: setup again, on top of home
                             onLeftStream = {
-                                backStack.retainAll { it == HomeRoute }
-                                backStack.add(SetupRoute)
+                                backStack.restartAt(SetupRoute)
                             },
-                            onBack = { backStack.remove(SourceServiceKey) },
+                            onBack = { backStack.pop(SourceServiceKey) },
                         )
                     }
                     entry<ConnectPumpKey> { key ->
@@ -1415,18 +1418,18 @@ fun SukraraNavigation(
                         CareLinkScreen(
                             graph,
                             openSensor = { backStack.push(SensorSettingsKey) },
-                            onBack = { backStack.remove(CareLinkKey) },
+                            onBack = { backStack.pop(CareLinkKey) },
                             openImport = { backStack.push(ImportRoute) },
                         )
                     }
                     entry<DataProblemsRoute> {
                         val problems by graph.home.dataProblems.collectAsStateWithLifecycle()
-                        LaunchedEffect(problems.isEmpty()) { if (problems.isEmpty()) backStack.remove(DataProblemsRoute) }
+                        LaunchedEffect(problems.isEmpty()) { if (problems.isEmpty()) backStack.pop(DataProblemsRoute) }
                         DataProblemScreen(
                             problems = problems,
                             onCopyReport = { copy(context, it) },
                             onAcknowledge = graph.home::acknowledge,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = { backStack.pop(DataProblemsRoute) },
                             // damaged settings lead straight to the alert levels
                             onOpenAlertSettings = { backStack.push(SettingsKey.of(SettingsRoute.Alerts)) },
                         )
@@ -1434,48 +1437,17 @@ fun SukraraNavigation(
                 },
         )
         // an access request shows over whatever is open, except where the wearer is busy setting up or pairing
-        val busy = backStack.lastOrNull().let { it is SetupRoute || it is SetupStepRoute || it is NewSensorKey || it is LibreViewSignInKey }
+        val busy = backStack.last().let { it is SetupRoute || it is SetupStepRoute || it is NewSensorKey || it is LibreViewSignInKey }
         if (!busy) {
             ApproveHost(viewModel(factory = SharingViewModel.factory(graph.setup.sharing)), graph.setup.laterRequests)
         }
     }
 }
 
-/**
- * The back stack's screens with their entries ([entryDecorators]: saved state and view models per screen), moving
- * between them the way [screenMotion] says; Back pops the top screen.
- */
-@Composable
-private fun AppScreens(
-    backStack: NavBackStack<NavKey>,
-    entryDecorators: List<NavEntryDecorator<NavKey>>,
-    entryProvider: (NavKey) -> NavEntry<NavKey>,
-) {
-    val entries = rememberDecoratedNavEntries(backStack, entryDecorators, entryProvider)
-    ScreenHost(
-        stack = backStack.zip(entries),
-        key = { (_, entry) -> entry.contentKey },
-        motion = { (route, _) -> screenMotion(route) },
-        onBack = { backStack.removeLastOrNull() },
-    ) { (_, entry) -> entry.Content() }
-}
-
-/**
- * How each screen comes and goes (docs/FEATURES.md "Screen motion"). Setup is a flow of its own over the app, with no
- * parent/child relation to what's under it (first run, a single step opened from Settings › Sharing, the history step
- * once per launch, an invite link): it fades through, as the PoC's onboarding did. Every other screen is a page
- * opened from another one with Back returning there: the Settings app's page motion and predictive back.
- */
-fun screenMotion(route: NavKey): ScreenMotion =
-    when (route) {
-        SetupRoute, is SetupStepRoute -> ScreenMotion.FadeThrough
-        else -> ScreenMotion.Page
-    }
-
 /** A data page's *See also* link (docs/35 §7): Sharing, Share with apps, Backup, Import and export. */
 private fun openData(
     page: DataPage,
-    backStack: NavBackStack<NavKey>,
+    backStack: AppBackStack,
 ) {
     backStack.push(
         when (page) {
@@ -1494,7 +1466,7 @@ private fun openData(
  */
 private fun updateGarmin(
     context: Context,
-    backStack: NavBackStack<NavKey>,
+    backStack: AppBackStack,
     app: String,
     newer: Boolean,
 ) {
@@ -1513,13 +1485,8 @@ private fun updateGarmin(
  * Where setup's history step goes: LibreLinkUp's *Bring back 90 days from LibreView* opens LibreView's page in Sukrara at
  * once (its download comes straight back, #299); every other source Import history.
  */
-private fun historyImportRoute(load: AppGraph.SpecLoad?): NavKey =
+private fun historyImportRoute(load: AppGraph.SpecLoad?): AppRoute =
     if (load?.spec?.kind == SourceKind.LibreLinkUp) ImportLibreViewRoute else ImportRoute
-
-/** Adds [key] on top unless it's already there (a double tap opens one page, not two). */
-private fun NavBackStack<NavKey>.push(key: NavKey) {
-    if (lastOrNull() != key) add(key)
-}
 
 /**
  * Setup's *Send a test alert*: Settings' real test alert ([TestAlert.kind], the same notification as an alert's page and
@@ -1533,16 +1500,10 @@ private fun rememberSendTestAlert(deps: SettingsDeps): (() -> Unit)? {
     return remember(settings, kind) { { deps.alertPlayback.sendTest(kind, settings) } }
 }
 
-/** Removes the top-most [key] (equal keys can be lower in the stack; never pop one of those). */
-private fun NavBackStack<NavKey>.pop(key: NavKey) {
-    val i = lastIndexOf(key)
-    if (i >= 0) removeAt(i)
-}
-
 /** Where each home action leads: an in-app destination or the system / another feature's screen. */
 private fun route(
     action: HomeAction,
-    backStack: NavBackStack<NavKey>,
+    backStack: AppBackStack,
     context: Context,
     home: HomeModule,
 ) {
@@ -1557,7 +1518,7 @@ private fun route(
         }
 
         HomeAction.PairSensor -> {
-            backStack.add(NewSensorKey)
+            backStack.push(NewSensorKey)
         }
 
         HomeAction.KeepSensorHere -> {
@@ -1569,7 +1530,7 @@ private fun route(
         }
 
         HomeAction.TakeSensorBack -> {
-            backStack.add(NewSensorKey)
+            backStack.push(NewSensorKey)
         }
 
         HomeAction.SeeGlucoseHere -> {
@@ -1578,7 +1539,7 @@ private fun route(
 
         // no readings from a running sensor: its state, source and account, not a new pairing
         HomeAction.OpenSensor -> {
-            backStack.add(SensorSettingsKey)
+            backStack.push(SensorSettingsKey)
         }
 
         // an online source's state, site and sign-in
@@ -1615,6 +1576,11 @@ private fun route(
         // the guide tip (#303): Settings › Graph and metrics, Back returns home
         HomeAction.OpenGuide -> {
             backStack.push(SettingsKey.of(SettingsRoute.Guide))
+        }
+
+        // the car tip (#366): the page has the switch, Back returns home
+        HomeAction.OpenAndroidAuto -> {
+            backStack.push(SettingsKey.of(SettingsRoute.AndroidAuto))
         }
 
         // #312: a failed alert step, the last crash
@@ -1745,7 +1711,6 @@ private fun route(
         }
 
         is HomeAction.OpenPen -> {
-            backStack.push(SettingsKey("pens"))
             backStack.push(SettingsKey("pen", serial = action.serial))
         }
 

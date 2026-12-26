@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
 import app.mauri.sukrara.feature.sharing.setup.AlertThresholds
+import app.mauri.sukrara.feature.sharing.setup.DexcomSourcePort
 import app.mauri.sukrara.feature.sharing.setup.LluSourcePort
 import app.mauri.sukrara.feature.sharing.setup.MiniMedSetupPort
 import app.mauri.sukrara.feature.sharing.setup.RestoreGate
@@ -69,9 +70,9 @@ interface SourcePort {
     /**
      * Someone else's glucose from now on without a change of [Person] (another person's site, another someone else): what is
      * held is deleted as [set] does for a person change, and the sign-ins that stay wait for their own check; [next] = the
-     * source that reads the new person.
+     * source that reads the new person already, null = none does yet (its account is taken after this).
      */
-    suspend fun leavePerson(next: SourceKind)
+    suspend fun leavePerson(next: SourceKind?)
 
     /**
      * Stores [spec]; a person change deletes the previous person's readings and treatments, a source change keeps them.
@@ -227,10 +228,17 @@ class SetupModule(
     val site: SiteSourcePort = SiteSourcePort.None,
     /** The LibreLinkUp source (sign in, whose glucose); none in a build or test without one. */
     val llu: LluSourcePort = LluSourcePort.None,
+    /** The Dexcom Share source (sign in, whose account); none in a build or test without one. */
+    val dexcom: DexcomSourcePort = DexcomSourcePort.None,
     /** The MiniMed source's notification channel (*Read MiniMed Mobile*); none in a build or test without one. */
     val miniMed: MiniMedSetupPort = MiniMedSetupPort.None,
     /** A sensor is paired on this phone (what a source change says stays). */
     val sensorPaired: suspend () -> Boolean = { false },
+    /**
+     * A source is set up to read (signed in, paired, a site, a follow: the monitoring starter's own rule), whatever it has
+     * brought so far: in use, it is never replaced unasked.
+     */
+    val sourceReads: suspend (SourceSpec) -> Boolean,
     /** A Libre 3 is read on this phone: *LibreLinkUp* opens *Move to the Libre app* instead of a switch (#272). */
     val libre3Read: suspend () -> Boolean = { false },
     /** The family of the sensor read on this phone (a `SensorProfile` id), null = none paired: *In use* on its row. */

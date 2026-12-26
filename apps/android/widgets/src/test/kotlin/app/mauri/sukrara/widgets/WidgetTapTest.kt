@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
@@ -30,7 +31,7 @@ import java.time.Duration
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class WidgetTapTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val now = Instant.parse("2026-10-27T08:00:00Z")
@@ -77,7 +78,7 @@ class WidgetTapTest {
         assertEquals(WidgetTap.NewSensor, widgetTap(context, frame(120, Duration.ofMinutes(25), sensor = SensorState.Ended)))
         assertEquals(
             WidgetTap.NewSensor,
-            widgetTap(context, frame(120, Duration.ofMinutes(6), sensor = SensorState.Active(now.minus(Duration.ofHours(1))))),
+            widgetTap(context, frame(120, Duration.ofMinutes(16), sensor = SensorState.Active(now.minus(Duration.ofHours(1))))),
         )
         // past its end but still sending (#3): a value, so the tap logs a treatment as with any value
         assertEquals(
@@ -102,11 +103,14 @@ class WidgetTapTest {
             val f = frame(120, age, sensor = SensorState.Ended)
             val model = widgetModel(context, f)
             assertEquals(GlucoseLook.State.ENDED, widgetLook(model, f.config.unit).state)
-            assertTrue(SensorLife.ended(model.sensor!!.endS, model.nowS))
+            assertEquals(SensorPhase.ENDED, SensorLife.phase(model.sensor!!, model.latest?.t, model.nowS))
         }
-        // still sending (#3): the value with the ended flag (the card's "Ended · Replace sensor" pill)
-        val sending = frame(120, Duration.ofMinutes(1), sensor = SensorState.Ended)
-        assertTrue(widgetLook(widgetModel(context, sending), sending.config.unit).ended)
+        // it has just ended (#3): its last value with the ended flag (the card's "Ended · Replace sensor" pill)
+        val last = frame(120, Duration.ofMinutes(1), sensor = SensorState.Ended)
+        assertTrue(widgetLook(widgetModel(context, last), last.config.unit).ended)
+        // past its end and still sending (#343): the value with the past-end flag (the "Replace sensor" pill)
+        val sending = frame(120, Duration.ofMinutes(1), sensor = SensorState.PastEnd(now.minusSeconds(540)))
+        assertTrue(widgetLook(widgetModel(context, sending), sending.config.unit).pastEnd)
         val follower = frame(120, Duration.ofMinutes(6), role = SourceSpec.TheirSukrara, sensor = SensorState.Ended)
         assertEquals(GlucoseLook.State.ENDED, widgetLook(widgetModel(context, follower), follower.config.unit).state)
     }

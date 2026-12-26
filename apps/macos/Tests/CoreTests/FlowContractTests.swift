@@ -52,6 +52,7 @@ import Testing
             let stops: [String: [Double]]
             let texts: [Line]
             let ways: [[Double]]
+            let runs: [[Double]]
         }
         struct Line: Decodable {
             let text: String
@@ -113,7 +114,23 @@ import Testing
                 }
                 near(want, got, "\(t.way.from) > \(t.way.to)")
             }
+            near(r.expect.runs.flatMap { $0 }, plan.runs().flatMap { [Double($0.track), $0.start, $0.end] }, "drops")
         }
+    }
+
+    @Test func theDropsKeepTheContractsBeat() {
+        #expect(FlowCases.file.beat == ["every": FlowBeat.every, "rest": FlowBeat.rest])
+        var pace = Dictionary(uniqueKeysWithValues: FlowVia.allCases.map { ($0.rawValue, FlowBeat.pace($0)) })
+        pace["shortest"] = FlowBeat.shortest
+        pace["longest"] = FlowBeat.longest
+        #expect(FlowCases.file.pace == pace)
+        // as Android's: a pt over the internet takes longer than one nearby, and that longer than one within a phone
+        #expect(FlowBeat.took(.internet, 60) == 960 && FlowBeat.took(.bluetooth, 60) == 480)
+        #expect(FlowBeat.took(.phone, 60) == 240 && FlowBeat.took(.either, 300) == FlowBeat.longest)
+        // short runs leave together, whatever their length; a long one still rests
+        #expect(FlowBeat.rest(after: 400) == FlowBeat.every - 400)
+        #expect(FlowBeat.rest(after: 1700) == FlowBeat.every - 1700)
+        #expect(FlowBeat.rest(after: 6000) == FlowBeat.rest)
     }
 
     @Test func theDropStopsAtABreak() {

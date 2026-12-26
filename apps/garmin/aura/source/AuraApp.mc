@@ -34,8 +34,12 @@ class AuraApp extends Application.AppBase {
     // a payload from the background (contracts/watchface/payload), through Garmin; the same run also waits in storage
     // (Link.pickUp at every draw), whichever comes first
     function onBackgroundData(data as Application.PersistableType) as Void {
-        if (Link.take(data, Toybox.Time.now().value(), false)) {
-            AuraData.changed();
+        try {
+            if (Link.take(data, Toybox.Time.now().value(), false)) {
+                AuraData.changed();
+            }
+        } catch (e) {
+            // not a payload, or no room to keep it: the next one comes within 5 min (#365)
         }
     }
 

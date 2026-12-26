@@ -167,8 +167,7 @@ enum DefaultAlertRules {
     }
 
     @Test func surfacesMatchTheRegistry() {
-        let reg = GraphFixtures.object("surfaces/surfaces.json").child("mac")
-        let ids = (reg["surfaces"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.sorted()
+        let ids = Set(GraphFixtures.surfaces().compactMap { $0["id"] as? String }).sorted()
         #expect(CardSurface.allCases.filter { $0 != .test }.map(\.rawValue).sorted() == ids)
     }
 
@@ -183,6 +182,43 @@ enum DefaultAlertRules {
     /// compared here.
     @Test func spanishWordsLayOutTheSameOnEverySurface() throws {
         try checkAllSurfaces(words: .es, android: nil)
+    }
+
+    /// A card in little height (rules.json `lowCard`; the iPhone's rectangular Lock Screen widget is the lowest): its line is
+    /// there whatever was logged, instead of an empty strip, and words in the value's place never stand beside a metric's number.
+    @Test func aLowCardKeepsItsLine() throws {
+        let rule = try #require(GraphFixtures.object("layout/rules.json")["lowCard"] as? [String: Any])
+        #expect(CGFloat(Self.num(rule["beside"])) == GlucoseCard.besideChart)
+        #expect(CGFloat(Self.num(rule["minPlot"])) == GlucoseGraph.minPlot)
+        let scenes = (GraphFixtures.object("layout/scenes.json")["scenes"] as? [[String: Any]] ?? []).map(Self.scene)
+        for c in try #require(rule["cases"] as? [[String: Any]]) {
+            let size = CGSize(width: Self.num(c["w"]), height: Self.num(c["h"])), beside = c["beside"] as? Bool == true
+            let narrow = beside && size.width * 0.32 < GlucoseCard.besideChart
+            var values = 0, words = 0
+            for sc in scenes {
+                let lay = GlucoseCard.draw(
+                    cardContext(size), size: size, readings: sc.readings, marks: sc.marks, now: now,
+                    CardSurface.widgetCombined.style(
+                        GraphConfig(), sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: .en),
+                    GraphPalette.of(dark: false), surface: .widgetCombined, part: .all,
+                    alerts: DefaultAlertRules.alerts(sc.readings, sc.marks, now: now))
+                let at = Comment(rawValue: "\(c["name"] ?? "") · \(sc.id)")
+                if let chart = lay.first("chart")?.box {
+                    #expect((lay.first("chart.plot")?.box?.height ?? 0) >= GlucoseGraph.minPlot, at)
+                    #expect(beside ? chart.minX >= GlucoseCard.besideChart : chart.minX == 0, at)
+                    if beside { #expect(lay.all("slot").isEmpty, at) }
+                }
+                if lay.first("value.number") != nil {
+                    values += 1
+                    #expect(lay.first("chart") != nil, at)
+                } else if narrow {
+                    words += 1
+                    #expect(lay.first("chart") == nil && lay.all("slot").isEmpty, at)
+                }
+            }
+            let seen = Comment(rawValue: "\(c["name"] ?? ""): \(values) with a value, \(words) with words")
+            #expect(values > 10 && (words > 2 || !narrow), seen)
+        }
     }
 
     /// The widgets look like the PoC's (#181, contracts/graph/widgets/poc.json, the PoC's own widget cards): each case
@@ -266,11 +302,10 @@ enum DefaultAlertRules {
     /// Renders every registered surface × size × scene × settings variant in `words` and checks the rules; `android` =
     /// expect.json's answers for the shared rules (nil = not compared).
     private func checkAllSurfaces(words: CardWords, android expect: [String: String]?) throws {
-        let reg = GraphFixtures.object("surfaces/surfaces.json").child("mac")
         let scenesRoot = GraphFixtures.object("layout/scenes.json")
         let rulesRoot = GraphFixtures.object("layout/rules.json")
         let rules = try #require(rulesRoot["rules"] as? [[String: Any]])
-        let entries = reg["surfaces"] as? [[String: Any]] ?? []
+        let entries = GraphFixtures.surfaces()
         var failures = 0
         func fail(_ s: String) {
             failures += 1
@@ -288,9 +323,12 @@ enum DefaultAlertRules {
         // an empty or moved scenes file must fail, not pass with nothing rendered
         try #require(!scenes.isEmpty && !settings.isEmpty && !entries.isEmpty)
         func sizes(_ s: CardSurface) -> [CGSize] {
-            let e = entries.first { $0["id"] as? String == s.rawValue }
-            guard let a = e?["sizes"] as? [[NSNumber]] else { return [.zero] }
-            return a.map { CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue) }
+            let all = entries.filter { $0["id"] as? String == s.rawValue }
+                .flatMap { $0["sizes"] as? [[NSNumber]] ?? [] }
+                .map { CGSize(width: $0[0].doubleValue, height: $0[1].doubleValue) }
+            // a size both apps have is drawn once
+            return all.isEmpty
+                ? [.zero] : all.enumerated().filter { !all[..<$0.offset].contains($0.element) }.map(\.element)
         }
         /// Is a drawn clock time 24-hour? nil = no hour in it (a date).
         func cycleOf(_ t: String) -> Bool? {
@@ -329,12 +367,22 @@ enum DefaultAlertRules {
                             // a surface that puts its parts in boxes of its own (the card guide, Android's
                             // CardLayoutTest `guide` shape): each part in its box, else the whole card at the size
                             let parts: [(CardPart, CGSize)] =
-                                s == .guide
-                                ? [
-                                    (.value, Guide.valueSize),
-                                    (.slots, CGSize(width: Guide.slotsWidth(3), height: Guide.slotsHeight)),
-                                    (.graph, Guide.graphSize),
-                                ] : [(.all, size)]
+                                switch s {
+                                case .guide:
+                                    [
+                                        (.value, Guide.valueSize),
+                                        (.slots, CGSize(width: Guide.slotsWidth(3), height: Guide.slotsHeight)),
+                                        (.graph, Guide.graphSize),
+                                    ]
+                                // the registered sizes are the graph's; the other two are what the camera leaves on each
+                                // side of the narrowest opened Island: (371 - 125) / 2 less its margin
+                                case .island:
+                                    [
+                                        (.value, CGSize(width: 103, height: 44)),
+                                        (.slots, CGSize(width: 103, height: 44)), (.graph, size),
+                                    ]
+                                default: [(.all, size)]
+                                }
                             let lays = parts.map { part, box in
                                 GlucoseCard.draw(
                                     cardContext(box), size: box, readings: data.readings, marks: data.marks, now: now,
@@ -415,6 +463,8 @@ enum DefaultAlertRules {
         let st = r.layouts.first?.style
         let chart = r.layouts.lazy.compactMap { l in l.first("chart")?.box.map { (l, $0) } }.first
         let slots = r.layouts.first { $0.first("slots") != nil }
+        // a low, narrow card whose chart gave way to words (rules.json `lowCard`) is a card without one
+        let graph = r.layouts.contains { $0.first("chart.gone") != nil } ? nil : st?.graph
         func wh(_ w: CGFloat, _ h: CGFloat, _ d: CGFloat) -> String {
             "\(Int((w / d).rounded()))x\(Int((h / d).rounded()))"
         }
@@ -427,9 +477,9 @@ enum DefaultAlertRules {
             // a glyph surface draws the face's mark in the person's style; the matrix renders them in the default
             "arrows": (st?.arrows ?? .turning).rawValue,
             "value": st.map { "\($0.value)" } ?? "glyph",
-            "graph": "\(st?.graph != nil)",
-            "labels": b(st?.graph?.axisLabels), "side": b(st?.graph?.side),
-            "hours": st?.graph.map { "\(Int($0.window / 3600))" } ?? "-",
+            "graph": "\(graph != nil)",
+            "labels": b(graph?.axisLabels), "side": b(graph?.side),
+            "hours": graph.map { "\(Int($0.window / 3600))" } ?? "-",
             "sensorTime": b(st?.sensorTime), "badge": b(st?.badge),
             // what the pills sit on (a surface that paints the card itself) and whether its title says the range;
             // Android writes the ground as Integer.toHexString(argb)

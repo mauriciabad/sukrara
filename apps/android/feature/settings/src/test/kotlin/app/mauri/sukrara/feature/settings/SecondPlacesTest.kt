@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -35,6 +35,8 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorEndActions
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndPrefs
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
+import app.mauri.sukrara.feature.settings.sensorend.currentSensor
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
 import app.mauri.sukrara.graph.GraphSettings
@@ -124,6 +126,26 @@ class SecondPlacesTest {
         compose.onNodeWithText("On on widgets", substring = true).performScrollTo().performClick()
         assertEquals(1, opened)
         assertTrue(runBlocking { GraphSettings.config(settings).first() }.sensorTime(GraphPlace.WIDGETS))
+    }
+
+    /** MiniMed's notification doesn't say until when: no time that would read as the sensor's. */
+    @Test
+    fun `a warm-up without a known end is only that on Sensor end`() {
+        var said = ""
+        show { said = currentSensor(SensorState.WarmingUp(readyAt = null, saidAt = now), now) }
+        compose.waitForIdle()
+        assertEquals("Sensor warming up", said)
+    }
+
+    /** #343: its readings still come, so it hasn't ended. */
+    @Test
+    fun `a sensor past its end is that on Sensor end`() {
+        var said = ""
+        val end = now.minusSeconds(540)
+        show { said = currentSensor(SensorState.PastEnd(end), now) }
+        assertEquals("Past its end since ${ClockText.dateTime(end.epochSecond)}", said)
+        show { said = currentSensor(SensorState.Ended, now) }
+        assertEquals("Ended", said)
     }
 
     @Test

@@ -356,3 +356,99 @@ struct UpdateNotice: View {
         reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
     }
 }
+
+/// A question with an answer that joins, overwrites or ends something for good, or counts insulin twice, where a reflex
+/// Return must not give it:
+/// Return and Escape both take `cancel`. A system dialog can't do that (seen on macOS 27): its first plain button is the
+/// default wherever *Cancel* stands, and once *Cancel* is the default, Escape does nothing. A dialog whose answer has the
+/// destructive role is fine as it is: Return does nothing there.
+struct Question {
+    struct Answer {
+        let title: String
+        var destructive = false
+        let act: () -> Void
+    }
+
+    let title: String
+    let text: String
+    /// What VoiceOver says for `text`, when that differs (amounts in words).
+    var spoken: String?
+    let answers: [Answer]
+    var cancel = L10n.t("Cancel")
+    /// What cancelling does before the sheet closes (never run when its window is closed from elsewhere).
+    var cancelled: () -> Void = {}
+
+    /// *Is it the same person?*, before another site or account is read (`text`: which): joining two people's histories
+    /// can't be undone.
+    static func whose(
+        _ text: String, same: @escaping () -> Void, another: @escaping () -> Void, cancelled: @escaping () -> Void = {}
+    ) -> Question {
+        Question(
+            title: L10n.t("Is it the same person?"), text: text,
+            answers: [
+                .init(title: L10n.t("Same Person"), act: same), .init(title: L10n.t("Someone Else"), act: another),
+            ], cancelled: cancelled)
+    }
+}
+
+extension View {
+    /// Asks `question` in a sheet while `isPresented`. An answer, or `cancelled`, acts, then closes it; `onDismiss` runs once
+    /// the sheet has gone.
+    func question(_ question: Question?, isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            QuestionSheet(question: question) { isPresented.wrappedValue = false }
+        }
+    }
+}
+
+struct QuestionSheet: View {
+    /// The question as it was when it opened: its words stay while the sheet closes, and its answers are about it.
+    @State private var question: Question?
+    @State private var closed = false
+    let close: () -> Void
+
+    init(question: Question?, close: @escaping () -> Void) {
+        _question = State(initialValue: question)
+        self.close = close
+    }
+
+    var body: some View {
+        if let question {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(question.title).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(question.text).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(question.spoken ?? question.text)
+                ViewThatFits(in: .horizontal) {
+                    buttons(question) { answers(question) }
+                    // long names: the answers one under the other
+                    VStack(alignment: .leading, spacing: 8) {
+                        answers(question)
+                        buttons(question) { EmptyView() }
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .padding(20)
+            .frame(width: 440)
+        }
+    }
+
+    private func buttons(_ question: Question, @ViewBuilder leading: @escaping () -> some View) -> some View {
+        DialogButtons(
+            action: question.cancel, cancel: nil, confirm: { finish(question.cancelled) }, leading: leading)
+    }
+
+    private func answers(_ question: Question) -> some View {
+        ForEach(question.answers, id: \.title) { answer in
+            Button(answer.title, role: answer.destructive ? .destructive : nil) { finish(answer.act) }
+        }
+    }
+
+    /// Once: a second click while the sheet closes answers nothing.
+    private func finish(_ act: () -> Void) {
+        guard !closed else { return }
+        closed = true
+        act()
+        close()
+    }
+}

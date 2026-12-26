@@ -1,0 +1,4 @@
+# .NET builds (Directory.Build.props puts them all here)
+/artifacts/
+/.vs/
+*.user

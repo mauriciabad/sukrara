@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.pump.PumpSystem
+import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.feature.sharing.DirectOffer
@@ -148,6 +149,10 @@ data class SetupUi(
     val single: Boolean,
     /** Back shows the previous step ([SetupMachine.previous]); false = Back leaves setup. */
     val canBack: Boolean,
+    /** The steps under this one, the one Back shows last ([SetupViewModel.back]); empty = Back leaves setup. */
+    val under: List<SetupStep> = emptyList(),
+    /** Back leaves setup, or the page the step was opened as: the back gesture shows what is under it. */
+    val backLeaves: Boolean = false,
     /** Opened from Settings on one step (Whose glucose, Where it comes from…): no walk, no step counter. */
     val visit: Boolean = false,
     /** Whose glucose picked on the person step (null = not picked in this visit: what the phone runs on). */
@@ -165,6 +170,8 @@ data class SetupUi(
     val site: SiteUi = SiteUi(),
     /** LibreLinkUp's Connect step (docs/44 step 2). */
     val llu: LluUi = LluUi(),
+    /** Dexcom Share's Connect step (docs/56). */
+    val dexcom: DexcomUi = DexcomUi(),
     /** MiniMed's *Read MiniMed Mobile* step (docs/51). */
     val miniMed: MiniMedSetup = MiniMedSetup(),
     /** A follow this phone left whose wearer hasn't been told yet (their name, "" = unknown); null = none. */
@@ -351,7 +358,8 @@ class SetupViewModel(
                     alertsConfirmed = i.answers.confirmed,
                     updates = i.answers.updates,
                     pens = i.answers.pens,
-                    root = i.answers.root,
+                    root = i.answers.root && NeedsAndroid.rootWorks,
+                    rootWorks = NeedsAndroid.rootWorks,
                     garmin = i.answers.garmin,
                     pump = i.answers.pump?.user,
                     pumpSystem = i.answers.pump?.system,
@@ -452,22 +460,14 @@ class SetupViewModel(
         searching.value = null
         val u = ui.value ?: return onLeave()
         val step = u.step ?: return onLeave()
+        val to = stepsUnder(u).lastOrNull()
         // a source waiting to connect: Back from its Connect step returns to the picker, nothing changed (#267)
-        if (u.connecting != null && step == SetupStep.Sensor) {
-            connecting.value = null
-            if (u.single) alone.value = SetupStep.Source.name else shown.value = SetupStep.Source.name
-            return
-        }
+        if (u.connecting != null && step == SetupStep.Sensor) connecting.value = null
         if (u.single) {
-            // *Choose pump* went on to the source: Back there returns to the pumps, nothing changed
-            if (step == SetupStep.Source && openedOn == SetupStep.Pump && mode.value == Mode.Visit.name) {
-                pendingPump.value = null
-                alone.value = SetupStep.Pump.name
-                return
-            }
-            // Settings › Source's *Whose glucose* goes on to the source: Back there returns to the cards (the pick kept)
-            if (step == SetupStep.Source && openedOn == SetupStep.Person && mode.value == Mode.Visit.name) {
-                alone.value = SetupStep.Person.name
+            if (to != null) {
+                // *Choose pump* went on to the source: Back there returns to the pumps, nothing changed
+                if (to == SetupStep.Pump) pendingPump.value = null
+                alone.value = to.name
                 return
             }
             if (step != SetupStep.History) return onLeave()
@@ -481,11 +481,32 @@ class SetupViewModel(
             }
             return
         }
-        val previous = SetupMachine.previous(step, u.facts) ?: return onLeave()
+        shown.value = (to ?: return onLeave()).name
+    }
+
+    /** The steps under [u]'s, the one Back shows last; empty = Back leaves setup. */
+    private fun stepsUnder(u: SetupUi): List<SetupStep> {
+        val step = u.step ?: return emptyList()
+        if (u.single) {
+            // *Choose pump* and Settings › Source's *Whose glucose* (the pick kept) go on to the source, a source that
+            // switches only once connected (#267) to its Connect step
+            val first = listOfNotNull(openedOn.takeIf { u.visit && (it == SetupStep.Pump || it == SetupStep.Person) })
+            return when {
+                step == SetupStep.Source -> first
+                step == SetupStep.Sensor && u.connecting != null -> first + SetupStep.Source
+                else -> emptyList()
+            }
+        }
+        if (step == SetupStep.Sensor && u.connecting != null) return listOf(SetupStep.Source)
+        val previous = SetupMachine.previous(step, u.facts) ?: return emptyList()
         // someone else's glucose was just picked (not stored yet): no pump was asked on the way here
         val asked = previous != SetupStep.Pump || u.person != Person.Theirs
-        shown.value = (if (asked) previous else SetupStep.Person).name
+        return listOf(if (asked) previous else SetupStep.Person)
     }
+
+    /** [u] with what [back] does there: the steps under it, and whether it leaves setup. */
+    fun placed(u: SetupUi): SetupUi =
+        stepsUnder(u).let { u.copy(under = it, backLeaves = it.isEmpty() && u.join !is JoinUi.Confirm) }
 
     fun readinessFix(r: app.mauri.sukrara.core.model.AlertRequirement) = m.readiness.fix(r)
 
@@ -521,12 +542,16 @@ class SetupViewModel(
         if (busy.value) return
         viewModelScope.launch {
             busy.value = true
+            var running = false
             val change =
                 try {
+                    val replaces = m.sources.stored.first()
+                    // whatever it has delivered so far: a source just connected has no reading yet, and dropping it stops the glucose
+                    running = replaces != null && m.sourceReads(replaces)
                     SourceChange(
                         spec,
                         m.sources.loss(spec),
-                        replaces = m.sources.stored.first(),
+                        replaces = replaces,
                         paired = m.sensorPaired(),
                         link = linkChange(spec),
                         careLinkOnly =
@@ -559,12 +584,6 @@ class SetupViewModel(
             }
             connecting.value = null
             val replaces = change.replaces
-            val running =
-                replaces != null &&
-                    (
-                        (change.paired && replaces.kind == SourceKind.Sensor) || m.hub.state.value.latest
-                            ?.source in replaces.kind.readings
-                    )
             when (
                 SetupMachine.pick(
                     spec,
@@ -782,6 +801,12 @@ class SetupViewModel(
                 m.llu.connection
                     .first()
                     .let { it.signedIn && it.patient.isNotEmpty() && it.health != OnlineHealth.SignedOut }
+            }
+
+            SourceKind.DexcomShare -> {
+                m.dexcom.connection
+                    .first()
+                    .let { it.signedIn && it.health != OnlineHealth.SignedOut }
             }
 
             SourceKind.Nightscout -> {
@@ -1073,6 +1098,111 @@ class SetupViewModel(
 
     /** *Cancel* on another person a sign-in or *Try again* found: the person read stays. */
     fun keepLluPerson() = m.llu.keepPerson()
+
+    private val dexcomAttempt = MutableStateFlow(DexcomUi())
+
+    /** Dexcom Share's Connect step: the saved account, its health, the last attempt and what it waits for. */
+    val dexcom: StateFlow<DexcomUi> =
+        combine(m.dexcom.connection, dexcomAttempt) { c, a -> a.copy(connection = c) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DexcomUi())
+
+    /** *Sign in* on Dexcom Share's step: one tap, one try; nothing tries again by itself (retries lock the account). */
+    fun connectDexcom(
+        country: DexcomCountry,
+        name: String,
+        password: String,
+    ) = dexcomTry { m.dexcom.connect(country, name, password) }
+
+    /** *Try again* while the account has no glucose. */
+    fun recheckDexcom() = dexcomTry { m.dexcom.recheck() }
+
+    /** *Use it anyway*: read though it has no glucose yet. */
+    fun useDexcomAnyway() = dexcomTry { m.dexcom.useAnyway() }
+
+    /** *Change account* on an account without glucose: it is dropped, the one read stays. */
+    fun changeDexcom() {
+        if (dexcomAttempt.value.connecting) return
+        m.dexcom.discard()
+        dexcomAttempt.value = DexcomUi()
+    }
+
+    /**
+     * Whose the other account is ([DexcomUi.whose]): [same] = the same person's, the history stays; else someone else's:
+     * what goes is said first, then the history goes and the account is read. Your own glucose becomes someone else's
+     * with it.
+     */
+    fun answerDexcom(same: Boolean) {
+        val asked = dexcomAttempt.value.whose ?: return
+        if (!same && !asked.deleting) {
+            dexcomAttempt.value = dexcomAttempt.value.copy(whose = asked.copy(deleting = true))
+            return
+        }
+        dexcomAttempt.value = dexcomAttempt.value.copy(whose = null)
+        dexcomTry {
+            if (!same) {
+                m.resetAlerts()
+                if (asked.person == Person.Yours) {
+                    m.sources.set(SourceSpec(Person.Theirs, SourceKind.DexcomShare))
+                } else {
+                    m.sources.leavePerson(null)
+                }
+            }
+            m.dexcom.accept(same)
+        }
+    }
+
+    /** *Cancel*: the account read stays, nothing changed. */
+    fun cancelDexcomAnswer() {
+        m.dexcom.discard()
+        dexcomAttempt.value = DexcomUi()
+    }
+
+    /** Typing again clears the last answer. */
+    fun clearDexcomResult() {
+        if (dexcomAttempt.value.result != null) dexcomAttempt.value = dexcomAttempt.value.copy(result = null)
+    }
+
+    /** The question another account asks, null = none: only while Dexcom Share is read here, with a history to lose. */
+    private suspend fun whoseDexcom(): DexcomWhose? {
+        val running =
+            m.sources.running
+                .first()
+                ?.takeIf { it.kind == SourceKind.DexcomShare } ?: return null
+        val loss = m.sources.held() ?: return null
+        return DexcomWhose(running.person, loss)
+    }
+
+    private fun dexcomTry(call: suspend () -> DexcomConnectOutcome) {
+        if (dexcomAttempt.value.connecting) return
+        val waited = dexcomAttempt.value.waiting
+        dexcomAttempt.value = DexcomUi(connecting = true, waiting = waited)
+        viewModelScope.launch {
+            val r =
+                try {
+                    val first = call()
+                    val asked = if (first == DexcomConnectOutcome.Whose) whoseDexcom() else null
+                    if (asked != null) {
+                        dexcomAttempt.value = DexcomUi(waiting = waited, whose = asked)
+                        return@launch
+                    }
+                    // nothing to lose, or another source is read until this one connects (it asked when it was picked)
+                    if (first == DexcomConnectOutcome.Whose) m.dexcom.accept(false) else first
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("Sukrara.setup", "dexcom share connect failed: ${e.javaClass.simpleName}")
+                    DexcomConnectOutcome.Unreachable
+                }
+            val connected = r == DexcomConnectOutcome.Connected
+            dexcomAttempt.value = DexcomUi(waiting = !connected && (waited || r == DexcomConnectOutcome.NoGlucose), result = r)
+            // read from now on: Dexcom Share replaces the source waiting for it, and monitoring reads it now (the step
+            // waits for its first reading)
+            if (connected) {
+                switchWhenConnected()
+                m.startMonitoring()
+            }
+        }
+    }
 
     /** *Read MiniMed Mobile*: MiniMed's notification channel as the step shows it. */
     val miniMed: StateFlow<MiniMedSetup> =

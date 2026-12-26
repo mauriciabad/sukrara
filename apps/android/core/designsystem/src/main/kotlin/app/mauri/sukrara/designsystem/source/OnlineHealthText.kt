@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.designsystem.agoText
 import java.time.Instant
 
 /**
@@ -34,20 +35,8 @@ fun onlineHealthText(
     val llu = kind == SourceKind.LibreLinkUp
     // the MiniMed source's CareLink channel: Medtronic's words (the Mac's CareLinkStatus)
     if (kind == SourceKind.MiniMed) careLinkText(health, since)?.let { return it }
-    val ago =
-        newest?.let {
-            // under a minute old: *just now*, never "0 minutes ago" (Android's minute resolution says that)
-            if (now.toEpochMilli() - it.toEpochMilli() < DateUtils.MINUTE_IN_MILLIS) {
-                stringResource(R.string.ds_online_just_now)
-            } else {
-                DateUtils
-                    .getRelativeTimeSpanString(
-                        it.toEpochMilli(),
-                        now.toEpochMilli(),
-                        DateUtils.MINUTE_IN_MILLIS,
-                    ).toString()
-            }
-        }
+    val ago = newest?.let { agoText(it, now) }
+    if (kind == SourceKind.DexcomShare) dexcomShareText(health, ago)?.let { return it }
     return when (health) {
         OnlineHealth.Connecting -> {
             stringResource(R.string.ds_online_connecting)
@@ -145,6 +134,39 @@ private fun careLinkText(
         }
 
         else -> {
+            null
+        }
+    }
+
+/** Dexcom Share's own words for [health] (null = the shared words): the wearer's phone and its app are where to look. */
+@Composable
+private fun dexcomShareText(
+    health: OnlineHealth,
+    ago: String?,
+): String? =
+    when (health) {
+        OnlineHealth.NoNewReadings -> {
+            ago?.let { stringResource(R.string.ds_online_dexcom_no_new, it) } ?: stringResource(R.string.ds_online_dexcom_no_glucose)
+        }
+
+        OnlineHealth.SignedOut -> {
+            stringResource(R.string.ds_online_dexcom_signed_out)
+        }
+
+        OnlineHealth.Unreachable -> {
+            stringResource(R.string.ds_online_dexcom_unreachable)
+        }
+
+        OnlineHealth.RateLimited -> {
+            stringResource(R.string.ds_online_dexcom_rate_limited)
+        }
+
+        // Share has neither terms to accept nor people to pick, and no announced maintenance
+        OnlineHealth.Stopped, OnlineHealth.ActionNeeded, OnlineHealth.NotShared, OnlineHealth.Maintenance -> {
+            stringResource(R.string.ds_online_dexcom_stopped)
+        }
+
+        OnlineHealth.Connecting, OnlineHealth.Live, OnlineHealth.Late, OnlineHealth.Offline, OnlineHealth.WarmingUp -> {
             null
         }
     }

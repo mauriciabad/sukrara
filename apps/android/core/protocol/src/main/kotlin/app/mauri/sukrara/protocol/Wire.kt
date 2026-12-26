@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol
 
+import java.lang.Math
+
 /**
  * The fixed numbers and opaque tags of CGM-over-Nostr protocol v2 (contracts/protocol/PROTOCOL-v2.md). Changing any
  * value here breaks every follower in the field: a spec change lands in the spec, Android and Mac together.
@@ -44,6 +46,12 @@ object Wire {
     /** A follower's `version` notice (PROTOCOL-v2 "Version notice"): a week, sent again at most daily while it lasts. */
     const val TTL_VERSION = 7 * DAY
 
+    /**
+     * A message of an older version says that the wearer's phone needs to update only when it was sent this recently
+     * (PROTOCOL-v2 "Another version"): twice the longest *Upload interval*, so a phone in use always has one.
+     */
+    const val VERSION_WINDOW = 2 * HOUR
+
     /** A follower's `leave` (PROTOCOL-v2 "Leave"): kept on the relays a year, so a wearer's phone off for long still gets it. */
     const val TTL_LEAVE = 365 * DAY
 
@@ -57,7 +65,7 @@ object Wire {
     val DEFAULT_RELAYS = listOf("wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom", "wss://relay.snort.social")
 
     /** `H(x) = hex(sha256(x))[:32]` */
-    fun h(x: String): String = Hex.encode(Hex.sha256(x.toByteArray())).substring(0, 32)
+    fun h(x: String): String = Hex.encode(Hex.sha256(x.encodeToByteArray())).substring(0, 32)
 
     /** `gk_n = hex(sha256(G_n.pub bytes))[:8]` — names an epoch in tags. */
     fun gk(readKey: PublicKeyHex): String = Hex.encode(Hex.sha256(readKey.bytes())).substring(0, 8)

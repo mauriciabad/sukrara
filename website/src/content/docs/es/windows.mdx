@@ -1,0 +1,187 @@
+---
+title: Sukrara para Windows
+description: Tu glucosa y tu bomba de insulina en la barra de tareas de Windows, o flotando sobre las demás ventanas, con las alarmas, los tratamientos y el informe de glucosa del móvil. Sigue a Sukrara para Android por Bluetooth o por internet. Windows 10 y 11, gratis.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Download from '../../../components/Download.astro';
+import Gallery from '../../../components/Gallery.astro';
+import OnWindows from '../../../components/OnWindows.astro';
+import VersionBefore from '../../../components/VersionBefore.astro';
+import WindowsSources from '../../../components/WindowsSources.astro';
+
+Tu glucosa en la barra de tareas, junto al reloj, con las mismas alarmas que el móvil. Sigue a un móvil con
+[Sukrara para Android](/es/android/): el tuyo, o el de la persona a la que cuidas.
+
+<OnWindows>
+  <p slot="before"><strong>Sukrara para Windows aún no ha salido.</strong> Esta página cuenta qué hará y cómo la conseguirás. Hasta entonces puedes seguir a alguien en un [móvil Android](/es/android/) o en [un Mac](/es/mac/).</p>
+</OnWindows>
+
+<Gallery shots={[['winPanel', 300], ['winHome', 460]]} />
+
+## Descarga
+
+<Download app="windows" />
+
+<Steps>
+
+1. Descarga el instalador. Casi todos los PC tienen un procesador Intel o AMD; si el tuyo tiene uno ARM, elige ese. Windows
+   te lo dice en **Configuración › Sistema › Información**.
+2. Compara su suma de comprobación y ábrelo. [Windows te avisará](#windows-te-avisará).
+3. Abre Sukrara y sigue a alguien: pega su enlace de invitación, escanea su código QR o empareja por Bluetooth cerca. O haz
+   que lea [otra fuente](#qué-hace).
+4. Confirma tus niveles de alerta y elige dónde quieres ver tu glucosa.
+
+</Steps>
+
+### Windows te avisará
+
+Sukrara la hace una sola persona y no está firmada con un certificado de pago, así que Windows no sabe quién la ha hecho.
+Dice *Windows protegió su PC*. Para instalarla, pulsa **Más información**, comprueba que el nombre es
+`Sukrara-…-Setup.exe` y luego **Ejecutar de todas formas**.
+
+Ese aviso está por algo. Sáltatelo solo con un archivo descargado de esta página, y solo después de compararlo: abre
+PowerShell en tu carpeta Descargas, escribe `Get-FileHash .\Sukrara-*-Setup.exe` y compara todo lo que responde con la suma
+de comprobación que hay bajo el botón de descarga. Si cambia un solo carácter, elimina el archivo. Las actualizaciones
+siguientes las comprueba la propia Sukrara.
+
+En algunos PC, *Control inteligente de aplicaciones* la bloquea sin ese botón: allí Sukrara no se puede instalar. No
+recomendamos desactivar esa protección.
+
+## Qué hace
+
+- Tu glucosa, su flecha y las últimas 3 horas en la barra de tareas. O flotando sobre las demás ventanas, en tres tamaños.
+  O solo el icono de Sukrara.
+- Un clic abre el panel: tu glucosa, la gráfica y tus tratamientos. En la ventana lo tienes todo más grande.
+- Se ve y suena como el móvil, con las mismas alertas. Una muy baja se queda en pantalla y suena hasta que respondes.
+- Añade insulina, hidratos y notas al registro de quien lleva el sensor, si lo permite.
+- Un informe de glucosa de 1 a 90 días, con exportación CSV.
+- [Tu bomba de insulina](/es/pumps/): la que muestra tu móvil, o directamente de CareLink, Nightscout o Medtrum EasyView.
+- Tu glucosa leída en voz alta con Ctrl+Alt+Mayús+G, desde cualquier app.
+
+<WindowsSources />
+
+Con una MiniMed 780G y Sukrara en tu móvil, sigue al móvil: un usuario de CareLink solo mantiene la sesión en un dispositivo.
+
+<Gallery shots={[['winTreatment', 380], ['winReport', 380]]} />
+
+## Qué no puede hacer
+
+- **Avisarte con el PC suspendido o apagado.** Entonces no suena nada. Deja activadas las alertas de tu móvil, y no dejes
+  que el PC se suspenda si cuentas con él de noche.
+- **Avisarte antes de que inicies sesión.** Tras un reinicio, también los que Windows hace de noche, Sukrara se abre más o menos
+  un minuto después de iniciar sesión: Windows hace esperar a estos programas.
+- **Avisarte mientras otra persona usa el PC** con su propia cuenta de Windows.
+- **Avisarte con sus notificaciones desactivadas.** Entonces tampoco suena una muy baja. El panel lo dice.
+- **Sonar en un PC silenciado.** Sus alertas suenan tan alto como el PC.
+- **Widgets.** El panel de widgets de Windows no tiene ninguno de Sukrara.
+
+## Si Sukrara se detiene
+
+Se vuelve a abrir sola tras un fallo. Si no puede, Windows muestra *Puede que Sukrara se haya detenido* un poco después de
+cuando habría sonado la alerta *Sin datos*. No lo hace si desactivaste esa alerta, o si cerraste Sukrara con **Salir de
+Sukrara**.
+
+## Ajustes
+
+Ordenados como en el móvil y en el Mac, con una página para la barra de tareas.
+
+<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />
+
+[Ver la galería de ajustes, también con los del móvil y los del Mac](/es/gallery/)
+
+## Requisitos
+
+- Windows 10 (versión 1809 o posterior) o Windows 11, de 64 bits, con procesador Intel, AMD o ARM.
+- Un móvil con [Sukrara para Android](/es/android/) al que seguir, u otra fuente: Juggluco en la misma red, un sitio de
+  Nightscout, LibreLinkUp, Dexcom Share o CareLink.
+
+## Aún sin probar
+
+Hasta ahora ha seguido a un móvil en un PC con Windows 11. Nadie ha probado:
+
+- **Una muy baja de verdad.** Su alerta solo ha sonado en pruebas. Deja activadas las alertas de tu móvil.
+- **Otra fuente con una cuenta real**, como LibreLinkUp o Dexcom Share.
+- **Windows 10**, o un PC con procesador ARM.
+- **El código QR de una invitación con la cámara del PC.** Si no funciona, pega el enlace.
+- **El Narrador**, o una segunda pantalla.
+
+## Versiones
+
+Sukrara busca una versión nueva una vez al día y te pregunta antes de reiniciarse para instalarla (**Ajustes › General ›
+Actualizaciones**). Antes comprueba la firma de cada actualización. Reiniciarse tarda unos segundos, en los que no hay
+alertas: hazlo mientras estés en el PC, para ver que vuelve.
+
+Si Sukrara en este PC y en el móvil no leen la misma versión, el panel dice cuál actualizar.
+
+{/* The app opens /windows/#back: the same anchor here, so the Spanish page lands on this section too. */}
+<span id="back"></span>
+
+### Volver a la versión anterior
+
+Si una actualización no se abre, pulsa **Volver a la anterior** en el aviso, o instala desde aquí la versión anterior. Si
+Volver a la anterior no hace nada, vuelve a instalar Sukrara: tus datos siguen ahí. Revisa primero tus alertas. Hasta entonces
+este PC no da ninguna: deja activadas las de tu móvil.
+
+Si la nueva guarda tu historial de otra forma, lo ves como estaba antes de la actualización; lo que llegó después se conserva, y la
+versión nueva lo vuelve a mostrar. Algunos ajustes pueden volver a su valor inicial, y quizá tengas que volver a iniciar sesión o a
+seguir a alguien.
+
+<VersionBefore />
+
+## Preguntas
+
+<details>
+<summary>¿Necesito una cuenta o un servicio en la nube?</summary>
+
+No. Sigue directamente a un móvil con Sukrara para Android: por Bluetooth cerca, o por relés de Nostr desde cualquier sitio,
+cifrado de extremo a extremo. Otra fuente, como LibreLinkUp o Dexcom Share, usa la cuenta que tengas allí.
+
+</details>
+
+<details id="dexcom">
+<summary>Tengo un Dexcom y no un móvil Android. ¿Puedo verlo en el PC?</summary>
+
+Sí, con Dexcom Share, aunque nadie lo ha probado aún con un Dexcom real. Funciona con un G6, G7, G7 15 Day u ONE+, y la app
+Dexcom en cualquier móvil, también un iPhone. En esa app, activa **Conexiones › Share** con al menos un seguidor (puedes invitarte
+a ti). En la configuración inicial de Sukrara elige **No · Leerla aquí**, luego **Dexcom Share**, e inicia sesión con la cuenta de esa
+app Dexcom.
+
+Las condiciones de Dexcom no permiten que otras apps inicien sesión, y Dexcom podría suspender la cuenta: es tuya, así que
+decides tú. Share solo trae la glucosa, necesita internet y se para cuando Dexcom cambia algo; Sukrara te avisa. Deja activadas las
+alarmas de la app Dexcom.
+
+</details>
+
+<details>
+<summary>No veo mi glucosa en la barra de tareas. ¿Dónde está?</summary>
+
+Se oculta con la pantalla completa, y cuando eliges **Ocultar 1 h** u **Ocultar hasta mañana**: clic derecho en el icono de
+Sukrara › **Volver a mostrar la glucosa**. Windows pone los iconos nuevos detrás de la **^**, junto al reloj: arrastra el de
+Sukrara desde ahí a la barra de tareas.
+
+</details>
+
+<details>
+<summary>¿Puedo ocultarla mientras comparto la pantalla?</summary>
+
+Sí: clic derecho en la glucosa › **Ocultar 1 h**. Vuelve sola, y las alertas siguen.
+
+</details>
+
+<details>
+<summary>¿Suenan las alertas durante No molestar?</summary>
+
+Las que suenan como una alarma: al principio, la muy baja y la extremadamente alta. Para las demás, activa **Ajustes ›
+Alertas › Sukrara avisa durante No molestar** (necesita Windows 11). **Enviar alerta de prueba**, en la página de cada alerta,
+te deja oír una en tu PC y dice qué la retendría.
+
+</details>
+
+<details>
+<summary>¿Cómo la quito?</summary>
+
+Desinstala Sukrara en la configuración de Windows, en **Aplicaciones**. Te pregunta si quieres eliminar también tus lecturas,
+ajustes y contraseñas. Si no respondes, se quedan en el PC, en la carpeta `%LOCALAPPDATA%\Sukrara`, por si la vuelves a instalar.
+
+</details>

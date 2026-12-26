@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.designsystem.alerts.AlertWords
+import app.mauri.sukrara.designsystem.platform.PhoneVersion
 import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
@@ -55,6 +56,7 @@ import app.mauri.sukrara.monitor.alerts.AlertActions
 import app.mauri.sukrara.monitor.alerts.AlertCopy
 import app.mauri.sukrara.monitor.alerts.GlucoseAlertPresenter
 import app.mauri.sukrara.monitor.alerts.GlucoseAlertSink
+import app.mauri.sukrara.monitor.alerts.PhoneLock
 import app.mauri.sukrara.monitor.notify.AppActivities
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
@@ -71,8 +73,15 @@ import app.mauri.sukrara.monitor.notify.PostGate
 import app.mauri.sukrara.monitor.notify.ShadeColor
 import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.notify.UiText
+import app.mauri.sukrara.monitor.notify.WarmupCarrier
+import app.mauri.sukrara.monitor.notify.WarmupCountdown
+import app.mauri.sukrara.monitor.notify.chipText
+import app.mauri.sukrara.monitor.notify.progress
+import app.mauri.sukrara.monitor.sensorend.SensorEndPlan
 import app.mauri.sukrara.monitor.systemui.LockHide
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -104,6 +113,15 @@ import app.mauri.sukrara.core.graph.R as GraphR
  * a swipe posts on the silent channel at once (the sound stops). Every post builds and notifies under one lock, so a
  * post built before a ring can never land after it.
  *
+ * **It is the warm-up countdown too** (#344, [WarmupCarrier]): while a new sensor warms up there is no value, so it is the
+ * Live Update with the bar and the timer. A swipe keeps the countdown away for that sensor and the words come back.
+ *
+ * **With *Glucose on the lock screen* off** (#94) a locked phone gets the words of the public version as the notification itself
+ * ([LiveNotificationContent.kept]): Android swaps the public version in only where its own setting hides sensitive notifications,
+ * and never for the small icon, which it draws from the notification itself (`IconManager`): over an alarm's page the status bar
+ * said the value. [screenOff] posts it before anybody can light the locked phone, the unlock brings the value back ([unlocked]).
+ * Only a value or an alert is kept back: that readings stopped, the sensor ended or none is set up shows on a locked phone too.
+ *
  * **Under the lock-screen widget** a post that says nothing the widget doesn't (no alert, no button, no extra line:
  * [LiveNotificationContent.hideUnderWidget]) carries [LockHide.EXTRA]; the System UI module then keeps it off the lock
  * screen while the widget shows there with the screen on.
@@ -114,7 +132,10 @@ class LiveNotification(
     private val fallbackState: () -> GlucoseState? = { null },
     /** Whether the monitoring service runs (it keeps the notification current; without it an alert's post goes with the alert). */
     private val serviceRunning: () -> Boolean = { MonitoringService.isRunning },
-) : GlucoseAlertSink {
+    /** Whether the phone is locked or its screen off: with *Glucose on the lock screen* off it shows no value then. */
+    private val locked: () -> Boolean = { PhoneLock.now(context) },
+) : GlucoseAlertSink,
+    WarmupCarrier {
     private val nm = context.getSystemService(NotificationManager::class.java)
     private val poster = Executors.newSingleThreadScheduledExecutor { Thread(it, "Sukrara.notify").apply { isDaemon = true } }
     private val gate =
@@ -147,6 +168,17 @@ class LiveNotification(
         return LiveNotificationContent.from(state, now, ::face, prefs.copy(promotionAllowed = promotionAllowed(), pump = pump))
     }
 
+    private val _warmup = MutableStateFlow<WarmupCountdown?>(null)
+
+    /** The warm-up countdown it carries ([NotificationPrefs.warmup]); the service posts again when it changes. */
+    val warmup: StateFlow<WarmupCountdown?> = _warmup.asStateFlow()
+
+    override fun carry(countdown: WarmupCountdown?): Boolean {
+        val shown = countdown?.takeIf { serviceRunning() && canCarry() }
+        _warmup.value = shown
+        return shown != null
+    }
+
     /** What the service last asked to post: the alert's posts show it again with the alert. */
     private class Last(
         val content: LiveNotificationContent,
@@ -162,6 +194,9 @@ class LiveNotification(
 
     /** The last notification posted ([standing]). */
     @Volatile private var posted: Notification? = null
+
+    /** The last one built was a locked phone's, without its value. */
+    @Volatile private var withheld = false
 
     /** Every build + notify runs under it, in order: a post built before a ring never lands after it (it would stop the sound). */
     private val postLock = Any()
@@ -245,6 +280,23 @@ class LiveNotification(
         }
     }
 
+    /** The screen went off: with *Glucose on the lock screen* off the value goes now, not when somebody lights the locked phone. */
+    fun screenOff() {
+        if (last?.content?.lockScreen == false) again()
+    }
+
+    /** The unlock is over: the value comes back if the post that the unlock brought still found the phone locked. */
+    fun unlocked() {
+        if (withheld && !lockedNow()) again()
+    }
+
+    private fun again() {
+        val shown = last ?: return
+        post(shown.content, Instant.now(), shown.frame, force = true)
+    }
+
+    private fun lockedNow() = runCatching(locked).getOrDefault(true)
+
     /** The ring window ended: posted again on the silent channel, still with the alert (a newer ring keeps its own). */
     private fun windowEnded() {
         if (SystemClock.elapsedRealtime() < ringUntil) return
@@ -261,11 +313,7 @@ class LiveNotification(
      * Settings is exactly this state; the alerts are notifications of their own then.
      */
     override fun canCarry(): Boolean =
-        runCatching {
-            val channel = nm.getNotificationChannel(Channels.GLUCOSE) ?: return@runCatching true
-            val groupOff = channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true
-            channel.importance != NotificationManager.IMPORTANCE_NONE && !groupOff && nm.areNotificationsEnabled()
-        }.getOrDefault(true)
+        Channels.on(nm, Channels.GLUCOSE) && runCatching { nm.areNotificationsEnabled() }.getOrDefault(true)
 
     private fun notifyNow(
         content: LiveNotificationContent,
@@ -317,7 +365,8 @@ class LiveNotification(
 
     /**
      * The notification for [content] with the alert it carries now; never throws for the card: a picture that fails
-     * falls back to text. [mode]: a ring posts on the alert's channel without only-alert-once.
+     * falls back to text. [mode]: a ring posts on the alert's channel without only-alert-once. Without the value while the
+     * phone is locked and the person keeps it off the lock screen; what holds no value and no alert always shows.
      */
     fun build(
         content: LiveNotificationContent,
@@ -325,10 +374,33 @@ class LiveNotification(
         frame: CardFrame? = null,
         mode: Mode = Mode.UPDATE,
     ): Notification {
+        // read once: an update may change it while this one is built
         val alert = alert
+        val secret = !content.lockScreen && (content.look != null || alert != null)
+        val hidden = secret && lockedNow()
+        withheld = hidden
+        return if (hidden) {
+            build(content.kept(), now, null, mode, alert, secret = true, hidden = true)
+        } else {
+            build(content, now, frame, mode, alert, secret, hidden = false)
+        }
+    }
+
+    /** [secret]: it holds what the person keeps off the lock screen; [hidden]: [content] is without it, the phone is locked. */
+    private fun build(
+        content: LiveNotificationContent,
+        now: Instant,
+        frame: CardFrame?,
+        mode: Mode,
+        alert: GlucoseAlert?,
+        secret: Boolean,
+        hidden: Boolean,
+    ): Notification {
+        // an alert takes the whole notification: the warm-up is its second line, never a timer that would read as the alert's
+        val warmup = content.warmup.takeIf { alert == null }
         val ringing = alert != null && (mode != Mode.UPDATE || SystemClock.elapsedRealtime() < ringUntil)
         val channel = if (ringing) alert.channel else Channels.GLUCOSE
-        val promoted = content.layout == Layout.LIVE_UPDATE && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
+        val promoted = content.layout == Layout.LIVE_UPDATE && PhoneVersion.hasLiveUpdates
         // the card's pictures first: without them (screen off, a drawing failure) it is a text notification and says so
         val bg = if (content.layout == Layout.CARD) cardColor(content, frame) else null
         // a ring draws even with the screen off: it turns the screen on, and its heads-up must be the card from the start
@@ -336,7 +408,8 @@ class LiveNotification(
         // Android 17's Live Update: the metrics in their row, decided once for the title and the card
         val row = if (metricRow(content)) liveRow(content, checkNotNull(content.look), now, frame, alert) else null
         val title = title(content, alert, now, frame, drawn = art != null, row = row)
-        val text = text(content, alert, now)
+        // of an alert a locked phone says the title alone, as the public version ([publicVersion])
+        val text = if (hidden && alert != null) null else text(content, alert, now)
         val builder =
             Notification
                 .Builder(context, channel)
@@ -349,21 +422,26 @@ class LiveNotification(
                 .setCategory(if (ringing) alert.category else Notification.CATEGORY_STATUS)
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(pending(tapOf(content, alert)))
-                // Android 14+ lets the person swipe a foreground notification away: with an alert that is its answer
+                // Android 14+ lets the person swipe an ongoing notification away (before, it stays): with an alert that is its answer
                 // and hides it until the next ring; without, the receiver puts the notification back
-                .setDeleteIntent(alert?.let { swipedIntent(it) } ?: dismissedIntent())
-                .setShowWhen(content.readingAt != null)
+                .setDeleteIntent(
+                    when {
+                        alert != null -> swipedIntent(alert)
+                        warmup != null -> warmupDismissedIntent()
+                        else -> dismissedIntent()
+                    },
+                ).setShowWhen(content.readingAt != null)
                 .setStyle(Notification.BigTextStyle().bigText(text))
         content.readingAt?.let { builder.setWhen(it.toEpochMilli()) }
-        listOfNotNull(alert?.sub, content.sharing?.let(::sharingText))
+        listOfNotNull(alert?.sub.takeUnless { hidden }, content.sharing?.let(::sharingText))
             .takeIf { it.isNotEmpty() }
             ?.let { builder.setSubText(it.joinToString(" · ")) }
-        // the lock screen (#94): the value, or with the setting off only "Sukrara · Monitoring" (with an alert: its
-        // title, no value) until the phone is unlocked
-        if (content.lockScreen) {
-            builder.setVisibility(Notification.VISIBILITY_PUBLIC)
-        } else {
+        // the lock screen (#94): all of it, or with the setting off, in place of a value, only "Sukrara · Monitoring" (with
+        // an alert: its title, no value) until the phone is unlocked
+        if (secret) {
             builder.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicVersion(alert, channel))
+        } else {
+            builder.setVisibility(Notification.VISIBILITY_PUBLIC)
         }
         // the lock-screen widget says all of it: the System UI module may keep it off the lock screen while the widget
         // shows (never with an alert or a muted note on it: its ring, the window after it, its buttons stay)
@@ -395,6 +473,10 @@ class LiveNotification(
                     false
                 }
 
+                Layout.WARMUP -> {
+                    warmup != null && warmingUp(builder, warmup)
+                }
+
                 Layout.TEXT -> {
                     false
                 }
@@ -404,6 +486,32 @@ class LiveNotification(
         // newer ones. Without the range colour it is colorized in the shade's own colour, which System UI then doesn't tint
         if (!promotedNow && bg == null) builder.setColorized(true).setColor(shadeColor(frame))
         return builder.build()
+    }
+
+    /**
+     * The warm-up as a Live Update: its bar and, until its last minute, the timer Android counts down (the chip's too; in the
+     * last minute the chip says it in words). Returns whether promotion was asked for.
+     */
+    private fun warmingUp(
+        b: Notification.Builder,
+        warmup: LiveNotificationContent.Warmup,
+    ): Boolean {
+        b
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .progress(warmup.perMille)
+        warmup.until?.takeIf { warmup.timed }?.let {
+            b
+                .setWhen(it.toEpochMilli())
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
+        if (warmup.until != null &&
+            !warmup.timed
+        ) {
+            b.chipText(CardWords.of(context.resources).shortDuration(SensorEndPlan.UNTIMED))
+        }
+        return promotionAllowed() && runCatching { b.setRequestPromotedOngoing(true) }.isSuccess
     }
 
     /**
@@ -474,12 +582,17 @@ class LiveNotification(
         if (alert == null) return own
         // without a value on screen (the service's first post, or dead) the alert's own value line says it
         val value = alert.body.takeIf { content.look == null }
+        // not once the hub has the first reading: a low that rings with it is posted before the content that shows it
+        val read = runCatching { fallbackState()?.let { face(it, now, GlucoseUnit.MGDL).shown } }.getOrNull() == true
+        // nor once its time has passed: without the service nothing brings the content up to date
+        val passed = content.warmup?.until?.let { !now.isBefore(it) } == true
+        val warmup = content.warmup?.takeUnless { read || passed }?.let { resolve(content.title, now) }
         val also = alert.also?.let { context.getString(R.string.monitor_alert_also, it) }
-        return listOfNotNull(value, also, own).joinToString(" · ").ifEmpty { null }
+        return listOfNotNull(value, also, warmup, own).joinToString(" · ").ifEmpty { null }
     }
 
     /**
-     * The card's pill in words: "Eat carbs" / "Take insulin" while an alert asks for it; with [countdown] also a muted
+     * The card's pill in words: "Eat carbs" / "Take insulin" (or the pump's own) while an alert asks for it; with [countdown] also a muted
      * side's "29m left" (where no metric counts it down: the card, Android 16).
      */
     private fun pillWords(
@@ -489,9 +602,9 @@ class LiveNotification(
         countdown: Boolean,
     ): String? {
         val status = frame?.state?.alerts?.status ?: return null
-        // no *Take insulin* while an automatic pump corrects the high itself, or may, as the card (docs/50 L1, docs/54 G7)
-        if (status is CardStatus.Needed && !status.lowSide && StatusBadge.automatic(frame.pumpCard(now), now.epochSecond)) return null
-        val look = StatusBadge.look(status, now.epochSecond, CardWords.of(context.resources)) ?: return null
+        // what an alert asks for is the pill the card draws: the pump's (*Insulin stopped*), or none while it may correct (L1)
+        val pump = if (status is CardStatus.Needed) frame.pumpCard(now) else null
+        val look = StatusBadge.card(status, pump, now.epochSecond, CardWords.of(context.resources)) ?: return null
         return when {
             alert.mutedUntil != null -> look.text.takeIf { countdown && look.tonal }
             look.tonal -> null
@@ -510,8 +623,8 @@ class LiveNotification(
         }
 
     /**
-     * What the lock screen shows with *Glucose on the lock screen* off: that Sukrara is monitoring, or the alert's
-     * title (never a value) on its channel.
+     * What the lock screen shows of a value or an alert with *Glucose on the lock screen* off: that Sukrara is monitoring, or
+     * the alert's title (never a value) on its channel.
      */
     private fun publicVersion(
         alert: GlucoseAlert?,
@@ -538,9 +651,9 @@ class LiveNotification(
         row: LiveRow?,
         alert: GlucoseAlert?,
     ): Boolean {
-        if (content.chip == null) return false
-        if (Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.BAKLAVA_1) return false
-        val chip = chipText(content, now)
+        val face = content.chip ?: return false
+        if (!PhoneVersion.hasLiveUpdates) return false
+        val chip = face.fit(context, now.epochSecond)
         // promoted ongoing is missing on some 36 images (NoSuchMethodError): then it stays a plain notification
         runCatching { b.setRequestPromotedOngoing(true).setShortCriticalText(chip.orEmpty()) }.onFailure { return false }
         val look = content.look ?: return true
@@ -556,21 +669,6 @@ class LiveNotification(
                 .onFailure { Log.w(TAG, "metric style: ${it.javaClass.simpleName}") }
         }
         return true
-    }
-
-    /**
-     * The chip's text as it fits ([ChipRoom]: one too wide isn't drawn at all): the glucose alone when there is no room for
-     * active insulin beside it at its widest (so it never comes and goes with a reading), a late reading's time without its day, then without AM / PM. Null: not even that fits.
-     */
-    internal fun chipText(
-        content: LiveNotificationContent,
-        now: Instant,
-    ): String? {
-        val full = resolve(content.chip ?: return null, now)
-        val roomy = content.chipWidest == null || ChipRoom.fit(context, listOf(content.chipWidest)) != null
-        val at = content.readingAt?.takeIf { content.strike }?.let { ClockText.time(it.epochSecond) }
-        val shorter = if (at != null) listOf(at, CLOCK_DIGITS.find(at)?.value) else listOf(content.look?.text)
-        return ChipRoom.fit(context, (listOfNotNull(full.takeIf { roomy }) + shorter.filterNotNull()).distinct())
     }
 
     /** Android 17's Live Update shows [content] as MetricStyle: a value in a promoted Live Update. */
@@ -982,7 +1080,7 @@ class LiveNotification(
 
     /** Whether Android lets the app post Live Updates now (the person can turn them off per app). */
     fun promotionAllowed(): Boolean =
-        Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1 &&
+        PhoneVersion.hasLiveUpdates &&
             runCatching { nm.canPostPromotedNotifications() }.getOrDefault(false)
 
     private fun resolve(
@@ -1071,6 +1169,15 @@ class LiveNotification(
             IMMUTABLE,
         )
 
+    /** The warm-up countdown swiped away: kept away for this sensor; the notification comes back as plain words. */
+    private fun warmupDismissedIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            REQUEST_WARMUP_DISMISSED,
+            Intent(context, AlertCheckReceiver::class.java).setAction(AlertCheckReceiver.ACTION_WARMUP_DISMISSED),
+            IMMUTABLE,
+        )
+
     private fun dismissedIntent(): PendingIntent =
         PendingIntent.getBroadcast(
             context,
@@ -1088,15 +1195,13 @@ class LiveNotification(
         private const val REQUEST_SENSOR = 30
         private const val REQUEST_DISMISSED = 40
         private const val REQUEST_SWIPED = 41
+        private const val REQUEST_WARMUP_DISMISSED = 42
 
         /**
          * After a ring every post stays on the alert's channel this long (only alert once), so the sound plays out; the
          * same 10 s as the alert's value guard ([app.mauri.sukrara.monitor.alerts.AlertLiveValue.AFTER_RING_S]).
          */
         const val RING_WINDOW_MS = 10_000L
-
-        /** A clock time without its AM / PM ("9:08 p. m." → "9:08"): the reading is minutes old, so it still says when. */
-        private val CLOCK_DIGITS = Regex("\\d+\\D{1,3}\\d+")
 
         /** Android shows at most three actions. */
         private const val MAX_ACTIONS = 3
@@ -1122,6 +1227,7 @@ class LiveNotification(
             when (icon) {
                 Icon.TREND, Icon.NO_TREND, Icon.NUMBER, Icon.VALUE, Icon.INSULIN -> R.drawable.monitor_ic_no_trend
                 Icon.NO_READINGS -> GraphR.drawable.monitor_ic_no_readings
+                Icon.WARMUP -> R.drawable.monitor_ic_timer
                 Icon.SENSOR_ENDED -> GraphR.drawable.monitor_ic_sensor_ended
                 Icon.APP -> app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara
             }

@@ -25,6 +25,10 @@ enum GlucoseGraph {
     }
     /// The hour labels' row under the plot, and a treatment label's box (pt, at the chart's text scale; `TEXT_ROW_DP`).
     static let textRow: CGFloat = 14
+    /// The smallest plot that is drawn, each way (pt; `MIN_PLOT_DP`).
+    static let minPlot: CGFloat = 20
+    /// What a chart takes at least to keep its line and the lane of what was logged (pt; `LINE_ROOM_DP`).
+    static let lineRoom: CGFloat = minPlot + 3 + 12
     /// `alerts` = the rules behind the treatments' mute lines (nil = no lines). `sensor` = the life badge to put in the
     /// hour-label row (`sensorTop`); only `GlucoseCard` decides that (`GlucoseCard.sensorSpot`), so only it calls this
     /// (tools/check `graph-surface`).
@@ -32,13 +36,13 @@ enum GlucoseGraph {
         _ ctx: CGContext, _ area: CGRect, readings: [GraphReading], marks: [GraphMark], now: TimeInterval,
         _ st: GraphStyle, _ pal: GraphPalette, d: CGFloat, alerts: CardAlerts,
         sensor: SensorBadge.Look?, rec: CardLayout, view: ChartView? = nil, latestT: TimeInterval? = nil,
-        fontScale: CGFloat = 1, pump: PumpCard? = nil, ground: PumpRgb = PumpRgb(hex: 0xFFFFFF)
+        fontScale: CGFloat = 1, pump: PumpCard? = nil, ground: PumpRgb = PumpRgb(hex: 0xFFFFFF), onClear: Bool = false
     ) {
         // pt per dp of text: the chart's words grow with the system text size, its geometry doesn't
         let ts = textScale(fontScale), t = d * ts
         // The window drawn: the view's (a scrolled chart) or the last `st.window` up to now. Everything the chart shows
         // (line, distribution, %, y range, treatments, hour labels) is about this window only.
-        let end = min(view?.end ?? now, now)
+        let end = min(view?.end ?? now, now) + (view?.beyond ?? 0)
         let from = end - st.window
         let b = st.bands.sane()
         let pts = GlucoseStats.window(readings, from: from - 60, to: end)
@@ -78,15 +82,18 @@ enum GlucoseGraph {
             } : []
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
         // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
-        let partItems =
-            labels ? pump.map { PumpBadges.items($0.parts, words: st.words, st) } ?? [] : []
+        let badges = labels ? pump.map { PumpBadges.items($0.parts, words: st.words, st) } ?? [] : []
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         let alarms = (pumpChart?.alarms ?? []).filter { TimeInterval($0.t) >= from && TimeInterval($0.t) <= end }
-        let lane =
-            shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !partItems.isEmpty
-            || !alarms.isEmpty
+        let marked = shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !alarms.isEmpty
+        // A chart too low for its line and the row of words under it (a widget made very low) keeps the
+        // line: no hours, no amounts, no badges, no empty place either.
+        let hasRow =
+            area.height - (3 + (marked || !badges.isEmpty ? 12 : 0)) * d - Self.textRow * t - strip >= Self.minPlot * d
+        let partItems = hasRow ? badges : []
+        let lane = marked || !partItems.isEmpty
         let dent: PumpDent? =
-            pump != nil && labels
+            pump != nil && labels && hasRow
             ? PumpDent.of(
                 partItems, minX: area.minX, maxY: area.maxY, lane1: 0, under: band ? under : nil, sensor: sensor?.label,
                 d: d, ts: ts)
@@ -128,14 +135,14 @@ enum GlucoseGraph {
                 dent?.clearOfLane(left + CGFloat(($0.t - from) / st.window) * (right - left), d: d) ?? true
             }
             let layout =
-                shownMarks.isEmpty
+                shownMarks.isEmpty || !hasRow
                 ? nil
                 : TreatmentMarks.layout(
                     shownMarks, x: { left + CGFloat(($0 - from) / st.window) * (right - left) }, now: now,
                     minX: area.minX, maxX: area.maxX, lanes: lanes(area.height, d: d), d: d, show: show,
                     words: st.words, textScale: ts, reserve: dent?.hourX, looks: looks)
             let lane1: CGFloat = layout?.twoLanes == true ? TreatmentMarks.laneH * t : 0
-            let textRow = labels || !(layout?.labels.isEmpty ?? true)
+            let textRow = hasRow && (labels || !(layout?.labels.isEmpty ?? true))
             let top = area.minY + 3 * d
             let bottom = area.maxY - (textRow ? Self.textRow * t : 0) - lane1
             let plotBottom = (lane ? bottom - 12 * d : bottom) - strip
@@ -153,9 +160,10 @@ enum GlucoseGraph {
         // A scrolling surface eases the plot's bottom (the treatment lane and the second label row come and go with the
         // marks in the window and the zoom) instead of letting the plot jump: `view.plotInset` is the distance from the
         // area's bottom it draws at; the marker lane and the label rows follow it (GlucoseGraph.kt).
-        let plotBottom = view?.plotInset.map { min(max(area.maxY - $0, top + 20 * d), area.maxY) } ?? g.plotBottom
+        let plotBottom =
+            view?.plotInset.map { min(max(area.maxY - $0, top + Self.minPlot * d), area.maxY) } ?? g.plotBottom
         let eased = view?.plotInset != nil
-        let textRow = labels || !(layout?.labels.isEmpty ?? true)
+        let textRow = hasRow && (labels || !(layout?.labels.isEmpty ?? true))
         let lane1: CGFloat =
             !eased
             ? g.lane1
@@ -168,7 +176,7 @@ enum GlucoseGraph {
         func x(_ t: TimeInterval) -> CGFloat { left + CGFloat((t - from) / st.window) * (right - left) }
         rec.add("chart", area, "\(Int(st.window / 3600))h")
         if end < now { rec.add("chart.window", nil, "\(Int((from - now) / 60))m..\(Int((end - now) / 60))m") }
-        guard right - left >= 20 * d, plotBottom - top >= 20 * d else {
+        guard right - left >= Self.minPlot * d, plotBottom - top >= Self.minPlot * d else {
             rec.add("chart.tooSmall", area)
             if let sensor { rec.add("chart.sensor", nil, "\(sensor.label) (no room)") }
             return
@@ -178,9 +186,15 @@ enum GlucoseGraph {
         rec.add("chart.plot.natural", CGRect(x: left, y: top, width: right - left, height: g.plotBottom - top))
         if lane1 > 0 { rec.add("chart.lane2") }
         // The whole chart in one layer: the treatment labels' halos are erased from it (on any background). A little
-        // wider than the area: a marker at the plot's edge may stick out.
-        ctx.beginTransparencyLayer(in: area.insetBy(dx: -6 * d, dy: 0), auxiliaryInfo: nil)
-        defer { ctx.endTransparencyLayer() }
+        // wider than the area: a marker at the plot's edge may stick out. With nothing under it (`onClear`) there is
+        // nothing to spare from the erasing: a layer would only cost its time, a quarter of a frame.
+        let room = area.insetBy(dx: -6 * d, dy: 0)
+        ctx.saveGState()
+        if onClear { ctx.clip(to: room) } else { ctx.beginTransparencyLayer(in: room, auxiliaryInfo: nil) }
+        defer {
+            if !onClear { ctx.endTransparencyLayer() }
+            ctx.restoreGState()
+        }
 
         func y(_ v: Double) -> CGFloat {
             plotBottom - CGFloat((min(max(v, yMin), yMax) - yMin) / (yMax - yMin)) * (plotBottom - top)
@@ -237,7 +251,7 @@ enum GlucoseGraph {
         // 1.95u, #216)
         // (a pump card's: the dent's hour row, the badge stack's room)
         let badgeEnd: CGFloat? =
-            labels
+            labels && hasRow
             ? dent.map(\.hourX)
                 ?? sensor.map { area.minX + SensorBadge.width($0, h: Self.sensorDp * t) + Self.badgeCut * d } : nil
         while hour.timeIntervalSince1970 <= end {
@@ -251,7 +265,7 @@ enum GlucoseGraph {
                     ctx.strokeLineSegments(between: [CGPoint(x: gx, y: top), CGPoint(x: gx, y: gb)])
                     if fade < 1 { ctx.setStrokeColor(pal.grid.a(pal.decor)) }
                 }
-                if labels {
+                if labels && hasRow {
                     let s =
                         step >= 24
                         ? Clock.dayLabel(hour) : Clock.hourLabel(cal.component(.hour, from: hour))
@@ -303,7 +317,9 @@ enum GlucoseGraph {
             floor: plotBottom + (band ? under.shadeDp * d : 0), pal, d: d)
 
         // Everything the distribution cuts goes into one layer: the dashed level lines and the glucose line.
-        ctx.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+        // (no larger than what is drawn in it, the newest reading's dot at the plot's side included: it costs its size)
+        let inside = CGRect(x: left, y: top, width: right - left, height: plotBottom - top)
+        ctx.beginTransparencyLayer(in: inside.insetBy(dx: -8 * d, dy: -8 * d).intersection(area), auxiliaryInfo: nil)
         // Very low / very high / extremely high: faint dashed lines where the y range reaches them. The user's lines (100 by default) a
         // little stronger, so they still show on the in-range band.
         ctx.saveGState()
@@ -430,11 +446,13 @@ enum GlucoseGraph {
             rec.add("chart.distribution", CGRect(x: left, y: top, width: sideW, height: plotBottom - top))
         }
         for row in rows {
-            ctx.setFillColor(row.color)
+            // one path for the row: its dots never touch
             for k in 0..<row.n {
                 let cx = left + Self.profilePitch * d * (CGFloat(k) + 0.5), pr = Self.profileR * d
-                ctx.fillEllipse(in: CGRect(x: cx - pr, y: row.cy - pr, width: 2 * pr, height: 2 * pr))
+                ctx.addEllipse(in: CGRect(x: cx - pr, y: row.cy - pr, width: 2 * pr, height: 2 * pr))
             }
+            ctx.setFillColor(row.color)
+            ctx.fillPath()
         }
 
         if band, let pump, let pumpChart {
@@ -538,25 +556,69 @@ enum GlucoseGraph {
                 "chart.pump.alarms", nil,
                 placed.map { "\($0.icon.rawValue)@\(CardLayout.dp($0.x - left, d))" }.joined(separator: " "))
         }
+        // The moment read: its line over everything in the plot, its reading ringed.
+        if let look = view?.reading, look.shown > 0, look.moment.t >= from, look.moment.t <= end {
+            let m = look.moment, mx = min(max(x(m.t), left), right)
+            ctx.saveGState()
+            ctx.setAlpha(min(look.shown, 1))
+            ctx.setStrokeColor(pal.ink.a(0.55))
+            ctx.setLineWidth(1.5 * d)
+            ctx.strokeLineSegments(between: [CGPoint(x: mx, y: top), CGPoint(x: mx, y: bottom)])
+            if let v = m.reading {
+                let my = y(Double(v.sgv)), ring = 7 * d, dot = 5 * d
+                ctx.setFillColor(pal.knockout ? pal.ink : pal.bg)
+                ctx.fillEllipse(in: CGRect(x: mx - ring, y: my - ring, width: 2 * ring, height: 2 * ring))
+                ctx.setFillColor(pal.at(b, Double(v.sgv)))
+                ctx.fillEllipse(in: CGRect(x: mx - dot, y: my - dot, width: 2 * dot, height: 2 * dot))
+            }
+            ctx.restoreGState()
+            rec.add("chart.moment", CGRect(x: mx, y: top, width: 0, height: bottom - top), "\(Int(m.t - now))")
+        }
+        // Which day a scrolled chart looks at, in the pill's row (`ChartView.saysDay`).
+        if let view, view.saysDay, view.now > 0, end < now {
+            let words = st.words.window(from: from, to: end, now: now)
+            let ph = Self.nowPill * d
+            let font = Ink.font(12 * d, .semibold)
+            let tw = Ink.width(words, font)
+            // the chevron of what opens under a touch: the calendar
+            let box = CGRect(x: left + 2 * d, y: top + Self.nowInset * d, width: tw + 29 * d, height: ph)
+            ctx.oneLayer(alpha: view.now, in: box) {
+                // on a plate, like a moment that is read: so stands all that isn't now
+                for plate in [pal.bg, pal.pastPlate] {
+                    ctx.addPath(CGPath(roundedRect: box, cornerWidth: ph / 2, cornerHeight: ph / 2, transform: nil))
+                    ctx.setFillColor(plate)
+                    ctx.fillPath()
+                }
+                Ink.draw(ctx, words, x: box.minX + 9 * d, y: box.midY + 12 * d * 0.36, font, pal.ink)
+                let tip = CGPoint(x: box.maxX - 12.5 * d, y: box.midY + 1.8 * d)
+                ctx.setStrokeColor(pal.inkSoft)
+                ctx.setLineWidth(1.6 * d); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+                ctx.addLines(between: [
+                    CGPoint(x: tip.x - 3.5 * d, y: tip.y - 3.5 * d), tip,
+                    CGPoint(x: tip.x + 3.5 * d, y: tip.y - 3.5 * d),
+                ])
+                ctx.strokePath()
+            }
+            rec.add("chart.day", box, words)
+        }
         // The "Now" pill of a scrolled chart (the action pill, StatusBadge): top right in the plot, fading in and out
         // with `view.now`; the surface makes its box (chart.now) clickable.
         if let view, view.now > 0 {
             let ph = Self.nowPill * d, look = StatusBadge.backToNow(st.words)
             let pw = StatusBadge.width(look, h: ph)
             let px = right - pw - Self.nowInset * d, py = top + Self.nowInset * d
-            ctx.saveGState()
-            ctx.setAlpha(min(max(view.now, 0), 1))
-            ctx.beginTransparencyLayer(in: CGRect(x: px, y: py, width: pw, height: ph), auxiliaryInfo: nil)
-            StatusBadge.draw(ctx, x: px, y: py, h: ph, maxW: pw, look, dark: pal.dark, knockout: pal.knockout)
-            ctx.endTransparencyLayer()
-            ctx.restoreGState()
+            ctx.oneLayer(alpha: view.now, in: CGRect(x: px, y: py, width: pw, height: ph)) {
+                StatusBadge.draw(ctx, x: px, y: py, h: ph, maxW: pw, look, dark: pal.dark, knockout: pal.knockout)
+            }
             rec.add("chart.now", CGRect(x: px, y: py, width: pw, height: ph), look.text)
         }
         // The sensor life badge at the start of the hour labels' row, under the % column and the distribution (the
         // user, 2026-10-19/21), drawn last, over whatever passes under it: its outline is erased (`.destinationOut`,
         // `badgeCut` around it) from the treatment and hour labels, which are laid out as if it weren't there, so it
         // never pushes a label into a second row or makes anything jump while the chart scrolls (the user, 2026-10-22).
-        if let sensor, labels {
+        if let sensor, labels, !hasRow {
+            rec.add("chart.sensor", nil, "\(sensor.label) (no room)")
+        } else if let sensor, labels {
             let sy = sensorTop(area.maxY, lane1: lane1, d: d, textScale: ts)
             let box = CGRect(x: area.minX, y: sy, width: sensorWidth(sensor.label, d: t), height: sensorDp * t)
             let c = Self.badgeCut * d, cut = box.insetBy(dx: -c, dy: -c)

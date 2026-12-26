@@ -79,7 +79,8 @@ class PairingStoreTest {
             // a late authorization from a driver that ran with the sensor's previous PIN (re-scanned meanwhile)
             store.setAuthorization(pairing.copy(pin = byteArrayOf(1, 2, 3, 4)), ByteArray(149) { 1 })
             assertEquals(null, (store.load() as PairingLoad.Ok).pairing.kAuth)
-            store.setAuthorization(pairing, ByteArray(149) { 1 })
+            // its start moved meanwhile with the phone's clock (#358): the same pairing
+            store.setAuthorization(pairing.copy(startEpoch = pairing.startEpoch + 3600), ByteArray(149) { 1 })
             store.markEnded(pairing)
             val p = (store.load() as PairingLoad.Ok).pairing
             assertEquals(149, p.kAuth?.size)

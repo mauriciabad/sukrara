@@ -248,9 +248,9 @@
     <string name="in_lv_glucose_summary">From the moment you switch it on</string>
     <string name="in_lv_glucose_from">Since %1$s</string>
     <string name="in_lv_earlier">Send earlier glucose</string>
-    <string name="in_lv_earlier_summary">From %1$s</string>
+    <string name="in_lv_earlier_summary">From %1$s · It may already be in LibreView, so it waits for you</string>
     <string name="in_lv_earlier_title">Send earlier glucose?</string>
-    <string name="in_lv_earlier_text">This sensor\'s glucose from %1$s goes up too. If another app already sent it, LibreView counts it twice.</string>
+    <string name="in_lv_earlier_text">Your glucose from %1$s goes up too. If another app or phone already sent it, or this phone did before Sukrara was reinstalled, LibreView counts it twice.</string>
     <string name="in_lv_earlier_send">Send</string>
     <string name="in_lv_entries_summary">Treatments you add or change from now on; edits and deletes correct what LibreView has</string>
     <string name="in_lv_footer">Sukrara uses the LibreView account you signed in with once (the one LibreLink or the Libre 3 app uses): its email and password stay encrypted on this phone, and the upload signs in with them by itself. LibreView takes one uploading device per Libre app: if another device uploads as the one Sukrara uses, Sukrara asks before it takes over. While the Libre app uploads your glucose (LibreLinkUp is your source), Sukrara sends only your treatments, as the other Libre app, so the Libre app\'s upload goes on. Glucose goes up from a Libre 3 connected to this phone or a Libre 1 or 2 read through Juggluco.</string>
@@ -549,6 +549,14 @@
     <string name="in_llu_sign_out_summary">The readings already here stay</string>
     <string name="in_llu_sign_out_title">Sign out of LibreLinkUp?</string>
     <string name="in_llu_sign_out_text">Sukrara gets no glucose until you sign in again or choose another source. The readings already here stay.</string>
+    <string name="in_dxs_title">Dexcom Share</string>
+    <string name="in_dxs_status_page">Dexcom’s status page</string>
+    <!-- %1$s = when it started (a time, or a date and time), %2$s = how many days it lasts -->
+    <string name="in_dxs_sensor_summary">Started %1$s · lasts %2$s</string>
+    <!-- Settings › Source › Dexcom Share: the sensor row while its start is not set -->
+    <string name="in_dxs_sensor_none">Say when it started, to see its days left and its end</string>
+    <string name="in_dxs_sign_out">Sign out of Dexcom Share</string>
+    <string name="in_dxs_sign_out_title">Sign out of Dexcom Share?</string>
     <string name="in_nss_title">Nightscout</string>
     <string name="in_nss_site">Site</string>
     <string name="in_nss_site_none">Not connected</string>
@@ -566,6 +574,9 @@
     <string name="in_tp_from_llu">Glucose from LibreLinkUp</string>
     <string name="in_tp_from_llu_on">Sent to Tidepool. If your Tidepool account links LibreView (US), turn this off: it would count twice</string>
     <string name="in_tp_from_llu_off">Off: Tidepool gets your glucose from LibreView itself</string>
+    <string name="in_tp_from_dexcom">Glucose from Dexcom</string>
+    <string name="in_tp_from_dexcom_on">Sent to Tidepool. If your Tidepool account links Dexcom (US), turn this off: it would count twice</string>
+    <string name="in_tp_from_dexcom_off">Off: Tidepool gets your glucose from Dexcom itself</string>
     <string name="in_tp_from_source">Glucose and treatments from Nightscout</string>
     <string name="in_tp_from_source_summary">Off: your site may send them to Tidepool itself, and twice would count double</string>
     <string name="in_tp_from_source_on">Sent to Tidepool. If your site sends them too, they count twice there</string>
@@ -582,7 +593,7 @@
     <string name="in_lv_send_again_title">Send to LibreView again?</string>
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
-    <string name="in_minimed_listener">MiniMed Mobile and Omnipod 5</string>
+    <string name="in_minimed_listener">MiniMed Mobile, Omnipod 5 and music in the car</string>
     <string name="in_minimed_report_subject">Sukrara can\'t read MiniMed Mobile %1$s</string>
     <string name="in_minimed_read_notification">Read MiniMed Mobile\'s notification</string>
     <string name="in_minimed_read_on">Offline, about 1 min late. Off: CareLink alone</string>

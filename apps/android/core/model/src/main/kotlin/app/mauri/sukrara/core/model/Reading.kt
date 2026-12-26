@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.model
 
 import java.time.Instant
+import kotlin.jvm.JvmInline
 
 /**
  * One glucose value. [mgdl] is always mg/dL (the unit setting only changes how it is shown). [sensorRate] is the
@@ -117,21 +118,47 @@ value class SourceId(val id: String) {
         /** Medtronic's CareLink (source `miniMed`): first-hand, online, exact times 24 h back; it only fills gaps. */
         val CareLink = SourceId("carelink")
 
+        /** The Dexcom app's notification read on this phone (source `dexcomApp`, docs/56): first-hand, offline. */
+        val DexcomApp = SourceId("dexcom-app")
+
+        /** Dexcom Share (source `dexcomShare`, docs/56): first-hand, online, the sensor's own times 24 h back. */
+        val DexcomShare = SourceId("dexcom-share")
+
         /** What reaches this phone over the internet from a service (contracts/sources/outputs.json): no sensor label. */
-        val Online: Set<SourceId> = setOf(Nightscout, LibreLinkUp, LibreLinkUpGraph, CareLink)
+        val Online: Set<SourceId> = setOf(Nightscout, LibreLinkUp, LibreLinkUpGraph, CareLink, DexcomShare)
 
         /**
          * What this phone gets first-hand: its own sensor, an app on it that reads one, or an online source (never
          * relayed by another Sukrara).
          */
         val FirstHand: Set<SourceId> =
-            setOf(Libre3, Juggluco, DexcomG7, DexcomG6, SmartGuide, AidexX, Nightscout, LibreLinkUp, LibreLinkUpGraph, MiniMed, CareLink)
+            setOf(
+                Libre3,
+                Juggluco,
+                DexcomG7,
+                DexcomG6,
+                SmartGuide,
+                AidexX,
+                Nightscout,
+                LibreLinkUp,
+                LibreLinkUpGraph,
+                MiniMed,
+                CareLink,
+                DexcomApp,
+                DexcomShare,
+            )
 
         /**
          * A MiniMed pump's sensor (docs/51 D10, contracts/sources/outputs.json `minimed` / `carelink`): never to LibreView
          * (the clinic reads CareLink), Tidepool off unless turned on (CareLink may reach it already), no app broadcasts.
          */
         val Pump: Set<SourceId> = setOf(MiniMed, CareLink)
+
+        /**
+         * A Dexcom read through its app or its account (docs/56 D8, contracts/sources/outputs.json `dexcom-app` /
+         * `dexcom-share`): never to LibreView (Abbott's sensors only), Tidepool on with one switch, no app broadcasts.
+         */
+        val Dexcom: Set<SourceId> = setOf(DexcomApp, DexcomShare)
 
         /** Another Sukrara's readings over Nostr relays (source `sukrara`). */
         val Relay = SourceId("relay")

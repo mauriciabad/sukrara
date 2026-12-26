@@ -74,6 +74,13 @@ class SettingsPagesTest {
             "pump.line.place",
             // Settings › Lock screen
             "lock.treatmentTime",
+            // Settings › Android Auto (#366)
+            "car.on",
+            "car.look",
+            "car.size",
+            "car.axisLabels",
+            "car.metrics",
+            "car.ownCard",
             // Settings › Advanced › Root
             "root.use",
             "alerts.on",
@@ -105,6 +112,7 @@ class SettingsPagesTest {
             "alerts.pump",
             // Settings › Alerts › Night alerts and each alert's night page (#38)
             "alerts.night.on",
+            "alerts.night.set",
             "alerts.night.from",
             "alerts.night.to",
             "alerts.night.kind.on",
@@ -131,6 +139,8 @@ class SettingsPagesTest {
             "alerts.separate",
             "alerts.rings",
             "alerts.highCheck",
+            // Settings › Alerts, under No data, where another device reads the sensor (SPEC §10)
+            "alerts.sensorEnded",
             "alerts.thresholdsConfirmedAt",
             "alerts.ringsPump",
             // Settings › Source (the app joins it: whose glucose and where from, setup's two steps in place)
@@ -147,6 +157,9 @@ class SettingsPagesTest {
             // Settings › Source › LibreLinkUp (`:integrations`' rows; the account through setup's Connect)
             "source.libreLinkUpPatient",
             "source.libreLinkUpSecret",
+            // Settings › Source › Dexcom Share (`:integrations`' rows; the account through setup's Connect)
+            "source.dexcomShareAccount",
+            "source.dexcomShareSecret",
             // Settings › Source › MiniMed › CareLink (`:integrations`' CareLinkPage; the tokens through its sign-in)
             "source.careLinkCountry",
             "source.careLinkPatient",
@@ -199,6 +212,7 @@ class SettingsPagesTest {
             "widget.overrides",
             // Settings › Sensor (the app joins the source file to it): a source's sensor length and your start
             "source.libreLinkUpWear",
+            "source.dexcomWear",
             "source.nightscoutWear",
             "source.jugglucoWear",
             "source.sensorLook",

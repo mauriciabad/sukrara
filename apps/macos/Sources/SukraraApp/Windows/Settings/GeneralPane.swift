@@ -147,17 +147,14 @@ struct SettingsFromPicker: View {
                 Spacer()
                 Button(L10n.t("Copy Their Settings…")) { model.confirmingCopy = true }
                     .greyed(.unless(model.wearer != nil, L10n.t("Their phone hasn't sent them yet")))
-                    .confirmationDialog(
-                        L10n.t("Copy \(Self.who(model))'s settings?"), isPresented: $model.confirmingCopy
-                    ) {
-                        Button(L10n.t("Copy Settings")) { model.copyWearer() }
-                        Button(L10n.t("Cancel"), role: .cancel) {}
-                    } message: {
-                        Text(
-                            L10n.t(
+                    // this Mac's own are overwritten for good: no answer on Return
+                    .question(
+                        Question(
+                            title: L10n.t("Copy \(Self.who(model))'s settings?"),
+                            text: L10n.t(
                                 "This Mac's ranges, time shown, rings, lines, last treatment, sensor countdown and alert rules become theirs, as a starting point to change. Sounds and the other settings of this Mac stay."
-                            ))
-                    }
+                            ), answers: [.init(title: L10n.t("Copy Settings")) { model.copyWearer() }]),
+                        isPresented: $model.confirmingCopy)
                 Button(L10n.t("Reset to Defaults…")) { model.confirmingReset = true }
                     .confirmationDialog(L10n.t("Reset to Sukrara's defaults?"), isPresented: $model.confirmingReset) {
                         Button(L10n.t("Reset to Defaults"), role: .destructive) { model.resetToDefaults() }

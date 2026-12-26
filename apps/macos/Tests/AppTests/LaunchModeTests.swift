@@ -166,6 +166,33 @@ import Testing
         #expect(LaunchError.debugOnly.exitCode == 2)
     }
 
+    /// Starting again after a crash (#321): only the installed app leaves a helper behind; a test, snapshot, fixture or
+    /// dev run never restarts itself.
+    @Test func onlyTheInstalledAppStartsAgainAfterACrash() throws {
+        var store = installed
+        store.distribution = .appStore
+        for build in [installed, downloaded, store] {
+            let services = try plan(build).services
+            #expect(services.restart)
+            // first: whatever fails after it is recorded and mended
+            #expect(services.enabled.first == .restart)
+        }
+        #expect(!ServicesPlan.all.limited(by: .none).restart)
+        let offline = [
+            try plan(repoBundle, env: ["SUKRARA_DEV": "1"]), try plan(debugBundle, env: ["SUKRARA_DEV": "1"]),
+            try plan(bareRelease, env: ["SUKRARA_DEV": "1"]),
+            try plan(debugBundle, env: ["SUKRARA_DEV": "1", "SUKRARA_FIXTURE": "1"]),
+            try LaunchPlan.snapshot(
+                SnapshotRequest(surface: "card", outputDirectory: home), build: debugBundle, scratch: home),
+        ]
+        for run in offline {
+            #expect(!run.services.restart)
+            let services = AppServices(plan: run)
+            run.services.start(using: services)
+            #expect(services.stops == nil)
+        }
+    }
+
     /// The QR scanner's camera: only the installed app may open it; a dev, fixture or snapshot run never does (a debug
     /// run gets the made-up feed instead, a release dev copy none), and the app's services never make one there.
     @Test func onlyTheInstalledAppMayOpenTheCamera() throws {

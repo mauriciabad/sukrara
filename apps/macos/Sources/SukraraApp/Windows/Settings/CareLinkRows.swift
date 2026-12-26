@@ -265,6 +265,9 @@ struct CareLinkStatus: Equatable {
 
     static func of(_ s: CareLinkSnapshot, now: Date) -> CareLinkStatus {
         let minutes = s.readings.last.map { max(0, Int(now.timeIntervalSince($0.t) / 60)) }
+        if let t = SourceTrouble.status(SourceTrouble.of(s)) {
+            return CareLinkStatus(text: t.text, symbol: t.symbol, action: t.tryAgain ? .tryAgain : .signIn)
+        }
         switch s.health(at: now) {
         case .connecting:
             return CareLinkStatus(text: L10n.t("Connecting…"), symbol: "arrow.triangle.2.circlepath")
@@ -496,7 +499,7 @@ struct CareLinkRows: View {
             }
             if mode == .signIn {
                 if snap.signInAgain && model.result == nil {
-                    Notice(L10n.t("CareLink signed Sukrara out. Another device may have signed in with this login."))
+                    Notice(CareLinkStatus.of(snap, now: model.now()).text)
                 }
                 CareLinkSignInRows(model: model)
             } else {

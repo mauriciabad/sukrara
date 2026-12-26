@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Observation
 import SukraraCore
+import SukraraGraph
 import SwiftUI
 
 /// The sensor's life in Settings › Source for a source that doesn't say all of it (docs/44 decision 10,
@@ -15,6 +16,10 @@ public final class SensorLifeModel {
     @ObservationIgnored let store: any SettingsStoring
     /// The sensor the rule gives now (`AppModel.sourceSensor`; nil = unknown, or nothing read yet).
     @ObservationIgnored var sensor: () -> SensorLives.Sensor? = { nil }
+    /// The newest reading's time (epoch s): a sensor past its end ends when they stop.
+    @ObservationIgnored var latest: () -> TimeInterval? = { nil }
+    /// When its source started (`AppModel.sourceStart`): no reading yet doesn't mean that it ended.
+    @ObservationIgnored var sourceStart: () -> TimeInterval? = { nil }
     @ObservationIgnored var now: () -> Date = { Date() }
     /// The start picker shows, with the start being picked.
     var picking = false
@@ -46,6 +51,23 @@ public final class SensorLifeModel {
         _ = revision
         if let s = sensor() { return s }
         return SensorLifeSettings(store: store).life(kind, said: nil, now: now().timeIntervalSince1970)
+    }
+
+    /// The *End* row: the day it ends; past it the day stays (a wrong length is found by it), with how long ago that was while
+    /// its readings still come (#343), else *Ended*. Its source has just started: the day alone, nobody knows yet.
+    func endText(_ kind: SourceKind) -> String {
+        guard let s = life(kind) else { return L10n.t("Not known") }
+        let end = Date(timeIntervalSince1970: TimeInterval(s.end))
+        let day = SensorLifeRows.day(end)
+        guard end <= now() else { return day }
+        let t = now().timeIntervalSince1970
+        var info = SensorInfo(
+            start: TimeInterval(s.start), end: TimeInterval(s.end), warmupEnd: TimeInterval(s.warmupEnd))
+        if let ago = info.pastEnd(latest: latest(), now: t) {
+            return L10n.t("\(day) · \(ago) ago, still gives readings")
+        }
+        info.sourceStart = sourceStart()
+        return info.pastEnd(latest: latest(), now: t) == nil ? "\(day) · \(L10n.t("Ended"))" : day
     }
 
     /// Opens the picker on the manual start, else now (the usual case: the sensor was just applied).
@@ -85,8 +107,8 @@ public final class SensorLifeModel {
     }
 }
 
-/// Settings › Source › *Sensor* (Nightscout, LibreLinkUp, Juggluco on the network): *Started* (the date, where it
-/// came from; for a Nightscout site *Set Start…* / *Change…* opens a date-and-time picker bounded to now and to the
+/// Settings › Source › *Sensor* (Nightscout, LibreLinkUp, Dexcom Share, Juggluco on the network): *Started* (the date, where it
+/// came from; for a Nightscout site and Dexcom Share *Set Start…* / *Change…* opens a date-and-time picker bounded to now and to the
 /// wear length, with the end it gives and *Remove Start*), *Lasts* (THE number input, the source's format: LibreLinkUp's
 /// 14 / 15 days) and *End*.
 struct SensorLifeRows: View {
@@ -104,11 +126,15 @@ struct SensorLifeRows: View {
                     label: L10n.t("Lasts"), format: format,
                     value: Binding(get: { model.wear(kind) }, set: { model.setWear($0, for: kind) }))
             }
-            LabeledContent(L10n.t("End")) { Text(endText) }
+            LabeledContent(L10n.t("End")) { Text(model.endText(kind)) }
         } header: {
             Text(L10n.t("Sensor"))
         } footer: {
-            Text(L10n.t("\(Self.name(kind)) doesn't say how long a sensor lasts.")).formFooter()
+            Text(
+                kind == .dexcomShare
+                    ? L10n.t("Dexcom Share doesn't say when a sensor started or how long it lasts.")
+                    : L10n.t("\(Self.name(kind)) doesn't say how long a sensor lasts.")
+            ).formFooter()
         }
         .animation(reduceMotion ? nil : .snappy, value: model.picking)
     }
@@ -118,6 +144,7 @@ struct SensorLifeRows: View {
         switch kind {
         case .nightscout: "Nightscout"
         case .libreLinkUp: "LibreLinkUp"
+        case .dexcomShare: "Dexcom Share"
         case .lanJuggluco: "Juggluco"
         case .miniMed: "MiniMed"
         case .sukrara: "Sukrara"
@@ -136,12 +163,6 @@ struct SensorLifeRows: View {
         let day = Self.day(Date(timeIntervalSince1970: TimeInterval(s.start)))
         let from = s.from == .manual ? L10n.t("set by you") : L10n.t("from \(Self.name(kind))")
         return "\(day) · \(from)"
-    }
-
-    private var endText: String {
-        guard let s = model.life(kind) else { return L10n.t("Not known") }
-        let end = Date(timeIntervalSince1970: TimeInterval(s.end))
-        return end <= model.now() ? L10n.t("Ended") : Self.day(end)
     }
 
     private var started: some View {

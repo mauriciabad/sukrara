@@ -206,7 +206,7 @@ private struct GraphLinesSection: View {
                 greyed: model.mirrored ?? .unless(lines.count < max, L10n.t("Remove a line to add another"))
             ) { v in withAnimation(.snappy) { model.addLine(v) } }
             NumberSettingRow(
-                label: L10n.t("Vertical lines"), detail: L10n.t("To find an hour at a glance"),
+                label: L10n.t("Vertical lines"), detail: L10n.t("Further apart when they don't fit"),
                 format: MacSettings.gridHours.format, value: model.numberValue(MacSettings.gridHours),
                 readOnly: !model.editable, source: model.mirrorSource)
         } header: {

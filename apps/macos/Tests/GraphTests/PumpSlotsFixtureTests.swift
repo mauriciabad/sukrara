@@ -219,6 +219,38 @@ struct PumpSlotsFixtureTests {
             )
         }
         #expect(StatusBadge.card(status, pump: p, now: now, words: .en) == want)
+        // what the panel's button goes by: the alert's status only while its own pill is the drawn one
+        let alerts = want.map { !$0.kind.hasPrefix("pump-") } ?? false
+        let picture = Self.panel(status, sgv: c.child("reading").number("sgv") ?? 120, pump: p, now: now)
+        #expect((picture.pill != nil) == (want != nil), "a pill drawn has its place")
+        #expect(picture.pillStatus == (alerts ? status : .none))
+    }
+
+    static func panel(
+        _ status: AlertStatus, sgv: Double, pump: PumpCard? = nil, sensor: SensorInfo? = nil, now: TimeInterval
+    ) -> GlucoseCard.Picture {
+        let readings = stride(from: 3600.0, through: 60, by: -300).map { GraphReading(t: now - $0, v: sgv, rate: 0) }
+        return GlucoseCard.picture(
+            surface: .menubarCard, size: CGSize(width: 340, height: 196), config: GraphConfig(),
+            data: CardData(
+                readings: readings, sensor: sensor, alerts: CardAlerts(status: status), now: now, pump: pump),
+            unit: .mgdl, dark: false, scale: 1, words: .en)
+    }
+
+    /// The panel's button sits on *Eat carbs* / *Take insulin* without a pump too, and never does the alert's action over
+    /// the ended sensor's pill.
+    @Test func thePanelsPillHasItsPlaceAndItsAlert() {
+        let now = GraphFixtures.now
+        for side in [AlertStatus.Side.low, .high] {
+            let p = Self.panel(.needed(side), sgv: side == .low ? 60 : 240, now: now)
+            #expect(p.pill != nil && p.pillStatus == .needed(side))
+        }
+        let ended = SensorInfo(start: now - 15 * 86_400, end: now - 600, warmupEnd: now - 15 * 86_400 + 3600)
+        let unsaid = PumpCard(t: Int64(now) - 60, iob: 1.2, rate: 0.8)
+        let replace = Self.panel(.needed(.high), sgv: 240, pump: unsaid, sensor: ended, now: now)
+        #expect(replace.pill != nil && replace.pillStatus == .none)
+        let calm = Self.panel(.none, sgv: 120, now: now)
+        #expect(calm.pill == nil && calm.pillStatus == .none)
     }
 
     /// Where the slots fit (docs/50 "Slots and their priority"): the 332×138 widget shows three (the shape, slot 2,

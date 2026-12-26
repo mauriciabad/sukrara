@@ -17,6 +17,7 @@ public enum NightscoutTreatments {
         public var a: Double
         /// Epoch seconds.
         public var t: Int64
+        /// As a treatment keeps it (`Treatment.noteBytes`): the site's longer one is the same note at the next read.
         public var n: String
 
         public init(id: String, k: Treatment.Kind, a: Double, t: Int64, n: String) {
@@ -24,10 +25,12 @@ public enum NightscoutTreatments {
             self.k = k
             self.a = a
             self.t = t
-            self.n = n
+            self.n = Treatment.truncated(n)
         }
 
-        func same(as t: Treatment) -> Bool { k == t.k && abs(a - t.a) < 1e-6 && self.t == t.t && n == t.n }
+        func same(as t: Treatment) -> Bool {
+            k == t.k && abs(a - t.a) < 1e-6 && self.t == t.t && n == t.n
+        }
     }
 
     /// What this Mac took from the site and sent there (persisted with the log).
@@ -71,21 +74,7 @@ public enum NightscoutTreatments {
         let byId = Dictionary(inWindow.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let ownIds = Set(local.filter { !ledger.pulled.contains($0.id) }.map(\.id)).union(ledger.pushed.keys)
         var plan = Plan()
-        var foreign: [String: Entry] = [:]
-        var ownSeen: [String: Entry] = [:]
-        for doc in site where (doc["isValid"] as? Bool) != false {
-            let identifier = doc["identifier"] as? String
-            if let identifier, ownIds.contains(identifier) {
-                if var e = entries(of: doc).first {
-                    e.id = identifier
-                    ownSeen[identifier] = e
-                }
-                continue
-            }
-            // this install's, its identifier lost: never pulled
-            if doc["app"] as? String == "Sukrara", doc["device"] as? String == device { continue }
-            for e in entries(of: doc) where foreign[e.id] == nil { foreign[e.id] = e }
-        }
+        let (foreign, ownSeen) = read(site, own: ownIds, device: device)
         for e in foreign.values {
             if let have = byId[e.id] ?? local.first(where: { $0.id == e.id }), !have.del, e.same(as: have) { continue }
             plan.upsert.append(e)
@@ -93,7 +82,8 @@ public enum NightscoutTreatments {
         for id in ledger.pulled where foreign[id] == nil {
             if let have = byId[id], !have.del { plan.delete.append(id) }
         }
-        for t in inWindow where !ledger.pulled.contains(t.id) {
+        // one given another day here is compared too when the site has it in this one: its date was put right there
+        for t in local where !ledger.pulled.contains(t.id) && (window.contains(t.t) || ownSeen[t.id] != nil) {
             let sent = ledger.pushed[t.id]
             if t.del {
                 if sent != nil { plan.remove.append(t.id) }
@@ -115,6 +105,34 @@ public enum NightscoutTreatments {
         plan.push.sort()
         plan.remove.sort()
         return plan
+    }
+
+    /// The documents of a site: what other apps' stand for, by their ids here, and this Mac's own (`ownIds`), by theirs.
+    static func read(
+        _ site: [[String: Any]], own ownIds: Set<String>, device: String
+    ) -> (foreign: [String: Entry], own: [String: Entry]) {
+        var foreign: [String: Entry] = [:]
+        var own: [String: Entry] = [:]
+        for doc in site where (doc["isValid"] as? Bool) != false {
+            if let identifier = doc["identifier"] as? String, ownIds.contains(identifier) {
+                own[identifier] = Self.own(doc, identifier) ?? own[identifier]
+                continue
+            }
+            // this install's, its identifier lost: never pulled
+            if doc["app"] as? String == app, doc["device"] as? String == device { continue }
+            for e in entries(of: doc) where foreign[e.id] == nil { foreign[e.id] = e }
+        }
+        return (foreign, own)
+    }
+
+    /// The entry of this Mac's that `doc`, under its `identifier`, says; a set change too, which no other app's stands for.
+    static func own(_ doc: [String: Any], _ identifier: String) -> Entry? {
+        if var e = entries(of: doc).first {
+            e.id = identifier
+            return e
+        }
+        guard doc["eventType"] as? String == "Site Change", let t = time(doc) else { return nil }
+        return Entry(id: identifier, k: .site, a: 0, t: t, n: doc["notes"] as? String ?? "")
     }
 
     /// The entries one site document stands for: its insulin (> 0; long-acting when `insulinType` says long), its
@@ -146,6 +164,20 @@ public enum NightscoutTreatments {
         return [Entry(id: id(key, "note"), k: .note, a: 0, t: t, n: notes)]
     }
 
+    /// Whether the site's document `doc` already says this Mac's `t` as it is.
+    public static func says(_ doc: [String: Any], _ t: Treatment) -> Bool {
+        own(doc, t.id)?.same(as: t) ?? false
+    }
+
+    /// Every id an entry of `doc` could have here, whether it still stands for it: this Mac's own by its identifier, another
+    /// app's by field.
+    static func names(_ doc: [String: Any]) -> [String] {
+        guard let key = (doc["identifier"] as? String) ?? (doc["_id"] as? String) else { return [] }
+        return [key] + fields.map { id(key, $0) }
+    }
+
+    static let fields = ["insulin", "carbs", "note"]
+
     /// Events that are not a treatment the person gave: the loop's own insulin and the site's other records (sensor
     /// life from the site is step 2's).
     static let skipped: Set<String> = [
@@ -153,10 +185,11 @@ public enum NightscoutTreatments {
         "Sensor Change", "Sensor Stop", "Insulin Change", "Pump Battery Change", "OpenAPS Offline", "Exercise",
     ]
 
-    /// "Long-acting insulin 12 U · morning" → (12, "morning").
+    /// "Long-acting insulin 12 U · morning" → (12, "morning"); nil for an amount no dose has (`AnswerNumber`, as for the
+    /// site's `insulin` and `carbs`): a plain note.
     static func longActing(_ notes: String) -> (Double, String)? {
         guard let m = notes.wholeMatch(of: /Long-acting insulin ([0-9]+(?:[.,][0-9]+)?) U(?: · (.*))?/),
-            let units = Double(m.output.1.replacing(",", with: "."))
+            let units = Double(m.output.1.replacing(",", with: ".")).flatMap(AnswerNumber.sane)
         else { return nil }
         return (units, m.output.2.map(String.init) ?? "")
     }
@@ -171,7 +204,7 @@ public enum NightscoutTreatments {
     }
 
     /// The Sukrara id of a site treatment's entry: UUID v5 (Nightscout's namespace "NightscoutRocks!") of
-    /// `sukrara-ns_<key>_<field>`, field = insulin | carbs | note.
+    /// `sukrara-ns_<key>_<field>` (`fields`).
     public static func id(_ key: String, _ field: String) -> String {
         uuidV5(namespace: Data("NightscoutRocks!".utf8), name: "sukrara-ns_\(key)_\(field)")
     }

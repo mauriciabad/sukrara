@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.healthconnect
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,7 +16,9 @@ import android.health.connect.datatypes.Device
 import android.health.connect.datatypes.MealType
 import android.health.connect.datatypes.Metadata
 import android.health.connect.datatypes.units.BloodGlucose
+import android.os.Build
 import android.os.OutcomeReceiver
+import androidx.annotation.RequiresApi
 import app.mauri.sukrara.designsystem.appInfo
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.time.ZoneId
@@ -23,21 +26,25 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * [HealthStore] over the platform `android.health.connect` API (part of Android 14+, so no client library on minSdk
- * 36). Glucose only: Health Connect's platform API has no insulin record.
+ * [HealthStore] over the platform `android.health.connect` API (part of Android 14+, so no client library; before
+ * it, [available] is false). Glucose only: Health Connect's platform API has no insulin record.
  */
 class PlatformHealth(
     context: Context,
 ) : HealthStore {
     private val context = context.applicationContext
+
+    @get:RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private val manager: HealthConnectManager? get() = context.getSystemService(HealthConnectManager::class.java)
 
-    override fun available(): Boolean = manager != null
+    /** Before Android 14 Health Connect is an app of its own, which this API can't reach (#371). */
+    override fun available(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && manager != null
 
     override fun granted(): Boolean = context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     override suspend fun insert(records: List<HcGlucose>) {
-        val hc = manager ?: throw HealthWriteException(HealthConnectException.ERROR_UNSUPPORTED_OPERATION)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw HealthWriteException(UNSUPPORTED)
+        val hc = manager ?: throw HealthWriteException(UNSUPPORTED)
         suspendCancellableCoroutine { cont ->
             hc.insertRecords(
                 records.map(::record),
@@ -55,6 +62,7 @@ class PlatformHealth(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun record(g: HcGlucose): BloodGlucoseRecord {
         val device =
             Device
@@ -71,7 +79,7 @@ class PlatformHealth(
                 .setDevice(device)
                 .setRecordingMethod(Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED)
                 .setClientRecordId(g.clientId)
-                .setClientRecordVersion(if (g.corrected) 2 else 1)
+                .setClientRecordVersion(g.version)
                 .build()
         return BloodGlucoseRecord
             .Builder(
@@ -86,6 +94,11 @@ class PlatformHealth(
     }
 
     companion object {
+        /** `HealthConnectException.ERROR_UNSUPPORTED_OPERATION`, by value: the class isn't there before Android 14. */
+        private const val UNSUPPORTED = 9
+
+        /** Only a name, copied in by the compiler: an older Android just doesn't know it. */
+        @SuppressLint("InlinedApi")
         const val PERMISSION = HealthPermissions.WRITE_BLOOD_GLUCOSE
 
         /** Health Connect's own factor (Jetpack's `milligramsPerDeciliter`). */
@@ -93,8 +106,10 @@ class PlatformHealth(
 
         /**
          * Where the person allows Sukrara again or sees what it can write, best first: Sukrara's own page in Health
-         * Connect, Health Connect itself (Android 17 keeps the first for system apps), App info.
+         * Connect, Health Connect itself (Android 17 keeps the first for system apps), App info. Before Android 14 only the
+         * last opens (the others are names it doesn't know).
          */
+        @SuppressLint("InlinedApi")
         fun managePages(context: Context): Array<Intent> =
             arrayOf(
                 Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)

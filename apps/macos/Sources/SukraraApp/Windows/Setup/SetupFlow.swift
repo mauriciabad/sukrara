@@ -6,7 +6,7 @@ import SukraraCore
 
 /// The Mac's first-run walk as a pure state machine: Welcome → Do you have Sukrara on your phone? → Do you use an insulin
 /// pump? → Source (both only when the Mac reads it itself: the pump decides how the glucose can arrive, and a followed
-/// phone brings its own) → Follow (or Connect Juggluco / Nightscout / LibreLinkUp) → Alerts (thresholds confirmed explicitly) → Notifications → Open at login → Done. The Mac doesn't ask whose glucose (the owner, 2026-11-18). A Mac
+/// phone brings its own) → Follow (or Connect Juggluco / Nightscout / LibreLinkUp / Dexcom Share) → Alerts (thresholds confirmed explicitly) → Notifications → Open at login → Done. The Mac doesn't ask whose glucose (the owner, 2026-11-18). A Mac
 /// that finished setup before the source question existed has it unfinished: the panel's *Finish Setup…* asks it.
 /// Every step but the source's two can be skipped; a skipped step keeps "Finish setup" visible in the panel until it's
 /// done. The step states persist under the schema key `setup.steps`.

@@ -19,17 +19,21 @@ import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
+import app.mauri.sukrara.core.model.pump.PumpStore
 import app.mauri.sukrara.core.model.pump.PumpUpdate
+import app.mauri.sukrara.core.model.pump.WhosePump
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.FakePumpStore
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.TestDispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -37,9 +41,12 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -307,6 +314,33 @@ class PumpHubTest {
             assertEquals(listOf("minimed"), store.attached().map { it.id })
         }
 
+    /** #402: a full phone: the card has nothing of the other person's at once, and whoever asked hears to ask again. */
+    @Test
+    fun forgetLetsGoAlsoWhenTheStoreRefuses() =
+        runTest {
+            var full = true
+            val store = FakePumpStore()
+            val hub = hub()
+            hub.open(
+                object : PumpStore by store {
+                    override suspend fun deleteAll() {
+                        if (full) throw IOException("disk full")
+                        store.deleteAll()
+                    }
+                },
+            )
+            val mm = pump("minimed", PumpRank.PhoneApp)
+            backgroundScope.launch { hub.attach(mm) }
+            runCurrent()
+            mm.emitted.emit(status(1.4))
+            runCurrent()
+            assertTrue(runCatching { hub.forget() }.exceptionOrNull() is IOException)
+            assertNull(hub.state.value.status)
+            full = false
+            hub.forget()
+            assertNull(store.rows("minimed")?.status)
+        }
+
     @Test
     fun restartDropsOneSourcesRowsAndKeepsItAttached() =
         runTest {
@@ -497,6 +531,47 @@ class PumpHubTest {
             assertEquals(listOf("medtrum", "nightscout:0000000b"), hub.state.value.withheld)
         }
 
+    /**
+     * What was just saved ([hidden]) reaches the hub a moment later, and the pump speaks meanwhile: once [then] has emptied
+     * its rows nothing of it is stored again.
+     */
+    private fun hiddenPumpLeavesNothing(
+        shown: PumpGlucose,
+        hidden: PumpGlucose,
+        then: suspend PumpHubImpl.() -> Unit,
+    ) = runTest {
+        val saved = MutableStateFlow<PumpGlucose?>(shown)
+        val hub = hub(saved.onEach { delay(50) }, emptySet())
+        val store = FakePumpStore()
+        hub.open(store)
+        val phone = pump("omnipod5", PumpRank.PhoneApp)
+        backgroundScope.launch { hub.attach(phone) }
+        advanceTimeBy(100)
+        phone.emitted.emit(status(3.2))
+        runCurrent()
+        assertEquals(3.2, shownUnits(hub))
+
+        saved.value = hidden
+        val done = backgroundScope.launch { hub.then() }
+        runCurrent()
+        phone.emitted.emit(status(3.1))
+        advanceTimeBy(1_000)
+        assertTrue(done.isCompleted)
+        assertNull(shownUnits(hub))
+        assertNull(store.rows("omnipod5"))
+        assertEquals(emptyList<PumpSourceInfo>(), store.attached())
+    }
+
+    @Test
+    fun aPumpSaidToBeSomeoneElsesLeavesNothing() =
+        hiddenPumpLeavesNothing(
+            childs.copy(shown = "a", answers = mapOf("omnipod5" to WhosePump("a", same = true))),
+            childs.copy(shown = "a", answers = mapOf("omnipod5" to WhosePump("a", same = false))),
+        ) { restart("omnipod5") }
+
+    @Test
+    fun theOneBeforesPumpLeavesNothingWithAnotherPerson() = hiddenPumpLeavesNothing(mine, childs) { forget() }
+
     /** No source yet, or none any more (a follow just left): nobody's glucose, so no pump. */
     @Test
     fun noPumpWithoutAPerson() =
@@ -552,7 +627,13 @@ class PumpHubTest {
 
     /** The person's Nightscout site moved: the pump's days go on under the new address. */
     @Test
-    fun aSiteThatMovedKeepsItsPumpsRows() =
+    fun aSiteThatMovedKeepsItsPumpsRows() = siteMoves(leftBefore = false)
+
+    /** As it happens on the phone: the site before is no longer read, so its pump left the hub, when the rows move. */
+    @Test
+    fun aSiteThatMovedKeepsItsPumpsRowsOnceItsPumpLeft() = siteMoves(leftBefore = true)
+
+    private fun siteMoves(leftBefore: Boolean) =
         runTest {
             val glucose = MutableStateFlow<PumpGlucose?>(PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000a"))
             val store = FakePumpStore()
@@ -563,7 +644,11 @@ class PumpHubTest {
             runCurrent()
             was.emitted.emit(status(2.0).copy(iob = listOf(IobPoint(now() - 3600, 2.0))))
             runCurrent()
-            hub.moved("nightscout:0000000a", "nightscout:0000000b")
+            if (leftBefore) {
+                job.cancel()
+                runCurrent()
+            }
+            assertTrue(hub.moved("nightscout:0000000a", "nightscout:0000000b"))
             glucose.value = PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000b")
             runCurrent()
             job.cancel()
@@ -575,5 +660,44 @@ class PumpHubTest {
                     .map { it.units },
             )
             assertEquals(listOf("nightscout:0000000b"), hub.state.value.attached)
+            assertNull("nothing left under the old address", store.rows("nightscout:0000000a"))
+        }
+
+    /** #324: no room when the site moved: it says so, nothing is lost, and asked again it joins what came since. */
+    @Test
+    fun aMoveThePhoneCantStoreIsDoneLater() =
+        runTest {
+            val glucose = flowOf(PumpGlucose(Person.Yours, SourceKind.Nightscout, "nightscout:0000000b"))
+            val stored = FakePumpStore()
+            var full = true
+            val store =
+                object : PumpStore by stored {
+                    override suspend fun move(
+                        from: String,
+                        to: String,
+                    ) {
+                        if (full) throw java.io.IOException("disk full")
+                        stored.move(from, to)
+                    }
+                }
+            val was = pump("nightscout:0000000a", PumpRank.Online)
+            store.store(was.info, status(2.0).copy(iob = listOf(IobPoint(now() - 3600, 2.0))))
+            val hub = hub(glucose, emptySet())
+            assertFalse("the history isn't open yet", hub.moved("nightscout:0000000a", "nightscout:0000000b"))
+            hub.open(store)
+            val next = pump("nightscout:0000000b", PumpRank.Online)
+            backgroundScope.launch { hub.attach(next) }
+            runCurrent()
+            assertFalse(hub.moved("nightscout:0000000a", "nightscout:0000000b"))
+            clock.advance(Duration.ofMinutes(5))
+            next.emitted.emit(status(1.0).copy(iob = listOf(IobPoint(now(), 1.0))))
+            runCurrent()
+            full = false
+            assertTrue(hub.moved("nightscout:0000000a", "nightscout:0000000b"))
+            val s = hub.state.value
+            assertEquals(listOf(2.0, 1.0), s.iob.map { it.units })
+            assertEquals("the newer status stays", 1.0, s.status?.iob?.units)
+            assertEquals(listOf(2.0, 1.0), stored.rows("nightscout:0000000b")!!.iob.map { it.units })
+            assertNull(stored.rows("nightscout:0000000a"))
         }
 }

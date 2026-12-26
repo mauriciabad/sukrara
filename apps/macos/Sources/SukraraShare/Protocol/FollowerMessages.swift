@@ -73,9 +73,14 @@ public struct FollowerMessages: Sendable {
 
 /// Compact JSON with sorted keys and unescaped slashes, as both apps write it.
 public enum JSONText {
-    public static func encode(_ object: Any) -> String {
-        let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed]
-        return String(
-            decoding: (try? JSONSerialization.data(withJSONObject: object, options: options)) ?? Data(), as: UTF8.self)
+    /// "" for what can't be written (`data`).
+    public static func encode(_ object: Any) -> String { String(decoding: data(object) ?? Data(), as: UTF8.self) }
+
+    /// `object` as JSON with sorted keys; nil when it can't be written. Asked first, for whatever came from outside: the
+    /// reader lets numbers through that the writer has no text for, and the writer then ends the app instead of failing.
+    static func data(_ object: Any) -> Data? {
+        guard JSONSerialization.isValidJSONObject([object]) else { return nil }
+        return try? JSONSerialization.data(
+            withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed])
     }
 }

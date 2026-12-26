@@ -22,11 +22,13 @@ enum CardAlertsMapping {
         }
         let status = status(ui, marks: marks, now: now)
         let last = lastTreatment(marks, status: status, now: now.timeIntervalSince1970, shown: shown) { ends[$0.id] }
-        return CardAlerts(status: status, last: last, muteEnds: ends)
+        var card = CardAlerts(status: status, last: last, muteEnds: ends)
+        card.byTrend = status == ui.active[.level].flatMap { trend($0, now) }
+        return card
     }
 
-    /// The badge: what quiets the level alert (a treatment → Taken with its time left; falling / rising back into range
-    /// → paused for the minutes it needs; Mute of the side / Mute all → paused), else Needed; Mute all in range → muted.
+    /// The badge: what quiets the level alert (a treatment → Taken with its time left; Mute of the side / Mute all →
+    /// paused; falling / rising back into range → paused for the minutes it needs), else Needed; Mute all in range → muted.
     static func status(_ ui: AlertUIState, marks: [GraphMark], now: Date) -> AlertStatus {
         let all = ui.muteAllUntil.map { min($0.timeIntervalSince1970, AlertStatus.never) }
         guard let level = ui.active[.level] else { return all.map { .muted(until: $0) } ?? .none }
@@ -40,26 +42,55 @@ enum CardAlertsMapping {
                 return .taken(side, treatment: m, until: until.timeIntervalSince1970)
             }
             return .paused(side, until: until.timeIntervalSince1970)
-        case .fallingBack(let minutes)?, .risingBack(let minutes)?:
-            return .paused(side, until: now.timeIntervalSince1970 + TimeInterval(max(1, minutes) * 60))
         case .sideMuted(let until)?:
             return .paused(side, until: until.timeIntervalSince1970)
         case .allMuted(let until)?:
             return .paused(side, until: min(until.timeIntervalSince1970, AlertStatus.never))
-        case nil:
-            return all.map { .paused(side, until: $0) } ?? .needed(side)
+        case .fallingBack?, .risingBack?, nil:
+            // the engine names the trend before a Mute that runs too: the pill counts the Mute, as the line does
+            let muted = ui.quiets.lazy.compactMap { q -> TimeInterval? in
+                guard q.side == level.kind.side, case .sideMuted(let until)? = q.quiet else { return nil }
+                return until.timeIntervalSince1970
+            }.first
+            if let until = [muted, all].compactMap({ $0 }).max() { return .paused(side, until: until) }
+            return trend(level, now) ?? .needed(side)
         }
     }
 
+    /// Paused for the minutes the trend that keeps `level` quiet still needs, counted from its newest reading.
+    private static func trend(_ level: AlertUIState.Active, _ now: Date) -> AlertStatus? {
+        switch level.quiet {
+        case .fallingBack(let minutes)?, .risingBack(let minutes)?:
+            back(level.kind.isLowSide ? .low : .high, in: minutes, from: level.trendAt ?? now)
+        default: nil
+        }
+    }
+
+    private static func back(_ side: AlertStatus.Side, in minutes: Int, from reading: Date) -> AlertStatus {
+        .paused(side, until: reading.timeIntervalSince1970 + TimeInterval(minutes * 60))
+    }
+
+    /// Paused for the minutes a high that falls back into range still needs, by the readings alone (`mirroredStatus`).
+    private static func fall(
+        _ kind: AlertKind, _ recent: [GlucoseSample], _ settings: AlertSettings, _ now: Date
+    ) -> AlertStatus? {
+        guard let newest = recent.last,
+            let minutes = AlertEngine.fallingBackMinutes(kind, recent, settings, at: now)
+        else { return nil }
+        return back(.high, in: minutes, from: newest.at)
+    }
+
     /// The card's decision while this Mac mirrors the wearer's alerts: `mirroredStatus`, the mute lines of the rules in
-    /// use and the slot from that status.
+    /// use and the slot from that status. `recent` = the readings of the last minutes, oldest first.
     static func mirrored(
-        latest: GlucoseSample?, settings: AlertSettings, marks: [GraphMark], sideMutes: [AlertSide: Date],
+        recent: [GlucoseSample], settings: AlertSettings, marks: [GraphMark], sideMutes: [AlertSide: Date],
         muteAll: Date?, now: Date, shown: LastShown = LastShown()
     ) -> CardAlerts {
         var card = of(.idle, settings: settings, marks: marks, now: now, shown: shown)
         card.status = mirroredStatus(
-            latest: latest, settings: settings, marks: marks, sideMutes: sideMutes, muteAll: muteAll, now: now)
+            recent: recent, settings: settings, marks: marks, sideMutes: sideMutes, muteAll: muteAll, now: now)
+        let level = AlertEngine.level(of: recent.last, settings, at: now)
+        card.byTrend = card.status == level.flatMap { fall($0, recent, settings, now) }
         card.last = lastTreatment(marks, status: card.status, now: now.timeIntervalSince1970, shown: shown) {
             card.muteEnds[$0.id]
         }
@@ -67,15 +98,16 @@ enum CardAlertsMapping {
     }
 
     /// The badge while this Mac mirrors the wearer's alerts (its engine then runs only no data, so it has no level
-    /// episode): the same rules over the latest reading and the rules in use (the wearer's): a covering treatment →
-    /// Taken; this Mac's Mute of the side or Mute all → paused; else Needed; in range with Mute all → muted.
+    /// episode): the same rules over the readings and the rules in use (the wearer's): a covering treatment → Taken;
+    /// this Mac's Mute of the side or Mute all → paused; a high falling back into range → paused; else Needed; in range
+    /// with Mute all → muted.
     static func mirroredStatus(
-        latest: GlucoseSample?, settings: AlertSettings, marks: [GraphMark], sideMutes: [AlertSide: Date],
+        recent: [GlucoseSample], settings: AlertSettings, marks: [GraphMark], sideMutes: [AlertSide: Date],
         muteAll: Date?, now: Date
     ) -> AlertStatus {
         let t = now.timeIntervalSince1970
         let all = muteAll.map { min($0.timeIntervalSince1970, AlertStatus.never) }
-        guard let kind = AlertEngine.level(of: latest, settings, at: now) else {
+        guard let kind = AlertEngine.level(of: recent.last, settings, at: now) else {
             return all.map { .muted(until: $0) } ?? .none
         }
         let side: AlertStatus.Side = kind.isLowSide ? .low : .high
@@ -88,7 +120,9 @@ enum CardAlertsMapping {
             if let cover { return .taken(side, treatment: cover.0, until: cover.1) }
         }
         let paused = max(sideMutes[kind.side].map(\.timeIntervalSince1970) ?? 0, all ?? 0)
-        return paused > t ? .paused(side, until: paused) : .needed(side)
+        if paused > t { return .paused(side, until: paused) }
+        // never *Take insulin* while a high already falls back (#388): the wearer's alert is quiet then
+        return fall(kind, recent, settings, now) ?? .needed(side)
     }
 
     /// When `m`'s quiet window ends, or nil when its kind quiets nothing (the rule is off, long-acting, a note).

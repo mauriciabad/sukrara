@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.home
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.BlockedFeature
+import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.ModuleState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
@@ -21,10 +22,13 @@ import app.mauri.sukrara.feature.home.banners.HomeEnvironment
 import app.mauri.sukrara.feature.home.banners.MainMetric
 import app.mauri.sukrara.feature.home.banners.PumpTip
 import app.mauri.sukrara.feature.home.banners.SETUP_LATER
+import app.mauri.sukrara.feature.home.banners.carTipDue
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RingSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 
@@ -40,7 +44,8 @@ class BannerSlotTest {
         memory: BannerMemory = BannerMemory(),
         at: java.time.Instant = NOW,
         stopped: Boolean = false,
-    ) = HomeBanners.pick(readiness, env, stopped, problems, memory, at)
+        alerting: Boolean = false,
+    ) = HomeBanners.pick(readiness, env, stopped, problems, memory, at, alerting = alerting)
 
     @Test fun `nothing to say shows no banner`() = assertNull(pick())
 
@@ -105,6 +110,13 @@ class BannerSlotTest {
         assertEquals("it goes by itself", BannerKind.DataProblem, pick(env = env.copy(unsaved = null), problems = 1))
     }
 
+    @Test fun `an earlier history that stays is said before the full phone behind it`() {
+        val env = everything.copy(changeUnfinished = true, unsaved = StorageTrouble.Full)
+        assertEquals(BannerKind.EarlierHistory, pick(broken, env, problems = 1))
+        assertEquals(BannerKind.MonitoringStopped, pick(broken, env, stopped = true))
+        assertEquals("it goes by itself", BannerKind.NotSaving, pick(env = env.copy(changeUnfinished = false)))
+    }
+
     @Test fun `damaged data comes before finish setup`() =
         assertEquals(BannerKind.DataProblem, pick(env = everything, problems = 1))
 
@@ -152,6 +164,23 @@ class BannerSlotTest {
         assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(clinicBehind = null)))
     }
 
+    @Test fun `earlier glucose that waits is said once, below what is wrong, and again only when more of it comes`() {
+        val until = NOW.minus(Duration.ofHours(9))
+        val env = HomeEnvironment(backedUp = false, earlierWaits = until)
+        assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env))
+        assertEquals(BannerKind.ClinicUploadBehind, pick(env = env.copy(clinicBehind = NOW.minus(Duration.ofHours(3)))))
+        assertEquals(BannerKind.NotBackedUp, pick(env = env, alerting = true))
+        // where her alarms ring comes first
+        assertEquals(BannerKind.AlertSources, pick(env = env.copy(alertSourcesAsk = true)))
+        val memory = BannerMemory().dismissKey(env.waitsKey!!, NOW)
+        assertEquals(BannerKind.NotBackedUp, pick(env = env, memory = memory))
+        // what is left once some was sent was there then; later hours are news, and Undo brings these back
+        assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(earlierWaits = until.minus(Duration.ofDays(2))), memory = memory))
+        assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env.copy(earlierWaits = NOW), memory = memory))
+        assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env, memory = memory.restore(BannerKind.EarlierGlucoseWaits)))
+        assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(earlierWaits = null)))
+    }
+
     @Test fun `the Libre app stopped after a LibreView sign-in shows above a stalled upload, until closed, for that stop only`() {
         val stop = NOW.minus(Duration.ofMinutes(12))
         val env = HomeEnvironment(backedUp = false, clinicBehind = NOW.minus(Duration.ofHours(3)), libreAppStopped = stop)
@@ -174,6 +203,27 @@ class BannerSlotTest {
         assertEquals(1, closed.closed)
         assertEquals(BannerKind.ReadMiniMedMobile, pick(env = env, memory = closed.restoreAll()))
         assertNull(pick(env = HomeEnvironment(miniMedMobileUnread = false)))
+    }
+
+    @Test fun `the glucose in the car is offered after a drive, last of all, until closed or used`() {
+        val home = CarState(everConnected = true)
+        assertTrue(carTipDue(home, on = false))
+        assertFalse("never in a car", carTipDue(home.copy(connected = true), on = false))
+        assertFalse("never before a car", carTipDue(CarState(), on = false))
+        assertFalse(carTipDue(home, on = true))
+        assertFalse(carTipDue(home.copy(installed = false), on = false))
+        val env = HomeEnvironment(carTip = true)
+        assertEquals(BannerKind.AndroidAuto, pick(env = env))
+        assertEquals("the lowest tip", BannerKind.ReadMiniMedMobile, pick(env = env.copy(miniMedMobileUnread = true)))
+        assertNull(HomeBanners.pick(null, env, false, 0, BannerMemory(), NOW, alerting = true))
+        val closed = BannerMemory().dismiss(BannerKind.AndroidAuto, NOW)
+        assertNull(pick(env = env, memory = closed))
+        assertEquals(1, closed.closed)
+        assertEquals(BannerKind.AndroidAuto, pick(env = env, memory = closed.restoreAll()))
+        // who had it on and turned it off isn't asked, and nothing counts as a tip they closed
+        val used = BannerMemory().dismissKeys(listOf(HomeEnvironment.CAR_USED), NOW)
+        assertNull(pick(env = env, memory = used))
+        assertEquals(0, used.closed)
     }
 
     @Test fun `an update that lost the pump asks for it until it is answered, below the safety notices`() {

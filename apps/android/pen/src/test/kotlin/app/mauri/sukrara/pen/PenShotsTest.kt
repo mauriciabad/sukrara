@@ -19,8 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -33,6 +37,7 @@ import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.PenHeldDose
 import app.mauri.sukrara.core.model.PenInfo
+import app.mauri.sukrara.core.model.PenLook
 import app.mauri.sukrara.core.model.PenQuestionInfo
 import app.mauri.sukrara.core.model.PenReview
 import app.mauri.sukrara.core.model.PenSessionInfo
@@ -60,6 +65,7 @@ import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.homeLook
 import app.mauri.sukrara.feature.settings.pens.DosesReadPage
 import app.mauri.sukrara.feature.settings.pens.PenDetectionContent
+import app.mauri.sukrara.feature.settings.pens.PenLookPage
 import app.mauri.sukrara.feature.settings.pens.PenPage
 import app.mauri.sukrara.feature.settings.pens.PenViewModel
 import app.mauri.sukrara.feature.settings.pens.PensContent
@@ -83,6 +89,7 @@ import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -155,6 +162,17 @@ class PenShotsTest {
             check = PenCheck.None,
             opened = false,
             held = PenHeldDose(16.0, ago(120), ago(1)),
+            review = null,
+        )
+
+    /** Her two pens once she said which they are. */
+    private val day = rapid.copy(name = "Day pen", look = PenLook.NovopenEchoPlusRed)
+    private val night =
+        rapid.copy(
+            serial = "CD7654321",
+            name = "Night pen",
+            kind = "long",
+            look = PenLook.NovopenEchoPlusBlue,
             review = null,
         )
     private val notUsable = untested.copy(serial = "NP6000999", check = PenCheck.Failed, held = null, name = "NovoPen 6 ·999")
@@ -320,8 +338,8 @@ class PenShotsTest {
     @Test fun settingsInsulinPens() {
         pens(PensUi("ask", notify = false, rules = rules), port(emptyList()))
         pens(
-            PensUi("on", notify = false, rules = rules, pens = listOf(rapid, untested, notUsable)),
-            port(listOf(rapid, untested, notUsable)),
+            PensUi("on", notify = false, rules = rules, pens = listOf(day, night, untested, notUsable)),
+            port(listOf(day, night, untested, notUsable)),
         )
         val blocked = PenTaps(blocked = true, nfcOff = false, notifyBlocked = false)
         pens(PensUi("on", notify = false, rules = rules, pens = listOf(rapid), taps = blocked), port(taps = blocked))
@@ -357,10 +375,72 @@ class PenShotsTest {
 
     @Test fun aPensPage() {
         page("tested", rapid)
+        page("chosen", day.copy(review = null))
         page("check", untested)
         page("not-usable", notUsable)
         // a new pen: its newest injection before Sukrara, under the offer window, can be logged
         page("new", rapid.copy(review = null, lastScan = ago(1)), listOf(session(50, 8.5, PenSessionStatus.Before)))
+    }
+
+    /** *Model and colour*: before anything is chosen, one in use, and the plain pen kept on purpose. */
+    @Test fun modelAndColour() {
+        for ((name, pen) in listOf("none" to rapid, "chosen" to day, "plain" to rapid.copy(look = PenLook.Other))) {
+            scene("look-$name") {
+                val port = FakePensPort(listOf(pen))
+                PenLookPage(remember { PenViewModel(port, pen.serial, InMemorySettingsRepository()) { now } }, onBack = {})
+            }
+        }
+    }
+
+    /** The same pages in Spanish, to look at (no goldens): `build/outputs/pens-es`. */
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h1400dp-xhdpi")
+    fun spanish() {
+        Locale.setDefault(Locale.forLanguageTag("es-ES"))
+        val vm = { p: PenInfo -> PenViewModel(FakePensPort(listOf(p), sessions), p.serial, InMemorySettingsRepository()) { now } }
+        val ui = PensUi("on", notify = false, rules = rules, pens = listOf(day, night, untested))
+        val pages: Map<String, @Composable () -> Unit> =
+            mapOf(
+                "page" to { PenPage(remember { vm(day) }, onBack = {}, openDoses = {}) },
+                "page-new" to { PenPage(remember { vm(rapid) }, onBack = {}, openDoses = {}) },
+                "look" to { PenLookPage(remember { vm(day) }, onBack = {}) },
+                "pens" to { PensContent(ui, remember { PensViewModel(InMemorySettingsRepository(), port()) }, onBack = {}) },
+            )
+        var page by mutableStateOf("page")
+        compose.setContent { SukraraTheme(dark = false, dynamic = false) { key(page) { pages.getValue(page)() } } }
+        for (p in pages.keys) {
+            page = p
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/outputs/pens-es/$p.png", roborazziOptions = GOLDEN)
+        }
+    }
+
+    @Test fun choosingAPenKeepsItAndGoesBack() {
+        val port = FakePensPort(listOf(rapid))
+        var back = 0
+        compose.setContent {
+            SukraraTheme(dynamic = false) {
+                PenLookPage(remember { PenViewModel(port, rapid.serial, InMemorySettingsRepository()) { now } }, onBack = { back++ })
+            }
+        }
+        // told apart by TalkBack though both say "Blue"
+        compose.onNodeWithContentDescription("NovoPen 6, blue").performClick()
+        compose.waitForIdle()
+        assertEquals(
+            PenLook.Novopen6Blue,
+            port.pens.value
+                .single()
+                .look,
+        )
+        assertEquals(1, back)
+        compose.onNodeWithText("Plain pen").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(
+            PenLook.Other,
+            port.pens.value
+                .single()
+                .look,
+        )
     }
 
     @Test fun dosesRead() {
@@ -395,7 +475,7 @@ class PenShotsTest {
             glucose = g,
             now = at,
             look = look,
-            reason = NoDataReason.of(g, look),
+            reason = NoDataReason.of(g, look, at),
             banner = if (taps.any) BannerKind.TapsBlocked else null,
             firstProblem = null,
             nextSetupStep = null,
@@ -445,6 +525,7 @@ class PenShotsTest {
                     onAction = {},
                     onDone = {},
                     penName = st.serial?.let { Pens.displayName(it, st.ledger.pens) },
+                    look = st.look,
                     glucose = chip.takeIf { m.stage != PenMoment.Stage.Reading },
                     glass = glass,
                     progress = 0.6f,
@@ -507,8 +588,10 @@ class PenShotsTest {
                 pr = 1.5,
             )
         val logged = read(Report(rapid.serial, created = listOf("a")), listOf(primedDose))
-        moment("reading", PenReadState(PenReadState.Stage.Reading, rapid.serial, ledger = Ledger(echo)))
-        moment("logged", logged)
+        moment("reading", PenReadState(PenReadState.Stage.Reading, firstPen = true))
+        val red = Ledger(echo.mapValues { (_, p) -> p.copy(name = "Day pen", look = PenLook.NovopenEchoPlusRed.id) })
+        moment("reading-known", PenReadState(PenReadState.Stage.Reading, rapid.serial, ledger = red))
+        moment("logged", logged.copy(ledger = red))
         moment("logged-solid", logged, glass = false)
         moment("typing", logged, typed = mapOf(TreatmentKind.Carbs to "45"))
         moment("several", read(Report(rapid.serial, created = listOf("a", "b")), listOf(penEntry("a", 6.0, 190), penEntry("b", 4.0, 2))))

@@ -4,7 +4,9 @@
 package app.mauri.sukrara
 
 import android.content.Context
+import app.mauri.sukrara.car.CarFacts
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.debug.DebugCar
 import app.mauri.sukrara.debug.DebugFakes
 import app.mauri.sukrara.debug.DebugFault
 import app.mauri.sukrara.debug.DebugRelays
@@ -13,6 +15,7 @@ import app.mauri.sukrara.debug.SimulatorConnectIq
 import app.mauri.sukrara.debug.SyntheticPump
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /**
@@ -48,6 +51,9 @@ internal object BuildVariant {
     /** The `TANDEM` command's local fake Tandem Source (scheme to host:port), or null: Tandem's hosts. */
     fun tandemServer(context: Context): Pair<String, String>? = DebugFakes.tandemServer(context)
 
+    /** The `DEXCOMSHARE` command's fake server (a URL each region is a path of), null = Dexcom's own. */
+    fun dexcomShareServer(context: Context): String? = DebugFakes.dexcomShareServer(context)
+
     /** The `CARELINK` command's `webview` choice: the sign-in's WebView even where an Auth Tab could open. */
     fun careLinkWebView(context: Context): Boolean = DebugFakes.careLinkWebView(context)
 
@@ -59,6 +65,9 @@ internal object BuildVariant {
 
     /** The `OMNIPOD` command's stand-in for Omnipod 5: this build's own posts on its fake channel. */
     fun omnipod5Fake(context: Context): String? = context.packageName
+
+    /** What the `CAR` command says of Android Auto and the car (the bench); nothing said = as in a release build. */
+    fun carFacts(context: Context): Flow<CarFacts> = DebugCar.facts(context)
 
     /** The `PUMP` command's made-up pump shows with anyone's glucose. */
     val madeUpPumps: Set<String> = setOf(SyntheticPump.ID)
@@ -83,6 +92,7 @@ internal object BuildVariant {
                     frozen = { SyntheticSource.isFrozen(graph.app) },
                     endsAt = SyntheticSource.endsAt(graph.app) ?: (graph.clock.now() + java.time.Duration.ofDays(10)),
                     readyAt = SyntheticSource.readyAt(graph.app),
+                    lateMinutes = SyntheticSource.late(graph.app),
                     everyMinutes = SyntheticSource.every(graph.app),
                     backfillHours = SyntheticSource.hours(graph.app),
                     level = SyntheticSource.level(graph.app),

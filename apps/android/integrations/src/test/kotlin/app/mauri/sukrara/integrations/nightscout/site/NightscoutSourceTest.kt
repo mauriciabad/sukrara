@@ -56,6 +56,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The Nightscout source against a fake site (MockWebServer on loopback): no real Nightscout is ever contacted. */
 class NightscoutSourceTest {
@@ -112,6 +114,15 @@ class NightscoutSourceTest {
             val p = URLDecoder.decode(r.path.orEmpty(), "UTF-8")
             if (!p.startsWith("/api/v1/entries/sgv.json") || !p.contains("[\$lt]")) return@mapNotNull null
             p.substringAfter("[\$gte]=").substringBefore('&').toLong() to p.substringAfter("[\$lt]=").substringBefore('&').toLong()
+        }
+
+    /**
+     * Waits until the treatments of the first read are stored and sent: the pump is asked for after them. What the source remembers
+     * of them is stored before they are.
+     */
+    private suspend fun aRoundIsOver() =
+        withTimeout(10_000) {
+            while (requests.none { it.path.orEmpty().startsWith("/api/v1/devicestatus.json") }) kotlinx.coroutines.delay(20)
         }
 
     private val http = OkHttpClient()
@@ -188,6 +199,7 @@ class NightscoutSourceTest {
         account: NightscoutAccount = account(),
         own: Boolean = false,
         treatments: TreatmentsRepository = this.treatments,
+        movePump: suspend (String, String) -> Boolean = { _, _ -> true },
     ) = NightscoutSource(
         config,
         account,
@@ -208,6 +220,7 @@ class NightscoutSourceTest {
                 .mapValues { (_, rs) -> rs.map { it.t.epochSecond / 300 }.distinct().size }
         },
         log = { SentLog.line(it) },
+        movePump = movePump,
     )
 
     /** What the phone holds (the hub's store, as far as the fill measures it). */
@@ -355,11 +368,18 @@ class NightscoutSourceTest {
             assertEquals(Instant.parse("2026-11-18T12:30:00Z"), (warming as SensorState.WarmingUp).readyAt)
             assertEquals("s1", withTimeout(10_000) { s.sensorLife.first { it != null } }!!.id)
             job.cancel()
-            // 16 days later the default wear is over: ended, so no data stays quiet
+            // 16 days later the default wear is over: past its end, and never ended by the source's word, also before its
+            // first call (#343: no reading yet is not "it ended"); the hub decides that
             clock.advance(Duration.ofDays(16))
             entries = "[${entry(clock.now().minusSeconds(60), 110)}]"
+            val said = java.util.concurrent.CopyOnWriteArrayList<SensorState>()
+            val heard = launch(Dispatchers.IO) { s.sensor.collect { said += it } }
             val again = launch(Dispatchers.IO) { s.readings.collect { } }
-            withTimeout(10_000) { s.sensor.first { it == SensorState.Ended } }
+            val end = Instant.parse("2026-11-18T11:30:00Z").plus(Duration.ofDays(15))
+            withTimeout(10_000) { s.sensor.first { it == SensorState.PastEnd(end, "s1") } }
+            withTimeout(10_000) { s.status.first { it is SourceStatus.Live } }
+            assertTrue("$said", SensorState.Ended !in said)
+            heard.cancel()
             again.cancel()
         }
 
@@ -378,9 +398,9 @@ class NightscoutSourceTest {
             val active = withTimeout(10_000) { s.sensor.first { it is SensorState.Active && it.endsAt != null } } as SensorState.Active
             assertEquals(start.plus(Duration.ofDays(10)), active.endsAt)
             assertEquals(true, s.sensorLife.first()!!.manual)
-            // a start whose length is over: ended (no data stays quiet)
+            // a start whose length is over: past its end (no data stays quiet)
             life.value = LifeSettings(Person.Yours, 2 * 1440, start.epochSecond)
-            withTimeout(10_000) { s.sensor.first { it == SensorState.Ended } }
+            withTimeout(10_000) { s.sensor.first { it is SensorState.PastEnd } }
             // a start ahead of now (the clock moved back): not used, nothing claims the sensor ended
             life.value = LifeSettings(Person.Yours, 10 * 1440, now.plusSeconds(600).epochSecond)
             assertEquals(SensorState.Active(null), withTimeout(10_000) { s.sensor.first { it == SensorState.Active(null) } })
@@ -475,7 +495,7 @@ class NightscoutSourceTest {
             )
             val s = source(connect())
             val job = launch(Dispatchers.IO) { s.readings.collect { } }
-            withTimeout(10_000) { state.data.first { it.ledger.pulled.isNotEmpty() } }
+            aRoundIsOver()
             job.cancel()
             // the second of two equal doses is one Import history didn't have
             assertEquals(listOf(90L), treatments.all.filter { it.fromSite }.map { it.treatment.at.epochSecond - at.epochSecond + 20 })
@@ -553,8 +573,8 @@ class NightscoutSourceTest {
             onPull = {}
             val cut = state.data.first().fill
             assertTrue("${cut.wholeTo}", cut.wholeTo > 0 && !cut.whole && !cut.off && cut.failures == 0)
-            // a page behind the last one handed on, never ahead of what was read
-            assertTrue(cut.wholeTo * 1000 >= pulls().last().second)
+            // after the last page stored: the one it was cut at is the next
+            assertEquals(pulls().last().second, cut.wholeTo * 1000)
             val before = pulls().size
             // the app starts again 10 minutes later: the glucose comes, the read-back waits
             clock.instant = now + Duration.ofMinutes(10)
@@ -678,7 +698,8 @@ class NightscoutSourceTest {
             val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
             withTimeout(10_000) { state.data.first { it.fill.failures == 1 } }
             assertEquals(OnlineHealth.Live, withTimeout(10_000) { s.view.first { it.health == OnlineHealth.Live } }.health)
-            assertEquals(FillStatus.Retrying, s.view.first().fill)
+            // kept just before the page's end is seen
+            withTimeout(10_000) { s.view.first { it.fill == FillStatus.Retrying } }
             // within the hour: not again
             val asked = requests.size
             clock.instant = now + Duration.ofMinutes(40)
@@ -686,6 +707,33 @@ class NightscoutSourceTest {
             withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
             kotlinx.coroutines.delay(500)
             assertEquals(1, pulls().size)
+            job.cancel()
+        }
+
+    /** Over a real connection: the site never ends its first page, and a kick, like the alarm, asks for the glucose at once. */
+    @Test
+    fun `a page on its way is left at once for a live read, and the read-back goes on without it`() =
+        runBlocking {
+            ranged = true
+            val ends = CountDownLatch(1)
+            onPull = {
+                onPull = {}
+                ends.await(60, TimeUnit.SECONDS)
+            }
+            val s = source(connect(), own = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            withTimeout(10_000) { while (pulls().isEmpty()) kotlinx.coroutines.delay(20) }
+
+            fun live() = requests.count { it.path.orEmpty().startsWith("/api/v1/entries") } - pulls().size
+            val before = live()
+            s.kick()
+            withTimeout(5_000) { while (live() == before) kotlinx.coroutines.delay(20) }
+            val f = withTimeout(20_000) { state.data.first { it.fill.whole } }.fill
+            assertEquals(0, f.failures)
+            assertEquals("the page left is the next one asked", pulls()[0], pulls()[1])
+            // its call has ended too, long before any time-out
+            withTimeout(5_000) { while (http.dispatcher.runningCallsCount() > 0) kotlinx.coroutines.delay(20) }
+            ends.countDown()
             job.cancel()
         }
 
@@ -714,16 +762,15 @@ class NightscoutSourceTest {
     @Test
     fun `a site that moved deletes nothing here, and gets this phone's own entries again`() =
         runBlocking {
-            val a = connect()
+            // connected at each address: a token is only ever sent to the site it was saved for (#323)
+            val a = account()
+            val token = "reader-0123456789abcdef"
+            assertTrue(a.connect(otherRoot(), token).second is NsConnectResult.Connected)
+            config.flow.value = NsSourceSettings(url = otherRoot())
             siteTreatments =
                 """[{"_id":"c1","eventType":"Carb Correction","carbs":15,"created_at":"${now.minusSeconds(600)}"}]"""
             val before = launch(Dispatchers.IO) { source(a).readings.collect { } }
-            withTimeout(10_000) {
-                state.data.first {
-                    it.ledger.pulled
-                        .isNotEmpty()
-                }
-            }
+            aRoundIsOver()
             before.cancel()
             val pulled =
                 state.data
@@ -732,15 +779,91 @@ class NightscoutSourceTest {
                     .single()
             siteTreatments = "[]"
             val s = source(a)
-            s.moved(root)
+            assertTrue(a.connect(root, token, savedRoot = otherRoot()).second is NsConnectResult.Connected)
+            s.moves(otherRoot(), root, pump = true)
+            config.flow.value = NsSourceSettings(url = root)
+            a.settled()
             val job = launch(Dispatchers.IO) { s.readings.collect { } }
-            withTimeout(10_000) { state.data.first { !it.moved } }
+            withTimeout(10_000) { state.data.first { it.site == root && !it.moved } }
             kotlinx.coroutines.delay(300)
             s.kick()
             kotlinx.coroutines.delay(700)
             job.cancel()
             assertEquals(setOf(pulled), state.data.first().kept)
             assertFalse(treatments.get(pulled)!!.treatment.deleted)
+        }
+
+    /** #324: the phone has no room when the site moves: the pump's rows follow at a later read, from every address before. */
+    @Test
+    fun `a moved site's pump rows follow once the phone can store it`() =
+        runBlocking {
+            val a = connect()
+            val asked = CopyOnWriteArrayList<String>()
+            var full = true
+            val s =
+                source(a, movePump = { from, to ->
+                    asked += "$from>$to"
+                    if (full && asked.size > 1) throw java.io.IOException("disk full")
+                    !full
+                })
+            s.moves("https://first.example", otherRoot(), pump = true)
+            s.moves(otherRoot(), root, pump = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            withTimeout(10_000) { while (asked.isEmpty()) kotlinx.coroutines.delay(20) }
+            s.kick()
+            withTimeout(10_000) { while (asked.size < 2) kotlinx.coroutines.delay(20) }
+            assertEquals(
+                "kept until it is done",
+                listOf("https://first.example", otherRoot()),
+                state.data
+                    .first()
+                    .move
+                    ?.from,
+            )
+            full = false
+            asked.clear()
+            s.kick()
+            withTimeout(10_000) { state.data.first { it.move == null } }
+            job.cancel()
+            val here = NsPump.sourceId(root)
+            assertEquals(listOf("https://first.example", otherRoot()).map { "${NsPump.sourceId(it)}>$here" }, asked.toList())
+        }
+
+    /** #323: a full phone's log refuses entries. Glucose and pump go on as if it didn't. */
+    @Test
+    fun `treatments the phone can't store never slow the site down, and come once it can`() =
+        runBlocking {
+            entries = "[${entry(now.minusSeconds(60), 120)}]"
+            val at = NsDocs.isoUtc(now.minusSeconds(60))
+            deviceStatus =
+                """[{"device":"loop://iPhone","created_at":"$at","pump":{"clock":"$at","manufacturer":"Insulet","model":"Dash"},""" +
+                """"loop":{"iob":{"timestamp":"$at","iob":1.21}}}]"""
+            siteTreatments = """[{"_id":"c1","eventType":"Carb Correction","carbs":12,"created_at":"${now.minusSeconds(600)}"}]"""
+            var refused = 0
+            var full = true
+            val refusing =
+                object : TreatmentsRepository by treatments {
+                    override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
+                        if (full) {
+                            refused++
+                            throw java.io.IOException("full")
+                        }
+                        return treatments.upsertIfNewer(record)
+                    }
+                }
+            val s = source(connect(), treatments = refusing)
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            // the pump is read after the treatments of the same call
+            withTimeout(10_000) { s.pumps.first { it != null } }
+            assertTrue(refused > 0)
+            assertEquals(OnlineHealth.Live, withTimeout(10_000) { s.view.first { it.newest != null } }.health)
+            assertEquals(emptyList<TreatmentRecord>(), treatments.all)
+
+            full = false
+            s.kick()
+            withTimeout(10_000) { while (treatments.all.isEmpty()) kotlinx.coroutines.delay(20) }
+            job.cancel()
+            assertEquals(listOf(12.0), treatments.all.map { it.treatment.amount })
         }
 
     private fun otherRoot() = if ("localhost" in root) root.replace("localhost", "127.0.0.1") else root.replace("127.0.0.1", "localhost")

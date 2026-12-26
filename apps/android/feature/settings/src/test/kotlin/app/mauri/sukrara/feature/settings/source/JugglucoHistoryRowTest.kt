@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings.source
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -39,9 +41,11 @@ class JugglucoHistoryRowTest {
         var fill by mutableStateOf(FillStatus.Running)
         val taps = ArrayList<String>()
         compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                JugglucoRows(null, SensorSettingsActions()) {
-                    JugglucoHistoryRow(pulling, fill, pull = { taps += "pull" }, stop = { taps += "stop" })
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SukraraTheme(dark = false, dynamic = false) {
+                    JugglucoRows(null, SensorSettingsActions()) {
+                        JugglucoHistoryRow(pulling, fill, pull = { taps += "pull" }, stop = { taps += "stop" })
+                    }
                 }
             }
         }

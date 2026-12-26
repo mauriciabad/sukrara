@@ -86,7 +86,7 @@ class TreatmentListTest {
                 glucose = glucose,
                 now = now,
                 look = look,
-                reason = NoDataReason.of(glucose, look),
+                reason = NoDataReason.of(glucose, look, now),
                 banner = null,
                 firstProblem = null,
                 nextSetupStep = null,

@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.monitor.alerts.PhoneLock
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
@@ -111,6 +112,8 @@ class MonitoringService : Service() {
         scope.cancel()
         // a post still waiting in the gate must not bring back a notification nothing updates any more
         monitor.notification.ended()
+        // the warm-up countdown it carried goes on as a notification of its own (#344)
+        if (monitor.notification.warmup.value != null) alertsModuleNow?.checkSensorEnd()
         monitor.hubImpl.setService(ServiceState.NotRunning)
         super.onDestroy()
     }
@@ -191,7 +194,7 @@ class MonitoringService : Service() {
         val steps = m.freshnessTicks.onStart { emit(Unit) }.map { false }
         var last: Pair<GlucoseState, NotificationInputs>? = null
         merge(
-            combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps) { state, inputs, pump, _ ->
+            combine(m.hubImpl.state, m.notificationInputs, m.pumpHub.state, steps, m.notification.warmup) { state, inputs, pump, _, _ ->
                 Triple(state, inputs.copy(pump = pump), false)
             },
             reposts.map { Triple(null, null, true) },
@@ -263,6 +266,8 @@ class MonitoringService : Service() {
                 lockScreen = inputs.lockScreen,
                 lockHide = inputs.lockHide,
                 shows = inputs.shows,
+                // read now, also for a repost: after a swipe the countdown must not come back
+                warmup = m.notification.warmup.value,
             )
         val content = m.notification.content(state, now, prefs, frame)
         // the one step alarm: the reading's and the sensor's steps, and the pump data's own (old, lost, a state's end, a
@@ -276,10 +281,11 @@ class MonitoringService : Service() {
     }
 
     /**
-     * Unlock and screen on can't be declared in the manifest: registered while the service runs. An unlock may bring
+     * Unlock, screen on and off can't be declared in the manifest: registered while the service runs. An unlock may bring
      * a sensor-end reminder forward; screen on asks the sources already due and redraws the glucose notification's card (not drawn while it's off); both,
      * and blur turning on or off, post it again on the ground System UI gives notifications there ([ShadeColor]: the
-     * lock screen's and the unlocked shade's differ).
+     * lock screen's and the unlocked shade's differ). With *Glucose on the lock screen* off the screen off takes its value
+     * away, and both bring it back ([LiveNotification.unlocked]).
      */
     private fun watchScreen(m: MonitorModule) {
         val receiver =
@@ -289,25 +295,44 @@ class MonitoringService : Service() {
                     intent: Intent,
                 ) {
                     when (intent.action) {
+                        Intent.ACTION_SCREEN_OFF -> {
+                            m.notification.screenOff()
+                        }
+
                         Intent.ACTION_USER_PRESENT -> {
                             m.repost()
+                            settled(m)
                             scope.launch { awaitAlertsModule()?.sensorEnd?.unlocked() }
                         }
 
                         Intent.ACTION_SCREEN_ON -> {
                             m.repost()
+                            settled(m)
                             // what a sleeping phone left for later comes now: the glucose the person is about to look at
                             scope.launch { m.wakes.rang() }
                         }
                     }
                 }
             }
-        val filter = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
-        registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        val filter =
+            IntentFilter(Intent.ACTION_USER_PRESENT).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
+        // exported, or the unlock never comes: System UI sends it (PhoneLock). Android lets no other app send any of the three
+        registerReceiver(receiver, filter, RECEIVER_EXPORTED)
         screenReceiver = receiver
         val blur = java.util.function.Consumer<Boolean> { m.repost() }
         runCatching { getSystemService(WindowManager::class.java)?.addCrossWindowBlurEnabledListener(mainExecutor, blur) }
             .onSuccess { blurListener = blur }
+    }
+
+    /** The unlock's broadcast can come while Android still says that the phone is locked: looked at once more. */
+    private fun settled(m: MonitorModule) {
+        scope.launch {
+            delay(PhoneLock.UNLOCK_SETTLE_MS)
+            m.notification.unlocked()
+        }
     }
 
     private fun watchBluetooth(m: MonitorModule) {

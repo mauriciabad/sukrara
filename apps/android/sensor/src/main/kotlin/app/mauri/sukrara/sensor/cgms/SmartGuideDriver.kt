@@ -29,8 +29,9 @@ internal class SmartGuideDriver(
     pairing: Pairing,
     events: SensorEvents,
     clockMs: () -> Long = System::currentTimeMillis,
+    elapsedMs: () -> Long = clockMs,
     log: (String) -> Unit = {},
-) : BrandDriver(pairing, events, clockMs, log) {
+) : BrandDriver(pairing, events, clockMs, elapsedMs, log) {
     private var lastOffset = -1
     private var statusRead = false
 
@@ -85,7 +86,7 @@ internal class SmartGuideDriver(
     fun onStatusRead(value: ByteArray) {
         val status = CgmService.Status.parse(value) ?: return retry("CGM status unreadable")
         if (status.annunciation.sessionStopped) return events.onStatus(LinkStatus.NoSession)
-        sessionStart(now() - status.offsetMinutes * 60L)
+        sessionStart(status.offsetMinutes * 60L, wholeMinutes = true)
         val first = statusRead.not()
         statusRead = true
         if (first) {
@@ -111,21 +112,25 @@ internal class SmartGuideDriver(
             link?.read(CgmService.STATUS)
             return
         }
-        val start = knownStart ?: return log("measurement before the session start is known: not used")
-        val at = start + m.offsetMinutes * 60L
+        // the start as saved may be on the clock from before a change; the status brings this value again (RACP)
+        if (!statusRead) {
+            link?.read(CgmService.STATUS)
+            return log("measurement before the session start is known: not used")
+        }
         val mgdl = m.mgdl
         if (mgdl == null) {
             // LO / HI only when the value AND the warning agree (−INF + "below", +INF + "above"); the recorded LO also
             // carries the malfunction bit, so it is checked first. NaN, NRes or a contradiction: no value.
             if (m.lo || m.hi) {
                 lastOffset = maxOf(lastOffset, m.offsetMinutes)
-                return outOfRange(at, high = m.hi)
+                return outOfRange(timeOf(m.offsetMinutes), high = m.hi)
             }
             return events.onStatus(LinkStatus.NoValue(if (a.sensorMalfunction) NoValueReason.SensorError else NoValueReason.Missing))
         }
         if (a.faulty) return events.onStatus(LinkStatus.NoValue(NoValueReason.SensorError))
         lastOffset = maxOf(lastOffset, m.offsetMinutes)
-        reading(at, mgdl, m.trendMgdlPerMin)
+        // the stored values asked for come the same way as the current one
+        reading(timeOf(m.offsetMinutes), mgdl, m.trendMgdlPerMin)
     }
 
     override fun onDisconnected() {}

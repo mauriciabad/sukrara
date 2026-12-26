@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -187,6 +187,8 @@ class MiniMedStepTest {
     private fun awayAndBack(ms: Long) {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        // the settle counts from when the step has seen that it is back
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(ms)
         compose.waitForIdle()
     }
@@ -249,5 +251,15 @@ class MiniMedStepTest {
         awayAndBack(500)
         assertEquals("Done", stateOf("Try it once"))
         compose.onNodeWithText("Open App info").assertExists()
+    }
+
+    /** #371: an app installed from a file is refused in other words before Android 15. */
+    @Test
+    @Config(sdk = [33])
+    fun `on Android 13 the refusal is quoted as that Android says it`() {
+        val refused = ui(SetupStep.Sensor, access = false, restriction = AccessRestriction.Restricted)
+        compose.setContent { SetupContent(refused, SetupActions()) }
+        compose.onNodeWithText("Restricted setting”: tap OK", substring = true).assertExists()
+        compose.onNodeWithText("App was denied access", substring = true).assertDoesNotExist()
     }
 }

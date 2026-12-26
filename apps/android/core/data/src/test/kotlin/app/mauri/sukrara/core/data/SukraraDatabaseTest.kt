@@ -17,10 +17,12 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.Contracts
+import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -73,6 +75,43 @@ class SukraraDatabaseTest {
             assertEquals(StoredSpan(2, t0.plusSeconds(300), t0.plusSeconds(600)), readings.span(t0.plusSeconds(60), t0.plusSeconds(601)))
             assertEquals(3, readings.deleteAll())
             assertEquals(StoredSpan.EMPTY, readings.span())
+        }
+
+    /** #402: tried again after a full phone refused it, with what the new person has read and logged since the change. */
+    @Test
+    fun `a delete tried again keeps what came after the change, and goes through a long history in parts`() =
+        runTest {
+            readings.upsert((1L..45_000L).map { reading(-it, 100, SourceId.LibreLinkUp) })
+            readings.upsert(listOf(reading(10, 120), reading(11, 121)))
+            assertEquals(45_000, readings.deleteAll(before = t0))
+            assertEquals(listOf(120, 121), readings.window(Instant.EPOCH).first().map { it.mgdl })
+
+            fun entry(
+                id: String,
+                minutes: Long,
+            ) = TreatmentRecord(
+                Treatment(
+                    id,
+                    TreatmentKind.RapidInsulin,
+                    4.0,
+                    t0.plus(Duration.ofMinutes(minutes)),
+                    modifiedAt = t0.plus(Duration.ofMinutes(minutes)),
+                    origin = TreatmentOrigin.Phone,
+                ),
+            )
+            listOf(
+                entry("theirs", -5),
+                // a site's or a relay's clock says anything: only what was logged here counts as the new person's
+                entry("theirs-site", 5).copy(via = TreatmentRecord.FROM_NIGHTSCOUT),
+                entry("theirs-writer", 5).copy(creator = "f"),
+                entry("theirs-import", 5).copy(importedFrom = ImportSource.entries.first()),
+                entry("mine", 5),
+                entry("mine-watch", 6).copy(via = TreatmentRecord.FROM_WATCH),
+            ).forEach { treatments.replace(it) }
+            treatments.deleteAll(before = t0)
+            assertEquals(listOf("mine", "mine-watch"), treatments.changedSince(Instant.EPOCH).map { it.treatment.id })
+            treatments.deleteAll()
+            assertEquals(StoredSpan.EMPTY, treatments.span())
         }
 
     @Test
@@ -221,6 +260,41 @@ class SukraraDatabaseTest {
             treatments.upsertIfNewer(at("start", t0))
             treatments.upsertIfNewer(at("gone", t0.plusSeconds(60), deleted = true))
             assertEquals(listOf("start", "far"), treatments.since(t0).first().map { it.id })
+        }
+
+    @Test
+    fun `recent gives what changed or was given since, and the last entries whatever the clock says`() =
+        runTest {
+            fun entry(id: String, given: Long, changed: Long) =
+                record(changed, 4.0).let { r -> r.copy(treatment = r.treatment.copy(id = id, at = t0.plus(Duration.ofMinutes(given)))) }
+            for (log in listOf(treatments, InMemoryTreatmentsRepository())) {
+                log.upsertIfNewer(entry("old", given = 0, changed = 0))
+                log.upsertIfNewer(entry("changed", given = 1, changed = 60))
+                log.upsertIfNewer(entry("given", given = 50, changed = 2))
+                log.upsertIfNewer(entry("link", given = 90, changed = 90).copy(via = TreatmentRecord.FROM_LINK))
+                log.upsertIfNewer(entry("imported", given = 91, changed = 91).copy(importedFrom = ImportSource.File))
+
+                suspend fun recent(since: Long, newest: Int) =
+                    log.recent(t0.plus(Duration.ofMinutes(since)), newest).map { it.treatment.id }
+                assertEquals(listOf("given", "changed", "link", "imported"), recent(since = 40, newest = 0))
+                assertEquals(emptyList<String>(), recent(since = 1000, newest = 0))
+                assertEquals("one by each time", listOf("given", "changed"), recent(since = 1000, newest = 1))
+                assertEquals(listOf("old", "given", "changed"), recent(since = 1000, newest = 3))
+            }
+        }
+
+    @Test
+    fun `what a followed Sukrara sent goes, and nothing that came another way`() =
+        runTest {
+            fun entry(id: String, via: String?) = record(0, 4.0).let { r -> r.copy(treatment = r.treatment.copy(id = id), via = via) }
+            val others = listOf(null) + TreatmentRecord.run { listOf(FROM_NIGHTSCOUT, FROM_CARELINK, FROM_WATCH, FROM_LINK) }
+            others.forEach { treatments.upsertIfNewer(entry("by $it", it)) }
+            assertFalse(db.treatments().anyReceived())
+            assertEquals(0, db.treatments().deleteReceived())
+            treatments.upsertIfNewer(entry("hers", via = "a wearer's key"))
+            assertTrue(db.treatments().anyReceived())
+            assertEquals(1, db.treatments().deleteReceived())
+            assertEquals(others.map { "by $it" }.toSet(), treatments.recent(Instant.EPOCH, 0).map { it.treatment.id }.toSet())
         }
 
     @Test

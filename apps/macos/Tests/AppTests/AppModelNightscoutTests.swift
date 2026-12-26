@@ -18,8 +18,9 @@ import Testing
     static let site = "https://ns.example.org"
     static let token = "sukrara-0123456789abcdef"
 
-    /// The site: two readings, one AndroidAPS meal bolus; `refuse` = every call 401.
-    func http(refuse: Bool = false) -> FakeNightscoutHTTP {
+    /// The site: two readings, one AndroidAPS meal bolus; `refuse` = every call 401. `other`: a second host, with a
+    /// newer reading and no treatments.
+    func http(refuse: Bool = false, other: String? = nil) -> FakeNightscoutHTTP {
         let now = clock.now.timeIntervalSince1970
         let entries = Data(
             """
@@ -29,15 +30,18 @@ import Testing
             """
             [{"_id":"a1","eventType":"Meal Bolus","insulin":4.5,"carbs":40,"created_at":"\(NightscoutTime.iso(now - 600))"}]
             """.utf8)
+        let newer = Data(#"[{"type":"sgv","sgv":140,"date":\#((now - 30) * 1000)}]"#.utf8)
         return FakeNightscoutHTTP { r in
+            let elsewhere = r.url.host() == other
             if refuse { return (401, Data(), [:]) }
             if r.path.hasPrefix("/api/v2/authorization/request/") {
                 return FakeNightscoutHTTP.json(#"{"token":"jwt","exp":1900000000}"#)
             }
             switch (r.method, r.path) {
-            case ("GET", "/api/v1/entries/sgv.json"): return (200, entries, [:])
+            case ("GET", "/api/v1/entries/sgv.json"): return (200, elsewhere ? newer : entries, [:])
             case ("GET", "/api/v1/treatments.json"):
-                return (200, r.query("find[identifier]") == nil ? treatments : Data("[]".utf8), [:])
+                let known = !elsewhere && r.query("find[identifier]") == nil
+                return (200, known ? treatments : Data("[]".utf8), [:])
             case ("POST", "/api/v1/treatments"): return (200, Data("[]".utf8), [:])
             default: return (404, Data(), [:])
             }
@@ -47,8 +51,8 @@ import Testing
     func model(_ http: FakeNightscoutHTTP, alerts: AlertController? = nil) -> (AppModel, URL) {
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-app-\(UUID().uuidString)")
         let source = NightscoutSource(
-            http: http, store: InMemoryReadingsStore(), state: JSONFileStore(url: dir.appending(path: "state.json")),
-            clock: clock, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+            http: http, kept: dir.appending(path: "kept"), clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         return (AppModel(plan: plan, clock: clock, alerts: alerts, nightscout: source), dir)
     }
@@ -109,7 +113,10 @@ import Testing
         await until { model.sensor != nil }
         let start = clock.now.timeIntervalSince1970 - 30 * 60
         #expect(
-            model.sensor == SensorInfo(start: start, end: start + 15 * 86_400, warmupEnd: start + 3600, renew: .itsApp))
+            model.sensor
+                == SensorInfo(
+                    start: start, end: start + 15 * 86_400, warmupEnd: start + 3600, renew: .itsApp,
+                    sourceStart: clock.now.timeIntervalSince1970))
         #expect(model.cardData.sensor == model.sensor)
         // no reading since the start: warming up, as the card shows it
         let life = NightscoutSensorLife.Life(
@@ -261,10 +268,123 @@ import Testing
         store.set(5.0, for: MacSettings.manualStart)
         m.siteDraft = "https://third.example.org"
         m.connect()
-        await m.commitMoved()
+        m.samePerson("https://third.example.org")
+        m.asksWhose = false
+        await m.moving?.value
         #expect(moves == ["https://other.example.org>https://third.example.org"])
         #expect(store.value(MacSettings.nightscoutURL) == "https://third.example.org" && m.confirmingSite == nil)
         #expect(store.value(MacSettings.manualStart) == 5)
+    }
+
+    /// The answer to *Is it the same person?* as the dialog gives it (#352): the button's action, then the dialog's binding
+    /// goes false, and only then any task the action started. *Same Person* did nothing: it read the address too late.
+    /// The same person's readings, treatments and pump go on under the new address; another person's never meet them.
+    @MainActor @Test(arguments: [true, false])
+    func theAnswerCarriesTheSiteItIsAbout(same: Bool) async throws {
+        let other = "https://other.example.org"
+        let dir = FileManager.default.temporaryDirectory.appending(path: "ns-moved-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = NightscoutSource(
+            http: http(other: "other.example.org"), kept: dir.appending(path: "kept"), clock: clock,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        let pumps = PumpFileStore(directory: dir, clock: clock)
+        let was = NightscoutPump.sourceId(root: Self.site)
+        let goesOn = NightscoutPump.sourceId(root: other)
+        var pump = FollowerPumpTests.info()
+        pump.id = was
+        let t = Int64(clock.now.timeIntervalSince1970) - 600
+        try await pumps.store(pump, FollowerPumpTests.update(t, iob: 2.4))
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, nightscout: source, pumpStore: pumps)
+        // Settings › Source › Nightscout, wired as `AppDelegate` does
+        let store = InMemorySettingsStore()
+        let m = NightscoutModel(store: store, secrets: InMemorySecretStore())
+        m.moveSite = { [weak model] from, to in await model?.moveNightscout(from: from, to: to) }
+        m.secretChanged = { [weak model] secret in
+            model?.nightscoutConfig = NightscoutConfig(site: store.value(MacSettings.nightscoutURL), secret: secret)
+        }
+        model.run()
+        model.sourceKind = .nightscout
+        m.siteDraft = Self.site
+        m.secretDraft = Self.token
+        m.connect()
+        await until { model.readings.count == 2 && model.treatments.count == 2 }
+
+        m.siteDraft = other
+        m.connect()
+        #expect(m.asksWhose)
+        let asked = try #require(m.confirmingSite)
+        if same { m.samePerson(asked) } else { m.commit(asked) }
+        m.asksWhose = false
+        await m.moving?.value
+        #expect(m.site == other && !m.asksWhose)
+        await until { model.readings.last?.mgdl == 140 }
+        #expect(model.readings.map(\.mgdl) == (same ? [128, 131, 140] : [140]))
+        #expect(model.treatments.count == (same ? 2 : 0))
+        let kept = KeptHistory.notShown(with: KeptHistory.id(.nightscout, other), in: dir.appending(path: "kept")).map(
+            \.id)
+        #expect(kept == (same ? [] : [KeptHistory.id(.nightscout, Self.site)]))
+        #expect(try await pumps.rows(goesOn)?.iob.map(\.units) == (same ? [2.4] : nil))
+        #expect(try await pumps.rows(was)?.iob.map(\.units) == (same ? nil : [2.4]))
+        // Cancel (or Escape): the site read stays, in the field too, and the token typed for the other one goes
+        m.siteDraft = Self.site
+        m.secretDraft = "sukrara-another"
+        m.connect()
+        m.asksWhose = false
+        #expect(m.site == other && m.confirmingSite == nil)
+        #expect(m.siteDraft == other && m.secretDraft.isEmpty)
+        await model.stop()
+    }
+
+    /// The answer has the token typed for its site, whether the dialog closes before its button acts or after; one typed for
+    /// a site that was cancelled never goes with another.
+    @MainActor @Test(arguments: [true, false])
+    func theAnswerCarriesTheTokenTypedForIt(closesFirst: Bool) async {
+        let secrets = InMemorySecretStore()
+        let m = NightscoutModel(store: InMemorySettingsStore(), secrets: secrets)
+        m.siteDraft = Self.site
+        m.secretDraft = Self.token
+        m.connect()
+        m.siteDraft = "https://other.example.org"
+        m.secretDraft = "sukrara-cancelled"
+        m.connect()
+        m.asksWhose = false
+        #expect(NightscoutModel.secret(secrets) == Self.token)
+        m.siteDraft = "https://third.example.org"
+        m.secretDraft = "sukrara-third"
+        m.connect()
+        if closesFirst { m.asksWhose = false }
+        m.samePerson("https://third.example.org")
+        if !closesFirst { m.asksWhose = false }
+        await m.moving?.value
+        #expect(m.site == "https://third.example.org" && m.siteDraft == m.site)
+        #expect(NightscoutModel.secret(secrets) == "sukrara-third" && m.secretDraft.isEmpty)
+    }
+
+    /// Setup's Connect with a mistyped address, then the right one: nothing was ever read from the first, so nobody is asked
+    /// whose it is. Once a site has answered, or when the source doesn't say, it is asked.
+    @MainActor @Test func aSiteThatNeverAnsweredAsksNothing() async {
+        let refusing = model(http(refuse: true))
+        let answering = model(http())
+        defer { for m in [refusing, answering] { try? FileManager.default.removeItem(at: m.1) } }
+        for (model, asks) in [(refusing.0, false), (answering.0, true)] {
+            model.run()
+            model.sourceKind = .nightscout
+            model.nightscoutConfig = NightscoutConfig(site: Self.site, secret: Self.token)
+            await until { model.nightscoutSnapshot.outcome != nil }
+            let m = NightscoutModel(store: InMemorySettingsStore(), secrets: InMemorySecretStore())
+            m.siteDraft = Self.site
+            m.connect()
+            m.siteDraft = "https://other.example.org"
+            m.connect()
+            #expect(m.asksWhose, "not known: asked")
+            m.asksWhose = false
+            m.snapshot = { [weak model] in model?.nightscoutSnapshot ?? .off }
+            m.siteDraft = "https://other.example.org"
+            m.connect()
+            #expect(m.asksWhose == asks && m.site == (asks ? Self.site : "https://other.example.org"))
+            await model.stop()
+        }
     }
 
     /// docs/44 "The journey": the Mac asks *Do you have Sukrara on your phone?* first; yes follows it (no source

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -246,6 +246,12 @@ class TreatmentDialogGoldenTest {
     /** Later than now and folded: the chip is red and *Save* off. */
     @Test fun timeLaterLight() = time("quick-time-later-light", Moment.At(day, 15 * 60 + 30), open = false)
 
+    private fun penDose(
+        units: Double,
+        secondsAgo: Long,
+        kind: TreatmentKind = TreatmentKind.RapidInsulin,
+    ) = LoggedAlready(kind, PenNearEntry("p$secondsAgo", units, now.minusSeconds(secondsAgo).epochSecond))
+
     /**
      * *Already logged by your pen?* over the dialog (the owner's 0.14.3 report: it sat flat on the card, no scrim): the
      * whole screen as the quick dialog's window shows it, its own scrim behind the card and the question's over both.
@@ -253,6 +259,8 @@ class TreatmentDialogGoldenTest {
     private fun penQuestion(
         name: String,
         dark: Boolean,
+        near: List<LoggedAlready> = listOf(penDose(5.5, 1080)),
+        again: Boolean = false,
     ) {
         compose.setContent {
             SukraraTheme(dark = dark, dynamic = false) {
@@ -275,7 +283,7 @@ class TreatmentDialogGoldenTest {
                         quiet = QuietRules(afterInsulinMin = 60, afterCarbsMin = 30),
                         modifier = Modifier.padding(16.dp),
                     )
-                    PenDuplicateDialog(PenNearEntry("p1", 5.5, now.minusSeconds(1080).epochSecond), onCancel = {}, onLog = {})
+                    PenDuplicateDialog(near, onCancel = {}, onLog = {}, again = again)
                 }
             }
         }
@@ -287,12 +295,22 @@ class TreatmentDialogGoldenTest {
 
     @Test fun penQuestionDark() = penQuestion("treatment-pen-question-dark", dark = true)
 
+    /** A dose that came while the question was open: asked again, with every dose the typed ones could be. */
+    @Test fun penQuestionAgain() =
+        penQuestion(
+            "treatment-pen-question-again-light",
+            dark = false,
+            near = listOf(penDose(5.5, 1080), penDose(2.0, 300), penDose(14.0, 60, TreatmentKind.LongInsulin)),
+            again = true,
+        )
+
     /** *Already given by your pump?*: a pen dose near a pump bolus (nothing counted twice without asking). */
     @Test fun pumpQuestionLight() {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    PenDuplicateDialog(PenNearEntry("pump", 3.0, now.minusSeconds(600).epochSecond), onCancel = {}, onLog = {}, pump = true)
+                    val bolus = PenNearEntry("pump", 3.0, now.minusSeconds(600).epochSecond)
+                    PenDuplicateDialog(listOf(LoggedAlready(TreatmentKind.RapidInsulin, bolus, pump = true)), onCancel = {}, onLog = {})
                 }
             }
         }

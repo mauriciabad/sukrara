@@ -16,10 +16,18 @@ import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.settings.NumberSpec
 import app.mauri.sukrara.settings.SettingsSpec
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import java.time.Instant
 import java.util.UUID
 
 /** What was said of one pump, in the state file ([WhosePump]). */
@@ -31,11 +39,11 @@ data class PumpAnswer(
 
 /**
  * The typed state file `source.json` (schema `source.person`, `source.kind`, `source.nightscoutUrl`,
- * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`, `source.careLinkOnly`): whose glucose this phone shows, where it comes from (by
- * their contract ids), the Nightscout source's site and treatments switch, and whom LibreLinkUp reads. Empty person / kind = setup has no answer yet; an id this version
+ * `source.nightscoutTreatments`, `source.libreLinkUpPatient`, `source.dexcomShareAccount`, `source.careLinkCountry`, `source.careLinkPatient`, `source.careLinkTreatments`, `source.careLinkOnly`): whose glucose this phone shows, where it comes from (by
+ * their contract ids), the Nightscout source's site and treatments switch, whom LibreLinkUp reads and which Dexcom account. Empty person / kind = setup has no answer yet; an id this version
  * doesn't know, or a pair no source offers, reads as no answer ([spec]). The site stays when the source changes, so
  * going back to Nightscout needs no new address (its token stays in the secure store); a change of whose glucose clears
- * the site and LibreLinkUp's pick ([forAnotherPerson]): they were the other person's.
+ * the site, LibreLinkUp's pick and the Dexcom account ([forAnotherPerson]): they were the other person's.
  */
 @Serializable
 data class SourceRecord(
@@ -45,6 +53,11 @@ data class SourceRecord(
     val nightscoutTreatments: Boolean = true,
     /** Whom the LibreLinkUp source reads (schema `source.libreLinkUpPatient`): kept when the source changes (the way back). */
     val libreLinkUpPatient: String = "",
+    /**
+     * The Dexcom Share source's account, `<region>:<account id>` (schema `source.dexcomShareAccount`, "" = not signed in):
+     * whose glucose it is, never its name. Kept when the source changes (the way back).
+     */
+    val dexcomShareAccount: String = "",
     /**
      * The MiniMed source's CareLink country (schema `source.careLinkCountry`, an ISO code; "" = the phone's region) and
      * whose glucose a care partner account reads (`source.careLinkPatient`, "" = the account's own or not picked).
@@ -67,6 +80,8 @@ data class SourceRecord(
     val nightscoutWear: Int = 0,
     val jugglucoWear: Int = 0,
     val miniMedWear: Int = 0,
+    /** One length for both ways a Dexcom app's glucose comes ([SourceKind.DexcomApp], [SourceKind.DexcomShare]). */
+    val dexcomWear: Int = 0,
     /**
      * Which sensor the person said they wear, by source ([SourceKind.id] to a [SensorCatalog] id; schema
      * `source.sensorLook`), for a source that doesn't say: its name and drawing, remembered across sensors.
@@ -85,8 +100,28 @@ data class SourceRecord(
      */
     val shown: String = "",
     val pumpWhose: Map<String, PumpAnswer> = emptyMap(),
+    /**
+     * A change of whose glucose that isn't finished: the sign-ins of the person before haven't let go yet. Written together with the
+     * change, so one that Android cuts is finished at the next start ([AppSources.goOn]).
+     * What it holds is the source that keeps its sign-in ([SourceKind.id], "" = none); null = nothing to let go.
+     */
+    val leaving: String? = null,
+    /**
+     * The moment of that change (epoch ms) while history of the person before may still be stored; 0 = it is gone. Nothing leaves this
+     * phone until then ([settled]).
+     */
+    val leftAt: Long = 0,
 ) {
     val spec: SourceSpec? get() = SourceSpec.of(Person.of(person), SourceKind.of(kind))
+
+    /** All that is stored here is of the person shown now: THE gate of everything that leaves this phone (`AppGraph.outgoing`). */
+    val settled: Boolean get() = leaving == null && leftAt == 0L
+
+    /** This record with the person before still to go: their sign-ins ([except] the source that reads the new one already) and history. */
+    fun leaves(
+        except: SourceKind?,
+        at: Instant,
+    ): SourceRecord = copy(leaving = except?.id.orEmpty(), leftAt = at.toEpochMilli())
 
     /**
      * This record with [spec] as the answer, the source's own settings kept; another source or person clears the manual
@@ -175,12 +210,13 @@ data class SourceRecord(
             SettingsSpec.Keys.NIGHTSCOUT_WEAR -> nightscoutWear
             SettingsSpec.Keys.JUGGLUCO_WEAR -> jugglucoWear
             SettingsSpec.Keys.MINI_MED_WEAR -> miniMedWear
+            SettingsSpec.Keys.DEXCOM_WEAR -> dexcomWear
             else -> 0
         }
 
     /**
-     * This record after a change of whose glucose: the Nightscout site and LibreLinkUp's pick were the other person's,
-     * so neither is read for the new one until the person confirms the site or LibreLinkUp picks again (docs/44
+     * This record after a change of whose glucose: the Nightscout site, LibreLinkUp's pick and the Dexcom account were the
+     * other person's, so none is read for the new one until the person confirms the site, picks again or signs in (docs/44
      * Appendix G finding 4). [except]: the source that reads the new person already keeps its own. The sensor's start set by
      * hand and which sensor it is were the other person's.
      */
@@ -188,6 +224,7 @@ data class SourceRecord(
         copy(
             nightscoutUrl = nightscoutUrl.takeIf { except == SourceKind.Nightscout }.orEmpty(),
             libreLinkUpPatient = libreLinkUpPatient.takeIf { except == SourceKind.LibreLinkUp }.orEmpty(),
+            dexcomShareAccount = dexcomShareAccount.takeIf { except == SourceKind.DexcomShare }.orEmpty(),
             careLinkPatient = careLinkPatient.takeIf { except == SourceKind.MiniMed }.orEmpty(),
             sensorLook = sensorLook.filterKeys { it == except?.id },
             manualStart = 0,
@@ -203,6 +240,7 @@ data class SourceRecord(
             SettingsSpec.Keys.NIGHTSCOUT_WEAR -> copy(nightscoutWear = minutes)
             SettingsSpec.Keys.JUGGLUCO_WEAR -> copy(jugglucoWear = minutes)
             SettingsSpec.Keys.MINI_MED_WEAR -> copy(miniMedWear = minutes)
+            SettingsSpec.Keys.DEXCOM_WEAR -> copy(dexcomWear = minutes)
             else -> this
         }
 
@@ -262,12 +300,15 @@ class SourceStore(
 ) : StateStore<SourceRecord> {
     override val data: Flow<SourceRecord> = combine(primary.data, backup.data) { p, b -> if (p.spec != null) p else b }
 
-    /** Not atomic across the two files: the source has one writer at a time (setup or Settings › Source). */
-    override suspend fun update(transform: (SourceRecord) -> SourceRecord) {
-        val next = transform(data.first())
-        primary.update { next }
-        backup.update { next }
-    }
+    private val writing = Mutex()
+
+    /** One write at a time over the two files: the end of a change of whose glucose comes by itself, whatever is on the screen. */
+    override suspend fun update(transform: (SourceRecord) -> SourceRecord) =
+        writing.withLock {
+            val next = transform(data.first())
+            primary.update { next }
+            backup.update { next }
+        }
 
     /**
      * Brings the two copies back in line at start (`AppGraph.monitorReady`): an answer only one file has is copied to
@@ -284,6 +325,27 @@ class SourceStore(
         }
     }
 }
+
+/**
+ * THE gate of everything that leaves this phone (#402): the source of [records], null while a change of whose glucose isn't finished
+ * ([SourceRecord.settled]); [unanswered] = what a phone with no answer reads. One record says both, so nobody who goes by this ever
+ * sees the new source while the history is still the person's before.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun outgoingSource(
+    records: Flow<SourceRecord>,
+    unanswered: Flow<SourceSpec?>,
+): Flow<SourceSpec?> =
+    records
+        .map { it.spec to it.settled }
+        .distinctUntilChanged()
+        .flatMapLatest { (spec, settled) ->
+            when {
+                !settled -> flowOf(null)
+                spec != null -> flowOf(spec)
+                else -> unanswered
+            }
+        }.distinctUntilChanged()
 
 /**
  * What a phone with no answer reads (`AppGraph.inferSource`: an install updated from before the question, a damaged

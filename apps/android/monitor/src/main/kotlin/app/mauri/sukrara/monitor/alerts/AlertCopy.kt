@@ -10,6 +10,8 @@ import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -19,6 +21,7 @@ import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.TrendMark
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.monitor.R
+import java.time.Instant
 import java.util.Locale
 
 /**
@@ -55,8 +58,42 @@ enum class NoDataWhy(
     /** A follower: their phone is heard and LibreLinkUp brings nothing. */
     WearerLibreLinkUp("alert_context_wearer_libre_link_up"),
 
+    /** A follower: their phone is heard and the Dexcom app on it brings nothing. */
+    WearerDexcomApp("alert_context_wearer_dexcom_app"),
+
+    /** A follower: their phone is heard and Dexcom Share brings nothing. */
+    WearerDexcomShare("alert_context_wearer_dexcom_share"),
+
     /** A follower: their phone is heard and MiniMed (its notification or CareLink) brings nothing. */
     WearerMiniMed("alert_context_wearer_mini_med"),
+    ;
+
+    companion object {
+        /**
+         * A follower's no data, by which side is quiet (#265, contracts/sources/status.json): their phone isn't heard, or it
+         * is and its source brings nothing (LibreView's maintenance as such); null while following hasn't started or the
+         * source says it is fine (the readings aren't reaching this phone: no side to name).
+         */
+        fun of(
+            link: LinkState,
+            now: Instant,
+        ): NoDataWhy? {
+            if (!link.active) return null
+            if (!link.connected(now)) return WearerPhone
+            val source = link.source?.takeUnless { it.fine } ?: return null
+            if (source.st == "maintenance") return Maintenance
+            return when (source.kind) {
+                SourceKind.Sensor -> WearerSensor
+                SourceKind.PhoneApp -> WearerPhoneApp
+                SourceKind.Nightscout -> WearerNightscout
+                SourceKind.LibreLinkUp -> WearerLibreLinkUp
+                SourceKind.DexcomApp -> WearerDexcomApp
+                SourceKind.DexcomShare -> WearerDexcomShare
+                SourceKind.MiniMed -> WearerMiniMed
+                else -> WearerPhone
+            }
+        }
+    }
 }
 
 /**
@@ -94,6 +131,8 @@ object AlertCopy {
             "alert_context_wearer_phone_app" to R.string.alert_context_wearer_phone_app,
             "alert_context_wearer_nightscout" to R.string.alert_context_wearer_nightscout,
             "alert_context_wearer_libre_link_up" to R.string.alert_context_wearer_libre_link_up,
+            "alert_context_wearer_dexcom_app" to R.string.alert_context_wearer_dexcom_app,
+            "alert_context_wearer_dexcom_share" to R.string.alert_context_wearer_dexcom_share,
             "alert_context_wearer_mini_med" to R.string.alert_context_wearer_mini_med,
             "alert_text_no_data_maintenance" to R.string.alert_text_no_data_maintenance,
             "alert_text_value" to R.string.alert_text_value,
@@ -114,6 +153,10 @@ object AlertCopy {
             "alert_kind_falling_fast" to R.string.alert_kind_falling_fast,
             "alert_kind_rising_fast" to R.string.alert_kind_rising_fast,
             "alert_kind_no_data" to R.string.alert_kind_no_data,
+            "sensor_ended_there_title" to R.string.sensor_ended_there_title,
+            "sensor_ended_there_text" to R.string.sensor_ended_there_text,
+            "sensor_ended_unsure_title" to R.string.sensor_ended_unsure_title,
+            "sensor_ended_unsure_text" to R.string.sensor_ended_unsure_text,
             "alert_headline_pump_stopped" to R.string.alert_headline_pump_stopped,
             "alert_headline_pump_blocked" to R.string.alert_headline_pump_blocked,
             "alert_headline_pump_empty" to R.string.alert_headline_pump_empty,
@@ -132,6 +175,17 @@ object AlertCopy {
             "alert_pump_automation_exit" to R.string.alert_pump_automation_exit,
             "alert_pump_bg_required" to R.string.alert_pump_bg_required,
         )
+
+    /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10, copy.json `sensor_ended`, not [sure]: `sensor_ended_unsure`). */
+    fun sensorEndedTitle(
+        w: AlertWords,
+        sure: Boolean,
+    ): String = w.get(if (sure) "sensor_ended_there_title" else "sensor_ended_unsure_title")
+
+    fun sensorEndedBody(
+        w: AlertWords,
+        sure: Boolean,
+    ): String = w.get(if (sure) "sensor_ended_there_text" else "sensor_ended_unsure_text")
 
     /** A follower's pump alarm (SPEC §8): the title is the kind, what happened (copy.json `pump_headline`). */
     fun pumpHeadline(

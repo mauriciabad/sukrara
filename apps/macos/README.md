@@ -33,9 +33,11 @@ hand): it replaces the installed copy wherever it is and leaves one Sukrara on t
 | `SukraraCore` | ids, paths, models (reading, unit, trend, treatment + merge), durations, CSV export, store protocols, settings spec | nonisolated, extension-safe |
 | `SukraraGraph` | the one card renderer: `GlucoseCard.image` / `draw` / `face` / `accessibilityLabel` over `CardData`, `CardSurface.style`, `WidgetSnapshot` | extension-safe; tested over `contracts/graph` |
 | `SukraraAlerts` | the alert engine (pure, `contracts/alerts`) | |
-| `SukraraShare` | protocol v2, relays, nearby (NostrSDK 0.45.1) | every transport behind a protocol |
+| `SukraraShare` | protocol v2, relays, nearby (NostrSDK 0.45.2) | every transport behind a protocol |
 | `SukraraApp` | AppDelegate, `AppModel`, windows, `LaunchPlan` | MainActor by default |
 | `Sukrara` | the app executable (`main.swift` → `AppMain.run()`) | |
+| `SukraraCrash` | writes down what crashed the app, from its signal handler | C: a handler may not allocate or take a lock |
+| `SukraraRestart` | the helper that starts the app again after a crash (`Contents/Helpers`, both versions) | decides by `RestartRule` (`SukraraCore`); only the installed app starts it |
 | `SukraraWidget` | the widget extension executable | linked with `_NSExtensionMain` |
 | `sukrara-snap` | offline snapshot renderer (debug builds only) | the only snapshot path |
 | `SukraraTesting` | fakes for every protocol + `Contracts.url(_:)` | tests only |

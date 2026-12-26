@@ -27,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.flow.FlowPlace
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PumpSystem
@@ -63,12 +65,15 @@ import app.mauri.sukrara.feature.sharing.follower.FollowingPage
 import app.mauri.sukrara.feature.sharing.follower.FollowingViewModel
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
 import app.mauri.sukrara.feature.sharing.setup.SetupStep
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSourceActions
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSourceRows
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceActions
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceRows
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceActions
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceRows
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceActions
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSourceRows
+import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.sensor.juggluco.JugglucoHistoryView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -118,12 +123,19 @@ internal fun SourceScreen(
             .map { v -> v.host.takeIf { v.configured || v.host.isNotEmpty() } }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(null)
+    val savedDexcom by remember(graph) {
+        graph.integrations.dexcomShareSource.view
+            .map { v -> v.name.takeIf { it.isNotEmpty() } }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(null)
     // CareLink's sign-in, kept while another source is in use (Also saved: *Sign out of CareLink*)
     val careLink by graph.integrations.careLinkChannel.view
         .collectAsStateWithLifecycle(null)
     // MiniMed's notification access, on while another source is in use (Also saved: *Turn off*)
     val miniMedPage by graph.integrations.miniMedSource.page
         .collectAsStateWithLifecycle()
+    // *Glucose in the car* uses that access too; on until it is read, so that the row never flashes by
+    val inCar by remember(graph) { graph.data.settings.flow(CarSettings.On) }.collectAsStateWithLifecycle(true)
     val pageScope = rememberCoroutineScope()
     val untold by graph.untoldLeave.collectAsStateWithLifecycle(null)
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
@@ -159,14 +171,13 @@ internal fun SourceScreen(
                     savedLlu
                         ?.takeIf { spec?.kind != SourceKind.LibreLinkUp }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_llu) },
+                dexcomShare = savedDexcom?.takeIf { spec?.kind != SourceKind.DexcomShare },
                 nightscout =
                     savedSite
                         ?.takeIf { spec?.kind != SourceKind.Nightscout }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
-                // on while nothing reads an app's notification (another source, CareLink alone, another pump than Omnipod 5)
-                notificationAccess =
-                    miniMedPage.access && n.pump != PumpSystem.Omnipod5 &&
-                        (spec?.kind != SourceKind.MiniMed || spec.person == Person.Theirs || careLinkOnly),
+                // it tells the person to turn it off: never while a source, a pump or the car uses it
+                notificationAccess = AccessReader.idle(miniMedPage.access, AccessReader.of(spec, careLinkOnly, n.pump), inCar),
                 careLink = careLink?.username?.takeIf { it.isNotEmpty() && spec?.kind != SourceKind.MiniMed },
             )
         SourcePageContent(
@@ -194,8 +205,9 @@ internal fun SourceScreen(
                     ),
                 openSensor = openSensor,
                 openImport = openImport,
-                signOutLibreLinkUp = { pageScope.launch { graph.integrations.libreLinkUpSource.signOut() } },
-                signOutCareLink = { pageScope.launch { graph.integrations.careLinkChannel.signOut() } },
+                signOutLibreLinkUp = { pageScope.launch { graph.signOut(graph.integrations.libreLinkUpSource::signOut) } },
+                signOutDexcomShare = { pageScope.launch { graph.signOut(graph.integrations.dexcomShareSource::signOut) } },
+                signOutCareLink = { pageScope.launch { graph.signOut(graph.integrations.careLinkChannel::signOut) } },
                 openNotificationAccess = {
                     MiniMedScreens.open(
                         context,
@@ -229,8 +241,14 @@ private fun rememberSourceNow(graph: AppGraph): Instant {
     return now
 }
 
+/** [forget]s a sign-in; when it was the one in use, monitoring sees at once that nothing is left to read (home says so). */
+private suspend fun AppGraph.signOut(forget: suspend () -> Unit) {
+    forget()
+    startMonitoring(StartReason.App)
+}
+
 /**
- * Settings › Source › the service that brings the glucose: Juggluco, a Nightscout site, LibreLinkUp, MiniMed (MiniMed Mobile's
+ * Settings › Source › the service that brings the glucose: Juggluco, a Nightscout site, LibreLinkUp, Dexcom Share, MiniMed (MiniMed Mobile's
  * section, then CareLink's) or another Sukrara's follow: its access, its account, *Sign out*. The sensor Sukrara reads
  * itself has Settings › Sensor.
  */
@@ -281,7 +299,7 @@ internal fun SourceServiceScreen(
                 JugglucoService(graph)
             }
 
-            SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.MiniMed -> {
+            SourceKind.Nightscout, SourceKind.LibreLinkUp, SourceKind.DexcomShare, SourceKind.MiniMed -> {
                 AccountService(graph, spec, now, careLinkOnly, openStep, openSensor, openNewSensor, openImport)
             }
 
@@ -289,7 +307,7 @@ internal fun SourceServiceScreen(
                 FollowService(graph, openStep, openSettingsFrom, onLeftStream)
             }
 
-            SourceKind.Sensor, null -> {
+            SourceKind.Sensor, SourceKind.DexcomApp, null -> {
                 Unit
             }
         }
@@ -421,7 +439,25 @@ private fun AccountService(
                     choose = { id -> scope.launch { graph.integrations.libreLinkUpSource.choose(id) } },
                     keepPerson = graph.integrations.libreLinkUpSource::keepPerson,
                     takeOver = openNewSensor,
-                    signOut = { scope.launch { graph.integrations.libreLinkUpSource.signOut() } },
+                    signOut = { scope.launch { graph.signOut(graph.integrations.libreLinkUpSource::signOut) } },
+                    openSensor = openSensor,
+                ),
+            )
+        }
+        return
+    }
+    if (spec?.kind == SourceKind.DexcomShare) {
+        val dexcom by graph.integrations.dexcomShareSource.view
+            .collectAsStateWithLifecycle(null)
+        dexcom?.let { v ->
+            DexcomShareSourceRows(
+                v,
+                spec.person,
+                now,
+                DexcomShareSourceActions(
+                    editAccount = { openStep(SetupStep.Sensor) },
+                    retry = graph.integrations.dexcomShareSource::kick,
+                    signOut = { scope.launch { graph.signOut(graph.integrations.dexcomShareSource::signOut) } },
                     openSensor = openSensor,
                 ),
             )
@@ -504,6 +540,10 @@ internal fun ConnectPumpScreen(
 
                         GlucoseWith.LibrePlus -> {
                             openSource(SourceSpec(Person.Yours, SourceKind.LibreLinkUp), system)
+                        }
+
+                        GlucoseWith.DexcomShare -> {
+                            openSource(SourceSpec(Person.Yours, SourceKind.DexcomShare), system)
                         }
 
                         GlucoseWith.PumpSensor -> {

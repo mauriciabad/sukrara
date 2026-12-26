@@ -124,150 +124,160 @@ internal fun ColumnScope.LluStep(
                 LluMode.Connected
             }
         }
-    StepHeader(
-        stringResource(if (mode == LluMode.Choose) R.string.sh_setup_llu_choose_title else R.string.sh_setup_llu_title),
-        stringResource(
-            when {
-                mode == LluMode.Choose && c.people.size == 1 -> R.string.sh_setup_llu_choose_one
-                mode == LluMode.Choose -> R.string.sh_setup_llu_choose_body
-                person == Person.Yours -> R.string.sh_setup_llu_body
-                else -> R.string.sh_setup_llu_body_theirs
-            },
-        ),
-        Service.LibreLinkUp,
-    )
-    ConnectingNotice(u)
     val reduced = LocalReducedMotion.current
-    AnimatedContent(mode, transitionSpec = { Motion.fadeThrough(reduced) }, label = "llu-step") { m ->
+    // *Whose glucose?* has a title of its own: it comes whole, as Dexcom Share's
+    AnimatedContent(
+        mode,
+        transitionSpec = { Motion.fadeThrough(reduced) },
+        contentKey = { it == LluMode.Choose },
+        label = "llu-title",
+    ) { shown ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            when (m) {
-                LluMode.Form -> {
-                    // changing an account that works: *Keep this account* goes back to it, and *Sign in as …* is offered
-                    // only for another account than this one
-                    val keeping = c.signedIn && !signedOut
-                    val keep =
-                        stringResource(R.string.sh_setup_llu_keep) to {
-                            changing = false
-                            other = false
-                        }
-                    val libreView =
-                        c.libreViewEmail?.takeIf {
-                            person == Person.Yours && !other && !signedOut && !(keeping && it.equals(c.email, ignoreCase = true))
-                        }
-                    if (libreView != null) {
-                        NoticeCard(
-                            stringResource(R.string.sh_setup_llu_libreview_body),
-                            title = stringResource(R.string.sh_setup_llu_libreview_title),
-                            icon = DsR.drawable.ds_ic_person,
-                        )
-                        LluProblem(llu.result)
-                        AnimatedVisibility(llu.connecting) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                        StepButtons(
-                            stringResource(R.string.sh_setup_llu_libreview_use, libreView),
-                            actions.connectLluLibreView,
-                            greyed = greyedWhile(llu.connecting),
-                            secondary =
-                                listOfNotNull(
-                                    stringResource(R.string.sh_setup_llu_other) to { other = true },
-                                    keep.takeIf { keeping },
-                                ),
-                        )
-                    } else {
-                        LluForm(email, {
-                            email = it
-                            actions.clearLluResult()
-                        }, password, {
-                            password = it
-                            actions.clearLluResult()
-                        }, llu.result)
-                        AnimatedVisibility(llu.connecting) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                        StepButtons(
-                            stringResource(if (llu.connecting) R.string.sh_setup_llu_connecting else R.string.sh_setup_llu_connect),
-                            { actions.connectLlu(email, password) },
-                            greyed =
-                                greyedWhile(llu.connecting)
-                                    ?: greyedUnless(
-                                        email.isNotBlank() && password.isNotEmpty(),
-                                        stringResource(DsR.string.ds_needs_sign_in),
-                                    ),
-                            secondary =
-                                if (keeping) {
-                                    listOf(keep)
-                                } else {
-                                    listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) })
-                                },
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.sh_setup_llu_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                LluMode.Choose -> {
-                    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-                    // another person than the one whose readings this phone holds: asked first
-                    var confirming by rememberSaveable { mutableStateOf(false) }
-                    // a tap reads the person (#267: no *Continue*); the one whose readings this phone holds says *In use*
-                    SettingsGroup {
-                        for (p in c.people) {
-                            ChoiceRow(
-                                title = p.name.ifBlank { stringResource(R.string.sh_setup_llu_unnamed) },
-                                onClick = {
-                                    picked = p.id
-                                    if (c.held.isNotEmpty() && p.id != c.held) confirming = true else actions.chooseLlu(p.id)
-                                },
-                                inUse = p.id == c.held,
+            StepHeader(
+                stringResource(if (shown == LluMode.Choose) R.string.sh_setup_llu_choose_title else R.string.sh_setup_llu_title),
+                stringResource(
+                    when {
+                        shown == LluMode.Choose && c.people.size == 1 -> R.string.sh_setup_llu_choose_one
+                        shown == LluMode.Choose -> R.string.sh_setup_llu_choose_body
+                        person == Person.Yours -> R.string.sh_setup_llu_body
+                        else -> R.string.sh_setup_llu_body_theirs
+                    },
+                ),
+                Service.LibreLinkUp,
+            )
+            ConnectingNotice(u)
+            AnimatedContent(shown, transitionSpec = { Motion.fadeThrough(reduced) }, label = "llu-step") { m ->
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    when (m) {
+                        LluMode.Form -> {
+                            // changing an account that works: *Keep this account* goes back to it, and *Sign in as …* is offered
+                            // only for another account than this one
+                            val keeping = c.signedIn && !signedOut
+                            val keep =
+                                stringResource(R.string.sh_setup_llu_keep) to {
+                                    changing = false
+                                    other = false
+                                }
+                            val libreView =
+                                c.libreViewEmail?.takeIf {
+                                    person == Person.Yours && !other && !signedOut && !(keeping && it.equals(c.email, ignoreCase = true))
+                                }
+                            if (libreView != null) {
+                                NoticeCard(
+                                    stringResource(R.string.sh_setup_llu_libreview_body),
+                                    title = stringResource(R.string.sh_setup_llu_libreview_title),
+                                    icon = DsR.drawable.ds_ic_person,
+                                )
+                                LluProblem(llu.result)
+                                AnimatedVisibility(llu.connecting) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                                StepButtons(
+                                    stringResource(R.string.sh_setup_llu_libreview_use, libreView),
+                                    actions.connectLluLibreView,
+                                    greyed = greyedWhile(llu.connecting),
+                                    secondary =
+                                        listOfNotNull(
+                                            stringResource(R.string.sh_setup_llu_other) to { other = true },
+                                            keep.takeIf { keeping },
+                                        ),
+                                )
+                            } else {
+                                LluForm(email, {
+                                    email = it
+                                    actions.clearLluResult()
+                                }, password, {
+                                    password = it
+                                    actions.clearLluResult()
+                                }, llu.result)
+                                AnimatedVisibility(llu.connecting) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                                StepButtons(
+                                    stringResource(if (llu.connecting) R.string.sh_setup_llu_connecting else R.string.sh_setup_llu_connect),
+                                    { actions.connectLlu(email, password) },
+                                    greyed =
+                                        greyedWhile(llu.connecting)
+                                            ?: greyedUnless(
+                                                email.isNotBlank() && password.isNotEmpty(),
+                                                stringResource(DsR.string.ds_needs_sign_in),
+                                            ),
+                                    secondary =
+                                        if (keeping) {
+                                            listOf(keep)
+                                        } else {
+                                            listOf(stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) })
+                                        },
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.sh_setup_llu_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
-                    picked?.takeIf { confirming }?.let { id ->
-                        ReadAnotherPersonDialog(
-                            who =
-                                c.people
-                                    .firstOrNull { it.id == id }
-                                    ?.name
-                                    ?.ifBlank { null }
-                                    ?: stringResource(R.string.sh_setup_llu_unnamed),
-                            held = c.heldName,
-                            onRead = {
-                                confirming = false
-                                actions.chooseLlu(id)
-                            },
-                            onCancel = { confirming = false },
-                        )
-                    }
-                    StepButtons(
-                        null,
-                        {},
-                        secondary = listOf(stringResource(R.string.sh_setup_llu_change) to { changing = true }),
-                    )
-                }
 
-                LluMode.Problem -> {
-                    val terms = llu.result == LluConnectOutcome.Terms || c.health == OnlineHealth.ActionNeeded
-                    NoticeCard(
-                        stringResource(if (terms) R.string.sh_setup_llu_problem_terms else R.string.sh_setup_llu_problem_no_one),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        title = stringResource(R.string.sh_setup_llu_signed_in, c.email),
-                        tone = NoticeTone.Warning,
-                    )
-                    AnimatedVisibility(llu.connecting) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    StepButtons(
-                        stringResource(R.string.sh_setup_llu_try_again),
-                        actions.recheckLlu,
-                        greyed = greyedWhile(llu.connecting),
-                        secondary =
-                            listOf(
-                                stringResource(R.string.sh_setup_llu_change) to { changing = true },
-                                stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) },
-                            ),
-                    )
-                }
+                        LluMode.Choose -> {
+                            var picked by rememberSaveable { mutableStateOf<String?>(null) }
+                            // another person than the one whose readings this phone holds: asked first
+                            var confirming by rememberSaveable { mutableStateOf(false) }
+                            // a tap reads the person (#267: no *Continue*); the one whose readings this phone holds says *In use*
+                            SettingsGroup {
+                                for (p in c.people) {
+                                    ChoiceRow(
+                                        title = p.name.ifBlank { stringResource(R.string.sh_setup_llu_unnamed) },
+                                        onClick = {
+                                            picked = p.id
+                                            if (c.held.isNotEmpty() && p.id != c.held) confirming = true else actions.chooseLlu(p.id)
+                                        },
+                                        inUse = p.id == c.held,
+                                    )
+                                }
+                            }
+                            picked?.takeIf { confirming }?.let { id ->
+                                ReadAnotherPersonDialog(
+                                    who =
+                                        c.people
+                                            .firstOrNull { it.id == id }
+                                            ?.name
+                                            ?.ifBlank { null }
+                                            ?: stringResource(R.string.sh_setup_llu_unnamed),
+                                    held = c.heldName,
+                                    onRead = {
+                                        confirming = false
+                                        actions.chooseLlu(id)
+                                    },
+                                    onCancel = { confirming = false },
+                                )
+                            }
+                            StepButtons(
+                                null,
+                                {},
+                                secondary = listOf(stringResource(R.string.sh_setup_llu_change) to { changing = true }),
+                            )
+                        }
 
-                LluMode.Connected -> {
-                    LluConnected(u, c, actions) { changing = true }
+                        LluMode.Problem -> {
+                            val terms = llu.result == LluConnectOutcome.Terms || c.health == OnlineHealth.ActionNeeded
+                            NoticeCard(
+                                stringResource(if (terms) R.string.sh_setup_llu_problem_terms else R.string.sh_setup_llu_problem_no_one),
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                title = stringResource(R.string.sh_setup_llu_signed_in, c.email),
+                                tone = NoticeTone.Warning,
+                            )
+                            AnimatedVisibility(llu.connecting) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                            StepButtons(
+                                stringResource(R.string.sh_setup_llu_try_again),
+                                actions.recheckLlu,
+                                greyed = greyedWhile(llu.connecting),
+                                secondary =
+                                    listOf(
+                                        stringResource(R.string.sh_setup_llu_change) to { changing = true },
+                                        stringResource(R.string.sh_setup_later) to { actions.skip(SetupStep.Sensor) },
+                                    ),
+                            )
+                        }
+
+                        LluMode.Connected -> {
+                            LluConnected(u, c, actions) { changing = true }
+                        }
+                    }
                 }
             }
         }

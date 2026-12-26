@@ -6,6 +6,7 @@ package app.mauri.sukrara.graph
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import app.mauri.sukrara.core.model.CardStatus
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -14,6 +15,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /**
  * contracts/graph README "The value with a pill" (round 3 of #36; the owner: "when there are pills under the glucose
@@ -84,6 +87,48 @@ class PillValueSizeTest {
                     val pill = lay.first("value.status")
                     assertTrue("$w×$h $mgdl $status: ${pill?.info}", pill != null && pill.box != null)
                 }
+            }
+        }
+    }
+
+    /**
+     * #343: beside the value and two rings the notification's pill said only *Sensor* past the sensor's end, which says nothing
+     * to do. Both words never fit there (73 dp are left on a 411 dp phone), so the one that does is the action, the number a
+     * little smaller for it.
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `past the sensor's end the notification's pill says what to do beside two rings`() {
+        val h = NotificationCard.COLLAPSED_VALUE_DP
+        // a 411 dp phone's column, less two rings and their gap
+        val w = 411f - 120f - (2 * NotificationCard.COLLAPSED_DP + 6f) - 6f
+        for ((locale, verb) in listOf(Locale.ENGLISH to "Replace", Locale.forLanguageTag("es") to "Cambiar")) {
+            for (mgdl in listOf(104, 175, 288)) {
+                val words = Scenes.words(locale)
+                val model =
+                    Scenes.model(
+                        Scenes.day(mgdl, swing = 6),
+                        words,
+                        sensor = SensorInfo(Scenes.NOW - 15 * 86_400, Scenes.NOW - 600),
+                    )
+                val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+                val st = notificationCardStyle(GraphConfig(), rangeSaid = mgdl > 180) // the alert's title says it
+                val lay =
+                    GlucoseCard.draw(
+                        Canvas(bmp),
+                        w,
+                        h,
+                        model,
+                        st,
+                        GraphPalette.of(true),
+                        1f,
+                        CardSurface.NOTIFICATION,
+                        CardPart.VALUE,
+                    )
+                val pill = lay.first("value.status")?.box
+                assertNotNull("$verb $mgdl", pill)
+                val look = StatusBadge.replaceSensor(words).copy(short = verb)
+                assertEquals("$verb $mgdl", StatusBadge.width(look, pill!!.height(), dark = true, short = true), pill.width(), 0.5f)
             }
         }
     }

@@ -6,9 +6,10 @@
  * App pictures (lib/screens.ts) together.
  *   A row that wraps on narrow screens:
  *     <Gallery shots={[['card', 360], ['widget', 300]]} />
- *   Pages of an app, in groups, each with its page's name; on a phone each group is a strip to swipe. A picture opens
- *   large in a dialog, where the arrows, the arrow keys or a swipe go through all of them:
- *     <Gallery groups={[{ title: 'What you see', shots: ['setGraph', 'setMetrics'] }]} />
+ *   Pages of an app, each one whole and with its name, small; one opens large in a dialog, at a width to read, where a
+ *   long page scrolls up and down and the arrows, the arrow keys or a swipe go through all the pages of every <Gallery
+ *   pages> of the web page:
+ *     <Gallery pages={['setGraph', 'setMetrics']} />
  */
 import { SCREENS, type Screen, type ScreenName } from '../lib/screens';
 import DsIcon from './DsIcon.astro';
@@ -17,60 +18,52 @@ import Screenshot from './Screenshot.astro';
 interface Props {
 	/** [picture, width in CSS pixels] */
 	shots?: [ScreenName, number][];
-	/** A group's title is left out when it's the only one. Every picture needs its `page` (lib/screens.ts). */
-	groups?: { title?: string; shots: ScreenName[] }[];
+	/** Every picture needs its `page` (lib/screens.ts). */
+	pages?: ScreenName[];
 }
-const { shots = [], groups } = Astro.props;
+const { shots = [], pages } = Astro.props;
 const t = Astro.locals.t;
 const lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
 
-const pages = groups?.map(({ title, shots }) => ({
-	title,
-	shots: shots.map((name) => {
-		const { page, pictures } = SCREENS[name] as Screen;
-		if (!page) throw new Error(`<Gallery groups>: ${name} has no page name (lib/screens.ts)`);
-		return { name, page: page[lang], wide: pictures.en.light.width / pictures.en.light.height > 0.7 };
-	}),
-}));
+const items = pages?.map((name) => {
+	const { page } = SCREENS[name] as Screen;
+	if (!page) throw new Error(`<Gallery pages>: ${name} has no page name (lib/screens.ts)`);
+	// A Mac's or a PC's window, wider than a phone's page
+	return { name, page: page[lang], wide: /^(mac|win)/.test(name) };
+});
 ---
 
 {
-	pages ? (
-		<div class="sk-pages not-content" data-pages>
-			{pages.map(({ title, shots }) => (
-				<section class:list={['sk-pages__group', { 'is-wide': shots.some((shot) => shot.wide) }]}>
-					{title && <h3>{title}</h3>}
-					<ul role="list">
-						{shots.map(({ name, page, wide }) => (
-							<li>
-								<figure>
-									<div class="sk-pages__shot">
-										<Screenshot
-											name={name}
-											width={wide ? 320 : 200}
-											widths={wide ? [320, 640, 930] : [200, 400, 822]}
-											sizes={wide ? '(max-width: 50rem) 72vw, 15rem' : '(max-width: 50rem) 40vw, 11rem'}
-										/>
-										<button
-											type="button"
-											aria-haspopup="dialog"
-											aria-label={t('site.gallery.enlarge', { page })}
-											data-page={page}
-										/>
-									</div>
-									<figcaption>{page}</figcaption>
-								</figure>
-							</li>
-						))}
-					</ul>
-				</section>
-			))}
+	items ? (
+		<div class:list={['sk-pages not-content', { 'is-wide': items.some((item) => item.wide) }]} data-pages>
+			<ul role="list">
+				{items.map(({ name, page, wide }) => (
+					<li>
+						<figure>
+							<figcaption>{page}</figcaption>
+							<div class="sk-pages__shot">
+								<Screenshot
+									name={name}
+									width={wide ? 320 : 130}
+									widths={wide ? [320, 640, 930] : [150, 300, 822]}
+									sizes={wide ? '(max-width: 50rem) 45vw, 20rem' : '(max-width: 50rem) 30vw, 8rem'}
+								/>
+								<button
+									type="button"
+									aria-haspopup="dialog"
+									aria-label={t('site.gallery.enlarge', { page })}
+									data-page={page}
+									data-wide={wide || undefined}
+								/>
+							</div>
+						</figure>
+					</li>
+				))}
+			</ul>
 			<dialog class="sk-viewer">
-				<form method="dialog">
-					<button class="sk-viewer__button sk-viewer__close" aria-label={t('site.features.close')}>
-						<DsIcon name="close" size="1.5rem" />
-					</button>
-				</form>
+				<button type="button" class="sk-viewer__button sk-viewer__close" data-close aria-label={t('site.features.close')}>
+					<DsIcon name="close" size="1.5rem" />
+				</button>
 				<div class="sk-viewer__track" />
 				<div class="sk-viewer__bar">
 					<button type="button" class="sk-viewer__button" data-step="-1" aria-label={t('site.gallery.previous')}>
@@ -96,14 +89,21 @@ const pages = groups?.map(({ title, shots }) => ({
 }
 
 <script>
+	import { closeDialog } from '../lib/close-dialog';
+
 	const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-	for (const gallery of document.querySelectorAll<HTMLElement>('[data-pages]')) {
-		const dialog = gallery.querySelector('dialog')!;
+	// One dialog for the whole web page: its arrows go through every gallery on it.
+	const [dialog, ...others] = document.querySelectorAll<HTMLDialogElement>('[data-pages] > dialog');
+	for (const other of others) other.remove();
+	if (dialog) viewer(dialog);
+
+	function viewer(dialog: HTMLDialogElement) {
 		const track = dialog.querySelector<HTMLElement>('.sk-viewer__track')!;
 		const name = dialog.querySelector('[data-name]')!;
 		const count = dialog.querySelector('[data-count]')!;
-		const buttons = [...gallery.querySelectorAll<HTMLButtonElement>('button[data-page]')];
+		const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-pages] button[data-page]')];
+		const slides = track.children as HTMLCollectionOf<HTMLElement>;
 		let current = 0;
 		/** Where an arrow is taking the track: the pages it passes on the way aren't the current one. */
 		let target: number | undefined;
@@ -114,11 +114,15 @@ const pages = groups?.map(({ title, shots }) => ({
 			dialog.setAttribute('aria-label', page);
 			name.textContent = page;
 			count.textContent = `${index + 1} / ${buttons.length}`;
+			for (const near of [index, index + 1, index - 1]) load((near + buttons.length) % buttons.length);
+			// Only this page for a screen reader and the Tab key.
+			[...slides].forEach((slide, i) => slide.toggleAttribute('inert', i !== index));
 		};
 		const go = (index: number, behavior: ScrollBehavior) => {
 			target = (index + buttons.length) % buttons.length;
+			slides[target].scrollTop = 0;
 			show(target);
-			track.scrollTo({ left: (track.children[target] as HTMLElement).offsetLeft, behavior });
+			track.scrollTo({ left: slides[target].offsetLeft, behavior });
 		};
 		/** From the last page to the first at once: not back through all of them. */
 		const step = (by: number) => {
@@ -126,12 +130,29 @@ const pages = groups?.map(({ title, shots }) => ({
 			go(next, still.matches || next < 0 || next >= buttons.length ? 'instant' : 'smooth');
 		};
 
-		/** The page's own pictures again, offered at the size they have here; until that one loads, the small one. */
+		/** A page's own picture again, at the size it has here (until that one loads, the small one): only once it's the
+		    current page or beside it, as `loading=lazy` in a strip fetches them all in Safari. */
+		const load = (index: number) => {
+			const slide = slides[index];
+			if (slide.children.length) return;
+			for (const picture of buttons[index].parentElement!.querySelectorAll('picture')) {
+				const copy = picture.cloneNode(true) as HTMLPictureElement;
+				const [small, large] = [picture.querySelector('img')!, copy.querySelector('img')!];
+				for (const source of copy.querySelectorAll<HTMLSourceElement | HTMLImageElement>('source, img')) {
+					source.sizes = 'wide' in buttons[index].dataset ? '40rem' : '24rem';
+				}
+				large.loading = 'eager';
+				large.style.aspectRatio = `${small.getAttribute('width')} / ${small.getAttribute('height')}`;
+				if (small.currentSrc) large.style.backgroundImage = `url("${small.currentSrc}")`;
+				slide.append(copy);
+			}
+		};
+		/** A slide for every page. */
 		const fill = () => {
 			const seen = new IntersectionObserver(
 				(entries) => {
 					for (const entry of entries) {
-						const index = [...track.children].indexOf(entry.target);
+						const index = [...slides].indexOf(entry.target as HTMLElement);
 						if (!entry.isIntersecting || (target !== undefined && index !== target)) continue;
 						target = undefined;
 						if (index !== current) show(index);
@@ -142,17 +163,7 @@ const pages = groups?.map(({ title, shots }) => ({
 			for (const button of buttons) {
 				const slide = document.createElement('div');
 				slide.className = 'sk-viewer__slide';
-				for (const picture of button.parentElement!.querySelectorAll('picture')) {
-					const copy = picture.cloneNode(true) as HTMLPictureElement;
-					const [small, large] = [picture.querySelector('img')!, copy.querySelector('img')!];
-					const ratio = Number(small.getAttribute('width')) / Number(small.getAttribute('height'));
-					slide.style.setProperty('--ratio', String(ratio));
-					for (const source of copy.querySelectorAll<HTMLSourceElement | HTMLImageElement>('source, img')) {
-						source.sizes = ratio > 0.7 ? '40rem' : '26rem';
-					}
-					if (small.currentSrc) large.style.backgroundImage = `url("${small.currentSrc}")`;
-					slide.append(copy);
-				}
+				slide.toggleAttribute('data-wide', 'wide' in button.dataset);
 				track.append(slide);
 				seen.observe(slide);
 			}
@@ -161,7 +172,7 @@ const pages = groups?.map(({ title, shots }) => ({
 		buttons.forEach((button, index) =>
 			button.addEventListener('click', () => {
 				dialog.showModal();
-				if (!track.children.length) fill();
+				if (!slides.length) fill();
 				go(index, 'instant');
 			}),
 		);
@@ -169,17 +180,34 @@ const pages = groups?.map(({ title, shots }) => ({
 			button.addEventListener('click', () => step(Number(button.dataset.step)));
 		}
 		dialog.addEventListener('keydown', (event) => {
-			if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+			if (event.altKey || event.ctrlKey || event.metaKey) return;
+			if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+				event.preventDefault();
+				step(event.key === 'ArrowLeft' ? -1 : 1);
+				return;
+			}
+			// Up and down the page, wherever the focus is.
+			const slide = slides[current];
+			const screen = slide.clientHeight * 0.85;
+			const by = { ArrowUp: -80, ArrowDown: 80, PageUp: -screen, PageDown: screen, Home: -slide.scrollHeight, End: slide.scrollHeight }[
+				event.key
+			];
+			if (by === undefined) return;
 			event.preventDefault();
-			step(event.key === 'ArrowLeft' ? -1 : 1);
+			slide.scrollBy({ top: by, behavior: still.matches || event.repeat ? 'instant' : 'smooth' });
 		});
 		// A swipe or a wheel takes over from an arrow.
 		for (const type of ['pointerdown', 'wheel']) {
 			track.addEventListener(type, () => (target = undefined), { passive: true });
 		}
-		// A click around the picture closes it, like Escape.
+		// Every way out closes with the same motion: the button, Escape or Back, and a click around the picture.
+		dialog.addEventListener('cancel', (event) => {
+			event.preventDefault();
+			closeDialog(dialog);
+		});
 		dialog.addEventListener('click', (event) => {
-			if (!(event.target as Element).closest('img, .sk-viewer__bar, form')) dialog.close();
+			const on = event.target as Element;
+			if (on.closest('[data-close]') || !on.closest('img, .sk-viewer__bar')) closeDialog(dialog);
 		});
 	}
 </script>
@@ -197,45 +225,44 @@ const pages = groups?.map(({ title, shots }) => ({
 	}
 
 	.sk-pages {
-		container-type: inline-size;
-		margin-block: 1.5rem;
+		margin-block: 1rem 2rem;
 	}
-	.sk-pages__group + .sk-pages__group {
-		margin-top: 2rem;
-	}
-	.sk-pages h3 {
-		margin: 0 0 0.5rem;
-		font-size: var(--sl-text-h4);
-		line-height: var(--sl-line-height-headings);
-		color: var(--sl-color-white);
-	}
+	/* The whole pages, small, their names and their tops in line. */
 	.sk-pages ul {
 		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: minmax(0, 1fr);
-		gap: 1rem;
+		grid-template-columns: repeat(auto-fill, minmax(min(6.75rem, 28%), 1fr));
+		gap: 0 0.9rem;
 		margin: 0;
-		/* Room for the outline and the lift, which the strip would cut. */
-		padding: 0.25rem;
-		margin-inline: -0.25rem;
+		padding: 0;
 		list-style: none;
 	}
-	.sk-pages figure {
+	.sk-pages.is-wide ul {
+		grid-template-columns: repeat(auto-fill, minmax(min(16rem, 45%), 1fr));
+	}
+	.sk-pages li {
+		display: grid;
+		grid-row: span 2;
+		grid-template-rows: subgrid;
 		margin: 0;
 	}
+	.sk-pages figure {
+		display: contents;
+	}
 	.sk-pages figcaption {
-		margin-top: 0.5rem;
+		align-self: end;
+		margin-bottom: 0.4rem;
 		font-size: var(--sl-text-sm);
 		line-height: 1.3;
-		text-align: center;
 		text-wrap: balance;
 		color: var(--sl-color-gray-2);
 	}
 	.sk-pages__shot {
 		position: relative;
+		align-self: start;
 		overflow: clip;
 		border: 1px solid var(--sk-surface-line);
-		border-radius: 1.1rem;
+		margin-bottom: 1.5rem;
+		border-radius: 0.8rem;
 		box-shadow: var(--sl-shadow-sm);
 		transition:
 			border-color 0.15s ease,
@@ -282,27 +309,6 @@ const pages = groups?.map(({ title, shots }) => ({
 		}
 	}
 
-	/* On a phone: each group a strip to swipe, edge to edge, the next page looking in. */
-	@container (max-width: 34rem) {
-		.sk-pages ul {
-			grid-auto-columns: 42%;
-			gap: 0.75rem;
-			margin-inline: calc(-1 * var(--sl-content-pad-x, 1rem));
-			padding-inline: var(--sl-content-pad-x, 1rem);
-			scroll-padding-inline: var(--sl-content-pad-x, 1rem);
-			overflow-x: auto;
-			overscroll-behavior-x: contain;
-			scroll-snap-type: x proximity;
-			scrollbar-width: thin;
-		}
-		.sk-pages .is-wide ul {
-			grid-auto-columns: 76%;
-		}
-		.sk-pages li {
-			scroll-snap-align: start;
-		}
-	}
-
 	.sk-viewer {
 		width: 100vw;
 		max-width: none;
@@ -313,6 +319,7 @@ const pages = groups?.map(({ title, shots }) => ({
 		border: 0;
 		background: none;
 		color: #fff;
+		color-scheme: dark;
 		overscroll-behavior: contain;
 	}
 	.sk-viewer::backdrop {
@@ -321,17 +328,46 @@ const pages = groups?.map(({ title, shots }) => ({
 		overflow: hidden;
 		overscroll-behavior: contain;
 	}
+	/* In and out with the same motion, the backdrop with it. `data-closing`: lib/close-dialog.ts, for the browsers that
+	   can't keep a closed dialog on screen until its motion ends. */
+	.sk-viewer,
+	.sk-viewer::backdrop {
+		opacity: 0;
+		transition-property: opacity, transform, display, overlay;
+		transition-duration: 0.24s;
+		transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+		transition-behavior: allow-discrete;
+	}
+	.sk-viewer[open]:not([data-closing]),
+	.sk-viewer[open]:not([data-closing])::backdrop {
+		opacity: 1;
+	}
+	.sk-viewer[data-closing]:not([open]) {
+		transition: none;
+	}
+	@starting-style {
+		.sk-viewer[open]:not([data-closing]),
+		.sk-viewer[open]:not([data-closing])::backdrop {
+			opacity: 0;
+		}
+	}
 	@media (prefers-reduced-motion: no-preference) {
-		.sk-viewer[open] {
-			transition:
-				opacity 0.18s ease,
-				transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+		.sk-viewer {
+			transform: scale(0.94);
+		}
+		.sk-viewer[open]:not([data-closing]) {
+			transform: none;
 		}
 		@starting-style {
-			.sk-viewer[open] {
-				opacity: 0;
+			.sk-viewer[open]:not([data-closing]) {
 				transform: scale(0.94);
 			}
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.sk-viewer,
+		.sk-viewer::backdrop {
+			transition-duration: 0.1s;
 		}
 	}
 	.sk-viewer__track {
@@ -343,24 +379,30 @@ const pages = groups?.map(({ title, shots }) => ({
 		scroll-snap-type: x mandatory;
 		scrollbar-width: none;
 	}
+	/* Each page scrolls up and down on its own; sideways goes to the track. */
 	.sk-viewer__track :global(.sk-viewer__slide) {
 		flex: 0 0 100%;
 		display: grid;
-		place-items: center;
+		justify-items: center;
+		align-items: safe center;
 		padding: 1rem;
+		overflow: hidden auto;
+		overscroll-behavior-y: contain;
+		scrollbar-width: thin;
 		scroll-snap-align: center;
 		scroll-snap-stop: always;
 	}
 	.sk-viewer__track :global(img) {
 		display: block;
-		width: auto;
-		/* The whole picture on the screen, never larger than it's drawn. */
-		height: min(100dvh - 6rem, 54rem, min(100vw - 2rem, 40rem) / var(--ratio));
-		aspect-ratio: var(--ratio);
+		width: min(100vw - 2rem, 24rem);
+		height: auto;
 		max-width: none;
 		border-radius: 1.25rem;
 		background: center / 100% 100% no-repeat;
 		box-shadow: 0 1.5rem 4rem hsl(216 68% 4% / 0.6);
+	}
+	.sk-viewer__track :global([data-wide] img) {
+		width: min(100vw - 2rem, 40rem);
 	}
 	.sk-viewer__button {
 		display: grid;

@@ -3,14 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// The histories this Mac holds of identities it doesn't read now (one person, one link; docs/44 Appendix G findings 5
-/// and 16), under `SukraraPaths.kept`: one folder per identity (`id`: the followed wearer's key, a LibreLinkUp patient,
-/// a Nightscout site), its readings and treatments as their source stored them and `kept.json` (who, from which source,
-/// when, what continues it). A follow left with *Keep it* lands here; a LibreLinkUp person or a Nightscout site the
-/// source moves away from is shelved here and taken back when it is read again (`shelve` / `unshelve`). The next
-/// identity read after a leave with *Keep it* continues the kept follow: its readings show before that identity's
-/// (`continuing`, merged by `LinkRules.continuing`). Settings › Source lists the others (*Also saved on this Mac*,
-/// *Delete*).
+/// The histories this Mac holds (one person, one link; docs/44 Appendix G findings 5 and 16), under
+/// `SukraraPaths.kept`: one folder per identity (`id`: a LibreLinkUp patient, a CareLink account and its patient, a
+/// Dexcom account, a Nightscout site, the wearer of a follow left with *Keep it*).
+///
+/// THE rule of whose data is whose (#323): the folder's name says it, and a folder never becomes another's. The source
+/// reads and writes the identity's folder in place (`Histories`), so a change of person opens another folder and
+/// copies, moves and empties nothing: a full disk, a crash or a quick change back can't lose or mix anything. A history
+/// goes only with Settings › Source's *Delete*.
+///
+/// In a folder: the readings (`ReadingsFileStore`; LibreLinkUp's graph points in `graph/`), the source's `state.json`
+/// (this Mac's treatments, the sensor; from Juggluco on the network `treatments.json`), MiniMed's pump rows (`pump/`) and, once it isn't read any more, `kept.json` (who,
+/// when, what continues it). The next identity read after a leave with *Keep it* continues the kept follow: its readings
+/// show before that identity's (`continuing`, merged by `LinkRules.continuing`). Settings › Source lists the others
+/// (*Also saved on this Mac*, *Delete*).
 public enum KeptHistory {
     /// What a kept history says of itself.
     public struct Info: Codable, Equatable, Sendable {
@@ -42,15 +48,17 @@ public enum KeptHistory {
         }
     }
 
-    static let infoFile = "kept.json"
+    public static let infoFile = "kept.json"
     /// The source's own state file (LibreLinkUp's, Nightscout's) and LibreLinkUp's graph folder, as kept.
     public static let stateFile = "state.json"
     public static let graphFolder = "graph"
 
-    /// A folder name for `key` (the wearer's identity, a patient id, a site) read through `kind`.
+    /// The folder's name for `key` (the wearer's identity, a patient id, a site) read through `kind`. A key that doesn't
+    /// fit a file name as it is gets its hash too: `ana.b` and `ana-b` are two people, never one folder.
     public static func id(_ kind: SourceKind, _ key: String) -> String {
-        let safe = key.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }
-        return "\(kind.rawValue)-\(String(safe.prefix(64)))"
+        let safe = String(key.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }.prefix(64))
+        return safe == key
+            ? "\(kind.rawValue)-\(safe)" : PumpPerson.id("\(kind.rawValue)-\(safe)", key).replacing(":", with: "-")
     }
 
     /// Moves `files` from `directory` into `kept/<info.id>/` (replacing an earlier copy of the same identity) and
@@ -76,10 +84,56 @@ public enum KeptHistory {
             .sorted { ($0.keptAt, $0.id) > ($1.keptAt, $1.id) }
     }
 
-    /// What the kept history `id` says of itself (nil = none kept).
+    /// What the kept history `id` says of itself, else what its folder shows (`kept.json` is written once it isn't read
+    /// any more: a full disk or a crash can leave it out, and the history must still be listed). nil = nothing there.
     public static func info(_ id: String, in kept: URL) -> Info? {
-        (try? Data(contentsOf: folder(id, in: kept).appending(path: infoFile, directoryHint: .notDirectory)))
+        let folder = folder(id, in: kept)
+        let said = (try? Data(contentsOf: folder.appending(path: infoFile, directoryHint: .notDirectory)))
             .flatMap { try? JSONDecoder().decode(Info.self, from: $0) }
+        if let said { return said }
+        let log = log(id, in: kept)
+        guard holdsData(folder) || log?.holds == true else { return nil }
+        let at = (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.modificationDate] as? Date
+        return Info(id: id, name: log?.name, keptAt: Int((at ?? Date()).timeIntervalSince1970))
+    }
+
+    /// Whether `folder` holds readings or pump rows (their files are written with the first one).
+    private static func holdsData(_ folder: URL) -> Bool {
+        let graph = folder.appending(path: graphFolder, directoryHint: .isDirectory)
+        func has(_ name: String, in dir: URL) -> Bool {
+            FileManager.default.fileExists(atPath: dir.appending(path: name, directoryHint: .notDirectory).path)
+        }
+        return has(PumpFileStore.folderName, in: folder)
+            || ReadingsFileStore.files.contains { has($0, in: folder) || has($0, in: graph) }
+    }
+
+    /// The source's `state.json` in a folder: the person's name, their live treatments, and whether it holds anything of
+    /// theirs (nil = none, or a source without one).
+    private static func log(_ id: String, in kept: URL) -> (name: String?, live: [Treatment], holds: Bool)? {
+        if Info(id: id, name: nil, keptAt: 0).kind == .lanJuggluco {
+            // Juggluco names nobody, and has nothing but this Mac's treatments
+            let file = folder(id, in: kept).appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)
+            return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(TreatmentLog.self, from: $0) }
+                .map { (nil, $0.live, !$0.entries.isEmpty) }
+        }
+        let file = folder(id, in: kept).appending(path: stateFile, directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        switch Info(id: id, name: nil, keptAt: 0).kind {
+        case .libreLinkUp:
+            guard let s = try? JSONDecoder().decode(LibreLinkUpState.self, from: data) else { return nil }
+            return (s.name.isEmpty ? nil : s.name, s.live, s.holds)
+        case .nightscout:
+            guard let s = try? JSONDecoder().decode(NightscoutState.self, from: data) else { return nil }
+            return (NightscoutSite.parse(s.site).host, s.live, s.holds)
+        case .miniMed:
+            guard let s = try? JSONDecoder().decode(CareLinkState.self, from: data) else { return nil }
+            let all = (s.live + s.pumpEntries.map(\.treatment)).sorted { ($0.t, $0.id) < ($1.t, $1.id) }
+            return (s.name.isEmpty ? nil : s.name, all, s.holds)
+        case .dexcomShare:
+            guard let s = try? JSONDecoder().decode(DexcomShareState.self, from: data) else { return nil }
+            return (s.name.isEmpty ? nil : s.name, s.live, s.holds)
+        case .sukrara, .lanJuggluco, nil: return nil
+        }
     }
 
     /// Writes `info` into its folder (made when missing).
@@ -138,7 +192,12 @@ public enum KeptHistory {
 
     /// The kept histories not shown with `current` (nil = nothing read now): Settings › Source lists them.
     public static func notShown(with current: String?, in kept: URL) -> [Info] {
-        let shown = Set(current.map { continuing($0, in: kept).map(\.id) + [$0] } ?? [])
+        notShown(with: Set([current].compactMap { $0 }), in: kept)
+    }
+
+    /// The same for several in use, each with those it continues.
+    public static func notShown(with inUse: Set<String>, in kept: URL) -> [Info] {
+        let shown = inUse.union(inUse.flatMap { continuing($0, in: kept).map(\.id) })
         return list(in: kept).filter { !shown.contains($0.id) }
     }
 
@@ -154,90 +213,38 @@ public enum KeptHistory {
     }
 
     /// The live treatments of a kept history, in the format its source keeps them (the follow's `treatments.json`,
-    /// LibreLinkUp's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
+    /// LibreLinkUp's, Dexcom Share's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
     public static func treatments(_ info: Info, in kept: URL) async -> [Treatment] {
-        let folder = folder(info.id, in: kept)
-        let state = try? Data(contentsOf: folder.appending(path: stateFile, directoryHint: .notDirectory))
-        switch info.kind {
-        case .sukrara: return await TreatmentFileStore(directory: folder).load().log.live
-        case .libreLinkUp:
-            return state.flatMap { try? JSONDecoder().decode(LibreLinkUpState.self, from: $0) }?.live ?? []
-        case .nightscout: return state.flatMap { try? JSONDecoder().decode(NightscoutState.self, from: $0) }?.live ?? []
-        case .miniMed:
-            let s = state.flatMap { try? JSONDecoder().decode(CareLinkState.self, from: $0) }
-            return ((s?.live ?? []) + (s?.pumpEntries.map(\.treatment) ?? [])).sorted { ($0.t, $0.id) < ($1.t, $1.id) }
-        case .lanJuggluco, nil: return []
-        }
+        guard info.kind == .sukrara else { return log(info.id, in: kept)?.live ?? [] }
+        return await TreatmentFileStore(directory: folder(info.id, in: kept)).load().log.live
     }
 
-    // MARK: - shelving
+    // MARK: - reading and leaving one
 
-    /// A source's reading store and its folder inside the identity's kept folder ("" = the folder itself).
-    public typealias Shelf = (folder: String, store: any ReadingsStoring)
-
-    /// A source moves away from an identity it holds (another LibreLinkUp person, another Nightscout site): the
-    /// stores' readings and the log (`log`: its state file's data) go into `kept/<info.id>/`, added to an earlier copy,
-    /// and the stores are emptied. Nothing is kept when there is nothing to keep (no reading, no log).
-    public static func shelve(_ info: Info, readings: [Shelf], log: Data?, in kept: URL) async {
-        let target = folder(info.id, in: kept)
-        var any = log != nil
-        for (sub, store) in readings {
-            let all = (try? await store.load(since: .distantPast)) ?? []
-            guard !all.isEmpty else { continue }
-            any = true
-            let dir = sub.isEmpty ? target : target.appending(path: sub, directoryHint: .isDirectory)
-            try? await ReadingsFileStore(directory: dir).merge(all)
-        }
-        for (_, store) in readings { try? await store.removeAll() }
-        guard any else { return }
-        if let log { try? StoreFiles.write(log, to: target.appending(path: stateFile, directoryHint: .notDirectory)) }
-        var shelved = Self.info(info.id, in: kept) ?? info
-        shelved.name = info.name ?? shelved.name
-        shelved.keptAt = info.keptAt
-        write(shelved, in: kept)
+    /// A source reads `id` from now on: it is no kept history while it does.
+    public static func reading(_ id: String, in kept: URL) {
+        try? FileManager.default.removeItem(
+            at: folder(id, in: kept).appending(path: infoFile, directoryHint: .notDirectory))
     }
 
-    /// A source reads a kept identity again: its readings go back into the stores (as `shelve` laid them out), the
-    /// folder goes, and its log's data is returned (nil = nothing kept, empty = no log).
-    public static func unshelve(_ id: String, readings: [Shelf], in kept: URL) async -> Data? {
-        let source = folder(id, in: kept)
-        guard FileManager.default.fileExists(atPath: source.path) else { return nil }
-        for (sub, store) in readings {
-            let dir = sub.isEmpty ? source : source.appending(path: sub, directoryHint: .isDirectory)
-            let all = (try? await ReadingsFileStore(directory: dir).load(since: .distantPast)) ?? []
-            if !all.isEmpty { try? await store.merge(all) }
-        }
-        let log = try? Data(contentsOf: source.appending(path: stateFile, directoryHint: .notDirectory))
-        delete(id, in: kept)
-        return log ?? Data()
+    /// A source reads someone else from now on: `info`'s history stays where it is and says who it is. One that holds
+    /// nothing (`logged`: its log holds something of theirs) goes. Nothing depends on this working (`info`).
+    public static func left(_ info: Info, logged: Bool, in kept: URL) {
+        if logged || holdsData(folder(info.id, in: kept)) { write(info, in: kept) } else { delete(info.id, in: kept) }
     }
 
-    /// A person's pump rows as kept (`pump.json` in their folder): the source and every row.
-    public struct Pump: Codable, Sendable {
-        public var info: PumpSourceInfo
-        public var rows: PumpUpdate
-
-        public init(info: PumpSourceInfo, rows: PumpUpdate) {
-            self.info = info
-            self.rows = rows
-        }
+    /// The same person's site has another address: their folder takes its name, `new`'s goes (its history was joined to
+    /// theirs first). Throws, with theirs as it was, when the disk refuses it.
+    public static func rename(_ old: String, to new: String, in kept: URL) throws {
+        let to = folder(new, in: kept)
+        if FileManager.default.fileExists(atPath: to.path) { try FileManager.default.removeItem(at: to) }
+        try FileManager.default.moveItem(at: folder(old, in: kept), to: to)
     }
 
-    static let pumpFile = "pump.json"
-
-    /// Keeps `pump` with identity `id`'s history (replacing an earlier copy).
-    public static func shelvePump(_ pump: Pump, _ id: String, in kept: URL) {
-        let dir = folder(id, in: kept)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        guard let data = try? JSONEncoder().encode(pump) else { return }
-        try? StoreFiles.write(data, to: dir.appending(path: pumpFile, directoryHint: .notDirectory))
-    }
-
-    /// Identity `id`'s kept pump rows, taken out of its folder (nil = none).
-    public static func unshelvePump(_ id: String, in kept: URL) -> Pump? {
-        let url = folder(id, in: kept).appending(path: pumpFile, directoryHint: .notDirectory)
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        try? FileManager.default.removeItem(at: url)
-        return try? JSONDecoder().decode(Pump.self, from: data)
+    /// The same wearer followed again: their kept readings go back into the follow's `store`. Throws, with the kept ones
+    /// still there, when they couldn't be written.
+    public static func restore(_ id: String, into store: any ReadingsStoring, in kept: URL) async throws {
+        let all = try await ReadingsFileStore(directory: folder(id, in: kept)).load(since: .distantPast)
+        if !all.isEmpty { try await store.merge(all) }
     }
 }

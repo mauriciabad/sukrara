@@ -157,6 +157,8 @@ data class SetupFacts(
     val pens: Boolean? = null,
     /** Sukrara has root (the root step is then done by itself). */
     val root: Boolean = false,
+    /** Root can do something for Sukrara on this Android (from 14 on); false: no root step, there is nothing to ask. */
+    val rootWorks: Boolean = true,
     /** She uses an insulin pump (`source.pump`); null = this build doesn't ask (no step). */
     val pump: Boolean? = null,
     /** Which one; null = none, or not answered. */
@@ -259,6 +261,7 @@ object SetupMachine {
                 }
             }.filter {
                 (it != SetupStep.Updates || facts.updates != null) &&
+                    (it != SetupStep.Root || facts.rootWorks) &&
                     (it != SetupStep.Pens || facts.pens != null) &&
                     (it != SetupStep.Pump || facts.pump != null) &&
                     (it != SetupStep.Sets || facts.pump == true) &&
@@ -377,8 +380,8 @@ object SetupMachine {
     /**
      * What a tap on [spec] in the source picker does (#267: a single choice acts on tap; a dialog only when the choice
      * loses something). [replaces] = the source stored now; [deletes] = history a person change deletes or a Sukrara
-     * link it leaves (always asked, even on a first pick); [running] = the source stored has something the person
-     * would lose (it delivered readings, or a sensor is paired to it).
+     * link it leaves (always asked, even on a first pick); [running] = the source stored is set up
+     * to read, whatever it has delivered so far (the starter's readiness, `SetupModule.sourceReads`).
      */
     fun pick(
         spec: SourceSpec,
@@ -396,7 +399,7 @@ object SetupMachine {
     /**
      * After the person's OK to change [replaces] for [spec]: whether [spec] waits until it connects before it replaces
      * the source (#267 "Discard": the old one keeps running meanwhile and Back from Connect changes nothing). Only an
-     * online source of the same person that isn't [connected] yet (a saved LibreLinkUp account reading someone, a saved
+     * online source of the same person that isn't [connected] yet (a saved LibreLinkUp or Dexcom account, a saved
      * Nightscout site): a person change deletes the other person's history once confirmed (nothing left to keep
      * running), and Juggluco or another Sukrara are only proven by being read.
      */
@@ -406,7 +409,7 @@ object SetupMachine {
         connected: Boolean,
     ): Boolean =
         replaces != null && replaces != spec && replaces.person == spec.person && !connected &&
-            (spec.kind == SourceKind.LibreLinkUp || spec.kind == SourceKind.Nightscout)
+            spec.kind.connectsFirst
 
     /**
      * The Finish-setup walk (home's banner after the walk is over): the next skipped step that still matters, not shown
@@ -520,7 +523,7 @@ object SetupMachine {
     ): SetupRecord = if (facts.ownSensorLive) record.done(SetupStep.Sensor) else record
 
     /**
-     * An online source's Connect step (Nightscout, LibreLinkUp) is answered by *Continue* once it is connected (its
+     * An online source's Connect step (Nightscout, LibreLinkUp, Dexcom Share) is answered by *Continue* once it is connected (its
      * *Continue* shows only then: signed in, someone picked): its readings may not come yet (a new sensor warming up,
      * the uploader stopped) and its health says why, there and on home (the owner's test, 2026-11-18: *Continue* did
      * nothing during a Libre 3's warm-up).

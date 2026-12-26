@@ -113,9 +113,10 @@ Alerts → done. The step is a self-ticking checklist (the pattern of the move's
 
 **Restricted settings (#216)**: Android 13+ blocks notification access for an app installed from a file (the GitHub APK
 downloaded in a browser, a file manager): the access page shows the switch greyed, *Controlled by Restricted Setting*,
-and a tap says *App was denied access* · *Close* (PermissionController's Enhanced Confirmation dialog on Android 16+,
-all Sukrara runs on; 13–14 said *Restricted setting*). Only after that refusal does App info's ⋮ offer *Allow restricted
-settings*, confirmed with the screen lock (*Verify it's you*); then the switch works. Play installs never meet it, nor
+and a tap says *App was denied access* · *Close* (PermissionController's Enhanced Confirmation dialog, from Android 15 on)
+or, on 13 and 14, *Restricted setting* · *OK* (Settings' own dialog; #371: the step quotes the phone's). Only after that refusal does App info's ⋮ offer *Allow restricted
+settings*, confirmed with the screen lock (*Verify it's you*); then the switch works. On 13 and 14 the page looks the refusal up by the uid in
+its intent's extra `uId` (Settings' `AppInfoDashboardFragment.getUid`), so `ListenerAccess.appInfo()` gives it (#371: without it, no item). Play installs never meet it, nor
 did adb debug builds, which is why the field test missed it. Measured on an Android 17 emulator (Files › the APK ›
 Install): `packageSource` 3 (`LOCAL_FILE`), the app-op `ACCESS_RESTRICTED_SETTINGS` *default* → *ignore* after the
 dialog → *allow* after App info. The app can't read that op (`setRestrictRead`, [R2]) nor Enhanced Confirmation's state
@@ -163,7 +164,8 @@ received*. Back / closing the browser: nothing saved. Tokens in the Keystore / K
 | *Sensor* | *Started … · ends Sat 20:10 · from CareLink* | Settings › Sensor |
 
 Leaving MiniMed: *Also saved on this phone* lists *Sign out of CareLink* and **Notification access · On · Turn off**
-(Sukrara reads nothing while another source is in use; the row lets the person take the access back).
+(Sukrara reads nothing while another source is in use; the row lets the person take the access back). Not while Omnipod 5 or *Glucose in the car*
+uses the access (#366).
 
 **Home, notification, widgets, Garmin**: the card as for any source (value, the pump's arrow, age). No new element this
 round. The no-data reason, the glucose notification's line and the widgets' short reason name the MiniMed state (table
@@ -354,8 +356,10 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 - MiniMed's message kinds come from MiniMed Mobile 3.4.0's string names (`BC_STATUS_WARM_UP`, `_WAITING_WARM_UP`,
   `_SENSOR_STARTING`, `_NO_SENSOR_SIGNAL`, `_SEARCHING_FOR_SENSOR_SIGNAL`, `_CALIBRATION_REQIRED`, `_ENTER_BG_NOW`,
   `_DELIVERY_SUSPEND`, `_SUSPENDED_BEFORE_LOW` / `_ON_LOW`); a message with a number (*warm-up 1 h 20 min*) reads as
-  MiniMed's words without a kind. MiniMed's warm-up is `SensorState.WarmingUp` from the message's first post (no end:
-  the card waits for the first reading).
+  MiniMed's words without a kind. MiniMed's warm-up is `SensorState.WarmingUp` without an end (`readyAt` null;
+  `saidAt` = the message's first post since the last glucose, which only the no-data alert's quiet counts from, 2 h 15 min:
+  contracts/alerts/SPEC.md §1): *Warming up* alone until the first reading. Nothing makes MiniMed post it again, so it counts
+  while its notification is up, not for the 6 min of a value (health.json `warmUpNotPosting_s`).
 - Posts are decided whether or not the hub collects: readings wait in a buffer (a post at the listener's connect, before
   the hub runs, isn't lost); the slots' grid and the checks live in the typed state `minimed-source`.
 - Tests: `MiniMedReadTest`, `MiniMedSlotsTest`, `MiniMedHealthTest` (contracts), `MiniMedSourceTest` (JVM: trust, the
@@ -397,6 +401,9 @@ Synthetic data only; each new folder has a `generate.py` that `python3 -I` runs,
 - `CareLinkFeed` carries the channel into `MiniMedSource` (health, readings, grid, sensor); someone else's MiniMed is
   the same source with the notification channel out (`setTheirs`). Readiness for someone else's: a saved sign-in;
   monitoring starts when one is saved.
+- Since 2026-12-25 CareLink's part stands by itself, for apps without MiniMed Mobile: `CareLinkSource` has the source's
+  loop, state, sensor and readings, and `MiniMedSource` is the notification beside it (`SecondVoice`: in use or not, its
+  state, its warm-up, when it was last heard). Nothing the phone does changed.
 - The pump's entries: `CareLinkTreatments` writes them by CareLink's id (`via` `carelink`, first version stamped with the
   pump's time so a re-read is the same version); the stopped bolus's programmed dose stays in the channel's state (D7: no
   database change), so *2.1 of 4u* shows for the last 7 days. *Boluses and meals from the pump* is

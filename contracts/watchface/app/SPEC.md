@@ -175,7 +175,7 @@ watch never decides it (payload `log.order`).
   notification, the app's alert, the data field's) is for an alert that rang with the phone locked and is still up
   there, unseen (an unlock takes it off; a relock brings it back only with its next ring). The phone decides it (the
   payload's `ring`, contracts/alerts SPEC §1 "On the wrist") and pushes at once on an unlock; the watch only obeys
-  `ring`. With the phone in hand the watch stays quiet: the value,
+  `ring`. One that the phone couldn't sound buzzes again each time the phone tries it (#377, payload README "A ring tried again"). With the phone in hand the watch stays quiet: the value,
   its colour and the pill as always, no buzz, no alert screen (one open closes, the alert stays on the phone).
 - **Garmin's notification** (`S.wake`, the background's `showNotification`, `dismissPrevious`): the app's alert as far
   as Garmin's notification goes (§14.7: Garmin lays it out in its own type and places). Its icon is the alert's bell in

@@ -94,8 +94,14 @@ class MiniMedListener : NotificationListenerService() {
         }
         // the current value: MiniMed posts it again only at its next reading
         MiniMedFeed.joined(this) {
-            val now = runCatching { activeNotifications }.getOrNull().orEmpty()
+            val read = runCatching { activeNotifications }.getOrNull()
+            val now = read.orEmpty()
             now.forEach(::handle)
+            // the status post went while unbound, or with the phone's restart: what it said is over (#344: a warm-up message
+            // counts only while it is up)
+            if (read != null && now.none { it.packageName in MiniMedApp.packages && it.isOngoing && isStatus(it) }) {
+                MiniMedFeed.post { MiniMedFeed.receiver?.removed() }
+            }
             // after the posts above (one looper, in order): an alert that went while unbound is over
             val keys = now.filter { it.packageName in MiniMedApp.packages && !it.isOngoing }.map { it.key }.toSet()
             MiniMedFeed.post { MiniMedFeed.receiver?.alertsShowing(keys) }
@@ -142,10 +148,12 @@ class MiniMedListener : NotificationListenerService() {
             MiniMedFeed.post { MiniMedFeed.receiver?.alertRemoved(key) }
             return
         }
-        val pkg = sbn.packageName
-        if (!(sbn.notification.channelId ?: "").startsWith(MiniMedVocabulary.STATUS_CHANNEL)) return
-        MiniMedFeed.post { MiniMedFeed.receiver?.removed(pkg) }
+        if (!isStatus(sbn)) return
+        MiniMedFeed.post { MiniMedFeed.receiver?.removed() }
     }
+
+    private fun isStatus(sbn: StatusBarNotification) =
+        (sbn.notification.channelId ?: "").startsWith(MiniMedVocabulary.STATUS_CHANNEL)
 
     private fun handle(sbn: StatusBarNotification) {
         if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) return omnipod(sbn)

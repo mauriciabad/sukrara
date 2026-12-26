@@ -6,7 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,18 +41,18 @@ class SavedAndDraftTest {
         val entries = TreatmentForm.entries("4.5", "", "30", "Pasta")!!
         assertEquals("4.5u rapid insulin · 30g carbs · Pasta", EntryWords.of(res, entries, emptyList()))
         assertEquals(
-            "12u long insulin · after dinner",
+            "12u long-acting insulin · after dinner",
             EntryWords.one(res, NewEntry(TreatmentKind.LongInsulin, 12.0, "after dinner"), emptyList()),
         )
     }
 
     @Test fun undoOnTheSnackbarTakesTheSaveBack() {
         var undone = 0
-        var c by mutableStateOf(Confirmation("Saved: 4.5u rapid insulin · 30g carbs", Saved { undone++ }))
+        var c by mutableStateOf(Confirmation("Saved: 4.5u rapid insulin · 30g carbs", Saved { undone++ >= 0 }))
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 SavedSnackbar(c, onUndo = {
-                    c.undo?.undo()
+                    runBlocking { c.undo?.undo() }
                     c = Confirmation("Undone", null)
                 })
             }

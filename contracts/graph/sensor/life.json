@@ -122,53 +122,55 @@
    }
   },
   {
-   "name": "ended 10 min ago, readings keep arriving: the value with Ended · Replace sensor",
+   "name": "10 min past its end, readings keep coming: −10m and Replace sensor beside the value",
    "start": -1296600,
    "end": -600,
    "countdownHours": 8,
    "latest": -60,
    "expect": {
-    "label": "0m",
-    "ended": true,
+    "label": "−10m",
+    "ended": false,
     "life": 0,
     "warmup": null,
     "ring": null,
     "pill": {
      "kind": "sensor",
-     "text": "Ended · Replace sensor",
-     "short": "Ended",
+     "text": "Replace sensor",
+     "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": true
    }
   },
   {
-   "name": "ends now, readings keep arriving: ended, the value's pill",
+   "name": "its end is now, readings keep coming: past its end, 0m",
    "start": -1296000,
    "end": 0,
    "countdownHours": 8,
    "latest": -60,
    "expect": {
     "label": "0m",
-    "ended": true,
+    "ended": false,
     "life": 0,
     "warmup": null,
     "ring": null,
     "pill": {
      "kind": "sensor",
-     "text": "Ended · Replace sensor",
-     "short": "Ended",
+     "text": "Replace sensor",
+     "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": true
    }
   },
   {
-   "name": "ended 10 min ago, readings stopped 6 min ago: Sensor ended with Replace sensor",
-   "start": -1296600,
-   "end": -600,
+   "name": "the end was 16 min ago, readings stopped then: Sensor ended with Replace sensor",
+   "start": -1297000,
+   "end": -1000,
    "countdownHours": 8,
-   "latest": -360,
+   "latest": -1000,
    "expect": {
-    "label": "0m",
+    "label": "−16m",
     "ended": true,
     "life": 0,
     "warmup": null,
@@ -178,7 +180,8 @@
      "text": "Replace sensor",
      "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": false
    }
   },
   {
@@ -188,8 +191,30 @@
    "countdownHours": 8,
    "latest": null,
    "expect": {
-    "label": "0m",
+    "label": "−10m",
     "ended": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    },
+    "pastEnd": false
+   }
+  },
+  {
+   "name": "59 s past its end: still 0m",
+   "start": -1296059,
+   "end": -59,
+   "countdownHours": 8,
+   "latest": -30,
+   "expect": {
+    "label": "0m",
+    "ended": false,
+    "pastEnd": true,
     "life": 0,
     "warmup": null,
     "ring": null,
@@ -202,15 +227,165 @@
    }
   },
   {
-   "name": "LibreLinkUp's sensor ended, readings keep arriving: replaced in the Libre app",
+   "name": "a minute past its end: −1m",
+   "start": -1296060,
+   "end": -60,
+   "countdownHours": 8,
+   "latest": -30,
+   "expect": {
+    "label": "−1m",
+    "ended": false,
+    "pastEnd": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "an hour past its end: −1h",
+   "start": -1299600,
+   "end": -3600,
+   "countdownHours": 8,
+   "latest": -30,
+   "expect": {
+    "label": "−1h",
+    "ended": false,
+    "pastEnd": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "a day past its end (a wrong wear length): −1d",
+   "start": -1382400,
+   "end": -86400,
+   "countdownHours": 8,
+   "latest": -30,
+   "expect": {
+    "label": "−1d",
+    "ended": false,
+    "pastEnd": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "past its end, the newest reading 6 min old: old, and it may still send",
    "start": -1296600,
    "end": -600,
    "countdownHours": 8,
+   "latest": -360,
+   "expect": {
+    "label": "−10m",
+    "ended": false,
+    "pastEnd": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "past its end, the newest reading 15 min old: the last moment it may still send",
+   "start": -1299600,
+   "end": -3600,
+   "countdownHours": 8,
+   "latest": -900,
+   "expect": {
+    "label": "−1h",
+    "ended": false,
+    "pastEnd": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "past its end, the newest reading a second older: Sensor ended",
+   "start": -1299600,
+   "end": -3600,
+   "countdownHours": 8,
+   "latest": -901,
+   "expect": {
+    "label": "−1h",
+    "ended": true,
+    "pastEnd": false,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "the sensor said it ended just now: its last value with Ended · Replace sensor",
+   "start": -1296720,
+   "end": -720,
+   "countdownHours": 8,
+   "latest": -60,
+   "said": -30,
+   "expect": {
+    "label": "−12m",
+    "ended": true,
+    "pastEnd": false,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Ended · Replace sensor",
+     "short": "Ended",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "LibreLinkUp's wearer said ended just now: the last value, replaced in the Libre app",
+   "start": -1296720,
+   "end": -720,
+   "countdownHours": 8,
    "latest": -60,
    "renew": "libreApp",
+   "said": -30,
    "expect": {
-    "label": "0m",
+    "label": "−12m",
     "ended": true,
+    "pastEnd": false,
     "life": 0,
     "warmup": null,
     "ring": null,
@@ -223,14 +398,58 @@
    }
   },
   {
-   "name": "Juggluco's sensor ended, readings stopped: Sensor ended, replaced in Juggluco",
+   "name": "the sensor said it ended, and a reading came after: it still sends",
+   "start": -1296720,
+   "end": -720,
+   "countdownHours": 8,
+   "latest": -60,
+   "said": -300,
+   "expect": {
+    "label": "−12m",
+    "ended": false,
+    "pastEnd": true,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace sensor",
+     "short": "Sensor",
+     "tonal": false
+    }
+   }
+  },
+  {
+   "name": "LibreLinkUp's sensor past its end: replaced in the Libre app",
    "start": -1296600,
    "end": -600,
    "countdownHours": 8,
-   "latest": -360,
+   "latest": -60,
+   "renew": "libreApp",
+   "expect": {
+    "label": "−10m",
+    "ended": false,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace in Libre app",
+     "short": "Sensor",
+     "tonal": false
+    },
+    "pastEnd": true
+   }
+  },
+  {
+   "name": "Juggluco's sensor ended, readings stopped: Sensor ended, replaced in Juggluco",
+   "start": -1297000,
+   "end": -1000,
+   "countdownHours": 8,
+   "latest": -1000,
    "renew": "juggluco",
    "expect": {
-    "label": "0m",
+    "label": "−16m",
     "ended": true,
     "life": 0,
     "warmup": null,
@@ -240,7 +459,8 @@
      "text": "Replace in Juggluco",
      "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": false
    }
   },
   {
@@ -251,7 +471,7 @@
    "latest": null,
    "renew": "itsApp",
    "expect": {
-    "label": "0m",
+    "label": "−10m",
     "ended": true,
     "life": 0,
     "warmup": null,
@@ -261,39 +481,85 @@
      "text": "Replace in its app",
      "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": false
    }
   },
   {
-   "name": "MiniMed's sensor ended, readings keep arriving: replaced on the pump",
-   "start": -1296600,
+   "name": "a Dexcom read through its app or Dexcom Share past its end, readings keep coming: replaced in the Dexcom app",
+   "start": -864600,
    "end": -600,
    "countdownHours": 8,
    "latest": -60,
-   "renew": "pump",
+   "renew": "dexcomApp",
    "expect": {
-    "label": "0m",
+    "label": "−10m",
+    "ended": false,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace in Dexcom app",
+     "short": "Sensor",
+     "tonal": false
+    },
+    "pastEnd": true
+   }
+  },
+  {
+   "name": "the same, readings stopped: Sensor ended, replaced in the Dexcom app",
+   "start": -865000,
+   "end": -1000,
+   "countdownHours": 8,
+   "latest": -1000,
+   "renew": "dexcomApp",
+   "expect": {
+    "label": "−16m",
     "ended": true,
     "life": 0,
     "warmup": null,
     "ring": null,
     "pill": {
      "kind": "sensor",
-     "text": "Ended · Replace on your pump",
-     "short": "Ended",
+     "text": "Replace in Dexcom app",
+     "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": false
+   }
+  },
+  {
+   "name": "MiniMed's sensor past its end: replaced on the pump",
+   "start": -1296600,
+   "end": -600,
+   "countdownHours": 8,
+   "latest": -60,
+   "renew": "pump",
+   "expect": {
+    "label": "−10m",
+    "ended": false,
+    "life": 0,
+    "warmup": null,
+    "ring": null,
+    "pill": {
+     "kind": "sensor",
+     "text": "Replace on your pump",
+     "short": "Sensor",
+     "tonal": false
+    },
+    "pastEnd": true
    }
   },
   {
    "name": "MiniMed's sensor ended, readings stopped: replaced on the pump",
-   "start": -1296600,
-   "end": -600,
+   "start": -1297000,
+   "end": -1000,
    "countdownHours": 8,
-   "latest": -360,
+   "latest": -1000,
    "renew": "pump",
    "expect": {
-    "label": "0m",
+    "label": "−16m",
     "ended": true,
     "life": 0,
     "warmup": null,
@@ -303,7 +569,8 @@
      "text": "Replace on your pump",
      "short": "Sensor",
      "tonal": false
-    }
+    },
+    "pastEnd": false
    }
   },
   {

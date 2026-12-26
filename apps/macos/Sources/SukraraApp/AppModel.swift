@@ -52,11 +52,11 @@ public final class AppModel {
         didSet {
             let wasMonitoring = monitoring
             syncLan()
+            countNoData()
             guard monitoring != wasMonitoring else { return }
             // switched off: its readings (and its sensor) leave the card and the alerts at once
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -73,11 +73,11 @@ public final class AppModel {
             publishPump()  // another site is another person's pump: gone at once
             followPumpPerson()
             syncNightscout()
+            countNoData()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -95,11 +95,11 @@ public final class AppModel {
             guard libreLinkUpConfig != oldValue else { return }
             let wasMonitoring = monitoring
             syncLibreLinkUp()
+            countNoData()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -108,6 +108,28 @@ public final class AppModel {
     /// Every LibreLinkUp snapshot, after the model took its part (Settings › Source, setup's Connect, the treatment
     /// windows).
     @ObservationIgnored var onLibreLinkUp: ((LibreLinkUpSnapshot) -> Void)?
+    /// The Dexcom Share source (nil when the plan doesn't allow it: dev, fixture and snapshot runs).
+    @ObservationIgnored let dexcomShare: (any DexcomShareSourcing)?
+    /// What the Dexcom Share source last said.
+    private(set) var dexcomShareSnapshot = DexcomShareSnapshot.off
+    /// The Dexcom account read while Dexcom Share is the source (nil otherwise, or none used yet).
+    var dexcomShareConfig: DexcomShareConfig? {
+        didSet {
+            guard dexcomShareConfig != oldValue else { return }
+            let wasMonitoring = monitoring
+            syncDexcomShare()
+            countNoData()
+            applyTreatments()
+            guard monitoring != wasMonitoring else { return }
+            monitoringChanged(from: wasMonitoring)
+            applySource()
+            feedWidget()
+        }
+    }
+    @ObservationIgnored private var dexcomShareSent: DexcomShareConfig?
+    @ObservationIgnored private var dexcomShareTask: Task<Void, Never>?
+    /// Every Dexcom Share snapshot, after the model took its part (the treatment windows).
+    @ObservationIgnored var onDexcomShare: ((DexcomShareSnapshot) -> Void)?
     /// The MiniMed source's CareLink channel (nil when the plan doesn't allow it: dev, fixture and snapshot runs).
     @ObservationIgnored let careLink: (any CareLinkSourcing)?
     /// What the CareLink channel last said.
@@ -118,11 +140,11 @@ public final class AppModel {
             guard careLinkConfig != oldValue else { return }
             let wasMonitoring = monitoring
             syncCareLink()
+            countNoData()
             applyTreatments()
             guard monitoring != wasMonitoring else { return }
             monitoringChanged(from: wasMonitoring)
-            applySensor()
-            apply(readings: monitoredReadings)
+            applySource()
             feedWidget()
         }
     }
@@ -152,17 +174,19 @@ public final class AppModel {
             syncPumpArrows()
             syncNightscout()
             syncLibreLinkUp()
+            syncDexcomShare()
             syncCareLink()
+            countNoData()
             applyTreatments()
             if monitoring != wasMonitoring {
                 // an online source switched off: its readings and sensor leave the card and the alerts at once
                 monitoringChanged(from: wasMonitoring)
-                applySensor()
-                apply(readings: monitoredReadings)
+                applySource()
                 feedWidget()
             }
             onNightscout?(nightscoutSnapshot)
             onLibreLinkUp?(libreLinkUpSnapshot)
+            onDexcomShare?(dexcomShareSnapshot)
             onCareLink?(careLinkSnapshot)
         }
     }
@@ -172,6 +196,7 @@ public final class AppModel {
         didSet {
             guard sensorLifeSettings != oldValue else { return }
             applySensor()
+            applySensorEnd()
             feedWidget()
         }
     }
@@ -236,20 +261,32 @@ public final class AppModel {
     /// Juggluco on the network is the source: its log (this Mac's own) is the treatment log.
     var lanActive: Bool { !followMonitoring && sourceKind == .lanJuggluco && lanSent != nil }
     /// Nightscout's readings feed the card and the alert rules: the source, and the site answered at least once.
-    private var nightscoutMonitoring: Bool {
-        !followMonitoring && nightscoutSent != nil && nightscoutSnapshot.monitoring
+    private var nightscoutMonitoring: Bool { nightscoutRead && nightscoutSnapshot.monitoring }
+    /// What the Nightscout source says is the site's read now (just after a change it is still the one before's).
+    private var nightscoutRead: Bool {
+        nightscoutActive && nightscoutSent.map { NightscoutSite.parse($0.site).host } == nightscoutSnapshot.host
     }
     /// Nightscout is the source with a site: its log is the treatment log, its state the no-data reason.
     var nightscoutActive: Bool { !followMonitoring && nightscoutSent != nil }
     /// LibreLinkUp's readings feed the card and the alert rules: the source, someone picked, and it answered once.
-    private var libreLinkUpMonitoring: Bool {
-        !followMonitoring && libreLinkUpSent != nil && libreLinkUpSnapshot.monitoring
-    }
+    private var libreLinkUpMonitoring: Bool { libreLinkUpRead && libreLinkUpSnapshot.monitoring }
+    /// What the LibreLinkUp source says is about the person picked (just after a change it is still the one before).
+    private var libreLinkUpRead: Bool { libreLinkUpActive && libreLinkUpSent?.patient == libreLinkUpSnapshot.patient }
     /// LibreLinkUp is the source with someone to read: its log is the treatment log, its state the no-data reason.
     var libreLinkUpActive: Bool { !followMonitoring && libreLinkUpSent != nil }
     /// LibreLinkUp is the answered source but reads no one yet (signed out, or no one picked): Connect.
     private var libreLinkUpUnset: Bool {
         libreLinkUp != nil && sourceKind == .libreLinkUp && !followMonitoring && libreLinkUpSent == nil
+    }
+    /// Dexcom Share's readings feed the card and the alert rules: the source, an account used, and it answered once.
+    private var dexcomShareMonitoring: Bool { dexcomShareRead && dexcomShareSnapshot.monitoring }
+    /// What the Dexcom Share source says is about the account used (just after a change it is still the one before).
+    private var dexcomShareRead: Bool { dexcomShareActive && dexcomShareSent?.account == dexcomShareSnapshot.held }
+    /// Dexcom Share is the source with an account: its log is the treatment log, its state the no-data reason.
+    var dexcomShareActive: Bool { !followMonitoring && dexcomShareSent != nil }
+    /// Dexcom Share is the answered source but reads no account yet: sign in.
+    private var dexcomShareUnset: Bool {
+        dexcomShare != nil && sourceKind == .dexcomShare && !followMonitoring && dexcomShareSent == nil
     }
     /// CareLink's readings feed the card and the alert rules: MiniMed the source, signed in, and it answered once.
     private var careLinkMonitoring: Bool { !followMonitoring && careLinkSent != nil && careLinkSnapshot.monitoring }
@@ -259,11 +296,61 @@ public final class AppModel {
     private var careLinkUnset: Bool {
         careLink != nil && sourceKind == .miniMed && !followMonitoring && !careLinkActive
     }
-    private var monitoring: Bool {
-        followMonitoring || lanMonitoring || nightscoutMonitoring || libreLinkUpMonitoring || careLinkMonitoring
+    /// The source that should bring readings now, and whose: a follow the wearer allowed, or a source of this Mac's own that
+    /// is set up, **whether or not it has answered yet**. *No data* counts for it (`countNoData`). Nil: nothing is set
+    /// up, or the person signed out: nothing may ring.
+    private var awaited: Awaited? {
+        switch sourceKind {
+        case nil, .sukrara:
+            if followMonitoring || followWaits { return Awaited(kind: .sukrara) }
+            return followMonitoring ? nil : lanAwaited
+        case .lanJuggluco: return lanAwaited
+        case .nightscout:
+            return nightscoutSent.map { Awaited(kind: .nightscout, who: NightscoutSite.parse($0.site).root) }
+        case .libreLinkUp: return libreLinkUpSent.map { Awaited(kind: .libreLinkUp, who: $0.patient) }
+        case .dexcomShare: return dexcomShareSent.map { Awaited(kind: .dexcomShare, who: $0.account) }
+        case .miniMed:
+            // the settings say it is the source: it counts unless its source says that nobody is signed in, also while the
+            // account can't be read, or the source hasn't said a word (macOS asking about the Keychain holds it up)
+            guard let sent = careLinkSent else { return nil }
+            let s = careLinkSnapshot
+            let picked = s.role != .carepartner || !s.patient.isEmpty
+            // a care partner account with nobody picked reads no one yet
+            guard !s.nobody, picked || !sent.patient.isEmpty else { return nil }
+            return Awaited(kind: .miniMed, who: s.username.isEmpty || !picked ? nil : "\(s.username)/\(s.patient)")
+        }
     }
-    /// How Nightscout's or LibreLinkUp's readings come (the panel's badge, with the source's name): over the internet,
-    /// or none while offline; nil when neither is the source.
+    private var lanAwaited: Awaited? {
+        lanSent.map { _ in Awaited(kind: .lanJuggluco, who: lanSnapshot.person.isEmpty ? nil : lanSnapshot.person) }
+    }
+    private struct Awaited: Equatable {
+        var kind: SourceKind
+        /// The person, site or account ("" = the source has only one; nil = this Mac can't tell yet).
+        var who: String? = ""
+        /// The same on disk, so what the alerts kept is only ever its own (`AlertController.sourceStarted`).
+        var id: String? { who.map { KeptHistory.id(kind, $0) } }
+
+        /// Another source, or another person than `before` for sure. Not known yet on one side: `sourceStarted` compares the
+        /// one known with whose the alerts' state is.
+        func another(than before: Awaited) -> Bool {
+            kind != before.kind || (who != nil && before.who != nil && who != before.who)
+        }
+    }
+    /// The follow this Mac had when Sukrara ended, whose key the Keychain won't give yet, with none of its readings left
+    /// (none in the last day).
+    private var followWaits: Bool {
+        followsSource && lastSnapshot?.keychainUnreadable == true && alerts?.resumesSource == true
+    }
+    /// What `countNoData` last counted for.
+    @ObservationIgnored private var counted: Awaited?
+    /// `stop` was called: Sukrara is quitting.
+    @ObservationIgnored private var stopping = false
+    private var monitoring: Bool {
+        followMonitoring || lanMonitoring || nightscoutMonitoring || libreLinkUpMonitoring || dexcomShareMonitoring
+            || careLinkMonitoring
+    }
+    /// How an online source's readings come (the panel's badge, with the source's name): over the internet, or none while
+    /// offline; nil when none is the source.
     var onlinePath: (path: LinkPath, site: String)? {
         if nightscoutActive, nightscoutSnapshot.outcome != nil {
             return (nightscoutSnapshot.online ? .internet : .offline, "Nightscout")
@@ -271,14 +358,19 @@ public final class AppModel {
         if libreLinkUpActive, libreLinkUpSnapshot.outcome != nil {
             return (libreLinkUpSnapshot.online ? .internet : .offline, "LibreLinkUp")
         }
+        if dexcomShareActive, dexcomShareSnapshot.outcome != nil {
+            return (dexcomShareSnapshot.online ? .internet : .offline, "Dexcom Share")
+        }
         if careLinkActive, careLinkSnapshot.outcome != nil {
             return (careLinkSnapshot.online ? .internet : .offline, "CareLink")
         }
         return nil
     }
     /// This Mac keeps the treatment log itself (every source but another Sukrara: Nightscout's site, LibreLinkUp,
-    /// Juggluco on the network).
-    var ownLogActive: Bool { nightscoutActive || libreLinkUpActive || careLinkActive || lanActive }
+    /// Dexcom Share, Juggluco on the network).
+    var ownLogActive: Bool {
+        nightscoutActive || libreLinkUpActive || dexcomShareActive || careLinkActive || lanActive
+    }
     /// The source reads a stream from another Sukrara (or nothing is answered yet: what the Mac follows). One person,
     /// one link: only then does anything of the link count (its readings, settings, name, path, alerts, reasons).
     var followsSource: Bool { sourceKind == nil || sourceKind == .sukrara }
@@ -410,6 +502,17 @@ public final class AppModel {
         onQuietHidden?(quietHidden)
     }
 
+    /// What brings Sukrara back after a crash, and the panel's news of it (#321); nil in a run that never does.
+    var stops: StopKeeper?
+
+    /// The panel's news of the last stop at `now`, and whether alerts may have been missed: only with a source set up on
+    /// this Mac, answered again or not (`awaited`), and an alert on.
+    func stopNews(at now: Date) -> (news: StopNews, missed: Bool)? {
+        guard let news = stops?.news(at: now) else { return nil }
+        let rings = alerts.map { $0.settings.on && $0.settings.rules.values.contains(where: \.on) } ?? false
+        return (news, news.isGap && awaited != nil && rings)
+    }
+
     /// The card guide's tip was closed (*See Examples* or *Not Now*; schema `general.guideTipClosed`).
     var guideTipClosed = false
     /// When Sukrara was first used on this Mac (its data folder's creation: `GuideTip.firstUse`); nil = not known.
@@ -431,7 +534,7 @@ public final class AppModel {
             GuideTip.Facts(
                 firstUse: firstUse, closed: guideTipClosed, alerting: !(alerts?.ui.active.isEmpty ?? true),
                 otherNotice: showsNotificationsWarning || showsPumpTip || showsRingsTip || !blocked.isEmpty
-                    || !(alerts?.failedSteps.isEmpty ?? true)
+                    || !(alerts?.failedSteps.isEmpty ?? true) || stops?.news(at: now) != nil
                     || update,
                 setupDone: setupDone, cardShown: notMonitoringReason == nil && noDataReason == nil), now: now)
     }
@@ -453,6 +556,8 @@ public final class AppModel {
     @ObservationIgnored let follower: (any FollowerService)?
     /// The widgets' data (nil when the plan doesn't allow the widget feed: dev and snapshot runs).
     @ObservationIgnored let widget: WidgetFeed?
+    /// What the widget was last given counts a trend's minutes, which it goes on counting by itself.
+    @ObservationIgnored private var widgetCountsTrend = false
     /// Counts settings changes, so each one reloads the widgets (`feedWidget`).
     @ObservationIgnored private var widgetSettings = 0
     @ObservationIgnored private let clock: any TimeSource
@@ -460,6 +565,8 @@ public final class AppModel {
     @ObservationIgnored private var feeds: [Task<Void, Never>] = []
     /// Every follower snapshot, after the model took its part (the windows and the mirrored alert settings).
     @ObservationIgnored var onSnapshot: ((FollowerSnapshot) -> Void)?
+    /// A snapshot of someone followed, before the alerts take it: the rules get the wearer's settings from it.
+    @ObservationIgnored var onWearerSettings: ((FollowerSnapshot) -> Void)?
 
     /// THE pump hub's state (docs/54 A2; contracts/pump/README.md "The hub"): the chosen source's status and series.
     /// Every pump surface reads it, with `pump.now(…)` for the A1 logic at its own moment.
@@ -482,17 +589,21 @@ public final class AppModel {
     /// its stored rows and stores every update. Sources come from the launch plan only (the debug synthetic pump on a
     /// fixture run today; I1, I2 later): a test or snapshot run attaches none of the person's.
     /// `after`: a task on its stored rows (a change of person taking them out) that runs first.
-    func attachPump(_ source: any PumpSource, after: Task<Void, Never>? = nil) {
+    /// `from`: the stores its rows are in, when they aren't the shared ones (`careLinkPumpStore`): a person's own, where only
+    /// rows are written, never that a source was attached (a history of nobody's would be there from then on).
+    func attachPump(
+        _ source: any PumpSource, after: Task<Void, Never>? = nil, from ownStore: (any PumpStoring)? = nil
+    ) {
         let info = source.info
         let id = info.id
         pumpTasks[id]?.cancel()
         pumpHub.attach(info)
         publishPump()
-        let store = pumpStore
+        let store = ownStore ?? pumpStore
         pumpTasks[id] = Task { [weak self] in
             await after?.value
             if let store {
-                try? await store.attach(info)
+                if ownStore == nil { try? await store.attach(info) }
                 var replay = try? await store.replay(id, now: self?.pumpNow ?? 0)
                 // a followed wearer's other pump starts clean, as on their own phone: one source of theirs carries every
                 // pump they ever shared, and an older version could share one that wasn't theirs
@@ -516,41 +627,47 @@ public final class AppModel {
     }
 
     /// The MiniMed source's pump (docs/54 I2): CareLink's pump data feeds the hub while CareLink runs as the source,
-    /// each answer once; whose pump it is follows whose glucose (`CareLinkState.whose`): another person's rows are kept
-    /// with their history (`KeptHistory`) and theirs come back when they are read again.
+    /// each answer once. Whose pump it is follows whose glucose (`CareLinkState.whose`): each person's rows are in their own
+    /// history's folder (`careLinkPumpStore`), so another person only opens other stores, and theirs come back with them.
     @ObservationIgnored private var careLinkPump: AsyncStream<PumpUpdate>.Continuation?
     @ObservationIgnored private var careLinkPumpSeq = 0
     @ObservationIgnored private var careLinkPumpWhose: String?
+    /// Every person's pump stores opened in this run, by their history's id: one per file.
+    @ObservationIgnored private var careLinkPumpStores: [String: PumpFileStore] = [:]
+
+    /// The pump stores of the person `whose`: `pump/` in their history's folder. nil = nothing stored (tests, snapshots).
+    private func careLinkPumpStore(_ whose: String) -> PumpFileStore? {
+        guard pumpStore != nil, let kept else { return nil }
+        let id = KeptHistory.id(.miniMed, whose)
+        if let store = careLinkPumpStores[id] { return store }
+        let store = PumpFileStore(
+            directory: KeptHistory.folder(id, in: kept)
+                .appending(path: PumpFileStore.folderName, directoryHint: .isDirectory), clock: clock)
+        careLinkPumpStores[id] = store
+        return store
+    }
 
     private func syncCareLinkPump() {
         let snap = careLinkSnapshot
-        let whose =
-            snap.username.isEmpty
-            ? nil
-            : CareLinkState.whose(account: snap.username, patient: snap.role == .carepartner ? snap.patient : nil)
-        let on = careLinkActive && whose != nil
+        let whose = snap.whose.isEmpty ? nil : snap.whose
         if let was = careLinkPumpWhose, let whose, was != whose {
             stopCareLinkPump()
-            careLinkPumpWhose = whose
             // only a new answer feeds the new person's pump (the snapshot may still hold the one before's)
             careLinkPumpSeq = snap.pumpSeq
-            movePump(from: was, to: whose)
-            return
         }
-        if pumpMoves != nil { return }
-        if !on {
+        guard careLinkActive, let whose else {
             if careLinkPump != nil { stopCareLinkPump() }
             return
         }
-        careLinkPumpWhose = whose
         if careLinkPump == nil {
             let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
             careLinkPump = cont
             if careLinkPumpWhose == nil || careLinkPumpSeq == 0 {
                 careLinkPumpSeq = snap.pumpSeq - (snap.pump == nil ? 0 : 1)
             }
-            attachPump(StreamPump(info: CareLinkPumpMap.info, updates: stream))
+            attachPump(StreamPump(info: CareLinkPumpMap.info, updates: stream), from: careLinkPumpStore(whose))
         }
+        careLinkPumpWhose = whose
         if snap.pumpSeq != careLinkPumpSeq, let u = snap.pump {
             careLinkPumpSeq = snap.pumpSeq
             careLinkPump?.yield(u)
@@ -563,40 +680,14 @@ public final class AppModel {
         detachPump(CareLinkPumpMap.info.id)
     }
 
-    /// Another person read through CareLink: the pump rows go with the one before (their kept history), the new one's
-    /// come back.
-    private func movePump(from was: String, to whose: String) {
-        guard let store = pumpStore else { return }
-        let kept = self.kept
-        let id = CareLinkPumpMap.info.id
-        let task = Task { [weak self] in
-            if let taken = try? await store.take(id), let kept {
-                KeptHistory.shelvePump(
-                    KeptHistory.Pump(info: taken.info, rows: taken.rows), KeptHistory.id(.miniMed, was), in: kept)
-            } else if kept == nil {
-                _ = try? await store.take(id)
-            }
-            if let kept, let back = KeptHistory.unshelvePump(KeptHistory.id(.miniMed, whose), in: kept) {
-                try? await store.put(back.info, back.rows)
-            }
-            guard let self else { return }
-            self.pumpHub.detach(id)
-            self.publishPump()
-            self.pumpMoves = nil
-            self.syncCareLinkPump()
-        }
-        pumpMoves = task
-    }
-
-    @ObservationIgnored private var pumpMoves: Task<Void, Never>?
-
     /// The Medtrum pump (docs/54 I5): EasyView's pump data feeds the hub while a follower account is signed in and its
     /// pump is known to be the person's whose glucose shows (somebody said so: `PumpPerson`), each update once; signing out
-    /// detaches it (its rows stay as history). Another account or person is another pump; the rows of the one before go
-    /// (the source's `personSeq`: whose is kept in its state, so across a restart and a sign-out too).
+    /// detaches it (its rows stay as history). Another account or person is another pump: the rows of the one before stay under
+    /// their own id, never shown with this one's, and come back when it is read again (#323: a change of person deletes nothing).
     @ObservationIgnored private var easyViewPump: AsyncStream<PumpUpdate>.Continuation?
     @ObservationIgnored private var easyViewPumpSeq = 0
-    @ObservationIgnored private var easyViewPersonSeq = 0
+    /// The feed of the one read before: its last update is stored once it ended, before the next one's rows are read.
+    @ObservationIgnored private var easyViewLeaving: Task<Void, Never>?
 
     /// What the EasyView source said: the pump hub follows it, then Settings › Pump.
     func apply(easyView snapshot: EasyViewSnapshot) {
@@ -616,14 +707,14 @@ public final class AppModel {
             if easyViewPump != nil {
                 easyViewPump?.finish()
                 easyViewPump = nil
-                if let easyViewPumpId { detachPump(easyViewPumpId) }
+                if let easyViewPumpId {
+                    easyViewLeaving = pumpTasks[easyViewPumpId]
+                    detachPump(easyViewPumpId)
+                }
             }
             easyViewPumpId = nil
         }
-        if snap.personSeq != easyViewPersonSeq {
-            easyViewPersonSeq = snap.personSeq
-            dropEasyViewPumps(but: id)
-        }
+        for other in pumpHub.feeds.keys where leftByEasyView(other) { detachPump(other) }
         guard let id, PumpPerson.shows(id, hubGlucose) else { return }
         if easyViewPump == nil {
             let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
@@ -633,7 +724,7 @@ public final class AppModel {
             easyViewPumpSeq = snap.pumpSeq - (snap.pump == nil ? 0 : 1)
             var info = EasyViewPumpMap.info
             info.id = id
-            attachPump(StreamPump(info: info, updates: stream))
+            attachPump(StreamPump(info: info, updates: stream), after: easyViewLeaving)
         }
         if snap.pumpSeq != easyViewPumpSeq, let u = snap.pump {
             easyViewPumpSeq = snap.pumpSeq
@@ -641,23 +732,11 @@ public final class AppModel {
         }
     }
 
-    /// Another person's pump is read: the rows of every other one an account brought leave the hub and the stores.
-    private func dropEasyViewPumps(but id: String?) {
-        for other in pumpHub.feeds.keys where PumpPerson.of(other) == .account && other != id { dropPump(other) }
-    }
-
-    /// `id` leaves the hub at once, and its rows the stores after the old feed's last one.
-    private func dropPump(_ id: String) {
-        let old = pumpTasks[id]
-        old?.cancel()
-        pumpTasks[id] = nil
-        pumpHub.detach(id)
-        publishPump()
-        let store = pumpStore
-        Task {
-            await old?.value
-            _ = try? await store?.take(id)
-        }
+    /// Whether `id` is an EasyView pump that the account doesn't read any more: a run that ended at the change left it
+    /// attached, and the stores replay it at the next start.
+    private func leftByEasyView(_ id: String) -> Bool {
+        guard let read = easyViewSnapshot.pumpId else { return false }
+        return PumpPerson.of(id) == .account && id != read
     }
 
     /// The pump chosen (schema `source.pump`: "" = not answered, `none` = no pump): EasyView's is read only while it is
@@ -701,12 +780,12 @@ public final class AppModel {
         answerPump(asked.id, same: same)
     }
 
-    /// Somebody said whose pump `id` is: the person's whose glucose shows (`same`) or someone else's, whose rows go. Nothing
-    /// is kept while this Mac can't tell whose glucose it reads.
+    /// Somebody said whose pump `id` is: the person's whose glucose shows (`same`) or someone else's, which takes it off the
+    /// hub at once (`whosePumpChanged`). Its rows stay under its own id: they are its person's, and are there again once it is
+    /// said to be theirs who shows. Nothing is kept of the answer while this Mac can't tell whose glucose it reads.
     func answerPump(_ id: String, same: Bool) {
         guard let shown = pumpGlucose.shown else { return }
         pumpAnswers = PumpPerson.answered(pumpAnswers, id, person: nil, shown: shown, same: same)
-        if !same { dropPump(id) }
         onPumpAnswers?(pumpAnswers)
     }
 
@@ -760,9 +839,15 @@ public final class AppModel {
     /// The sources attached when the app last ran come back from the stores before they speak (the card has its day).
     func openPump() async {
         guard let store = pumpStore, let infos = try? await store.attached() else { return }
-        for info in infos where pumpTasks[info.id] == nil {
+        // MiniMed's aren't in these stores: they come with the person's history (`careLinkPumpStore`)
+        for info in infos where pumpTasks[info.id] == nil && info.id != CareLinkPumpMap.info.id {
             let replay = try? await store.replay(info.id, now: pumpNow)
             guard pumpTasks[info.id] == nil else { continue }
+            // EasyView said whose pump it reads while these rows were read
+            guard !leftByEasyView(info.id) else {
+                detachPump(info.id)
+                continue
+            }
             pumpHub.seed(info, replay, now: pumpNow)
         }
         publishPump()
@@ -892,6 +977,7 @@ public final class AppModel {
         switch kind {
         case .sukrara: identity(of: .follow)
         case .libreLinkUp: identity(of: .libreLinkUp)
+        case .dexcomShare: identity(of: .dexcomShare)
         case .miniMed: identity(of: .careLink)
         case .nightscout: nightscoutConfig.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
         case .lanJuggluco: nil
@@ -914,7 +1000,7 @@ public final class AppModel {
             case .sukrara: linkName
             case .libreLinkUp: libreLinkUpSnapshot.name
             case .miniMed: careLinkSnapshot.name
-            case .nightscout, .lanJuggluco, nil: nil
+            case .nightscout, .lanJuggluco, .dexcomShare, nil: nil
             }
         return name?.isEmpty == false ? name : nil
     }
@@ -943,6 +1029,7 @@ public final class AppModel {
             online(
                 nightscoutSnapshot.readings, nightscoutConfig == nil ? .connecting : nightscoutSnapshot.health(at: at))
         case .libreLinkUp: online(libreLinkUpSnapshot.readings, libreLinkUpSnapshot.health(at: at))
+        case .dexcomShare: online(dexcomShareSnapshot.readings, dexcomShareHealth)
         case .miniMed: online(careLinkSnapshot.readings, careLinkSnapshot.health(at: at))
         case .lanJuggluco:
             let newest = lanSnapshot.readings.last?.t
@@ -950,6 +1037,7 @@ public final class AppModel {
                 switch lanSnapshot.state {
                 case .off, .looking: newest == nil ? .connecting : .noNewReadings
                 case .connected: Self.silent(newest, at) ? .noNewReadings : .live
+                case .another: .actionNeeded
                 case .notFound, .unreachable, .unauthorized, .refused, .localNetworkDenied: .unreachable
                 }
             online(lanSnapshot.readings, state)
@@ -999,8 +1087,9 @@ public final class AppModel {
         plan: LaunchPlan, clock: any TimeSource = SystemClock(), alerts: AlertController? = nil,
         updates: Updates? = nil, loginItem: LoginItem? = nil, follower: (any FollowerService)? = nil,
         widget: WidgetFeed? = nil, lan: (any LanSourcing)? = nil, nightscout: (any NightscoutSourcing)? = nil,
-        libreLinkUp: (any LibreLinkUpSourcing)? = nil, careLink: (any CareLinkSourcing)? = nil,
-        easyView: (any EasyViewSourcing)? = nil, kept: URL? = nil, pumpStore: (any PumpStoring)? = nil
+        libreLinkUp: (any LibreLinkUpSourcing)? = nil, dexcomShare: (any DexcomShareSourcing)? = nil,
+        careLink: (any CareLinkSourcing)? = nil, easyView: (any EasyViewSourcing)? = nil, kept: URL? = nil,
+        pumpStore: (any PumpStoring)? = nil
     ) {
         self.plan = plan
         self.pumpStore = pumpStore
@@ -1014,6 +1103,7 @@ public final class AppModel {
         self.lan = lan
         self.nightscout = nightscout
         self.libreLinkUp = libreLinkUp
+        self.dexcomShare = dexcomShare
         self.careLink = careLink
         self.easyView = easyView
         now = clock.now
@@ -1044,6 +1134,12 @@ public final class AppModel {
             feeds.append(
                 Task { [weak self] in
                     for await snapshot in await libreLinkUp.snapshots() { self?.apply(libreLinkUp: snapshot) }
+                })
+        }
+        if let dexcomShare {
+            feeds.append(
+                Task { [weak self] in
+                    for await snapshot in await dexcomShare.snapshots() { self?.apply(dexcomShare: snapshot) }
                 })
         }
         if let careLink {
@@ -1102,16 +1198,20 @@ public final class AppModel {
         syncLan()
         syncNightscout()
         syncLibreLinkUp()
+        syncDexcomShare()
         syncCareLink()
         syncFollowPump()
         syncPumpAlarms()
         monitoringChanged(from: wasMonitoring)
-        if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
+        // what a Mute held back may ring as soon as this Mac mirrors (#395), so first whose glucose it is (their boluses ask nobody
+        // here about a set, SPEC §9), their settings, and their log: a treatment quiets it
         syncFollowsSomeoneElse()
+        if followMonitoring { onWearerSettings?(snapshot) }
+        if followsSource { tellAlerts(snapshot.treatments.filter { !$0.del }) }
+        if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
         applyTreatments()
-        applySensor()
         // only a followed wearer's (or, not following, Juggluco's) readings are shown or alerted on
-        apply(readings: monitoredReadings)
+        applySource()
         // dropped out (the wearer stopped sharing, the follow broke): say so even with the panel shut; the person's
         // own Stop following needs no note
         if wasMonitoring && !monitoring {
@@ -1141,8 +1241,8 @@ public final class AppModel {
         keptRevision += 1
     }
 
-    /// Whose history is shown (`KeptHistory.id`): the followed wearer, the LibreLinkUp person, the Nightscout site or
-    /// Juggluco on the network (one identity); nil while nothing is read.
+    /// Whose history is shown (`KeptHistory.id`): the followed wearer, the LibreLinkUp person, the Dexcom account, the Nightscout
+    /// site or Juggluco on the network (one identity); nil while nothing is read.
     var shownIdentity: String? { identity(of: historySource) }
 
     private func identity(of source: HistorySource) -> String? {
@@ -1150,32 +1250,61 @@ public final class AppModel {
         case .follow: lastSnapshot?.identity.map { KeptHistory.id(.sukrara, $0) }
         case .libreLinkUp:
             libreLinkUpSnapshot.patient.isEmpty ? nil : KeptHistory.id(.libreLinkUp, libreLinkUpSnapshot.patient)
+        case .dexcomShare:
+            dexcomShareSnapshot.held.isEmpty ? nil : KeptHistory.id(.dexcomShare, dexcomShareSnapshot.held)
         case .careLink:
-            careLinkSnapshot.username.isEmpty
-                ? nil
-                : KeptHistory.id(
-                    .miniMed,
-                    CareLinkState.whose(
-                        account: careLinkSnapshot.username,
-                        patient: careLinkSnapshot.role == .carepartner ? careLinkSnapshot.patient : nil))
+            careLinkSnapshot.whose.isEmpty ? nil : KeptHistory.id(.miniMed, careLinkSnapshot.whose)
         case .nightscout: nightscoutSent.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
-        case .lan: KeptHistory.id(.lanJuggluco, "network")
+        case .lan: KeptHistory.id(.lanJuggluco, lanSnapshot.person.isEmpty ? LanPeople.first : lanSnapshot.person)
         case .none: nil
         }
     }
 
-    /// The kept histories not shown now (Settings › Source's *Also saved on this Mac*), newest first.
+    /// The histories in use: the one shown, and the one the settings say is read, whatever its source says at this moment
+    /// (it may not have answered yet, or be down for days).
+    private var inUse: Set<String> {
+        let read: String? =
+            switch sourceKind {
+            case .libreLinkUp: libreLinkUpConfig.map { KeptHistory.id(.libreLinkUp, $0.patient) }
+            case .dexcomShare: dexcomShareConfig.map { KeptHistory.id(.dexcomShare, $0.account) }
+            case .nightscout: nightscoutConfig.map { KeptHistory.id(.nightscout, NightscoutSite.parse($0.site).root) }
+            case .miniMed: careLinkConfig == nil || careLinkSnapshot.nobody ? nil : identity(of: .careLink)
+            case .lanJuggluco: identity(of: .lan)
+            case .sukrara, nil: identity(of: .follow)
+            }
+        return Set([shownIdentity, read].compactMap { $0 })
+    }
+
+    /// MiniMed is the source and whose glucose it reads isn't known yet (the account can't be read, or its source hasn't
+    /// spoken): any of its histories may be the one in use.
+    private var careLinkUnknown: Bool {
+        let s = careLinkSnapshot
+        return sourceKind == .miniMed && careLinkConfig != nil && s.whose.isEmpty && s.role == nil && !s.nobody
+    }
+
+    /// The kept histories not in use (Settings › Source's *Also saved on this Mac* leaves out those a sign-in listed there
+    /// stands for), newest first.
     func keptNotShown() -> [KeptHistory.Info] {
         _ = keptRevision
         guard let kept else { return [] }
-        return KeptHistory.notShown(with: shownIdentity, in: kept)
+        let all = KeptHistory.notShown(with: inUse, in: kept)
+        return careLinkUnknown ? all.filter { $0.kind != .miniMed } : all
     }
 
-    /// Settings › Source's *Delete* on a kept history (confirmed there).
+    /// Settings › Source's *Delete* on a kept history (confirmed there). Never one in use: it may have become that while the
+    /// question was open.
     func deleteKept(_ id: String) {
-        guard let kept else { return }
+        guard let kept, keptNotShown().contains(where: { $0.id == id }) else { return }
         KeptHistory.delete(id, in: kept)
+        // the pump stores stay the ones of their files, emptied
+        if let store = careLinkPumpStores[id] { Task { try? await store.removeAll() } }
         keptRevision += 1
+        // nor in their sources' memory: one read again starts with nothing
+        toLibreLinkUp { await $0.deleted(id) }
+        toDexcomShare { await $0.deleted(id) }
+        toCareLink { await $0.deleted(id) }
+        toNightscout { await $0.deleted(id) }
+        toLan { await $0.deleted(id) }
     }
 
     /// A follow record found behind another source (a Mac updated in the old state: one person, one link says it
@@ -1227,13 +1356,14 @@ public final class AppModel {
         let wasMonitoring = monitoring
         // a read-back of Juggluco's history just ended (#299): the history is read again for the metrics and the report
         let readBack = lanSnapshot.bringingBackTo != nil && snapshot.bringingBackTo == nil
+        let wasConnected = lanConnected
         lanSnapshot = snapshot
+        if wasConnected, !lanConnected { lanLeft = clock.now }
         monitoringChanged(from: wasMonitoring)
         onLan?(snapshot)
         guard !followMonitoring else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
         if readBack { loadHistory() }
     }
@@ -1250,10 +1380,17 @@ public final class AppModel {
         followNightscoutPump(nightscoutActive ? snapshot.pump : nil)
         guard nightscoutActive else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
         if readBack { loadHistory() }
+    }
+
+    /// A LibreView maintenance window ahead: its one quiet heads-up an hour before (once per window).
+    private func announceMaintenance() {
+        guard libreLinkUpActive, let w = libreLinkUpSnapshot.upcoming(at: clock.now), w.start != maintenanceScheduled
+        else { return }
+        maintenanceScheduled = w.start
+        alerts?.scheduleMaintenance(w, now: clock.now)
     }
 
     /// What the LibreLinkUp source said: its readings feed the card and the alerts while it is the source, this Mac's
@@ -1264,16 +1401,36 @@ public final class AppModel {
         followPumpPerson()
         monitoringChanged(from: wasMonitoring)
         onLibreLinkUp?(snapshot)
-        // a LibreView maintenance window ahead: its one quiet heads-up an hour before (once per window)
-        if libreLinkUpActive, let w = snapshot.upcoming(at: clock.now), w.start != maintenanceScheduled {
-            maintenanceScheduled = w.start
-            alerts?.scheduleMaintenance(w, now: clock.now)
-        }
+        announceMaintenance()
         guard libreLinkUpActive || wasMonitoring else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
+    }
+
+    /// What the Dexcom Share source said: its readings feed the card and the alerts while it is the source, this Mac's
+    /// treatment log the marks, the quiets and the export.
+    func apply(dexcomShare snapshot: DexcomShareSnapshot) {
+        let wasMonitoring = monitoring
+        dexcomShareSnapshot = snapshot
+        followPumpPerson()
+        monitoringChanged(from: wasMonitoring)
+        onDexcomShare?(snapshot)
+        guard dexcomShareActive || wasMonitoring else { return }
+        applyTreatments()
+        applySource()
+        feedWidget()
+    }
+
+    /// The sensor started by hand while Dexcom Share is the source (it says nothing of it); nil = not said.
+    var dexcomShareSensor: WearerSensor? {
+        guard sourceKind == .dexcomShare else { return nil }
+        return sensorLifeSettings.life(.dexcomShare, said: nil, now: clock.now.timeIntervalSince1970)?.wearer
+    }
+
+    /// How Dexcom Share is doing now, the one answer every surface reads.
+    var dexcomShareHealth: SourceHealth.State {
+        dexcomShareSnapshot.health(at: clock.now, sensor: dexcomShareSensor)
     }
 
     /// What MiniMed's CareLink channel said: its readings feed the card and the alerts while MiniMed is the source, the
@@ -1289,8 +1446,7 @@ public final class AppModel {
         onCareLink?(snapshot)
         guard careLinkActive || wasActive || wasMonitoring else { return }
         applyTreatments()
-        applySensor()
-        apply(readings: monitoredReadings)
+        applySource()
         feedWidget()
     }
 
@@ -1301,6 +1457,7 @@ public final class AppModel {
         if lanMonitoring { return lanSnapshot.readings }
         if nightscoutMonitoring { return nightscoutSnapshot.readings }
         if careLinkMonitoring { return careLinkSnapshot.readings }
+        if dexcomShareMonitoring { return dexcomShareSnapshot.readings }
         return libreLinkUpMonitoring ? libreLinkUpSnapshot.readings : []
     }
 
@@ -1312,27 +1469,92 @@ public final class AppModel {
         return sourceSensor?.wearer
     }
 
+    /// The sensor the alert rules know: the monitored one's, and before the source has answered in this run the one it kept,
+    /// so one that warms up keeps *No data* quiet after a restart too; one that ended does only once the source has said so
+    /// (`word`, #353). Not one that had ended before
+    /// the source was set up anew (back in it after three weeks): that one says nothing about now until the source answers
+    /// with a sensor or a reading (`heardNow`).
+    private var awaitedSensor: WearerSensor? {
+        guard let kind = awaited?.kind else { return nil }
+        if kind == .sukrara { return followSensor }
+        // just after a change the snapshot is still about the person or site before
+        if kind == .libreLinkUp && !libreLinkUpRead || kind == .nightscout && !nightscoutRead { return nil }
+        let s = sensor(of: kind)?.wearer
+        if let s, let anew = alerts?.anew, TimeInterval(s.end) <= anew.timeIntervalSince1970 { return nil }
+        return s
+    }
+
+    /// The source's identity of `awaitedSensor` (nil = none: a followed phone's is its start).
+    private var awaitedID: String? { awaited.flatMap { sensor(of: $0.kind)?.id } }
+
+    /// Its start is the one typed in on this Mac.
+    private var awaitedStartTyped: Bool { awaited.flatMap { sensor(of: $0.kind)?.from } == .manual }
+
+    /// `sensorWord` as *Sensor ended* takes it (SPEC §10), so that it and *No data* never both stay quiet: what isn't said
+    /// here rings as *No data*.
+    private var sensorSaidAt: Int64? {
+        switch sensorWord {
+        case .holds: .max
+        case .asked(let at): at.map { Int64($0.timeIntervalSince1970) }
+        }
+    }
+
+    /// What stands behind the end of the sensor of the source in use (SPEC §1 "A source that must be asked"; the owner,
+    /// 23 December 2026: a new sensor put on while the Mac was off must never pass for "no sensor").
+    private var sensorWord: SensorWindow.Word {
+        switch awaited?.kind {
+        case nil: .holds
+        case .libreLinkUp: .asked(libreLinkUpSnapshot.monitoring ? libreLinkUpSnapshot.lastAnswer : nil)
+        case .nightscout: .asked(nightscoutSnapshot.monitoring ? nightscoutSnapshot.lastAnswer : nil)
+        case .dexcomShare: .asked(dexcomShareSnapshot.monitoring ? dexcomShareSnapshot.lastAnswer : nil)
+        case .miniMed: .asked(careLinkSnapshot.monitoring ? careLinkSnapshot.lastAnswer : nil)
+        // its stream is held open: connected, it speaks all the time
+        case .lanJuggluco:
+            lanConnected
+                ? .holds
+                : .asked(lanSnapshot.monitoring ? [lanLeft, lanSnapshot.theirsAnswered].compactMap { $0 }.max() : nil)
+        case .sukrara: followedSensorWord
+        }
+    }
+
+    /// The followed phone is there, whatever it says after the end (*ended* and *no sensor* too), for as long as it counts as
+    /// connected (`WearerStatus`): a phone gone silent since could have a new sensor by now.
+    private var followedSensorWord: SensorWindow.Word {
+        guard let s = wearerStatus else { return .asked(nil) }
+        let connected = 2 * WearerStatus.everyOf(s.every) + WearerStatus.grace
+        let wait = Int((alerts?.settings[.noData].threshold ?? 0) * 60)
+        return .asked(Date(timeIntervalSince1970: TimeInterval(s.at + max(0, connected - wait))))
+    }
+
+    private var lanConnected: Bool { if case .connected = lanSnapshot.state { true } else { false } }
+    /// When Juggluco on the network was last connected, once it isn't.
+    @ObservationIgnored private var lanLeft: Date?
+
     /// The sensor of an online or network source by THE rule (contracts/sources/sensor-life.json): the start it said
     /// (Juggluco's, the site's Sensor Start, LibreLinkUp's serial and start) or, for a Nightscout site of your glucose,
     /// the manual start, the newer; with the source's wear length. Nil = unknown, or not one of those sources.
     var sourceSensor: SensorLives.Sensor? {
-        let kind: SourceKind
+        if lanMonitoring { return sensor(of: .lanJuggluco) }
+        if nightscoutMonitoring { return sensor(of: .nightscout) }
+        if libreLinkUpMonitoring { return sensor(of: .libreLinkUp) }
+        if dexcomShareMonitoring { return sensor(of: .dexcomShare) }
+        return careLinkMonitoring ? sensor(of: .miniMed) : nil
+    }
+
+    private func sensor(of kind: SourceKind) -> SensorLives.Sensor? {
         let said: SensorLives.Said?
-        if lanMonitoring {
-            kind = .lanJuggluco
+        switch kind {
+        case .lanJuggluco:
             said = lanSnapshot.sensor.map { SensorLives.Said(id: "\($0.start)", start: $0.start) }
-        } else if nightscoutMonitoring {
-            kind = .nightscout
+        case .nightscout:
             said = nightscoutSnapshot.sensor.map { SensorLives.Said(id: "\($0.start)", start: $0.start) }
-        } else if libreLinkUpMonitoring {
-            kind = .libreLinkUp
+        case .libreLinkUp:
             said = libreLinkUpSnapshot.sensor.map { SensorLives.Said(id: $0.serial, start: $0.start) }
-        } else if careLinkMonitoring {
+        case .dexcomShare: said = nil  // it says nothing of the sensor: the manual start alone
+        case .miniMed:
             // CareLink says the end (the time left), never the start: start = end − the wear length
-            kind = .miniMed
             said = careLinkSnapshot.sensor.map { SensorLives.Said(id: $0.id, end: $0.end) }
-        } else {
-            return nil
+        case .sukrara: return nil
         }
         return sensorLifeSettings.life(kind, said: said, now: clock.now.timeIntervalSince1970)
     }
@@ -1349,25 +1571,33 @@ public final class AppModel {
                 ? nightscoutSnapshot.treatments.filter { !$0.del }
                 : libreLinkUpActive
                     ? libreLinkUpSnapshot.treatments.filter { !$0.del }
-                    : careLinkActive
-                        // the pump's manual boluses and meals (read-only, D4) beside this Mac's own entries
-                        ? (careLinkSnapshot.treatments.filter { !$0.del } + careLinkSnapshot.fromPump.map(\.treatment))
-                            .sorted { ($0.t, $0.id) < ($1.t, $1.id) }
-                        : lanActive ? lanSnapshot.treatments.filter { !$0.del } : []
+                    : dexcomShareActive
+                        ? dexcomShareSnapshot.treatments.filter { !$0.del }
+                        : careLinkActive
+                            // the pump's manual boluses and meals (read-only, D4) beside this Mac's own entries
+                            ? (careLinkSnapshot.treatments.filter { !$0.del }
+                                + careLinkSnapshot.fromPump.map(\.treatment))
+                                .sorted { ($0.t, $0.id) < ($1.t, $1.id) }
+                            : lanActive ? lanSnapshot.treatments.filter { !$0.del } : []
         // the alert rules hear the wearer's treatments as before (also before a reading), Nightscout's while it is
         // the source
         let heard = followsSource ? followed : live
         // a continued kept history's entries are marks and export lines only: old, read-only, never quiets
         let shown = continuedTreatments + live
+        tellAlerts(heard)
+        marks = CardAlertsMapping.marks(shown)
+        treatments = shown
+        feedHighCheck()
+    }
+
+    /// The alert rules hear `log`: its carbs and rapid insulin.
+    private func tellAlerts(_ log: [Treatment]) {
         alerts?.treatments(
-            heard.compactMap { t in
+            log.compactMap { t in
                 let kind: TreatmentKind? = t.k == .carbs ? .carbs : t.k == .rapid ? .rapidInsulin : nil
                 guard let kind else { return nil }
                 return AlertTreatment(kind: kind, at: Date(timeIntervalSince1970: TimeInterval(t.t)))
             })
-        marks = CardAlertsMapping.marks(shown)
-        treatments = shown
-        feedHighCheck()
     }
 
     /// The unexplained-high checklist's pump (SPEC §9): she uses one (said so, or one is attached) and when the set went
@@ -1383,21 +1613,53 @@ public final class AppModel {
         alerts?.setPumpSet(PumpSetNow(start: start.map { Date(timeIntervalSince1970: TimeInterval($0)) }))
     }
 
+    /// What the source said now, in the one order the alert rules need: the sensor's life before the readings (a warm-up keeps
+    /// *No data* quiet), its word about the end after them (an answer with a new reading never says that they stopped).
+    private func applySource() {
+        applySensor()
+        apply(readings: monitoredReadings)
+        applySensorEnd()
+    }
+
     /// The card's sensor life and the alert rules' sensor window follow the monitored source.
     private func applySensor() {
         let s = monitoredSensor
         alerts?.sensor(
-            s.map {
+            awaitedSensor.map {
                 SensorWindow(
                     start: Date(timeIntervalSince1970: TimeInterval($0.start)),
                     end: Date(timeIntervalSince1970: TimeInterval($0.end)),
-                    warmupEnd: Date(timeIntervalSince1970: TimeInterval($0.warmupEnd)))
+                    warmupEnd: Date(timeIntervalSince1970: TimeInterval($0.warmupEnd)), word: sensorWord)
             })
         sensor = s.map {
             SensorInfo(
                 start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
-                renew: sensorRenew)
+                renew: sensorRenew, endedAt: wearerSaidEnded, sourceStart: sourceStart)
         }
+    }
+
+    /// *Sensor ended* is told once (SPEC §10), and never before the readings had the time to come after a launch.
+    private func applySensorEnd() {
+        alerts?.sensorEnd(
+            awaitedSensor.map {
+                SensorEndNow(
+                    end: Int64($0.end), endedAt: wearerSaidEnded.map { Int64($0) },
+                    sourceStart: Int64(sourceStart ?? launched), start: Int64($0.start), id: awaitedID ?? "\($0.start)",
+                    saidAt: sensorSaidAt, dated: awaited?.kind != .nightscout && !awaitedStartTyped)
+            })
+    }
+
+    /// When what is read now began to be, or the Mac woke: until its readings had the time to come, a sensor past its end
+    /// isn't said to have ended (#343, contracts/sensor/life.json `sourceStart`).
+    @ObservationIgnored private(set) var sourceStart: TimeInterval?
+    /// When this run began: no source has started yet.
+    @ObservationIgnored private lazy var launched = clock.now.timeIntervalSince1970
+
+    /// When the followed phone said its sensor ended (its status `ended`; true until a newer reading), nil = it hasn't, or
+    /// another source.
+    private var wearerSaidEnded: TimeInterval? {
+        guard followMonitoring, let s = wearerStatus, s.st == "ended" else { return nil }
+        return TimeInterval(s.at)
     }
 
     /// Where the monitored source's new sensor is started: the ended sensor's pill names that app (the followed phone:
@@ -1407,6 +1669,7 @@ public final class AppModel {
         if lanMonitoring { return .juggluco }
         if nightscoutMonitoring { return .itsApp }
         if libreLinkUpMonitoring { return .libreApp }
+        if dexcomShareMonitoring { return .dexcomApp }
         // MiniMed: the pump reads its sensor (a new one is started on the pump)
         return careLinkMonitoring || sourceKind == .miniMed ? .pump : .here
     }
@@ -1421,21 +1684,49 @@ public final class AppModel {
             : lanMonitoring
                 ? .lan
                 : nightscoutMonitoring
-                    ? .nightscout : libreLinkUpMonitoring ? .libreLinkUp : careLinkMonitoring ? .careLink : .none
+                    ? .nightscout
+                    : libreLinkUpMonitoring
+                        ? .libreLinkUp
+                        : dexcomShareMonitoring ? .dexcomShare : careLinkMonitoring ? .careLink : .none
         // stopped, or straight from Juggluco to a wearer (or back): the episodes were about the other readings
         if wasMonitoring && (!monitoring || (historySource != .none && source != historySource)) {
             alerts?.resetMonitoring()
         }
-        // the source started: no data counts from now, also before (or without) its first reading
-        if monitoring { alerts?.sourceStarted() }
+        countNoData()
         guard source != historySource || (source != .none && identity(of: source) != historyIdentity) else { return }
         historySource = source
+        sourceStart = clock.now.timeIntervalSince1970
         history = []
         historyLoads += 1
         continued = []
         continuedTreatments = []
         keptRevision += 1
         loadHistory()
+    }
+
+    /// THE one place that arms *No data* (SPEC §1 "The source's start", #353): it counts from the moment a source is set up,
+    /// never only from its first answer. So it holds for every source alike, after a restart, back in a source used before
+    /// and for another person. Another source or person: everything starts anew, from now, never from the last reading of
+    /// the one before. Called after every change of what is read (`awaited`).
+    private func countNoData() {
+        // quitting switches every source off: that ends nothing, the next run goes on from what was saved
+        guard !stopping else { return }
+        let now = awaited
+        if let counted, now?.another(than: counted) ?? true { alerts?.resetMonitoring() }
+        counted = now
+        guard let now else { return }
+        alerts?.sourceStarted(now.id)
+        if heardNow { alerts?.sourceAnswered() }
+    }
+
+    /// The source in use has said something of now: a reading, or its sensor. An online one's empty answer hasn't: the
+    /// sensor it kept from the last time it was read is still the only one known.
+    private var heardNow: Bool {
+        if nightscoutMonitoring { return nightscoutSnapshot.heard }
+        if libreLinkUpMonitoring { return libreLinkUpSnapshot.heard }
+        if dexcomShareMonitoring { return dexcomShareSnapshot.heard }
+        if careLinkMonitoring { return careLinkSnapshot.heard }
+        return monitoring
     }
 
     /// Hands the switch's state to the Juggluco source: on with its config while nobody is followed, else off.
@@ -1485,8 +1776,22 @@ public final class AppModel {
         try? await pumpStore.put(info, taken.rows)
     }
 
-    /// Try Again on the Nightscout source.
-    func retryNightscout() {
+    /// The sources' secrets the app holds (Nightscout's token, Juggluco's) read from the Keychain now, when it wouldn't give
+    /// them before (`KeptSecret`); one the person refused only when they ask (`byPerson`).
+    @ObservationIgnored var readSecrets: ((_ byPerson: Bool) -> Void)?
+
+    /// *Try Again* on the online source in use (the panel's button).
+    func retrySource() {
+        if nightscoutActive { return retryNightscout() }
+        if libreLinkUpActive { return retryLibreLinkUp() }
+        if dexcomShareActive { return retryDexcomShare() }
+        if careLinkActive { retryCareLink() }
+    }
+
+    /// Try Again on the Nightscout source. `byPerson` (here and on the others): their button, not the network or the Mac
+    /// coming back, which never bring back a Keychain question they refused.
+    func retryNightscout(byPerson: Bool = true) {
+        readSecrets?(byPerson)
         guard nightscoutSent != nil else { return }
         toNightscout { await $0.retry() }
     }
@@ -1538,9 +1843,9 @@ public final class AppModel {
     }
 
     /// Try Again on the LibreLinkUp source.
-    func retryLibreLinkUp() {
+    func retryLibreLinkUp(byPerson: Bool = true) {
         guard libreLinkUpSent != nil else { return }
-        toLibreLinkUp { await $0.retry() }
+        toLibreLinkUp { await $0.retry(byPerson: byPerson) }
     }
 
     /// Connect's *Sign In* (after every earlier step on the source); nil when this run has no LibreLinkUp source.
@@ -1574,6 +1879,72 @@ public final class AppModel {
         return await libreLinkUp.write(treatment)
     }
 
+    /// Hands the Dexcom account to its source while Dexcom Share is the source (and nobody followed is read), else off;
+    /// waits for the follower's first snapshot like Juggluco.
+    private func syncDexcomShare() {
+        guard dexcomShare != nil else { return }
+        let waiting = follower != nil && !followerKnown && sourceKind != .dexcomShare
+        let want = followMonitoring || waiting || sourceKind != .dexcomShare ? nil : dexcomShareConfig
+        guard want != dexcomShareSent else { return }
+        dexcomShareSent = want
+        toDexcomShare { await $0.set(want) }
+    }
+
+    /// Runs `step` on the Dexcom Share source after every earlier one.
+    private func toDexcomShare(_ step: @escaping @Sendable (any DexcomShareSourcing) async -> Void) {
+        guard let dexcomShare else { return }
+        let previous = dexcomShareTask
+        dexcomShareTask = Task {
+            await previous?.value
+            await step(dexcomShare)
+        }
+    }
+
+    /// Try Again on the Dexcom Share source (never before a wait Dexcom asked for: the source holds it).
+    func retryDexcomShare(byPerson: Bool = true) {
+        guard dexcomShareSent != nil else { return }
+        toDexcomShare { await $0.retry(byPerson: byPerson) }
+    }
+
+    /// *Sign In* (after every earlier step on the source); nil when cancelled, or in a run without the source.
+    func connectDexcomShare(region: DexcomShare.Region, name: String, password: String) async -> DexcomShareResult? {
+        guard let dexcomShare else { return nil }
+        await dexcomShareTask?.value
+        return await dexcomShare.connect(region: region, name: name, password: password)
+    }
+
+    /// *Try Again* while the account has no glucose.
+    func checkDexcomShare() async -> DexcomShareResult? {
+        guard let dexcomShare else { return nil }
+        await dexcomShareTask?.value
+        return await dexcomShare.check()
+    }
+
+    /// The answer to *Is it the same person?*; nil = *Cancel*.
+    func settleDexcomShare(same: Bool?) async {
+        guard let dexcomShare else { return }
+        await dexcomShareTask?.value
+        if let same { await dexcomShare.adopt(same: same) } else { await dexcomShare.drop() }
+        // somebody else's: the history read before is kept apart (listed in Also saved on this Mac)
+        keptRevision += 1
+    }
+
+    /// Settings › Source's *Sign Out* (confirmed): the account goes, the readings and the log stay.
+    func signOutDexcomShare() {
+        toDexcomShare { await $0.signOut() }
+        let task = dexcomShareTask
+        Task { [weak self] in
+            await task?.value
+            self?.keptRevision += 1
+        }
+    }
+
+    /// Writes one of this Mac's treatments into Dexcom Share's log (the Treatments window and Add Treatment).
+    func writeDexcomShare(_ treatment: Treatment) async -> Bool {
+        guard dexcomShareActive, let dexcomShare else { return false }
+        return await dexcomShare.write(treatment)
+    }
+
     /// Hands whom CareLink reads to the MiniMed source while it is the source (and nobody followed is read), else off.
     private func syncCareLink() {
         guard careLink != nil else { return }
@@ -1595,9 +1966,9 @@ public final class AppModel {
     }
 
     /// Try Again on the CareLink channel.
-    func retryCareLink() {
+    func retryCareLink(byPerson: Bool = true) {
         guard careLinkSent != nil else { return }
-        toCareLink { await $0.retry() }
+        toCareLink { await $0.retry(byPerson: byPerson) }
     }
 
     /// The sign-in's first half: Medtronic's page for `country`; nil when this run has no CareLink source.
@@ -1653,8 +2024,25 @@ public final class AppModel {
         return await lan.write(treatment)
     }
 
+    /// *Use the Other Now* while Juggluco reads two sensors: `serial`'s readings count from now on.
+    func useOtherLanSensor(_ serial: String) {
+        guard lanSent != nil else { return }
+        toLan { await $0.use(serial) }
+    }
+
+    /// *Is it the same person?* answered about the other Juggluco at `host`.
+    func answerLan(_ answer: LanAnswer, host: String) {
+        toLan { await $0.answer(answer, host: host) }
+        let task = lanTask
+        Task { [weak self] in
+            await task?.value
+            self?.keptRevision += 1
+        }
+    }
+
     /// Try Again on the Juggluco source.
-    func retryLan() {
+    func retryLan(byPerson: Bool = true) {
+        readSecrets?(byPerson)
         guard lanSent != nil else { return }
         toLan { await $0.retry() }
     }
@@ -1673,17 +2061,18 @@ public final class AppModel {
 
     /// Hands the card's current input to the widgets: every follower snapshot, every alert badge change, and the unit
     /// or card settings changing (`settingsChanged`: the widget redraws at once, a settings change is rare and
-    /// deliberate). The widget ages the value by itself, so the freshness ticker doesn't feed it.
+    /// deliberate). The widget ages the value by itself, so the freshness ticker feeds it only when a trend's minutes end.
     func feedWidget(settingsChanged: Bool = false) {
         guard let widget else { return }
         if settingsChanged { widgetSettings += 1 }
         let data = cardData
+        widgetCountsTrend = data.alerts.byTrend
         let look = self.look  // the menu bar's face: the same value text and state the widget shows
         let reason = noDataReason
         let pumpShown = WidgetReloadPolicy.pump(data.pump)
         let state =
-            "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(data.alerts.status) settings \(widgetSettings)"
-            + " reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
+            "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(WidgetReloadPolicy.badge(data.alerts))"
+            + " settings \(widgetSettings) reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
         widget.update(
             WidgetSnapshot(
                 writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason),
@@ -1712,7 +2101,10 @@ public final class AppModel {
         }
         readings = withTrend(sorted)
         now = clock.now
-        if let latest = readings.last { alerts?.reading(latest, stale: cardReadings.last?.stale) }
+        // an own source's readings are here because it answered; a follow's may be the stored ones (`AlertController.reading`)
+        if let latest = readings.last {
+            alerts?.reading(latest, stale: cardReadings.last?.stale, answered: !followMonitoring)
+        }
         refreshSlots()
         restartTicker()
     }
@@ -1825,7 +2217,7 @@ public final class AppModel {
 
     /// A pump is used by the person whose glucose shows (chosen, or only signs of one: the update's question, a set change in
     /// the log) and nothing is heard of it: it may correct highs by itself, so no surface asks for insulin
-    /// (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer answers, `StatusBadge.automatic`). Android's
+    /// (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer answers, `StatusBadge.shown`). Android's
     /// `AppGraph.pumpUnheard`.
     var pumpUnheard: Bool {
         guard pump.source == nil || pump.status == nil else { return false }
@@ -1840,9 +2232,10 @@ public final class AppModel {
             return CardAlertsMapping.of(
                 alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now, shown: graph.lastShown)
         }
-        let latest = readings.last.map(GlucoseSample.init)
+        // more than any source sends in the 5 min a fall is judged by
+        let recent = readings.suffix(20).map(GlucoseSample.init)
         return CardAlertsMapping.mirrored(
-            latest: latest, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
+            recent: recent, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
             muteAll: alerts.ui.muteAllUntil, now: now, shown: graph.lastShown)
     }
 
@@ -1974,6 +2367,7 @@ public final class AppModel {
         let lan = self.lan
         let nightscout = self.nightscout
         let libreLinkUp = self.libreLinkUp
+        let dexcomShare = self.dexcomShare
         let careLink = self.careLink
         return { since in
             switch source {
@@ -1981,6 +2375,7 @@ public final class AppModel {
             case .lan: await lan?.readings(since: since) ?? []
             case .nightscout: await nightscout?.readings(since: since) ?? []
             case .libreLinkUp: await libreLinkUp?.readings(since: since) ?? []
+            case .dexcomShare: await dexcomShare?.readings(since: since) ?? []
             case .careLink: await careLink?.readings(since: since) ?? []
             case .none: []
             }
@@ -2062,32 +2457,43 @@ public final class AppModel {
         // shown over the stored readings too: with the Keychain unreadable no new reading can arrive, and the alerts
         // go on over the last ones (no data included) while the runtime retries
         // the link's reasons only while it is the source (Appendix G finding 14)
-        let ownSource = !followsSource || lanMonitoring || ownLogActive || libreLinkUpUnset || careLinkUnset
+        let ownSource =
+            !followsSource || lanMonitoring || ownLogActive || libreLinkUpUnset || dexcomShareUnset || careLinkUnset
         if keychainUnreadable, !ownSource { return .broken(.keyUnreadable) }
         if case .broken(let why) = link, !ownSource { return .broken(why) }
         // every new reading of the wearer's is dropped until one of the apps updates: said over the last value too
         if followMonitoring, let followUpdate { return .updateToFollow(thisApp: followUpdate == .thisApp) }
+        // over the last value too: nothing new can be read, or what is new is dropped and the last value's age reads wrong
+        if let trouble = sourceTrouble { return trouble }
         guard readings.isEmpty else {
             guard look.state == .noReadings else { return nil }
             if followMonitoring { return .wearer(wearerQuiet) }
             if nightscoutMonitoring { return Self.nightscoutWait(nightscoutSnapshot, now: clock.now) }
             if libreLinkUpMonitoring { return Self.libreLinkUpWait(libreLinkUpSnapshot, now: clock.now) }
+            if dexcomShareMonitoring { return Self.dexcomShareWait(dexcomShareSnapshot, dexcomShareHealth) }
             if careLinkMonitoring { return Self.careLinkWait(careLinkSnapshot, now: clock.now) }
             return lanMonitoring ? Self.lanWait(lanSnapshot.state) : nil
         }
         if !followMonitoring, lanSent != nil, let wait = Self.lanWait(lanSnapshot.state) { return wait }
         if nightscoutActive, let wait = Self.nightscoutWait(nightscoutSnapshot, now: clock.now) { return wait }
         if libreLinkUpActive, let wait = Self.libreLinkUpWait(libreLinkUpSnapshot, now: clock.now) { return wait }
+        if dexcomShareActive, let wait = Self.dexcomShareWait(dexcomShareSnapshot, dexcomShareHealth) { return wait }
         if careLinkActive, let wait = Self.careLinkWait(careLinkSnapshot, now: clock.now) { return wait }
         // a sensor warming up before any reading: the card's warm-up, not a reason
         if nightscoutActive, nightscoutSnapshot.health(at: clock.now) == .warmingUp { return nil }
         if libreLinkUpActive, libreLinkUpSnapshot.health(at: clock.now) == .warmingUp { return nil }
+        if dexcomShareActive, dexcomShareHealth == .warmingUp { return nil }
         if careLinkActive, careLinkSnapshot.health(at: clock.now) == .warmingUp { return nil }
         if careLinkUnset { return .careLink(careLinkSnapshot.signInAgain ? .signedOut : .notSignedIn) }
         if libreLinkUpUnset { return .libreLinkUp(.notSignedIn) }
         switch sourceKind {
         case .nightscout: return nightscoutActive ? nil : .nightscout(.noSite)
         case .libreLinkUp: return .libreLinkUp(.notSignedIn)
+        case .dexcomShare:
+            // signed in without glucose, and not used yet: that is what is missing, not a sign-in
+            let s = dexcomShareSnapshot
+            return .dexcomShare(
+                s.signInAgain ? .signedOut : s.account.isEmpty || s.pending != nil ? .notSignedIn : .noGlucose)
         case .lanJuggluco: return Self.lanWait(lanSnapshot.state) ?? .juggluco(.looking)
         case .miniMed: return careLinkActive ? nil : .careLink(.notSignedIn)
         case .sukrara: break
@@ -2105,6 +2511,16 @@ public final class AppModel {
         case .revoked: return .revoked
         case .broken(let why): return .broken(why)
         }
+    }
+
+    /// What is wrong on this Mac with its own online source (`SourceTrouble`): its account can't be read from the
+    /// Keychain or is no longer there, another Juggluco answers and waits for *Is it the same person?* (#323), or this Mac's clock is behind (#353; Android's *Phone clock is behind*, #50).
+    private var sourceTrouble: NoDataReason? {
+        if lanActive, case .another = lanSnapshot.state { return .juggluco(.another) }
+        if nightscoutActive { return SourceTrouble.of(nightscoutSnapshot) }
+        if libreLinkUpActive { return SourceTrouble.of(libreLinkUpSnapshot) }
+        if dexcomShareActive { return SourceTrouble.of(dexcomShareSnapshot) }
+        return careLinkActive ? SourceTrouble.of(careLinkSnapshot) : nil
     }
 
     /// What the wearer's phone and its source say while no reading comes (#265, contracts/sources/status.json): the
@@ -2206,6 +2622,24 @@ public final class AppModel {
         }
     }
 
+    /// Why Dexcom Share gives no reading now, from its `health` (contracts/sources/health.json), nil while it is live.
+    static func dexcomShareWait(_ snapshot: DexcomShareSnapshot, _ health: SourceHealth.State) -> NoDataReason? {
+        switch health {
+        case .connecting: .dexcomShare(.connecting)
+        // warming up: the card says it (the sensor started by hand), nothing is wrong
+        case .live, .late, .warmingUp: nil
+        case .noNewReadings:
+            snapshot.readings.last.map { .dexcomShare(.silent(since: $0.t.timeIntervalSince1970)) }
+                ?? .dexcomShare(.noGlucose)
+        case .offline: .dexcomShare(.offline)
+        case .signedOut: snapshot.name.isEmpty ? .dexcomShare(.notSignedIn) : .dexcomShare(.signedOut)
+        case .rateLimited: .dexcomShare(.rateLimited)
+        case .stopped: .dexcomShare(.stopped)
+        // the last three are other services' states
+        case .unreachable, .actionNeeded, .notShared, .maintenance: .dexcomShare(.unreachable)
+        }
+    }
+
     /// Why MiniMed's CareLink channel gives no reading now (contracts/sources/health.json; docs/51 "States and
     /// exits"), nil while it is live.
     static func careLinkWait(_ snapshot: CareLinkSnapshot, now: Date) -> NoDataReason? {
@@ -2232,6 +2666,7 @@ public final class AppModel {
         case .looking: .juggluco(.looking)
         case .notFound: .juggluco(.notFound)
         case .connected: .juggluco(.firstReading)
+        case .another: .juggluco(.another)
         case .unreachable(let host): .juggluco(.unreachable(host: host))
         case .unauthorized: .juggluco(.refusedSecret)
         case .refused(let typed): .juggluco(.notHomeNetwork(typed: typed))
@@ -2241,16 +2676,18 @@ public final class AppModel {
 
     // MARK: freshness ticker
 
-    /// Wakes at the next freshness step of the newest reading (fresh → late → stale → old), at the sensor's end and
-    /// at each minute of its warm-up, so the title and card change exactly then. No `Timer`: one task, replaced on
-    /// every new reading.
+    /// Wakes at the next freshness step of the newest reading (fresh → late → stale → old), when a trend's minutes end for want
+    /// of readings, at the sensor's end and at each minute of its warm-up, so the title and card change exactly then. No
+    /// `Timer`: one task, replaced on every new reading.
     private func restartTicker() {
         ticker?.cancel()
+        let byTrend = cardAlerts.byTrend
+        if widgetCountsTrend, !byTrend { feedWidget() }
         let nowT = clock.now.timeIntervalSince1970
         guard
             let next = Self.nextWake(
                 latest: readings.last?.t.timeIntervalSince1970, stale: cardReadings.last?.stale, sensor: sensor,
-                muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970, now: nowT)
+                muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970, byTrend: byTrend, now: nowT)
         else { return }
         let wait = max(0.5, next - nowT)
         ticker = Task { [weak self] in
@@ -2264,12 +2701,15 @@ public final class AppModel {
 
     /// The next moment the title changes by itself: a freshness step, the sensor's end, the warm-up's next whole
     /// minute (its figure counts down without readings), or the Mute all countdown's next minute (the tooltip's
-    /// "Alerts muted for N min"). nil = nothing more will change.
+    /// "Alerts muted for N min"), or the moment the newest reading is too old for the trend whose minutes the pill counts
+    /// (`byTrend`): this Mac's own rules wake then too, and no rules here do while it mirrors the wearer's alerts (#388). nil =
+    /// nothing more will change.
     static func nextWake(
         latest: TimeInterval?, stale: TimeInterval? = nil, sensor: SensorInfo?, muteAllUntil: TimeInterval? = nil,
-        now: TimeInterval
+        byTrend: Bool = false, now: TimeInterval
     ) -> TimeInterval? {
         var times = [Freshness.nextChangeAt(latest, now: now, stale: stale)].compactMap { $0 }
+        if byTrend, let latest { times += [latest + TrendRate.clearMaxAge + 1].filter { $0 > now } }
         if let until = muteAllUntil, until > now, until < muteAllForever.timeIntervalSince1970 {
             // minutes left round up: the figure drops as each whole minute before the end passes
             let left = until - now
@@ -2277,7 +2717,15 @@ public final class AppModel {
             times.append(now + (step > 0 ? step : 60) + 0.5)
         }
         if let s = sensor {
-            if s.end > now { times.append(s.end + 0.5) }
+            if s.end > now {
+                times.append(s.end + 0.5)
+            } else if let heard = s.heard(latest: latest), heard + SensorTiming.stoppedAfter >= now {
+                // past its end (#343): the badge's next minute (hour, day), and the moment its readings have stopped
+                let since = now - s.end
+                let unit: TimeInterval = since >= 86_400 ? 86_400 : since >= 3600 ? 3600 : 60
+                times.append(s.end + ((since / unit).rounded(.down) + 1) * unit + 0.5)
+                times.append(heard + SensorTiming.stoppedAfter + 1)
+            }
             if s.start <= now, s.warmupEnd + 15 * 60 > now, latest.map({ $0 < s.start }) ?? true {
                 // the figure rounds the time left up to whole minutes: it changes as each minute before the end passes
                 let left = s.warmupEnd - now
@@ -2290,10 +2738,12 @@ public final class AppModel {
     /// The Mac woke or the clock changed: re-read the time, re-check the alerts.
     func networkCameBack() {
         if let follower { Task { await follower.reconnect() } }
-        retryLan()  // Juggluco's stream died with the network too: look again now, not after the backoff
-        retryNightscout()
-        retryLibreLinkUp()
-        retryCareLink()
+        // Juggluco's stream died with the network too: look again now, not after the backoff
+        retryLan(byPerson: false)
+        retryNightscout(byPerson: false)
+        retryLibreLinkUp(byPerson: false)
+        retryDexcomShare(byPerson: false)
+        retryCareLink(byPerson: false)
         if easyViewSnapshot.signedIn { retryEasyView() }
     }
 
@@ -2302,32 +2752,47 @@ public final class AppModel {
     func network(online: Bool) {
         toNightscout { await $0.network(online: online) }
         toLibreLinkUp { await $0.network(online: online) }
+        toDexcomShare { await $0.network(online: online) }
         toCareLink { await $0.network(online: online) }
         toEasyView { await $0.network(online: online) }
     }
 
-    /// The clock changed (also small NTP corrections): re-read the time and re-check the alerts; the connections stay.
+    /// The clock changed (also small NTP corrections): re-read the time and re-check the alerts; the connections stay. A
+    /// source that said this Mac's clock is behind looks at it again.
     func systemTimeChanged() {
         now = clock.now
         alerts?.tick()
         restartTicker()
+        toNightscout { await $0.timeChanged() }
+        toLibreLinkUp { await $0.timeChanged() }
+        toDexcomShare { await $0.timeChanged() }
     }
 
-    /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again.
+    /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again. In another zone
+    /// the night alerts have other hours from this moment on (#385), and the heads-up that waits names other times.
     func clockStyleChanged() {
         now = clock.now
+        alerts?.tick()
+        maintenanceScheduled = nil
+        announceMaintenance()
         feedWidget(settingsChanged: true)
     }
 
     /// The Mac woke: the time moved and the sockets are likely dead; reconnect now instead of after the watchdog.
     func didWake() {
+        // no reading came while it slept: that says nothing about the sensor
+        sourceStart = clock.now.timeIntervalSince1970
+        applySensor()
+        applySensorEnd()
         systemTimeChanged()
+        feedWidget()
         networkCameBack()
     }
 
     /// Stops what this model started and returns once the follower runtime and the Juggluco source have stopped
     /// (their sockets closed, their state saved), so quitting doesn't cut them off halfway.
     func stop() async {
+        stopping = true
         ticker?.cancel()
         feeds.forEach { $0.cancel() }
         feeds = []
@@ -2341,12 +2806,15 @@ public final class AppModel {
         toNightscout { await $0.set(nil) }
         libreLinkUpSent = nil
         toLibreLinkUp { await $0.set(nil) }
+        dexcomShareSent = nil
+        toDexcomShare { await $0.set(nil) }
         careLinkSent = nil
         toCareLink { await $0.set(nil) }
         toEasyView { await $0.set(on: false) }
         await lanTask?.value
         await nightscoutTask?.value
         await libreLinkUpTask?.value
+        await dexcomShareTask?.value
         await careLinkTask?.value
         await easyViewTask?.value
         await follower?.stop()
@@ -2355,7 +2823,7 @@ public final class AppModel {
 
 /// Where the history was loaded from.
 private enum HistorySource {
-    case none, follow, lan, nightscout, libreLinkUp, careLink
+    case none, follow, lan, nightscout, libreLinkUp, dexcomShare, careLink
 }
 
 /// A pump source fed by the app (`AppModel.syncCareLinkPump`).
