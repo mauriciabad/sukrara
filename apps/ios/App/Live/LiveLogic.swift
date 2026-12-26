@@ -903,7 +903,7 @@ final class LiveLogic: Logic {
     }
 
     func set(look new: LookFacts) async -> Answer {
-        // the card's look is the followed person's while it shows
+        // the card's look is the followed person's while it shows; the Live Activity is always chosen here
         let mine = ownLook.with(new, while: theirLook)
         do { try await lookFile.save(mine) } catch { return .failure(.notStored) }
         ownLook = mine

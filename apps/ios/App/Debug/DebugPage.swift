@@ -16,6 +16,7 @@
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
         case pump, set, rings, addSet, setChange, pumpLog
+        case widgetsSmall, widgetsLock, widgetsLarge, widgetsPage, activityForms
         case files, imported, importing, importingSettings, importingOther, export, report
         case guide, trendArrow, metric, pumpStatus, lastTreatment, metricsShown, metricsOrder, ring,
             chooseSensor
@@ -48,6 +49,7 @@
                 .sharing, .follower, .invite, .inviteCode, .request,
                 .apps, .libreView, .libreViewSignIn,
                 .pump, .set, .rings, .addSet, .setChange, .pumpLog,
+                .widgetsSmall, .widgetsLock, .widgetsLarge, .widgetsPage, .activityForms,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report,
                 .guide, .trendArrow, .metric, .pumpStatus, .lastTreatment, .metricsShown, .metricsOrder,
                 .ring,
@@ -105,6 +107,11 @@
                 case .metrics: NavigationStack { MetricsView() }
                 case .liveActivity: NavigationStack { LiveActivityView() }
                 case .widgets: NavigationStack { WidgetsView() }
+                case .widgetsSmall: WidgetGallery(shelf: .small)
+                case .widgetsLock: WidgetGallery(shelf: .lock)
+                case .widgetsLarge: WidgetGallery(shelf: .large)
+                case .widgetsPage: WidgetGallery(shelf: .page)
+                case .activityForms: WidgetGallery(shelf: .activity)
                 // as if *Forget This Sensor* had been chosen on a notification
                 case .forget: HomeView().task { model.asksToForgetSensor = true }
                 case .sensorEnd: NavigationStack { SensorEndView() }

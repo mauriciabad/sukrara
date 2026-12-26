@@ -6985,12 +6985,32 @@ stays, *Save* tries again. *Siri asks what you took* → say it, or cancel Siri.
   glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading* and when the warm-up ended. One
   can start from the scan to the first reading, not in a later wait. A sensor that isn't found yet has *Open Sukrara and keep it open
   until the sensor is found* there.
-- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
-  between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
-  between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get
-  the last day's readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low (58 to 60 pt)
-  that the value stands beside the graph, without metrics; *No reading since 8:35 AM*, *Sensor ended* or *Warming up* have the whole
-  widget.
+- **The Live Activity's own choices** (Settings › Live Activity, `LookFacts.activity`, schema `graph.hours.place`, `graph.metricsCount.place`,
+  `graph.sensorTime.place`): *Time Shown* (3, 6 or 12 h), *Metrics Shown* and *Sensor Time Left*, each *Same as the App* until changed, with the
+  card on top as it stands on the Lock Screen. They are this iPhone's, also with a followed person's settings, and travel in the settings
+  file as Android's glucose notification's. **12 hours at most**: iOS gives it 4 KB (`ActivityCard`: a reading every 5 or 10 min, no notes, no
+  pump graph), and with a whole day its own share in range would differ from home's. Without room it goes back less far, never without the value.
+- **Three widgets**, Android's and the Mac's (`GlucoseWidgets`, `WidgetPicture`): *Glucose and graph*, *Glucose only*, *Graph only*, small and medium
+  on the Home Screen, those with a graph large too and, from iOS 27, over nearly a whole page. On the Lock Screen: a round one with the value
+  between its arrow and its time, wide ones of all three, and a line over the clock (*112 ↗ · 14:05*). A tap opens Sukrara.
+- **What each shows** is chosen on it (*Edit Widget*, App Intents; iOS keeps it with the widget: schema `widget.overrides`): *Time Shown* (3 to 24 h),
+  *Metrics* (none to 3), *Number in the Rings*, *Time in Range Beside the Graph*, *Sensor Time Left*, *Appearance* (light or dark, where the
+  widget has a ground of its own). All *Same as the App* until changed; a size without room for one doesn't offer it: the wide one with the graph
+  has *Time Shown* alone, the round one and the line nothing.
+- **Never an old value as one of now**: every widget has its reading's time at every age. Redrawn at once for another range, an alert or a mute, else
+  every 20 min in the background and every 10 with CarPlay connected; between, they age by themselves, the time since a dose too, and strike
+  a value through from 5 min on. The line can't be struck through, so it says *Was 112 · 14:05* (`GlanceLine`). They get
+  the last day's readings, with the longer metrics counted before, and few pictures at a time (8 large ones, 20 small): iOS gives a widget 30 MB.
+- **In one ink** (tinted and clear Home Screens, the Lock Screen, StandBy in the dark): the renderer's mask, as on the Mac; the range is said in words.
+- **StandBy and CarPlay** take the small widgets without their ground, and iOS doesn't say which of the two it is: both get what a driver may see
+  (`WidgetSnapshot.atAGlance`, Android Auto's list): the value, its arrow, its time, the line of the graph, the range's word, two metrics at most.
+  No treatments, lines, pills, pump graph or sensor time. A tap does nothing in the car.
+- **The Live Activity in CarPlay** is on its Dashboard by itself, with every reading (`SmallActivityView`, surface `activity-small`, the Apple Watch's
+  too): the same list, the value over half of it. It is no alert, and nothing in the car answers one. Unlike Android Auto's it is on from the
+  start, for iOS shows every Live Activity there: *Live Activities* in Settings on the car's screen hides them, as others report. In StandBy the Lock Screen's
+  card fills the screen, on black.
+- **Settings › Widgets** shows the person's own three and the Lock Screen's as they look now, and how to add one in each of the four places.
+  No app can add its own.
 - **Seen on the simulator**: the Live Activity and both widgets of the Lock Screen over a dark and a light wallpaper (iPhone 17e and
   18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in mmol/L; the Island opened; the
   small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended Live Activity,
@@ -7001,6 +7021,36 @@ Activity opens it). *Swiped away* → Settings › Live Activity says until when
 opening Sukrara starts it again. *Ended after its hours* → open Sukrara. *Turned off in iOS* → Settings › Live Activity says
 *Off* and opens iOS's Settings; home doesn't say it. *A widget placed* → iOS's *Remove Widget*. *No readings to show* → the Live
 Activity ends, a widget says *Open Sukrara*.
+
+## With an Apple Watch (iPhone)
+
+What somebody who wears one gets from the iPhone app alone: Sukrara has no app on the watch yet. Nothing rings more, longer or
+otherwise because of a watch.
+
+- **The Live Activity is in the watch's Smart Stack by itself**, in a small form of its own (`SmallActivityView`; where its parts stand:
+  `SmallCard`): the value with its arrow and, out of range, the range's word; under it the reading's time, always; beside it the line of
+  the last three hours; over both, for a followed person, their name. The renderer draws its parts up to 1.25 times as large as on other
+  cards. Black, and not to be seen through.
+- **CarPlay's Dashboard has the same form**: iOS asks for one for both and doesn't say which it is. So nothing on it asks for something
+  that can't be done at the wheel: no pill, no treatments, no buttons.
+- **An old value** is struck through with its time; without a value *No reading since 1:44 PM* or *Sensor ended* has the whole width; a
+  new sensor says *Sensor warming up* and when it is ready; ended after its hours, it says *Open Sukrara on your iPhone to see your
+  glucose here*.
+- **Alert Reliability › With Your Apple Watch On** (`WatchSection`, `WristAlerts`), only where iOS says that a watch is paired
+  (`WatchPaired`; asked when the page opens, never at the start): which alerts come *Only on Your Watch*, by day and at night where these
+  differ, and the way to Settings › Alerts. While the iPhone is locked iOS gives a notification
+  [to the watch or to the iPhone, never to both](https://support.apple.com/108369): to the watch, if it is worn and unlocked. What rings
+  like an alarm comes [to both](https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit). Apple doesn't say
+  that both sound, and some people report an iPhone without a sound beside a watch: so the page says to try one with the watch on. *Try It
+  in 10 Seconds* says too that it comes only there.
+- **Settings › Live Activity** says that it is on the watch too, where one is paired.
+- **Not seen on a watch or in a car yet**: how late a reading comes there, whether iOS strikes an old value through with the iPhone out of
+  reach, and how an alarm looks there.
+
+**States and exits**: *In the Smart Stack* → swipe it away there, or as on the iPhone ([above](#live-activity-and-widgets-iphone)); a tap
+offers to open Sukrara on the iPhone. *Ended* → open Sukrara on the iPhone. *An alert only on the watch* → its answers there, or for the
+next time *Ring Like an Alarm* on the alert's page, and off again there. *No watch, notifications refused or all alerts off* → the section
+isn't there.
 
 ## Sensor reminders and countdowns
 

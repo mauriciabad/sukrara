@@ -48,6 +48,10 @@ nonisolated enum SettingsFile {
         ("graph.ringMarks", \.config.ringMarks), ("graph.side", \.config.side), ("graph.last", \.config.lastOn),
         ("graph.sensorTime", \.config.sensorTime), ("graph.columnCrown", \.config.columnCrown),
     ]
+    /// The Live Activity's own: Android's glucose notification is the same place, the first key of each.
+    private static let placeHours = "graph.hours.place"
+    private static let placeCount = "graph.metricsCount.place"
+    private static let placeSensor = "graph.sensorTime.place"
     private static let unit = "general.unit"
     private static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
@@ -56,14 +60,15 @@ nonisolated enum SettingsFile {
     /// the contract as staying.
     static var ids: Set<String> {
         Set(numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id))
-            .union([unit, alerts, sensorEnd])
+            .union([unit, alerts, sensorEnd, placeHours, placeCount, placeSensor])
     }
 
     /// `store`, `key` in the file.
     private static func place(_ id: String) -> (store: String, key: String)? {
         guard let row = SettingsSpec.settings.first(where: { $0.id == id }) else { return nil }
         let parts = row.android.split(separator: ":", maxSplits: 1).map(String.init)
-        return parts.count == 2 ? (parts[0], parts[1]) : nil
+        // a setting of several places has a key for each
+        return parts.count == 2 ? (parts[0], String(parts[1].prefix { $0 != "," })) : nil
     }
 
     static func name(_ day: Date, _ zone: TimeZone = .current) -> String {
@@ -81,6 +86,9 @@ nonisolated enum SettingsFile {
         for one in LookText.all { put(one.id, one.read(settings.look.config)) }
         for one in LookHours.all { put(one.id, one.read(settings.look.config)) }
         put(unit, settings.look.unit.rawValue)
+        put(placeHours, settings.look.place.hours ?? 0)
+        put(placeCount, settings.look.place.slots.map(String.init) ?? "same")
+        put(placeSensor, settings.look.place.sensor.map { $0 ? "on" : "off" } ?? "same")
         put(alerts, try JSONSerialization.jsonObject(with: settings.alerts.encoded()))
         put(sensorEnd, try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.sensorEnd)))
         let root: [String: Any] = ["kind": kind, "v": version, "app": app, "settings": stores]
@@ -125,6 +133,19 @@ nonisolated enum SettingsFile {
         }
         if let said = (value(unit) as? String).flatMap(GlucoseUnit.init(rawValue:)) {
             found.settings.look.unit = said
+            found.count += 1
+        }
+        if let said = value(placeHours) as? NSNumber, !said.isSwitch {
+            let hours = Int(SettingsSpec.placeHours.coerce(said.doubleValue).rounded())
+            found.settings.look.place.hours = hours == 0 ? nil : min(hours, ActivityCard.mostHours)
+            found.count += 1
+        }
+        if let said = value(placeCount) as? String, said == "same" || Int(said).map((0...3).contains) == true {
+            found.settings.look.place.slots = Int(said)
+            found.count += 1
+        }
+        if let said = value(placeSensor) as? String, ["same", "on", "off"].contains(said) {
+            found.settings.look.place.sensor = said == "same" ? nil : said == "on"
             found.count += 1
         }
         if let said = value(alerts) as? [String: Any], !said.isEmpty,

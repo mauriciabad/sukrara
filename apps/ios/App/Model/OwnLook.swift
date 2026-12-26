@@ -10,7 +10,7 @@ nonisolated extension LookFacts {
     func shown(as theirs: GraphConfig?) -> LookFacts {
         guard var config = theirs else { return self }
         config.metricsSmaller = self.config.metricsSmaller
-        return LookFacts(unit: unit, config: config, wears: wears)
+        return LookFacts(unit: unit, config: config, wears: wears, activity: activity)
     }
 
     /// This iPhone's own after `new` was chosen: while `theirs` shows, nothing of the card but what stays its own.
@@ -18,6 +18,6 @@ nonisolated extension LookFacts {
         guard theirs != nil else { return new }
         var config = self.config
         config.metricsSmaller = new.config.metricsSmaller
-        return LookFacts(unit: new.unit, config: config, wears: new.wears)
+        return LookFacts(unit: new.unit, config: config, wears: new.wears, activity: new.activity)
     }
 }

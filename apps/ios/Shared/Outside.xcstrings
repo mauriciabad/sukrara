@@ -1,0 +1,186 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "Last reading %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última lectura %@"
+          }
+        }
+      }
+    },
+    "Looking for the sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando el sensor"
+          }
+        }
+      }
+    },
+    "No glucose or alerts until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta entonces no hay glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "No reading since %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin lecturas desde %@"
+          }
+        }
+      }
+    },
+    "No readings yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay lecturas"
+          }
+        }
+      }
+    },
+    "Open Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara"
+          }
+        }
+      }
+    },
+    "Open Sukrara and keep it open until the sensor is found. No glucose or alerts until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara y déjala abierta hasta que encuentre el sensor. Hasta entonces no hay glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "Open Sukrara to show your glucose here again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara para volver a ver aquí tu glucosa"
+          }
+        }
+      }
+    },
+    "Ready at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo a las %@"
+          }
+        }
+      }
+    },
+    "Ready at %@. No glucose or alerts until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo a las %@. Hasta entonces no hay glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "Sensor ended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor finalizado"
+          }
+        }
+      }
+    },
+    "Sensor warming up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calentando el sensor"
+          }
+        }
+      }
+    },
+    "The warm-up ended at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El calentamiento terminó a las %@."
+          }
+        }
+      }
+    },
+    "Waiting for the first reading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando la primera lectura"
+          }
+        }
+      }
+    },
+    "Was %@ · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Era %@ · %@"
+          }
+        }
+      }
+    },
+    "iPhone ends this after 8 hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone quita esto a las 8 horas."
+          }
+        }
+      }
+    },
+    "iPhone ends this after 8 hours. Your alerts go on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone quita esto a las 8 horas. Tus alertas siguen."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

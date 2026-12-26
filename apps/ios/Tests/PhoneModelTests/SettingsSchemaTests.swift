@@ -37,11 +37,12 @@ struct SettingsSchemaTests {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let rows = try object(data)["settings"] as? [[String: Any]] ?? []
         let stores = Set(rows.compactMap { ($0["iphone"] as? [String: Any])?["store"] as? String })
+        // iOS keeps a widget's own choices with it (`WidgetChoices`)
         #expect(
             stores.isSuperset(of: [
-                "alerts", "look", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens", "sending",
-                "sendingNightscout",
-                "sendingTidepool",
+                "alerts", "look", "activity", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens",
+                "sending",
+                "sendingNightscout", "sendingTidepool", "widget",
             ]))
     }
 
@@ -61,8 +62,14 @@ struct SettingsSchemaTests {
         }
     }
 
-    /// The unit, and what the card's pages change (`GraphConfig` and its `Bands`), each starting as the schema says.
+    /// The unit, what the card's pages change (`GraphConfig` and its `Bands`), each starting as the schema says, and what the Live
+    /// Activity has of its own.
     @Test func look() throws {
+        var own = LookFacts()
+        #expect(own.activity == nil)
+        own.place = PlaceOverrides(hours: 3, slots: 1, sensor: false)
+        let place = try #require(try object(try JSONEncoder().encode(own))["activity"] as? [String: Any])
+        #expect(Set(try places("activity").map(\.key)) == Set(place.keys))
         let stored = try object(try JSONEncoder().encode(LookFacts()))
         let config = try #require(stored["config"] as? [String: Any])
         let bands = try #require(config["bands"] as? [String: Any])

@@ -286,6 +286,13 @@ nonisolated struct LookFacts: Codable, Equatable, Sendable {
     /// Which sensor (`SensorCatalog`) a person wears whose source doesn't say it, by whose glucose it is
     /// (`GlucoseFacts.history`): another person never has it.
     var wears: [String: String]?
+    /// What the Live Activity shows otherwise than the app (Settings › Live Activity), this iPhone's own also while
+    /// following; nil = nothing.
+    var activity: PlaceOverrides?
+    var place: PlaceOverrides {
+        get { activity ?? PlaceOverrides() }
+        set { activity = newValue == PlaceOverrides() ? nil : newValue }
+    }
 }
 
 /// What iOS lets Sukrara do, and whether the first start is over. The app's own, never the logic's.

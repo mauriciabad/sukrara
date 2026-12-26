@@ -9,7 +9,7 @@
   "An iPhone also leaves those it has no page for as they are: persistence, escalation, pump, sensorEnded, highCheck, notificationActions.",
   "'android', 'iphone': a file as each writes it. Both apps' tests read both, and write the one of their own as it is here."
  ],
- "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount", "source.sensorLook", "healthConnect.on"],
+ "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount", "source.sensorLook", "healthConnect.on", "widget.overrides"],
  "android": {
   "kind": "sukrara-settings",
   "v": 1,
@@ -39,7 +39,7 @@
    },
    "graph": {
     "bandVeryLow": 55, "bandLow": 75, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300,
-    "graphHours": 6, "gridHours": 2, "ringMarks": true, "side": false, "lastTreatment": true, "sensorTime": true,
+    "graphHours": 6, "placeHoursNotification": 3, "placeMetricsNotification": "1", "placeSensorTimeNotification": "off", "gridHours": 2, "ringMarks": true, "side": false, "lastTreatment": true, "sensorTime": true,
     "metricsCount": "2", "columnCrown": false, "trend": "smooth", "trendSame": "off", "arrowStyle": "stacked", "slots": "TIR:604800:0,TIR:2592000:1,TIR:86400:1", "metricsFit": "smaller", "metricsSide": "left", "temporaryPlace": "before", "pumpStatus": "paused,manual", "ringRange": "TIGHT", "ringOrder": "VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", "lastRapidHours": 3.5, "lastCarbsHours": 2},
    "sensor": {"sensorReminders": {"reminders": [{"days": 2, "minute": 600}, {"days": 0, "minute": 0, "hours": 6}], "countdown": true, "evening": false, "endedRepeatHours": 4}},
    "settings": {"unit": "mmol", "updateChecks": true}
@@ -72,7 +72,7 @@
      "highCheck": true
     }
    },
-   "graph": {"bandVeryLow": 54, "bandLow": 70, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300, "graphHours": 12, "gridHours": 3, "ringMarks": false, "side": true, "lastTreatment": false, "sensorTime": true, "metricsCount": "3", "columnCrown": false, "trend": "quick", "trendSame": "off", "arrowStyle": "stacked", "slots": "TIR:604800:0,TIR:2592000:1,TIR:86400:1", "metricsFit": "smaller", "metricsSide": "left", "temporaryPlace": "before", "pumpStatus": "paused,manual", "ringRange": "TIGHT", "ringOrder": "VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", "lastRapidHours": 3.5, "lastCarbsHours": 2},
+   "graph": {"bandVeryLow": 54, "bandLow": 70, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300, "graphHours": 12, "placeHoursNotification": 0, "placeMetricsNotification": "same", "placeSensorTimeNotification": "on", "gridHours": 3, "ringMarks": false, "side": true, "lastTreatment": false, "sensorTime": true, "metricsCount": "3", "columnCrown": false, "trend": "quick", "trendSame": "off", "arrowStyle": "stacked", "slots": "TIR:604800:0,TIR:2592000:1,TIR:86400:1", "metricsFit": "smaller", "metricsSide": "left", "temporaryPlace": "before", "pumpStatus": "paused,manual", "ringRange": "TIGHT", "ringOrder": "VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", "lastRapidHours": 3.5, "lastCarbsHours": 2},
    "sensor": {"sensorReminders": {"reminders": [{"days": 1, "minute": 540}, {"days": 0, "minute": 0, "hours": 2}], "evening": true, "endedRepeatHours": 3}},
    "settings": {"unit": "mgdl"}
   }

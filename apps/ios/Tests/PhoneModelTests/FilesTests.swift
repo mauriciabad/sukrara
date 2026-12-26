@@ -747,16 +747,15 @@ struct FilesTests {
 
         // what an iPhone writes is the contract's, read by Android's test too
         let iphone = try #require(contract["iphone"] as? [String: Any])
-        let mine = try SettingsFile.read(
-            JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
-        #expect(mine.count == 29)
+        let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
+        #expect(mine.count == 32)
         #expect(mine.unused == 0)
         let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
         #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 29)
+        #expect(found.count == 32)
         #expect(found.unused == 1)
         #expect(found.settings.look.unit == .mmol)
         #expect(found.settings.look.config.bands.low == 75)
@@ -766,6 +765,7 @@ struct FilesTests {
         #expect(
             found.settings.look.config.trend == .smooth && found.settings.look.config.arrows == .stacked)
         #expect(found.settings.look.config.lastShown.rapid == 3.5 * 3600)
+        #expect(found.settings.look.place == PlaceOverrides(hours: 3, slots: 1, sensor: false))
         #expect(found.settings.alerts[.low].threshold == 80)
         #expect(!found.settings.alerts[.high].on)
         #expect(
