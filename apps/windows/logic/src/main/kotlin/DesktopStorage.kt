@@ -270,7 +270,8 @@ class DesktopStorage(
 
         fun Map<String, Any?>.id() = getValue(ROWID) as Long
         val rows = after(at, size)
-        var before = maxOf(at, 0L)
+        // the first row may be 0 (Android's DatabaseSalvage.kt has the same line)
+        var before = if (at < 0) -1L else at
         for (row in rows) {
             val id = row.id()
             if (id <= before) return null

@@ -1205,6 +1205,31 @@ class SalvageTest {
             assertEquals(there, run.readings().size)
         }
 
+    /** Their only row is number 0, before every other table's first. */
+    private fun pensComeBack(damaged: Boolean) =
+        runBlocking {
+            val copy = copy { it.sql(readings(1_000), "INSERT INTO pen_ledger (id, json) VALUES (0, 'two pens')") }
+            if (damaged) {
+                val root = SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.root("readings") }
+                RandomAccessFile(copy, "rw").use { it.damage(it.leaves(root)[2].first) }
+            }
+            val run = Run()
+            run.data.ready()
+            run.back()
+            assertEquals(
+                "two pens",
+                run.data.database
+                    .penLedger()
+                    .ledger(),
+            )
+        }
+
+    @Test
+    fun `the insulin pens come back too`() = pensComeBack(damaged = false)
+
+    @Test
+    fun `the insulin pens come back too beside a damaged page of the readings`() = pensComeBack(damaged = true)
+
     @Test
     fun `a damaged page that has none of the person's rows keeps none back`() =
         runBlocking {

@@ -258,7 +258,8 @@ internal class DatabaseSalvage(
         size: Int,
     ): List<Pair<Long, ContentValues>>? {
         val rows = after(old, part, at, size)
-        var before = maxOf(at, 0L)
+        // the first row may be 0: the pens' only one is
+        var before = if (at < 0) -1L else at
         for ((id, _) in rows) {
             if (id <= before) return null
             // rows that were deleted leave a gap too: looked for in the middle of it, the next one is this one then
