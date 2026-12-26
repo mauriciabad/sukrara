@@ -331,6 +331,16 @@
         }
       }
     },
+    "Automatic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático"
+          }
+        }
+      }
+    },
     "Back in range: %@ as usual" : {
       "localizations" : {
         "es" : {
