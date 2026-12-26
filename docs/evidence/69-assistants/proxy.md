@@ -3,6 +3,8 @@
 One of the research files behind [docs/69](../../69-assistants.md). Its question is the owner's Q4: a proxy that takes encrypted requests, passes them on over Nostr and brings the answer back;
 or services that already do that; something to host oneself, or nobody's. It starts from half 2 of [ai-chats-no-server](ai-chats-no-server.md) and corrects it where it says so.
 
+**Nothing here is built, running or decided**, and no glucose goes anywhere because of it. Who would get what, if it were built: the drawings in §4 and §5, the table in §8.
+
 *26 December 2026. Pages opened today unless a date is given. **C** = read in the maker's docs, source or law · **M** = measured here · **R** = reported by someone, or read only as a search extract ·
 **?** = unknown · **E** = my estimate. No account, no public relay, no deployment: nothing was tried with a real chat, speaker or phone.
 An agent with no part in it tried to refute it; what it found is worked in, and named where it changed the conclusion.*

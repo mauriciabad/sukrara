@@ -108,7 +108,18 @@ next Android replaces it with *prefer offline*. A phone without Google, such as 
 
 ## A way in from the internet
 
-For Q4. Researched and tried on this Mac on 2026-12-26 with made-up data, then attacked by an agent with no part in it. **No real Echo, chat or sleeping phone was tried.** Details, sources and drawings: [evidence](evidence/69-assistants/proxy.md).
+**Nothing of this is built, running or decided.** Sukrara has no such service, and no glucose goes to Alexa, ChatGPT or Claude this way. It is research for Q4.
+
+If the recommended option were built, for people who turn it on, and only when they ask:
+
+| Who | Would get |
+|---|---|
+| **Amazon, OpenAI or Anthropic**, whichever the person asks | the question **and the glucose** in the answer. No design avoids that |
+| **Our service, and the company that hosts it** | who asks (a random key, no name) and when; from Alexa also the question; with a ready-made box also the phone's network address. **Not the glucose**, unless somebody cheats: how that could be, and be noticed, is below |
+| **The Nostr relays**, and whoever listens on them | that an encrypted message passed between two random keys, when and how large |
+| Whoever is in the room | the answer of an Echo: anybody can ask it |
+
+Tried on this Mac on 2026-12-26 with made-up data, then attacked by an agent with no part in it. **No real Echo, chat or sleeping phone was tried.** Details, sources and drawings: [evidence](evidence/69-assistants/proxy.md).
 
 **A proxy that takes *encrypted* requests can't exist here**: Alexa, ChatGPT and Claude encrypt nothing beyond the https connection itself. Services that offer Nostr over plain web requests do exist, and all want an
 event the caller has already encrypted (**C**). So what counts is **where the https message is decrypted**, because whoever stands there reads it. **The elegant way is one idea for both: the phone answers, and what stands on the internet only carries.**
