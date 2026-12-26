@@ -11,10 +11,27 @@ static const uint8_t s_lengths[] = {15, 30, 60, 120, 0};
 static const uint8_t s_hours[] = {3, 6, 12, 24};
 
 uint32_t st_ms(void) {
+  static uint32_t before, up;
   time_t s;
   uint16_t ms;
   time_ms(&s, &ms);
-  return (uint32_t)s * 1000 + ms;
+  uint32_t now = (uint32_t)s * 1000 + ms;
+  if ((int32_t)(now - before) > 0) up += now - before; // else the phone set it back
+  before = now;
+  return up;
+}
+
+// ---- the hold. An app's timers follow what the watch counts since it started. The clock can be set in the middle, and an app that was
+// busy hears the button's end late, after its own screen's timer: neither may make a dose of a press.
+static AppTimer *s_hold;
+static void hold_on(void *context) {
+  s_hold = st.hold == HOLD_PRESS ? app_timer_register(HOLD_MS - PRESS_MS, hold_on, NULL) : NULL;
+  st.hold++;
+}
+static void hold_ends(void) {
+  if (s_hold) app_timer_cancel(s_hold);
+  s_hold = NULL;
+  st.hold = HOLD_NONE;
 }
 
 Screen st_top(void) { return st.stack[st.n - 1]; }
@@ -40,7 +57,7 @@ static void show(Screen s, Move m) {
   st.move = m;
   st.since = st_ms();
   st.guard = 0;
-  st.held = 0;
+  hold_ends();
 }
 
 static void swap(Screen s, Move m) {
@@ -58,10 +75,11 @@ static void back(void) {
   st.move = MOVE_OUT;
   st.since = st_ms();
   st.guard = 0;
-  st.held = 0;
+  hold_ends();
 }
 
 static void home(void) {
+  hold_ends();
   st.n = 1;
   st.stack[0] = NOW;
   st.move = MOVE_OUT;
@@ -284,6 +302,7 @@ static void unheard(bool opening) {
 }
 
 void st_open(bool by_phone) {
+  hold_ends();
   memset(&st, 0, sizeof st);
   st.stack[st.n++] = NOW;
   st.by_phone = by_phone;
@@ -512,20 +531,26 @@ void st_long(Button b) {
 void st_hold(bool down) {
   if (st_top() != AMOUNT) return;
   if (down) {
-    if (counts()) st.held = st_ms() | 1;
+    hold_ends();
+    if (!counts()) return;
+    st.hold = HOLD_PRESS;
+    st.held = st_ms();
+    s_hold = app_timer_register(PRESS_MS, hold_on, NULL);
     return;
   }
-  uint32_t ms = st.held ? st_ms() - st.held : HOLD_MS;
-  st.held = 0;
-  if (ms < PRESS_MS) select();
+  st_time(); // it may have filled since the last picture
+  bool press = st.hold == HOLD_PRESS;
+  hold_ends();
+  if (press) select();
 }
 
 int st_held(void) {
-  uint32_t ms = st.held && st_top() == AMOUNT ? st_ms() - st.held : 0;
-  return ms < PRESS_MS / 2 ? 0 : ms >= HOLD_MS ? 100 : (ms - PRESS_MS / 2) * 100 / (HOLD_MS - PRESS_MS / 2);
+  if (st.hold == HOLD_NONE || st.hold == HOLD_FULL) return st.hold ? 100 : 0;
+  uint32_t ms = st_ms() - st.held;
+  return ms < PRESS_MS / 2 ? 0 : ms >= HOLD_MS ? 99 : (ms - PRESS_MS / 2) * 100 / (HOLD_MS - PRESS_MS / 2);
 }
 
-void st_focus_lost(void) { st.held = 0; }
+void st_let_go(void) { hold_ends(); }
 
 // ---- the phone
 static bool newest_lost(void) {
@@ -606,8 +631,8 @@ void st_time(void) {
   uint32_t ms = st_ms() - st.since;
   switch (st_top()) {
     case AMOUNT:
-      if (st.held && st_ms() - st.held >= HOLD_MS) {
-        st.held = 0;
+      if (st.hold == HOLD_FULL) {
+        hold_ends();
         goes(pb_send_entry(st.kind, st.tenths, time(NULL) - st.ago * 60));
       }
       break;
@@ -638,7 +663,7 @@ void st_time(void) {
 uint32_t st_wants(void) {
   switch (st_top()) {
     case AMOUNT:
-      return st.held ? 33 : 0;
+      return st.hold ? 33 : 0;
     case SENDING:
       return 300;
     case DONE:
