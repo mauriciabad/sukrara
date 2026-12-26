@@ -366,7 +366,8 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     **A watch whose app reads the notifications itself** (Pebble's, Gravel, microPebble, Gadgetbridge with *notification access*, none of
     Android's own bridges installed: `WatchReaders`; #417, docs/36 §15) buzzes once for each ring: such an app takes a changed
     text for news and one that says the same for none, so a post without sound is for the phone only (`FLAG_LOCAL_ONLY`), and one that
-    rings is a new notification, the last one removed first. It never gets the muted note. No other phone's posts change. The plain alert
+    rings is a new notification, the last one removed first. It gets its own buttons, each a length of *Mute* or *Remind less*, and
+    never the muted note. No other phone's posts change. The plain alert
     and the *Monitoring problems* notice (§6) stay notifications of their own, the safety net. Android's Live Update
     guidance lists "alerts" as an inappropriate use; it is guidance, not enforced (docs/36 §8.4), and a monitoring Live
     Update whose state turns urgent is not a promotion to grab attention. The Mac has no ongoing notification (the

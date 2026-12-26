@@ -488,7 +488,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 ## Alerts on a Pebble (Android)
 
 Sukrara's alerts on a watch whose app reads the phone's notifications itself: Pebble's own app, Gravel, microPebble, and Gadgetbridge with
-all its watches (#417; the reasons, and what was left out, are in [36 §15](36-glucose-notification.md); `WatchReaders`, `AlertNotifier.forWatch`; tests `AlertsOnAWatchTest`, over those apps' real rules, and `WatchAppSuggestionTest`). Nothing is installed on the watch.
+all its watches (#417; the reasons, and what was left out, are in [36 §15](36-glucose-notification.md); `WatchReaders`, `AlertNotifier.forWatch`,
+`AlertActions.onWatch`; tests `AlertsOnAWatchTest`, over those apps' real rules, and `WatchAppSuggestionTest`). Nothing is installed on the watch.
 Read in their source; **not tried on a watch yet**.
 
 - *The person*: a low at night or with the phone in a bag. The watch says it, once for each ring, and answers it without the phone.
@@ -497,6 +498,8 @@ Read in their source; **not tried on a watch yet**.
   phone updates without sound (the value now, *Remind less*, a milder kind) stays on the phone, which shows the glucose of now as ever, and
   a repeat is a new notification: a low that is still 62 buzzes again. The watch says the value and the time of the last ring, and never has two
   of an alert.
+- **Its own buttons**: *Mute 30 min* and *Mute 1 h* (the person's own length and the next longer one) and *Remind less*, each with one press.
+  *Treatment* is left to the phone, which it opens a page on. The phone's own buttons don't change.
 - On every other phone the notifications are exactly what they were, and also with a Wear OS or Samsung watch app installed beside one of these.
 - **A watch that was out of reach** isn't sent the alert it missed. It gets the next ring, which for a low comes every 5 minutes.
 - **States and exits**: *up on the watch* → *Mute* or *Remind less* there or on the phone, *Dismiss* there (Pebble: seen, as a swipe on the

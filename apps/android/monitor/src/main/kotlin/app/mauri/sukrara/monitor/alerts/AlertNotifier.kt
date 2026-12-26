@@ -159,6 +159,7 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.takeUnless { hidden }?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
+        if (!silent && watchReads()) b.extend(actions.onWatch(kind, part.buttons, words))
         if (onPage && !silent) {
             b.quietForTheEye(now)
         } else if (part.alarm && !silent && nm.fullScreenAllowed) {

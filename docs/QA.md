@@ -642,7 +642,8 @@ the phone. A follower or synthetic data, never a made-up low on a phone somebody
       test alert reaches the watch.
 - [ ] A low of 20 minutes that moves (*Low* repeats every 5 min): the watch buzzes once for each ring of the phone and has one *Low* only; in
       between, the phone's notification follows the glucose and the watch doesn't buzz. Count both. The same on a flat low.
-- [ ] *Dismiss* on the watch: gone on the phone too, back at the next ring.
+- [ ] On the watch: *Mute 30 min*, *Mute 1 h* and *Remind less*, none of which offers "Ok, Yes, No". *Mute 30 min*: the watch says "Muted", the alert
+      leaves it without another buzz, and *Lows muted* with **Unmute** is on the phone. *Dismiss*: gone on the phone too, back at the next ring.
 - [ ] Back in range, muted on the phone, swiped away on the phone: each takes it off the watch.
 - [ ] Out of reach over a ring, then back: the next ring arrives.
 - [ ] The same with Gadgetbridge (any watch): one buzz for each ring.

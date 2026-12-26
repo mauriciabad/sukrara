@@ -5,8 +5,11 @@ package app.mauri.sukrara.monitor.alerts
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.RemoteInput
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageInfo
+import android.os.Bundle
 import android.os.Looper
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +21,7 @@ import app.mauri.sukrara.core.model.WatchApps
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.testing.SentLog
+import app.mauri.sukrara.monitor.AlertActionReceiver
 import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationIds
@@ -42,8 +46,8 @@ import java.util.Locale
 /**
  * #417, docs/36 §15: *Separate alert notifications* where the watch's app reads the notifications by rules of its own ([PebbleWatch],
  * [GadgetbridgeWatch]). The real runtime, presenter and notifier over long lows, every post and removal told to those apps: one buzz
- * for each ring of the phone, never two of an alert on the watch, the phone's own notification with the glucose of now, and nothing left
- * there once the alert ended or was answered. Without such an app every post is as it always was.
+ * for each ring of the phone, never two of an alert on the watch, the phone's own notification with the glucose of now, a mute without a
+ * typed answer, and nothing left there once the alert ended or was answered. Without such an app every post is as it always was.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33, 36], shadows = [ToldNotifications::class])
@@ -172,6 +176,50 @@ class AlertsOnAWatchTest {
         assertEquals("Gadgetbridge takes only a later one", rings(), gadgetbridge.buzzes.size)
         assertEquals(rings(), pebble.buzzes.size)
         assertEquals("the header's age stays the reading's", t0, posts().last().`when` / 1000)
+    }
+
+    @Test fun `the watch mutes with one press and offers no written answers`() {
+        access("coredevices.coreapp")
+        settings()
+        reading(62, 0)
+        val watch = pebble.shown.getValue(levelId).single()
+        assertEquals(listOf("Mute 30 min", "Mute 1 h", "Remind less"), watch.buttons.map { it.title.toString() })
+        assertEquals(emptyList<String>(), watch.typed)
+        val lengths = watch.buttons.take(2).map { shadowOf(it.actionIntent).savedIntent }
+        assertEquals(List(2) { AlertActionReceiver.MUTE }, lengths.map { it.action })
+        assertEquals(listOf(30, 60), lengths.map(AlertActionReceiver::minutes))
+        assertEquals("low", lengths.first().getStringExtra(AlertActionReceiver.KIND))
+        assertEquals(Notification.Action.SEMANTIC_ACTION_MUTE, watch.buttons.first().semanticAction)
+        // the phone's own stay as they are
+        val phone = level()!!.actions
+        assertEquals(listOf("Treatment", "Remind less", "Mute"), phone.map { it.title.toString() })
+        assertTrue(
+            phone
+                .last()
+                .remoteInputs
+                .single()
+                .allowFreeFormInput,
+        )
+    }
+
+    @Test fun `the person's own length is one of the two`() {
+        assertEquals(listOf(30, 60), AlertActions.onWatchMutes(AlertSettings().muteChoices()))
+        assertEquals(listOf(45, 60), AlertActions.onWatchMutes(listOf(45, 15, 30, 60, 120)))
+        assertEquals(listOf(60, 120), AlertActions.onWatchMutes(listOf(60, 15, 30, 120)))
+        assertEquals("none longer: the next shorter", listOf(120, 240), AlertActions.onWatchMutes(listOf(240, 15, 30, 60, 120)))
+        assertEquals(emptyList<Int>(), AlertActions.onWatchMutes(emptyList()))
+    }
+
+    @Test fun `a length counts only in range, named by the button or typed`() {
+        fun named(min: Int) = AlertActionReceiver.minutes(Intent().putExtra(AlertActionReceiver.MINUTES, min))
+        assertEquals(30, named(30))
+        assertNull(named(0))
+        assertNull(named(721))
+        val typed = Intent()
+        val input = RemoteInput.Builder(AlertActionReceiver.TYPED).build()
+        RemoteInput.addResultsToIntent(arrayOf(input), typed, Bundle().apply { putCharSequence(AlertActionReceiver.TYPED, "1h") })
+        assertEquals(60, AlertActionReceiver.minutes(typed))
+        assertNull(AlertActionReceiver.minutes(Intent()))
     }
 
     @Test fun `back in range the alert leaves the watch, also after its value moved`() {
