@@ -148,8 +148,16 @@ import Testing
         // the 18 is gone, and its time with it
         #expect(say("5 de rápida", to: say("quita la lenta", to: hour)).when.pick == .now)
         #expect(say("5 de rápida", to: SaidForm(fields: .init(long: "18"), when: .init(.ago(60)))).times.isEmpty)
+        #expect(say("quita la lenta y pon 5 de rápida", to: hour).when.pick == .now)
+        #expect(say("bórralo", to: hour).when.pick == .now)
+        let rapid = say("quita la lenta", to: say("5 de rápida ahora", to: hour))
+        #expect(rapid.fields == .init(rapid: "5") && rapid.when.pick == .now && rapid.times.isEmpty)
+        #expect(rapid.removed == [.long])
+        // one set by hand stays
+        #expect(say("bórralo", to: SaidForm(fields: .init(long: "18"), when: .init(.ago(60)))).when.pick == .ago(60))
         // the amount was heard as the wrong kind: it keeps its time
         #expect(say("no, 18 de rápida", to: hour).when.pick == .ago(60))
+        #expect(say("no, 18 de rápida", to: hour).removed == [.long])
     }
 
     /// Dinner at 9, said the next morning: the day before, which the form says beside the hour.
@@ -178,7 +186,7 @@ import Testing
         fields.carbs = "35"
         let byHand = more.typed(.carbs, shown: SaidForm(fields: fields, when: more.when))
         #expect(byHand.fields.carbs == "35" && byHand.odd[.rapid] != nil && byHand.filled == [.rapid])
-        #expect(say("6 de rápida", to: byHand, usual: usual).odd[.rapid] == nil)
+        #expect(say("no, 6 de rápida", to: byHand, usual: usual).odd[.rapid] == nil)
         fields.rapid = "2"
         #expect(byHand.typed(.rapid, shown: SaidForm(fields: fields, when: more.when)).odd.isEmpty)
     }

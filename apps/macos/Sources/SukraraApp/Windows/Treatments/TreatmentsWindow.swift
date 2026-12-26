@@ -108,8 +108,6 @@ public struct AddTreatmentView: View {
     /// Saying a treatment; nil = this Mac or this run can't, and `noVoice` says why.
     var voice: TreatmentDictation?
     var noVoice: String?
-    /// The alerts that ring now: one that begins closes the microphone, so that its sound isn't taken for speech.
-    var ringing: () -> Set<String> = { [] }
 
     public init(
         focus: Treatment.Kind, fields: TreatmentForm.Fields = .init(), when: TreatmentForm.When = .init(),
@@ -118,7 +116,7 @@ public struct AddTreatmentView: View {
         penDuplicates: @escaping ([Treatment]) -> [Treatment] = { _ in [] },
         quick: QuickActions? = nil,
         pumpDuplicates: @escaping ([Treatment]) -> [(t: Int64, units: Double)] = { _ in [] },
-        voice: TreatmentDictation? = nil, noVoice: String? = nil, ringing: @escaping () -> Set<String> = { [] },
+        voice: TreatmentDictation? = nil, noVoice: String? = nil,
         save: @escaping ([Treatment], Bool) -> Void, cancel: @escaping () -> Void
     ) {
         _fields = State(initialValue: fields)
@@ -129,7 +127,6 @@ public struct AddTreatmentView: View {
         self.pumpDuplicates = pumpDuplicates
         self.voice = voice
         self.noVoice = noVoice
-        self.ringing = ringing
         initialFocus = focus
         self.focusRequests = focusRequests
         self.quiet = quiet
@@ -254,8 +251,6 @@ public struct AddTreatmentView: View {
             }
             .animation(reduceMotion ? nil : .snappy, value: checkFirst)
             .animation(reduceMotion ? nil : .snappy, value: times)
-            .onChange(of: ringing()) { old, new in if !new.isSubset(of: old) { voice?.interrupt() } }
-
             .onChange(of: voice?.form) { _, said in
                 guard let said else { return }
                 fields = said.fields
@@ -605,6 +600,8 @@ public struct AddTreatmentView: View {
             return
         }
         if let voice, voice.isShown {
+            // a Return that is still held is no second press
+            if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
             // what came from the voice is saved only as it is seen on screen: else this press just ends the listening
             let shown = shown
             checkFirst = false
@@ -631,7 +628,7 @@ public struct AddTreatmentView: View {
     /// What was said waits for a look and a press: *Save* came too soon, or was said (*guárdalo*).
     private var check: String? {
         guard setShown == nil, greyed(now()) == nil else { return nil }
-        if voice?.asksToSave == true { return L10n.t("Not saved yet. Check it, then save") }
+        if voice?.asksToSave == true { return L10n.t("Not saved yet. Check it") }
         return checkFirst ? L10n.t("Check it, then save") : nil
     }
 

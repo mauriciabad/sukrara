@@ -50,7 +50,7 @@ import Testing
         let listener = SyntheticListener([["4 de rápida"]], lastWords: ["4 de rápida y 18 de lenta"])
         let d = dictation(listener)
         d.start(SaidForm())
-        for _ in 0..<200 where d.form == nil { try await Task.sleep(for: .milliseconds(2)) }
+        for _ in 0..<500 where d.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(2)) }
         #expect(d.form?.fields == .init(rapid: "4"))
         await d.finish()
         #expect(d.state == .off)
@@ -65,7 +65,7 @@ import Testing
             listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
             patience: .init(first: .seconds(20), last: .seconds(20), reading: reading))
         d.start(SaidForm())
-        for _ in 0..<2000 where d.form == nil { try await Task.sleep(for: .milliseconds(1)) }
+        for _ in 0..<2000 where d.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(1)) }
         try #require(d.form?.fields.rapid == "4" && d.state == .listening)
         return d
     }
@@ -156,6 +156,46 @@ import Testing
         #expect(await d.maySave(both))
     }
 
+    /// A warning is only shown once the listening is over, whoever ends it: until it could be read it isn't passed.
+    @Test func aWarningIsReadFirst() async throws {
+        let ends: [(TreatmentDictation, SaidForm) -> Void] = [
+            { d, both in d.typed(.carbs, shown: both) }, { d, _ in d.cancel() }, { d, _ in d.interrupt() },
+        ]
+        for end in ends {
+            let d = TreatmentDictation(
+                listener: SyntheticListener([["22 de rápida"]]), language: "es", numbers: Locale(identifier: "es_ES"),
+                usual: { .init(rapid: [4, 5, 6]) },
+                patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(200)))
+            d.start(SaidForm())
+            for _ in 0..<2000 where d.form?.odd[.rapid] == nil { try await Task.sleep(for: .milliseconds(1)) }
+            try await Task.sleep(for: read)
+            end(d, SaidForm(fields: .init(rapid: "22", carbs: "45")))
+            let shown = try #require(d.form)
+            #expect(await !d.maySave(shown))
+            try await Task.sleep(for: read)
+            #expect(await d.maySave(shown))
+        }
+    }
+
+    /// A press that hears nothing takes no warning and no time of its own away.
+    @Test func marksOutliveSilence() async throws {
+        let d = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .milliseconds(80), last: .milliseconds(80), reading: .milliseconds(200)))
+        d.type("200 gramos y 6 de rápida hace 20 minutos", in: SaidForm(fields: .init(long: "18")))
+        let said = try #require(d.form)
+        try #require(said.odd[.carbs] == .far && said.times[.rapid] == .ago(20))
+        d.start(said)
+        #expect(d.form == said || d.form?.odd == said.odd)
+        try await settled(d)
+        #expect(d.problem == .nothingHeard && d.form?.filled == said.filled && d.form?.odd == said.odd)
+        // one time for all, typed and saved with the same Return: it has to be read first
+        try await Task.sleep(for: read)
+        let all = SaidForm(fields: said.fields, when: .init(.ago(5)))
+        d.typed(nil, shown: all)
+        #expect(await !d.maySave(all))
+    }
+
     /// The window closed while *Save* waits: nothing is saved. Opened again it is a new form with a microphone of its own, and what the
     /// old one still hears goes nowhere.
     @Test func closedWhileSaveWaits() async throws {
@@ -166,8 +206,24 @@ import Testing
         let saves = Task { await d.maySave(four) }
         for _ in 0..<500 where d.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
         d.closeMicrophone()
+        listener.unhang()
         #expect(await !saves.value)
         #expect(!listener.isListening && d.state == .off)
+    }
+
+    /// A download goes on when its window is closed, and is in sight in the next one, whose form is empty.
+    @Test func aDownloadOutlivesItsWindow() async throws {
+        let d = TreatmentDictation(
+            listener: SyntheticListener(ready: ["ca": .needsDownload], pace: .milliseconds(60)), language: "ca",
+            numbers: Locale(identifier: "es_ES"))
+        d.type("18 de lenta", in: SaidForm())
+        d.download()
+        d.closeMicrophone()
+        d.close()
+        #expect(d.isShown && d.sentence.isEmpty && d.form == nil)
+        guard case .downloading = d.state else { throw SpeechError.notReady }
+        try await settled(d)
+        #expect(d.problem == .downloaded)
     }
 
     /// Out of sight nobody is listened to; before the window was ever seen (a snapshot) nothing is closed.
@@ -196,7 +252,7 @@ import Testing
             listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
             patience: .init(first: .seconds(20), last: .milliseconds(100), reading: .zero))
         silent.start(SaidForm())
-        for _ in 0..<2000 where silent.form == nil { try await Task.sleep(for: .milliseconds(1)) }
+        for _ in 0..<2000 where silent.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(1)) }
         #expect(await !silent.maySave(four))
         #expect(silent.state == .off)
     }
@@ -348,7 +404,7 @@ import Testing
         // the microphone right after a key: what is said now isn't ended by the typing
         d.type("18 de lenta y", in: there)
         d.start(there)
-        #expect(d.sentence.isEmpty && d.form == nil)
+        #expect(d.sentence.isEmpty && d.form?.fields == there.fields)
         d.cancel()
     }
 
@@ -408,7 +464,7 @@ import Testing
         let listener = SyntheticListener([["4 de rápida"]], lastWords: ["9 de rápida"])
         let d = dictation(listener)
         d.start(SaidForm())
-        for _ in 0..<200 where d.form == nil { try await Task.sleep(for: .milliseconds(2)) }
+        for _ in 0..<500 where d.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(2)) }
         d.typed()
         #expect(d.state == .off && d.form == nil && !listener.isListening)
         try await Task.sleep(for: .milliseconds(50))
@@ -447,7 +503,7 @@ import Testing
         d.download()
         d.closeMicrophone()  // the window covered: the download goes on
         try await settled(d)
-        #expect(d.problem == .downloaded && d.form == nil)
+        #expect(d.problem == .downloaded && d.form?.fields == .init())
         d.start(SaidForm())
         try await settled(d)
         #expect(d.form?.fields == .init(rapid: "4"))

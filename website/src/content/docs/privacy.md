@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Windows, Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-25; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-26; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -141,7 +141,7 @@ from GitHub; the App Store version does neither (the App Store updates it). It k
 your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent. The microphone is open only after you press it in *Add Treatment*, until you stop
-speaking or close the window. The Mac turns your voice into words by itself, with Apple's speech recognition on the device: neither the sound nor the words
+speaking, close the window or an alert sounds. The Mac turns your voice into words by itself, with Apple's speech recognition on the device: neither the sound nor the words
 are sent to us, to Apple or to anyone, or kept. The first time you use a language, its model may be downloaded from Apple, if you say so.
 
 ## Sukrara for Windows

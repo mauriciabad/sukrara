@@ -545,18 +545,18 @@
         }
       }
     },
-    "Not saved yet. Check it, then save" : {
+    "Not saved yet. Check it" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not saved yet. Check it, then save"
+            "value" : "Not saved yet. Check it"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aún no se ha guardado. Compruébalo y guarda"
+            "value" : "Aún sin guardar. Compruébalo"
           }
         }
       }
@@ -669,6 +669,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "rápida"
+          }
+        }
+      }
+    },
+    "Removed: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitado: %@"
           }
         }
       }

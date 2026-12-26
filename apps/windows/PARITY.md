@@ -22,6 +22,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Launch/AlertBeep.swift`: keeps the Mac's test runs silent; on Windows SystemSoundOutput itself plays nothing in a test or fixture run
 - `SukraraApp/Launch/BrandIcon.swift`: the Dock icon of an unbundled run: a Windows .exe carries its icon
 - `SukraraApp/Launch/ShowcaseSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
+- `SukraraApp/Launch/SoundingCenter.swift`: docs/69: Windows takes a sentence with its own dictation, later (#200)
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
 - `SukraraApp/Panel/ShellSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself

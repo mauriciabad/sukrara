@@ -600,7 +600,7 @@ import Testing
         listener.hangs = true
         let voice = TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .milliseconds(600), reading: .milliseconds(100)))
+            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(100)))
         let windows = AppWindows()
         func open(_ voice: TreatmentDictation) throws -> NSWindow {
             windows.show(.addTreatment, title: "Test") {
@@ -627,7 +627,11 @@ import Testing
         window?.performClose(nil)
         window = nil
         #expect(!windows.isOpen(.addTreatment))
-        try await Task.sleep(for: .milliseconds(1200))
+        try await Task.sleep(for: .milliseconds(200))
+        // the last words come after all, and change nothing
+        listener.unhang()
+        for _ in 0..<500 where voice.state != .off { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(200))
         #expect(voice.state == .off && !listener.isListening && got.saved.isEmpty)
         let again = try open(
             TreatmentDictation(
@@ -667,25 +671,40 @@ import Testing
         #expect(got.saved.isEmpty)
     }
 
-    @Observable final class Alerts { var ringing: Set<String> = ["high"] }
-
-    /// A low that begins while somebody speaks closes the microphone; one that rang before doesn't keep it shut.
-    @Test func anAlertClosesTheMicrophone() async throws {
-        let listener = SyntheticListener([["4 de rápida"]]), alerts = Alerts()
-        let voice = TreatmentDictation(
-            listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .seconds(20)))
-        let host = try await Host(
-            AddTreatmentView(
-                focus: .carbs, voice: voice, ringing: { alerts.ringing }, save: { _, _ in }, cancel: {}))
-        defer { host.window.close() }
-        voice.start(SaidForm())
-        #expect(try await host.becomes { voice.form?.fields.rapid == "4" })
-        #expect(voice.state == .listening)
-        alerts.ringing.insert("low")
-        #expect(try await host.becomes { voice.problem == .interrupted })
-        #expect(voice.state == .off && voice.form?.fields.rapid == "4")
-        #expect(try await host.becomes { !listener.isListening })
+    /// The app's own window (#200): an alert that sounds ends its listening, closing it leaves no microphone open, and opened again it is
+    /// an empty form that nothing said before can reach.
+    @Test func theAppsOwnForm() async throws {
+        _ = TestApp.shared
+        let store = InMemorySettingsStore()
+        store.set("es", for: MacSettings.voiceLanguage)
+        let app = WindowCoordinator(model: AppModelEasyViewTests.model(), store: store) { false }
+        var listeners: [SyntheticListener] = []
+        app.makeListener = {
+            listeners.append(SyntheticListener([["4 de rápida"]]))
+            return listeners[listeners.count - 1]
+        }
+        func speaks() async throws -> TreatmentDictation {
+            app.openAddTreatment()
+            app.windows.window(.addTreatment)?.alphaValue = 0
+            let voice = try #require(app.voice)
+            voice.start(SaidForm())
+            for _ in 0..<500 where voice.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(10)) }
+            try #require(voice.state == .listening)
+            return voice
+        }
+        var voice: TreatmentDictation? = try await speaks()
+        app.alertSounded()
+        #expect(voice?.state == .off && voice?.problem == .interrupted && voice?.form?.fields.rapid == "4")
+        voice?.start(SaidForm())
+        #expect(voice?.isOn == true)
+        app.windows.close(.addTreatment)
+        for _ in 0..<500 where voice?.state != .off { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(voice?.state == .off && listeners.first?.isListening == false)
+        voice = nil
+        app.openAddTreatment()
+        app.windows.window(.addTreatment)?.alphaValue = 0
+        #expect(app.voice?.form == nil && app.voice?.isShown == false && listeners.count == 2)
+        app.windows.close(.addTreatment)
     }
 
     /// A pump user's two sides (#200): something said on *Treatment* that was hidden behind *Set* before it could be read. Save on

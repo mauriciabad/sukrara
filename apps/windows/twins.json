@@ -48,6 +48,7 @@
     "SukraraApp/Launch/KeptSecret.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraApp/Launch/LaunchMode.swift": "Sukrara.App/Launch/LaunchMode.cs",
     "SukraraApp/Launch/ShowcaseSnapshots.swift": {"none": "test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them"},
+    "SukraraApp/Launch/SoundingCenter.swift": {"none": "docs/69: Windows takes a sentence with its own dictation, later (#200)"},
     "SukraraApp/Launch/SyntheticPump.swift": "Sukrara.App/Launch/SyntheticPump.cs",
     "SukraraApp/Menus/MainMenu.swift": {"none": "macOS' menu bar menus: Windows' text boxes have their editing keys by themselves"},
     "SukraraApp/Panel/BlockedFeatures.swift": "Sukrara.App/Panel/BlockedFeatures.cs",

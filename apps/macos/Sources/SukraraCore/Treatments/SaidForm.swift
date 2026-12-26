@@ -13,6 +13,8 @@ public struct SaidForm: Equatable, Sendable {
     public var filled: Set<Treatment.Kind> = []
     /// It filled in the time too.
     public var filledTime = false
+    /// The fields the sentence emptied (*quita la rápida*, *no, 18 de lenta* over 18 of rapid).
+    public var removed: Set<Treatment.Kind> = []
     /// Amounts this person doesn't usually log, to be marked at their field.
     public var odd: [Treatment.Kind: OddAmount] = [:]
     /// Why nothing was filled in; nil = it was understood, `.odd` = it was, and is to be looked at (`odd`).
@@ -51,17 +53,19 @@ public struct SaidForm: Equatable, Sendable {
         }
         let whole = read(parts.joined(separator: " "), into: self).form
         guard whole.unclear != nil, parts.count > 1 else { return marked(whole) }
-        var form = SaidForm(fields: fields, when: when), filled: Set<Treatment.Kind> = []
+        var form = SaidForm(fields: fields, when: when), filled: Set<Treatment.Kind> = [], removed = filled
         form.times = times
         var odd: [Treatment.Kind: OddAmount] = [:]
         for (i, part) in parts.enumerated() {
             let (next, corrects) = read(part, into: form)
             guard next.isUnderstood, i == 0 || corrects else { return marked(whole) }
+            removed.formUnion(next.removed)
             form = next
             filled.formUnion(next.filled)
             for kind in next.filled { odd[kind] = next.odd[kind] }
         }
         form.filled = filled.filter { form.amount($0) != nil }
+        form.removed = removed.filter { form.amount($0) == nil && amount($0) != nil }
         form.odd = odd.filter { form.filled.contains($0.key) }
         form.unclear = form.odd.isEmpty ? nil : Unclear(why: .odd)
         form.filledTime = form.when != when
@@ -77,6 +81,7 @@ public struct SaidForm: Equatable, Sendable {
         form.times = shown.times
         guard let kind else { return form }
         form.filled.remove(kind)
+        form.removed.remove(kind)
         form.odd[kind] = nil
         return form
     }
@@ -106,22 +111,27 @@ public struct SaidForm: Equatable, Sendable {
         form.times = times.filter { amount($0.key) != nil }
         // *no, 18 de lenta* after 18 of rapid was heard: the wrong one goes, or both would be saved
         for kind in said.removes { form.set(kind, "") }
+        form.removed = said.removes.subtracting(said.treatments.map(\.kind))
         var treatments = said.treatments
         for (i, treatment) in treatments.enumerated() {
             form.set(treatment.kind, AmountText.of(treatment.amount, locale: numbers))
             form.filled.insert(treatment.kind)
             form.odd[treatment.kind] = treatment.odd
             // *hace una hora* was said of something else: what comes now without a time is of now. A time set by hand is for all
-            if treatment.time == nil, filledTime, !said.corrects { treatments[i].time = .now }
+            if treatment.time == nil, filledTime, amount(treatment.kind) == nil { treatments[i].time = .now }
         }
         // the form's own time is for all: a sentence with a time sets it when it is about all that is in the form
         let kinds = Set(treatments.map(\.kind)), timed = treatments.filter { $0.time != nil }
         if let first = timed.first?.time, form.treatments.allSatisfy({ kinds.contains($0.kind) }) {
             form.when.pick = timed.count == treatments.count ? first : .now
         }
+        for treatment in timed { form.times[treatment.kind] = treatment.time }
+        // and it goes with the last amount it was said of, or what is typed next would get it
+        if filledTime, !form.treatments.contains(where: { form.times[$0.kind] ?? form.when.pick == form.when.pick }) {
+            form.when.pick = .now
+        }
         form.filledTime = form.when != when
-        for treatment in timed { form.times[treatment.kind] = treatment.time == form.when.pick ? nil : treatment.time }
-        form.times = form.times.filter { form.amount($0.key) != nil }
+        form.times = form.times.filter { form.amount($0.key) != nil && $0.value != form.when.pick }
         return form
     }
 

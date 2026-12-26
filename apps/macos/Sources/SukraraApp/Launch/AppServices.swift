@@ -52,6 +52,8 @@ final class AppServices: ServiceStarting {
     private let makeUpdater: (() -> any UpdaterEngine)?
     /// Re-read what notifications may do (after the authorization prompt).
     var permissionChanged: (() -> Void)?
+    /// An alert, or another notification with a sound, was just given to macOS.
+    var alertSounded: (() -> Void)?
     /// A tap on a notification's body: open the panel.
     var openPanel: (() -> Void)?
     /// A follower's *No data* alarm's *Update* (docs/48): what the panel's *Update…* does.
@@ -148,7 +150,7 @@ final class AppServices: ServiceStarting {
             }
             sounds?.sync(alertSettings)
             self.sounds = sounds
-            let posting: any NotificationPosting = center ?? SilentCenter()
+            let posting = SoundingCenter(center ?? SilentCenter()) { [weak self] in self?.alertSounded?() }
             let settings = alertSettings
             var controller: AlertController?
             let defaults = self.defaults

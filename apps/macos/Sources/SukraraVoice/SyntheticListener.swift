@@ -70,6 +70,12 @@
             return stream
         }
 
+        /// The last words of one that hangs come after all.
+        public func unhang() {
+            if let lastWords { going?.yield(lastWords) }
+            going?.finish()
+        }
+
         public nonisolated func close(then done: @escaping @Sendable () -> Void) {
             Task { @MainActor in
                 isListening = false

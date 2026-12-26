@@ -5,7 +5,7 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-25; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-26; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -148,7 +148,7 @@ actualización de GitHub; la versión de la App Store no hace ninguna de las dos
 Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud.
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
-El micrófono solo se abre cuando lo pulsas en *Añadir tratamiento*, hasta que dejas de hablar o cierras la ventana. El Mac convierte tu voz en palabras por sí
+El micrófono solo se abre cuando lo pulsas en *Añadir tratamiento*, hasta que dejas de hablar, cierras la ventana o suena una alerta. El Mac convierte tu voz en palabras por sí
 solo, con el reconocimiento de voz de Apple en el propio dispositivo: ni el sonido ni las palabras se nos envían a nosotros, a Apple ni a nadie, ni se guardan.
 La primera vez que usas un idioma puede que haya que descargar su modelo de Apple, si tú lo aceptas.
 

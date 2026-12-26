@@ -427,9 +427,19 @@ final class WindowCoordinator {
     /// Makes what hears a treatment said in Add Treatment; nil = this Mac or this run can't.
     var makeListener: (() -> any SpeechListener)?
 
+    /// The open form's; a language that is being downloaded outlives its window.
+    private(set) weak var voice: TreatmentDictation?
+
+    /// An alert sounds: nobody is listened to over it.
+    func alertSounded() { voice?.interrupt() }
+
     /// A treatment said into the form, for one opening of the window.
     private func dictation() -> TreatmentDictation? {
-        makeListener.map { make in
+        if let voice, case .downloading = voice.state {
+            voice.close()
+            return voice
+        }
+        let voice = makeListener.map { make in
             let chosen = store.value(MacSettings.voiceLanguage)
             return TreatmentDictation(
                 listener: make(), language: chosen.isEmpty ? SpokenLanguage.preferred() : chosen,
@@ -440,6 +450,8 @@ final class WindowCoordinator {
                 },
                 picked: { [weak self] in self?.store.set($0, for: MacSettings.voiceLanguage) })
         }
+        self.voice = voice
+        return voice
     }
 
     /// Why there is none.
@@ -497,9 +509,6 @@ final class WindowCoordinator {
                     return PumpList.near(model.pump.boluses, t: rapid.t)
                 },
                 voice: dictation(), noVoice: noVoice,
-                ringing: { [weak model] in
-                    Set(model?.alerts?.ui.active.values.filter { $0.quiet == nil }.map(\.kind.rawValue) ?? [])
-                },
                 save: { [weak self] entries, close in
                     guard let self else { return }
                     Task { await self.treatments.add(entries) }

@@ -524,7 +524,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   and the fields fill in while they speak: kind, amount, and the time when it was said (*hace 20 minutos*). Several treatments in one sentence are fine. What the
   sentence filled in is tinted, the time too, until it is typed over (VoiceOver: *Filled in by your voice*); what the form held stays. Half a sentence is often none that is understood (*18 de lenta y 4*), so while
   somebody speaks the form keeps what it had: nothing flickers.
-- **Nothing is saved by saying it**: *Save* stays a press. Who ends with *guárdalo* or *save it* reads *Not saved yet. Check it, then save* beside *Cancel* (`TreatmentDictation.asksToSave`; VoiceOver says it too).
+- **Nothing is saved by saying it**: *Save* stays a press. Who ends with *guárdalo* or *save it* reads *Not saved yet. Check it* beside *Cancel* (`TreatmentDictation.asksToSave`; VoiceOver says it too).
 - **An amount nobody saw is never saved** (`TreatmentDictation.maySave`, `TreatmentDictationTests`): *Save* while it listens ends the listening, and counts only if
   the last words changed nothing, asked nothing, and what is on screen had been there for 0.7 s, also when another field was typed in meanwhile. Else the form shows it,
   says *Check it, then save* and waits for another press. *Cancel*, Escape and closing the window while it waits save nothing.
@@ -534,18 +534,18 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **Two times in one sentence** (*45 gramos ahora y 5 de rápida hace 20 minutos*, `SaidForm.times`; the same on Android and the iPhone): both amounts are in the form, and one with a time
   of its own says it in its label (*Rápida · hace 20 min*). One *Save* stores each at its time, and *Highs quiet for…* counts from the rapid insulin's. The time button sets one time for all: the single ones are
   seen to go, and VoiceOver says *10 min ago, for all of them*. A sentence about all that is in the form sets the button; about one of several, only that one. Typing an amount or correcting it keeps its time.
-  *Ahora* is now, whatever time the form has: *18 de lenta hace una hora*, then *5 de rápida ahora*, is *Rápida · ahora*, and *no, ahora* sets the button back. So is what comes after it without a time: the hour was said of the long-acting. A time set
-  by hand is for whatever comes next. One that isn't today's says its day (*he cenado 60 gramos a las 9*, said at 8:30 am: *Yesterday 21:00*).
+  *Ahora* is now, whatever time the form has: *18 de lenta hace una hora*, then *5 de rápida ahora*, is *Rápida · ahora*, and *no, ahora* sets the button back. So is what is said after it without a time: the hour was said of the long-acting, and it goes with
+  it (*quita la lenta*). A time set by hand is for whatever comes next, and an amount typed by hand takes the button's, as ever. One that isn't today's says its day (*he cenado 60 gramos a las 9*, said at 8:30 am: *Yesterday 21:00*).
 - **All or nothing: a sentence is one of the known commands word for word** (`contracts/assistants`, the same in every app), or it fills in nothing: the form is as it was before it, and the sentence stays in its field, to be put right by
   hand, with why and what to say under it (*Not understood: “Tokio”. Say, for example: “4 de rápida y 45 gramos de hidratos”*, the example in the language spoken). A question, a plan or a *no* is no command. An amount far from what they logged in the
   last 30 days, their usual one of the other insulin, or one without its kind (*6 unidades*, while it isn't known what they take of both insulins) is filled in with a warning that names it. Who uses a pump takes no long-acting insulin, so for them only the rapid one has to be known. A warning stays until that
-  amount is changed, whatever else is typed or said. Nothing is asked while they are still speaking, and the first *Save* after it only shows what is asked.
+  amount is changed, whatever else is typed or said, or not said. None is shown while they are still speaking; however that ends (typing, Escape, an alert), it has to have been in sight for 0.7 s before *Save* counts.
 - The sentence can be typed or put right in the same line, also without a microphone; whether it is understood is said once no key was pressed for a second, or at *Save*. Typing in any field ends the listening: a hand always wins
   over the voice, and what half a sentence had filled in stays with it.
 - It says it listens (*Listening…*, the microphone's button in the accent colour; with VoiceOver a tone) only once the microphone is open; until then the button turns. It ends by itself 3 s after the last word, after 8 s without any, after a
   minute at most, and when the window is closed, covered or minimized. macOS shows its own microphone mark meanwhile.
-- **An alert that begins ends the listening** (`TreatmentDictation.interrupt`): what was heard stays, the line says *Dictation was interrupted. Press the microphone to go on*, and
-  it can be pressed again at once, also while the alert is up: *20 gramos de hidratos* is what somebody low wants to say. The alert's sound is a notification's, played by macOS and not by
+- **Whatever sounds ends the listening** (`SoundingCenter` → `TreatmentDictation.interrupt`): an alert of this Mac's or the wearer's, one that rings again, the pump's, *Sensor ended*, a test. The alert is on its way first; the microphone never stands in front of it. What was understood stays, half a
+  sentence goes from the form and its words stay in the line, which says *Dictation was interrupted. Press the microphone to go on*. It can be pressed again at once, also while the alert is up: *20 gramos de hidratos* is what somebody low wants to say. The alert's sound is a notification's, played by macOS and not by
   Sukrara, and an open microphone changes nothing about it, but for Bluetooth headphones: opening *their* microphone would switch them to call quality. So Sukrara listens with the Mac's own
   microphone while those are chosen, unless the lid is closed.
 - **Languages**: Spanish, Catalan and English, whatever the app's own; the first is the one highest in the person's own list, and the menu at the end of the line changes
@@ -553,7 +553,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - The line stays, once open, until the form is saved or closed, and the line about quiet alerts keeps its room. Its ⓧ takes back what was said: the form is as it was before.
 - **Who hears it: only this Mac.** Apple's recognisers that work on the device (`AppleListener`; `SpeechTranscriber`, and `DictationTranscriber` for Catalan, which the first
   doesn't know): no sound leaves the Mac, nothing is recorded or kept, and macOS asks for the microphone alone, the first time it is pressed. A language that isn't on the Mac yet is
-  downloaded from Apple once, only after *Download*. Needs macOS 26: before it, the button is dimmed and says so. The same in the App Store version (sandbox: audio input).
+  downloaded from Apple once, only after *Download*; it goes on with the window closed, and the next one shows it. Needs macOS 26: before it, the button is dimmed and says so. The same in the App Store version (sandbox: audio input).
 - What it hears well (measured with a synthetic voice, not people): *rápida*, *lenta*, *hidratos* and numbers, in a quiet room. Badly: brand names (Toujeo comes back as *Tokio*), noise,
   and Catalan, where *lenta* is often lost. A word that is lost can't be noticed, only seen in the form; a number alone fills in nothing, so *20 de Toujeo* heard as *20* no longer becomes rapid insulin
   ([numbers](evidence/69-assistants/apple.md#4b-our-own-microphone-on-the-mac-measured-and-built-26-december-2026)).
@@ -563,7 +563,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 **States and exits**: *Off* → the microphone (⌘D). *First time* → macOS asks → *Allow*, or *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*, or type the
 sentence. *Not downloaded* → *Download* → its progress (*Stop*; it goes on while the form is typed in, covered or closed) → *is on this Mac now* → the microphone: it never opens by itself; *wasn't downloaded* → *Download*. *Listening* → a pause, the microphone again (*Stop Dictation*),
 Escape, typing in a field, *Set*, or closing the window: what was understood stays, to change or empty by hand. *Heard* → *Save*, *Cancel* / Escape (nothing saved), the microphone again, the
-sentence put right, or its ⓧ. *Interrupted* (an alert) → the microphone again, *Save*, or by hand. *Not understood* → say it again, put the words right, their ⓧ, or fill in the fields. *Nothing heard*, *No microphone found*, *stopped* → the microphone again, or type. VoiceOver:
+sentence put right, or its ⓧ. *Interrupted* (something sounded) → the microphone again, *Save*, or by hand. *Not understood* → say it again, put the words right, their ⓧ, or fill in the fields. *Nothing heard*, *No microphone found*, *stopped* → the microphone again, or type. VoiceOver:
 *Start Dictation* / *Stop Dictation*; it is quiet while the microphone is open and reads the amounts, the time and what wasn't understood when it closes.
 
 ## Mac App Store version (Mac)

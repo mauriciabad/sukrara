@@ -201,19 +201,21 @@ struct SaidStrip: View {
     /// VoiceOver, once the microphone is closed: what the form holds now, or what went wrong.
     static func spoken(_ voice: TreatmentDictation) -> String {
         let problem = voice.problem.map { words($0, language: SpokenLanguage.name(voice.language, in: L10n.locale)) }
-        // an alert came: what was heard until then is in the form
-        guard let form = voice.form, voice.problem == nil || voice.problem == .interrupted else { return problem ?? "" }
+        // an alert came, or the recogniser failed: what was understood until then is in the form
+        guard let form = voice.form, !voice.sentence.isEmpty else { return problem ?? "" }
+        let removed = Treatment.Kind.allCases.filter(form.removed.contains)
+            .map { L10n.t("Removed: \(TreatmentKindLook.name($0))") }
         let amounts = form.fields.amounts.compactMap { kind, amount -> String? in
             guard case .value(let value) = amount, form.filled.contains(kind) else { return nil }
             let text = SaidText.spoken(kind, value)
             return form.times[kind].map { "\(text), \(WhenButton.inside($0, now: .now))" } ?? text
         }
-        let time = form.when.pick == .now ? [] : [WhenButton.label(form.when, now: .now)]
+        let time = form.when.pick == .now && !form.filledTime ? [] : [WhenButton.label(form.when, now: .now)]
         let odd = Self.odd(voice, spoken: true)
         let why = form.isUnderstood ? nil : form.unclear.map { SaidText.why($0, language: voice.language) }
-        let unsaved = voice.asksToSave ? L10n.t("Not saved yet. Check it, then save") : nil
+        let unsaved = voice.asksToSave ? L10n.t("Not saved yet. Check it") : nil
         let before = [problem].compactMap { $0 }, after = [why, unsaved].compactMap { $0 }
-        return (before + amounts + time + odd + after).joined(separator: ". ")
+        return (before + removed + amounts + time + odd + after).joined(separator: ". ")
     }
 
     private static func openMicrophoneSettings() {

@@ -53,7 +53,7 @@ public final class TreatmentDictation {
     public private(set) var problem: Problem?
     /// What was heard, which the person can also type or correct.
     public private(set) var sentence = ""
-    /// The form with the sentence in it; nil = nothing said since it was last typed in.
+    /// The form with the sentence in it; nil = the microphone wasn't pressed yet, and no sentence typed.
     public private(set) var form: SaidForm?
     /// The words so far aren't understood: what the form becomes if they stay so.
     @ObservationIgnored private var pending: SaidForm?
@@ -111,7 +111,8 @@ public final class TreatmentDictation {
     public func start(_ form: SaidForm) {
         guard state == .off else { return }
         before = marks(on: form)
-        self.form = nil
+        // its marks stay, also when nothing is heard
+        self.form = before
         pending = nil
         silence?.cancel()
         problem = nil
@@ -125,7 +126,7 @@ public final class TreatmentDictation {
     /// Ends the listening; the last words still come in. Returns once they have.
     public func finish() async {
         guard isOn else {
-            if state == .finishing { await work?.value } else { settle() }
+            if state == .finishing { await work?.value } else if pending != nil { settle() }
             return
         }
         if state == .starting {
@@ -160,25 +161,23 @@ public final class TreatmentDictation {
 
     /// Off at once, whatever it was doing. What is filled in stays, if all that was heard is.
     public func cancel() {
-        halt()
-        settle()
-    }
-
-    private func halt() {
         guard state != .off else { return }
         cuts += 1
         listener.stop()
         work?.cancel()
         silence?.cancel()
         state = .off
+        settle()
     }
 
     /// The last word was said, or typed: it is understood as it stands, or it is said why not and the form is as before the sentence.
     private func settle() {
-        guard let pending else { return }
-        self.pending = nil
-        form = pending
-        changed = .now
+        if let pending {
+            self.pending = nil
+            form = pending
+        }
+        // a warning isn't shown while they speak: it has to be read from now on
+        if form?.asks == true { changed = .now }
     }
 
     /// An alert begins: the microphone closes at once, so that its sound comes as it always does. What was heard stays, and
@@ -203,12 +202,12 @@ public final class TreatmentDictation {
         cancel()
     }
 
-    /// The form was saved: a new one starts empty.
+    /// The form was saved, or is opened anew: it starts empty. A download goes on, in sight.
     public func close() {
         typed()
         changed = nil
         sentence = ""
-        isShown = false
+        isShown = if case .downloading = state { true } else { false }
     }
 
     /// The form was typed in by hand: that is what counts from now on. What was heard stays in sight.
@@ -250,6 +249,7 @@ public final class TreatmentDictation {
         }
         var marked = same ?? form
         marked.unclear = nil
+        marked.removed = []
         return marked
     }
 
@@ -267,7 +267,7 @@ public final class TreatmentDictation {
         silence?.cancel()
         silence = Task {
             try? await Task.sleep(for: patience.typing)
-            if !Task.isCancelled { settle() }
+            if !Task.isCancelled, pending != nil { settle() }
         }
     }
 
@@ -279,9 +279,7 @@ public final class TreatmentDictation {
         problem = nil
         self.language = language
         picked(language)
-        guard listened else { return }
-        start(before)
-        form = before
+        if listened { start(before) }
     }
 
     /// Downloads the language's model. The microphone then waits for a press: it may be minutes later.
@@ -373,7 +371,6 @@ public final class TreatmentDictation {
         self.problem = problem
         state = .off
         settle()
-        if form?.asks == true { changed = .now }
     }
 
     #if DEBUG

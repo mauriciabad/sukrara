@@ -61,7 +61,7 @@ import Testing
                 listener: SyntheticListener(), language: language, numbers: Locale(identifier: "en_US"))
             let data = try Data(contentsOf: Contracts.url("assistants/sentences/\(language).json"))
             let places = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let closing = try #require(places["closing"] as? String)
+            let closing = try #require((places["places"] as? [String: String])?["closing"])
             for words in closing.components(separatedBy: " | ") {
                 voice.type("\(sentence[language] ?? ""), \(words).", in: SaidForm())
                 #expect(voice.form?.fields == .init(rapid: "4", long: "18"), "\(words)")
@@ -86,14 +86,25 @@ import Testing
             voice.show(saying: [sentence], problem: problem)
             return SaidStrip.spoken(voice)
         }
-        let check = L10n.t("Not saved yet. Check it, then save")
+        let check = L10n.t("Not saved yet. Check it")
         #expect(said("4 de rápida, guárdalo").hasSuffix(check))
         #expect(!said("4 de rápida").contains(check))
         #expect(said("18 de rápida").contains(SaidText.odd(.otherInsulin, .rapid, 18, spoken: true)))
         let unknown = said("4 de rápida y 18 de Tokio")
         #expect(unknown == SaidText.why(Unclear(why: .unknown, words: "Tokio"), language: "es"))
-        let cut = said("4 de rápida", .interrupted)
-        #expect(cut.hasPrefix(SaidStrip.words(.interrupted, language: "")) && cut.contains(SaidText.spoken(.rapid, 4)))
+        for problem in [TreatmentDictation.Problem.interrupted, .failed] {
+            let cut = said("4 de rápida", problem)
+            #expect(cut.hasPrefix(SaidStrip.words(problem, language: "")) && cut.contains(SaidText.spoken(.rapid, 4)))
+        }
+        voice.show(problem: .nothingHeard)
+        #expect(SaidStrip.spoken(voice) == SaidStrip.words(.nothingHeard, language: ""))
+        // what a sentence takes away, and *now* once it was said
+        voice.type("18 de lenta hace una hora", in: SaidForm())
+        let hour = voice.form ?? SaidForm()
+        voice.show(saying: ["no, ahora"], into: hour)
+        #expect(SaidStrip.spoken(voice).contains(L10n.t("Now")))
+        voice.show(saying: ["quita la lenta"], into: hour)
+        #expect(SaidStrip.spoken(voice).contains(L10n.t("Removed: \(TreatmentKindLook.name(.long))")))
     }
 
     /// *He cenado a las 9*, said the next morning: an own time that isn't today's says its day beside the hour.
