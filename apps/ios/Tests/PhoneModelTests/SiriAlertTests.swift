@@ -67,7 +67,7 @@ import Testing
         await world.set { $0[.veryLow].alarm = true }
         await world.read(50)
         world.pass(minutes: 1)
-        await world.center.alarmAnswered()
+        world.center.alarmAnswered(world.ios.ringing.keys.first, by: world.logic.alerts)
         await world.settled()
         let next = world.planned("Very low")
         #expect(next.count > 1)

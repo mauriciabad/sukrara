@@ -104,8 +104,9 @@ private final class LockedPhone {
 
     /// *Stop* on the alarm: iOS silences it and tells Sukrara.
     func stopAlarm() {
+        let rang = ios.ringing.values.sorted { $0.at < $1.at }.map(\.id)
         ios.ringing = [:]
-        center.alarmAnswered()
+        for id in rang { center.alarmAnswered(id, by: logic.alerts) }
         logic.alerts.tick()
     }
 

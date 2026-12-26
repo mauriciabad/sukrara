@@ -280,10 +280,18 @@ private final class KeptState: AlertStateStoring {
         await center.settled()
     }
 
+    /// *Stop* on the alarm: iOS silences it and tells Sukrara.
     func stopAlarm() async {
+        let rang = ios.ringing.values.sorted { $0.at < $1.at }.map(\.id)
         ios.ringing = [:]
-        center.alarmAnswered()
+        for id in rang { await stopped(id) }
         await wake { $0.tick() }
+    }
+
+    /// Sukrara hears of a *Stop* on the alarm `id`.
+    func stopped(_ id: UUID) async {
+        center.alarmAnswered(id, by: alerts)
+        await center.settled()
     }
 
     var shown: [String] { ios.delivered.values.map(\.title).sorted() }
@@ -314,6 +322,39 @@ private final class KeptState: AlertStateStoring {
         }
         await p.answered(.low)
         #expect(p.ios.ringing.isEmpty)
+    }
+
+    /// iOS tells of a *Stop* a moment late, when a very low has come: its alarm is set and hasn't been heard. The *Stop* was for the other one.
+    @Test func aStopThatComesLateEndsNoOtherAlarm() async throws {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        #expect(p.ios.ringing.values.map(\.title) == ["No data"])
+        let pressed = try #require(p.ios.ringing.keys.first)
+        p.ios.ringing = [:]
+        await p.read(45)
+        #expect(p.ios.ringing.isEmpty && p.ios.alarmsToCome.values.contains { $0.title == "Very low" })
+        await p.stopped(pressed)
+        p.sleep(3)
+        #expect(p.ios.ringing.values.map(\.title) == ["Very low"])
+        #expect(p.ios.sounded.last == "alarm Very low")
+        // its own *Stop* ends it
+        await p.stopped(try #require(p.ios.ringing.keys.first))
+        #expect(p.ios.ringing.isEmpty)
+    }
+
+    /// iOS rang it by its plan with Sukrara asleep: Sukrara hears of that alarm only by the *Stop* on it, and it is over then.
+    @Test func aStopEndsAnAlarmOfThePlan() async throws {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        await p.stopped(try #require(p.ios.ringing.keys.first))
+        #expect(p.ios.ringing.isEmpty && p.shown == ["No data"])
+        let before = p.ios.sounded.count
+        p.sleep(60)
+        await p.wake { $0.tick() }
+        p.sleep(60)
+        #expect(p.ios.ringing.isEmpty && p.ios.sounded.count == before)
     }
 
     /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on
