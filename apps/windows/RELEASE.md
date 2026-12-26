@@ -15,7 +15,9 @@ every source the Mac reads, and be woken by it.
 
 ## For the owner's yes: not before the first release
 
-Asked on 2026-12-26, not answered yet; until then every point below stays open. The website says each of them (`/windows/` › *Not tried yet*, *What it can't do*).
+Asked on 2026-12-26. The owner in the Windows session, about 01:45, when told that this yes and the restart were what was needed: "you can publish whevever you need. you can
+restart the laprop yourself when you want and i will open back this session". The release session asks for their word in its own chat too before it publishes. The website says
+each of the points (`/windows/` › *Not tried yet*, *What it can't do*).
 
 1. **The Microsoft Store's version with the widgets** comes after the website's: the owner uploads it, and Microsoft's look can take days. The owner said on
    2026-12-25 that the widgets belong to the first release, so this changes their word.
@@ -122,7 +124,11 @@ Not in this list, so still before the release: the restart, last night beside th
       in the owner's own Sukrara there, nowhere else. *R, when the phone can be read; or the owner.*
 - [ ] **One real alert on the PC beside the phone's**: its time, its kind, its sound and its end. Whenever one comes by itself; nobody makes a low for it. *Owner and
       W* (the log says times and kinds only).
-- [ ] **One restart of that PC**, in the morning, ten minutes with the owner there (asked for by the iOS session, once). It answers everything that only a restart can:
+- [x] **One restart of that PC**, ten minutes with the owner there (asked for by the iOS session, once). It answers everything that only a restart can.
+      2026-12-26: down at 01:51:32, started at 01:52:14, signed in at 01:52:38. The owner's Sukrara (0.0.3) opened by itself 62 s after the sign-in, as Windows lets such programs
+      wait; it had all of 2499 readings and 169 treatments, the last of the minute the PC went down; it followed live again with the reading of 01:54, seen at 01:54:33, and
+      *may have stopped* waited for 02:16. No crash told, no notification, no ring. Open: 01:52 and 01:53, when the PC was off, had no reading a minute later; to be looked at beside the
+      phone. The trial's own two (3, 4 and what of 2 is theirs) belong to the Store's version. What was asked:
   1. *Before*: the log's alerts of the night, times and kinds only, before anything else. Is *Start with Windows* on in the owner's own Sukrara, and does it follow? Version 1 of
      the trial's package registered, its start turned on, updated to 2 (`morning-restart.ps1 -Before`). The Widgets board's programs since when.
   2. *Right after signing in*: the owner's Sukrara opens by itself, after how many seconds; the trial's too, in version 2; which of the trial's two watches when both
