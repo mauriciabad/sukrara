@@ -21,6 +21,7 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import app.mauri.sukrara.feature.treatments.VoiceHears.Phone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
@@ -315,9 +316,7 @@ internal class PhoneEars(
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> VoiceFail.NoLanguage
 
                 // *known, but not available now*: on the phone it has to be downloaded, and Google's says it without a connection (measured)
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
-                    if (who == VoiceHears.Phone) VoiceFail.NoLanguage else VoiceFail.NoConnection
-                }
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> if (who == Phone) VoiceFail.NoLanguage else VoiceFail.NoConnection
 
                 else -> VoiceFail.Again
             }
