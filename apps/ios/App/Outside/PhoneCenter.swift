@@ -664,7 +664,8 @@ final class PhoneCenter: NotificationPosting {
                     alarm = new
                     newAlarms.append((note, new))
                 }
-            } else if let id = alarm, !late.contains(id) {
+            } else if let id = alarm, !late.contains(id), !asked.contains(id) {
+                // (one on its way stays known: iOS could hear of its end first)
                 // its notification sounds: it did beside the alarm too
                 goes(alarms: [id])
                 alarm = nil
