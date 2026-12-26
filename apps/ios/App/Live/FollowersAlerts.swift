@@ -19,7 +19,8 @@ final class FollowersAlerts {
     }
 
     private let history: String
-    private let file: URL
+    /// While it can't be read these rules begin anew, as this iPhone's own do (`AlertStateFile`).
+    private var file: KeptFile<Kept>
     private let clock: any TimeSource
     private let wake: any WakeScheduling
     private let zone: () -> TimeZone
@@ -33,13 +34,15 @@ final class FollowersAlerts {
         wake: any WakeScheduling,
         zone: @escaping () -> TimeZone, sending send: @escaping (String) -> Void
     ) {
-        (self.history, self.file, self.clock, self.wake, self.zone, self.send) = (
-            history, file, clock, wake, zone, send
-        )
-        // damaged, with a number that can't be true, it isn't taken: a very low would never have reached them after it
-        let kept = (try? Data(contentsOf: file)).flatMap {
-            StoreFiles.makesSense($0) ? try? JSONDecoder().decode(Kept.self, from: $0) : nil
-        }
+        (self.history, self.clock, self.wake, self.zone, self.send) = (history, clock, wake, zone, send)
+        self.file = KeptFile(
+            file,
+            decode: {
+                // damaged, with a number that can't be true, it isn't taken: a very low would never have reached them after it
+                guard StoreFiles.makesSense($0) else { throw CocoaError(.coderInvalidValue) }
+                return try JSONDecoder().decode(Kept.self, from: $0)
+            }, encode: { try JSONEncoder().encode($0) }, join: { $1 })
+        let kept = self.file.read(now: clock.now)
         let mine = kept.flatMap { $0.history == history ? $0 : nil }
         let (engine, effects) = AlertEngine.restore(
             mine?.engine, context: AlertContext(settings: settings, timeZone: zone()), at: clock.now)
@@ -86,7 +89,8 @@ final class FollowersAlerts {
     private func tell(_ effects: [AlertEffect], answer: Bool) {
         let now = clock.now
         for event in watch.step(
-            shared: effects, answer: answer, newest: engine.showing(.level), settings: engine.settings.escalation,
+            shared: effects, answer: answer, newest: engine.showing(.level),
+            settings: engine.settings.escalation,
             at: now)
         { send(Self.json(event, last: engine.context.latest, at: now)) }
     }
@@ -94,13 +98,16 @@ final class FollowersAlerts {
     private func after() {
         let kept = Kept(history: history, engine: engine.snapshot, watch: watch)
         // a disk that refuses costs an alert told twice after a restart, never one that isn't told
-        if let data = try? JSONEncoder().encode(kept) { try? StoreFiles.write(data, to: file) }
-        let next = [engine.nextCheck(after: clock.now), watch.due(engine.settings.escalation)].compactMap { $0 }.min()
+        _ = try? file.save(kept, now: clock.now)
+        let next = [engine.nextCheck(after: clock.now), watch.due(engine.settings.escalation)]
+            .compactMap { $0 }.min()
         wake.schedule(at: next) { [weak self] in self?.take(.heard(.tick)) }
     }
 
     /// As it travels (PROTOCOL-v2 "Alerts").
-    nonisolated static func json(_ event: EscalationWatch.Event, last: GlucoseSample?, at now: Date) -> String {
+    nonisolated static func json(_ event: EscalationWatch.Event, last: GlucoseSample?, at now: Date)
+        -> String
+    {
         func unix(_ t: Date) -> Int { Int(t.timeIntervalSince1970) }
         var o: [String: Any] = ["v": Wire.version, "type": "alert", "at": unix(now), "n": 0, "tr": 0]
         func put(_ r: GlucoseSample?) {
@@ -125,7 +132,8 @@ final class FollowersAlerts {
         case .clear(let f):
             put(f, "clear")
             put(last)
-        case .answered(let kind, let id): (o["id"], o["k"], o["state"]) = (id, kind.rawValue, "answered")
+        case .answered(let kind, let id):
+            (o["id"], o["k"], o["state"]) = (id, kind.rawValue, "answered")
         }
         let data = (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)

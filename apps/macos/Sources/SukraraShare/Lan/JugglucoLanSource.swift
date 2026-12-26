@@ -274,10 +274,59 @@ public actor JugglucoLanSource: LanSourcing {
     }
 
     private func readBack() async {
-        people = await peopleFile?.load() ?? LanPeople()
+        if let known = await peopleFile?.load() {
+            people = known
+        } else if await peopleFile?.isUnread == true {
+            // whose it is can't be known now: what comes is nobody's yet, never another person's (`lookAgain`)
+            people.read = Self.newPerson()
+        }
         let live = await log(people.read).live
         current.person = people.read
         current.treatments = live
+    }
+
+    private static func newPerson() -> String { String(UUID().uuidString.lowercased().prefix(8)) }
+
+    /// Whom it reads couldn't be read when it started, or how far back their history was: once it can be, what came since joins
+    /// it. False = it reads them anew, as the person they are.
+    private func lookAgain() async -> Bool {
+        let who = people.read
+        if let fill = history(who).fill, let was = await fill.back() {
+            memories[who] = memories[who].map { .joined(was, $0) }
+            await fill.taken()
+        }
+        guard let was = await peopleFile?.back(), people.read == who else { return true }
+        people = .joined(was, people)
+        await peopleFile?.taken()
+        let now = people.read
+        guard now != who else { return true }
+        await savePeople()
+        await bring(who, to: now)
+        if let kept { KeptHistory.reading(KeptHistory.id(.lanJuggluco, now), in: kept) }
+        let live = await log(now).live
+        guard people.read == now else { return true }
+        current.person = now
+        current.treatments = live
+        await retry()
+        return false
+    }
+
+    /// The history of `who` is `person`'s. One that the disk refuses stays, listed as one of its own.
+    private func bring(_ who: String, to person: String) async {
+        do {
+            let readings = try await history(who).readings.all()
+            if !readings.isEmpty { try await history(person).readings.merge(readings) }
+            let entries = await log(who).entries
+            if !entries.isEmpty {
+                var log = await log(person)
+                log.merge(Array(entries.values))
+                try await history(person).log?.save(log)
+            }
+        } catch { return await listed(who) }
+        await histories[who]?.empty()
+        histories[who] = nil
+        memories[who] = nil
+        if let kept { KeptHistory.delete(KeptHistory.id(.lanJuggluco, who), in: kept) }
     }
 
     private func log(_ who: String) async -> TreatmentLog { await history(who).log?.load() ?? TreatmentLog() }
@@ -320,7 +369,7 @@ public actor JugglucoLanSource: LanSourcing {
         case .someoneElse:
             let before = people.read
             // someone read before comes back to their own history
-            let who = people.other(with: asked.sensors) ?? String(UUID().uuidString.lowercased().prefix(8))
+            let who = people.other(with: asked.sensors) ?? Self.newPerson()
             people.read = who
             people.sensors[who, default: []].formUnion(asked.sensors)
             // nothing of the one before: not a round still on its way, nor what was shown
@@ -502,6 +551,7 @@ public actor JugglucoLanSource: LanSourcing {
         var listsNothing = false
         await refreshReadings(mine, gen: gen)
         while !Task.isCancelled && gen == generation {
+            guard await lookAgain() else { return }
             let base: URL
             let typed = config.address.trimmingCharacters(in: .whitespaces)
             if !typed.isEmpty {

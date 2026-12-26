@@ -41,7 +41,8 @@ nonisolated struct KeptSharing: Codable, Equatable, Sendable {
 /// The hub says whose the glucose is (`begin`, `end`); before the one and after the other nothing here goes on (#402).
 final class LiveShare: Sharing {
     /// Makes the engine: Android's, or a test's.
-    typealias Engine = (_ log: any SharedLog, _ telling: @escaping (SharingFacts) -> Void) -> any SharingEngine
+    typealias Engine = (_ log: any SharedLog, _ telling: @escaping (SharingFacts) -> Void) ->
+        any SharingEngine
 
     /// Where the links of the invites that wait are kept: whoever has one may ask, so beside the identity and not in a file.
     private static let linksAccount = "identity.owner.links"
@@ -90,6 +91,14 @@ final class LiveShare: Sharing {
         engine.goesOn(isOn: chosen.isOn, name: chosen.name)
     }
 
+    /// What was chosen couldn't be read when it began, and now it can (`KeptFile`).
+    func goesOn(with now: KeptSharing) {
+        guard now != chosen else { return }
+        chosen = now
+        engine.goesOn(isOn: now.isOn, name: now.name)
+        show(facts)
+    }
+
     private final class News {
         var tell: (SharingFacts) -> Void = { _ in }
     }
@@ -125,7 +134,9 @@ final class LiveShare: Sharing {
 
     private func keepLinks(_ now: [SentInvite.ID: URL]) {
         links = now
-        if let data = try? JSONEncoder().encode(now) { try? secrets.write(data, account: Self.linksAccount) }
+        if let data = try? JSONEncoder().encode(now) {
+            try? secrets.write(data, account: Self.linksAccount)
+        }
     }
 
     // MARK: What the hub hands over
@@ -338,10 +349,12 @@ extension GraphConfig {
         let all: [String: Any] = [
             "veryLow": bands.veryLow, "low": bands.low, "tight": bands.tight, "high": bands.high,
             "veryHigh": bands.veryHigh, "extremelyHigh": bands.extremelyHigh, "defaultHours": hours,
-            "metricsCount": "\(metricsShown)", "ringMarks": ringMarks, "side": side, "gridHours": gridHours,
+            "metricsCount": "\(metricsShown)", "ringMarks": ringMarks, "side": side,
+            "gridHours": gridHours,
             "last": lastOn,
         ]
-        let data = (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
+        let data =
+            (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }
 }

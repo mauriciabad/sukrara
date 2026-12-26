@@ -36,7 +36,8 @@ nonisolated struct KeptLog: Codable, Sendable {
 
     /// Written here or by a follower, into `own` or into the source's log.
     mutating func wrote(_ entries: [SharedEntry]) {
-        for one in entries where one.creator != nil || one.author != nil || writers?[one.treatment.id] != nil {
+        for one in entries
+        where one.creator != nil || one.author != nil || writers?[one.treatment.id] != nil {
             let now = Writers(creator: one.creator, author: one.author, u: one.treatment.u)
             writers = (writers ?? [:]).merging([one.treatment.id: now]) { $1 }
         }
@@ -77,9 +78,13 @@ nonisolated struct LiveFiles: Sendable {
     /// The rules' state for the followers (`FollowersAlerts`).
     var followersAlerts: URL { file("followers-alerts.json") }
 
-    private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
+    private func file(_ name: String) -> URL {
+        folder.appending(path: name, directoryHint: .notDirectory)
+    }
 
-    func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }
+    func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> {
+        JSONFileStore(url: sourceFile, clock: clock)
+    }
     func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
         JSONFileStore(url: file("look.json"), clock: clock)
     }
@@ -89,8 +94,10 @@ nonisolated struct LiveFiles: Sendable {
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).
     static func folderName(_ history: String) -> String {
-        let hash = SHA256.hash(data: Data(history.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        let safe = history.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(40)
+        let hash = SHA256.hash(data: Data(history.utf8)).prefix(8).map { String(format: "%02x", $0) }
+            .joined()
+        let safe = history.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }
+            .prefix(40)
         return String(safe) + "-" + hash
     }
 
@@ -111,25 +118,47 @@ nonisolated struct LiveFiles: Sendable {
             #if os(iOS)
                 // what is written in a folder gets its protection
                 try? fm.setAttributes(
-                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path
+                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                    ofItemAtPath: folder.path
                 )
             #endif
         }
     }
 
-    /// The iPhone was started and not unlocked yet: what is kept can't be read, and must not be taken for nothing.
+    /// The iPhone was started and not unlocked yet: nothing kept can be read, and must not be taken for nothing. Only that:
+    /// with a file that can't be read for another reason the app goes on (`KeptFile`), else it would never start again.
     var isLocked: Bool {
-        FileManager.default.fileExists(atPath: sourceFile.path) && (try? Data(contentsOf: sourceFile)) == nil
+        if case .unread(let error) = StoreFiles.look(sourceFile) {
+            StoreFiles.isLocked(error)
+        } else {
+            false
+        }
     }
 
     func loadSource() -> KeptSource {
-        (try? Data(contentsOf: sourceFile)).flatMap { try? JSONDecoder().decode(KeptSource.self, from: $0) }
-            ?? KeptSource()
+        var file = KeptFile<KeptSource>.json(sourceFile)
+        return file.read(now: Date()) ?? KeptSource()
     }
 
     func loadAlertSettings() -> AlertSettings {
-        (try? Data(contentsOf: alertSettings)).map(AlertSettings.decode) ?? AlertSettings()
+        var file = alertFile
+        return file.read(now: Date()) ?? AlertSettings()
     }
 
-    func save(_ settings: AlertSettings) throws { try StoreFiles.write(settings.encoded(), to: alertSettings) }
+    /// The person's own alert settings. While their file can't be read the rules run with the defaults, every alert on.
+    var alertFile: KeptFile<AlertSettings> {
+        KeptFile(
+            alertSettings,
+            decode: {
+                guard try JSONSerialization.jsonObject(with: $0) is [String: Any] else {
+                    throw CocoaError(.coderInvalidValue)
+                }
+                return .decode($0)
+            }, encode: { $0.encoded() }, join: { .joined($0, $1) })
+    }
+
+    /// What can't be read for long.
+    func unread(now: Date) -> [StoreIssue] {
+        UnreadFiles.shared.lasting(in: paths.appSupport, now: now)
+    }
 }

@@ -814,6 +814,17 @@ public actor CareLinkSource: CareLinkSourcing {
         return await .open(KeptHistory.id(.miniMed, whose), new: CareLinkState(whose: whose), in: kept, clock: clock)
     }
 
+    /// The log of `whose`'s history couldn't be read when it was opened: once it can be, it and the one of since are one.
+    private func lookAgain(_ whose: String) async {
+        guard let file = histories[whose]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: whose)
+        await file.taken()
+        guard histories.key == whose, let log = histories[whose]?.log else { return }
+        var snap = current
+        Self.fill(&snap, log)
+        publish(snap)
+    }
+
     /// Whoever was read stays in their folder, listed from now on.
     private func leave() {
         guard let log = histories.current?.log else { return }
@@ -886,6 +897,7 @@ public actor CareLinkSource: CareLinkSourcing {
 
     /// One round: a working token, a care partner's links now and then, then display/message.
     private func cycle(_ config: CareLinkConfig, gen: Int) async -> Cycle {
+        await lookAgain(histories.key)
         let first = await session(gen: gen)
         guard case .ready(let a) = first else { return Self.failed(first) }
         var patient: String?

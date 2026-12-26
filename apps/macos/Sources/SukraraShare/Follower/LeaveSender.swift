@@ -186,6 +186,8 @@ public actor LeaveSender {
 
     private func change(_ edit: (inout LeaveOutbox) -> Void) async {
         var o = await outbox()
+        // with those that couldn't be read until now: what is done of them stays done
+        await store.taken()
         let before = o
         edit(&o)
         guard o != before else { return }

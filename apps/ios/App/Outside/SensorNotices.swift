@@ -58,7 +58,8 @@ nonisolated struct SensorEndPlan {
     func isNight(_ t: Date) -> Bool {
         let m = minute(t)
         if night.from == night.to { return false }
-        return night.from < night.to ? (night.from..<night.to).contains(m) : m >= night.from || m < night.to
+        return night.from < night.to
+            ? (night.from..<night.to).contains(m) : m >= night.from || m < night.to
     }
 
     private func outOfNight(_ t: Date) -> Date {
@@ -70,9 +71,11 @@ nonisolated struct SensorEndPlan {
     func reminders(after now: Date) -> [Due] {
         guard ended == nil else { return [] }
         var all = settings.reminders.compactMap { one in
-            (one.hours.map { end.addingTimeInterval(-Double($0) * 3600) } ?? at(end, one.minute, days: -one.days)).map {
-                Due(at: $0, note: calendar.isDate($0, inSameDayAs: end) && !isNight(end) ? .spare : .endsOn)
-            }
+            (one.hours.map { end.addingTimeInterval(-Double($0) * 3600) }
+                ?? at(end, one.minute, days: -one.days)).map {
+                    Due(
+                        at: $0, note: calendar.isDate($0, inSameDayAs: end) && !isNight(end) ? .spare : .endsOn)
+                }
         }
         if settings.evening, isNight(end) {
             let isAfterMidnight = night.from > night.to && minute(end) < night.to
@@ -89,7 +92,9 @@ nonisolated struct SensorEndPlan {
     /// not read here.
     var stops: Date? {
         guard let newest, newest > start else { return nil }
-        if let ended, newest <= ended { return newest > ended.addingTimeInterval(-Self.late) ? ended : nil }
+        if let ended, newest <= ended {
+            return newest > ended.addingTimeInterval(-Self.late) ? ended : nil
+        }
         let stop = max(end, newest.addingTimeInterval(SensorTiming.stoppedAfter + 1))
         return stop.timeIntervalSince(newest) <= Self.late ? stop : nil
     }
@@ -111,7 +116,8 @@ nonisolated struct SensorEndPlan {
         let repeats = Double(settings.endedRepeatHours) * 3600
         while repeats > 0, all.count < Self.most {
             let last = max(all.last ?? told ?? stops, stops)
-            let next = max(outOfNight(last.addingTimeInterval(repeats)), all.isEmpty ? outOfNight(now) : last)
+            let next = max(
+                outOfNight(last.addingTimeInterval(repeats)), all.isEmpty ? outOfNight(now) : last)
             guard next < stops.addingTimeInterval(Self.repeatsFor) else { break }
             all.append(next)
         }
@@ -137,7 +143,7 @@ final class SensorNotices {
 
     private let system: any SystemRings
     private let clock: any TimeSource
-    private let url: URL
+    private var file: KeptFile<Book>
     private let zone: () -> TimeZone
     var hold: (() -> () -> Void)?
     private var book: Book
@@ -153,14 +159,18 @@ final class SensorNotices {
         self.clock = clock
         self.zone = zone
         began = clock.now
-        url = paths.appSupport.appending(path: "sensor-notices.json", directoryHint: .notDirectory)
-        book = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Book.self, from: $0) } ?? Book()
+        file = .json(
+            paths.appSupport.appending(path: "sensor-notices.json", directoryHint: .notDirectory)
+        ) { $1 }
+        book = file.read(now: clock.now) ?? Book()
     }
 
     func settled() async { await last?.value }
 
     /// `sensor` nil: this iPhone reads none, or another phone has it now.
-    func look(_ sensor: SensorInfo?, newest: Date?, _ settings: SensorEndSettings, night: (from: Int, to: Int)) {
+    func look(
+        _ sensor: SensorInfo?, newest: Date?, _ settings: SensorEndSettings, night: (from: Int, to: Int)
+    ) {
         newestLook += 1
         let mine = newestLook
         let before = last
@@ -173,7 +183,8 @@ final class SensorNotices {
     }
 
     private func arrange(
-        _ sensor: SensorInfo?, _ newest: Date?, _ settings: SensorEndSettings, _ night: (from: Int, to: Int)
+        _ sensor: SensorInfo?, _ newest: Date?, _ settings: SensorEndSettings,
+        _ night: (from: Int, to: Int)
     ) async {
         guard let sensor else { return await leaveAll() }
         let start = Date(timeIntervalSince1970: sensor.start)
@@ -185,17 +196,22 @@ final class SensorNotices {
         let past = next.given.filter { $0.value.at <= now }
         let plan = SensorEndPlan(
             start: start, end: Date(timeIntervalSince1970: sensor.end),
-            ended: sensor.endedAt.map { Date(timeIntervalSince1970: $0) }, newest: newest, night: night, zone: zone(),
+            ended: sensor.endedAt.map { Date(timeIntervalSince1970: $0) }, newest: newest, night: night,
+            zone: zone(),
             settings: settings)
         let told = past.values.filter(\.isEnd).map(\.at).max()
         let waits = next.given.values.filter { $0.isEnd && $0.at > now }.map(\.at).min()
-        let due = plan.reminders(after: now) + plan.ends(from: now, told: told, began: began, waits: waits)
+        let due =
+            plan.reminders(after: now) + plan.ends(from: now, told: told, began: began, waits: waits)
         var wanted: Set<String> = []
         for one in due {
-            let id = Self.prefix + "\(one.note == .ended ? "ended" : "ends").\(Int(one.at.timeIntervalSince1970))"
+            let id =
+                Self.prefix
+                + "\(one.note == .ended ? "ended" : "ends").\(Int(one.at.timeIntervalSince1970))"
             wanted.insert(id)
             let content = content(one, plan)
-            let given = Book.Given(at: one.at, isEnd: one.note == .ended, text: content.title + "\n" + content.body)
+            let given = Book.Given(
+                at: one.at, isEnd: one.note == .ended, text: content.title + "\n" + content.body)
             guard next.given[id] != given else { continue }
             let request = UNNotificationRequest(
                 identifier: id, content: content,
@@ -228,10 +244,12 @@ final class SensorNotices {
     private func save(_ new: Book) {
         guard new != book else { return }
         book = new
-        try? StoreFiles.write(JSONEncoder().encode(new), to: url)
+        _ = try? file.save(new, now: clock.now)
     }
 
-    private func content(_ due: SensorEndPlan.Due, _ plan: SensorEndPlan) -> UNMutableNotificationContent {
+    private func content(_ due: SensorEndPlan.Due, _ plan: SensorEndPlan)
+        -> UNMutableNotificationContent
+    {
         let content = UNMutableNotificationContent()
         let at = Clock.time(plan.end, locale: L10n.regionLocale, zone: plan.zone)
         var calendar = Calendar(identifier: .gregorian)
@@ -257,7 +275,8 @@ final class SensorNotices {
                 default: L10n.t("Sensor ends on \(plan.end.formatted(day)) at \(at)")
                 }
             content.body =
-                due.note == .spare ? L10n.t("Take your spare sensor with you") : L10n.t("Have a new sensor ready.")
+                due.note == .spare
+                ? L10n.t("Take your spare sensor with you") : L10n.t("Have a new sensor ready.")
         }
         content.sound = .default
         content.interruptionLevel = .active

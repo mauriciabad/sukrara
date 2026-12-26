@@ -463,6 +463,15 @@ public actor NightscoutSource: NightscoutSourcing {
         try? await history.file.save(s)
     }
 
+    /// The log of `site`'s history couldn't be read when it was opened: once it can be, it and the one of since are one.
+    private func lookAgain(_ site: String) async {
+        guard let file = histories[site]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: site)
+        await file.taken()
+        guard histories.key == site, let log = histories[site]?.log else { return }
+        await publishLog(log)
+    }
+
     /// The site read stays in its folder, listed from now on.
     private func leave() {
         guard let log = histories.current?.log else { return }
@@ -502,7 +511,8 @@ public actor NightscoutSource: NightscoutSourcing {
             let was = await opened(old)
             let had = await opened(new)
             do {
-                let there = try await had.readings.load(since: .distantPast)
+                let there = try await had.readings.all()
+                guard await !had.file.isUnread else { throw CocoaError(.fileReadUnknown) }
                 if !there.isEmpty { try await was.readings.merge(there) }
                 var log = was.log
                 log.move(to: new, joining: had.log.holds ? had.log : nil)
@@ -574,6 +584,7 @@ public actor NightscoutSource: NightscoutSourcing {
 
     /// Readings since the newest stored one (24 hours at first and after a gap), then the treatments both ways.
     private func pull(_ root: URL, config: NightscoutConfig, gen: Int) async throws {
+        await lookAgain(Self.root(config))
         let now = clock.now
         let newest = current.readings.last?.t
         let since = max(newest ?? .distantPast, now.addingTimeInterval(-Self.backfill))

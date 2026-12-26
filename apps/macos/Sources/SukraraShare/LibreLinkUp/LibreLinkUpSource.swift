@@ -549,6 +549,18 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             KeptHistory.id(.libreLinkUp, patient), new: LibreLinkUpState(patient: patient), in: kept, clock: clock)
     }
 
+    /// The log of `patient`'s history couldn't be read when it was opened: once it can be, it and the one of since are one.
+    private func lookAgain(_ patient: String) async {
+        guard let file = histories[patient]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: patient)
+        await file.taken()
+        guard histories.key == patient, let log = histories[patient]?.log else { return }
+        var snap = current
+        snap.treatments = log.live
+        snap.deleted = log.deleted
+        publish(snap)
+    }
+
     /// Whoever was read stays in their folder, listed from now on.
     private func leave() {
         guard let log = histories.current?.log else { return }
@@ -667,6 +679,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
 
     /// One round: the session, whom the account follows (now and then), then the graph.
     private func cycle(_ patient: String, gen: Int) async -> Cycle {
+        await lookAgain(patient)
         let first = await session(gen: gen)
         guard case .ready(var ready) = first else { return Self.failed(first) }
         let now = clock.now

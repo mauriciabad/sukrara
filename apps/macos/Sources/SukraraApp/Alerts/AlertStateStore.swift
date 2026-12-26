@@ -8,7 +8,7 @@ import os
 
 /// What of the alerts survives a relaunch: the engine's open episodes and this Mac's mutes (`AlertEngine.Snapshot`),
 /// the mirrored wearer's alerts and their mutes (`AlertMirror`). Not the settings: those are the `alerts` setting.
-struct AlertState: Codable, Equatable {
+nonisolated struct AlertState: Codable, Equatable {
     static let formatVersion = 1
     var v = AlertState.formatVersion
     var engine: AlertEngine.Snapshot
@@ -54,27 +54,44 @@ protocol AlertStateStoring {
 }
 
 /// `~/Library/Application Support/app.mauri.sukrara/alert-state.json`, written atomically.
-struct AlertStateFile: AlertStateStoring {
-    let url: URL
+///
+/// When it is there and can't be read, the rules start as with none: alerts on, nothing muted, nothing rang yet. What they
+/// keep from then on goes beside it (`KeptFile`) and is what counts, now and after a restart. Once the file can be read, what it
+/// said is dropped, not joined: it is about a moment that is over, and a Mute that came back later by itself would silence an
+/// alert that the person sees as on. At worst an alert rings once more, or a Mute has to be chosen again.
+final class AlertStateFile: AlertStateStoring {
+    private var file: KeptFile<AlertState>
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "alerts")
 
     init(paths: SukraraPaths) {
-        url = paths.appSupport.appending(path: "alert-state.json", directoryHint: .notDirectory)
+        file = KeptFile(
+            paths.appSupport.appending(path: "alert-state.json", directoryHint: .notDirectory),
+            decode: { data in
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .secondsSince1970
+                guard StoreFiles.makesSense(data) else { throw CocoaError(.coderInvalidValue) }
+                return try decoder.decode(AlertState.self, from: data)
+            },
+            encode: { state in
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                encoder.dateEncodingStrategy = .secondsSince1970
+                return try encoder.encode(state)
+            }, join: { $1 })
     }
 
-    /// An unreadable file is copied aside (`alert-state.json.corrupt-<unix s>`) before the next save replaces it, so
+    /// A damaged file is copied aside (`alert-state.json.corrupt-<unix s>`) before the next save replaces it, so
     /// what went wrong can still be looked at; one of another version is simply replaced.
     func load(now: Date) -> AlertState? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        guard StoreFiles.makesSense(data), let state = try? decoder.decode(AlertState.self, from: data) else {
-            let issue = StoreFiles.quarantine(url, now: now)
+        let state = file.read(now: now)
+        if let issue = file.issue {
             Self.log.error(
-                "alert state unreadable, kept as \(issue.quarantined?.lastPathComponent ?? "nothing", privacy: .public): starting with alerts on and nothing muted"
+                "alert state damaged, kept as \(issue.quarantined?.lastPathComponent ?? "it is", privacy: .public): starting with alerts on and nothing muted"
             )
-            return nil
+        } else if file.isUnread {
+            Self.log.error("alert state can't be read now: starting with alerts on and nothing muted")
         }
+        guard let state else { return nil }
         guard state.v == AlertState.formatVersion, state.engine.v == AlertEngine.Snapshot.formatVersion else {
             Self.log.error("alert state of another version: starting with alerts on and nothing muted")
             return nil
@@ -85,14 +102,7 @@ struct AlertStateFile: AlertStateStoring {
     func load() -> AlertState? { load(now: Date()) }
 
     func save(_ state: AlertState) {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        encoder.dateEncodingStrategy = .secondsSince1970
-        do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(state).write(to: url, options: .atomic)
-        } catch {
+        do { try file.save(state, now: Date()) } catch {
             Self.log.error("alert state not saved: \(error.localizedDescription, privacy: .public)")
         }
     }

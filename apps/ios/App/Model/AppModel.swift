@@ -9,7 +9,8 @@ import SukraraGraph
 
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
-    case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
+    case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing,
+        scan, signIn,
         signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
 }
 
@@ -67,6 +68,8 @@ final class AppModel {
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
+    /// `Fact.unread`.
+    private(set) var cannotReadFile = false
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
     /// The links of the invites that wait, to show one again.
@@ -166,6 +169,7 @@ final class AppModel {
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .unread(let it): cannotReadFile = it
         case .sharing(let it):
             sharing = it
             tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))
@@ -207,7 +211,8 @@ final class AppModel {
     /// what was deleted or taken back: there is no mark to look at.
     var logged: Logged? {
         [change, oneTap].compactMap(\.self).max { $0.at < $1.at }.flatMap { change in
-            guard change.kind != .deleted, let entry = treatments.first(where: { $0.id == change.entries.last?.id })
+            guard change.kind != .deleted,
+                let entry = treatments.first(where: { $0.id == change.entries.last?.id })
             else { return nil }
             return Logged(t: TimeInterval(entry.t), at: change.at)
         }
@@ -230,7 +235,8 @@ final class AppModel {
     /// The card's whole input at `now`.
     func card(at now: Date) -> CardData {
         CardData.of(
-            readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why, pump: pump,
+            readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why,
+            pump: pump,
             now: now)
     }
 
@@ -245,7 +251,9 @@ final class AppModel {
             if readings[middle].t < t { low = middle + 1 } else { high = middle }
         }
         let near = [low - 1, low].filter(readings.indices.contains).map { readings[$0] }
-        return near.min { abs($0.t - t) < abs($1.t - t) }.flatMap { abs($0.t - t) <= 15 * 60 ? $0 : nil }
+        return near.min { abs($0.t - t) < abs($1.t - t) }.flatMap {
+            abs($0.t - t) <= 15 * 60 ? $0 : nil
+        }
     }
 
     // MARK: The log
@@ -254,8 +262,12 @@ final class AppModel {
     private var origin: Treatment.Origin { source.isLinked ? .follower : .phone }
 
     /// New entries, all at `t` (epoch s).
-    func add(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) async -> Problem? {
-        let new = entries.map { Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin) }
+    func add(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) async
+        -> Problem?
+    {
+        let new = entries.map {
+            Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin)
+        }
         if let problem = problem(.log, await logic.log(new)) { return problem }
         change = LogChange(.added, new)
         return nil
@@ -263,7 +275,8 @@ final class AppModel {
 
     /// *15g carbs* in a low's block: saved at once.
     func logCarbs(_ grams: Double) async -> Problem? {
-        let entry = Treatment(k: .carbs, a: grams, t: Int64(now.timeIntervalSince1970), u: stamp, o: origin)
+        let entry = Treatment(
+            k: .carbs, a: grams, t: Int64(now.timeIntervalSince1970), u: stamp, o: origin)
         if let problem = problem(.log, await logic.log([entry])) { return problem }
         oneTap = LogChange(.added, [entry])
         return nil
@@ -311,8 +324,12 @@ final class AppModel {
         problem(.mute, await logic.mute(side, minutes: minutes))
     }
     func unmute(_ side: AlertSide) async -> Problem? { problem(.unmute, await logic.unmute(side)) }
-    func repeatLess(_ side: AlertSide) async -> Problem? { problem(.repeating, await logic.repeatLess(side)) }
-    func repeatAsUsual(_ side: AlertSide) async -> Problem? { problem(.repeating, await logic.repeatAsUsual(side)) }
+    func repeatLess(_ side: AlertSide) async -> Problem? {
+        problem(.repeating, await logic.repeatLess(side))
+    }
+    func repeatAsUsual(_ side: AlertSide) async -> Problem? {
+        problem(.repeating, await logic.repeatAsUsual(side))
+    }
     func muteAll(_ mute: MuteAll) async -> Problem? { problem(.mute, await logic.muteAll(mute)) }
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
     /// The rules this iPhone would alert by with `alerts` set.
@@ -343,7 +360,9 @@ final class AppModel {
         case .starting, .notYours, .never, .unreadable: false
         }
     }
-    func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
+    func set(alerts: AlertSettings) async -> Problem? {
+        problem(.settings, await logic.set(alerts: alerts))
+    }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
         problem(.settings, await logic.set(sensorEnd: sensorEnd))
@@ -355,7 +374,9 @@ final class AppModel {
         problem(.choose, await logic.choose(person, kind))
     }
     func lookUp(invite: String) async -> Result<InviteFacts, Problem.Error> {
-        await logic.lookUp(invite: invite).mapError { Problem.Error(problem: Problem(doing: .invite, why: $0)) }
+        await logic.lookUp(invite: invite).mapError {
+            Problem.Error(problem: Problem(doing: .invite, why: $0))
+        }
     }
     /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page is
     /// known: a link may have started the app.
@@ -367,7 +388,11 @@ final class AppModel {
         guard url.isInvite else { return }
         fileDesk?.stepAside()
         // tapped twice: its page is there, and what was typed on it stays
-        if case .found(let shown)? = openedInvite, shown.link.inviteCode == url.absoluteString.inviteCode { return }
+        if case .found(let shown)? = openedInvite,
+            shown.link.inviteCode == url.absoluteString.inviteCode
+        {
+            return
+        }
         lookUp?.cancel()
         opening = .lookingUp
         lookUp = Task {
@@ -384,7 +409,8 @@ final class AppModel {
     /// What the first start's way goes by.
     var wayFacts: StartWay.Facts {
         StartWay.Facts(
-            isKnown: isReady && knowsPhone, invite: openedInvite, asked: asked, source: source, phone: phone)
+            isKnown: isReady && knowsPhone, invite: openedInvite, asked: asked, source: source,
+            phone: phone)
     }
     /// The page that looks it up was left.
     func leaveOpenedInvite() {
@@ -407,7 +433,9 @@ final class AppModel {
         case .none, .declined, .revoked, .inviteUsed, .inviteExpired, .broken: nil
         }
     }
-    func signIn(_ login: SourceLogin) async -> Result<SignedIn, SignInTrouble> { await logic.accounts.signIn(login) }
+    func signIn(_ login: SourceLogin) async -> Result<SignedIn, SignInTrouble> {
+        await logic.accounts.signIn(login)
+    }
     func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> {
         await logic.accounts.signInAgain(kind)
     }
@@ -415,8 +443,12 @@ final class AppModel {
         problem(.choose, await logic.accounts.read(person, from: kind))
     }
     func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
-    func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
-    func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
+    func signOut(_ kind: SourceKind) async -> Problem? {
+        problem(.signOut, await logic.accounts.signOut(kind))
+    }
+    func keepCurrentSource() async -> Problem? {
+        problem(.choose, await logic.accounts.keepCurrent())
+    }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }
     func stopFollowing() async -> Problem? { problem(.stopFollowing, await logic.stopFollowing()) }
     func scanSensor() async -> Result<ScanOutcome, Problem.Error> {
@@ -430,8 +462,12 @@ final class AppModel {
     // MARK: Your own glucose, for others
 
     /// `name`: how they see you, when it was never said.
-    func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<SentInvite, Problem.Error> {
-        if let name, let problem = await set(name: name) { return .failure(Problem.Error(problem: problem)) }
+    func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<
+        SentInvite, Problem.Error
+    > {
+        if let name, let problem = await set(name: name) {
+            return .failure(Problem.Error(problem: problem))
+        }
         return await logic.sharing.invite(label: label, canAdd: canAdd)
             .map(\.invite)
             .mapError { Problem.Error(problem: Problem(doing: .inviteSomeone, why: $0)) }
@@ -448,8 +484,12 @@ final class AppModel {
     func set(canAdd: Bool, for follower: Follower) async -> Problem? {
         problem(.sharing, await logic.sharing.set(canAdd: canAdd, for: follower.id))
     }
-    func set(name: String) async -> Problem? { problem(.sharing, await logic.sharing.set(name: name)) }
-    func set(sharing isOn: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(on: isOn)) }
+    func set(name: String) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(name: name))
+    }
+    func set(sharing isOn: Bool) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(on: isOn))
+    }
     func stopSharing() async -> Problem? { problem(.stopSharing, await logic.sharing.stop()) }
     func shareFromHere() async -> Problem? { problem(.sharing, await logic.sharing.goOn()) }
     func sawWhoLeft() async { if sharing?.left.isEmpty == false { await logic.sharing.sawWhoLeft() } }
@@ -507,7 +547,8 @@ nonisolated extension URL {
         return switch parts?.scheme {
         // the other places the Mac's widget opens (`SukraraIDs.Link`)
         case SukraraIDs.urlScheme: !["open", "treatment"].contains(parts?.host)
-        case "https": "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
+        case "https":
+            "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
         default: false
         }
     }

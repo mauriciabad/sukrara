@@ -19,6 +19,8 @@ public struct FollowerStores: Sendable {
     /// Takes a kept history of the wearer joined back into the (empty) stores: following the same person again shows
     /// what was kept at the leave (`KeptHistory`). nil = nothing kept.
     public var restore: (@Sendable (_ identity: String) async -> Void)?
+    /// The files that can't be read for long (`UnreadFiles`).
+    public var unread: @Sendable (_ now: Date) -> [StoreIssue] = { _ in [] }
 
     public init(
         readings: any ReadingsStoring, treatments: any TreatmentStoring, sensor: SensorStateStore,
@@ -38,7 +40,7 @@ public struct FollowerStores: Sendable {
     public static func files(_ paths: SukraraPaths, clock: any TimeSource) -> FollowerStores {
         let readings = ReadingsFileStore(directory: paths.appSupport, clock: clock)
         let treatments = TreatmentFileStore(directory: paths.appSupport, clock: clock)
-        return FollowerStores(
+        var stores = FollowerStores(
             readings: readings, treatments: treatments,
             sensor: SensorStateStore(url: paths.sensorFile, clock: clock),
             settings: WearerSettingsStore(url: paths.wearerSettingsFile, clock: clock),
@@ -50,15 +52,18 @@ public struct FollowerStores: Sendable {
             },
             restore: { identity in
                 let id = KeptHistory.id(.sukrara, identity)
-                let log = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
-                    .load()
-                // the kept ones go only once they are written here (a full disk refuses that)
+                let theirs = TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
+                // the kept ones go only once they are written here (a full disk refuses that, and so does a file of theirs that
+                // can't be read now)
                 do {
+                    let log = try await theirs.all()
                     try await KeptHistory.restore(id, into: readings, in: paths.kept)
                     if !log.entries.isEmpty { try await treatments.save(log) }
                 } catch { return }
                 KeptHistory.delete(id, in: paths.kept)
             })
+        stores.unread = { UnreadFiles.shared.lasting(in: paths.appSupport, now: $0) }
+        return stores
     }
 }
 
@@ -625,8 +630,8 @@ public actor FollowerRuntime: FollowerService {
     private func wipeStores() async {
         try? await stores.readings.removeAll()
         try? await stores.treatments.removeAll()
-        try? await stores.sensor.save(nil)
-        try? await stores.settings.save(nil)
+        await stores.sensor.remove()
+        await stores.settings.remove()
     }
 
     // MARK: - connections
@@ -1005,10 +1010,11 @@ public actor FollowerRuntime: FollowerService {
         }
         let since = clock.now.addingTimeInterval(-Self.snapshotWindow)
         let log = (try? await stores.treatments.load()) ?? FollowedTreatments()
-        let issues = [
-            await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
-            await stores.settings.issue,
-        ].compactMap { $0 }
+        let issues =
+            [
+                await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
+                await stores.settings.issue,
+            ].compactMap { $0 }.filter { $0.quarantined != nil } + stores.unread(clock.now)
         var snapshot = FollowerSnapshot(
             link: link, readings: (try? await stores.readings.load(since: since)) ?? [],
             sensor: await stores.sensor.load(), treatments: log.log.live.reversed(), unsentTreatments: log.unsentCount,

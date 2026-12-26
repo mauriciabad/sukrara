@@ -11,6 +11,10 @@ public protocol ReadingsStoring: Sendable {
     func load(from: Date, to: Date) async throws -> [Reading]
     /// The oldest one's time; nil = none is stored.
     func oldest() async throws -> Date?
+    /// Every reading, for whoever puts them elsewhere and then deletes them here: throws when a file of them can't be read now.
+    func all() async throws -> [Reading]
+    /// True once after a file that couldn't be read has been: a view that was loaded before lacks what it had.
+    func cameBack() async -> Bool
     /// Adds readings; one per timestamp: the first reading stored for a `t` is kept (the sync fixtures' rule).
     func merge(_ readings: [Reading]) async throws
     /// Adds readings from a source that may correct one (the wearer's phone, CareLink): another value at a stored `t`
@@ -28,6 +32,10 @@ extension ReadingsStoring {
     }
 
     public func oldest() async throws -> Date? { try await load(since: .distantPast).first?.t }
+
+    public func all() async throws -> [Reading] { try await load(since: .distantPast) }
+
+    public func cameBack() async -> Bool { false }
 }
 
 /// The treatment log under `SukraraPaths.appSupport` (`TreatmentFileStore`).
@@ -56,14 +64,18 @@ public protocol SettingsStoring: Sendable {
     func set<Value>(_ value: Value, for spec: SettingSpec<Value>)
 }
 
-/// A file that couldn't be read and was moved aside (`<name>.corrupt-<unix s>`): shown to the person, never
-/// silently treated as "no data".
+/// A damaged file that was moved aside (`<name>.corrupt-<unix s>`), or one that can't be read for long (`isUnread`): shown to
+/// the person, never silently treated as "no data".
 public struct StoreIssue: Sendable, Hashable {
     public var file: String
+    /// nil = there is no copy: the file is where it was.
     public var quarantined: URL?
+    /// It is there, and what comes is kept beside it until it can be read (`UnreadFiles`).
+    public var isUnread: Bool
 
-    public init(file: String, quarantined: URL?) {
+    public init(file: String, quarantined: URL?, isUnread: Bool = false) {
         self.file = file
         self.quarantined = quarantined
+        self.isUnread = isUnread
     }
 }
