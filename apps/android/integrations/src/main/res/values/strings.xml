@@ -32,8 +32,8 @@
 
     <!-- Share with apps -->
     <string name="in_apps_title">Share with apps</string>
-    <string name="in_apps_intro_wearer">Your glucose in other apps: your clinic through LibreView, your own Nightscout site, your Garmin watch, apps on this phone, Health Connect, and a file for your clinic.</string>
-    <string name="in_apps_intro_follower">The glucose of the person you follow in other apps: your Garmin watch, apps on this phone, and a file.</string>
+    <string name="in_apps_intro_wearer">Your glucose in other apps: your clinic through LibreView, your own Nightscout site, your watch, apps on this phone, Health Connect, and a file for your clinic.</string>
+    <string name="in_apps_intro_follower">The glucose of the person you follow in other apps: your watch, apps on this phone, and a file.</string>
     <string name="in_apps_nightscout_group" translatable="false">Nightscout</string>
     <string name="in_apps_clinic_group">Your clinic</string>
     <string name="in_apps_watch_group">Watches</string>
@@ -117,9 +117,9 @@
     <string name="in_pebble_gravel" translatable="false">Gravel</string>
     <string name="in_pebble_sukrara" translatable="false">Sukrara</string>
     <string name="in_pebble_keywords">watch, smartwatch, watch face, watch app, plugin, Gravel, Core Devices, Pebble Time 2, Pebble Round 2, Pebble 2 Duo</string>
-    <string name="in_pebble_intro">Sukrara on your Pebble shows what this phone shows, and its alerts vibrate there too. Other makers\' watch faces can show your glucose as well.</string>
+    <string name="in_pebble_intro">Sukrara on your Pebble shows what this phone shows, and its alerts vibrate there. Other makers\' watch faces can show your glucose too.</string>
     <string name="in_pebble_test_title">Only for testing</string>
-    <string name="in_pebble_test">Sukrara for Pebble isn\'t in Pebble\'s store yet: only who has its files can install it. Published versions of Sukrara don\'t have this page.</string>
+    <string name="in_pebble_test">Sukrara for Pebble isn\'t in Pebble\'s store yet, only in files for testing. Published versions of Sukrara don\'t have this page.</string>
     <string name="in_pebble_switch">Send to your Pebble</string>
     <string name="in_pebble_open">Open %1$s</string>
     <string name="in_pebble_no_app">Needs the Pebble app or Gravel on this phone</string>
@@ -144,8 +144,12 @@
     <string name="in_pebble_get_gravel">On F-Droid. Sukrara\'s app and watch face work with it</string>
     <string name="in_pebble_get_pebble">On Google Play. Only other makers\' watch faces can show your glucose with it, for now</string>
     <string name="in_pebble_unchecked_title">Pebble\'s own app gets no glucose yet</string>
-    <string name="in_pebble_unchecked">Sukrara sends only to an app it can confirm, and it can\'t confirm this one yet. With Gravel it can. Until then, other makers\' watch faces can show your glucose, and your alerts reach the watch while Separate alert notifications is on.</string>
-    <string name="in_pebble_unchecked_alerts">Turn on in Alerts</string>
+    <string name="in_pebble_unchecked">Sukrara sends only to an app it can confirm is the real one. It can\'t confirm this one yet; with Gravel it can. Until then, other makers\' watch faces can show your glucose.</string>
+    <string name="in_pebble_separate">Separate alert notifications</string>
+    <string name="in_pebble_separate_on">On: your alerts reach the watch as notifications</string>
+    <string name="in_pebble_separate_off">Off: your alerts don\'t reach the watch</string>
+    <string name="in_pebble_alerts_ours">Alerts in Sukrara\'s watch app</string>
+    <string name="in_pebble_needs_allowed">Needs Sukrara allowed in %1$s</string>
     <string name="in_pebble_access_title">%1$s can\'t read your notifications</string>
     <string name="in_pebble_access_open">An alert reaches the watch only while Sukrara is open there.</string>
     <string name="in_pebble_access_none">Your alerts don\'t reach the watch.</string>
@@ -166,8 +170,8 @@
     <string name="in_pebble_needs_gravel">Needs Gravel</string>
     <string name="in_pebble_needs_pebble">Needs Pebble\'s own app</string>
     <string name="in_pebble_faces_group">Other makers\' watch faces</string>
-    <string name="in_pebble_faces_read">Other makers\' watch faces read it at %1$s</string>
-    <string name="in_pebble_faces_connected">Other makers\' watch faces can read it</string>
+    <string name="in_pebble_faces_read">Other makers\' watch faces read your glucose at %1$s</string>
+    <string name="in_pebble_faces_connected">Other makers\' watch faces can show your glucose</string>
     <string name="in_pebble_plugin">Sukrara\'s plugin</string>
     <string name="in_pebble_plugin_connect">In the Pebble app, open the plugin\'s settings and tap Connect</string>
     <string name="in_pebble_plugin_read">Read your glucose at %1$s</string>

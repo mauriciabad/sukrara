@@ -478,7 +478,7 @@ fun OpenRow(
         Icon(
             painterResource(R.drawable.ds_ic_open_in_new),
             contentDescription = null,
-            Modifier.padding(start = 8.dp).size(20.dp),
+            Modifier.padding(start = 8.dp).size(20.dp).alphaForEnabled(rowGrey(greyed).usable),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     },

@@ -32,8 +32,8 @@
 
     <!-- Share with apps -->
     <string name="in_apps_title">Compartir con apps</string>
-    <string name="in_apps_intro_wearer">Tu glucosa en otras apps: tu clínica a través de LibreView, tu propio sitio de Nightscout, tu reloj Garmin, apps de este móvil, Health Connect y un archivo para tu clínica.</string>
-    <string name="in_apps_intro_follower">La glucosa de la persona a la que sigues en otras apps: tu reloj Garmin, apps de este móvil y un archivo.</string>
+    <string name="in_apps_intro_wearer">Tu glucosa en otras apps: tu clínica a través de LibreView, tu propio sitio de Nightscout, tu reloj, apps de este móvil, Health Connect y un archivo para tu clínica.</string>
+    <string name="in_apps_intro_follower">La glucosa de la persona a la que sigues en otras apps: tu reloj, apps de este móvil y un archivo.</string>
     <string name="in_apps_clinic_group">Tu clínica</string>
     <string name="in_apps_watch_group">Relojes</string>
     <string name="in_apps_phone_group">Apps de este móvil</string>
@@ -112,9 +112,9 @@
     <string name="in_garmin_waiting">Esperando la próxima lectura</string>
     <!-- Compartir con apps › Pebble (docs/68) -->
     <string name="in_pebble_keywords">reloj, reloj inteligente, esfera, app de reloj, plugin, Gravel, Core Devices, Pebble Time 2, Pebble Round 2, Pebble 2 Duo</string>
-    <string name="in_pebble_intro">Sukrara en tu Pebble muestra lo mismo que este móvil, y sus alertas también vibran ahí. Las esferas de otros autores también pueden mostrar tu glucosa.</string>
+    <string name="in_pebble_intro">Sukrara en tu Pebble muestra lo mismo que este móvil, y sus alertas vibran ahí. Las esferas de otros autores también pueden mostrar tu glucosa.</string>
     <string name="in_pebble_test_title">Solo para pruebas</string>
-    <string name="in_pebble_test">Sukrara para Pebble aún no está en la tienda de Pebble: solo puede instalarla quien tiene sus archivos. Las versiones publicadas de Sukrara no tienen esta página.</string>
+    <string name="in_pebble_test">Sukrara para Pebble aún no está en la tienda de Pebble, solo en archivos de prueba. Las versiones publicadas de Sukrara no tienen esta página.</string>
     <string name="in_pebble_switch">Enviar a tu Pebble</string>
     <string name="in_pebble_open">Abrir %1$s</string>
     <string name="in_pebble_no_app">Necesita la app Pebble o Gravel en este móvil</string>
@@ -139,8 +139,12 @@
     <string name="in_pebble_get_gravel">En F-Droid. La app y la esfera de Sukrara funcionan con ella</string>
     <string name="in_pebble_get_pebble">En Google Play. Por ahora, con ella solo pueden mostrar tu glucosa las esferas de otros autores</string>
     <string name="in_pebble_unchecked_title">La app Pebble aún no recibe glucosa</string>
-    <string name="in_pebble_unchecked">Sukrara solo envía a una app que puede comprobar, y esta aún no puede. Gravel sí. Mientras tanto, las esferas de otros autores pueden mostrar tu glucosa, y tus alertas llegan al reloj si Notificaciones de alerta separadas está activado.</string>
-    <string name="in_pebble_unchecked_alerts">Activar en Alertas</string>
+    <string name="in_pebble_unchecked">Sukrara solo envía a una app si puede comprobar que es la auténtica. Con esta aún no puede; con Gravel sí. Mientras tanto, las esferas de otros autores pueden mostrar tu glucosa.</string>
+    <string name="in_pebble_separate">Notificaciones de alerta separadas</string>
+    <string name="in_pebble_separate_on">Activado: tus alertas llegan al reloj como notificaciones</string>
+    <string name="in_pebble_separate_off">Desactivado: tus alertas no llegan al reloj</string>
+    <string name="in_pebble_alerts_ours">Alertas en la app de reloj de Sukrara</string>
+    <string name="in_pebble_needs_allowed">Necesita que des permiso a Sukrara en %1$s</string>
     <string name="in_pebble_access_title">%1$s no puede leer tus notificaciones</string>
     <string name="in_pebble_access_open">Una alerta solo llega al reloj mientras Sukrara está abierta en él.</string>
     <string name="in_pebble_access_none">Tus alertas no llegan al reloj.</string>
@@ -161,8 +165,8 @@
     <string name="in_pebble_needs_gravel">Necesita Gravel</string>
     <string name="in_pebble_needs_pebble">Necesita la app Pebble</string>
     <string name="in_pebble_faces_group">Esferas de otros autores</string>
-    <string name="in_pebble_faces_read">Las esferas de otros autores la leyeron a las %1$s</string>
-    <string name="in_pebble_faces_connected">Las esferas de otros autores pueden leerla</string>
+    <string name="in_pebble_faces_read">Las esferas de otros autores leyeron tu glucosa a las %1$s</string>
+    <string name="in_pebble_faces_connected">Las esferas de otros autores pueden mostrar tu glucosa</string>
     <string name="in_pebble_plugin">Plugin de Sukrara</string>
     <string name="in_pebble_plugin_connect">En la app Pebble, abre los ajustes del plugin y toca Conectar</string>
     <string name="in_pebble_plugin_read">Leyó tu glucosa a las %1$s</string>

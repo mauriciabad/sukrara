@@ -2901,7 +2901,7 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
 **The page** (a development build; a published one must not have it, nor find it)
 - [ ] Gravel on the phone: from off to a value on the wrist by what the page says alone, with no help. Each line under the switch goes by itself when it is solved, without leaving the page.
 - [ ] Its button opens Gravel; while not allowed, Sukrara's page in it (`pebble://permission-requests/…`, read in the source only).
-- [ ] Pebble's own app instead: does the notice read calmly, and is it clear what works? *Turn on in Alerts* lands on *Separate alert notifications*, flashed, and the button is gone on the way back.
+- [ ] Pebble's own app instead: does the notice read calmly, and is it clear what works? The row *Separate alert notifications* lands on that setting in Settings › Alerts, flashed, and says the new state on the way back.
 - [ ] Take the app's *notification access* away: the page says so on the way back; *Allow* opens Android's page.
 - [ ] Each of the four louder options, one at a time, on a wrist: does it do what its line says, no more?
 - [ ] TalkBack: the question's number is read digit by digit; each greyed row says why.

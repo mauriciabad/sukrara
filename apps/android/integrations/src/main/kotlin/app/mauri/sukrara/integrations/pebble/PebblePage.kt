@@ -51,6 +51,7 @@ import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.GreyedBelow
 import app.mauri.sukrara.designsystem.rows.InfoRow
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
+import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.RowButton
@@ -230,6 +231,7 @@ fun PebbleContent(
             Modifier.padding(NoticeDefaults.PageMargins),
             title = stringResource(R.string.in_pebble_test_title),
             tone = NoticeTone.Note,
+            icon = DsR.drawable.ds_ic_info,
         )
     }
     val todo = todoText(status)
@@ -261,16 +263,7 @@ fun PebbleContent(
             Modifier.padding(NoticeDefaults.PageMargins),
             title = stringResource(R.string.in_pebble_unchecked_title),
             tone = NoticeTone.Note,
-            action = NoticeAction(stringResource(R.string.in_pebble_unchecked_alerts), actions.openAlerts).takeUnless { ui.separateAlerts },
-        )
-    }
-    if (ui.deaf && here != null) {
-        NoticeCard(
-            stringResource(if (ui.unchecked) R.string.in_pebble_access_none else R.string.in_pebble_access_open),
-            Modifier.padding(NoticeDefaults.PageMargins),
-            title = stringResource(R.string.in_pebble_access_title, stringResource(here.nameRes)),
-            tone = NoticeTone.Warning,
-            action = NoticeAction(stringResource(R.string.in_pebble_access_allow), actions.openAccess),
+            icon = DsR.drawable.ds_ic_info,
         )
     }
     GreyedBelow(greyedBySwitch(s.on)) {
@@ -351,16 +344,46 @@ private fun GetGroup(actions: PebbleActions) =
         )
     }
 
+/**
+ * *Alerts*: with Gravel, how Sukrara gives them; with Pebble's own app they only come as notifications, by the setting of
+ * Settings › Alerts, and what Sukrara's watch app could do stays there greyed.
+ */
 @Composable
 private fun AlertRows(
     ui: PebbleUi,
     actions: PebbleActions,
 ) {
     val s = ui.link.settings
+    val app = ui.here?.let { stringResource(it.nameRes) }.orEmpty()
+    // both work whatever the main switch says: Android's own page, and a setting of all alerts
+    UsableAnyway {
+        if (ui.deaf) {
+            NoticeCard(
+                stringResource(if (ui.unchecked) R.string.in_pebble_access_none else R.string.in_pebble_access_open),
+                Modifier.padding(NoticeDefaults.PageMargins),
+                title = stringResource(R.string.in_pebble_access_title, app),
+                tone = NoticeTone.Warning,
+                action = NoticeAction(stringResource(R.string.in_pebble_access_allow), actions.openAccess),
+            )
+        }
+        if (ui.unchecked) {
+            SettingsGroup(title = stringResource(R.string.in_pebble_alerts_group)) {
+                NavigationRow(
+                    stringResource(R.string.in_pebble_separate),
+                    actions.openAlerts,
+                    summary = stringResource(if (ui.separateAlerts) R.string.in_pebble_separate_on else R.string.in_pebble_separate_off),
+                    icon = DsR.drawable.ds_ic_notification_add,
+                )
+            }
+        }
+    }
+    val heard = ui.link.heard.isNotEmpty()
     val needs =
         greyedUnless(!ui.unchecked, stringResource(R.string.in_pebble_needs_gravel))
-            ?: greyedUnless(ui.link.heard.isNotEmpty(), stringResource(R.string.in_pebble_needs_open))
-    SettingsGroup(title = stringResource(R.string.in_pebble_alerts_group), greyed = needs) {
+            ?: greyedUnless(heard || !ui.link.notAllowed, stringResource(R.string.in_pebble_needs_allowed, app))
+            ?: greyedUnless(heard, stringResource(R.string.in_pebble_needs_open))
+    val title = if (ui.unchecked) R.string.in_pebble_alerts_ours else R.string.in_pebble_alerts_group
+    SettingsGroup(title = stringResource(title), greyed = needs) {
         SwitchRow(
             stringResource(R.string.in_pebble_alerts),
             s.alerts,

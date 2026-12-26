@@ -46,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
@@ -172,6 +173,8 @@ class PebblePageTest {
                 if (asks) PebbleConnectDialog("8743") {}
             }
         }
+        // a dialog takes the size of its letters from the phone, not from the page under it
+        RuntimeEnvironment.setFontScale(fontScale)
         val repeats = mutableListOf<String>()
         for ((state, ui) in states) {
             current = ui
@@ -316,7 +319,7 @@ class PebblePageTest {
         state("cannot-read")
         tap(R.string.in_pebble_access_allow)
         state("pebble-own")
-        tap(R.string.in_pebble_unchecked_alerts)
+        tap(R.string.in_pebble_separate)
         tap(R.string.in_pebble_plugin)
         assertEquals(PebblePhoneApp.Pebble to PebbleApp.Plugin.id, opened.last())
         state("choose")
@@ -335,7 +338,8 @@ class PebblePageTest {
         assertEquals(1, ended)
         ui = works
         compose.waitForIdle()
-        compose.onNodeWithText(text(R.string.in_pebble_needs_pebble)).assertExists()
+        // drawn once, under the group's title; the row has it for TalkBack only
+        compose.onNode(hasText(text(R.string.in_pebble_needs_pebble)) and hasText(text(R.string.in_pebble_plugin))).assertExists()
     }
 
     /** The question shows the number and nothing but *Allow* is a yes. */

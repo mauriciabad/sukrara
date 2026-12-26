@@ -105,14 +105,14 @@ data class NotificationPagePrefs(
     val rootColor: Boolean,
     /** Alerts ring in the glucose notification (*Separate alert notifications* off). */
     val alertsInside: Boolean,
-    /** A Pebble gets the alerts (`SettingsDeps.alertsOnPebble`), so [alertsInside] is off by itself. */
-    val alertsOnPebble: Boolean = false,
     /** *What the text shows* in the chip and the text (`pump.iobBeside`), as stored. */
     val shows: BarText = BarText.GLUCOSE,
     /** The person's own glucose and active insulin now, for *Your data*. */
     val yours: BarScene = BarScene(null, null, null, GraphConfig()),
     /** *Use root* is on (Settings › Advanced › Root). */
     val useRoot: Boolean = true,
+    /** A Pebble gets the alerts (`SettingsDeps.alertsOnPebble`), so [alertsInside] is off by itself. */
+    val alertsOnPebble: Boolean = false,
 ) {
     /** The card's settings in use: the unit, the ranges, the arrow's look. */
     val config: GraphConfig get() = yours.config

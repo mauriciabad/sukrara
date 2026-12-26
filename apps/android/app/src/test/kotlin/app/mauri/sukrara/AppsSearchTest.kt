@@ -4,6 +4,7 @@
 package app.mauri.sukrara
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,6 +39,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.util.Locale
+import app.mauri.sukrara.feature.settings.R as SettingsR
 import app.mauri.sukrara.integrations.R as IntegrationsR
 
 /**
@@ -114,6 +117,18 @@ class AppsSearchTest {
         }
         SettingsHighlight.request(null)
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    /** The Pebble page's row to a setting of Settings › Alerts has that setting's name, in both languages (two modules' strings). */
+    @Test
+    fun thePebblePageNamesTheAlertSettingAsItsPageDoes() {
+        for (language in listOf("en", "es")) {
+            val c =
+                context.createConfigurationContext(
+                    Configuration(context.resources.configuration).apply { setLocale(Locale.of(language)) },
+                )
+            assertEquals(c.getString(SettingsR.string.st_alerts_separate), c.getString(IntegrationsR.string.in_pebble_separate))
+        }
     }
 
     /** A build without the Pebble page has neither its row nor its result. */
