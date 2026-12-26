@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraCore
+import SukraraGraph
 
 // Juggluco on the network this iPhone is on: an app on an Android phone, whose web server Sukrara reads over Wi-Fi. What the
 // other sources don't have is here; the rest is theirs (`Account`, `SignInTrouble`).
@@ -13,6 +15,16 @@ nonisolated struct JugglucoFacts: Equatable, Sendable {
     /// The sensor whose readings these are and the other one, while Juggluco reads two.
     var counts: String?
     var other: String?
+}
+
+/// The one that answered when a person looked for it: on a network with two they see whose it is before it is read.
+nonisolated struct FoundJuggluco: Equatable, Sendable {
+    var host: String
+    /// The sensor whose readings these are; nil = it hasn't said yet.
+    var sensor: String?
+    var newest: Reading?
+    /// It has a sensor of the one that is read already.
+    var isRead = false
 }
 
 /// Why Juggluco gives nothing.
@@ -53,6 +65,20 @@ nonisolated extension Words {
         case .notHomeAddress: String(localized: .running("Not an address on your network"))
         case .another: String(localized: .running("Another Juggluco answers on this network"))
         }
+    }
+
+    /// Where the one is that was found and what it reads: enough to see whose it is.
+    static func found(_ one: FoundJuggluco, _ unit: GlucoseUnit, now: Date) -> String {
+        let at = String(localized: .running("It answers at \(one.host)."))
+        let sensor = one.sensor.map { String(localized: .running("Its sensor is \($0).")) }
+        let newest = one.newest.map {
+            let number = Freshness.valueText($0.mgdl, unit: unit)  // card-ok: with its time, in a question
+            let value = "\(number) \(unit.symbol)"
+            let when = spokenTimeAndAge(Int64($0.t.timeIntervalSince1970), now: now)
+            return String(localized: .running("Its last reading: \(value), \(when)."))
+        }
+        let not = String(localized: .running("If it isn't the right one, type the address of the phone you want."))
+        return [at, sensor, newest, not].compactMap(\.self).joined(separator: " ")
     }
 
     /// What it means and what helps.

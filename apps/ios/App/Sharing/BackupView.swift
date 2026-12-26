@@ -150,6 +150,7 @@ struct RecoveryCodeSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
+    @State private var isShown = false
     @State private var code: String?
     @State private var hasFailed = false
     @State private var isCopied = false
@@ -196,14 +197,35 @@ struct RecoveryCodeSheet: View {
 
     private var form: some View {
         Section {
-            // seen while it is typed: with a slip in it the code would open nothing
-            TextField(text: $password) { Text("Password") }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+            // a secure field: no other maker's keyboard gets it. Shown on request, for with a slip in it the code would open nothing
+            HStack {
+                Group {
+                    if isShown {
+                        TextField(text: $password) { Text("Password") }
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    } else {
+                        SecureField(text: $password) { Text("Password") }
+                    }
+                }
+                .textContentType(.newPassword)
                 .submitLabel(.done)
                 .focused($isTyping)
                 .onSubmit { if RecoveryPassword.isEnough(password) { make() } }
                 .onAppear { isTyping = true }
+                Button {
+                    isShown.toggle()
+                    // another field, with the keyboard still up
+                    isTyping = true
+                } label: {
+                    Image(systemName: isShown ? "eye.slash" : "eye")
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 32)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(isShown ? .sharing("Hide Password") : .sharing("Show Password")))
+            }
         } header: {
             Text(.sharing("Choose a Password"))
         } footer: {

@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
-import SukraraShare
 import SukraraTesting
 import Synchronization
 import Testing
+
+@testable import SukraraShare
 
 /// The follower's Bluetooth path without a radio: the test plays the phones in range.
 final class FakeNearby: NearbyTransport {
@@ -303,6 +304,67 @@ final class FakeNearby: NearbyTransport {
                 return false
             })
         await runtime.stop()
+    }
+
+    /// An iPhone whose follow has ended looks for nobody: near any phone with Sukrara both would be woken for nothing, for ever.
+    /// Only while the person looks for one.
+    @Test(arguments: ["declined", "revoked", "inviteExpired"]) func anEndedFollowStopsLookingOnAnIPhone(
+        _ how: String
+    ) async throws {
+        let h = RuntimeHarness(now: v.now, hub: FakeRelayHub(stored: [v.event("invite")]))
+        let made = Mutex<[FakeNearby]>([])
+        let runtime = FollowerRuntime(
+            secrets: h.secrets, stores: h.stores, crypto: NostrSDKCrypto(), clock: h.clock,
+            me: Profile(name: "iPhone", avatar: nil), makeRelays: { _, _ in h.hub.connect() },
+            makeNearby: { _ in
+                let one = FakeNearby()
+                made.withLock { $0.append(one) }
+                return one
+            }, nearbyStays: true, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        func running() -> Int { made.withLock { $0.count { $0.stopped == 0 } } }
+        let crypto = NostrSDKCrypto()
+        await runtime.start()
+        #expect(running() == 0)
+        try await runtime.lookUpAndFollow(link: (v.derivations["invite"] as! [String: Any])["link"] as! String)
+        #expect(await eventually { running() == 1 })
+        let ended: LinkState
+        switch how {
+        case "inviteExpired":
+            ended = .inviteExpired
+            h.clock.advance(by: 40 * 86_400)
+            await runtime.reconnect()
+        default:
+            ended = how == "declined" ? .declined : .revoked
+            let state = try FollowerState.decode(
+                try #require(try h.secrets.read(account: KeychainStore.followerAccount)))
+            let follower = try crypto.publicKey(of: state.follower)
+            await h.hub.inject(
+                try crypto.giftWrap(
+                    kind: Wire.kindToFollower,
+                    content: #"{"v":5,"type":"\#(how)"}"#,
+                    from: v.secret("I"), to: follower, expiration: v.now + 3600))
+        }
+        #expect(await eventually { await runtime.currentLink == ended })
+        #expect(await eventually { running() == 0 })
+        // iOS lets the app run now and then, and puts it to sleep: nobody is looked for
+        await runtime.reconnect()
+        await runtime.rest()
+        #expect(running() == 0)
+        await runtime.searchNearby(true)
+        #expect(running() == 1)
+        await runtime.searchNearby(false)
+        #expect(running() == 0)
+        await runtime.stop()
+    }
+
+    /// A phone that ends each link before its first word is left alone for longer each time, until it speaks.
+    @Test func aPhoneThatEndsEachLinkAtOnceIsLeftAloneForLonger() {
+        var ended = EndedAtOnce()
+        let (phone, other) = (UUID(), UUID())
+        #expect((0..<7).map { _ in ended.ended(phone) } == [3, 6, 12, 24, 48, 60, 60])
+        #expect(ended.ended(other) == 3)
+        ended.spoke(phone)
+        #expect(ended.ended(phone) == 3)
     }
 
     @Test func aPhoneWithNothingToPairWithIsLeftFor5Seconds() async {

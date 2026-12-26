@@ -113,8 +113,46 @@ struct SharingBackupTests {
         #expect(world.cloud.items.keys.sorted() == [own])
     }
 
+    /// Nothing of one's own is read and the key can't be: the switch never says what didn't happen.
+    @Test(arguments: [true, false]) func theSwitchSaysWhatIsTrue(_ isThere: Bool) async {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        if isThere { #expect(await world.logic.sharing.set(inCloud: true).isDone) }
+        await again(world)
+        engines.engine.identity = nil
+        engines.engine.facts = SharingFacts(state: .notYours)
+        await world.logic.settled()
+        let before = world.cloud.items
+        #expect(before.isEmpty != isThere)
+        #expect(!(await world.logic.sharing.set(inCloud: !isThere).isDone))
+        #expect(world.seen.sharing.backup.isInCloud == isThere && world.cloud.items == before)
+        // it can be read: what they say is done
+        engines.engine.identity = ("Sukrara · npub1a", "nsec1a")
+        #expect(await world.logic.sharing.set(inCloud: !isThere).isDone)
+        #expect(world.seen.sharing.backup.isInCloud != isThere && world.cloud.items.isEmpty == isThere)
+    }
+
+    /// The identity that was given up isn't offered as another iPhone's, by the same name.
+    @Test func aNewIdentityTakesTheOldKeyOut() async {
+        let world = await begin()
+        engines.engine.facts = sharing("Ana", "Berta")
+        #expect(await world.logic.sharing.set(inCloud: true).isDone)
+        #expect(world.cloud.items.keys.sorted() == [own])
+        engines.engine.identity = ("Sukrara · npub1b", "nsec1b")
+        #expect(await world.logic.sharing.startAnew().isDone)
+        #expect(world.cloud.items.keys.sorted() == ["Sukrara · npub1b"])
+        #expect(world.seen.sharing.backup.isInCloud && world.seen.sharing.backup.others.isEmpty)
+        // iOS doesn't take the new one: the old one stays, better than none
+        world.cloud.refuses = true
+        engines.engine.identity = ("Sukrara · npub1c", "nsec1c")
+        #expect(await world.logic.sharing.startAnew().isDone)
+        #expect(world.cloud.items.keys.sorted() == ["Sukrara · npub1b"])
+    }
+
     @Test func aRefusalIsSaid() async {
         let world = await begin()
+        engines.engine.facts = SharingFacts(state: .never)
+        await world.logic.settled()
         world.cloud.refuses = true
         #expect(await world.logic.sharing.set(inCloud: true).isDone, "there is no key yet")
         engines.engine.facts = sharing()

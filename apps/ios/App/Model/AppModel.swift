@@ -442,6 +442,7 @@ final class AppModel {
     /// Which pump, whose, and Medtrum's account.
     var pumps: any Pumps { logic.pumps }
     func tellJuggluco(_ ask: JugglucoAsk) async { await logic.accounts.tellJuggluco(ask) }
+    var foundJuggluco: FoundJuggluco? { logic.accounts.foundJuggluco }
     func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
     func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }

@@ -38,7 +38,34 @@ struct NearbyTests {
         #expect(s.nearbyFacts.code == nil)
     }
 
-    /// Kept before there was the switch: on, as for somebody who installs it now.
+    /// An iPhone that shares already never opens the radio by itself: what it costs in a night isn't measured.
+    @Test func overBluetoothIsOffUntilItIsAskedFor() async {
+        let engines = HandEngines()
+        let world = LiveWorld(shares: engines.shares)
+        await world.start()
+        engines.isFollowed()
+        await world.logic.settled()
+        #expect(engines.engine.isNearby == false)
+        #expect(await world.logic.sharing.set(nearby: true).isDone)
+        world.endAndMakeAgain()
+        await world.start()
+        #expect(engines.engine.isNearby == true)
+    }
+
+    /// iOS ends an app that offers itself over Bluetooth in a mode its Info.plist doesn't name: both builds name the same ones, but
+    /// for the pushes, which only a debug build may ask for.
+    @Test func bothBuildsNameTheSameBackgroundModes() throws {
+        let config = URL(filePath: #filePath).appending(path: "../../../Config").standardizedFileURL
+        func modes(_ file: String) throws -> Set<String> {
+            let data = try Data(contentsOf: config.appending(path: file))
+            let all = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            return Set(try #require(all?["UIBackgroundModes"] as? [String]))
+        }
+        #expect(try modes("App-Info.plist").contains("bluetooth-peripheral"))
+        #expect(try modes("Debug-Info.plist") == modes("App-Info.plist").union(["remote-notification"]))
+    }
+
+    /// Kept before there was the switch: never asked for, so off.
     @Test func theSwitchIsKept() throws {
         let before = try JSONDecoder().decode(KeptSharing.self, from: Data(#"{"isOn":true}"#.utf8))
         #expect(before.nearby == nil)

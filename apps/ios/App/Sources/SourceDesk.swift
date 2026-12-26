@@ -29,6 +29,8 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
     var careLinkCountry: String?
     /// Juggluco's as it was typed ("" = found by itself), while it is known.
     var jugglucoAddress: String?
+    /// Whose it is, that Juggluco: what was read of the one is never taken for the other's. nil = never said.
+    var jugglucoIs: Whose?
     /// The wearer whose history the follower holds (`KeptHistory`'s key), for when the Keychain can't be read.
     var follows: String?
     /// Following is over, and the wearer may not have been told yet: the app ended in between.
@@ -43,7 +45,7 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
 final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// A source that runs: in use, or waiting to be.
     private final class Running {
-        let read: SourceChoice.Read
+        var read: SourceChoice.Read
         let source: any LiveSource
         var newest: Date?
         /// Stopped, maybe before it began.
@@ -227,7 +229,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
             Task { @MainActor in
                 self?.network(isOnline)
                 // home again: with the phone company's network in between, being online changes nothing
-                if self?.juggluco.moved(isOnWiFi: isOnWiFi) == true { self?.askJuggluco() }
+                if self?.juggluco.moved(isOnWiFi: isOnWiFi) == true { self?.askJuggluco(anew: true) }
             }
         }
         monitor.start(queue: DispatchQueue(label: "app.mauri.sukrara.network"))
@@ -371,8 +373,10 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         case .sukrara: if !isLinked { return .failure(.notAllowed) }
         case .libreLinkUp, .dexcomShare, .careLink: read.of = choice.picks[kind.rawValue] ?? ""
         case .nightscout: read.of = choice.site ?? ""
-        // whose it is it says itself
-        case .lanJuggluco: if choice.jugglucoAddress == nil { return .failure(.notAllowed) }
+        case .lanJuggluco:
+            guard choice.jugglucoAddress != nil else { return .failure(.notAllowed) }
+            if case .failure(let why) = await readsJuggluco(of: person) { return .failure(why) }
+            read.of = juggluco.snapshot.whose
         }
         if [.libreLinkUp, .dexcomShare, .careLink, .nightscout].contains(kind), read.of.isEmpty {
             return .failure(.notAllowed)
@@ -903,18 +907,68 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         guard change({ $0.jugglucoAddress = address }) else { return .failure(.notStored) }
         juggluco.address = address
         // read already: at that address from now on
-        askJuggluco()
+        askJuggluco(anew: true)
         tellAccounts()
         return answer
     }
 
-    private func askJuggluco() {
+    /// `anew`: a secret that was refused may be the right one now.
+    private func askJuggluco(anew: Bool = false) {
+        guard !anew else {
+            Task { [weak self, source = juggluco.source] in
+                await source.sendsSecretAgain()
+                self?.askJuggluco()
+            }
+            return
+        }
         for running in [current, next] where running?.read.kind == .lanJuggluco {
             (running?.source as? AccountSource<LanSnapshot>)?.ask()
         }
     }
 
-    func tellJuggluco(_ ask: JugglucoAsk) async { await juggluco.does(ask) }
+    func tellJuggluco(_ ask: JugglucoAsk) async {
+        if case .answer(.someoneElse, let host) = ask {
+            // said to be another's before a word of theirs is read: nothing of it goes to one's own followers or uploads
+            guard juggluco.snapshot.state == .another(host), jugglucoIsTheirs() else { return }
+        }
+        await juggluco.does(ask)
+    }
+
+    var foundJuggluco: FoundJuggluco? { juggluco.found?.what }
+
+    private var whoseJuggluco: Whose? {
+        choice.jugglucoIs
+            ?? [choice.current, choice.next].compactMap { $0?.kind == .lanJuggluco ? $0?.person : nil }.first
+    }
+
+    /// Juggluco is chosen for `person`. For the other one than until now, the Juggluco that was just found is the one to read, and
+    /// nothing that was read before is in its history.
+    private func readsJuggluco(of person: Whose) async -> Answer {
+        if let before = whoseJuggluco, before != person {
+            guard juggluco.found != nil else { return .failure(.notAllowed) }
+            // whoever's it was: nobody else gets it while this goes on
+            guard jugglucoIsTheirs() else { return .failure(.notStored) }
+            guard await juggluco.readsAnother() else { return .failure(.notAllowed) }
+        }
+        return change { $0.jugglucoIs = person } ? .success(()) : .failure(.notStored)
+    }
+
+    /// What it reads is another person's from now on, and the hub knows it; false = that couldn't be kept.
+    private func jugglucoIsTheirs() -> Bool {
+        // whom it reads now: who is chosen next is another one than them, or the same
+        let who = juggluco.snapshot.whose
+        guard
+            change({
+                $0.jugglucoIs = .theirs
+                if $0.current?.kind == .lanJuggluco { ($0.current?.person, $0.current?.of) = (.theirs, who) }
+                if $0.next?.kind == .lanJuggluco { ($0.next?.person, $0.next?.of) = (.theirs, who) }
+            })
+        else { return false }
+        for running in [current, next] where running?.read.kind == .lanJuggluco { running?.read.person = .theirs }
+        tellSource()
+        if let current, current.read.kind == .lanJuggluco { hear(.history(juggluco.history), from: current) }
+        return true
+    }
 
     func set(nightscoutTreatments isOn: Bool) async -> Answer {
         guard change({ $0.nightscoutTreatments = isOn }) else { return .failure(.notStored) }
@@ -1069,7 +1123,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
             case .nightscout, .lanJuggluco, .sensor: break
             }
         }
-        if kind == .lanJuggluco { askJuggluco() }
+        if kind == .lanJuggluco { askJuggluco(anew: true) }
         for running in [current, next] where running?.read.kind == kind {
             if kind == .sensor { running?.source.look() }
             (running?.source as? NightscoutLive)?.ask()

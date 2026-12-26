@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraCore
 import SwiftUI
 
 // Its places on the screens, each a function or list of `Places` written here: rows of Settings, what the search finds, cards of home, steps of
@@ -18,6 +19,15 @@ enum RunningPlaces: Places {
                 "juggluco": AnyView(StartView(path: [.whereFrom, .account(.lanJuggluco, .yours)])),
                 "jugglucoRefused": AnyView(
                     NavigationStack { JugglucoPage(whose: .yours, trouble: .juggluco(.networkRefused)) {} }),
+                "jugglucoFound": AnyView(
+                    NavigationStack {
+                        JugglucoPage(
+                            whose: .yours,
+                            found: FoundJuggluco(
+                                host: "192.168.1.23", sensor: "3MH00MADE1",
+                                newest: Reading(t: .now.addingTimeInterval(-120), mgdl: 124))
+                        ) {}
+                    }),
                 "jugglucoOther": AnyView(source(model, "other")),
                 "jugglucoTwo": AnyView(source(model, "two")),
                 "looks": AnyView(

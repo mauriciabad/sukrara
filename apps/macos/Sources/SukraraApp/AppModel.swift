@@ -2037,7 +2037,10 @@ public final class AppModel {
     func retryLan(byPerson: Bool = true) {
         readSecrets?(byPerson)
         guard lanSent != nil else { return }
-        toLan { await $0.retry() }
+        toLan {
+            if byPerson { await $0.sendsSecretAgain() }
+            await $0.retry()
+        }
     }
 
     /// *Bring Back Your History* on the Juggluco source (everything Juggluco holds, or on from where it stopped; #299).

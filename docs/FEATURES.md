@@ -6355,6 +6355,9 @@ use the made-up servers of `tools/`; no real account was tried.
   sign-in per login**: a login that nothing else uses, for somebody else's pump a care partner account. Several people behind it → *Whose
   glucose?*. The glucose comes about 2 min late, with the pump's boluses and meals in the log (only the pump changes them) and the
   pump's arrow (*Same as your pump*).
+- **What the pump gave is what CareLink says of it now**: it lists a bolus while it runs and puts its amount right afterwards, and one whose time it wrote
+  anew stands there as another one. Each such change is a newer version of the entry, and one it lists no more a deleted one (`CareLinkState.mirror`, Android's
+  rules), so followers, Apple Health and every upload have what the log here has. What only left its 24 hours stays.
 - **iOS and the session**: each answer brings a new key and the old one used again ends the session, so the app is kept awake from the
   question until the key is in the Keychain (`AwakeCareLinkHTTP`): the question has iOS's time from its own beginning, isn't begun in
   the background with under 10 s left, and gives up after 15 s. A network slower than that can still lose the answer. Opening the app doesn't ask CareLink more than every 2 min.
@@ -6388,20 +6391,27 @@ Juggluco tried, and iOS's question neither (the simulator has none).
 
 - **Connect Juggluco** (from the first start, *Change Source*, and its *Address* row): what to turn on in Juggluco, an *Address*
   (empty = found by itself) and its *API Secret*, both optional. *Connect* looks once with nothing kept; only what has answered is
-  kept, the secret in the Keychain. *Juggluco has no reading yet* → *Use It Anyway*.
+  kept, the secret in the Keychain. *Juggluco has no reading yet* → *Use It Anyway*. Else it shows which one it found, its address, its sensor
+  and its last reading, and asks *Is this your Juggluco?* (*their*): two people at home may both have one. *Use This One*, or *Cancel* and the other
+  phone's address. Not asked when it is the one that is read already.
 - **iOS asks whether Sukrara may find devices on the network** at that first look, and fails it while its question is up: once
   it is answered Sukrara looks again by itself. Refused → *Sukrara may not use the local network*, with *Open Settings*.
 - **Unencrypted, so only at home**: only to addresses of a home network, only over Wi-Fi or this iPhone's own hotspot, never over
   the phone company's (`allowsCellularAccess` off). The page says it.
+- **Juggluco keeps no log**, so what is logged is kept here (`JugglucoLanSource`). What is deleted stays there as deleted, so it goes from followers, Apple
+  Health and the uploads too, a pen's dose as well.
 - **Away from that Wi-Fi nothing comes**, and the page says so, beside *Alerts come only while Sukrara is open*. Back on a Wi-Fi it
   looks at once. Home says *Juggluco isn't on this network* once readings are missing for 15 min; No Readings rings as for
   [every source that must be asked](#alerts-outside-the-app-iphone).
 - **With an address typed**, another person's Juggluco there is asked about just the same: Settings › Source has *Answer…*.
+- **Someone else's stays theirs** (`SourceChoice.jugglucoIs`): with *Someone Else* the source is *theirs* before a word of it is read, so followers,
+  Nightscout, Tidepool, LibreView and Apple Health get nothing more; the question says so. *Mine* again (*Change Source*) reads the Juggluco that was just found, in its own
+  history: nothing that was read of the one is ever in the other's.
 
 **States and exits**: *Not connected* → *Connect*, or back. *Not found*, *refuses the API secret*, *not an address on your
 network* → an alert says what helps, the page stays. *May not use the local network* → *Open Settings*. *Works*, *Late*, *Nothing new
 from Juggluco* → *Try Again*, *Change Source*, *Disconnect* (asked first; the readings stay, under *Also Kept on This iPhone*).
-*Isn't on this network* → by itself, *Try Again*, or another address in its row. *Another Juggluco answers* → *Answer…*: *Same
+*Is this your Juggluco?* → *Use This One*, or *Cancel* (nothing is read). *Isn't on this network* → by itself, *Try Again*, or another address in its row. *Another Juggluco answers* → *Answer…*: *Same
 Person*, *Someone Else*, or *Cancel* (nothing of it is read). *Reads two sensors* → *Use the Other Now* (asked first), or by itself.
 
 ## Following (iPhone)
@@ -6492,10 +6502,10 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **Backup** (Settings › Backup, and in Sharing; `BackupView`, `LiveShare`): where the sharing identity is besides this iPhone. **iCloud Keychain**:
   no key goes there without a yes. The first invite asks, with the switch on, also when it is for someone beside you; whoever shared before that was asked is offered it
   once on Sharing (*Turn On*, *Not Now*), and until then nothing of theirs changes (`KeptSharing.inCloud` nil). `IdentityInCloud`: one item for each
-  identity, synchronised, with the name; off takes it out of there. Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
-  **Recovery code**: a password of 12 characters or more, seen while it is typed, then the code (NIP-49, some seconds) to copy; ten minutes in
+  identity, synchronised, with the name; off takes it out of there, also while nothing of yours is read, and if this iPhone's key can't be read the switch goes back and says so. Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
+  **Recovery code**: a password of 12 characters or more, hidden with an eye to show it, then the code (NIP-49, some seconds) to copy; ten minutes in
   the clipboard, never kept. It works on Android too, and Android's here. **List of Followers**: when the relays last got it, encrypted.
-  *New Sharing Identity* ends this one for everybody who follows it.
+  *New Sharing Identity* ends this one for everybody who follows it, and takes its key out of iCloud once the new one is there.
 - **Bring Followers Here** (`BringFollowersView`): from iCloud Keychain with one tap, or with a recovery code and its password, or the key an Android
   phone keeps in its password manager. It needs a reading of one's own of the last 15 min, and asks first, for the last phone then stops reaching them. They come with
   their names, what they may do and how they see you, each with a new key, and don't have to do anything. If this iPhone shares already, its
@@ -6503,7 +6513,7 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **The same iPhone, put back from an older backup** (#410; `ThisIPhone`: a file that no backup holds): the keychain comes back too, with the
   followers of then. Before anything goes out the relays are asked for the newest list, and everybody on it gets a new key: who was removed since stays
   out, who was allowed since is there. Until then nobody gets anything, home and Sharing say so, and *Use the Old List* goes on without it
-  (asked first, with the names).
+  (a quiet button, greyed with *Looking for the newest list…* until one look has failed, 20 s; asked first, with the names).
 - **How You Appear** (Settings, in Sharing, and in *Following*; `HowYouAppearView`): your name and a picture, the same for your followers and for whoever you
   follow. *Shuffle*, five shapes and eight colours, each shown as it would look; kept with ✓. The first invite picks one at random. Theirs show wherever they are
   named (`PersonPicture`; the Mac's `AvatarDrawing`), a letter without one.
@@ -6594,7 +6604,8 @@ tried on a real iPhone, nor with a real site or account**: only against made-up 
   notes. The last 30 days go first. Nothing goes twice, nor what was imported. A pen's dose waits until its injection is over
   (`PensPart.isOpen`).
 - **Only one's own** (#402): with somebody else's glucose, or your other phone's, nothing goes to Nightscout, and to Tidepool only after a choice of its
-  own (*Upload the Person You Follow*, off until then, in an upload record of its own). While the source is changing nobody's is open, and a
+  own (*Upload the Person You Follow*, off until then, in an upload record of its own), which holds for that person alone: with the next one who is
+  followed it is off, and back with the first it goes on. While the source is changing nobody's is open, and a
   history that is said to be somebody else's is forgotten at once.
 - **After another source was chosen** what still waited of the one before goes too. Android has one history for a person and the next source
   goes on with it; the iPhone has one for each source, so it remembers which were one's own (`OwnHistories`, 31 days) and Android's rule joins them
@@ -7737,7 +7748,8 @@ past the other app's event; blocks again if it's still running) or *Help*.
   delivery naming another stream id is rejected; a chunk whose `c`/`d` tags don't match its hour is rejected; a rekey
   request goes out only for an unknown key on an event from the wearer's identity or device.
 
-- **iPhone, sharing** (Settings › Sharing › *Over Bluetooth*, on by default; Android's engine and `NearbyServerCore` over `NearbyPeripheral`,
+- **iPhone, sharing** (Settings › Sharing › *Over Bluetooth*, **off until you turn it on**, also where you share already: what it costs the
+  battery and the sensor's own link in a night isn't measured yet, docs/62 row 13; Android's engine and `NearbyServerCore` over `NearbyPeripheral`,
   `SwiftNearby.kt`): advertises only while somebody follows or a page lets somebody ask, and only with *Share Your Glucose* on.
   Its page has the switch *Share over Bluetooth* with how it stands, *Nearby Devices*, and what an iPhone allows: in the background only
   another iPhone finds it, maybe only while its screen is on; a link that is there stays (docs/62 *Bluetooth between phones*).
@@ -7745,7 +7757,8 @@ past the other app's event; blocks again if it's still running) or *Help*.
   request takes the page's place, with the six digits and *Allow*. Left, nobody can ask any more. No switch to forget.
 - **iPhone, following** (the Mac's `NearbyCentral`): *Follow someone* › **Find Their Phone Nearby** looks while it is open, shows whose phone it
   is and *Ask to Follow*; then the six digits come over whatever page is there. The link stays when the app sleeps and the relays rest, and
-  wakes it. The *Following* page says whether it is connected. iOS asks for Bluetooth only on *Allow Bluetooth*.
+  wakes it. A follow that has ended (removed, refused, the invite over) looks for no phone any more, only that page does. A phone that ends each link before its
+  first word is left alone for 3, 6, 12 … 60 s. The *Following* page says whether it is connected. iOS asks for Bluetooth only on *Allow Bluetooth*.
 - **Without internet** (Mac, iPhone): the request, and entries nobody took yet, are written to the wearer's phone once it proved itself.
 - **Not compiled, tested or tried with two real devices yet** (iPhone, 26 December): its tests, with a made-up radio, are written.
 
@@ -8415,7 +8428,9 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   on this Mac*, and comes back with *Someone Else* once only the first phone answers) or *Cancel*. Until then nothing of
   it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. One of theirs with no reading of the last 15 min (an old phone still on the Wi-Fi) is read only while no other answers: Sukrara looks at the network again every 5 min, reads another of theirs that has readings, or asks about one that isn't. The
   question opens with Settings › Source, setup's Juggluco step or *Answer…* there; after *Cancel* only with *Answer…*. A history from before the names were kept is known by its readings.
-  A Juggluco with no reading yet, or a server that doesn't name its sensors, can't be told apart and is read as before.
+  A Juggluco with no reading yet can't be told apart and is read as before. One that doesn't name its sensors is read only while none of
+  theirs has a name; else it is *Another Juggluco*, which never asks by itself, and *Same Person* holds until the app starts again or the network changes.
+  An API secret that was refused is tried again with *Try Again*, a new secret or another network.
 - Monitoring starts at the first successful connection; from then on a lost Juggluco keeps monitoring and the no-data
   alert rings if it doesn't come back. Before that, the panel says why nothing is shown (*looking for Juggluco on this
   network*, *Juggluco wasn't found on this network*, *can't reach Juggluco at …*, *Juggluco refused the API secret*,

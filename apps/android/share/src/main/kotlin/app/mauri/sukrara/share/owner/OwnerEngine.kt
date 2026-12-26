@@ -831,6 +831,13 @@ class OwnerEngine(
         return withContext(dispatcher) { ExportRecovery(ctx)(s, password) }.also { exportedFor = s.identityHex }
     }
 
+    /** What a password manager keeps of [state]: a name that is always the same for its identity, and the key. */
+    fun forPasswordManager(state: OwnerState): Pair<String, String> {
+        val identity = state.identity(ctx.crypto)
+        val npub = ctx.crypto.npub(identity.public)
+        return "Sukrara · ${npub.take(NPUB_HEAD)}…${npub.takeLast(NPUB_TAIL)}" to ctx.crypto.nsec(identity.secret)
+    }
+
     /**
      * Hands the identity to the phone's password manager after the wearer tapped Save: [save] gets the entry's name
      * ("Sukrara · npub1abcd…wxyz", several identities stay apart) and the `nsec`, and returns whether the password
@@ -839,9 +846,8 @@ class OwnerEngine(
      */
     suspend fun saveToPasswordManager(save: suspend (id: String, secret: String) -> Boolean): Boolean {
         val s = owner ?: return false
-        val identity = s.identity(ctx.crypto)
-        val npub = ctx.crypto.npub(identity.public)
-        if (!save("Sukrara · ${npub.take(NPUB_HEAD)}…${npub.takeLast(NPUB_TAIL)}", ctx.crypto.nsec(identity.secret))) return false
+        val (name, secret) = forPasswordManager(s)
+        if (!save(name, secret)) return false
         // only for the identity that was saved (a restore may have replaced it meanwhile)
         locked { owner?.takeIf { it.identityHex == s.identityHex }?.let { commit(it.copy(passwordManagerSavedAt = now())) } }
         return true
