@@ -29,19 +29,16 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
             var other = OtherVersion.Of(plan);
-            var byHand = OtherVersion.IsByHand(
+            var helper = ParentProcess.IsTheHelper;
+            var (byHand, atSignIn) = OtherVersion.WhoOpened(
                 plan.Distribution, args, PackageIdentity.StartedAtSignIn, Native.StartedByShortcut,
-                installed: Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN") != null);
-            // the website's, alone on the PC, opens its window for whoever starts it, however they do
-            var atSignIn = !byHand && (plan.Distribution == Distribution.Store || other?.IsInstalled == true);
+                installed: Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN") != null, helper, beside: other?.IsInstalled == true);
             var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
             var brings = false;
             bool TakesOver(bool startsNoMore)
             {
-                if (other is null) return false;
-                var hasItAll = other.HasAllOfThis(lastUsed);
-                if (!Ask(other.TakesOver(startsNoMore, hasItAll))) return false;
-                brings = hasItAll || Ask(other.TakesItsHistory(lastUsed), no: true);
+                if (other is null || !Ask(other.TakesOver(startsNoMore))) return false;
+                brings = other.HasAllOfThis || Ask(other.TakesItsHistory, no: true);
                 return true;
             }
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
@@ -49,13 +46,16 @@ static class Program
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
                 LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
                 { IsSetUp = other?.IsSetUp != false, StartsWithWindows = () => RunKey.StartsTheWebsites });
-            if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
-            // opened again after a crash, it watches first, whoever did: nobody may be there to answer a question
-            byHand &= !new StopFiles(plan.Data.Paths.Stops).HasStop;
-            // behind the app, which watches meanwhile
-            _ = other?.Begins(only.TookOver, only.IsUsedNow, brings, lastUsed, byHand, new(
+            if (only is null)
+            {
+                // the running Sukrara opens its window, or the link, instead. The other version monitors: the helper has nothing left to open
+                if (helper) new StopFiles(plan.Data.Paths.Stops).TakeStop();
+                return 0;
+            }
+            // behind the app, which monitors meanwhile
+            _ = other?.Begins(new(only.TookOver, only.IsUsedNow, only.HasItAll), brings, lastUsed, byHand, new(
                 Ask, Message.Tell, failed => Message.Show(failed.Title, failed.Text), () => AppServices.StartWithWindows(plan.Distribution),
-                PackageIdentity.Start, seconds => Task.Delay(TimeSpan.FromSeconds(seconds))));
+                PackageIdentity.Start, () => RunKey.StartsTheWebsites, seconds => Task.Delay(TimeSpan.FromSeconds(seconds))));
             settings = Settings(plan);
         }
         catch (LaunchException e)

@@ -61,8 +61,8 @@ sealed class SingleInstance : IDisposable
     readonly EventWaitHandle ready, quitting, updating;
     /// <summary>The other version is told to give its place up.</summary>
     readonly EventWaitHandle giveUp;
-    /// <summary>Which process it is: its number, and when it started; its version, when it was last used before this run or was chosen in
-    /// it, and, once it gives up its place, whether it started with Windows. The first versions of the website write only the first two
+    /// <summary>Which process it is: its number, and when it started; its version, when it was last used before this run, whether it started
+    /// with Windows once it gives up its place, and when it was chosen in this run. The first versions of the website write only the first two
     /// (<see cref="Said"/>).</summary>
     readonly MemoryMappedFile who;
     /// <summary>The link the asking launch was to open: its length in bytes, then UTF-8. It goes as soon as it is read, for
@@ -78,7 +78,11 @@ sealed class SingleInstance : IDisposable
     public bool? TookOver { get; private set; }
 
     /// <summary>The person chose this one: it is the one used last, whatever starts after it.</summary>
-    public void IsUsedNow() => Write(Is.LastUsed, DateTimeOffset.UtcNow.UtcTicks);
+    public void IsUsedNow() => Write(Is.Chosen, DateTimeOffset.UtcNow.UtcTicks);
+
+    /// <summary>What the other version had came over. For 0.1.4 alone, which reads the time of use as "all of mine is in that one", and
+    /// else asks before it is replaced; since then each keeps it with its data (<see cref="OtherVersion.HasAllOfThis"/>).</summary>
+    public void HasItAll() => Write(Is.LastUsed, DateTimeOffset.UtcNow.UtcTicks);
 
     /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its folder decides.</summary>
     internal static string NameOf(DataScope data)
@@ -146,12 +150,13 @@ sealed class SingleInstance : IDisposable
         Write(Is.Version, (long)me.Version);
         Write(Is.LastUsed, me.LastUsed.UtcTicks);
         Write(Is.StartedWithWindows, 0);
+        Write(Is.Chosen, 0);
         Write(Is.SaidBy, Read(Is.Started));
         return true;
     }
 
     /// <summary>The numbers in <see cref="who"/>, in their places.</summary>
-    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, All }
+    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, Chosen, All }
 
     /// <summary>The one whose place is taken knows that there are two versions.</summary>
     bool knowsOfTwo;
@@ -161,6 +166,17 @@ sealed class SingleInstance : IDisposable
 
     /// <summary>0 = it didn't say: the website's, and nobody knows when it was used.</summary>
     long Said(Is what) => KnowsOfTwo ? Read(what) : 0;
+
+    /// <summary>When the one that runs was last used, or chosen since it started. 0.1.4 doesn't say the second: what stands there is from before
+    /// its start.</summary>
+    long ItsLastUse => Math.Max(Said(Is.LastUsed),
+        Read(Is.Chosen) is var chosen && chosen >= DateTime.FromFileTimeUtc(Math.Max(0, Read(Is.Started))).Ticks ? Said(Is.Chosen) : 0);
+
+    /// <summary>The one that runs is the other version.</summary>
+    bool IsTheOther => Said(Is.Version) != (long)me.Version;
+
+    /// <summary>Nobody opened this one, and it takes the other version's place all the same.</summary>
+    bool TakesItUnasked => IsTheOther && me.IsSetUp && me.LastUsed.UtcTicks > ItsLastUse;
 
     long Read(Is what)
     {
@@ -183,17 +199,18 @@ sealed class SingleInstance : IDisposable
     /// <summary>Speaks to the running one; true = it is gone, and this one is it now.</summary>
     bool TakeOver(string? opens, Func<bool> endIt, Patience patience, Action<Process> end)
     {
-        var otherVersion = Said(Is.Version) != (long)me.Version;
         // nobody asked for a window
-        if (me.AtSignIn && !(otherVersion && me.IsSetUp && me.LastUsed.UtcTicks > Said(Is.LastUsed))) return false;
+        if (me.AtSignIn && !TakesItUnasked) return false;
         // two launches at once: the other one is already asking, and this one has nothing to add, unless it has a link: that one
         // waits for its turn, however long a Sukrara that is still starting takes, or an invite would be lost without a word
         if (!Has(asking, opens is null ? (int)(patience.Answer * 1000) : Timeout.Infinite)) return false;
         try
         {
+            // while this one waited for its turn, another start of its version may have taken the place
+            if (me.AtSignIn && !TakesItUnasked) return false;
             heard.Reset(); // an answer that came too late for the last one who asked
             knowsOfTwo = KnowsOfTwo;
-            if (otherVersion && opens is null
+            if (IsTheOther && opens is null
                 && (me.AtSignIn || me.TakesOver?.Invoke(knowsOfTwo) == true))
             {
                 TookOver = false; // until it has gone, which then says it

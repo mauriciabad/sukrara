@@ -271,22 +271,24 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   settings and sign-ins come along, and this one starts with Windows if that one did. No: the other one's window opens.
 - **Opened for the first time where the other was used**, it asks *Bring your history along?*
 - What comes is a copy, whole or not at all. It takes the place of what this version had from before: what was used last is what a person expects. (Where that isn't certain, it is asked: below.)
-  Only the CareLink sign-in can't be in both, since a key used twice ends it (docs/51): once it has come over, its file in the one that was left is emptied. Not deleted: without a file that one would take it that nobody is
-  signed in and miss no readings, and a 0.1.0 that still starts with Windows would be silent. As it is, it says that the sign-in is lost, and *No data* rings.
+  Only the CareLink sign-in can't be in both, since a key used twice ends it (docs/51): once it has come over, its file in the one that was left is emptied, also at the next start where the PC went off in between. Not deleted:
+  without a file that one would take it that nobody is signed in and miss no readings, and a 0.1.0 that still starts with Windows would be silent. As it is, it says that the sign-in is lost, and *No data* rings. An empty one never takes the place of a good one.
+  A copy that the PC's end cut short is made good at the next start, without asking: nobody may be there.
 - **Both start with Windows**: the one used last watches, whichever Windows started first, if it has a source. (One that was only opened once would take the place of the one that alerts, and nobody
   would.) Nobody is asked, no window opens, and nothing comes over: what it has is the newer.
 - **The older one is opened while neither runs.** Alone it would show an older history and alert by older settings, a *Mute all* for good too, and nobody would know (`OtherVersion.WhenAlone`):
 
   | | The website's | The Store's |
   |---|---|---|
-  | **A person opened it** | *Replace this one's history?* | the same |
-  | **Windows, or another program** | It starts the Store's and gives its place up once that one is there; until then it watches. After five minutes without it, *This isn't the Sukrara you used last* | It watches, and after five minutes without the other says *This isn't the Sukrara you used last*. What a package starts carries the package's identity, so it can't start the website's |
+  | **A person opened it** | *Replace this one's history?* The place is theirs before they answer: the other one, which Windows may start while the question stands there, doesn't undo it | the same |
+  | **Windows, or another program** | It starts the Store's and gives its place up once that one is there; until then it monitors. After five minutes without it, *This isn't the Sukrara you used last* | It monitors, and says the same: at once where the website's doesn't start with Windows, else after five minutes. What a package starts carries the package's identity, so it can't start the website's |
 
   Windows starts the website's first and the Store's up to minutes later, or never where only the website's starts with it: so the website's doesn't wait for it.
-  While it stands in like this, its own run doesn't count as use (`Data\not-used-since.txt`): until somebody has closed that box, each start does the same again, however often the PC restarts.
+  While it stands in like this, its own run doesn't count as use (`Data\not-used-since.txt`), and its box asks *Go on with this one from now on?*, with *No* chosen: until somebody says yes, each start does the same again. The box says what isn't as they expect:
+  all its alerts muted, MiniMed to be signed in again, the other one uninstalled with its history still there.
 - **Who opened it** the Store's version is told by Windows (the startup task). The website's sees it in how it was started: a shortcut's path stands in its `STARTUPINFO`
   ([`STARTF_TITLEISLINKNAME`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/ns-processthreadsapi-startupinfow), 2026-12-26). Looked at on the owner's PC that day: with it, what the Start menu, a shortcut and the taskbar
-  start; without it, what the `Run` key and the .exe itself do. A link, a clicked notification and the installer's first start (`VELOPACK_FIRSTRUN`) count as a person's too. **Discarded**: an argument in the `Run` key (`--at-sign-in`, in 0.1.4 on a PC with both). 0.1.0 and 0.1.1 refuse to start with one, so whoever went back to them with their
+  start; without it, what the `Run` key and the .exe itself do. A link, a clicked notification and the installer's first start (`VELOPACK_FIRSTRUN`) count as a person's too. What the restart helper opens after a crash doesn't: it is seen by its parent process. **Discarded**: an argument in the `Run` key (`--at-sign-in`, in 0.1.4 on a PC with both). 0.1.0 and 0.1.1 refuse to start with one, so whoever went back to them with their
   installer would have had nobody watching after the next sign-in; and one that hadn't run since the Store's came had none, and would have watched alone with the older history. The next version takes it out again (`RunKey.Renew`).
 - **Each was used without the other**: a third question, *Replace this one's history?*, with *No* chosen, while the other one still watches. Until 2026-12-26 a yes to the first question put the older history
   over the newer one, which was deleted.
@@ -294,11 +296,14 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   watching. The website's version takes the Store's away (seen 2026-12-26: 4.7 s after it was opened). **Windows doesn't let a package take the website's** (seen the same night: it still waited a minute later): [the reference](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanager.createtoastnotifier)
   (2026-10-21) wants an app of the same package, and [Microsoft's own account of programs that became packages](https://learn.microsoft.com/en-us/archive/blogs/tiles_and_toasts/how-to-ensure-your-toast-notifications-continue-to-work-when-converting-your-win32-app-into-a-windows-store-app-using-project-centennial)
   (of 2016) has Windows take any name from one. **Left so**: it takes the website's version ended by force and the Store's opened after it, both on one PC, and then one *Sukrara may have stopped* comes that isn't true, once. A program outside the package for that alone would be more to go wrong than it cures.
-- **The older history goes with a yes**, and the question says so where this one has one: *…come along and take the place of this one's*. It is asked apart (*Replace this one's history?*, with *No* chosen) unless the other one has all of it: each writes down when the other's came over
-  (`Data\came-over.txt`), and that counts as long as the other wasn't used since. Which one was used last doesn't say it: somebody may have used each for weeks without the other.
+- **The older history goes with a yes**, and the question says so where this one has one: *…come along and take the place of this one's*. It is asked apart (*Replace this one's history?*, with *No* chosen) unless the other one has all of it:
+  each writes down the last line of the other's log when that one's data came over (`Data\came-over.txt`), and as long as it is still the last, nothing is there that isn't here. Which one was used last doesn't say it: somebody may have used each for weeks
+  without the other, or logged insulin in the one that stood in for five minutes. The price: after any run of the older one it asks, also where nothing was logged in it.
 - **Whoever is asked has chosen**: the one they opened is the one used last from that moment, so neither the other's start with Windows a minute later nor its restart after a crash takes the place again. One that is opened again
-  after its own crash watches first, and says instead of asking: at night nobody would answer.
-- **The other one started with Windows and this one isn't let**: a box says *Sukrara won't start with Windows*, since from then on neither does.
+  after its own crash monitors first, and asks afterwards: at night nobody would answer. 0.1.4 reads the time of use as "all of mine is in that one": it is told of a choice only once a copy worked.
+- **The other one started with Windows and this one isn't let**: a box says *Sukrara won't start with Windows*, since from then on neither does, and what to do: turn it on, or, where whoever manages the PC forbids it, open it after each restart.
+- **Known, and left for later**: for some seconds of the change neither starts with Windows. A last use in the future (the PC's clock was wrong) counts as the last. The website's .exe itself, opened without its shortcut while it runs and with both installed, opens no window.
+  Whether a package can start the website's outside its identity (`PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY`) nobody has tried.
 - **A *Mute all* for good comes along**, and nothing says so apart: it is the one of the version they come from, and the panel shows it here as it did there. *(Asked for by a reader; left out: one more box, for what the
   person set and sees.)*
 - **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is

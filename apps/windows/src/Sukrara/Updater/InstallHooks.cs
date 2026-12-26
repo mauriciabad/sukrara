@@ -35,6 +35,8 @@ static class InstallHooks
     internal static void TheData(SukraraPaths paths, Func<bool> asked, Action<string> failed)
     {
         if (!Directory.Exists(paths.Root) || !asked()) return;
+        // what a copy of the other version's left, where the PC went off in the middle of it
+        foreach (var beside in OtherVersion.Beside(paths)) StoreFiles.Attempt("a part of the data stays", () => StoreFiles.Remove(beside));
         // the logic was ended a moment ago: its files are let go of soon after
         for (var tries = 0; ; tries++)
         {

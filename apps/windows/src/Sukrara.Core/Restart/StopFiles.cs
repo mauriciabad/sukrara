@@ -133,9 +133,6 @@ public sealed class StopFiles(string directory)
         return data != null && (StoreFiles.Decode<AppStop>(data) is not { } held || held == stop);
     }
 
-    /// <summary>The last run didn't end in order, and no start has read it yet.</summary>
-    public bool HasStop => System.IO.File.Exists(StopFile);
-
     /// <summary>The last stop, read once.</summary>
     public AppStop? TakeStop()
     {

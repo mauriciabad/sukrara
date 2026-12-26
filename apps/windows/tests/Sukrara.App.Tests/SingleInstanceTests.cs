@@ -312,14 +312,18 @@ public class SingleInstanceTests
         }).WaitAsync(limit, Stop);
 
     /// <summary>The website's version, which quits when it is told to give its place up.</summary>
-    (Running First, List<string?> Opened) Website(bool startsWithWindows, DateTimeOffset lastUsed = default)
+    (Running First, List<string?> Opened) Website(bool startsWithWindows, DateTimeOffset lastUsed = default, int quitsAfter = 0)
     {
         var first = new Running(data, new(Distribution.Github, LastUsed: lastUsed));
         var opened = new List<string?>();
         first.Claim.WhenAsked(turn => turn(), opened.Add, () => startsWithWindows, () =>
         {
             first.Claim.Quits(opensAgain: false);
-            _ = Task.Run(first.Quit, Stop);
+            _ = Task.Run(() =>
+            {
+                Thread.Sleep(quitsAfter);
+                first.Quit();
+            }, Stop);
         });
         return (first, opened);
     }
@@ -365,7 +369,34 @@ public class SingleInstanceTests
         chosen.Claim.IsUsedNow();
         Assert.Equal((false, null), await LaunchTheOther(atSignIn: true, lastUsed: today));
         Assert.Empty(opened);
+        // 0.1.4 reads the time of use as "all of mine is in that one": it changes only once that is so
+        using (var who = MemoryMappedFile.OpenExisting($@"Local\{SingleInstance.NameOf(data)}.who"))
+        using (var view = who.CreateViewAccessor())
+        {
+            Assert.Equal(yesterday.UtcTicks, view.ReadInt64(3 * sizeof(long)));
+            chosen.Claim.HasItAll();
+            Assert.True(view.ReadInt64(3 * sizeof(long)) > yesterday.UtcTicks);
+        }
         Assert.Equal((true, true), await LaunchTheOther(() => true, lastUsed: today));
+    }
+
+    /// <summary>A person who clicks the Store's twice is asked once: when the second one's turn comes, the first has the place.</summary>
+    [Fact]
+    public async Task TwoStartsOfTheOtherVersionAskOnce()
+    {
+        Website(startsWithWindows: true, lastUsed: yesterday, quitsAfter: 100);
+        using var asked = new ManualResetEventSlim();
+        var first = Elsewhere(() => new Running(data, new(Distribution.Store, LastUsed: today, TakesOver: _ =>
+        {
+            Interlocked.Increment(ref questions);
+            asked.Set();
+            return true;
+        })));
+        asked.Wait(Stop);
+        var (second, third) = (LaunchTheOther(), LaunchTheOther(atSignIn: true, lastUsed: DateTimeOffset.UtcNow.AddDays(1)));
+        (await first).Claim.WhenAsked(turn => turn(), _ => { });
+        Assert.Equal(((false, null), (false, null)), (await second, await third));
+        Assert.Equal(1, questions);
     }
 
     /// <summary>The website's first version (0.1.0), as another launch sees it: the same names, two numbers of its own, and nobody who

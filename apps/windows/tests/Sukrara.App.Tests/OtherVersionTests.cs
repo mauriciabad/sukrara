@@ -82,19 +82,20 @@ public sealed class OtherVersionTests : IDisposable
     [Fact]
     public void TheQuestionPromisesNoMoreThanHappens()
     {
-        string Asked(bool startsNoMore, bool hasItAll) =>
-            new OtherVersion(Distribution.Store, local).TakesOver(startsNoMore, hasItAll).Text;
+        string Asked(bool startsNoMore) => new OtherVersion(Distribution.Store, local).TakesOver(startsNoMore).Text;
         var (noMore, uninstall, comes) = (
             L10n.T("If you use this one, the other closes and no longer starts with Windows."),
             L10n.T("If you use this one, the other closes. Uninstall it afterwards, or it will open again with Windows."),
             L10n.T("Your history, your settings and your sign-ins come along."));
-        Assert.EndsWith($"{noMore} {comes}", Asked(startsNoMore: true, hasItAll: true));
-        Assert.EndsWith($"{uninstall} {comes}", Asked(startsNoMore: false, hasItAll: true));
-        Assert.EndsWith(noMore, Asked(startsNoMore: true, hasItAll: false));
-        // what this one has from before goes, and that is said
+        Assert.EndsWith($"{noMore} {comes}", Asked(startsNoMore: true));
+        Assert.EndsWith($"{uninstall} {comes}", Asked(startsNoMore: false));
+        // each has its own: that is asked next
         Used(store, "old");
-        Assert.EndsWith(
-            L10n.T("Your history, your settings and your sign-ins come along and take the place of this one's."), Asked(startsNoMore: true, hasItAll: true));
+        Used(website, "new");
+        Assert.EndsWith(noMore, Asked(startsNoMore: true));
+        // what this one has from before is in the other too, and goes
+        Assert.True(new OtherVersion(Distribution.Github, local).BringOver());
+        Assert.EndsWith(L10n.T("Your history, your settings and your sign-ins come along and take the place of this one's."), Asked(startsNoMore: true));
     }
 
     /// <summary>Settings, a log of that time, and whether a source is set up.</summary>
@@ -131,32 +132,39 @@ public sealed class OtherVersionTests : IDisposable
         LastUsed(theirs, now);
         LastUsed(mine, now.AddMinutes(1));
         Both(OtherVersion.Alone.GoesOn, OtherVersion.Alone.GoesOn);
-        // new here
+        // without its settings file it still has a history
+        LastUsed(mine, before);
+        File.Delete(mine.Settings);
+        Both(OtherVersion.Alone.AsksWhich, theStores ? OtherVersion.Alone.Tells : OtherVersion.Alone.LetsIn);
+        // new here. Windows starts it although nothing is set up: the PC went off while the other's came over
         Directory.Delete(mine.Root, recursive: true);
-        Both(OtherVersion.Alone.AsksToBring, OtherVersion.Alone.AsksToBring);
+        Both(OtherVersion.Alone.AsksToBring, OtherVersion.Alone.Brings);
     }
 
     /// <summary>What a start says, starts and turns on, in its order.</summary>
     sealed class Start(OtherVersion mine, SukraraPaths data)
     {
         public readonly List<string> Did = [];
-        public bool Yes, Closes = true, Startable = true;
+        public string LastText = "";
+        public bool Yes, Startable = true, StartsItself = true;
         public LoginItem.Status Login = LoginItem.Status.Off;
         public bool WindowsRefuses;
 
         public async Task<string[]> Opened(bool byHand, bool? tookOver = null, bool brings = false)
         {
             Did.Clear();
-            await mine.Begins(tookOver, () => Did.Add("is used now"), brings, OtherVersion.LastUsed(data), byHand, new(
+            await mine.Begins(
+                new(tookOver, () => Did.Add("is used now"), () => Did.Add("has it all")), brings, OtherVersion.LastUsed(data), byHand, new(
                 (question, no) =>
                 {
                     Did.Add($"asks: {question.Title}{(no ? " (no)" : "")}");
+                    LastText = question.Text;
                     return Yes;
                 },
                 news =>
                 {
                     Did.Add($"tells: {news.Title}");
-                    return Closes;
+                    LastText = news.Text;
                 },
                 failure => Did.Add($"fails: {failure.Title}"),
                 () =>
@@ -169,6 +177,7 @@ public sealed class OtherVersionTests : IDisposable
                     if (!Startable) throw new InvalidOperationException("Windows doesn't");
                     Did.Add($"starts: {app} {how}");
                 },
+                () => StartsItself,
                 seconds =>
                 {
                     Did.Add($"waits {seconds} s");
@@ -180,17 +189,24 @@ public sealed class OtherVersionTests : IDisposable
         }
     }
 
-    static readonly string said = $"tells: {L10n.T("This isn't the Sukrara you used last")}", asksWhich = $"asks: {L10n.T("Replace this one's history?")} (no)";
+    void Install(bool website = true)
+    {
+        Write(Path.Combine(local, "app.mauri.sukrara", "current", "Sukrara.exe"), "");
+        if (!website) Directory.Delete(Path.Combine(local, "app.mauri.sukrara"), recursive: true);
+    }
 
-    /// <summary>Its own run mustn't make the older one the one used last: until somebody has read that it isn't, each start does the same
+    static readonly string said = $"asks: {L10n.T("This isn't the Sukrara you used last")} (no)", asksWhich = $"asks: {L10n.T("Replace this one's history?")} (no)";
+
+    /// <summary>Its own run mustn't make the older one the one used last: until somebody has said that it is, each start does the same
     /// again, however often the PC restarts.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TheOlderOneStandsInUntilSomebodyKnows(bool theStores)
+    public async Task TheOlderOneStandsInUntilSomebodyChoosesIt(bool theStores)
     {
         var (mine, theirs) = theStores ? (store, website) : (website, store);
-        var start = new Start(new OtherVersion(theStores ? Distribution.Store : Distribution.Github, local), mine) { Closes = false };
+        var start = new Start(new OtherVersion(theStores ? Distribution.Store : Distribution.Github, local), mine);
+        Install();
         LastUsed(mine, DateTimeOffset.UtcNow.AddDays(-2));
         LastUsed(theirs, DateTimeOffset.UtcNow.AddDays(-1));
         var used = OtherVersion.LastUsed(mine);
@@ -200,16 +216,46 @@ public sealed class OtherVersionTests : IDisposable
             Assert.Equal(standsIn, await start.Opened(byHand: false));
             Assert.Equal(used, OtherVersion.LastUsed(mine));
         }
-        // Windows doesn't start it: that is known at once
-        start.Startable = false;
-        Assert.Equal(theStores ? ["waits 300 s", said] : [said], await start.Opened(byHand: false));
-        // read: it is the one they use now
-        start.Closes = true;
-        Assert.Equal([said, "is used now"], (await start.Opened(byHand: false))[^2..]);
+        // the other one can't come: that is known at once
+        start.Startable = start.StartsItself = false;
+        Assert.Equal([said], await start.Opened(byHand: false));
+        // whoever opens it is asked, as if it had never stood in
+        Assert.Equal(["is used now", asksWhich], (await start.Opened(byHand: true)));
+        LastUsed(mine, DateTimeOffset.UtcNow.AddDays(-2));
+        // yes: it is the one they use now
+        start.Yes = true;
+        Assert.Equal([said, "is used now"], await start.Opened(byHand: false));
         Assert.Empty(await start.Opened(byHand: false));
         Assert.True(OtherVersion.LastUsed(mine) > used);
     }
 
+    /// <summary>It alerts by what it had, and whoever reads that has to know what isn't as they expect.</summary>
+    [Fact]
+    public async Task WhatStandsInSaysWhatIsMissing()
+    {
+        var start = new Start(new OtherVersion(Distribution.Store, local), store) { StartsItself = false };
+        var (muted, miniMed, open, gone) = (
+            L10n.T("All its alerts are muted."), L10n.T("In this one, MiniMed has to be signed in again."), L10n.T("To go on with the other, open it."),
+            L10n.T("The other is no longer installed, but its history is still on this PC: to bring it along, quit this one and open it again."));
+        LastUsed(store, DateTimeOffset.UtcNow.AddDays(-2));
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-1));
+        Install();
+        await start.Opened(byHand: false);
+        Assert.Contains(open, start.LastText);
+        foreach (var not in (string[])[muted, miniMed, gone]) Assert.DoesNotContain(not, start.LastText);
+        new LogicLast(true, DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds()).Save(store);
+        Write(Path.Combine(store.Root, OtherVersion.CareLink), "");
+        Install(website: false);
+        await start.Opened(byHand: false);
+        foreach (var text in (string[])[muted, miniMed, gone]) Assert.Contains(text, start.LastText);
+        Assert.DoesNotContain(open, start.LastText);
+        // and it can: opened again by hand it asks
+        Assert.Equal(["is used now", asksWhich], await start.Opened(byHand: true));
+        Assert.EndsWith(miniMed, start.LastText);
+    }
+
+    /// <summary>The place is theirs before the question: Windows may start the other one while it stands there, and that one would undo the
+    /// answer.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -219,42 +265,11 @@ public sealed class OtherVersionTests : IDisposable
         LastUsed(store, DateTimeOffset.UtcNow.AddDays(-1));
         Write(store.Settings, """{"by": "newer"}""");
         var start = new Start(new OtherVersion(Distribution.Github, local), website) { Yes = yes };
-        Assert.Equal([asksWhich, "is used now"], await start.Opened(byHand: true));
+        Assert.Equal(yes ? ["is used now", asksWhich, "has it all"] : ["is used now", asksWhich], await start.Opened(byHand: true));
         Assert.Contains(yes ? "newer" : "it", File.ReadAllText(website.Settings));
         // answered: it is the one they use now, also where Windows starts it
         LastUsed(website, DateTimeOffset.UtcNow);
         Assert.Empty(await start.Opened(byHand: false));
-    }
-
-    /// <summary>What one has goes only where it is in the other one too, or somebody was asked. Which of them was used last doesn't say that: a
-    /// person may have used each without the other, for weeks.</summary>
-    [Fact]
-    public async Task WhatIsOnlyInOneIsntReplacedWithoutAsking()
-    {
-        var (toStore, toWebsite) = (new OtherVersion(Distribution.Store, local), new OtherVersion(Distribution.Github, local));
-        bool StoreGoes() => toStore.HasAllOfThis(OtherVersion.LastUsed(store));
-        bool WebsiteGoes() => toWebsite.HasAllOfThis(OtherVersion.LastUsed(website));
-        // new: it has nothing
-        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-9));
-        Assert.True(StoreGoes());
-        // all of the website's is in the Store's, which goes on without it
-        Assert.True(toStore.BringOver());
-        LastUsed(store, DateTimeOffset.UtcNow.AddDays(1));
-        Assert.True(WebsiteGoes());
-        Assert.False(StoreGoes());
-        // used again without it
-        LastUsed(website, DateTimeOffset.UtcNow.AddDays(2));
-        Assert.False(WebsiteGoes());
-        // the way to lose months: the older one stood in, somebody closed its box, and opens the newer as it said
-        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-9));
-        await new Start(toWebsite, website).Opened(byHand: false);
-        LastUsed(website, DateTimeOffset.UtcNow.AddDays(3));
-        Assert.False(StoreGoes());
-        // back: now the website's has it all, and what it had is gone
-        Assert.True(toWebsite.BringOver());
-        LastUsed(store, DateTimeOffset.UtcNow.AddMinutes(-1));
-        Assert.True(StoreGoes());
-        Assert.False(WebsiteGoes());
     }
 
     /// <summary>It starts with Windows from before the copy on, which can take long, and where Windows doesn't let it somebody has to
@@ -264,32 +279,103 @@ public sealed class OtherVersionTests : IDisposable
     {
         LastUsed(website, DateTimeOffset.UtcNow);
         var start = new Start(new OtherVersion(Distribution.Store, local), store);
-        Assert.Equal(["start with Windows, settings: none", "is used now"], await start.Opened(byHand: true, tookOver: true, brings: true));
+        Assert.Equal(["is used now", "start with Windows, settings: none", "has it all"], await start.Opened(byHand: true, tookOver: true, brings: true));
         Assert.Equal("it", File.ReadAllText(store.Settings));
         start.WindowsRefuses = true;
-        Assert.Equal(
-            ["start with Windows, settings: it", $"tells: {L10n.T("Sukrara won't start with Windows")}"], await start.Opened(byHand: false, tookOver: true));
+        var wont = $"tells: {L10n.T("Sukrara won't start with Windows")}";
+        Assert.Equal(["start with Windows, settings: it", wont], await start.Opened(byHand: false, tookOver: true));
+        // "switch it on" is no way out where Windows doesn't allow it
+        var switchItOn = L10n.T("It's switched off in Windows' startup apps. Switch it on, or Sukrara won't start after a restart and nothing alerts you.");
+        Assert.NotEqual(switchItOn, start.LastText);
+        start.Login = LoginItem.Status.OffInWindows;
+        await start.Opened(byHand: false, tookOver: true);
+        Assert.Equal(switchItOn, start.LastText);
         // the other one didn't: nothing to turn on
         Assert.Empty(await start.Opened(byHand: false, tookOver: false));
         // held: it goes on with what it has, and says so
         using (new FileStream(website.Settings, FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.Equal([$"fails: {L10n.T("Your history didn't come along")}", "is used now"], await start.Opened(byHand: true, tookOver: false, brings: true));
+            Assert.Equal(["is used now", $"fails: {L10n.T("Your history didn't come along")}"], await start.Opened(byHand: true, tookOver: false, brings: true));
+    }
+
+    /// <summary>The PC goes off in the middle of a copy. At the next sign-in nobody may be there, and a question would keep it from
+    /// monitoring.</summary>
+    [Fact]
+    public async Task ACopyThatWasCutShortIsMadeGoodWithoutAsking()
+    {
+        LastUsed(website, DateTimeOffset.UtcNow);
+        var start = new Start(new OtherVersion(Distribution.Store, local), store);
+        // the first one, before anything was in its place
+        Write(Path.Combine(store.Root + ".coming", "settings.json"), "half");
+        Assert.Equal(["has it all"], await start.Opened(byHand: false));
+        Assert.Equal("it", File.ReadAllText(store.Settings));
+        // a later one, between its two moves: what this one had is beside its place
+        LastUsed(store, DateTimeOffset.UtcNow.AddDays(1));
+        Write(store.Settings, "mine");
+        Directory.Move(store.Root, store.Root + ".before");
+        Assert.Empty(await start.Opened(byHand: false));
+        Assert.Equal("mine", File.ReadAllText(store.Settings));
+        // after them, before the sign-in was emptied in the other one
+        foreach (var one in (SukraraPaths[])[website, store]) Write(Path.Combine(one.Root, OtherVersion.CareLink), "sealed");
+        await start.Opened(byHand: false);
+        Assert.Equal(("sealed", ""), (File.ReadAllText(Path.Combine(store.Root, OtherVersion.CareLink)), File.ReadAllText(Path.Combine(website.Root, OtherVersion.CareLink))));
+        Assert.All(OtherVersion.Beside(store), beside => Assert.False(Directory.Exists(beside)));
     }
 
     /// <summary>The website's version has no word from Windows in its start line. What a person opens has a shortcut, a link or a clicked
-    /// notification; the installer's first start is theirs too.</summary>
+    /// notification; the installer's first start is theirs too. After a crash its helper opens it, and nobody may be there.</summary>
     [Theory]
-    [InlineData(Distribution.Github, null, false, false, false, false)]
-    [InlineData(Distribution.Github, null, false, true, false, true)]
-    [InlineData(Distribution.Github, null, false, false, true, true)]
-    [InlineData(Distribution.Github, "sukrara:home", false, false, false, true)]
-    [InlineData(Distribution.Github, "----AppNotificationActivated:", false, false, false, true)]
-    [InlineData(Distribution.Github, LaunchPlan.AtSignIn, false, true, false, false)]
-    [InlineData(Distribution.Store, null, false, false, false, true)]
-    [InlineData(Distribution.Store, null, true, false, false, false)]
-    [InlineData(Distribution.Store, LaunchPlan.AtSignIn, false, false, false, false)]
-    public void WhoOpenedItIsKnown(Distribution version, string? arg, bool startupTask, bool shortcut, bool installed, bool byHand) =>
-        Assert.Equal(byHand, OtherVersion.IsByHand(version, arg is null ? [] : [arg], startupTask, shortcut, installed));
+    [InlineData(Distribution.Github, null, "", false, true)]
+    [InlineData(Distribution.Github, null, "alone", false, false)]
+    [InlineData(Distribution.Github, null, "shortcut", true, false)]
+    [InlineData(Distribution.Github, null, "installed", true, false)]
+    [InlineData(Distribution.Github, null, "helper", false, true)]
+    [InlineData(Distribution.Github, null, "helper alone", false, false)]
+    [InlineData(Distribution.Github, "sukrara:home", "", true, false)]
+    [InlineData(Distribution.Github, "----AppNotificationActivated:", "", true, false)]
+    [InlineData(Distribution.Github, LaunchPlan.AtSignIn, "shortcut", false, true)]
+    [InlineData(Distribution.Store, null, "", true, false)]
+    [InlineData(Distribution.Store, null, "task", false, true)]
+    [InlineData(Distribution.Store, null, "task alone", false, true)]
+    [InlineData(Distribution.Store, null, "helper", false, true)]
+    [InlineData(Distribution.Store, LaunchPlan.AtSignIn, "", false, true)]
+    public void WhoOpenedItIsKnown(Distribution version, string? arg, string how, bool byHand, bool atSignIn)
+    {
+        bool Is(string what) => how.Split(' ').Contains(what);
+        Assert.Equal((byHand, atSignIn), OtherVersion.WhoOpened(
+            version, arg is null ? [] : [arg], Is("task"), Is("shortcut"), Is("installed"), Is("helper"), beside: !Is("alone")));
+        // this test's parent isn't the helper
+        Assert.False(ParentProcess.IsTheHelper);
+    }
+
+    /// <summary>What one has goes only where it is in the other one too, or somebody was asked. Which of them was used last doesn't say that: a
+    /// person may have used each without the other, for weeks.</summary>
+    [Fact]
+    public async Task WhatIsOnlyInOneIsntReplacedWithoutAsking()
+    {
+        var (toStore, toWebsite) = (new OtherVersion(Distribution.Store, local), new OtherVersion(Distribution.Github, local));
+        // new: it has nothing
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-9));
+        Assert.True(toStore.HasAllOfThis);
+        // all of the website's is in the Store's, which goes on without it
+        Assert.True(toStore.BringOver());
+        LastUsed(store, DateTimeOffset.UtcNow.AddDays(-1));
+        Assert.True(toWebsite.HasAllOfThis);
+        Assert.False(toStore.HasAllOfThis);
+        // it stands in, somebody logs insulin there, and nobody answers its box: that is only there
+        await new Start(toWebsite, website).Opened(byHand: false);
+        Assert.False(toWebsite.HasAllOfThis);
+        // the box says to open the other one: whoever does is asked before months of it go
+        Assert.False(toStore.HasAllOfThis);
+        // back: now the website's has it all, and what it had is gone
+        Assert.True(toWebsite.BringOver());
+        Assert.True(toStore.HasAllOfThis);
+        Assert.False(toWebsite.HasAllOfThis);
+        // written while the PC's clock was a year ahead: it says nothing of today
+        File.SetLastWriteTimeUtc(Path.Combine(store.Logs, "sukrara.log"), DateTime.UtcNow.AddYears(1));
+        Assert.True(toWebsite.BringOver());
+        File.SetLastWriteTimeUtc(Path.Combine(store.Logs, "sukrara.log"), DateTime.UtcNow);
+        Assert.False(toStore.HasAllOfThis);
+    }
 
     [Fact]
     public void OnlyOneWithASourceIsSetUp()
@@ -339,6 +425,9 @@ public sealed class OtherVersionTests : IDisposable
         var mine = new OtherVersion(Distribution.Store, local);
         using (new FileStream(website.Settings, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.False(mine.BringOver());
         Assert.Equal("sealed", File.ReadAllText(there));
+        Assert.True(mine.BringOver());
+        Assert.Equal(("sealed", ""), (File.ReadAllText(here), File.ReadAllText(there)));
+        // once more, as two starts within a second would: the emptied one doesn't take the place of the good one
         Assert.True(mine.BringOver());
         Assert.Equal(("sealed", ""), (File.ReadAllText(here), File.ReadAllText(there)));
         // and back
@@ -408,7 +497,7 @@ public sealed class OtherVersionTests : IDisposable
         File.Copy(typeof(OtherVersion).Assembly.Location, Path.Combine(local, "app.mauri.sukrara", "current", "Sukrara.exe"), overwrite: true);
         Assert.Matches(@"^\d+\.\d+\.\d+$", toStore.Number);
         Assert.Null(PackageIdentity.NumberOf("Nobody.Sukrara_0000000000000"));
-        Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver(startsNoMore: true, hasItAll: true).Text);
+        Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver(startsNoMore: true).Text);
     }
 
     /// <summary>The other one was ended from outside, and Windows holds its <i>Sukrara may have stopped</i>. That is so until this one
