@@ -191,10 +191,13 @@ private struct Answers {
         let totals = AssistantQuestion.kinds.compactMap { k -> String? in
             let sum = given.filter { $0.k == k }.reduce(0) { $0 + $1.a }
             // tenths, as they are logged: 0.1 + 0.2 is 0.3
-            return sum > 0 ? A11y.logged(k.rawValue, amount: (sum * 10).rounded() / 10, at: own.total, words: w) : nil
+            guard sum > 0 else { return nil }
+            // its words without the time they begin with
+            return String(
+                A11y.logged(k.rawValue, amount: (sum * 10).rounded() / 10, at: "", words: w).drop { ", ".contains($0) })
         }
         return AssistantReply(
-            "\(head), \(own.newestFirst): \(rows.joined(separator: "; ")). \(totals.joined(separator: "; ")).\(automatic)"
+            "\(head), \(own.newestFirst): \(rows.joined(separator: "; ")). \(own.total): \(totals.joined(separator: ", ")).\(after)"
         )
     }
 
@@ -250,8 +253,8 @@ private struct Answers {
         let at = date(TimeInterval(t))
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: at), to: cal.startOfDay(for: date(now))).day
         return switch days {
-        case 0: "\(w.drawn.today) \(time(TimeInterval(t)))"
-        case 1: "\(w.drawn.yesterday) \(time(TimeInterval(t)))"
+        case 0: "\(w.drawn.today.lowercased()) \(time(TimeInterval(t)))"
+        case 1: "\(w.drawn.yesterday.lowercased()) \(time(TimeInterval(t)))"
         default: moment(TimeInterval(t))
         }
     }
