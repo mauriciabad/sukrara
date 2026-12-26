@@ -5,6 +5,8 @@ package app.mauri.sukrara.monitor.service
 
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.AlertSource
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.core.data.readings.ClockedReadings
 import app.mauri.sukrara.core.data.readings.EarlierClock
@@ -132,6 +134,9 @@ class ClockSetBackTest {
                 if (p.kind == AlertKind.NO_DATA) noData += minute
             }
         }
+
+        /** Following somebody, this phone's own rules ring, not only the wearer's alerts. */
+        suspend fun ringsByItself() = rig.store.setSettings(AlertSettings(source = AlertSource.OWN))
 
         /** A minute goes by, then a reading of [mgdl] comes (null: none) and the alert alarm is looked at. */
         suspend fun minute(mgdl: Int?) =
@@ -457,6 +462,7 @@ class ClockSetBackTest {
             for (relay in listOf(true, false)) {
                 for (rights in 0..2) {
                     val phone = Phone(this, SourceSpec.of(Person.Theirs, SourceKind.Sukrara)!!, SourceId.Relay, heard = true)
+                    phone.ringsByItself()
                     repeat(3) { phone.hears(120) }
                     if (relay) phone.time.served(phone.clock.now())
                     repeat(10) { phone.hears(118, Duration.ofMinutes(12)) }

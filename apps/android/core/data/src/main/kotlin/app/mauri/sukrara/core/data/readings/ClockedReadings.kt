@@ -194,7 +194,7 @@ class EarlierClock(
         mutex.withLock { LeftOut(loaded(base)).isNone }
 
     /** A person change: their readings went. */
-    internal suspend fun clear() = 
+    internal suspend fun clear() =
         mutex.withLock {
             ahead.clear()
             set(EarlierReadings())

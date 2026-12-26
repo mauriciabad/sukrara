@@ -99,7 +99,8 @@ class FollowingClockTest {
                 val rings = mutableListOf<String>()
                 if (m <= 11) {
                     val new = Reading(wearers.now(), if (m == 11L) 62 else 120, 0.0, SourceId.Libre3)
-                    hub.state.value = hub.state.value.let { it.copy(latest = new, recent = it.recent + new) }
+                    // (the wearer's own readings of before their clock went back are left out by the real hub, #355)
+                    hub.state.value = hub.state.value.let { s -> s.copy(latest = new, recent = s.recent.filter { it.t < new.t } + new) }
                     runCurrent()
                     readings.latest().first()?.takeIf { it.t == new.t }?.let {
                         rings += rang(AlertInput.Reading(AlertReading(it.t.epochSecond, it.mgdl, it.sensorRate)))
