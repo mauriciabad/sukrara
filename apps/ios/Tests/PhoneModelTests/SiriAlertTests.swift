@@ -155,6 +155,7 @@ import Testing
     /// Those that wait in iOS and ring without Sukrara have the field too.
     @Test func aRingToComeHasTheFieldAndItsSound() async {
         let world = await Evening()
+        world.logic.alerts.canLog = { true }
         await world.read(65)
         let low = world.ios.toCome.values.map(\.request.content).filter { $0.title.hasPrefix("Low") }
         #expect(!low.isEmpty)

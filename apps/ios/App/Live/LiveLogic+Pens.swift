@@ -97,9 +97,10 @@ final class PensPart: HubPart, PensAsks {
     private func lookAgain() {
         door.block = block
         look?.cancel()
-        look = Task { [weak self] in
+        look = Task { [weak self, weak hub] in
             // not while a read is open: what it began with must still be there when it is saved
-            guard let self, reading == nil, !Task.isCancelled else { return }
+            guard let self, let hub, reading == nil, !Task.isCancelled else { return }
+            defer { withExtendedLifetime(hub) {} }  // it is asked until the end
             let copy = block == nil ? await copy() : nil
             guard reading == nil, !Task.isCancelled else { return }
             // nobody has a pen: nothing to work out

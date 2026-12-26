@@ -53,7 +53,7 @@ import Testing
 
     var note: UNNotificationContent? { ios.delivered[QuickLog.id] }
     var log: [String] { model.treatments.map(Words.treatment) }
-    var rings: Set<AlertKind> { Set(model.alerts.active.map(\.kind)) }
+    var rings: Set<AlertKind> { model.ringing }
 
     /// Typed in the field of the alert of `side`.
     func type(_ text: String, at side: AlertSide) async {

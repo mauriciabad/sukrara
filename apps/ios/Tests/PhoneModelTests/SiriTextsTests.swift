@@ -9,7 +9,8 @@ import Testing
 
 /// The words of App/Texts/Siri.xcstrings are contracts/assistants' where that has them, and what is read aloud always has its age.
 @MainActor struct SiriTextsTests {
-    private static let root = URL(filePath: #filePath).appending(path: "../../../../..")
+    private static let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../..")
+        .standardized
     private static func json(_ path: String) throws -> [String: Any] {
         let data = try Data(contentsOf: root.appending(path: path))
         return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])

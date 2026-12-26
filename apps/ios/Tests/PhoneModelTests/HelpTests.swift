@@ -198,8 +198,14 @@ struct HelpTests {
         // at its top
         let covered = try #require(ReportPicture.covered(picture, by: [CGRect(x: 0, y: 0, width: 40, height: 20)]))
         let data = try #require(ReportPicture.file(covered)), back = try #require(ReportPicture.read(data))
-        let pixels = try #require(back.dataProvider?.data as Data?)
-        func light(_ y: Int) -> UInt8 { pixels[y * back.bytesPerRow + 20 * back.bitsPerPixel / 8] }
+        // whatever order the file's colours come in: drawn anew in grey, whose rows count from the top
+        let grey = try #require(
+            CGContext(
+                data: nil, width: back.width, height: back.height, bitsPerComponent: 8, bytesPerRow: back.width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        grey.draw(back, in: CGRect(x: 0, y: 0, width: back.width, height: back.height))
+        let pixels = try #require(grey.data).assumingMemoryBound(to: UInt8.self)
+        func light(_ y: Int) -> UInt8 { pixels[y * back.width + 20] }
         #expect(light(5) < 10 && light(60) > 245)
     }
 
