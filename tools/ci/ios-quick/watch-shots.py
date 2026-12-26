@@ -112,15 +112,16 @@ def main():
                         before = now
                         time.sleep(0.8)
                     os.kill(pid, 0)
-                    said = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "8s", "--info", "--debug", "--style", "compact",
-                                           "--predicate", 'subsystem == "com.apple.SwiftUI"'], capture_output=True, text=True, timeout=90).stdout
-                    open(path[:-4] + ".log.txt", "w").write(said[-60000:])
+                    if page.startswith(("graph", "bell-pushed")):
+                        said = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "8s", "--info", "--debug", "--style", "compact",
+                                               "--predicate", 'subsystem == "com.apple.SwiftUI"'], capture_output=True, text=True, timeout=90).stdout
+                        open(path[:-4] + ".log.txt", "w").write(said[-60000:])
                     busy = used(pid)
-                    time.sleep(1)
+                    time.sleep(0.5)
                     busy = used(pid) - busy
-                    if busy > 0.5:  # it has no rest: a page that hangs lives on and leaves no crash report
+                    if busy > 0.25:  # it has no rest: a page that hangs lives on and leaves no crash report
                         bad += 1
-                        print(f"HANGS: {name} {size} {look}, {busy * 100:.0f} % of a processor")
+                        print(f"HANGS: {name} {size} {look}, {busy * 200:.0f} % of a processor")
                         subprocess.run(["sample", str(pid), "1", "-file", path[:-4] + ".sample.txt"], capture_output=True, timeout=60)
                     shots.append((f"{size} {LOOKS[look]}", path))
                 except (OSError, ValueError, subprocess.SubprocessError) as e:
