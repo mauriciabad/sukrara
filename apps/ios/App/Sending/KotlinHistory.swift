@@ -78,11 +78,16 @@
                 enum Said: Sendable { case step(FetchStep), end(FetchEnd) }
                 let (told, telling) = AsyncStream.makeStream(of: Said.self)
                 nonisolated(unsafe) let engine = make(ImportPort(folder)) { now in
-                    if now.stage == .reading { return _ = telling.yield(.step(FetchStep(now))) }
-                    telling.yield(.end(FetchEnd(now, of: source)))
-                    telling.finish()
+                    if now.stage == .reading {
+                        telling.yield(.step(FetchStep(now)))
+                    } else {
+                        telling.yield(.end(FetchEnd(now, of: source)))
+                        telling.finish()
+                    }
                 }
                 return await withTaskCancellationHandler {
+                    // stopped before it began: nothing would end it
+                    if Task.isCancelled { return FetchEnd(isStopped: true) }
                     begin(engine)
                     // its end always comes, after `stop` too: not a loop that a cancelled task leaves at once
                     return await Task.detached {
