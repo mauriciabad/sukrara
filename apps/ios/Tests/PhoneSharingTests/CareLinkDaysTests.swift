@@ -216,6 +216,11 @@
                 await until { $0.state.stage == .fills && $0.state.days == 0 && $0.said > 2 }
             }
 
+            func has(_ what: [Int], _ at: SourceLocation = #_sourceLocation) async {
+                let came = await came()
+                #expect(came == what, sourceLocation: at)
+            }
+
             /// What came: readings and entries.
             func came() async -> [Int] {
                 let all = await shelf.readings(from: .distantPast, to: .distantFuture)
@@ -230,7 +235,10 @@
         private func begun(_ clock: FakeClock) throws -> (MadeUp, Rig, Fixture.Import.Expect) {
             let fixture = try Self.fixture.get()
             let http = MadeUp(fixture.csv)
-            return try (http, Rig(http, folder, clock), #require(fixture.imports[0].expect))
+            var expect = try #require(fixture.imports[0].expect)
+            // the oldest of the contract's days is half over 90 days ago: its morning's reading, bolus and meal
+            (expect.readings, expect.entries) = (expect.readings - 1, expect.entries - 2)
+            return try (http, Rig(http, folder, clock), expect)
         }
 
         private static func windows(_ expect: Fixture.Import.Expect) -> [String] {
@@ -272,7 +280,7 @@
             await rig.begin()
             #expect(await rig.isThrough())
             #expect(http.state.withLock { $0.fetched } == Self.windows(expect))
-            #expect(await rig.came() == [expect.readings, expect.entries])
+            await rig.has([expect.readings, expect.entries])
             // the source's own readings, which the alerts and whoever is told read, have none of it
             #expect(await rig.source.readings(since: .distantPast).isEmpty)
             // with the source's token, and as Android asks
@@ -290,7 +298,7 @@
             #expect(http.state.withLock { $0.live } == 4)
             // only today, which isn't over, may be looked at again
             #expect(http.state.withLock { $0.fetched.dropFirst(7).allSatisfy { $0 > "2026-12-1" } })
-            #expect(await rig.came() == [expect.readings, expect.entries])
+            await rig.has([expect.readings, expect.entries])
             await rig.end()
         }
 
@@ -302,11 +310,11 @@
             #expect(await rig.until { $0.state.stage == .stopped })
             let part = await rig.came()
             #expect(part[0] > 0 && part[0] < expect.readings)
-            #expect(rig.desk.state.daysDone > 0 && rig.desk.state.days == 90)
+            #expect(rig.desk.state.daysDone > 0 && rig.desk.state.days == 89)
             Self.asUsual(http)
             // it sticks: another day, and another start of the app
             try await rig.looks(again: clock, after: 86_400)
-            #expect(await rig.came() == part)
+            await rig.has(part)
             let done = http.state.withLock { $0.fetched }
             await rig.end()
 
@@ -319,7 +327,7 @@
             #expect(await next.isThrough())
             // the windows that were done aren't asked again
             #expect(http.state.withLock { $0.fetched } == Self.windows(expect))
-            #expect(await next.came() == [expect.readings, expect.entries])
+            await next.has([expect.readings, expect.entries])
             await next.end()
         }
 
@@ -346,7 +354,7 @@
             try await rig.looks(again: clock, after: 1_900)
             #expect(await rig.isThrough())
             #expect(http.state.withLock { $0.fetched } == Self.windows(expect))
-            #expect(await rig.came() == [expect.readings, expect.entries])
+            await rig.has([expect.readings, expect.entries])
             await rig.end()
         }
 
@@ -380,7 +388,7 @@
             #expect(await rig.isThrough())
             #expect(http.state.withLock { $0.renewals } == 1)
             #expect(http.state.withLock { $0.tokens } == ["Bearer access-1", "Bearer access-2"])
-            #expect(await rig.came() == [expect.readings, expect.entries])
+            await rig.has([expect.readings, expect.entries])
             // the source lives on with the new one, which the Keychain has
             try await Task.sleep(for: .milliseconds(400))
             let live = http.state.withLock { $0.live }
@@ -478,8 +486,8 @@
             let (_, rig, _) = try begun(clock)
             rig.owns.on.withLock { $0 = false }
             await rig.begin()
-            #expect(await rig.until { $0.state.stage == .retrying })
-            #expect(await rig.came() == [0, 0])
+            #expect(await rig.until { $0.state.stage == .retrying }, "\(rig.desk.state)")
+            await rig.has([0, 0])
             await rig.end()
         }
 
@@ -491,7 +499,7 @@
             await rig.desk.removed()
             for one in await rig.shelf.kept() { _ = await rig.shelf.remove(one.id) }
             try await rig.looks(again: clock, after: 86_400)
-            #expect(await rig.came() == [0, 0])
+            await rig.has([0, 0])
             #expect(rig.desk.state.stage == .stopped)
             #expect(CareLinkDaysWords.ask(rig.desk.state) != nil)
             http.state.withLock { $0.fetched = [] }
