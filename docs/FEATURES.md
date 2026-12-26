@@ -1416,12 +1416,21 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   folder, with their readings, this Mac's treatments and MiniMed's pump rows. Reading another person opens their folder and
   leaves the earlier one as it is (the source says whose it is, also while the account can't be read:
   `CareLinkSnapshot.whose`; someone who has brought nothing has no folder), so nothing is lost or mixed on a full disk,
-  after a crash or going back and forth, and the new person's glucose and alerts start at once. While the disk has no room, new readings and pump rows stay in memory (they show, and the
+  after a crash or going back and forth, and the new person's glucose and alerts start at once.
+  **A saved file that is there and can't be read now** (Mac and iPhone, #426: the disk, a permission; readings, treatments, pump
+  rows, a source's state, what the alerts remember, the iPhone's settings) is never written over, moved or deleted, unless the
+  person deletes that history. The app goes on as with a new one, alerts too; what comes is saved beside it
+  (`<file>.meanwhile-<unix s>`), also over a restart. The file is tried again every 10 s or more while Sukrara uses it, and at each start; then the two become
+  one: every reading and entry of both, a deletion stays one, and where they differ what came later counts. The alerts start with
+  nothing muted then, and a *Mute* from before doesn't come back by itself: an alert may ring once more, none is silent. A damaged file goes only once its
+  copy (`<file>.corrupt-<unix s>`) is there; until then it stays the same way. A person hears of it when it lasts 5 minutes or is
+  still so at the next start: the Mac's line under the source while following and *Recent activity*; on the iPhone Settings › Source,
+  until it can be read. While the disk has no room, new readings and pump rows stay in memory (they show, and the
   readings alert) and are saved when there is room; a treatment says it couldn't be saved. **What 0.23.0 and earlier saved comes along,
   once** (the owner's one exception to "no migrations"; `OldHistories`, which says when it can go): at the first start, before
   anything opens a history, the readings, treatments, sensor and pump rows of LibreLinkUp, CareLink and Nightscout,
   the ones kept aside, and Juggluco's, go to their person's folder and nothing is left behind. Cut short by a full disk or a crash, the next start goes
-  on; a history started meanwhile is joined, nothing twice, and so is what 0.23.0 saved when someone went back to it for some days (from Juggluco: the person read then). A file that can't be read is kept beside the history, and *Recent activity* says how many. Whose it is comes from the files alone: a pump's rows that
+  on; a history started meanwhile is joined, nothing twice, and so is what 0.23.0 saved when someone went back to it for some days (from Juggluco: the person read then). A file that can't be read is kept beside the history (one of readings joins it by itself once it can be), and *Recent activity* says how many. Whose it is comes from the files alone: a pump's rows that
   could be two people's, or a log that says nobody, are listed in *Also saved on this Mac* as *MiniMed*, *LibreLinkUp* or *Nightscout*, with *Delete…*. Settings › Sharing on any other source says sharing is for your own
   glucose read on this device, with a row to Source. **The name** of whose glucose (*Someone else's · Leo Example*, the
   start page's summary, alerts, the glucose notification, widgets' descriptions) comes from the source in use only: the

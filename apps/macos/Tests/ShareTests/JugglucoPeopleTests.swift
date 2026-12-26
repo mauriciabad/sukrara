@@ -224,6 +224,48 @@ import Testing
         await next.set(nil)
     }
 
+    /// #426: whom it reads can't be read when Sukrara starts, and it was the second person. What comes is read on at once, never
+    /// into the first one's history nor asked about, and joins theirs once the file can be read.
+    @Test func whomItReadsCantBeReadForAWhile() async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let before = open()
+        await before.set(LanConfig())
+        #expect(await reads(before, at: Self.ana) != nil)
+        phones[Self.leo] = Self.leosPhone
+        phones[Self.ana] = nil
+        clock.advance(by: 600)
+        await before.retry()
+        #expect(await wait(before) { $0.asks } != nil)
+        await before.answer(.someoneElse, host: Self.leo)
+        let leo = try #require(await reads(before, at: Self.leo)).person
+        let leoID = KeptHistory.id(.lanJuggluco, leo)
+        let t = Int64(clock.now.timeIntervalSince1970)
+        #expect(await before.write(Treatment(id: "l", k: .rapid, a: 2, t: t, u: t * 1000, o: .mac)))
+        await before.set(nil)
+
+        let file = dir.appending(path: "reads.json")
+        let was = try Data(contentsOf: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        clock.advance(by: 600)
+        let source = open()
+        await source.set(LanConfig())
+        let meanwhile = try #require(await reads(source, at: Self.leo))
+        #expect(meanwhile.person != leo && meanwhile.person != LanPeople.first && !meanwhile.asks)
+        #expect(await source.write(Treatment(id: "m", k: .carbs, a: 20, t: t + 600, u: (t + 600) * 1000, o: .mac)))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        #expect(try Data(contentsOf: file) == was, "written over")
+
+        clock.advance(by: 60)
+        await source.retry()
+        #expect(await wait(source) { $0.person == leo && $0.treatments.map(\.id).sorted() == ["l", "m"] } != nil)
+        #expect(await reads(source, at: Self.leo) != nil)
+        await source.set(nil)
+        #expect(await only(110...116, first))
+        #expect(await only(200...206, leoID))
+        #expect(KeptHistory.list(in: kept).allSatisfy { [first, leoID].contains($0.id) }, "nobody else's is left")
+        #expect(!KeptHistory.notShown(with: leoID, in: kept).map(\.id).contains(leoID))
+    }
+
     @Test func someoneElseGetsAHistoryOfTheirOwnAndTheFirstOneComesBack() async throws {
         defer { try? FileManager.default.removeItem(at: dir) }
         let source = open()

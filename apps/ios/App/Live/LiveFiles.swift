@@ -135,14 +135,14 @@ nonisolated struct LiveFiles: Sendable {
         }
     }
 
-    func loadSource() -> KeptSource {
+    func loadSource(now: Date) -> KeptSource {
         var file = KeptFile<KeptSource>.json(sourceFile)
-        return file.read(now: Date()) ?? KeptSource()
+        return file.read(now: now) ?? KeptSource()
     }
 
-    func loadAlertSettings() -> AlertSettings {
+    func loadAlertSettings(now: Date = Date()) -> AlertSettings {
         var file = alertFile
-        return file.read(now: Date()) ?? AlertSettings()
+        return file.read(now: now) ?? AlertSettings()
     }
 
     /// The person's own alert settings. While their file can't be read the rules run with the defaults, every alert on.

@@ -108,7 +108,7 @@ final class LiveLogic: Logic {
         self.outside = outside
         self.changes = changes
         kept = files.source(clock)
-        state = files.loadSource()
+        state = files.loadSource(now: clock.now)
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
         alertFile = files.alertFile

@@ -73,7 +73,7 @@ public enum StoreFiles {
     // MARK: what comes while a file can't be read
 
     /// Between a file's name and the second its stand-in was begun: what comes while the file can't be read, in its own format.
-    static let meanwhile = ".meanwhile-"
+    public static let meanwhile = ".meanwhile-"
 
     /// The stand-ins of `url`, oldest first.
     static func standIns(of url: URL) -> [URL] {

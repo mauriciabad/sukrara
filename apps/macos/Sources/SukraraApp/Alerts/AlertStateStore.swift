@@ -61,6 +61,7 @@ protocol AlertStateStoring {
 /// alert that the person sees as on. At worst an alert rings once more, or a Mute has to be chosen again.
 final class AlertStateFile: AlertStateStoring {
     private var file: KeptFile<AlertState>
+    var url: URL { file.url }
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "alerts")
 
     init(paths: SukraraPaths) {
