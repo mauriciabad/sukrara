@@ -133,9 +133,9 @@ struct JoinedTests {
     }
 
     @Test func pumpAndCalendarAndAlerts() {
-        let both = joined(
-            PumpChoice(pump: "tandem", whose: ["x": .mine]), PumpChoice(pump: "", whose: ["y": .theirs]))
-        #expect(both.pump == "tandem" && both.whose == ["x": .mine, "y": .theirs])
+        let (one, two) = (WhosePump(shown: "ana", same: true), WhosePump(shown: "leo", same: false))
+        let both = joined(PumpChoice(pump: "tandem", whose: ["x": one]), PumpChoice(pump: "", whose: ["y": two]))
+        #expect(both.pump == "tandem" && both.whose == ["x": one, "y": two])
         let events = joined(
             SensorCalendar.Kept(on: true, added: [.init(start: 0, end: 9)]),
             SensorCalendar.Kept(on: false, added: [.init(start: 60, end: 9), .init(start: 90_000, end: 99_000)]))

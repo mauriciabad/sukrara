@@ -364,16 +364,17 @@ struct UnreadFilesTests {
         let url = URL.temporaryDirectory.appending(path: "pump-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let whose = WhosePump(shown: "ana", same: true)
         var file = KeptFile<PumpChoice>.json(url)
         try file.save(PumpChoice(pump: "tandem"), now: now)
         try lock([url], true)
         var next = KeptFile<PumpChoice>.json(url)
         #expect(next.read(now: now) == nil)
-        try next.save(PumpChoice(whose: ["x": .mine]), now: now)
+        try next.save(PumpChoice(whose: ["x": whose]), now: now)
         try lock([url], false)
         #expect(next.look(now: now.addingTimeInterval(11)))
         var last = KeptFile<PumpChoice>.json(url)
-        #expect(last.read(now: now) == PumpChoice(pump: "tandem", whose: ["x": .mine]))
+        #expect(last.read(now: now) == PumpChoice(pump: "tandem", whose: ["x": whose]))
     }
 
     /// What was chosen while the settings couldn't be read counts, and the rest is as it was.
