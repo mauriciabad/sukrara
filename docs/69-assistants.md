@@ -29,7 +29,7 @@ Sugar Sense ([docs/46](46-sugar-sense.md)) has Siri, Alexa, AI chats and Home As
 |---|---|---|---|---|
 | **ChatGPT, Claude on a computer** | yes | yes | a small server inside the Mac app, for that Mac only | **now** |
 | **Spotlight on the Mac** | yes | typed: *18 lenta 4 rapida* | the app's actions, declared to Apple (*App Intents*). Siri there only through a shortcut the person names | **now** |
-| **Sukrara's own microphone** | yes | **yes, one breath**, also over the lock screen (**M**, on an emulator) | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **built** on Android ([In Sukrara](#in-sukrara)) |
+| **Sukrara's own microphone** | yes | **yes, one breath**, also over the lock screen (**M**, on an emulator) | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **built** on Android and the Mac ([In Sukrara](#in-sukrara)) |
 | **Siri on the iPhone** | fixed phrases with *Sukrara* in them, also locked; the Watch with our watch app | two turns: *"¿Qué apunto?"*. It forgets between requests, so a correction needs a phrase of its own | the same App Intents | with the iPhone app |
 | **Gemini on Android** | not yet. Two untried ways round: *"Pon mi glucosa en Sukrara"* in the car, *"Abre Glucosa"*, an icon that speaks | not yet; one action would take both amounts | Google's admission. Our side is ready to be built (*AppFunctions*) | **prepare** |
 | **Pebble** | by dictation in our watch app | a press saves | our watch app's first release | after it |
@@ -307,6 +307,13 @@ hears them before Android asks for the microphone: the phone itself, or the phon
 | A second Quick Settings tile | it saves one tap over today's tile |
 | A microphone on the widget and the notification | no room, and the form is one tap away |
 | Other apps' own speech screens (FUTO) | they don't work over the lock screen |
+
+### The microphone in the Mac's treatment form
+
+**In:** a microphone in *Add Treatment*, Apple's recognisers on the device, and the form that a sentence fills in ([what it does](FEATURES.md#say-a-treatment-mac), [measured, and what was left out](evidence/69-assistants/apple.md#4b-our-own-microphone-on-the-mac-measured-and-built-26-december-2026)). The iPhone's
+is made of the same parts (`SukraraVoice`, `SaidForm`).
+
+**Decided while building:** nothing is half filled in: a sentence is understood as a whole, or the form is as it was before it. While somebody speaks the form keeps what it had. *Guárdalo* at the end saves nothing, and the form says so.
 
 ## Discarded
 

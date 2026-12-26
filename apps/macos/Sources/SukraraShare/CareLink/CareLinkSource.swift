@@ -78,6 +78,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var fromPump: [CareLinkTreatment]
     /// The same as a log others follow, those that went as deleted ones (`CareLinkState.pumpLog`).
     public var pumpLog: [Treatment] = []
+    /// From when to when CareLink's answers spoke for them without a hole (`CareLinkState.spokenFor`); nil = not yet.
+    public var treatmentsRead: ClosedRange<Date>?
     public var lastAnswer: Date?
     /// The sensor CareLink says (its end and state; nil = unknown).
     public var sensor: CareLinkSensor?
@@ -571,6 +573,7 @@ public actor CareLinkSource: CareLinkSourcing {
             snap.deleted = []
             snap.fromPump = []
             snap.pumpLog = []
+            snap.treatmentsRead = nil
             snap.sensor = nil
             snap.readings = []
             current = snap
@@ -821,6 +824,15 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.clock = log.clocks?.anchors.last
         snap.fromPump = log.pumpEntries
         snap.pumpLog = log.pumpLog
+        snap.treatmentsRead = read(log)
+    }
+
+    private static func read(_ log: CareLinkState) -> ClosedRange<Date>? {
+        log.spokenFor.map {
+            Date(
+                timeIntervalSince1970: TimeInterval($0.lowerBound))...Date(
+                    timeIntervalSince1970: TimeInterval($0.upperBound))
+        }
     }
 
     /// `whose` history: open already in this run, else its folder's.
@@ -963,6 +975,7 @@ public actor CareLinkSource: CareLinkSourcing {
             s = now
             if let sensor = d.sensor { s.sensor = sensor }
             s.mirror(d, at: clock.now)
+            s.spoke(for: d.covers, upload: d.lastUpload)
             // the pump's data for the hub; her boluses' details point at the treatments the log keeps
             let (u, memory) = CareLinkPumpMap.update(d, memory: s.pumpMemory ?? CareLinkPumpMemory())
             s.pumpMemory = memory
@@ -994,6 +1007,7 @@ public actor CareLinkSource: CareLinkSourcing {
         snap.clock = s.clocks?.anchors.last
         snap.fromPump = s.pumpEntries
         snap.pumpLog = s.pumpLog
+        snap.treatmentsRead = Self.read(s)
         snap.name = s.name
         snap.outcome = .ok
         snap.online = true

@@ -5474,6 +5474,16 @@
         }
       }
     },
+    "What was logged may not all have arrived yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que aún no haya llegado todo lo registrado"
+          }
+        }
+      }
+    },
     "What your followers see" : {
       "localizations" : {
         "es" : {

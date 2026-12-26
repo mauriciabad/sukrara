@@ -80,6 +80,8 @@ enum SourceTrouble {
 }
 
 extension NoDataReason {
+    var isClock: Bool { if case .clockBehind = self { true } else { false } }
+
     /// The symbol of what is wrong on this Mac, the same in the panel and in Settings › Source; nil = another reason.
     var troubleSymbol: String? {
         switch self {
@@ -102,6 +104,17 @@ struct NoDataText: Equatable {
     static func maintenanceTitle(until: TimeInterval?) -> String {
         guard let until else { return L10n.t("LibreView maintenance") }
         return L10n.t("LibreView maintenance until \(SukraraCore.Clock.time(Date(timeIntervalSince1970: until)))")
+    }
+
+    /// The reason as an assistant is told it: it goes to the company behind it, so an address stays here (a Nightscout site's
+    /// lets whoever has it read the site). A new reason with one is added here: `AssistantReasonTests` has them all.
+    static func told(_ reason: NoDataReason, now: TimeInterval, lastData: Bool = false, wearer: String? = nil) -> String
+    {
+        switch reason {
+        case .nightscout(.unreachable): L10n.t("No answer from \("Nightscout")")
+        case .juggluco(.unreachable), .juggluco(.notHomeNetwork): L10n.t("No answer from \("Juggluco")")
+        default: of(reason, now: now, lastData: lastData, wearer: wearer).title
+        }
     }
 
     /// `lastData`: the Keychain retrying while the alerts go on over the stored readings (`AppModel.alertingOnLastData`).

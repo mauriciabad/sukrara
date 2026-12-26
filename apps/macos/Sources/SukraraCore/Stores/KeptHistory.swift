@@ -102,24 +102,43 @@ public enum KeptHistory {
     }
 
     /// The kept histories, newest first.
-    public static func list(in kept: URL) -> [Info] {
-        let folders =
-            (try? FileManager.default.contentsOfDirectory(at: kept, includingPropertiesForKeys: nil)) ?? []
-        return folders.compactMap { info($0.lastPathComponent, in: kept) }
-            .sorted { ($0.keptAt, $0.id) > ($1.keptAt, $1.id) }
+    public static func list(in kept: URL) -> [Info] { listed(in: kept, now: Date()).all }
+
+    /// `list`, and whether it says of each what it goes on from: not while the folders or a `kept.json` can't be read (#426), nor for
+    /// the time asked about after one was damaged or couldn't be written.
+    public static func listed(in kept: URL, now: Date) -> (all: [Info], isWhole: Bool) {
+        let folders: [URL]
+        do {
+            folders = try FileManager.default.contentsOfDirectory(at: kept, includingPropertiesForKeys: nil)
+        } catch { return ([], StoreFiles.isNoFile(error)) }
+        let each = folders.filter(\.hasDirectoryPath).map { told($0.lastPathComponent, in: kept, now: now) }
+        return (
+            each.compactMap(\.info).sorted { ($0.keptAt, $0.id) > ($1.keptAt, $1.id) }, each.allSatisfy(\.isKnown)
+        )
     }
 
     /// What the kept history `id` says of itself, else what its folder shows (`kept.json` is written once it isn't read
     /// any more: a full disk or a crash can leave it out, and the history must still be listed). nil = nothing there.
-    public static func info(_ id: String, in kept: URL) -> Info? {
+    public static func info(_ id: String, in kept: URL) -> Info? { told(id, in: kept, now: Date()).info }
+
+    private static func told(_ id: String, in kept: URL, now: Date) -> (info: Info?, isKnown: Bool) {
         let folder = folder(id, in: kept)
-        let said = (try? Data(contentsOf: folder.appending(path: infoFile, directoryHint: .notDirectory)))
-            .flatMap { try? JSONDecoder().decode(Info.self, from: $0) }
-        if let said { return said }
-        let log = log(id, in: kept)
-        guard holdsData(folder) || log?.holds == true else { return nil }
+        let file = folder.appending(path: infoFile, directoryHint: .notDirectory)
+        var isKnown = true
+        switch StoreFiles.look(file) {
+        // a follow's is put here with it, all at once: a full disk refused it
+        case .none:
+            isKnown = Info(id: id, name: nil, keptAt: 0).kind != .sukrara || !StoreFiles.isRecent(folder, now: now)
+        case .unread: isKnown = false
+        case .data(let data):
+            if let said = try? JSONDecoder().decode(Info.self, from: data) { return (said, true) }
+            isKnown = !StoreFiles.isRecent(file, now: now)
+        }
+        var log: Log?
+        if case .data(let data) = StoreFiles.look(logFile(id, in: kept)) { log = Self.log(id, data) }
+        guard holdsData(folder) || log?.holds == true else { return (nil, isKnown) }
         let at = (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.modificationDate] as? Date
-        return Info(id: id, name: log?.name, keptAt: Int((at ?? Date()).timeIntervalSince1970))
+        return (Info(id: id, name: log?.name, keptAt: Int((at ?? now).timeIntervalSince1970)), isKnown)
     }
 
     /// Whether `folder` holds readings or pump rows (their files are written with the first one).
@@ -145,18 +164,22 @@ public enum KeptHistory {
         }
     }
 
-    /// The source's `state.json` in a folder: the person's name, their live treatments, and whether it holds anything of
-    /// theirs (nil = none, or a source without one).
-    private static func log(_ id: String, in kept: URL) -> (name: String?, live: [Treatment], holds: Bool)? {
-        if Info(id: id, name: nil, keptAt: 0).kind == .lanJuggluco {
-            // Juggluco names nobody, and has nothing but this Mac's treatments
-            let file = folder(id, in: kept).appending(path: TreatmentFileStore.fileName, directoryHint: .notDirectory)
-            return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(TreatmentLog.self, from: $0) }
-                .map { (nil, $0.live, !$0.entries.isEmpty) }
-        }
-        let file = folder(id, in: kept).appending(path: stateFile, directoryHint: .notDirectory)
-        guard let data = try? Data(contentsOf: file) else { return nil }
+    /// The person's name, their live treatments, and whether there is anything of theirs.
+    private typealias Log = (name: String?, live: [Treatment], holds: Bool)
+
+    /// The source's `state.json`; Juggluco names nobody, and has nothing but this Mac's treatments.
+    private static func logFile(_ id: String, in kept: URL) -> URL {
+        let isJuggluco = Info(id: id, name: nil, keptAt: 0).kind == .lanJuggluco
+        return folder(id, in: kept).appending(
+            path: isJuggluco ? TreatmentFileStore.fileName : stateFile, directoryHint: .notDirectory)
+    }
+
+    /// What `data`, the `logFile` of `id`, says; nil = damaged, or a source without one.
+    private static func log(_ id: String, _ data: Data) -> Log? {
         switch Info(id: id, name: nil, keptAt: 0).kind {
+        case .lanJuggluco:
+            guard let s = try? JSONDecoder().decode(TreatmentLog.self, from: data) else { return nil }
+            return (nil, s.live, !s.entries.isEmpty)
         case .libreLinkUp:
             guard let s = try? JSONDecoder().decode(LibreLinkUpState.self, from: data) else { return nil }
             return (s.name.isEmpty ? nil : s.name, s.live, s.holds)
@@ -170,7 +193,7 @@ public enum KeptHistory {
         case .dexcomShare:
             guard let s = try? JSONDecoder().decode(DexcomShareState.self, from: data) else { return nil }
             return (s.name.isEmpty ? nil : s.name, s.live, s.holds)
-        case .sukrara, .lanJuggluco, nil: return nil
+        case .sukrara, nil: return nil
         }
     }
 
@@ -239,7 +262,10 @@ public enum KeptHistory {
     /// The kept histories `current` continues, directly or through another kept one, oldest continuation first (the
     /// order `LinkRules.continuing` merges them in).
     public static func continuing(_ current: String, in kept: URL) -> [Info] {
-        let all = list(in: kept)
+        continuing(current, among: list(in: kept))
+    }
+
+    public static func continuing(_ current: String, among all: [Info]) -> [Info] {
         var chain: [Info] = []
         var next = [current]
         var seen: Set<String> = [current]
@@ -276,8 +302,23 @@ public enum KeptHistory {
 
     /// The live treatments of a kept history, in the format its source keeps them (the follow's `treatments.json`,
     /// LibreLinkUp's, Dexcom Share's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
-    public static func treatments(_ info: Info, in kept: URL) async -> [Treatment] {
-        guard info.kind == .sukrara else { return log(info.id, in: kept)?.live ?? [] }
+    public static func treatments(_ info: Info, in kept: URL, now: Date = Date()) async -> [Treatment] {
+        guard info.kind == .sukrara else {
+            let file = logFile(info.id, in: kept)
+            // no store has it open: whoever goes on with it has to know that it isn't all here. A damaged one counts as long as the
+            // copy that a store makes of one would (`lostLately`)
+            var all: Log?
+            let isMissing: Bool
+            switch StoreFiles.look(file) {
+            case .none: isMissing = false
+            case .unread: isMissing = true
+            case .data(let data):
+                all = log(info.id, data)
+                isMissing = all == nil && StoreFiles.isRecent(file, now: now)
+            }
+            if isMissing { UnreadFiles.shared.add(file, now: now) } else { UnreadFiles.shared.remove(file) }
+            return all?.live ?? []
+        }
         return await TreatmentFileStore(directory: folder(info.id, in: kept)).load().log.live
     }
 

@@ -36,6 +36,9 @@
                 Treatment(id: "fixture-1", k: .rapid, a: 4.5, t: Int64(t) - 1500, u: 1, o: .phone),
                 Treatment(id: "fixture-2", k: .carbs, a: 45, t: Int64(t) - 1320, u: 1, o: .mac),
             ]
+            // `SUKRARA_LOG=late`: their glucose is here and what they logged isn't yet, as in the first seconds of a real follow
+            snapshot.treatmentsRead = ProcessInfo.processInfo.environment["SUKRARA_LOG"] != "late"
+            if !snapshot.treatmentsRead { snapshot.treatments = [] }
             snapshot.deliveries = ["fixture-2": .accepted]
             snapshot.wearer = Profile(name: "Fixture", avatar: .v1(c: 0, s: "drop", a: 45, n: 7))
             snapshot.me = Profile(name: "Test Mac", avatar: .v1(c: 5, s: "cube", a: 90, n: 3))

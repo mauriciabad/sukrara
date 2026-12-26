@@ -220,6 +220,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Mac asks only where the glucose comes from: names come from the source.
 - One person, one link: a device follows a Sukrara or reads another source, never both. Picking another source while
   following asks first; leaving asks which settings and history the device keeps, and the wearer is told.
+- On the Mac, ChatGPT, Claude and other AI apps can ask for the glucose, a summary of the night or the last 90 days, and what was logged. They only read, and only once connected in Settings › Assistants. Shortcuts, and Spotlight from macOS 26, answer the same questions on the Mac itself.
 - Sukrara for Mac and for Windows open again by themselves after a crash, and say when it stopped and whether alerts may have been missed.
 - A feature you use that Android or macOS blocks (a missing permission, a login item waiting for you) never fails
   silently: home or the menu bar panel says so, with Allow and Turn off.
@@ -235,7 +236,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Each pen has its picture, in the model and colour you choose, so you can tell the rapid one from the long-acting one.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
-- Say it (Android): the form's microphone fills in what you took, in Spanish, Catalan or English, and you press Save.
+- Say it (Android, Mac): the form's microphone fills in what you took, in Spanish, Catalan or English, and you press Save.
 - Set when it happened in the same pop-up: 5 to 30 min ago with one more tap, or any past day and its time.
 - Add logs from the Sukrara companion apps.
 - Your last 24 h of logs on the home screen, and a Treatments page with 31 days: each treatment with its chart marker,
@@ -246,7 +247,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   with its own time, when the phone is back; until then the app says what waits and since when, to send now or undo.
 - From a Pebble with the Sukrara watch app: rapid or long-acting insulin or carbs with the buttons, hold to log, Undo for 10 s. With the phone
   out of reach the watch keeps the entry, says it isn't logged yet, and sends it once the app is open near the phone.
-- [Planned]: MCP for AI assistants, voice assistants...
+- [Planned]: Logging through voice assistants and AI apps...
 
 ### Glucose always at a glance
 

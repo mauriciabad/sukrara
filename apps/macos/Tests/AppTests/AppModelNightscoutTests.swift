@@ -177,6 +177,43 @@ import Testing
         await model.stop()
     }
 
+    /// What an assistant hears goes to a company: the panel names the site that doesn't answer, the assistant never does.
+    @Test func anAssistantIsNeverToldTheSitesAddress() async {
+        let (model, dir) = model(FakeNightscoutHTTP(unanswered: URLError(.timedOut)) { _ in nil })
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.run()
+        model.sourceKind = .nightscout
+        model.nightscoutConfig = NightscoutConfig(site: Self.site, secret: Self.token)
+        await until { model.noDataReason == .nightscout(.unreachable(host: "ns.example.org")) }
+        #expect(model.notMonitoringReason?.contains("ns.example.org") == true)
+        #expect(model.assistantFacts.reason?.contains("Nightscout") == true)
+        for question in [AssistantQuestion.now, .period(.today), .treatments(hours: 24, kind: nil)] {
+            let reply = AssistantAnswer.of(question, model.assistantFacts)
+            #expect(reply.error && !reply.text.contains("example"), "\(reply.text)")
+        }
+        await model.stop()
+    }
+
+    /// The site's treatments are known from when they were read; without *Treatments both ways* only this Mac's are.
+    @Test func anAssistantKnowsWhichTreatmentsAreHere() async throws {
+        let (model, dir) = model(http())
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var people = 0
+        model.onPerson = { people += 1 }
+        model.run()
+        model.sourceKind = .nightscout
+        model.nightscoutConfig = NightscoutConfig(site: Self.site, secret: Self.token)
+        #expect(model.assistantFacts.log == .site(nil))
+        await until { model.treatments.count == 2 && model.assistantFacts.ready }
+        #expect(people > 0)
+        guard case .site(let read?) = model.assistantFacts.log else { throw CocoaError(.coderInvalidValue) }
+        let now = clock.now.timeIntervalSince1970
+        #expect(abs(read.lowerBound - (now - 86_400)) < 2 && abs(read.upperBound - now) < 2)
+        model.nightscoutConfig = NightscoutConfig(site: Self.site, secret: Self.token, treatments: false)
+        #expect(model.assistantFacts.log == .here)
+        await model.stop()
+    }
+
     @Test func eachHealthStateIsAReasonInWords() {
         let now = clock.now
         func snap(_ outcome: SourceHealth.Outcome?, ages: [TimeInterval], online: Bool = true) -> NightscoutSnapshot {

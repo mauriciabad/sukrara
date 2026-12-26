@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
+import SukraraGraph
+import SukraraShare
 import Testing
 
 @testable import PhoneModel
@@ -13,21 +15,50 @@ import Testing
     private struct Asked {
         let world = LiveWorld()
         let model: AppModel
-        private let asked: AskedGlucose
+        /// What is still to come isn't waited for, but where the test says so.
+        var patience: TimeInterval = 0
 
         init() {
             let world = world
             model = AppModel(logic: world.logic, phone: UnconnectedPhone()) { world.clock.now }
-            asked = AskedGlucose(logic: world.logic, model: model)
         }
 
         func start(_ source: SourceFacts = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)) async {
             await world.logic.settled()
             await world.tell(.source(source))
             await world.tell(.history("me"))
+            // whom it follows says at once how their alerts are; before that no reading of theirs counts
+            if source.isLinked { await world.tell([.link(LinkFacts(state: .following)), .wearer(.empty)]) }
         }
-        func hidden() -> AskedGlucose { AskedGlucose(logic: world.logic, model: model, isHidden: { true }) }
-        func ask(_ question: AssistantQuestion) async -> AssistantReply { await asked.answer(question) }
+        /// Their Sukrara's log has come to its end, or a connection began and it hasn't yet.
+        func theirLog(isRead: Bool) async {
+            var snapshot = FollowerSnapshot.empty
+            snapshot.treatmentsRead = isRead
+            await world.tell(.wearer(snapshot))
+        }
+        func asked(_ sees: AskedGlucose.InSight, _ language: Language = .en) -> AskedGlucose {
+            AskedGlucose(logic: world.logic, model: model, sees: { sees }, patience: patience, words: language.words)
+        }
+        func ask(_ question: AssistantQuestion, _ language: Language = .en) async -> AssistantReply {
+            await asked(.all, language).answer(question)
+        }
+        /// The site and the pump's account have just read their treatments of more than a day.
+        func accountsAreRead(bothWays: Bool = true) async {
+            let read = world.clock.now.addingTimeInterval(-90_000)...world.clock.now
+            await world.tell(
+                .accounts(
+                    AccountFacts(known: [
+                        .nightscout: Account(
+                            login: "ns.example.org", bothWays: bothWays, treatmentsRead: bothWays ? read : nil),
+                        .careLink: Account(login: "ana@example.org", treatmentsRead: read),
+                    ])))
+        }
+    }
+
+    enum Language: CaseIterable, Sendable {
+        case en, es
+        var words: CardWords { self == .en ? .en : .es }
+        func callAsFunction(_ en: String, _ es: String) -> String { self == .en ? en : es }
     }
 
     @Test func theGlucoseNowHasItsAge() async {
@@ -53,15 +84,202 @@ import Testing
         #expect(!reply.text.contains("112"), "\(reply.text)")
     }
 
+    /// The new readings are dropped, so the last one looks newer than it is (`SourceClock`): the card says so above it, Siri says no
+    /// value at all.
+    @Test(arguments: Language.allCases) func withThisClockBehindNothingIsTold(_ language: Language) async {
+        let it = Asked()
+        await it.start(.theirs(.nightscout))
+        await it.world.reading(112)
+        await it.world.tell(.why(WhyFacts(state: .account(.clockBehind(minutes: 30)))))
+        for question in [AssistantQuestion.now, .period(.today), .day] {
+            let reply = await it.ask(question, language)
+            #expect(reply.error && !reply.text.contains("112"), "\(reply.text)")
+            #expect(
+                reply.text.contains(language("clock is behind", "reloj de este dispositivo va atrasado")),
+                "\(reply.text)")
+        }
+    }
+
+    /// Nothing was logged here. Each source: what this iPhone can say of the rest, with its glucose new and with it three hours old.
+    @Test(arguments: Language.allCases) func noneIsOnlySaidWhereItIsKnown(_ language: Language) async {
+        let none = language("none, or they weren't logged.", "ninguno, o no se registraron.")
+        let unknown = language("can't know what was logged", "no puede saber qué se registró")
+        let missing = language("may be missing", "puede faltar lo registrado")
+        let since = language("No reading has come from Ana since", "No ha llegado ninguna lectura de Ana desde el")
+        let upTo = language(", up to ", ", hasta el ")
+        for source in SourceFacts.every {
+            let it = Asked()
+            await it.start(source)
+            await it.world.tell(.name(source.person == .theirs ? "Ana" : nil))
+            await it.world.reading(112)
+            await it.accountsAreRead()
+            if source.isLinked { await it.theirLog(isRead: true) }
+            let new = await it.ask(.day, language)
+            it.world.clock.advance(by: 3 * 3600)
+            let old = await it.ask(.day, language), hour = await it.ask(.treatments(hours: 1, kind: nil), language)
+            let what = "\(source.kind!) \(source.person!): \(new.text) | \(old.text) | \(hour.text)"
+            switch source.kind! {
+            case .sensor:
+                #expect(
+                    [new, old, hour].allSatisfy { !$0.error && $0.text.hasSuffix(none) && !$0.text.contains(missing) },
+                    "\(what)")
+            case .libreLinkUp, .dexcomShare, .lanJuggluco:
+                #expect([new, old, hour].allSatisfy { $0.error && $0.text.contains(unknown) }, "\(what)")
+            case .careLink, .nightscout, .sukrara:
+                #expect(!new.error && new.text.hasSuffix(none) && !new.text.contains(missing), "\(what)")
+                #expect(!old.error && old.text.contains(upTo) && old.text.hasSuffix(none), "\(what)")
+                #expect(hour.error && hour.text.contains(unknown) && !hour.text.contains(none), "\(what)")
+                if source.person == .theirs { #expect(old.text.hasPrefix(since), "\(what)") }
+            }
+        }
+    }
+
+    /// Following a Sukrara, iOS woke this iPhone just now: the glucose is here and the treatments may still be on their way. What is known
+    /// is told, never as if it were all; with nothing known it isn't *none*. Once the log was read to its end it is.
+    @Test(arguments: Language.allCases) func whatIsStillOnItsWayIsNotNone(_ language: Language) async {
+        let missing = language("the newest may be missing", "puede faltar lo más reciente")
+        let none = language("none, or", "ninguno, o")
+        for source in SourceFacts.every where source.isLinked {
+            let it = Asked()
+            await it.start(source)
+            await it.world.reading(112)
+            let empty = await it.ask(.day, language)
+            #expect(empty.error && empty.text.contains(missing) && !empty.text.contains(none), "\(empty.text)")
+            #expect(it.model.isLogOnItsWay)
+            await it.world.tell(.treatments(LogFacts(entries: [it.world.entry(.rapid, 4, minutesAgo: 300)])))
+            let older = await it.ask(.day, language), hour = await it.ask(.treatments(hours: 1, kind: nil), language)
+            #expect(!older.error && older.text.hasPrefix(language("What was logged", "Puede que")), "\(older.text)")
+            #expect(older.text.contains(missing), "\(older.text)")
+            #expect(older.text.contains(language("In total of these", "En total de estos")), "\(older.text)")
+            #expect(hour.error && hour.text.contains(missing), "\(hour.text)")
+            await it.theirLog(isRead: true)
+            let all = await it.ask(.day, language), quiet = await it.ask(.treatments(hours: 1, kind: nil), language)
+            #expect(!all.error && !all.text.contains(missing), "\(all.text)")
+            #expect(all.text.contains(language("In total:", "En total:")), "\(all.text)")
+            #expect(!quiet.error && quiet.text.contains(none), "\(quiet.text)")
+            // the connection was lost, or iOS let it sleep
+            await it.theirLog(isRead: false)
+            #expect(await it.ask(.treatments(hours: 1, kind: nil), language).error)
+        }
+    }
+
+    /// The newest dose comes a moment after the glucose: the answer waits for it.
+    @Test func theAnswerWaitsForTheirLog() async {
+        var it = Asked()
+        it.patience = 4
+        await it.start(.theirs(.sukrara))
+        await it.world.reading(112)
+        let world = it.world, dose = it.world.entry(.rapid, 6, minutesAgo: 20)
+        let coming = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            var snapshot = FollowerSnapshot.empty
+            snapshot.treatmentsRead = true
+            await world.tell([.treatments(LogFacts(entries: [dose])), .wearer(snapshot)])
+        }
+        let reply = await it.ask(.day)
+        await coming.value
+        #expect(!reply.error && reply.text.contains("In total: rapid insulin 6 units"), "\(reply.text)")
+    }
+
+    /// The site's glucose comes and its treatments don't (that part of the read failed, or not yet): nobody knows what was logged.
+    /// With *Treatments both ways* off they never come.
+    @Test(arguments: Language.allCases) func treatmentsNotReadAreNotKnown(_ language: Language) async {
+        let unknown = language("can't know what was logged", "no puede saber qué se registró")
+        for kind in [PhoneModel.SourceKind.nightscout, .careLink] {
+            let it = Asked()
+            await it.start(.theirs(kind))
+            await it.world.reading(112)
+            let unread = await it.ask(.day, language)
+            #expect(unread.error && unread.text.contains(unknown), "\(unread.text)")
+        }
+        let it = Asked()
+        await it.start(.theirs(.nightscout))
+        await it.world.reading(112)
+        await it.accountsAreRead(bothWays: false)
+        let off = await it.ask(.day, language)
+        #expect(off.error && off.text.contains(unknown), "\(off.text)")
+    }
+
+    /// A pump beside this iPhone's sensor: its boluses aren't in the log, so an empty one isn't *none*.
+    @Test(arguments: Language.allCases) func aPumpsBolusesArentNone(_ language: Language) async {
+        let it = Asked()
+        await it.start()
+        await it.world.reading(112)
+        var pump = PumpFacts()
+        pump.at = it.world.clock.now
+        await it.world.tell(.pumpUse(pump))
+        let empty = await it.ask(.day, language)
+        #expect(empty.error && empty.text.contains(language("other devices", "otros dispositivos")), "\(empty.text)")
+        _ = await it.world.logic.log([it.world.entry(.rapid, 4, minutesAgo: 60)])
+        let one = await it.ask(.day, language)
+        #expect(
+            !one.error
+                && one.text.contains(language("What the pump gives by itself", "Lo que la bomba pone por sí sola")),
+            "\(one.text)")
+        #expect(one.text.contains(language("In total of these", "En total de estos")), "\(one.text)")
+    }
+
+    /// Nobody is told a site's address or an email, whatever is asked.
+    @Test(arguments: Language.allCases) func noAddressIsTold(_ language: Language) async {
+        for source in SourceFacts.every where source.person == .theirs {
+            let it = Asked()
+            await it.start(source)
+            await it.world.tell(.name("ana@example.org"))
+            await it.accountsAreRead()
+            await it.world.tell(.why(WhyFacts(state: .account(.unreachable))))
+            func ask() async {
+                for question in [AssistantQuestion.now, .period(.today), .day] {
+                    let said = await it.ask(question, language).text
+                    #expect(!said.contains("example"), "\(said)")
+                    #expect(said.contains(Words.name(source.kind)), "not said that it is another's: \(said)")
+                }
+            }
+            await it.world.reading(112)
+            await ask()
+            it.world.clock.advance(by: 3 * 3600)
+            await ask()
+        }
+    }
+
+    /// Between five and twenty minutes the value is still said, as an old one and with its age; after that not at all.
+    @Test(arguments: Language.allCases) func anOldValueHasItsAge(_ language: Language) async {
+        for source in SourceFacts.every {
+            let it = Asked()
+            await it.start(source)
+            await it.world.reading(112)
+            it.world.clock.advance(by: 19 * 60)
+            let old = await it.ask(.now, language)
+            #expect(!old.error && old.text.contains("112"), "\(old.text)")
+            #expect(old.text.contains(language("19 min ago", "hace 19 min")), "\(old.text)")
+            it.world.clock.advance(by: 2 * 60)
+            let gone = await it.ask(.now, language)
+            #expect(gone.error && !gone.text.contains("112"), "\(gone.text)")
+        }
+    }
+
+    /// Locked with a Lock Screen widget, which has no name: the glucose is said, that it is another person's too, and not whose.
+    @Test(arguments: Language.allCases) func aLockedIPhoneNamesNobodyItsLockScreenDoesnt(_ language: Language) async {
+        let it = Asked()
+        await it.start(.theirs(.libreLinkUp))
+        await it.world.tell(.name("Ana"))
+        await it.world.reading(112)
+        let locked = await it.asked(.nameless, language).answer(.now).text
+        #expect(locked.contains("112") && locked.contains("LibreLinkUp") && !locked.contains("Ana"), "\(locked)")
+        let aloud = await it.asked(.nameless, language).aloud()
+        #expect(aloud.contains("112") && aloud.contains("LibreLinkUp") && !aloud.contains("Ana"), "\(aloud)")
+        #expect(await it.ask(.now, language).text.contains("Ana"))
+        #expect(await it.asked(.all, language).aloud().hasPrefix("Ana: "))
+    }
+
     /// Locked, and its Lock Screen shows no glucose: it isn't told there either.
     @Test func aLockedIPhoneTellsOnlyWhatItsLockScreenShows() async {
         let it = Asked()
         await it.start()
         await it.world.reading(112)
-        let reply = await it.hidden().answer(.now)
+        let reply = await it.asked(.nothing).answer(.now)
         #expect(reply.error)
         #expect(reply.text == "Unlock the iPhone first: its Lock Screen shows no glucose.")
-        #expect(await it.hidden().aloud() == reply.text)
+        #expect(await it.asked(.nothing).aloud() == reply.text)
     }
 
     @Test func nobodyChosenYetSaysWhatIsMissing() async {
@@ -110,4 +328,20 @@ import Testing
         let rapid = await it.ask(.treatments(hours: 24, kind: .rapid))
         #expect(rapid.text.contains("4") && !rapid.text.contains("45"), "\(rapid.text)")
     }
+}
+
+nonisolated extension AssistantQuestion {
+    fileprivate static let day = AssistantQuestion.treatments(hours: 24, kind: nil)
+}
+
+nonisolated extension SourceFacts {
+    fileprivate static func theirs(_ kind: PhoneModel.SourceKind) -> SourceFacts {
+        SourceFacts(person: .theirs, kind: kind)
+    }
+    /// Every way glucose comes, one's own and another person's.
+    fileprivate static let every =
+        [SourceFacts(person: .yours, kind: .sensor, pairing: .paired)]
+        + [PhoneModel.SourceKind.libreLinkUp, .dexcomShare, .careLink, .nightscout, .lanJuggluco, .sukrara].flatMap {
+            [SourceFacts(person: .yours, kind: $0), theirs($0)]
+        }
 }

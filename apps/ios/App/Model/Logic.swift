@@ -20,6 +20,8 @@ nonisolated enum Fact: Sendable {
     /// Which pump is used, whose it is, and why it doesn't show.
     case pumpUse(PumpFacts)
     case treatments(LogFacts)
+    /// The treatments of the Sukrara followed are all here (`FollowerSnapshot.treatmentsRead`): told after them.
+    case theirLog(isRead: Bool)
     case alerts(AlertFacts)
     case link(LinkFacts)
     case source(SourceFacts)
