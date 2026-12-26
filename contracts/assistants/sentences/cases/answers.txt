@@ -66,6 +66,9 @@ es 16 de rápida → rapid 16.0 !far
 es 24 de lenta → long 24.0 !far
 es 24 de lenta → long 24.0
 es 14 de lenta → long 14.0 !far
+es 12 de rápida → rapid 12.0 !far
+es 18 de lenta → long 18.0 !far
+es 18 de lenta → long 18.0
 es 3 de rápida → rapid 3.0 !far
 es 18:30 de rápida → rapid 18.5 !other_insulin
 es 4 hidratos → carbs 4.0 !few
@@ -123,18 +126,28 @@ ca no, ara [rapid 6.0 -60] → rapid 6.0 now
 en no, now [rapid 6.0 -60] → rapid 6.0 now
 es he comido 45 gramos y me he puesto 5 de rápida ahora → carbs 45.0 now, rapid 5.0 now
 es no, 18 de lenta [rapid 18.0 -60] → long 18.0 -60 -rapid
+es no, hace una hora [rapid 6.0 now, carbs 45.0] → rapid 6.0 -60, carbs 45.0 -60
+es hace media hora he comido 45 gramos y me acabo de poner 6 de rápida → carbs 45.0 -30, rapid 6.0 now
 es he comido 60 gramos a la 1 y media → carbs 60.0 13:30
 es he cenado 60 gramos a las 9 → carbs 60.0 21:00 2026-06-14
 ca he sopat 60 grams a les 9 → carbs 60.0 21:00 2026-06-14
 en I had dinner 60 carbs at 9 → carbs 60.0 21:00 2026-06-14
 es he desayunado 45 gramos a las 8 → carbs 45.0 08:00
 es he cenado 60 gramos a las 18:30 → carbs 60.0 18:30
+es he cenado 60 gramos a las 6 → carbs 60.0 18:00
+es he cenado 60 gramos a las 10 y media → carbs 60.0 22:30
+es he cenado 60 gramos a las 2 → carbs 60.0 02:00
+es he merendado 30 gramos a las 5 y me he puesto 18 de lenta a las 9 → carbs 30.0 17:00, long 18.0 21:00
+es a las 9 me he puesto 6 de rápida para cenar y a las 11 18 de lenta → rapid 6.0 21:00, long 18.0 23:00
+es he cenado 60 gramos a las 9 y 18 de lenta a las 8 de la mañana → carbs 60.0 21:00 2026-06-14, long 18.0 08:00
 en I took my lantus 10 units → long 10.0
 en I took my lantus 10 at 4 → long 10.0 16:00
 en it was 3 [rapid 6.0] → rapid 3.0 !kind
 en 15 units of fast acting → rapid 15.0
 es vale, no, 18 de lenta [rapid 18.0] → long 18.0 -rapid
 es y también 45 gramos [rapid 6.0] → carbs 45.0
+es y cambia la lenta a 20 [rapid 6.0, long 18.0] → long 20.0
+en and it was an hour ago [rapid 6.0] → rapid 6.0 -60
 es no, de lenta [rapid 6.0] → long 6.0 !amount -rapid
 es no, 6 [carbs 45.0] → carbs 6.0 !few
 es no eran 12 unidades [rapid 9.0] → rapid 12.0 !kind
@@ -237,6 +250,7 @@ en make it 20 [long 18.0] → long 20.0 !kind
 en make it 20 units [long 18.0] → long 20.0 !kind
 en make that 50 grams [rapid 4.0, carbs 45.0] → carbs 50.0
 en make that long [rapid 18.0] → long 18.0 !amount -rapid
+en no that was the long one [rapid 18.0] → long 18.0 13:00 !amount -rapid
 en that was my long [rapid 18.0] → long 18.0 !amount -rapid
 en that was the long acting [rapid 18.0] → long 18.0 !amount -rapid
 en and 18 long [rapid 4.0] → long 18.0
@@ -2393,12 +2407,48 @@ ca m'acabo de posar 6 de ràpida [long 18.0] → rapid 6.0 now
 es no lenta hace una hora [rapid 18.0] → long 18.0 -60 !amount -rapid
 ca m'he posat 6 unitats a un quart d'1 → rapid 6.0 12:15 !kind
 en 6 rapid this afternoon at 3 o'clock → rapid 6.0 15:00
-refused, correction: 156
+es acabo de comer 45 gramos hace 5 minutos → carbs 45.0 -5
+es acabo de comer 45 gramos y 6 de rápida ahora → carbs 45.0 now, rapid 6.0 now
+es he merendado 30 gramos a las 5 y me he puesto 18 de lenta a las 9 → carbs 30.0 17:00, long 18.0 21:00
+es he desayunado 45 gramos a las 9 y me he puesto 5 de rápida a las 2 → carbs 45.0 09:00, rapid 5.0 14:00
+es he cenado 60 gramos a las 9 y me he puesto 18 de lenta a las 11 → carbs 60.0 21:00, long 18.0 23:00
+es me he puesto 6 de rápida para cenar a las 9 y 18 de lenta a las 11 → rapid 6.0 21:00, long 18.0 23:00
+es a las 9 me he puesto 6 de rápida para cenar y a las 11 18 de lenta → rapid 6.0 21:00, long 18.0 23:00
+es he cenado 60 gramos a las 9 y 18 de lenta a las 8 de la mañana → carbs 60.0 21:00 2026-06-14, long 18.0 08:00
+en breakfast 45 carbs at 8 and 6 rapid at 1 → carbs 45.0 08:00, rapid 6.0 13:00
+es he cenado 60 gramos a las 10 y media → carbs 60.0 22:30
+es he cenado 60 gramos a la 1 → carbs 60.0 01:00
+es y cambia la lenta a 20 [rapid 6.0, long 18.0] → long 20.0
+es y fue hace una hora [rapid 6.0] → rapid 6.0 -60
+es también cambia la rápida a 5 [rapid 6.0, long 18.0] → rapid 5.0
+es y la lenta eran 20 [rapid 6.0, long 18.0] → long 20.0
+en and change the long to 20 [rapid 6.0, long 18.0] → long 20.0
+en and it was an hour ago [rapid 6.0] → rapid 6.0 -60
+en yes, change it to 8 [rapid 6.0] → rapid 8.0 !kind
+ca i canvia la lenta a 20 [rapid 6.0, long 18.0] → long 20.0
+en I took 7 rapid and 10 lantus → rapid 7.0, long 10.0
+en I took 7 rapid and my lantus 10 units → rapid 7.0, long 10.0
+en I took rapid 7 and lantus 18 → rapid 7.0, long 18.0
+en no, lantus 20 [long 18.0] → long 20.0
+es 12 de rápida → rapid 12.0 !far
+es 18 de lenta → long 18.0 !far
+es 18 de lenta → long 18.0
+en an 8 unit bolus → rapid 8.0
+en I took an 11 unit bolus → rapid 11.0
+es he corregido con 3 de rápida → rapid 3.0
+es una corrección de 3 de humalog → rapid 3.0
+es un bolo de 6 de humalog → rapid 6.0
+es me he puesto un bolo de 6 de rápida → rapid 6.0
+es no, mejor 8 [rapid 6.0] → rapid 8.0 !kind
+es no, que sean 8 [rapid 6.0] → rapid 8.0 !kind
+es no, mejor 18 de lenta [rapid 18.0] → long 18.0 -rapid
+en a bolus of 6 of humalog → rapid 6.0
+refused, correction: 160
 refused, kind: 789
 refused, limit: 19
-refused, no_amount: 197
+refused, no_amount: 201
 refused, nothing: 1
 refused, same_amount: 9
-refused, time: 107
-refused, twice: 63
-refused, unknown: 4796
+refused, time: 120
+refused, twice: 70
+refused, unknown: 4795

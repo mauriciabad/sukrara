@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -50,8 +51,8 @@ class TreatmentSentenceTest {
             LocalDateTime.parse(c.text("now") ?: doc.text("now")),
             UsualAmounts(amounts("rapid"), amounts("long"), amounts("carbs"), takesLong = "pump" !in c),
             before.map { it.jsonArray }.map {
-                val ago = it.getOrNull(2)?.jsonPrimitive?.int
-                SaidTreatment(kinds.getValue(it[0].jsonPrimitive.content), it[1].jsonPrimitive.double, ago?.let { m -> SaidTime.Ago(-m) })
+                val time = it.getOrNull(2)?.jsonPrimitive?.let { t -> t.intOrNull?.let { m -> SaidTime.Ago(-m) } ?: SaidTime.Now }
+                SaidTreatment(kinds.getValue(it[0].jsonPrimitive.content), it[1].jsonPrimitive.double, time)
             },
         )
     }

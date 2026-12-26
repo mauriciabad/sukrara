@@ -28,7 +28,7 @@
   "unit": "units | u",
   "counted": "(one | 1) {1} unit | (<number> units | one {1} unit | 1 {1} unit) and a half {0.5} | half {0.5} a unit | a half {0.5} unit | a couple of {2} units",
   "a-single": "a {1} unit",
-  "unit-bolus": "[a] <amount> unit (bolus | correction [bolus])",
+  "unit-bolus": "[a | an] <amount> unit (bolus | correction [bolus])",
   "carbs": "[net] (carbs | carb | carbohydrates | carbohydrate)",
   "few": "",
   "about": "about | around | roughly | almost | approximately | more or less",

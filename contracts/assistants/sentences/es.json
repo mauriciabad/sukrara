@@ -51,7 +51,7 @@
   "no": "[(ay | ai | uy) [,]] (no | <sorry> | no [,] <sorry> | <sorry> [,] no)",
   "sorry": "perdón | perdona | perdone | me he equivocado | me equivoqué | corrige | mejor dicho",
   "been": "han sido | fueron",
-  "was": "eran | era | son | es | han sido | fueron | quería decir | quise decir | he dicho | digo",
+  "was": "eran | era | son | es | han sido | fueron | quería decir | quise decir | he dicho | digo | mejor | que sean",
   "no-was": "(<no> , | <sorry> [,]) <was>",
   "meant": "[(ay | ai | uy) [,]] (eran | era | quería decir | quise decir | he dicho | digo | en realidad [eran | son | han sido] | mejor | que sean)",
   "it-was": "[eso] (fue | ha sido | era)",

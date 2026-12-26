@@ -56,12 +56,10 @@ public enum TreatmentSentence {
 private struct Command {
     typealias Hours = Range<Double>
 
-    /// `what`: a kind; `units` or `bare` when only the amount was said.
-    var doses: [(what: String, amount: Double?, odd: OddAmount?)] = []
+    /// `what`: a kind; `units` or `bare` when only the amount was said. `meal`: *he cenado*, it was at that time of the day.
+    var doses: [(what: String, amount: Double?, odd: OddAmount?, meal: Hours?)] = []
     /// None, one for all, or one for each dose. `hour`: of a clock time (-1: it has none); nil = minutes ago. `within`: *de la tarde*.
     var times: [(minutes: Double, hour: Double?, within: Hours?)] = []
-    /// *He cenado*: it was at that time of the day.
-    var meals: [Hours] = []
     /// *Acabo de*: now, unless a time is said.
     var isNow = false
     var corrects = false
@@ -94,9 +92,11 @@ private struct Command {
                 sum = (sum ?? 0) * times
             } else if note == "dose" {
                 // *it was 3* may have been *it was at 3*
-                doses.append((what, sum, odd == .kind && what != "bare" ? nil : odd))
-                meals += [within].compactMap { $0 }
+                doses.append((what, sum, odd == .kind && what != "bare" ? nil : odd, within))
                 (sum, what, odd, within) = (nil, "", nil, nil)
+            } else if note == "meal" {
+                doses[doses.count - 1].meal = within ?? doses[doses.count - 1].meal
+                within = nil
             } else if note == "ago" || note == "clock" {
                 times.append((sum ?? 0, note == "ago" ? nil : hour ?? -1, within))
                 (sum, within) = (nil, nil)
@@ -114,7 +114,6 @@ private struct Command {
                 what = note
             }
         }
-        meals += [within].compactMap { $0 }
     }
 }
 
@@ -183,11 +182,15 @@ private struct SentenceReader {
         }
         if !same.isEmpty { return not(command.corrects ? .correction : .sameAmount) }
 
-        let meals = command.meals, isEach = command.times.count == count
-        var times = command.times.map { pick($0, meals) }
+        let meals = command.doses.map(\.meal), isEach = command.times.count == count
+        var times = command.times.indices.map { i in
+            pick(command.times[i], (isEach ? [meals[i]] : meals).compactMap { $0 })
+        }
         guard !times.contains(nil),
             isEach || times.isEmpty || times == [.now] || times.count == 1 && !command.hasTwoVerbs,
-            !times.isEmpty || meals.allSatisfy({ isWithin($0, minuteNow) })
+            !times.isEmpty || meals.allSatisfy({ $0.map { isWithin($0, minuteNow) } ?? true }),
+            // *acabo de comer 45 gramos y 6 de rápida hace media hora*: now, or half an hour ago?
+            !command.isNow || count < 2 || times.count != 1 || times == [.now], !isHalfOpen(command, times)
         else { return not(.time) }
         if times.isEmpty && command.isNow { times = [.now] }
         if command.corrects && count == 0 {
@@ -219,7 +222,13 @@ private struct SentenceReader {
     /// Unlike what they usually take, or a lot while that isn't known.
     private func odd(_ kind: Treatment.Kind, _ amount: Double) -> OddAmount? {
         typealias R = SentenceRules
-        let most = kind == .rapid ? R.oddRapid : kind == .long ? R.oddLong : R.oddCarbs
+        // while only the other insulin is known, that one says how much is a lot
+        let most =
+            kind == .carbs
+            ? R.oddCarbs
+            : kind == .rapid
+                ? min(R.oddRapid, usual.long.max() ?? R.oddRapid)
+                : min(R.oddLong, (usual.rapid.max() ?? 99) * R.oddLongTimes)
         let isTheirs = known(kind).contains {
             let more =
                 kind == .carbs ? R.oddUsualCarbsMore : $0 < R.oddUsualSmall ? R.oddUsualSmallMore : R.oddUsualMore
@@ -273,6 +282,16 @@ private struct SentenceReader {
 
     private func isWithin(_ hours: Command.Hours, _ minute: Int) -> Bool {
         Double(from(Int(hours.lowerBound) * 60, to: minute)) < (hours.upperBound - hours.lowerBound) * 60
+    }
+
+    /// *He cenado a las 9 y 18 de lenta a las 8*, said at 8:30 am: two hours of the clock far apart, and one may be of the other half
+    /// of the day.
+    private func isHalfOpen(_ command: Command, _ times: [TreatmentForm.When.Pick?]) -> Bool {
+        let agos = times.compactMap { if case .at(_, let minute)? = $0 { from(minute, to: minuteNow) } else { nil } }
+        let isOpen = zip(command.times, command.doses).contains { time, dose in
+            time.within == nil && dose.meal == nil && 1...12 ~= time.hour ?? 0
+        }
+        return isOpen && Double((agos.max() ?? 0) - (agos.min() ?? 0)) > 60 * SentenceRules.clockHours
     }
 
     /// The last time a clock showed it, in the part of the day that was said or that is the meal's; nil = too long ago to be sure.

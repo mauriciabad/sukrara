@@ -79,7 +79,7 @@ data class Unclear(
 )
 
 /**
- * [id]: its texts in contracts/assistants/sentences/texts.json. Of a sentence that can be read in several ways, none of which will do,
+ * [id]: its texts in contracts/assistants/sentences/texts.json. Of a sentence that can be read in several ways, one of which won't do,
  * the first of these is said.
  */
 enum class Why(val id: String) {

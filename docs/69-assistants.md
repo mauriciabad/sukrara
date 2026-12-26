@@ -202,13 +202,13 @@ Whatever understands many wordings has to throw words away or give them a second
 
 | | Flexible rules, last build | Commands |
 |---|---|---|
-| Lines of an engine, Swift / Kotlin | 735 / 749 | 385 / 482, of code 300 / 361; the answer's types not counted |
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 404 / 504, of code 316 / 377; the answer's types not counted |
 | Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences, and of the fourth reviewer's 1,668 since his findings are closed |
 | … filled in without a mark though the file says *ask* | | 11, which say what is read; listed in `known.json` for somebody else to judge |
 | 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 304 |
 | The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 192 / 0 |
 
-The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**, so a fourth reviewer looked: 1 of 1,350 everyday sentences was clear and wrong, and four holes had to be closed.
+The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**, so a fourth reviewer looked: 1 of 1,350 everyday sentences was clear and wrong, and four holes had to be closed. A fifth tried 827 new ones on that: 0, and one hole more by hand (the last row).
 
 | The fourth review's holes | What came back | Now |
 |---|---|---|
@@ -216,6 +216,7 @@ The price is the wording: a food by its name, a glucose value, a reason, *"y me 
 | A meal at an hour of the other half of the day: *"he cenado a las 9"*, said the morning after | 9 this morning | 9 pm yesterday, with the day; over 12 hours ago it asks |
 | A kind without its amount, before another number in words: *"I took my rapid twenty five minutes ago"* | 20 of rapid, 5 minutes ago | asks how much |
 | *"Me he puesto 9 unidades"*, when no long-acting was ever logged | rapid, without a mark | rapid, marked |
+| *"Acabo de comer 45 gramos y 6 de rápida hace media hora"* | both half an hour ago | asks when |
 
 **Decided while building:**
 - **A number alone is never an amount.** Apple's recogniser loses nearly every brand name: *"20 de Toujeo"* came out as *"20"* in Catalan (**M**). *"9 unidades"* and nothing else stays rapid, as the owner wants; near a usual long-acting dose, unlike their

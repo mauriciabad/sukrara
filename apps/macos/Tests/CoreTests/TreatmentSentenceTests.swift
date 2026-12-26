@@ -38,7 +38,7 @@ import Testing
             before: before.map {
                 SaidTreatment(
                     kind: Treatment.Kind(rawValue: $0[0] as! String)!, amount: $0[1] as! Double,
-                    time: $0.count > 2 ? .ago(-($0[2] as! Int)) : nil)
+                    time: $0.count > 2 ? ($0[2] as? Int).map { .ago(-$0) } ?? .now : nil)
             })
     }
 

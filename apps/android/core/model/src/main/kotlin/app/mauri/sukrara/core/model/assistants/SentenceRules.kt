@@ -14,6 +14,7 @@ internal object SentenceRules {
     const val oddRapid = 15.0
     const val oddLong = 20.0
     const val oddCarbs = 150.0
+    const val oddLongTimes = 5.0
     const val oddFew = 10.0
     const val oddUsualNeeds = 3.0
     const val oddUsualNeedsLong = 1.0
@@ -39,9 +40,9 @@ internal object SentenceRules {
     val es =
         mapOf(
             "command" to
-                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
+                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
             "list" to
                 "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
@@ -49,7 +50,7 @@ internal object SentenceRules {
             "one" to
                 "<first> | <last>",
             "first" to
-                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> {meal} | [<ate> {verb}] <food> [<for-meal> {meal}] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
             "last" to
                 "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
             "alone" to
@@ -59,7 +60,7 @@ internal object SentenceRules {
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
                 "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
@@ -77,7 +78,11 @@ internal object SentenceRules {
             "when" to
                 "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food> | <took> <amountless> <bare-hour> {clock}) {fix} | [<no> [,]] <it-was> <amountless> <bare-hour> {clock} {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | <no> [,] <renamed> | <changes> | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
+            "renamed" to
+                "[<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change}",
+            "changes" to
+                "<renamed> | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | <it-was> <when> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
@@ -169,7 +174,7 @@ internal object SentenceRules {
             "been" to
                 "han sido | fueron",
             "was" to
-                "eran | era | son | es | han sido | fueron | quería decir | quise decir | he dicho | digo",
+                "eran | era | son | es | han sido | fueron | quería decir | quise decir | he dicho | digo | mejor | que sean",
             "no-was" to
                 "(<no> , | <sorry> [,]) <was>",
             "meant" to
@@ -192,9 +197,9 @@ internal object SentenceRules {
     val ca =
         mapOf(
             "command" to
-                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
+                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
             "list" to
                 "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
@@ -202,7 +207,7 @@ internal object SentenceRules {
             "one" to
                 "<first> | <last>",
             "first" to
-                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> {meal} | [<ate> {verb}] <food> [<for-meal> {meal}] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
             "last" to
                 "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
             "alone" to
@@ -212,7 +217,7 @@ internal object SentenceRules {
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
                 "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
@@ -230,7 +235,11 @@ internal object SentenceRules {
             "when" to
                 "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food> | <took> <amountless> <bare-hour> {clock}) {fix} | [<no> [,]] <it-was> <amountless> <bare-hour> {clock} {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | <no> [,] <renamed> | <changes> | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
+            "renamed" to
+                "[<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change}",
+            "changes" to
+                "<renamed> | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | <it-was> <when> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
@@ -347,9 +356,9 @@ internal object SentenceRules {
     val en =
         mapOf(
             "command" to
-                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <undo>)) [[,] <closing>]",
+                "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | (<took> | <just>) {verb} <amountless> <bare-hour> {clock})",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
             "list" to
                 "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
@@ -357,7 +366,7 @@ internal object SentenceRules {
             "one" to
                 "<first> | <last>",
             "first" to
-                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> | [<ate> {verb}] <food> [<for-meal>] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
+                "[(<took> | <just>) {verb}] (<dose> | <units>) | (<took> | <just>) {verb} (<dose> | <units>) <for-meal> {meal} | [<ate> {verb}] <food> [<for-meal> {meal}] | [(<took> | <just> | <ate>) {verb}] <amount> {bare} {dose}",
             "last" to
                 "[(<took> | <just>) {verb}] <dose-last> | [<ate> {verb}] <food-last> | <alone>",
             "alone" to
@@ -367,7 +376,7 @@ internal object SentenceRules {
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | <unit-bolus> {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
                 "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
@@ -385,7 +394,11 @@ internal object SentenceRules {
             "when" to
                 "<ago> {ago} | <clock> {clock} | <now> {0} {ago}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) ([<amountless> [<join>]] <named> | <named> <join> <named>)) [[,] <when>] {fix} | (<no> [,] | <no-was> | <meant>) [<of>] <amountless> [,] <when> {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food> | <took> <amountless> <bare-hour> {clock}) {fix} | [<no> [,]] <it-was> <amountless> <bare-hour> {clock} {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | <no> [,] <renamed> | <changes> | (<no> , | <sorry> [,] | [<no> [,]] <it-was> | <meant>) <when> {fix}",
+            "renamed" to
+                "[<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {change}",
+            "changes" to
+                "<renamed> | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {change} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | <it-was> <when> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
@@ -441,7 +454,7 @@ internal object SentenceRules {
             "a-single" to
                 "a {1} unit",
             "unit-bolus" to
-                "[a] <amount> unit (bolus | correction [bolus])",
+                "[a | an] <amount> unit (bolus | correction [bolus])",
             "carbs" to
                 "[net] (carbs | carb | carbohydrates | carbohydrate)",
             "few" to

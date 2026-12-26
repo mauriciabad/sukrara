@@ -58,8 +58,8 @@ public struct Unclear: Equatable, Sendable {
     public var words = ""
 }
 
-/// Raw value: its texts in contracts/assistants/sentences/texts.json. Of a sentence that can be read in several ways, none
-/// of which will do, the first of these is said.
+/// Raw value: its texts in contracts/assistants/sentences/texts.json. Of a sentence that can be read in several ways, one of
+/// which won't do, the first of these is said.
 public enum Why: String, CaseIterable, Sendable {
     case twice, correction, limit, time
     case sameAmount = "same_amount"

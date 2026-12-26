@@ -37,7 +37,7 @@ unit:       unidades | uds | ud | u
 - `{ }` reads nothing: it notes what was said. Numbers are added (`treinta {30}` and `dos {2}` are 32), `{x60}` multiplies, `{19to27}` is a part of the day (27 = 3 at
   night), a name is what the engine looks for. `{dose}`, `{ago}` and `{clock}` close an amount or a time.
 
-- Five names are about the whole command: `{verb}`, `{now}` (*acabo de*), `{fix}` (*no, …*: what was misheard), `{change}` (*cambia la lenta a …*: the kind that is named) and `{remove}`. A mark (`{half}`, `{few}`, `{kind}`)
+- Six names are about more than one place: `{verb}`, `{meal}` (the part of the day before it is of the treatment that was just said), `{now}` (*acabo de*), `{fix}` (*no, …*: what was misheard), `{change}` (*cambia la lenta a …*: the kind that is named) and `{remove}`. A mark (`{half}`, `{few}`, `{kind}`)
   says that the amount is to be looked at.
 
 **A new wording is a word in a place, in the three languages, and a case.** Never code. If it makes two readings possible, leave it out. If words may mean something else, write that down as well, and it asks: that is what
@@ -52,11 +52,11 @@ unit:       unidades | uds | ud | u
 - **A number alone is never an amount**: *"20"*, *"me he puesto 20"* ask. Only *"no, 9"*, over a form with one thing in it, is of that thing.
 - **A kind alone has no amount**, whatever number comes next: *"me he puesto la lenta, treinta y cinco gramos"* asks how much. Only in a correction (*"no, de lenta"*) is it the amount that was there, marked.
 - **When**: minutes or hours ago, or a clock time, for all of it (*"hace 20 minutos me he puesto 5 de rápida y 18 de lenta"*) or one for each (*"5 de rápida ahora y 18 de lenta hace una hora"*). One time and two
-  verbs asks: nobody knows whether it is for both. A clock time is the last one that has been; without its part of the day it asks when that is more than 6 hours ago, else more than 12. A meal says its part of the day:
-  *"he cenado a las 9"*, said at 8:30 am, is 9 pm the day before (the answer has the day), and *"he cenado 60 gramos"* without a time asks at noon.
-- **Now**: *ahora* and *acabo de* are an answer of their own. No time said is another: the form's own time stays.
+  verbs asks: nobody knows whether it is for both. A clock time is the last one that has been; without its part of the day it asks when that is more than 6 hours ago, else more than 12. A meal says its own part of the day:
+  *"he cenado a las 9"*, said at 8:30 am, is 9 pm the day before (the answer has the day), and *"he cenado 60 gramos"* without a time asks at noon. Two hours of the clock over 6 hours apart ask while one of them may be of the other half of the day.
+- **Now**: *ahora* and *acabo de* are an answer of their own. *"Acabo de comer 45 gramos y 6 de rápida hace media hora"* asks: now, or half an hour ago? No time said is another: the form's own time stays.
 - **Corrections** begin with a *no*, *perdón*, *mejor* or *quería decir*, or name what they change (*"cambia la lenta a 20"*, *"la lenta eran 20"*), which has to be there. The same amount with the other kind takes the place of what was
-  misheard, with its time: *"no, 18 de lenta"* over 18 of rapid. Another kind and another amount asks. Only *vale*, *bueno* and the like may stand before the *no*: *"y no 18 de lenta"* asks. What the form has already, said behind a *no*, is a denial, and asks.
+  misheard, with its time: *"no, 18 de lenta"* over 18 of rapid. Another kind and another amount asks. Before a *no* may only stand *vale*, *bueno* and the like: *"y no 18 de lenta"* asks, *"y cambia la lenta a 20"* doesn't. What the form has already, said behind a *no*, is a denial, and asks.
 - **Taking away**: *"quita la rápida"*, *"bórralo"* when there is one, *"bórralo todo"*, *"quita la rápida y pon 18 de lenta"*. *"No quita la rápida"* without a comma may be *don't*, so it asks.
 - **More of what the form has** asks: a second dose is added by hand, or its total said with a *no*.
 
@@ -68,7 +68,7 @@ Left out on purpose, so they ask: *me pongo* (a habit or a plan), *la lenta son 
 `TreatmentSentence.read(text, language, now, usual, before)`, in Kotlin (Android, Windows) and Swift (Mac, iPhone):
 
 - **`treatments`**: at most one of each kind, with its amount as the treatment form rounds and limits it and its time as the form holds one: `now` when that was said, nothing when no time was. A form **sets these and leaves the rest**.
-- **`odd`**, at a treatment: filled in, and to be looked at. `far`: not what they usually take (or over 15 rapid, 20 long, 150 g while that isn't known: 3 doses logged, of the long-acting one) · `other_insulin`: what they take of the other one · `kind`: only the amount was
+- **`odd`**, at a treatment: filled in, and to be looked at. `far`: not what they usually take (or a lot while that isn't known, which takes 3 doses, 1 of the long-acting: over 15 rapid, 20 long, 150 g; also rapid over their long dose, long over 5 times their biggest rapid) · `other_insulin`: what they take of the other one · `kind`: only the amount was
   said · `amount`: only the kind was · `half`: *4:30*, for *cuatro y media* · `few`: under 10 of carbs without *gramos*: raciones?
 - **`removes`**: what the form **empties first**. **`corrects`**: it is about what the form held (`before`).
 - **`unclear`**: null, it is a command. `odd`, it is one, with a mark. Anything else: nothing is filled in, and this is why. A word nobody knows is given back as the person wrote it, with all behind it.
