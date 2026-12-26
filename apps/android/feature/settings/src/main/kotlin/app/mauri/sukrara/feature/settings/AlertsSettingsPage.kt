@@ -96,7 +96,7 @@ class AlertsActions(
 
 /**
  * Why a pump user's row ([usable] false) is greyed: someone else's glucose shows, whose pump isn't this phone's, or there is
- * no pump, with the way to choose one, or it doesn't get the glucose of the sensor this phone reads.
+ * no pump, with the way to choose one.
  */
 @Composable
 internal fun pumpRowGreyed(
@@ -108,7 +108,6 @@ internal fun pumpRowGreyed(
     when {
         usable || !ui.pumpRows -> null
         !yours -> Greyed(stringResource(DsR.string.ds_only_your_glucose))
-        ui.sensorHere -> Greyed(stringResource(R.string.st_rings_sensor_here))
         else -> Greyed(stringResource(R.string.st_needs_pump), GreyedFix(stringResource(DsR.string.ds_choose_pump), openChoosePump))
     }
 

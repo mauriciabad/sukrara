@@ -15,7 +15,6 @@ import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PumpGlucose
 import app.mauri.sukrara.core.model.pump.PumpPerson
-import app.mauri.sukrara.core.model.pump.PumpRings
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -69,17 +68,11 @@ class AppPump(
             .distinctUntilChanged()
 
     /**
-     * The pump in use that gets your own glucose too ([PumpRings.hears]; [PumpSystem.id], "" = none, or someone else's glucose
-     * shows): what *Where should your alarms ring?* is answered about.
+     * The pump in use beside your own glucose ([PumpSystem.id], "" = none, or someone else's glucose shows): what *Where should
+     * your alarms ring?* is answered about.
      */
     val alarms: Flow<String> =
-        combine(system, spec) { s, g ->
-            PumpRings
-                .hears(s, g?.kind)
-                ?.id
-                ?.takeIf { g?.owner == true }
-                .orEmpty()
-        }.distinctUntilChanged()
+        combine(system, spec) { s, g -> s?.id?.takeIf { g?.owner == true }.orEmpty() }.distinctUntilChanged()
 
     /** Omnipod 5's notifications are read: it is chosen, and no pump that brings the glucose is in use still. */
     val omnipod5: Flow<Boolean> = combine(chosen, spec, ::omnipod).distinctUntilChanged()

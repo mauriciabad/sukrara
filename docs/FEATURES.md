@@ -3198,9 +3198,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   another person's, however that came (chosen, with the glucose's source, with whose glucose shows, an EasyView account that
   follows someone else, an update from before it was stored, an imported settings file), it is gone, every alert rings as set
   and the tip asks again, also when it was closed for the pump before. While that pump's data is old or missing, every alert
-  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop. With a
-  sensor this phone reads itself no pump gets the glucose (`PumpRings.hears`; only AAPS does, from Sukrara), so none can ring for
-  it: Android greys the row and its page, *Your pump doesn't get this sensor's glucose*, asks nothing and forgets an earlier answer.
+  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop.
 
 - **The infusion set: *Set changed*, *Log change*, *My infusion sets* and their pages** (#315; THE catalogue
   contracts/pump/sets.json and the rules cases/sets.json; `tools/looks` draws the sets and makes both apps' code and
@@ -7001,8 +6999,9 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
   timelines as every app. Home asks the first one once a pump shows beside one's own glucose. Until somebody answers, Sukrara's
   switch is on. **A low that gets quieter by it is asked first** (`Quieter.lowsByPump`): *No sound for lows and highs?*, and *No alarm for a
   low?* where one that rang like an alarm would come as a notification beside the pump; no settings file brings it. The
-  question and the page say who rings then, by this pump and these alerts. With a sensor this iPhone reads itself **no pump gets
-  the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, and an earlier answer is gone. While
+  question and the page say who rings then, by this pump and these alerts. With a Libre 3 this iPhone reads itself **no pump gets
+  the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, every alert rings as set, and an earlier
+  answer is kept for when the glucose comes another way (Android's answer counts with its own sensor too: SPEC §2). While
   only the pump rings for a low, its own page, *Sound* and *Try It* say so, and *Only on Your Watch* leaves it out. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
   while that one is heard; after a start not before it has spoken. What iOS is given to ring by itself is judged for the time it rings
   (`AlertController.ringSettings(at:)`): once the pump's data would be old, the low repeats aloud. A very low rings whatever is answered.
@@ -7031,7 +7030,7 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 either answer, a set change logged, or 12 h. *The clocks differ* → set the pump's; swiped away it stays on the pump's page; *Turn Off* →
 *Tell Me When It Differs*. *The rings chosen* → the same three switches; another pump, or its data old, and every alert rings as set.
 *No sound for lows and highs?*, *No alarm for a low?* → yes, or *Cancel* and all is as it was. *One's own sensor* → the row greyed;
-another source, and it is asked again. *Their pump's alarm* → its switch in *Their Pump*, a swipe, or it goes with the alarm. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
+another source, and the answer counts again, or it is asked. *Their pump's alarm* → its switch in *Their Pump*, a swipe, or it goes with the alarm. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
 their phone, greyed with that reason; *Log Change…* where they let you add treatments. *A build without Android's Kotlin* → reminders and clock greyed.
 
 Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `TheirPumpTests`, `QuickFormTests` (no dose twice), `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
@@ -8579,9 +8578,7 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   on this Mac*, and comes back with *Someone Else* once only the first phone answers) or *Cancel*. Until then nothing of
   it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. One of theirs with no reading of the last 15 min (an old phone still on the Wi-Fi) is read only while no other answers: Sukrara looks at the network again every 5 min, reads another of theirs that has readings, or asks about one that isn't. The
   question opens with Settings › Source, setup's Juggluco step or *Answer…* there; after *Cancel* only with *Answer…*. A history from before the names were kept is known by its readings.
-  A Juggluco with no reading yet can't be told apart and is read as before. One that doesn't name its sensors is read only while none of
-  theirs has a name; else it is *Another Juggluco*, which never asks by itself, and *Same Person* holds until the app starts again or the network changes.
-  An API secret that was refused is tried again with *Try Again*, a new secret or another network.
+  One that Sukrara can't tell is *Another Juggluco* too, which never asks by itself. After *Juggluco refused the API secret*: *Try Again*.
 - Monitoring starts at the first successful connection; from then on a lost Juggluco keeps monitoring and the no-data
   alert rings if it doesn't come back. Before that, the panel says why nothing is shown (*looking for Juggluco on this
   network*, *Juggluco wasn't found on this network*, *can't reach Juggluco at …*, *Juggluco refused the API secret*,
