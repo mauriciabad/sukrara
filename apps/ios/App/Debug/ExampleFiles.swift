@@ -33,6 +33,12 @@
             guard let desk = model.fileDesk else { return }
             switch page {
             case .importing:
+                // `-file <path>`: a made-up file of this Mac's, read as one that was chosen
+                if let path = UserDefaults.standard.string(forKey: "file") {
+                    let url = Self.place("carelink.csv")
+                    try Data(contentsOf: URL(filePath: path)).write(to: url)
+                    return desk.open(url)
+                }
                 guard let how else {
                     return desk.open(try Self.libreView())
                 }

@@ -6859,8 +6859,8 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 - **Settings › Graph › Pump on the Graph** (`PumpGraphPage`): *Under the Graph*, the *Active Insulin Graph* and the *Pump Status Line*
   (`StatusLinePage`: each status *Line and Shading*, *Only the Line* or *Off*; insulin stopped always shows; what this pump never sends is
   greyed under *On other pumps*); *Beside the Graph*, a switch each for the time left of the *Infusion Set*, the *Reservoir* and the *Pump
-  Battery*, and what the last two say (amount, time left, both). **Active Insulin Shape** (`InsulinShapePage`, also from the metric that shows it):
-  drop or cookie, *How to read it*, the scale (*Automatic*, or the darkest colour and the longest tip by numbers of one's own) and the insulin rate.
+  Battery*, and what the last two say (amount, time left, both); with little room what needs you soonest stays, and both pages say so. **Active Insulin Shape** (`InsulinShapePage`, also from the metric that shows it):
+  drop or cookie, *How to read it*, the scale (*Automatic*, or the darkest colour and the longest tip by numbers of one's own, each with what it does) and the insulin rate; with the largest text each rate stands over its shapes.
   The same settings as Android and the Mac, with the example or one's own data on top, and in the settings file. The times left beside the
   graph and the shape are this iPhone's own also while another person's settings apply; followers get the rest. *Settings › Live Activity* can
   have its own *Set Time Left*, *Reservoir* and *Pump Battery*; its graph has no room for active insulin nor the status line, and the widgets show what the app's graph shows.
