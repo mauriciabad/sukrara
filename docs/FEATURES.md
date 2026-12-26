@@ -150,8 +150,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *States and exits*: none of its own: the pill and *Active now* count down to the rules' end, with *Alert me anyway* as ever.
 - **A clock that is behind changes neither the glucose nor the alerts of a followed person, an account or a site** (#396, every app; SPEC
   §1 "The clock behind", `contracts/sources/clock.json`, `HeardClock`). Set back by more than 5 minutes, every new reading was left out as
-  one from the future, while the last one, dated after now, went on as new for as long as the clock had gone back; *No data* counted only
-  from then. Now the readings say what time it is: they are taken in, keep their age on every surface, and ring. The card, the panel or
+  one from the future, a low too, while the last one, dated after now, went on as new for as long as the clock had gone back. (*No data*
+  came at its time where Sukrara ran on: the rules move with the clock.) Now the readings say what time it is: they are taken in, keep their age on every surface, and ring. The card, the panel or
   Home says that this device's clock is behind, by how much, and opens its date settings; the times shown are the right ones, not the
   clock's. After a start with the clock behind, the last reading is struck through until the source is heard. Known limits: MiniMed's
   CareLink still leaves its readings out and says so; a Garmin watch goes by its own clock; without a server's time (following over

@@ -86,7 +86,7 @@ class States(
             combine(logic.hub.state, logic.miniMed.clockBehind, minutes) { s, behind, _ ->
                 val now = logic.moment.clock.now()
                 val put = Duration.between(logic.moment.clock.here(now), now).seconds
-                whyOf(s, now, behind).copy(clockPut = put.takeIf { it > 0 })
+                whyOf(s, now, behind, put.takeIf { it > 0 })
             },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.hub.state, logic.sensorDates, ::sensorOf),
@@ -154,6 +154,8 @@ class States(
             now: Instant,
             /** By how many minutes the source knows the clock to be behind. */
             behind: Long? = null,
+            /** By how many seconds the clock is put right ([Why.clockPut]). */
+            put: Long? = null,
         ): ToWindow {
             val link = s.link
             val broken = s.source as? SourceStatus.Interrupted
@@ -179,6 +181,7 @@ class States(
                 since = (if (broken != null) s.latest?.t else link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
                 until = (theirs?.until ?: broken?.until)?.epochSecond,
                 clockBehind = s.clockBehind?.ahead?.toMinutes() ?: behind,
+                clockPut = put,
                 update = link?.update?.let { if (it == LinkUpdate.ThisApp) "this" else "wearer" },
                 wearer = if (theirs != null) theirs.src else "phone".takeIf { quiet != null },
             )
