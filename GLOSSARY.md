@@ -793,7 +793,15 @@ To bring a backup back.
 _Avoid_: recover · recuperar
 
 **Undo** · Deshacer:
-To take back what was just done.
+To take back what was just done, also what still waits for the phone.
+
+**Not logged yet** · Aún sin registrar:
+What was logged on a watch and waits there for the phone; in a line *5g not logged yet* · *5g sin registrar*. Likewise *Not muted yet* · *Aún sin
+silenciar*, *Not undone yet* · *Aún sin deshacer*, *Not sent yet* · *Aún sin enviar*. What won't get into the log by itself is **Not logged** · No registrado.
+_Avoid_: pending, queued, saved on the watch · pendiente, en cola
+
+**Send now** · Enviar ahora:
+To try at once what waits for the phone.
 
 **Forget** · Olvidar:
 To drop a sensor, a pen, a watch or a site from this device.

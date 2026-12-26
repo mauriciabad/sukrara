@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
@@ -147,8 +146,7 @@ module AppMute {
         if (Outbox.find(Outbox.items(), id) != null) {
             return Rez.Strings.SendWait;
         }
-        var note = Application.Storage.getValue(Outbox.NOTE);
-        var r = note instanceof Dictionary && id.equals(note.get("id")) ? note.get("r") : null;
+        var r = Outbox.said(id);
         return "done".equals(r) || "known".equals(r) ? null : Rez.Strings.NotSentShort;
     }
 
@@ -165,14 +163,20 @@ module AppMute {
 
 // The mute flows on one view (SPEC §7, §12): the lengths → sending → muted (Undo 10 s); while muted, Unmute / Change
 // time; Remind less / as usual from an alert → sending → done (Undo 10 s: the other one). What the phone answers decides
-// the screen: done (known) → the done screen; no answer → Waiting for the phone (the outbox sends it when it can).
+// the screen: done (known) → the done screen; no answer → Not muted yet (SPEC §6.1: Send now, Undo), where one that waits opens too
+// (AppNav.wait).
 class MuteView extends WatchUi.View {
     const UNDO_MS = 10000;
     const WAIT_MS = 8000;
     const SAID_MS = 3000;
 
     var side as String; // all, low, high
-    var state as String; // lengths, muted, sending, done, said
+    var state as String; // lengths, muted, sending, waits, done, said
+    var all as Number = 0; // the views to pop when nothing waits any more: the list of what waits too (AppNav.pops)
+    var item as Dictionary? = null; // the outbox's item that waits
+    var silent as Boolean = false; // the phone is there and didn't answer
+    var brief as Boolean = false; // the waiting page closes by itself: it came after muting, and nobody has touched it
+    var closed as Boolean = false; // popped: an answer that comes after it isn't for it any more
     var act as String = "mute"; // mute, unmute, less, usual
     var min as Number = 30;
     var sel as Number = 1;
@@ -203,7 +207,7 @@ class MuteView extends WatchUi.View {
             _go = false;
             send();
         } else if (_timer == null) {
-            startTimer(state.equals("lengths") || state.equals("muted") ? 10000 : 100);
+            startTimer(state.equals("lengths") || state.equals("muted") ? 10000 : state.equals("waits") ? 1000 : 100);
         }
     }
 
@@ -219,6 +223,10 @@ class MuteView extends WatchUi.View {
         if (state.equals("lengths") || state.equals("muted")) {
             var n = rows();
             sel = (sel + by + n) % n;
+            WatchUi.requestUpdate();
+        } else if (state.equals("waits")) {
+            sel = 1 - sel;
+            brief = false;
             WatchUi.requestUpdate();
         }
     }
@@ -240,6 +248,13 @@ class MuteView extends WatchUi.View {
                 sel = 1;
                 WatchUi.requestUpdate();
             }
+        } else if (state.equals("waits")) {
+            brief = false;
+            if (i == 1) {
+                takeBack();
+            } else if (AppWait.can(item as Dictionary)) {
+                go();
+            }
         } else if (state.equals("done")) {
             undo();
         } else if (state.equals("said")) {
@@ -255,8 +270,9 @@ class MuteView extends WatchUi.View {
             WatchUi.requestUpdate();
             return true;
         }
-        if (state.equals("lengths") || state.equals("muted")) {
+        if (state.equals("lengths") || state.equals("muted") || state.equals("waits") && !brief) {
             stopTimer();
+            closed = true;
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
             return true;
         }
@@ -269,7 +285,13 @@ class MuteView extends WatchUi.View {
         var it = Outbox.mute(act, side, min);
         _id = it.get("id") as String;
         Outbox.add(it);
+        item = null;
         at = Time.now().value();
+        go();
+    }
+
+    // the outbox's item goes now
+    function go() as Void {
         state = "sending";
         _t0 = System.getTimer();
         startTimer(100);
@@ -279,7 +301,57 @@ class MuteView extends WatchUi.View {
 
     // the outbox went as far as it could: what became of this action
     function answered() as Void {
-        if (_id == null || !state.equals("sending")) {
+        if (closed || _id == null || !(state.equals("sending") || state.equals("waits"))) {
+            return;
+        }
+        silent = AppWait.silent();
+        look();
+    }
+
+    // it waits for the phone (SPEC §6.1): [it] after no answer ([just]: it closes by itself after 10 s), or opened from page 1 or the
+    // one list
+    function wait(it as Dictionary, just as Boolean) as Void {
+        _id = it.get("id") as String;
+        item = it;
+        act = it.get("do") as String;
+        side = it.get("side") as String;
+        min = (it.get("min") as String).toNumber() as Number;
+        if (!state.equals("waits") || _t0 == 0) {
+            sel = 0;
+        }
+        brief = just;
+        state = "waits";
+        _t0 = System.getTimer();
+        startTimer(1000);
+    }
+
+    // Undo while it waits: gone for good when the phone can't have it yet; one that was on its way is followed by its opposite; one
+    // that the phone has just done is Muted, with its own Undo
+    function takeBack() as Void {
+        var r = Outbox.back(_id as String);
+        if (r[0] == Outbox.LEFT) {
+            look();
+        } else if (r[0] == Outbox.GOES) {
+            _id = r[1] as String;
+            act = act.equals("mute") ? "unmute" : "usual";
+            undoing = true;
+            item = Outbox.find(Outbox.items(), _id);
+            go();
+        } else {
+            say(AppWords.s(r[0] == Outbox.MAYBE ? Rez.Strings.WaitMaybeDone : Rez.Strings.Undone));
+        }
+    }
+
+    // where this one is now: still in the outbox (Not muted yet), or what became of it
+    function look() as Void {
+        var it = Outbox.find(Outbox.items(), _id);
+        if (it != null) {
+            if (state.equals("waits")) {
+                item = it;
+            } else {
+                wait(it, item == null);
+            }
+            WatchUi.requestUpdate();
             return;
         }
         var failed = AppMute.failed(_id as String);
@@ -291,7 +363,9 @@ class MuteView extends WatchUi.View {
             say(AppWords.s(unmuted()));
         } else {
             state = "done";
+            at = Time.now().value(); // its length counts from when the phone did it
             _t0 = System.getTimer();
+            startTimer(100);
             AppNav.confirm();
         }
         WatchUi.requestUpdate();
@@ -321,9 +395,11 @@ class MuteView extends WatchUi.View {
         if (state.equals("sending")) {
             _spin = (_spin + 30) % 360;
             if (t > WAIT_MS) {
-                say(AppWords.s(Rez.Strings.SendWait));
+                answered(); // no answer: it waits in the outbox
             }
-        } else if (state.equals("done") && t > UNDO_MS || state.equals("said") && t > SAID_MS) {
+        } else if (state.equals("waits") && !(brief && t > UNDO_MS)) {
+            look(); // the background sends it too
+        } else if (state.equals("waits") || state.equals("done") && t > UNDO_MS || state.equals("said") && t > SAID_MS) {
             close();
             return;
         }
@@ -345,7 +421,9 @@ class MuteView extends WatchUi.View {
 
     function close() as Void {
         stopTimer();
-        for (var i = 0; i < depth; i++) {
+        closed = true;
+        var n = AppNav.pops(depth, all);
+        for (var i = 0; i < n; i++) {
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         }
     }
@@ -361,6 +439,8 @@ class MuteView extends WatchUi.View {
         } else if (state.equals("muted")) {
             var x = Link.inputs(now);
             AppMute.muted(g, side, AppMute.leftLine(x != null ? x.left : null, now), sel);
+        } else if (state.equals("waits")) {
+            AppWait.page(g, item as Dictionary, now, sel, silent);
         } else if (state.equals("sending")) {
             var col = act.equals("mute") || act.equals("unmute") ? AppMath.pal("note") : AppMath.pal(side);
             AppLog.sendingAs(g, col, AppMute.sendTitle(act, side, min), _spin);
@@ -409,7 +489,7 @@ class MuteDelegate extends TapDelegate {
         var y = (e.getCoordinates()[1] - AppDraw.oy) / AppDraw.s;
         var st = view.state;
         var i = st.equals("lengths") ? AppMute.hit(AppMute.rowsAt(view.rows())[0] as Array, view.rows(), y, 27)
-            : st.equals("muted") ? AppMute.hit(AppMute.BTN, 2, y, 26)
+            : st.equals("muted") || st.equals("waits") ? AppMute.hit(AppMute.BTN, 2, y, 26)
             : st.equals("done") && y > 86 && y < 140 ? 0 : st.equals("said") ? 0 : -1;
         if (i >= 0) {
             view.sel = i;

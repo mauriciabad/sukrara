@@ -69,7 +69,7 @@ class AppCasesView extends WatchUi.View {
             // the widget page (the only screen with the column) again, from the same input
             again = false;
             var gg = new AppG();
-            AppScreens.appA(gg, d as AppData);
+            AppScreens.appA(gg, d as AppData, AppWait.line(cnow));
             g = AppScreens.want != null ? null : gg;
         } else if (laying >= 0) {
             lay();
@@ -120,6 +120,32 @@ class AppCasesView extends WatchUi.View {
             Application.Storage.setValue(Outbox.LOST, [["rapid", "4.5", now - 2700, "c", "when"]]);
         } else if (ob != null) {
             Outbox.save([{"w" => "e", "id" => "c", "st" => "ask".equals(ob) ? "pen" : "new", "c" => now}]);
+        }
+        // cfg items: what waits for the phone, each {w, k, a, do, side, min, st, b, ago: min}; with the phone's key unless cfg says noKey
+        var its = cfg["items"];
+        if (its instanceof Array) {
+            var out = [] as Array<Dictionary>;
+            for (var j = 0; j < its.size(); j++) {
+                var it = {} as Dictionary;
+                var given = its[j] as Dictionary;
+                var gk = given.keys();
+                for (var k = 0; k < gk.size(); k++) {
+                    it.put(gk[k], given[gk[k]]);
+                }
+                it.put("id", "c" + j);
+                it.put("c", now - (given["ago"] as Number) * 60);
+                if (given["k"] != null) {
+                    it.put("at", now - (given["ago"] as Number) * 60);
+                }
+                if (given["st"] == null) {
+                    it.put("st", "new");
+                }
+                out.add(it);
+            }
+            Outbox.save(out);
+            if (cfg["noKey"] != true) {
+                Application.Storage.setValue(Outbox.KEY, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+            }
         }
         id = c["id"] as String;
         scr = c["screen"] as String;
@@ -195,18 +221,41 @@ class AppCasesView extends WatchUi.View {
                 xs = {"word" => AppAlert.word(it["k"]), "rows" => labels, "tk" => Ring.treatment(it["side"]), "every" => null,
                     "spark" => cfg["spark"] != false, "noValue" => (d as AppData).noValue(),
                     "ring" => AppAlert.colour(it["k"], d as AppData), "very" => AppAlert.very(it["k"])};
+            } else if (scr.equals("waits")) {
+                var it = Outbox.items()[0];
+                AppWait.page(gg, it, now, sel, cfg["silent"] == true);
+                var nm = AppWait.name(it, now);
+                xs = {"title" => AppWait.title(it), "line" => nm[0], "line2" => nm[1], "lineCol" => nm[2], "since" => AppWait.since(it, now),
+                    "foot" => AppWait.foot(it, cfg["silent"] == true), "send" => AppWait.can(it), "undo" => AppWait.undoes(it),
+                    "items" => null, "sel" => sel};
+            } else if (scr.equals("waitList")) {
+                AppWait.list(gg, AppWait.rows(now), sel);
+                xs = {"rows" => AppWait.rows(now), "sel" => sel};
             } else if (scr.equals("actions")) {
-                AppLists.actions(gg, d as AppData, sel);
+                AppLists.actions(gg, d as AppData, sel, AppWait.line(now));
+                waiting(now);
+                if (xs["wait"] != null) {
+                    xs["sel"] = sel;
+                }
             } else if (scr.equals("appNums")) {
                 AppScreens.appNums(gg, d as AppData, days);
             } else {
-                AppScreens.appA(gg, d as AppData);
+                AppScreens.appA(gg, d as AppData, AppWait.line(now));
+                waiting(now);
             }
         }
         layoutMs = System.getTimer() - t0;
         // not shown before its % column is in (want: prepared in the next callback)
         g = AppScreens.want != null ? null : gg;
         built = i;
+    }
+
+    // what waits for the phone, as page 1 and the one list say it
+    function waiting(now as Number) as Void {
+        var w = AppWait.line(now);
+        if (w != null) {
+            xs["wait"] = {"icon" => w[0], "col" => w[1], "text" => w[2], "short" => w[3], "amt" => w[4]};
+        }
     }
 
     // a mute screen (AppMute) from the case's cfg: side (all / low / high; muted: the payload's), sel, min, left, act
@@ -262,8 +311,6 @@ class AppCasesView extends WatchUi.View {
         } else if (scr.equals("logDone")) {
             AppLog.done(g, k, a, cfg["left"] != null ? (cfg["left"] as Numeric).toFloat() : 0.611, AppLog.quiet(k, 0));
             xs = {"quiet" => AppLog.quiet(k, 0)};
-        } else if (scr.equals("logQueued")) {
-            AppLog.queued(g, k, a, (d as AppData).clock);
         } else if (scr.equals("logLost")) {
             // cfg: n how many, ago the newest's minutes, off the phone takes none
             var n = cfg["n"] instanceof Number ? cfg["n"] as Number : 1;

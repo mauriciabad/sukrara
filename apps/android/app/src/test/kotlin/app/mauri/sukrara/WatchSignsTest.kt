@@ -168,7 +168,7 @@ class WatchSignsTest {
                 CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
                 hints,
             )
-        return WatchTreatments({ treatments }) { late += it }
+        return WatchTreatments({ treatments }, { late += it }) { id -> late.removeAll { it.id == id } }
     }
 
     private fun TestScope.link(
@@ -299,6 +299,36 @@ class WatchSignsTest {
             assertEquals("stored", link.rapid(uuid(8), "2", now - 4 * 3600, late = false))
             assertTrue("a tap logs it", entries.add(checkNotNull(late.single().entry())) is WatchLogged.Stored)
             assertEquals(listOf(2.0, 1.0, 4.5), stored().sortedBy { it.at }.map { it.amount })
+            link.stop()
+        }
+
+    /**
+     * *Undo* on the watch while an entry waits: it was tried, and the watch never heard an answer, so its undo goes to the phone. Whatever
+     * became of the entry there, it isn't in the log after it, and it isn't offered either.
+     */
+    @Test
+    fun `what was taken back on the watch is nowhere on the phone, whichever came first`() =
+        runTest {
+            val link = link(entries())
+
+            fun GarminLink.undo(id: String) = write(WatchWrites.UNDO, "id" to id, "s" to "$now")
+            clock.advance(Duration.ofMinutes(20))
+            assertEquals("its answer was lost", "stored", link.rapid(uuid(1), "2", now - 60, late = false))
+            assertEquals("done", link.undo(uuid(1)))
+            assertEquals("still on its way", "unknown", link.undo(uuid(2)))
+            assertEquals("then it comes", "known", link.rapid(uuid(2), "3", now - 60, late = false))
+            assertEquals("it waited for the key, and was listed", "when", link.rapid(uuid(3), "4", now - 3600, late = true))
+            assertEquals(1, late.size)
+            assertEquals("unknown", link.undo(uuid(3)))
+            assertEquals("the phone doesn't offer it any more", emptyList<NotLogged>(), late)
+            assertEquals("the watch's next try", "known", link.rapid(uuid(3), "4", now - 3600, late = true))
+            assertEquals(emptyList<NotLogged>(), late)
+            assertTrue("nothing of it counts", stored().all { it.deleted })
+            // a mute that was on its way comes after the Unmute that took it back
+            assertEquals("done", link.mute(uuid(4), "low", "0", pressed = now, act = "unmute"))
+            assertEquals("when", link.mute(uuid(5), "low", "30", pressed = now - 20))
+            assertEquals("done", link.mute(uuid(6), "high", "30", pressed = now - 20))
+            assertEquals(listOf("low back", "high muted for 30 min"), alarms)
             link.stop()
         }
 
