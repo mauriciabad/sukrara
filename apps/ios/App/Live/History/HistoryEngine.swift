@@ -53,7 +53,7 @@ protocol HistoryEngine: AnyObject {
 }
 
 /// What Android's Kotlin asks of where an import goes.
-protocol ImportKeeping: Sendable {
+nonisolated protocol ImportKeeping: Sendable {
     func readings(from: Date, to: Date) async -> [ImportFolder.Here]
     func all() async -> [ImportFolder.HereEntry]
     /// false: there is no room.
