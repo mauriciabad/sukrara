@@ -281,7 +281,7 @@ static void answered(uint8_t said) {
 #endif
 
 static void received(DictionaryIterator *it, void *context) {
-  const Tuple *t = dict_find(it, SETUP), *keys = dict_find(it, KEYS), *said = dict_find(it, SAID);
+  const Tuple *t = dict_find(it, SETUP), *keys = dict_find(it, KEYS);
   if (t && t->length == sizeof s) {
     uint16_t from = s.ms, to;
     int32_t before = s.now;
@@ -308,9 +308,9 @@ static void received(DictionaryIterator *it, void *context) {
     s_received(it, context);
     APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
 #if SK_PROFILES & 2
-  } else if (said) {
+  } else if (dict_find(it, SAID)) {
     fill();
-    answered(said->value->data[0]);
+    answered(dict_find(it, SAID)->value->data[0]);
     APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
 #endif
   } else if (s_minute && !keys) {
