@@ -91,11 +91,21 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         case waits(AlertSide)
         /// More of a move back into range is taken for none.
         case bounces
+        /// What *Mute* and *Repeat Less* do lasts longer: the one that was pressed before the file too, so the next low or high
+        /// may come without a word.
+        case pressed(Pressed)
         case sensorEnded
         /// *High That Won't Come Down*: whether the infusion set still works is asked no more.
         case highCheck
         /// Alarms of a followed person's pump.
         case pumpAlarms(Set<PumpAlertKind>)
+    }
+
+    /// How long the buttons of an alert hold.
+    enum Pressed: Hashable, Sendable {
+        case mute, repeatLess
+        /// How far back in range, and for how long, glucose must be before both end by themselves.
+        case backBy, backFor
     }
 
     enum Part: Hashable, Sendable {
@@ -171,6 +181,14 @@ nonisolated struct QuieterWay: Hashable, Sendable {
                     what: .bounces, now: [.margin(old.persistence.marginMgdl)],
                     then: [.margin(new.persistence.marginMgdl)]))
         }
+        func pressed(_ what: Pressed, _ at: KeyPath<NotificationActionSettings, Int>, _ part: (Int) -> Part) {
+            let (before, after) = (old.notificationActions[keyPath: at], new.notificationActions[keyPath: at])
+            if after > before { ways.append(.init(what: .pressed(what), now: [part(before)], then: [part(after)])) }
+        }
+        pressed(.mute, \.muteMin) { .wait($0) }
+        pressed(.repeatLess, \.relaxMin) { .wait($0) }
+        pressed(.backBy, \.backMgdl) { .margin($0) }
+        pressed(.backFor, \.backMin) { .wait($0) }
         if old.sensorEnded, !new.sensorEnded {
             ways.append(.init(what: .sensorEnded, now: [.isOn(true)], then: [.isOn(false)]))
         }

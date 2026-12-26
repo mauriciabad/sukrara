@@ -185,6 +185,11 @@ struct SettingsFileTests {
             old[keyPath: mute.rule].on = false
             #expect(said { $0[keyPath: mute.rule].on = true }.map { $0.hasSuffix("now Off") } == [true])
         }
+        // the button that was pressed before the file lasts longer too: the next low comes without a word
+        #expect(said { $0.notificationActions.muteMin = 120 } == ["Mute For: 2 h, now 30 min"])
+        #expect(said { $0.notificationActions.relaxMin = 60 } == ["Repeat Less: Every: 1 h, now 30 min"])
+        #expect(said { $0.notificationActions.backMgdl = 20 } == ["Back in Range By: 20 mg/dL, now 10 mg/dL"])
+        #expect(said { $0.notificationActions.backMin = 30 } == ["Back in Range For: 30 min, now 10 min"])
         // the night is as the day but for one: its end gives only that one its day's rule back
         old[.low, atNight: true].threshold = 75
         #expect(said { $0.turnNight(on: false) } == ["Low at Night: Below 70 mg/dL, now Below 75 mg/dL"])
@@ -418,7 +423,7 @@ struct SettingsFileTests {
         // and what of it is quieter is named before
         let quieter = model.quieter(with: found.settings)
         let named = quieter.ways.map(\.what)
-        #expect(named.contains(.sensorEnded) && named.contains(.highCheck))
+        #expect(named.contains(.sensorEnded) && named.contains(.highCheck) && named.contains(.pressed(.mute)))
         // by its own line, and not a second time under it
         #expect(quieter.asked.map { Words.file($0).map(\.title) } == ["Low: Later"] && !named.contains(.waits(.low)))
         #expect(named.contains(.pumpAlarms(Self.loud.pump)))

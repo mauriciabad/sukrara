@@ -503,6 +503,10 @@ nonisolated enum Words {
         case .waits(.high): String(localized: .settings("High Alerts Wait"))
         case .waits: ""
         case .bounces: String(localized: .settings("Ignore Bounces Within"))
+        case .pressed(.mute): String(localized: .settings("Mute For"))
+        case .pressed(.repeatLess): String(localized: .settings("Repeat Less: Every"))
+        case .pressed(.backBy): String(localized: .settings("Back in Range By"))
+        case .pressed(.backFor): String(localized: .settings("Back in Range For"))
         case .sensorEnded: String(localized: .history("Sensor Ended"))
         case .highCheck: String(localized: .pump("High That Won’t Come Down"))
         case .pumpAlarms(let gone):
@@ -516,7 +520,7 @@ nonisolated enum Words {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
-        case .alert, .mute, .noAnswer, .waits, .bounces, .sensorEnded, .highCheck, .pumpAlarms:
+        case .alert, .mute, .noAnswer, .waits, .bounces, .pressed, .sensorEnded, .highCheck, .pumpAlarms:
             (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
         }
     }

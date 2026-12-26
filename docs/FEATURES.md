@@ -6962,7 +6962,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 - **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
   ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`); of a
   file with all alerts off, that their phones get no low or high either.
-- **What no file changes**: by whose settings a follower alerts, and where a pump's alarms ring. Longer waits near a level, *High That Won't Come Down* or *Sensor Ended* turned
+- **What no file changes**: by whose settings a follower alerts, and where a pump's alarms ring. Longer waits near a level, a *Mute* or *Repeat Less* that lasts longer (one pressed before the file too), *High That Won't Come Down* or *Sensor Ended* turned
   off and alarms of a followed pump that are off with it are named with what gets quieter.
 - **A file's settings hold whole or not at all** (`LiveLogic.set`, `HistorySettingsHalfTests`). They are kept in a file for each part of the app, one after
   the other; those of before are on the disk, whole, until the last one is. The app ended in between: the next start has all of them as they were, before
