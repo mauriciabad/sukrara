@@ -83,23 +83,33 @@ import Testing
         }
         await p.ios.answers()
         // a repeat that rang in the hang goes with the removals from before it was given again: the next reading shows the low
-        await p.read(45)
+        p.sleep(60)
+        await p.read(44)
+        // its repeat is due by now, and an alarm rings 2 s after it is given
+        p.sleep(4)
         #expect(p.shown == ["Very low"], "\(p.ios.shown) \(p.ios.sounded)")
         #expect(planned(p).isSuperset(of: ["Very low", "No data"]))
-        if byAlarm { #expect(p.ios.ringing.values.map(\.title) == ["Very low"]) }
+        if byAlarm {
+            #expect(
+                p.ios.ringing.values.map(\.title) == ["Very low"],
+                "\(p.ios.sounded) \(p.ios.alarmsToCome.values.map { $0.at.timeIntervalSince(p.clock.now) })")
+        }
+        p.sleep(60)
         await p.read(110)
         #expect(p.shown.isEmpty && p.ios.ringing.isEmpty && planned(p) == ["No data"], "\(p.shown) \(planned(p))")
     }
 
-    /// *Ring Like an Alarm* off and on again: the end of the older alarm of a ring, heard late, doesn't take the newer one of the same ring.
+    /// Alarms forbidden in iOS's settings and allowed again: the end of the older alarm of a ring, heard late, doesn't take the newer one of the same ring.
     @Test func anEndThatComesLateTakesNoNewerAlarm() async {
         let p = await pocket(byAlarm: true)
         await p.read(110)
         let had = Set(p.ios.alarmsToCome.keys)
         #expect(!had.isEmpty)
         p.ios.silent = [.end]
-        await p.change { $0[.noData].alarm = false }
-        await p.change { $0[.noData].alarm = true }
+        for allowed in [false, true] {
+            p.ios.alarmsAllowed = allowed
+            await p.wake { $0.tick() }
+        }
         await p.ios.answers()
         await p.wake { _ in }
         #expect(Set(p.ios.alarmsToCome.keys).isDisjoint(with: had) && p.ios.alarmsToCome.count == had.count)

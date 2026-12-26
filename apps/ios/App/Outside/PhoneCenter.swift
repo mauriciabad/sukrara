@@ -589,8 +589,8 @@ final class PhoneCenter: NotificationPosting {
         if over { return goes(Array(shown.keys), alarms: alarms.map(\.id)) }
         system.takeAway(Array(shown.keys))
         guard let newest = alarms.last else { return }
-        // the one that rings now has taken their place
-        guard book.alarm == nil else { return goes(alarms: alarms.map(\.id)) }
+        // the one that rings now has taken their place, or is one of them: it rings on
+        if let now = book.alarm { return goes(alarms: alarms.map(\.id).filter { $0 != now.id }) }
         // it may still ring: then it goes with the alert
         book.alarm = newest
         begin { [self] in
@@ -662,6 +662,8 @@ final class PhoneCenter: NotificationPosting {
                 if alarm == nil {
                     let new = UUID()
                     alarm = new
+                    // from now on: iOS may say which there are before it has this one
+                    asked.insert(new)
                     newAlarms.append((note, new))
                 }
             } else if let id = alarm, !late.contains(id), !asked.contains(id) {
