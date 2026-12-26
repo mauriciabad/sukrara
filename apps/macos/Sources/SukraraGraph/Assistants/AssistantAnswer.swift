@@ -12,6 +12,19 @@ public struct AssistantFacts: Sendable {
         case source(String)
     }
 
+    /// Where `treatments` come from, so that *not known* is never told as *none*.
+    public enum Log: Equatable, Sendable {
+        /// This device keeps the log of who wears the sensor it reads: it is all there is, readings or not.
+        case own
+        /// The source brings none (LibreLinkUp, Dexcom Share, Juggluco): they are only what was logged on this device.
+        case here
+        /// They come as the readings do (a followed Sukrara, MiniMed): with no reading, none either. `from`: since when, where
+        /// nothing from before comes (MiniMed); nil = all of them.
+        case arrives(from: TimeInterval? = nil)
+        /// A Nightscout site's: from when to when they were read; nil = not yet.
+        case site(ClosedRange<TimeInterval>?)
+    }
+
     public var whose: Whose?
     /// A source answered and its history was read. Until then "nothing was logged" would only mean "not known".
     public var ready: Bool
@@ -20,33 +33,40 @@ public struct AssistantFacts: Sendable {
     /// Everything stored, oldest first, for the periods.
     public var readings: [Reading]
     public var treatments: [Treatment]
+    public var log: Log
     public var config: GraphConfig
     public var unit: GlucoseUnit
     /// THE night (`NightSettings`), in minutes of the day.
     public var night: (from: Int, to: Int)
     /// A linked pump gives insulin by itself, which isn't in `treatments`.
     public var automaticInsulin: Bool
-    /// Why Sukrara shows no value, where it knows better than the card (nobody followed, signed out).
+    /// Why Sukrara shows no value, where it knows better than the card (nobody followed, signed out). Never an address (a
+    /// Nightscout site, Juggluco's phone): one that looks like it has one isn't told.
     public var reason: String?
+    /// The source says that this device's clock is behind (`SourceClock`), so it drops the new readings: the last one it took
+    /// looks newer than it is. The card can't know it: `Freshness` only has the age.
+    public var clockBehind: Bool
     public var zone: TimeZone
     public var words: CardWords
 
     public init(
         whose: Whose?, ready: Bool = true, card: CardData, readings: [Reading], treatments: [Treatment],
-        config: GraphConfig,
-        unit: GlucoseUnit, night: (from: Int, to: Int), automaticInsulin: Bool = false, reason: String? = nil,
-        zone: TimeZone = .current, words: CardWords = .current
+        log: Log = .arrives(), config: GraphConfig, unit: GlucoseUnit, night: (from: Int, to: Int),
+        automaticInsulin: Bool = false, reason: String? = nil, clockBehind: Bool = false, zone: TimeZone = .current,
+        words: CardWords = .current
     ) {
         self.whose = whose
         self.ready = ready
         self.card = card
         self.readings = readings
         self.treatments = treatments
+        self.log = log
         self.config = config
         self.unit = unit
         self.night = night
         self.automaticInsulin = automaticInsulin
         self.reason = reason
+        self.clockBehind = clockBehind
         self.zone = zone
         self.words = words
     }
@@ -60,6 +80,7 @@ public enum AssistantAnswer {
     public static func of(_ question: AssistantQuestion, _ facts: AssistantFacts) -> AssistantReply {
         let a = Answers(f: facts, w: facts.words, own: AssistantWords.of(facts.words))
         return switch question {
+        case _ where a.clockIsBehind: a.clock()
         case .now: a.current()
         case _ where !facts.ready: a.notReady()
         case .period(let period): a.period(period)
@@ -130,23 +151,42 @@ private struct Answers {
 
     private var now: TimeInterval { f.card.now }
 
+    /// The newest reading there is, also one the card is past showing.
+    private var newest: TimeInterval? {
+        [f.card.latest?.t, f.readings.last?.t.timeIntervalSince1970].compactMap { $0 }.max()
+    }
+
+    /// Every answer counts from now. A reading from after now says the same as the source would.
+    var clockIsBehind: Bool { f.clockBehind || newest.map { $0 - now > SourceClock.tolerance } ?? false }
+
+    func clock() -> AssistantReply { failed(own.clock) }
+
     func current() -> AssistantReply {
         var style = CardSurface.menubarTitle.style(
             f.config, sensor: f.card.sensor, pause: f.card.pause, pump: f.card.pump, words: w)
         style.badge = false  // *Take insulin*, *Muted*: what to do and what is quiet aren't asked
         var card = f.card
         if hasValue { card.sensor = nil }  // nor is *Replace sensor*, after a value
-        let said = A11y.value(card, unit: f.unit, surface: .menubarTitle, style: style, words: w)
+        var said = A11y.value(card, unit: f.unit, surface: .menubarTitle, style: style, words: w)
         guard hasValue, let r = f.card.latest
         else {
-            return failed(own.noValue, f.reason ?? said)
+            if look.state == .ended { said = w.drawn.sensorEnded }  // without *Replace it in …*
+            return failed(own.noValue, reason ?? said)
         }
         return AssistantReply("\(title(own.glucose)): \(said). \(own.measured(time(r.t))).")
     }
 
-    private var hasValue: Bool { GlucoseCard.face(f.card, unit: f.unit, surface: .menubarTitle).state == .value }
+    private var look: GlucoseLook { GlucoseCard.face(f.card, unit: f.unit, surface: .menubarTitle) }
+    private var hasValue: Bool { look.state == .value }
+    /// A value, and not an old one: what else came, came till now.
+    private var isCurrent: Bool { hasValue && !look.strike }
 
-    func notReady() -> AssistantReply { failed(own.notReady, f.reason ?? own.askAgain) }
+    func notReady() -> AssistantReply { failed(own.notReady, reason ?? own.askAgain) }
+
+    /// The app's reason goes to the company behind an assistant: with anything like an address in it, it stays here.
+    private var reason: String? {
+        f.reason.flatMap { $0.contains(/\w\.\p{L}{2,}|\d\.\d+\.\d|\/\/|@|:\d{4}/) ? nil : $0 }
+    }
 
     func period(_ period: AssistantQuestion.Period) -> AssistantReply {
         let (from, to) = AssistantAnswer.span(period, now: now, night: f.night, zone: f.zone)
@@ -179,15 +219,16 @@ private struct Answers {
     func treatments(hours: Int, kind: Treatment.Kind?) -> AssistantReply {
         let from = Int64(now) - Int64(hours) * 3600
         let given = f.treatments
-            .filter { !$0.del && $0.t >= from && $0.t <= Int64(now) }
+            // also one from after now (the clock that stamped it is ahead of this one): left out, it would be told as not logged
+            .filter { !$0.del && $0.t >= from }
             .filter { kind == nil ? AssistantQuestion.kinds.contains($0.k) : $0.k == kind }
             .sorted { ($0.t, $0.id) > ($1.t, $1.id) }
-        let head = "\(title(own.treatments)), \(own.last(hours))"
-        var after = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
-        // with no value now, what was logged since the last one may not have arrived either
-        if !hasValue, let last = f.card.latest { after += " \(own.nothingSince(moment(last.t)))." }
+        let gap = self.gap(from: TimeInterval(from))
+        let head = "\(gap.said.map { "\($0) " } ?? "")\(title(own.treatments)), \(own.last(hours))"
+        let after = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
         guard !given.isEmpty else {
-            return AssistantReply("\(head): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
+            guard let known = gap.known else { return failed(gap.said ?? "", own.notKnown, title: own.treatments) }
+            return AssistantReply("\(head)\(known): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
         }
         let rows = given.map { A11y.logged($0.k.rawValue, amount: $0.a, at: dayTime($0.t), words: w) }
         let totals = AssistantQuestion.kinds.compactMap { k -> String? in
@@ -199,14 +240,55 @@ private struct Answers {
                 A11y.logged(k.rawValue, amount: (sum * 10).rounded() / 10, at: "", words: w).drop { ", ".contains($0) })
         }
         return AssistantReply(
-            "\(head), \(own.newestFirst): \(rows.joined(separator: "; ")). \(own.total): \(totals.joined(separator: ", ")).\(after)"
+            "\(head)\(gap.said == nil ? "" : ", \(own.asFar)"), \(own.newestFirst): \(rows.joined(separator: "; ")). \(gap.said == nil ? own.total : own.totalOfThese): \(totals.joined(separator: ", ")).\(after)"
         )
     }
 
+    /// What isn't known of the treatments since `from`: `said` before anything else in the answer, `known` the part of that
+    /// time an empty list speaks of. `known` nil: none of it, so an empty list is no answer.
+    private func gap(from: TimeInterval) -> (said: String?, known: String?) {
+        var (start, end) = (from, now)
+        var said: [String] = []
+        switch f.log {
+        case .own: break
+        case .here: return (own.elsewhere, nil)
+        case .site(nil): return (own.siteUnread, nil)
+        case .arrives(let first):
+            start = max(from, first ?? from)
+            if !isCurrent {
+                end = newest ?? 0
+                said.append(noReading)
+            }
+        case .site(let read?):
+            start = max(from, read.lowerBound)
+            // they are read again with every reading, so as late as one may be
+            let late = now - read.upperBound > f.card.latest?.staleAge ?? Freshness.staleS
+            let readings = isCurrent ? now : newest ?? 0
+            end = min(readings, late ? read.upperBound : now)
+            if end < now { said.append(end < readings ? own.siteSince(moment(end)) : noReading) }
+        }
+        if start > from { said.append(own.before(moment(start))) }
+        guard !said.isEmpty else { return (nil, "") }
+        let known = [start > from ? own.from(moment(start)) : nil, end < now ? own.upTo(moment(end)) : nil]
+            .compactMap { $0 }.joined(separator: " ")
+        return (said.joined(separator: " "), end > start ? (known.isEmpty ? "" : ", \(known)") : nil)
+    }
+
+    /// "No reading has come from Anna since Dec 26 12:34, so …".
+    private var noReading: String {
+        let who: String? =
+            switch f.whose {
+            case .person(let name), .source(let name): line(name).isEmpty ? nil : line(name)
+            case nil: nil
+            }
+        return own.noReading(who, newest.map { moment($0) })
+    }
+
     /// An error: what is missing and why, and still whose it is; never a glucose.
-    private func failed(_ what: String, _ why: String) -> AssistantReply {
-        let end = why.hasSuffix(".") ? "" : "."
-        return AssistantReply("\(title(own.glucose)): \(what) \(w.sentence(line(why, 200)))\(end)", error: true)
+    private func failed(_ what: String, _ why: String? = nil, title of: AssistantWords.Title? = nil) -> AssistantReply {
+        var text = "\(title(of ?? own.glucose)): \(what)"
+        if let why { text += " " + w.sentence(line(why, 200)) + (why.hasSuffix(".") ? "" : ".") }
+        return AssistantReply(text, error: true)
     }
 
     /// "Anna's glucose", "Glucose from Dexcom Share", "Glucose". A name is someone else's text: one short line of it.
@@ -270,8 +352,12 @@ struct AssistantWords: Sendable {
         let of, from: @Sendable (String) -> String
     }
     let glucose, treatments: Title
-    let noValue, noReadings, notReady, askAgain: String
-    let nothingSince: @Sendable (_ moment: String) -> String
+    let noValue, noReadings, notReady, askAgain, clock: String
+    /// Whole sentences of what isn't known of the treatments. The list after one is `asFar`; with nothing in it, it speaks only
+    /// of the time that is known (`from`, `upTo`).
+    let noReading: @Sendable (_ who: String?, _ moment: String?) -> String
+    let siteSince, before, from, upTo: @Sendable (_ moment: String) -> String
+    let elsewhere, siteUnread, notKnown, asFar: String
     let measured: @Sendable (_ time: String) -> String
     let periods: [AssistantQuestion.Period: String]
     let fromTo: @Sendable (_ from: String, _ to: String) -> String
@@ -283,7 +369,7 @@ struct AssistantWords: Sendable {
     let coverage: @Sendable (_ share: String) -> String
     let little: String
     let last: @Sendable (_ hours: Int) -> String
-    let newestFirst, nothing, total, automatic: String
+    let newestFirst, nothing, total, totalOfThese, automatic: String
     let none: [Treatment.Kind: String]
 
     static func of(_ w: CardWords) -> AssistantWords { w.language == "es" ? es : en }
@@ -295,7 +381,19 @@ struct AssistantWords: Sendable {
             from: { "Treatments logged (glucose from \($0))" }),
         noValue: "Sukrara has no current glucose value.", noReadings: "There are no readings in that period.",
         notReady: "Sukrara has read nothing yet.", askAgain: "Ask again in a moment",
-        nothingSince: { "Nothing has arrived since \($0), so something may be missing" },
+        clock:
+            "This device's clock is behind, so no time or age would be right. Set its date and time to automatic.",
+        noReading: { who, moment in
+            let from = who.map { " from \($0)" } ?? ""
+            return moment.map {
+                "No reading has come\(from) since \($0), so what was logged since then may be missing."
+            } ?? "There is no reading\(from)."
+        },
+        siteSince: { "Nightscout's treatments were last read on \($0), so what was logged since then may be missing." },
+        before: { "What was logged before \($0) may be missing." }, from: { "from \($0)" }, upTo: { "up to \($0)" },
+        elsewhere: "What is logged in other apps or on other devices doesn't come here.",
+        siteUnread: "Nightscout's treatments haven't been read yet.", notKnown: "Sukrara can't know what was logged.",
+        asFar: "as far as Sukrara knows",
         measured: { "Measured at \($0)" },
         periods: [
             .lastNight: "last night", .today: "today", .yesterday: "yesterday", .days7: "last 7 days",
@@ -306,12 +404,13 @@ struct AssistantWords: Sendable {
         extremes: { "Lowest \($0), highest \($1)" },
         lows: {
             $0 == 0
-                ? "No lows of 15 min or longer" : "\($0) \($0 == 1 ? "low" : "lows") of 15 min or longer"
+                ? "No lows of 15 min or longer in these readings"
+                : "\($0) \($0 == 1 ? "low" : "lows") of 15 min or longer"
         },
         coverage: { "\($0)% of the period has readings" },
         little: "That is too little to judge the whole period by",
         last: { $0 == 1 ? "last hour" : "last \($0) hours" }, newestFirst: "newest first",
-        nothing: "none, or they weren't logged", total: "In total",
+        nothing: "none, or they weren't logged", total: "In total", totalOfThese: "In total of these",
         automatic: "What the pump gives by itself, or hasn't confirmed, isn't in this list",
         none: [
             .rapid: "no rapid insulin, or it wasn't logged", .long: "no long-acting insulin, or it wasn't logged",
@@ -321,11 +420,26 @@ struct AssistantWords: Sendable {
     static let es = AssistantWords(
         glucose: Title(plain: "Glucosa", of: { "Glucosa de \($0)" }, from: { "Glucosa de \($0)" }),
         treatments: Title(
-            plain: "Tratamientos apuntados", of: { "Tratamientos apuntados de \($0)" },
-            from: { "Tratamientos apuntados (glucosa de \($0))" }),
+            plain: "Tratamientos registrados", of: { "Tratamientos registrados de \($0)" },
+            from: { "Tratamientos registrados (glucosa de \($0))" }),
         noValue: "Sukrara no tiene un valor de glucosa actual.", noReadings: "No hay lecturas en ese periodo.",
         notReady: "Sukrara aún no ha leído nada.", askAgain: "Pregunta otra vez en un momento",
-        nothingSince: { "No ha llegado nada desde el \($0), así que puede faltar algo" },
+        clock:
+            "El reloj de este dispositivo va atrasado, así que ninguna hora ni antigüedad sería correcta. Pon su fecha y hora en automático.",
+        noReading: { who, moment in
+            let from = who.map { " de \($0)" } ?? ""
+            return moment.map {
+                "No ha llegado ninguna lectura\(from) desde el \($0), así que puede faltar lo registrado desde entonces."
+            } ?? "No hay ninguna lectura\(from)."
+        },
+        siteSince: {
+            "Los tratamientos de Nightscout se leyeron por última vez el \($0), así que puede faltar lo registrado desde entonces."
+        },
+        before: { "Puede faltar lo registrado antes del \($0)." }, from: { "desde el \($0)" },
+        upTo: { "hasta el \($0)" },
+        elsewhere: "Lo que se registra en otras apps o en otros dispositivos no llega aquí.",
+        siteUnread: "Los tratamientos de Nightscout aún no se han leído.",
+        notKnown: "Sukrara no puede saber qué se registró.", asFar: "que Sukrara sepa",
         measured: { "Medida a las \($0)" },
         periods: [
             .lastNight: "anoche", .today: "hoy", .yesterday: "ayer", .days7: "últimos 7 días",
@@ -334,14 +448,18 @@ struct AssistantWords: Sendable {
         fromTo: { "del \($0) al \($1)" }, average: { "media \($0)" },
         shares: { "En rango (\($0)) el \($1)% del tiempo, por debajo el \($2)%, por encima el \($3)%" },
         at: { "\($0) (\($1))" }, extremes: { "Mínima \($0), máxima \($1)" },
-        lows: { $0 == 0 ? "Ninguna baja de 15 min o más" : "\($0) \($0 == 1 ? "baja" : "bajas") de 15 min o más" },
+        lows: {
+            $0 == 0
+                ? "Ninguna baja de 15 min o más en estas lecturas"
+                : "\($0) \($0 == 1 ? "baja" : "bajas") de 15 min o más"
+        },
         coverage: { "El \($0)% del periodo tiene lecturas" },
         little: "Es muy poco para juzgar todo el periodo",
         last: { $0 == 1 ? "última hora" : "últimas \($0) horas" }, newestFirst: "primero el más reciente",
-        nothing: "ninguno, o no se apuntaron", total: "En total",
+        nothing: "ninguno, o no se registraron", total: "En total", totalOfThese: "En total de estos",
         automatic: "Lo que la bomba pone por sí sola, o no ha confirmado, no está en esta lista",
         none: [
-            .rapid: "nada de insulina rápida, o no se apuntó", .long: "nada de insulina lenta, o no se apuntó",
-            .carbs: "nada de hidratos, o no se apuntaron",
+            .rapid: "nada de insulina rápida, o no se registró", .long: "nada de insulina lenta, o no se registró",
+            .carbs: "nada de hidratos, o no se registraron",
         ])
 }
