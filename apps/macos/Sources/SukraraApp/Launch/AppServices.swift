@@ -277,6 +277,7 @@ final class AppServices: ServiceStarting {
             pumpStore: PumpFileStore(
                 directory: plan.data.paths.appSupport.appending(
                     path: PumpFileStore.folderName, directoryHint: .isDirectory)))
+        if let alerts { Self.tellUnread(in: plan.data.paths.appSupport, alerts, clock) }
         #if DEBUG
             // a fixture run asked for the made-up pump: `SUKRARA_PUMP=<state,…>[@loop]` (contracts/pump/synthetic.json)
             if plan.mode == .fixture, let value = ProcessInfo.processInfo.environment["SUKRARA_PUMP"] {
@@ -288,6 +289,20 @@ final class AppServices: ServiceStarting {
             }
         #endif
         return model
+    }
+
+    /// *Recent activity* says it when saved files can't be read for some minutes, or since the start before (#426).
+    private static func tellUnread(in folder: URL, _ alerts: AlertController, _ clock: any TimeSource) {
+        Task { [weak alerts] in
+            var told = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60), tolerance: .seconds(10))
+                guard let alerts else { return }
+                let files = UnreadFiles.shared.lasting(in: folder, now: clock.now).count
+                if files > told { alerts.note(AlertLog.unread(files)) }
+                told = files
+            }
+        }
     }
 }
 

@@ -75,6 +75,17 @@ final class PumpCare {
         isLoaded = true
     }
 
+    /// What its files had, once they can be read after all.
+    func lookAgain() async {
+        let (was, had) = (await keptFile.back(), await memoryFile.back())
+        guard isLoaded, was != nil || had != nil else { return }
+        if let was { kept = .joined(was, kept) }
+        if let had { memory = .joined(had, memory) }
+        if was != nil { await keptFile.taken() }
+        if had != nil { await memoryFile.taken() }
+        changed()
+    }
+
     private var seconds: Int64 { Int64(clock.now.timeIntervalSince1970) }
 
     // MARK: what the hub knows

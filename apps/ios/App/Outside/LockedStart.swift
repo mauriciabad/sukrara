@@ -34,6 +34,7 @@ final class LockedStart {
         kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
     }
 
+    /// Nothing joins one that can't be read: how things stand is said anew with every look, and the starts are only counted.
     private func keep(_ new: Kept) {
         guard new != kept, let data = try? JSONEncoder().encode(new) else { return }
         try? FileManager.default.createDirectory(

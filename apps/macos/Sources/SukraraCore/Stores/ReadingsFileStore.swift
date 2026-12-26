@@ -20,15 +20,20 @@ import Foundation
 /// A merge of readings newer than the newest stored appends to `readings.csv` (the common case: one reading a minute);
 /// anything else rewrites the file it touches atomically. A last line cut short by a crash during an append is
 /// dropped, or kept when only its line end is missing, and the file is written again either way: the next append would join
-/// it. Any other unreadable line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
+/// it. Any other damaged line copies the file aside (`<file>.corrupt-<unix s>`), keeps the good lines and
 /// sets `issue`.
+///
+/// A file that is there and can't be read now, or a damaged one that can't be copied aside, stays untouched (#426): what comes
+/// goes into a stand-in beside it (`<file>.meanwhile-<unix s>`, the same format), and what it holds is left out until it can be
+/// read. `readings.csv` is looked at again with the next readings and loads, at most every `StoreFiles.lookEvery`; a month
+/// whenever it is needed. Then both are joined (the newer reading of one `t` counts), the file is written, and the stand-in goes.
 ///
 /// A write the disk refuses (full) throws, and the open part's readings stay in memory: every load has them, and the
 /// next write that works puts them all in the file. Reading never needs room on the disk.
 public actor ReadingsFileStore: ReadingsStoring {
     public static let fileName = "readings.csv"
     public static let monthsFolder = "readings-months"
-    /// Every file and folder a store keeps in its folder (what `KeptHistory.keep` moves).
+    /// The file and the folder a store keeps in its folder.
     public static let files = [fileName, monthsFolder]
     /// How far back `readings.csv` reaches at least: a month is sealed once it ended this long ago. Not shorter than
     /// the longest period a view reads (the glucose report's 90 days), so a view reads no month file.
@@ -44,6 +49,22 @@ public actor ReadingsFileStore: ReadingsStoring {
     /// `cache` holds readings a refused write left out of the file: the next one writes the whole file.
     private var unsaved = false
     public private(set) var issue: StoreIssue?
+    /// `readings.csv` can't be read now: `cache` is what is known beside it.
+    private var held: Held?
+    private var isBack = false
+    /// The months whose file couldn't be read, and when it was tried last.
+    private var unreadMonths: [Month: Date] = [:]
+    /// Stand-ins whose readings are in `cache`: they go once `readings.csv` is written.
+    private var spent: [URL] = []
+
+    /// What came since `readings.csv` can't be read (of `cache`, what isn't from its own good lines), and where it goes.
+    private struct Held {
+        var newer: [Reading] = []
+        var standIn: URL
+        /// Those of earlier runs, which `newer` has: they go once it is written.
+        var spent: [URL] = []
+        var lookedAt: Date
+    }
 
     public init(directory: URL, clock: any TimeSource = SystemClock()) {
         url = directory.appending(path: Self.fileName, directoryHint: .notDirectory)
@@ -57,7 +78,7 @@ public actor ReadingsFileStore: ReadingsStoring {
         let sealed = sealedMonths().filter { $0 >= reach }
         guard !sealed.isEmpty else { return Array(open[Self.firstIndex(in: open) { $0.t >= since }...]) }
         var all: [Reading] = []
-        for month in sealed { all += monthReadings(month) }
+        for month in sealed { all += read(month).readings }
         all += open
         all = Self.ordered(all)
         return Array(all[Self.firstIndex(in: all) { $0.t >= since }...])
@@ -68,14 +89,44 @@ public actor ReadingsFileStore: ReadingsStoring {
     public func load(from: Date, to: Date) async throws -> [Reading] {
         var all = openPart()
         let reach = Month(from)...Month(max(from, to))
-        let sealed = sealedMonths().filter { reach.contains($0) }.flatMap(monthReadings)
+        let sealed = sealedMonths().filter { reach.contains($0) }.flatMap { read($0).readings }
         if !sealed.isEmpty { all = Self.ordered(sealed + all) }
         let start = Self.firstIndex(in: all) { $0.t >= from }
         return Array(all[start..<max(start, Self.firstIndex(in: all) { $0.t >= to })])
     }
 
+    public func all() async throws -> [Reading] {
+        // looked at now, however short ago it was
+        held?.lookedAt = .distantPast
+        let open = openPart()
+        let waiting = StoreFiles.standIns(of: url).filter { !spent.contains($0) }
+        if held != nil || !waiting.isEmpty { throw Self.unread(url) }
+        guard case .none = StoreFiles.look(months) else {
+            // a folder can't be read as a file: whether its names can be is what counts
+            _ = try FileManager.default.contentsOfDirectory(atPath: months.path)
+            var all: [Reading] = []
+            for month in sealedMonths() {
+                let found = read(month)
+                guard found.isWhole else { throw Self.unread(monthURL(month)) }
+                all += found.readings
+            }
+            return Self.ordered(all + open)
+        }
+        return open
+    }
+
+    private static func unread(_ file: URL) -> any Error {
+        CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: file.path])
+    }
+
+    public func cameBack() async -> Bool {
+        _ = openPart()
+        defer { isBack = false }
+        return isBack
+    }
+
     public func oldest() async throws -> Date? {
-        for month in sealedMonths() { if let first = monthReadings(month).first { return first.t } }
+        for month in sealedMonths() { if let first = read(month).readings.first { return first.t } }
         return openPart().first?.t
     }
 
@@ -118,19 +169,24 @@ public actor ReadingsFileStore: ReadingsStoring {
         let from = newer.first.map { first in Self.firstIndex(in: open) { $0.t >= first.t } } ?? open.endIndex
         var known = Set(open[from...].map(\.t))
         // a stored reading sent again with another value was corrected by its source: the new value holds
-        var corrected = false
+        var corrected: [Reading] = []
         for r in newer where correcting && known.contains(r.t) {
             if let i = open[from...].firstIndex(where: { $0.t == r.t }), open[i].mgdl != r.mgdl {
                 open[i] = r
-                corrected = true
+                corrected.append(r)
             }
         }
         let added = newer.filter { known.insert($0.t).inserted }
-        guard corrected || !added.isEmpty else { return }
-        let appendable = !corrected && !unsaved && (open.last.map { added[0].t > $0.t } ?? false)
+        guard !corrected.isEmpty || !added.isEmpty else { return }
+        let appendable = corrected.isEmpty && !unsaved && (open.last.map { added[0].t > $0.t } ?? false)
         cache = nil  // the only copy: appending copies no month of readings
         open.append(contentsOf: added)
-        if appendable {
+        if var now = held {
+            cache = Self.ordered(open)
+            now.newer = Self.ordered(corrected + added + now.newer)
+            held = now
+            try writeStandIn()
+        } else if appendable {
             cache = open
             try append(added)
         } else {
@@ -141,9 +197,10 @@ public actor ReadingsFileStore: ReadingsStoring {
 
     public func removeAll() throws {
         cache = []
-        unsaved = false
-        try? FileManager.default.removeItem(at: url)
-        try? FileManager.default.removeItem(at: months)
+        (unsaved, held, isBack, spent, unreadMonths) = (false, nil, false, [], [:])
+        for one in [url, months] + StoreFiles.standIns(of: url) { try? FileManager.default.removeItem(at: one) }
+        UnreadFiles.shared.remove(url)
+        UnreadFiles.shared.remove(in: months)
     }
 
     // MARK: - the open part
@@ -151,17 +208,17 @@ public actor ReadingsFileStore: ReadingsStoring {
     /// `readings.csv`'s readings, read once; the months that ended more than `hotWindow` ago are sealed first (when the
     /// disk has room for it: until then they stay here).
     private func openPart() -> [Reading] {
-        var open: [Reading]
-        if let cache {
-            open = cache
-        } else {
-            let loaded = parse(url)
-            open = loaded.readings
-            cache = open
-            if loaded.needsRewrite { try? rewrite() }
+        let now = clock.now
+        if cache == nil || held.map({ abs(now.timeIntervalSince($0.lookedAt)) >= StoreFiles.lookEvery }) == true {
+            readOpenPart(now)
         }
-        let boundary = Month(clock.now.addingTimeInterval(-Self.hotWindow)).start
-        guard let first = open.first, first.t < boundary else { return open }
+        // a month that couldn't be read gets what came since, also when nobody asks for it
+        for (month, lookedAt) in unreadMonths where abs(now.timeIntervalSince(lookedAt)) >= StoreFiles.lookEvery {
+            _ = read(month)
+        }
+        var open = cache ?? []
+        let boundary = Month(now.addingTimeInterval(-Self.hotWindow)).start
+        guard held == nil, let first = open.first, first.t < boundary else { return open }
         let split = Self.firstIndex(in: open) { $0.t >= boundary }
         guard (try? seal(open[..<split])) != nil else { return open }
         open = Array(open[split...])
@@ -170,10 +227,62 @@ public actor ReadingsFileStore: ReadingsStoring {
         return open
     }
 
+    /// Reads `readings.csv` and what stands in for it into `cache`; again while it can't be read.
+    private func readOpenPart(_ now: Date) {
+        let loaded = parse(url)
+        var newer = held?.newer
+        var spent = held?.spent ?? []
+        if held == nil {
+            for one in StoreFiles.standIns(of: url) {
+                let some = parse(one)
+                // it stays for the next start, as any other
+                if some.isUnread { continue }
+                newer = Self.ordered(some.readings + (newer ?? []))
+                spent.append(one)
+            }
+        }
+        if loaded.isUnread {
+            let isNew = held == nil
+            held = Held(
+                newer: newer ?? [], standIn: held?.standIn ?? StoreFiles.newStandIn(of: url, now: now), spent: spent,
+                lookedAt: now)
+            UnreadFiles.shared.add(url, now: now, before: isNew && !spent.isEmpty)
+            cache = Self.ordered((newer ?? []) + loaded.readings)
+            return
+        }
+        let wasHeld = held
+        if let wasHeld {
+            spent.append(wasHeld.standIn)
+            isBack = true
+        }
+        UnreadFiles.shared.remove(url)
+        held = nil
+        guard let newer, !newer.isEmpty else {
+            for one in spent { try? FileManager.default.removeItem(at: one) }
+            cache = loaded.readings
+            if loaded.needsRewrite { try? rewrite() }
+            return
+        }
+        let isLater = wasHeld != nil || StoreFiles.isLater(spent, than: url)
+        cache = Self.ordered(isLater ? newer + loaded.readings : loaded.readings + newer)
+        self.spent = spent
+        try? rewrite()
+    }
+
+    /// The readings that came since the file can't be read: the whole stand-in, small as it is.
+    private func writeStandIn() throws {
+        guard let now = held else { return }
+        try Self.write(now.newer, to: now.standIn)
+        for one in now.spent { try? FileManager.default.removeItem(at: one) }
+        held?.spent = []
+    }
+
     private func rewrite() throws {
         unsaved = true
         try Self.write(cache ?? [], to: url)
         unsaved = false
+        for one in spent { try? FileManager.default.removeItem(at: one) }
+        spent = []
     }
 
     private func append(_ readings: [Reading]) throws {
@@ -187,44 +296,101 @@ public actor ReadingsFileStore: ReadingsStoring {
 
     // MARK: - sealed months
 
-    /// The months with a file, oldest first.
+    /// The months with a file (or what stands in for one), oldest first.
     private func sealedMonths() -> [Month] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: months.path)) ?? []
-        return names.compactMap(Month.init(fileName:)).sorted()
+        let all = names.compactMap { name -> Month? in
+            guard !name.contains(".corrupt-") else { return nil }
+            return Month(fileName: name.range(of: StoreFiles.meanwhile).map { String(name[..<$0.lowerBound]) } ?? name)
+        }
+        return Set(all).sorted()
     }
 
     private func monthURL(_ month: Month) -> URL {
         months.appending(path: month.fileName, directoryHint: .notDirectory)
     }
 
-    /// A month file's readings, oldest first (a damaged one is reported and rewritten with its good lines).
-    private func monthReadings(_ month: Month) -> [Reading] {
+    /// What is known of a month.
+    private struct MonthRead {
+        /// Oldest first.
+        var readings: [Reading]
+        /// Its file isn't to be touched now.
+        var isUnread: Bool
+        /// Nothing of it is missing in `readings`.
+        var isWhole: Bool
+        /// What stands in for its file: read, and its readings.
+        var standIns: [URL] = []
+        var newer: [Reading] = []
+    }
+
+    /// A damaged file is reported and rewritten with its good lines, and what stood in for one is put into it once it can be read.
+    private func read(_ month: Month) -> MonthRead {
         let url = monthURL(month)
-        let loaded = parse(url)
-        if loaded.needsRewrite { try? Self.write(loaded.readings, to: url) }
-        return loaded.readings
+        let file = parse(url)
+        var found = MonthRead(readings: file.readings, isUnread: file.isUnread, isWhole: !file.isUnread)
+        for one in StoreFiles.standIns(of: url) {
+            let some = parse(one)
+            if some.isUnread {
+                found.isWhole = false
+                continue
+            }
+            found.newer = Self.ordered(some.readings + found.newer)
+            found.standIns.append(one)
+        }
+        if !found.standIns.isEmpty {
+            let isLater = file.isUnread || StoreFiles.isLater(found.standIns, than: url)
+            found.readings = Self.ordered(isLater ? found.newer + file.readings : file.readings + found.newer)
+        }
+        guard !file.isUnread else {
+            unreadMonths[month] = clock.now
+            UnreadFiles.shared.add(url, now: clock.now)
+            return found
+        }
+        unreadMonths[month] = nil
+        UnreadFiles.shared.remove(url)
+        if file.needsRewrite || !found.standIns.isEmpty, (try? Self.write(found.readings, to: url)) != nil {
+            for one in found.standIns { try? FileManager.default.removeItem(at: one) }
+        }
+        return found
     }
 
     /// Adds `readings` (all of `month`) to the month's file; a time it holds keeps its reading.
     private func add(_ readings: [Reading], to month: Month) throws {
-        let stored = monthReadings(month)
-        var known = Set(stored.map(\.t))
+        let stored = read(month)
+        var known = Set(stored.readings.map(\.t))
         let added = readings.filter { known.insert($0.t).inserted }
         guard !added.isEmpty else { return }
-        try Self.write(Self.ordered(stored + added), to: monthURL(month))
+        guard stored.isUnread else {
+            return try Self.write(Self.ordered(stored.readings + added), to: monthURL(month))
+        }
+        let standIn = stored.standIns.last ?? StoreFiles.newStandIn(of: monthURL(month), now: clock.now)
+        try Self.write(Self.ordered(stored.newer + added), to: standIn)
+        for one in stored.standIns.dropLast() { try? FileManager.default.removeItem(at: one) }
     }
 
     // MARK: - files
 
     /// A file's readings, sorted, one per `t` (the first kept), and whether the file needs writing again (a cut-short
-    /// last line, damaged lines, or out of order).
-    private func parse(_ file: URL) -> (readings: [Reading], needsRewrite: Bool) {
-        guard let data = try? Data(contentsOf: file) else { return ([], false) }
+    /// last line, damaged lines, or out of order). `isUnread`: it is there and not to be touched, for it can't be read now, or
+    /// is damaged (its good lines are the readings) and can't be copied aside.
+    private func parse(_ file: URL) -> (readings: [Reading], needsRewrite: Bool, isUnread: Bool) {
+        let data: Data
+        switch StoreFiles.look(file) {
+        case .none: return ([], false, false)
+        case .unread: return ([], false, true)
+        case .data(let found): data = found
+        }
         let lines = Self.lines(data)
-        if lines.bad > 0 { issue = StoreFiles.quarantine(file, now: clock.now) }
+        var isKept = true
+        if lines.bad > 0 {
+            let damage = StoreFiles.quarantine(file, now: clock.now)
+            issue = damage
+            isKept = damage.quarantined != nil
+        }
         let inOrder = Self.inOrder(lines.readings)
         return (
-            inOrder ? lines.readings : Self.ordered(lines.readings), lines.bad > 0 || lines.truncatedTail || !inOrder
+            inOrder ? lines.readings : Self.ordered(lines.readings),
+            lines.bad > 0 || lines.truncatedTail || !inOrder, !isKept
         )
     }
 

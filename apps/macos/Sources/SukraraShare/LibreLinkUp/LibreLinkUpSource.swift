@@ -235,7 +235,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     ) {
         self.http = http
         self.status = status
-        self.accountFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
+        self.accountFile = JSONFileStore(
+            url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock)
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
@@ -364,6 +365,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             snap.readings = []
             current = snap
         }
+        // the person's own word: what the file had doesn't come back, if it couldn't be read until now
+        await accountFile.remove()
         await saveReads()
         // off until a new sign-in picks whom to read (the app clears the pick too)
         config = nil
@@ -553,6 +556,23 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             KeptHistory.id(.libreLinkUp, patient), new: LibreLinkUpState(patient: patient), in: kept, clock: clock)
     }
 
+    /// Whom it reads, or the log of `patient`'s history, couldn't be read when it was opened: once it can be, it and the one of since
+    /// are one.
+    private func lookAgain(_ patient: String) async {
+        if let was = await accountFile.back() {
+            reads = .joined(was, reads)
+            await accountFile.taken()
+        }
+        guard let file = histories[patient]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: patient)
+        await file.taken()
+        guard histories.key == patient, let log = histories[patient]?.log else { return }
+        var snap = current
+        snap.treatments = log.live
+        snap.deleted = log.deleted
+        publish(snap)
+    }
+
     /// Whoever was read stays in their folder, listed from now on.
     private func leave() {
         guard let log = histories.current?.log else { return }
@@ -671,6 +691,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
 
     /// One round: the session, whom the account follows (now and then), then the graph.
     private func cycle(_ patient: String, gen: Int) async -> Cycle {
+        await lookAgain(patient)
         let first = await session(gen: gen)
         guard case .ready(var ready) = first else { return Self.failed(first) }
         let now = clock.now

@@ -159,6 +159,12 @@ extension Words {
 
     /// What this iPhone does with Sukrara closed, which isn't the same for every source; or what a pause does.
     static func whileClosed(_ facts: SharingFacts, _ source: SourceFacts) -> String {
+        if !facts.isOn, facts.isUnknown {
+            return String(
+                localized: .sharing(
+                    "This iPhone can't read whether you were sharing, so nobody gets your glucose. To share it, turn this on. Your followers stay allowed."
+                ))
+        }
         if !facts.isOn {
             return String(
                 localized:

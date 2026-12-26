@@ -84,6 +84,11 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// The files can be read: not before the phone was unlocked once since it started.
     private(set) var isOpen = false
     private var opening: Task<Void, Never>?
+    /// The choice's file couldn't be read: it is tried again, and how often it was.
+    private var openingAgain: Task<Void, Never>?
+    private var tries = 0
+    /// Time in the background, until what it gives is called.
+    private let hold: (String) -> @Sendable () -> Void
     private var current: Running?
     private var next: Running?
     private var nightscout: NightscoutSnapshot = .off
@@ -110,8 +115,12 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     private var openedLink: UUID?
     private var told: (source: SourceFacts?, accounts: AccountFacts?, link: LinkFacts?) = (nil, nil, nil)
 
-    init(places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = SystemClock()) {
+    init(
+        places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = SystemClock(),
+        hold: @escaping (String) -> @Sendable () -> Void = { _ in {} }
+    ) {
         self.places = places
+        self.hold = hold
         self.sensor = sensor
         self.clock = clock
         let support = places.paths.appSupport
@@ -151,11 +160,11 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     var pumps: any Pumps { pumpDesk }
 
     /// Reads the choice and starts what it says. Before the phone's first unlock nothing can be read: then nothing is
-    /// started either, for an unreadable file looks like an empty one, and `look` tries again.
+    /// started either, for an unreadable file looks like an empty one. It is tried again by itself: without it nothing is read.
     private func open() async {
         guard !isOpen, tell != nil else { return }
-        switch Self.read(file) {
-        case .unreadable: return
+        switch Self.read(file, now: clock.now) {
+        case .unreadable: return openLater()
         case .none:
             // a first start: the Keychain outlives a deleted app, and what it still has is nobody's any more
             for account in [
@@ -170,6 +179,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         case .some(let kept): choice = kept
         }
         isOpen = true
+        UnreadFiles.shared.remove(file)
         // the app ended between the scan and the choice's file
         if sensor?.isPaired == true { choice.pairing = .paired }
         juggluco.address = choice.jugglucoAddress
@@ -197,21 +207,52 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         tellAll()
     }
 
-    enum Kept { case none, unreadable, some(SourceChoice) }
-
-    static func read(_ file: URL) -> Kept {
-        do {
-            let data = try Data(contentsOf: file)
-            // damaged: nothing is chosen, and the accounts stay
-            return .some((try? JSONDecoder().decode(SourceChoice.self, from: data)) ?? SourceChoice())
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return .none
-        } catch {
-            return .unreadable
+    /// Soon once, for iOS may have started the app for a moment only, then as often as every file that can't be read. The person hears of
+    /// it when it lasts, as of those (`LiveLogic.lookAgain`).
+    private func openLater() {
+        UnreadFiles.shared.add(file, now: clock.now)
+        guard openingAgain == nil else { return }
+        let wait = tries == 0 ? 1 : StoreFiles.lookEvery
+        // the first tries come also with the app in the background; iOS gives half a minute at most
+        let release = tries < 3 ? hold("source") : nil
+        tries += 1
+        openingAgain = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            if let self, !Task.isCancelled {
+                openingAgain = nil
+                openAgain()
+                await opening?.value
+            }
+            release?()
         }
     }
 
-    private func save() throws { try StoreFiles.write(JSONEncoder().encode(choice), to: file) }
+    private func openAgain() {
+        let before = opening
+        opening = Task {
+            await before?.value
+            await open()
+        }
+    }
+
+    private enum Kept { case none, unreadable, some(SourceChoice) }
+
+    private static func read(_ file: URL, now: Date) -> Kept {
+        switch StoreFiles.look(file) {
+        case .none: return .none
+        case .unread: return .unreadable
+        case .data(let data):
+            if let choice = try? JSONDecoder().decode(SourceChoice.self, from: data) { return .some(choice) }
+            // damaged: nothing is chosen, and the accounts stay. It is written over only once there is a copy of it
+            return StoreFiles.quarantine(file, now: now).quarantined == nil ? .unreadable : .some(SourceChoice())
+        }
+    }
+
+    private func save() throws {
+        // what is there and wasn't read is never written over
+        guard isOpen else { throw CocoaError(.fileReadUnknown) }
+        try StoreFiles.write(JSONEncoder().encode(choice), to: file)
+    }
 
     /// Changes the choice on the disk first; false = it couldn't be kept, and nothing changed.
     private func change(_ edit: (inout SourceChoice) -> Void) -> Bool {
@@ -275,6 +316,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// Ends everything (the app does not; tests do).
     func end() async {
         tell = nil
+        openingAgain?.cancel()
         monitor.cancel()
         feeds.forEach { $0.cancel() }
         nightscoutFeed?.cancel()
@@ -288,14 +330,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     /// iOS woke the app, or it came to the front: every connection is looked at again.
     func look() {
-        guard isOpen else {
-            let before = opening
-            opening = Task {
-                await before?.value
-                await open()
-            }
-            return
-        }
+        guard isOpen else { return openAgain() }
         current?.source.look()
         next?.source.look()
         pumpDesk.look()
@@ -875,7 +910,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         case .inviterUpdates: .updateThere
         case .alreadyFollowing: .following
         case .cancelled: .cancelled
-        case .keychain, .keyFailed: .notStored
+        case .keychain, .keyFailed, .historyWaits: .notStored
         }
     }
 

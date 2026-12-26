@@ -82,6 +82,21 @@ nonisolated struct SensorChoices: Codable, Equatable, Sendable {
     }
 }
 
+nonisolated extension SensorChoices: Joinable {
+    /// Each length that was chosen since, else the one before. The start and what the source said are of one sensor: the newer one's,
+    /// with what is known of the same person's besides.
+    static func joined(_ kept: Self, _ newer: Self) -> Self {
+        var all = newer
+        for wear in [\Self.libreLinkUpWear, \.dexcomWear, \.nightscoutWear, \.miniMedWear, \.jugglucoWear] {
+            all[keyPath: wear] = newer[keyPath: wear] ?? kept[keyPath: wear]
+        }
+        guard newer.of == nil || newer.of == kept.of else { return all }
+        all.of = kept.of
+        (all.manualStart, all.said) = (newer.manualStart ?? kept.manualStart, newer.said ?? kept.said)
+        return all
+    }
+}
+
 nonisolated extension SourceKind {
     /// The same source of the Mac's list, which knows what each says of a sensor; nil = this iPhone reads the sensor itself.
     /// Not by `contract`: followers know Juggluco by another name.

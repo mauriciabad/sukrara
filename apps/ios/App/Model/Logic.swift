@@ -27,6 +27,8 @@ nonisolated enum Fact: Sendable {
     case look(LookFacts)
     case sensorEnd(SensorEndSettings)
     case sharing(SharingFacts)
+    /// A saved file can't be read, for some minutes or since the start before: what comes is kept beside it.
+    case unread(Bool)
     /// Never told by a build that can't send.
     case libreView(LibreViewFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.

@@ -11,6 +11,10 @@ import Synchronization
 /// What the person chose of sharing, and this iPhone keeps (the followers and the identity are the engine's).
 nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var isOn = true
+    /// Whether it was on can't be read, here or in the second copy (`LiveShare.known`): off until it can be, or the person says.
+    var isUnknown: Bool?
+    /// The switch is as the second copy has it, which may be an older one: once the file can be read, that counts.
+    var isFromCopy: Bool?
     /// *Upload Interval*, in minutes; nil = never changed, which is every reading.
     var every: Int?
     /// Over Bluetooth too; nil = never changed, which is off: what it costs the battery and the sensor's own link in a night isn't
@@ -60,7 +64,38 @@ final class LiveShare: Sharing {
     private static let linksAccount = "identity.owner.links"
     /// All that the Keychain has of sharing: that, and Android's identity with the followers (OwnerIdentityStore.NAME). Of an app that
     /// was deleted it is nobody's any more: whoever installs Sukrara next, their glucose goes to none of the followers of before.
-    static let accounts = ["identity.owner", linksAccount]
+    static let accounts = ["identity.owner", linksAccount, chosenAccount]
+    /// What was chosen, a second time: off must stay off, and on must reach whoever counts on it, also when its file can't be read.
+    private static let chosenAccount = "identity.owner.chosen"
+
+    /// What was chosen, as its file says (`said`) or, when that can't be read, the second copy. With neither, off: glucose that goes out
+    /// against the person's word can't be taken back.
+    static func known(_ said: KeptSharing?, isRead: Bool, in secrets: any SecretStoring) -> KeptSharing? {
+        guard said?.isUnknown == true || said == nil && !isRead else {
+            // one from before there was a second copy, or that the Keychain refused then
+            if let said, said.isFromCopy != true, copy(in: secrets) != said { keepCopy(said, in: secrets) }
+            return said
+        }
+        if var copy = copy(in: secrets) {
+            copy.isFromCopy = true
+            return copy
+        }
+        var off = said ?? KeptSharing()
+        (off.isOn, off.isUnknown) = (false, true)
+        return off
+    }
+
+    private static func copy(in secrets: any SecretStoring) -> KeptSharing? {
+        (try? secrets.read(account: chosenAccount)).flatMap { try? JSONDecoder().decode(KeptSharing.self, from: $0) }
+    }
+
+    /// Only of what is known: the copy may be there and not to be read for a moment.
+    static func keepCopy(_ chosen: KeptSharing, in secrets: any SecretStoring) {
+        var chosen = chosen
+        chosen.isFromCopy = nil
+        guard chosen.isUnknown != true, let data = try? JSONEncoder().encode(chosen) else { return }
+        try? secrets.write(data, account: chosenAccount)
+    }
 
     private let engine: any SharingEngine
     private let secrets: any SecretStoring
@@ -103,10 +138,28 @@ final class LiveShare: Sharing {
                 try? JSONDecoder().decode([SentInvite.ID: URL].self, from: $0)
             } ?? [:]
         // before a word of the glucose: with the switch off nothing may leave, not even at a start
-        engine.goesOn(isOn: chosen.isOn, me: chosen.name.map { Me(name: $0, picture: chosen.picture) })
+        tellChosen()
+    }
+
+    /// What was chosen couldn't be read when it began, and now it can (`KeptFile`).
+    func goesOn(with now: KeptSharing) {
+        guard now != chosen else { return }
+        var before = chosen
+        before.isFromCopy = now.isFromCopy
+        guard now != before else { return chosen = now }
+        let inCloud = chosen.inCloud
+        chosen = now
+        tellChosen()
+        if now.inCloud != inCloud, facts.state == .sharing { keepKey() }
+        show(facts)
+    }
+
+    /// The switch last: once it is on, what goes out goes by the rest.
+    private func tellChosen() {
+        if chosen.isMarked == true, !thisIPhone.isMarked { engine.wasPutBack() }
         engine.goesOn(every: every)
         engine.goesOn(nearby: chosen.nearby ?? false)
-        if chosen.isMarked == true, !thisIPhone.isMarked { engine.wasPutBack() }
+        engine.goesOn(isOn: chosen.isOn, me: chosen.name.map { Me(name: $0, picture: chosen.picture) })
     }
 
     private final class News {
@@ -142,6 +195,7 @@ final class LiveShare: Sharing {
         now.olderList = now.state == .older ? chosen.follow ?? [] : []
         now.olderIsSought = now.state == .older && !hasSought
         now.isStuck = facts.isStuck && now.state == .unreadable(passes: true)
+        now.isUnknown = chosen.isUnknown == true
         now.backup = engineBackup
         (now.backup.isInCloud, now.backup.cloudFailed) = (chosen.inCloud ?? isThere, cloudFailed)
         now.backup.asksForCloud = chosen.inCloud == nil && !isThere && (now.state == .never || ownKey != nil)
@@ -175,6 +229,8 @@ final class LiveShare: Sharing {
         case .starting, .notYours, .unreadable, .older: return
         case .never, .sharing, .elsewhere: break
         }
+        // whether it came back with a backup is still to be read
+        guard chosen.isUnknown != true else { return }
         guard thisIPhone.isMarked || thisIPhone.mark(), chosen.isMarked != true, thisIPhone.file != nil else { return }
         chosen.isMarked = true
         note { $0.isMarked = true }
@@ -470,8 +526,12 @@ final class LiveShare: Sharing {
     }
 
     func set(on: Bool) async -> Answer {
-        guard await change({ $0.isOn = on }) else { return .failure(.notStored) }
-        return await engine.set(on: on)
+        guard await change({ ($0.isOn, $0.isUnknown, $0.isFromCopy) = (on, nil, nil) }) else {
+            return .failure(.notStored)
+        }
+        let answer = await engine.set(on: on)
+        show(facts)
+        return answer
     }
 
     var every: Int { chosen.every ?? 0 }

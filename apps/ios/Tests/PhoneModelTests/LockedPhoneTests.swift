@@ -34,7 +34,8 @@ private final class LockedPhone {
     init(byAlarm: Bool = true, _ settings: AlertSettings = AlertSettings(), source: [SourceNews]? = nil) async {
         ios = MadeUpIOS(clock)
         ios.alarmsAllowed = byAlarm
-        try? LiveFiles(paths: SukraraPaths(home: home)).save(settings)
+        try? StoreFiles.write(
+            settings.encoded(), to: LiveFiles(paths: SukraraPaths(home: home)).alertSettings)
         launch()
         // the desk begins once what was kept is read: a word from before is lost
         await awake()

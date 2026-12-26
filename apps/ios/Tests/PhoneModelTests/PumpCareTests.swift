@@ -215,6 +215,41 @@ struct PumpCareTests {
         #expect(await iOS.waiting().filter { $0.trigger != nil }.isEmpty)
     }
 
+    /// What iOS was given is in a file that can't be read for a while (#426), and the set is changed: once it can be, the reminders of the
+    /// set before go, and those of the new one stay, over a restart too.
+    @Test func remindersOfBeforeGoOnceTheirFileCanBeRead() async throws {
+        let home = URL.temporaryDirectory.appending(path: "pump-" + UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = SukraraPaths(home: home)
+        let file = paths.appSupport.appending(path: "pump-notices.json", directoryHint: .notDirectory)
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: on ? 0 : 0o644], ofItemAtPath: file.path)
+        }
+        let clock = FakeClock(Self.monday, steady: true)
+        let iOS = MadeUpIOS(clock)
+        func look(_ notices: PumpNotices, _ told: PumpToTell) async -> [String] {
+            notices.look(told)
+            await notices.settled()
+            return await iOS.waiting().filter { $0.trigger != nil }.map(\.identifier).sorted()
+        }
+        func set(_ start: Int64, dueIn s: Int64) -> PumpToTell {
+            var telling = PumpTelling()
+            (telling.start, telling.reminders) = (start, [.init(at: now + s, left: 0)])
+            return .these(telling)
+        }
+        let (before, after) = (set(now - 7 * day, dueIn: day), set(now - 60, dueIn: 7 * day))
+        let old = await look(PumpNotices(system: iOS, clock: clock, paths: paths), before)
+        #expect(old.count == 1)
+        try lock(true)
+        let notices = PumpNotices(system: iOS, clock: clock, paths: paths)
+        #expect(await look(notices, after).count == 2, "nobody knows of the first yet")
+        try lock(false)
+        clock.advance(by: 11)
+        let new = await look(notices, after)
+        #expect(new.count == 1 && new != old)
+        #expect(await look(PumpNotices(system: iOS, clock: clock, paths: paths), .nothing).isEmpty)
+    }
+
     /// *Log Change* on the Lock Screen with a full disk: it says that nothing was logged, with the same buttons, and once it is kept
     /// the note is gone.
     @Test func anAnswerThatCouldNotBeKeptIsSaid() async throws {

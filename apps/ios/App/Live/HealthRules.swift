@@ -61,6 +61,7 @@ nonisolated struct MinuteRuns: Codable, Equatable, Sendable {
     }
 
     var isEmpty: Bool { runs.isEmpty }
+    var minutes: [Int64] { runs.flatMap { Array($0[0]...$0[1]) } }
 
     static func minute(_ t: Date) -> Int64 { Int64((t.timeIntervalSince1970 / 60).rounded(.down)) }
 
@@ -106,6 +107,8 @@ nonisolated struct MinuteRuns: Codable, Equatable, Sendable {
 nonisolated struct KeptHealth: Codable, Equatable, Sendable {
     var v = 1
     var isOn = false
+    /// The person has said it, on or off; nil = never, or it couldn't be read.
+    var isSaid: Bool?
     /// The minutes that are in Health.
     var written = MinuteRuns()
     /// Those of them that another source's readings are for.

@@ -30,11 +30,20 @@ final class LiveLogic: Logic {
     private let kept: JSONFileStore<KeptSource>
     private let lookFile: JSONFileStore<LookFacts>
     private let sensorEndFile: JSONFileStore<SensorEndSettings>
+    private var alertFile: KeptFile<AlertSettings>
+    /// The person is told that a file can't be read.
+    private var isUnread = false
+    /// A file is to be looked at again, after what comes next.
+    private var isLookDue = false
     private let halfFile: JSONFileStore<OwnSettings>
     /// All settings as they were before a file's, of which only some could be kept or put back: they come back (`putHalfBack`).
     private var half: OwnSettings?
+    /// All settings as this run began with them, while it can't be read whether they were half a file's.
+    private var begunWith: OwnSettings?
     /// They are being put back now; whether they were.
     private var puttingBack: Task<Bool, Never>?
+    /// The parts' files are being looked at again.
+    private var partsLook: Task<Void, Never>?
 
     private var tell: (Fact) -> Void = { _ in }
     private var isReady = false
@@ -84,6 +93,8 @@ final class LiveLogic: Logic {
 
     /// Who sends one's own glucose to followers; nil = this version can't.
     private(set) var share: LiveShare?
+    /// Where the second copy of what was chosen for them is (`LiveShare.known`).
+    private let sharingSecrets: (any SecretStoring)?
     /// The rules as the followers hear them, while the glucose that is open is one's own.
     private var followersAlerts: FollowersAlerts?
     /// Who sends the sensor's glucose to LibreView; nil = this version can't.
@@ -139,13 +150,18 @@ final class LiveLogic: Logic {
         self.outside = outside
         (self.secrets, self.isMadeUp) = (secrets, isMadeUp)
         self.changes = changes
-        kept = files.source(clock)
-        state = files.loadSource()
+        let opened = files.openSource(clock)
+        (kept, state) = (opened.store, opened.now)
+        sharingSecrets = shares?.secrets
+        if let shares {
+            state.sharing = LiveShare.known(state.sharing, isRead: opened.isKnown, in: shares.secrets)
+        }
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
-        halfFile = files.settingsHalf(clock)
-        half = files.loadSettingsHalf()
-        own = half?.alerts ?? files.loadAlertSettings()
+        alertFile = files.alertFile
+        (halfFile, half) = files.openSettingsHalf(clock)
+        let alertsKept = alertFile.read(now: clock.now)
+        own = half?.alerts ?? alertsKept ?? AlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
             zone: zone,
@@ -217,10 +233,126 @@ final class LiveLogic: Logic {
         tellAlerts()
         // the disk was full: once it isn't
         if half != nil, puttingBack == nil { Task { [weak self] in await self?.putHalfBack() } }
+        lookSoon()
+    }
+
+    /// Nothing is looked at while everything could be read. Else after the next news: iOS wakes the app for a moment with a reading,
+    /// and no alert may wait behind a file. Without news for a whole beat, now.
+    private func lookSoon() {
+        guard files.hasUnread || isUnread else { return }
+        if isLookDue { line.add { [weak self] in await self?.lookAgain() } }
+        isLookDue = true
+    }
+
+    /// What was there and couldn't be read when it was to be: once it can be, it joins what came since and shows. The rules never
+    /// waited for it. The person hears of it only when it lasts.
+    func lookAgain() async {
+        isLookDue = false
+        alertFile.look(now: clock.now)
+        if let was = alertFile.owed {
+            own = .joined(was, own)
+            alertFile.taken()
+            applySettings()
+            tellAlerts()
+            tellOutside()
+        }
+        if let was = await lookFile.back() {
+            ownLook = .joined(was, ownLook)
+            await lookFile.taken()
+            lookChanged()
+        }
+        if let was = await sensorEndFile.back() {
+            sensorEnd = .joined(was, sensorEnd)
+            await sensorEndFile.taken()
+            tell(.sensorEnd(sensorEnd))
+        }
+        let chosen = state.sharing
+        if let was = await kept.back() {
+            state = .joined(was, state)
+            await kept.taken()
+        }
+        if let secrets = sharingSecrets, state.sharing != chosen || chosen?.isUnknown == true {
+            // the second copy may have been locked for that moment too
+            state.sharing = LiveShare.known(state.sharing, isRead: true, in: secrets)
+            if let now = state.sharing, now != chosen { share?.goesOn(with: now) }
+        }
+        if history == nil, let id = state.history {
+            // whose glucose it is wasn't known at the start, and the desk hasn't said it yet: as at a start (`resume`), No Readings too
+            tell(.source(state.source))
+            await open(id)
+            tellUpload()
+            tellHistory()
+            lookAtImports()
+            tellAlerts()
+            tellOutside()
+            if state.source.kind != nil { ready() }
+        } else {
+            await historyAgain()
+        }
+        lookAtParts()
+        let lasts = !files.unread(now: clock.now).isEmpty
+        guard lasts != isUnread else { return }
+        isUnread = lasts
+        tell(.unread(lasts))
+    }
+
+    /// The parts look at their own files again, in no turn: nothing of theirs is worth a reading's time.
+    private func lookAtParts() {
+        guard partsLook == nil else { return }
+        partsLook = Task { [weak self] in
+            guard let self else { return }
+            await parts.filesAgain()
+            await halfAgain()
+            partsLook = nil
+        }
+    }
+
+    /// For the tests.
+    func partsLooked() async { await partsLook?.value }
+
+    /// A file's settings were half taken when the app was ended, and that couldn't be read until now: those of before it come back, but
+    /// for what was changed since.
+    private func halfAgain() async {
+        guard half == nil, let was = await halfFile.back() else { return }
+        await halfFile.taken()
+        let all = begunWith.map { StoreFiles.joined(was, ownSettings, since: $0) } ?? was
+        half = all
+        (own, ownLook, sensorEnd) = (all.alerts, all.look, all.sensorEnd)
+        applySettings()
+        lookChanged()
+        tell(.sensorEnd(sensorEnd))
+        tellAlerts()
+        tellOutside()
+        try? await halfFile.save(all)
+        await putHalfBack()
+    }
+
+    private func historyAgain() async {
+        guard let id = history?.id, let files = history?.files else { return }
+        let was = await files.file.back()
+        let isBack = await files.readings.cameBack()
+        guard history?.id == id, was != nil || isBack else { return }
+        if let was, let log = history?.files.log {
+            history?.files.log = .joined(was, log)
+            await files.file.taken()
+        }
+        let now = clock.now
+        let stored =
+            (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        readings.open(
+            stored, history?.files.log.earlier ?? readings.earlier, now: now, monotonic: clock.monotonic)
+        tellReadings()
+        share?.whole(forFollowers)
+        tellLog()
+        tellGlucose()
+        tellAlerts()
+        tellOutside()
     }
 
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
     private func resume() async {
+        // a damaged file is gone by now: that nobody knows the switch must not be
+        if state.sharing?.isUnknown == true { try? await kept.save(state) }
         if let half {
             (ownLook, sensorEnd) = (half.look, half.sensorEnd)
         } else {
@@ -248,6 +380,7 @@ final class LiveLogic: Logic {
         if state.source.kind != nil { ready() }
         // one that hangs doesn't keep the sensor unread: it hears later what it missed
         _ = await atMost(partsPatience) { [parts] in await parts.begin() }
+        if await halfFile.isUnread { begunWith = ownSettings }
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
             guard let self else { return }
             if case .readings = news { readingsToCome += 1 }
@@ -357,11 +490,13 @@ final class LiveLogic: Logic {
         }
         tellAlerts()
         tellOutsideAfterAll()
+        if isLookDue { line.add { [weak self] in await self?.lookAgain() } }
     }
 
     private func take(_ now: SourceFacts) async {
         let before = state.source
         state.source = now
+        state.isSaid = true
         // somebody else's from now on: nothing more goes out, before anything else is done. That it is one's own again only its
         // history says (`read`)
         if !Self.isOwn(now) { endSharing() }
@@ -415,7 +550,8 @@ final class LiveLogic: Logic {
         // it was the app of the person before
         libreApp = nil
         if isLogDue { await keepLog { _ in } }
-        if history != nil || state.history != nil {
+        // the same one may be known and not open yet: their file couldn't be read at the start. Their mutes hold, and nothing rings anew
+        if history != nil || state.history != nil && state.history != id {
             alerts.resetMonitoring()
             toldSensor = nil
         }
@@ -866,8 +1002,8 @@ final class LiveLogic: Logic {
     func set(alerts new: AlertSettings) async -> Answer {
         guard await putHalfBack() else { return .failure(.notStored) }
         let mine = mine(new)
-        do { try files.save(mine) } catch { return .failure(.notStored) }
-        own = mine
+        do { own = try alertFile.save(mine, now: clock.now) } catch { return .failure(.notStored) }
+        alertFile.taken()
         applySettings()
         tellAlerts()
         tellOutside()
@@ -992,8 +1128,10 @@ final class LiveLogic: Logic {
         guard next != (state.sharing ?? KeptSharing()) else { return true }
         let before = state.sharing
         state.sharing = next
+        if let secrets = sharingSecrets { LiveShare.keepCopy(next, in: secrets) }
         do { try await kept.save(state) } catch {
             state.sharing = before
+            if let secrets = sharingSecrets { LiveShare.keepCopy(before ?? KeptSharing(), in: secrets) }
             return false
         }
         return true
@@ -1394,7 +1532,7 @@ final class LiveLogic: Logic {
                 guard all || settings.pens != doors.pens.settings else { return true }
                 return await parts.pens.set(settings.pens) == nil
             },
-            { [files] in (try? files.save(settings.alerts)) != nil },
+            { [self] in (try? alertFile.save(settings.alerts, now: clock.now)) != nil },
             { [lookFile] in (try? await lookFile.save(settings.look)) != nil },
             { [sensorEndFile] in (try? await sensorEndFile.save(settings.sensorEnd)) != nil },
         ]

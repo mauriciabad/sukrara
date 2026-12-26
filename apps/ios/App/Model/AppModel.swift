@@ -71,6 +71,8 @@ final class AppModel {
     private(set) var pumpUse = PumpFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
+    /// `Fact.unread`.
+    private(set) var cannotReadFile = false
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
     /// nil = this build can't send to LibreView.
@@ -178,6 +180,7 @@ final class AppModel {
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .unread(let it): cannotReadFile = it
         case .libreView(let it): libreView = it
         case .sharing(let it):
             sharing = it

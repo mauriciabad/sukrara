@@ -23,6 +23,8 @@ protocol HubPart: AnyObject {
     func woken() async
     /// The app went to the background, and may be stopped at any moment.
     func wentAway() async
+    /// Some file couldn't be read, maybe one of its own: what it had joins what the part goes on with (`JSONFileStore.back`).
+    func filesAgain() async
 }
 
 extension HubPart {
@@ -33,6 +35,7 @@ extension HubPart {
     func cameToFront() {}
     func woken() async {}
     func wentAway() async {}
+    func filesAgain() async {}
 }
 
 /// All of them, for the hub.
@@ -92,6 +95,7 @@ final class HubParts {
     func cameToFront() { tell { $0.cameToFront() } }
     func woken() async { await together(ready) { await $0.woken() } }
     func wentAway() async { await together(ready) { await $0.wentAway() } }
+    func filesAgain() async { await together(ready) { await $0.filesAgain() } }
 
     private var ready: [any HubPart] { all.filter { begun.contains(ObjectIdentifier($0)) } }
 

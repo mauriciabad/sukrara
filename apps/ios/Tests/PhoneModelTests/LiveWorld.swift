@@ -176,6 +176,7 @@ final class Seen {
     var link = LinkFacts()
     var libreView: LibreViewFacts?
     var isReady = false
+    var cannotReadFile = false
 
     func take(_ fact: Fact) {
         switch fact {
@@ -192,6 +193,7 @@ final class Seen {
         case .source(let it): source = it
         case .libreView(let it): libreView = it
         case .ready: isReady = true
+        case .unread(let it): cannotReadFile = it
         }
     }
 }

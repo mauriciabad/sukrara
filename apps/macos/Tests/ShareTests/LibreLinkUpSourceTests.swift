@@ -624,6 +624,31 @@ import Testing
         #expect(await r.source.readings(since: .distantPast).isEmpty)
     }
 
+    /// #426: whom it read couldn't be read when Sukrara started, and was signed out later: they don't come back.
+    @Test func signedOutAfterItCouldntBeReadStaysSignedOut() async throws {
+        let s = server()
+        s.people.withLock { $0 = [(Self.ana, "Ana"), (Self.leo, "Leo")] }
+        let r = rig(s)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        _ = await r.source.connect(email: Self.email, password: Self.password)
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        #expect(await wait(r.source) { $0.monitoring } != nil)
+        await r.source.set(nil)
+        func again() -> LibreLinkUpSource {
+            LibreLinkUpSource(
+                http: r.http, directory: r.dir, kept: r.kept, secrets: r.secrets, clock: clock,
+                sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        }
+        let file = r.dir.appending(path: "reads.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        let source = again()
+        #expect(await wait(source) { $0.patient.isEmpty } != nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+        clock.advance(by: 60)
+        await source.signOut()
+        #expect(await wait(again()) { _ in true }?.patient == "")
+    }
+
     /// LibreView's maintenance (docs/45): the region answers HTTP 911; the source says `maintenance` (not an error),
     /// keeps the account, asks Abbott's status page at once for the window's end (no account sent), and the first
     /// normal answer ends it.

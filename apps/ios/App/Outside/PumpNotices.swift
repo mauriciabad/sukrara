@@ -17,7 +17,7 @@ final class PumpNotices {
     nonisolated enum Subject: String, Sendable { case set, days, refill, clock }
 
     /// What iOS was given, by its id.
-    private struct Given: Codable, Equatable {
+    private nonisolated struct Given: Codable, Equatable {
         /// When it comes; nil = it was told at once.
         var at: Int64?
         var text: String
@@ -25,7 +25,7 @@ final class PumpNotices {
 
     private let system: any SystemRings
     private let clock: any TimeSource
-    private let url: URL
+    private var file: KeptFile<[String: Given]>
     var hold: (() -> () -> Void)?
     private var given: [String: Given]
     private var last: Task<Void, Never>?
@@ -33,11 +33,11 @@ final class PumpNotices {
 
     init(system: any SystemRings, clock: any TimeSource, paths: SukraraPaths) {
         (self.system, self.clock) = (system, clock)
-        url = paths.appSupport.appending(path: "pump-notices.json", directoryHint: .notDirectory)
-        given =
-            (try? Data(contentsOf: url)).flatMap {
-                try? JSONDecoder().decode([String: Given].self, from: $0)
-            } ?? [:]
+        // each as last given; what no longer holds goes with the next look
+        file = .json(paths.appSupport.appending(path: "pump-notices.json", directoryHint: .notDirectory)) {
+            $0.merging($1) { $1 }
+        }
+        given = file.read(now: clock.now) ?? [:]
     }
 
     func settled() async { await last?.value }
@@ -59,6 +59,10 @@ final class PumpNotices {
         let now = Int64(clock.now.timeIntervalSince1970)
         let wanted: [(id: String, at: Int64?, content: UNMutableNotificationContent)] =
             if case .these(let telling) = told { Self.notes(telling) } else { [] }
+        if file.look(now: clock.now), let was = file.owed {
+            given = was.merging(given) { $1 }
+            file.taken()
+        }
         var next = given
         for one in wanted {
             let new = Given(at: one.at, text: one.content.title + "\n" + one.content.body)
@@ -89,8 +93,8 @@ final class PumpNotices {
         if !shown.isEmpty { system.removeDelivered(shown.map { Self.prefix + $0 }) }
         for id in gone { next[id] = nil }
         guard next != given else { return }
-        given = next
-        try? StoreFiles.write(JSONEncoder().encode(next), to: url)
+        given = (try? file.save(next, now: clock.now)) ?? next
+        file.taken()
     }
 
     // MARK: what they say

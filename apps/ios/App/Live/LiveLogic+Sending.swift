@@ -46,6 +46,13 @@ final class SendingPart: HubPart, SendingAsks {
         door.facts = to.facts
     }
 
+    func filesAgain() async {
+        guard let was = await ownFile.back() else { return }
+        (own, files) = (.joined(was, own), [:])
+        await ownFile.taken()
+        tellWhose()
+    }
+
     func heard(_ fact: Fact) {
         switch fact {
         case .accounts(let now):
@@ -132,13 +139,16 @@ final class SendingPart: HubPart, SendingAsks {
 
     /// The logs of one's own histories before the one that is open, as they were left: nothing is written there any more. What belongs to the
     /// person and not to a source is in them too (their pens, what was typed just before the source changed).
-    func earlier() async -> [KeptLog] {
+    /// nil = one of them can't be read now, or which they are.
+    func earlier() async -> [KeptLog]? {
+        guard await !ownFile.isUnread else { return nil }
         let now = own
         var logs: [KeptLog] = []
         for id in Set(now.before.map(\.id)) where id != hub.history?.id {
             let opened = await opened(id)
             // another one is open now: it may be one of these
             guard own == now else { return await earlier() }
+            guard await !opened.file.isUnread else { return nil }
             files[id] = opened
             logs.append(opened.log)
         }

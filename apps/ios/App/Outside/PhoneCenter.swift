@@ -124,7 +124,7 @@ final class PhoneCenter: NotificationPosting {
     private var saved: Book
 
     /// What iOS doesn't tell, kept on the disk: Sukrara may be started again in between.
-    struct Book: Codable, Equatable {
+    nonisolated struct Book: Codable, Equatable {
         /// When each planned ring is due, by its notification's id; true = by an alarm.
         var planned: [String: Planned] = [:]
         /// The alarm that was rung last and hasn't been ended by Sukrara.
@@ -862,20 +862,26 @@ protocol BookStoring {
 }
 
 /// A small file beside the alerts' state, readable while the iPhone is locked.
-struct BookFile: BookStoring {
-    let url: URL
+final class BookFile: BookStoring {
+    private var file: KeptFile<PhoneCenter.Book>
 
     init(paths: SukraraPaths) {
-        url = paths.appSupport.appending(path: "rings.json", directoryHint: .notDirectory)
+        // what iOS was given before and nobody ended stays known, so that the next start can take it back
+        file = .json(paths.appSupport.appending(path: "rings.json", directoryHint: .notDirectory)) {
+            had, now in
+            var all = now
+            all.planned.merge(had.planned) { now, _ in now }
+            all.alarm = now.alarm ?? had.alarm
+            return all
+        }
     }
 
     func load() -> PhoneCenter.Book? {
-        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(PhoneCenter.Book.self, from: $0) }
+        file.read(now: Date())
     }
 
     func save(_ book: PhoneCenter.Book) {
-        guard let data = try? JSONEncoder().encode(book) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        _ = try? file.save(book, now: Date())
+        file.taken()
     }
 }

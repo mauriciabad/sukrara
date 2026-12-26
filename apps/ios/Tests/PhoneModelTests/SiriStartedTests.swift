@@ -303,6 +303,42 @@ import Testing
         #expect(await app.until { app.titles == [question] }, "\(app.titles)")
     }
 
+    /// The yeses that wait can't be read for a while (#426): nothing is written over them, what is saved meanwhile is in the log, one that
+    /// would have to wait too is said not to be saved, and the first is saved once it can be read.
+    @Test func yesesThatCannotBeReadAreStillThereAfterwards() async throws {
+        let app = App()
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: on ? 0 : 0o644], ofItemAtPath: app.waiting.path)
+        }
+        await app.start()
+        await app.typed("4", at: .high)
+        app.endAndMakeAgain()
+        app.isHeld = true
+        try await app.answer(QuickLog.saveAction)
+        let kept = try Data(contentsOf: app.waiting)
+        try lock(true)
+        app.endAndMakeAgain()
+        app.isHeld = false
+        app.ios.delivered = [:]
+        await app.quick.finish()
+        await app.start()
+        #expect(app.log.isEmpty)
+        await app.typed("15", at: .low)
+        #expect(app.log == ["15g carbs"])
+        app.ios.delivered = [:]
+        await app.typed("3", at: .high)
+        app.isHeld = true
+        try await app.answer(QuickLog.saveAction)
+        #expect(app.titles == ["Not Saved: 3u rapid insulin"])
+        try lock(false)
+        #expect(try Data(contentsOf: app.waiting) == kept)
+        app.endAndMakeAgain()
+        app.isHeld = false
+        await app.quick.finish()
+        #expect(app.log.sorted() == ["15g carbs", "4u rapid insulin"])
+        #expect(!FileManager.default.fileExists(atPath: app.waiting.path))
+    }
+
     /// What is typed meanwhile isn't lost without a word, and nothing is said that nobody knows yet.
     @Test func whatIsTypedMeanwhileIsAskedForAgain() async throws {
         let app = App()

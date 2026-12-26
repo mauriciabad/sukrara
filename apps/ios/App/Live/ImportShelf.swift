@@ -94,6 +94,8 @@ actor ImportShelf {
     private let folder: URL
     private let clock: any TimeSource
     private var all: [String: Kept]?
+    /// The folders whose files couldn't be read: opened once they can be.
+    private var unread: Set<URL> = []
 
     init(folder: URL, clock: any TimeSource) {
         self.folder = folder
@@ -101,7 +103,10 @@ actor ImportShelf {
     }
 
     private func opened() async -> [String: Kept] {
-        if let all { return all }
+        if all != nil {
+            await lookAgain()
+            return all ?? [:]
+        }
         var found: [String: Kept] = [:]
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         for name in names {
@@ -118,10 +123,28 @@ actor ImportShelf {
         return found
     }
 
+    private func lookAgain() async {
+        for place in unread where !StoreFiles.isUnread(place.appending(path: Self.aboutFile)) {
+            unread.remove(place)
+            if let kept = await open(place) { all?[kept.about.id] = kept }
+        }
+        for (id, one) in all ?? [:] {
+            guard let was = await one.file.back(), let log = all?[id]?.log else { continue }
+            all?[id]?.log = .joined(was, log)
+            await one.file.taken()
+        }
+    }
+
     private func open(_ place: URL) async -> Kept? {
-        guard let data = try? Data(contentsOf: place.appending(path: Self.aboutFile)),
-            let about = try? JSONDecoder().decode(KeptImport.self, from: data)
-        else { return nil }
+        let data: Data
+        switch StoreFiles.look(place.appending(path: Self.aboutFile)) {
+        case .none: return nil
+        case .unread:
+            unread.insert(place)
+            return nil
+        case .data(let found): data = found
+        }
+        guard let about = try? JSONDecoder().decode(KeptImport.self, from: data) else { return nil }
         let file = JSONFileStore<TreatmentLog>(url: place.appending(path: Self.logFile), clock: clock)
         return Kept(
             about: about, readings: ReadingsFileStore(directory: place, clock: clock), file: file,
