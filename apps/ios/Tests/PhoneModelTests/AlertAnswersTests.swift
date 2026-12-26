@@ -14,12 +14,12 @@ import Testing
 /// Every answer on an alert's notification, the way `PhoneAlerts` hands it on. Two things may not happen: that it ends an alarm nobody has
 /// heard, for the notification beside that one is silent and then nothing rings; and that the one that was heard rings on.
 @MainActor @Suite struct AlertAnswersTests {
-    private static let open = UNNotificationDefaultActionIdentifier
-    private static let mute = AlertNotificationIDs.muteAction
-    private static let less = AlertNotificationIDs.remindLessAction
-    private static let usual = AlertNotificationIDs.remindAsUsualAction
-    private static let unmute = AlertNotificationIDs.unmuteAction
-    private static let treatment = AlertNotificationIDs.treatmentAction
+    private nonisolated static let open = UNNotificationDefaultActionIdentifier
+    private nonisolated static let mute = AlertNotificationIDs.muteAction
+    private nonisolated static let less = AlertNotificationIDs.remindLessAction
+    private nonisolated static let usual = AlertNotificationIDs.remindAsUsualAction
+    private nonisolated static let unmute = AlertNotificationIDs.unmuteAction
+    private nonisolated static let treatment = AlertNotificationIDs.treatmentAction
 
     /// Very low rings like an alarm, as set at first.
     private func low(_ settings: AlertSettings = AlertSettings()) async -> Pocket {
