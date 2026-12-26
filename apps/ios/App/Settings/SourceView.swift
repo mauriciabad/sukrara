@@ -71,7 +71,11 @@ struct SourceView: View {
                     Text(verbatim: account.login).textSelection(.enabled)
                 }
                 if account.careLink?.isCarePartner == true {
-                    LabeledContent(.careLink("Kind")) { Text(.careLink("Care partner")) }
+                    LabeledContent {
+                        Text(.careLink("Care partner"))
+                    } label: {
+                        Text(.careLink("Kind"))
+                    }
                 }
                 if account.people.count > 1 || account.state == .trouble(.personGone) {
                     NavigationLink(value: SourcePage.whose(kind)) {

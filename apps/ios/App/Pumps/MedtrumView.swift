@@ -197,7 +197,7 @@ struct MedtrumView: View {
         guard let person = easy.people.first(where: { $0.id == id }), id != easy.reads else { return }
         work.run {
             await model.pumps.read(person)
-        } then: {
+        } then: { _ in
         }
     }
 }

@@ -6339,7 +6339,7 @@ the readings of this iPhone's own sensor, once another source is read.
 - **iOS and the session**: each answer brings a new key and the old one used again ends the session, so the app is kept awake from the
   question until the key is in the Keychain (`AwakeCareLinkHTTP`). Opening the app doesn't ask CareLink more than every 2 min.
 - **Settings › Source › Insulin Pump** (`PumpSection`): the pump in use with its drawing, how old its data is, or *Not shown* and why.
-- **Choose Pump** (`ChoosePumpView`): *No pump*, then by what the pump does to the glucose, as on [Android](#sources): *It Brings the
+- **Choose Pump** (`ChoosePumpView`): *No pump*, then by what the pump does to the glucose, as on [Android](#source-whose-glucose-and-where-it-comes-from-both-apps): *It Brings the
   Glucose Too* (MiniMed 780G; Loop, Trio), *The Glucose Comes Separately* (Medtrum Nano; Omnipod 5 and AAPS greyed, *Only on an Android
   phone*: iOS lets no app read another one's notifications), *Only the Glucose Arrives* (Tandem, *Pump not listed*). One that brings the
   glucose is the pump once its account is the source. A pump whose data comes while nobody said which is the answer, once.
