@@ -180,6 +180,7 @@ nonisolated final class Seats: @unchecked Sendable {
     private func empty(_ seat: String) {
         count += 1
         changed[seat] = count
+        let mine = count
         if !kept.free.contains(seat) { kept.free.append(seat) }
         let content = UNMutableNotificationContent()
         // iOS refuses one without any words
@@ -191,7 +192,10 @@ nonisolated final class Seats: @unchecked Sendable {
                 identifier: seat, content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: Self.never, repeats: false))
         ) { [self] error in
-            guard error != nil else { return }
+            guard error != nil else {
+                // what was there may have rung before iOS had this one
+                return lock.withLock { if changed[seat] == mine { center.removeDelivered([seat]) } }
+            }
             // notifications aren't allowed, so no alert goes this way that could wait for it. Nobody gets this seat any more: a removal
             // that comes late takes nothing newer
             let isFree = lock.withLock {
