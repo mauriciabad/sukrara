@@ -6651,6 +6651,9 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   has the alert's name, *Stop* and *Open*, and it rings with the alert's own sound; the value, *Mute* and *Treatment* are on the
   silent notification beside it. One alarm
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
+- **An alert goes first**: iOS has it in the moment the rules decide it. The widgets, the Live Activity and the reminders of the
+  sensor's end come after it, once for all that a reading brought. Away from the screen iOS gives Sukrara some seconds and little
+  of the processor: last in the line, a very low could come many seconds late, or only with the next reading.
 - **With this iPhone's own sensor** iOS gets ahead, at every reading, what would ring in the next 12 h if nothing new came: No
   Readings after 20 min, repeats, what a mute held back. It rings with Sukrara ended or swiped away. **A new low can't**: it needs
   a reading.

@@ -23,6 +23,31 @@ struct LiveLogicTests {
         #expect(world.seen.alerts.card.status == .needed(.low))
     }
 
+    /// The widgets, the Live Activity and the sensor's reminders take seconds on a busy iPhone, and a reading never comes alone: the
+    /// rules have judged it before any of them is told, and they are told once, of all that came.
+    @Test func aLowRingsBeforeItIsShownOutside() async {
+        let outside = ShownOutside()
+        let world = LiveWorld(outside: outside)
+        await world.start()
+        await world.reading(118)
+        world.clock.advance(by: 60)
+        var rungByThen: [[String]] = []
+        outside.told = { _ in rungByThen.append(world.notifier.rang) }
+        let t = world.clock.now.timeIntervalSince1970
+        let sensor = SensorInfo(start: t - 86_400, end: t + 86_400, warmupEnd: t - 82_800, renew: .here)
+        await world.tell([
+            .why(WhyFacts()), .answered(world.clock.now), .sensor(sensor),
+            .readings([Reading(t: world.clock.now, mgdl: 50)]),
+        ])
+        #expect(rungByThen == [["very_low"]])
+        #expect(outside.last?.newest?.mgdl == 50 && outside.last?.sensor == sensor)
+        #expect(world.held.open == 0)
+        // and what the person does shows at once
+        outside.told = { rungByThen.append([$0.alerts.quiets.isEmpty ? "loud" : "muted"]) }
+        _ = await world.logic.mute(.low, minutes: 30)
+        #expect(rungByThen.last == ["muted"])
+    }
+
     @Test func carbsQuietALowAndDeletingThemRingsAgain() async throws {
         let world = LiveWorld()
         await world.start()

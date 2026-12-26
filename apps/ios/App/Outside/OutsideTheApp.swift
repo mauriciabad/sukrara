@@ -7,8 +7,9 @@ import SukraraGraph
 import UIKit
 import WidgetKit
 
-/// The widgets and the Live Activity, told by the hub with every reading, on the screen or not.
+/// The widgets, the Live Activity and the reminders of the sensor's end, told by the hub with every reading, on the screen or not.
 ///
+/// - Away from the screen all of it comes after the alerts: iOS may give the app only seconds, and what must ring goes first.
 /// - The widgets read one file. iOS draws a widget again only some 40 to 70 times a day while Sukrara isn't on the screen,
 ///   so in the background it is asked at once for what matters (another range, an alert, a mute) and every 20 minutes
 ///   otherwise; in between the widget ages by itself (`WidgetTimeline`).
@@ -49,16 +50,14 @@ final class OutsideTheApp: Outside {
 
     func show(_ facts: OutsideFacts) {
         last = facts
-        notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
-        handToWidgets(facts)
-        updateActivity(facts)
+        // nobody's glucose any more: another person's doesn't stay in the widgets for whatever is being done
+        if !hasGlucose(facts) { handToWidgets(facts, nil, isInFront: false) }
+        tell(facts)
     }
 
     /// Sukrara is on the screen.
     func cameToFront() {
-        guard let last else { return }
-        WidgetCenter.shared.reloadAllTimelines()
-        updateActivity(last, mayStart: true)
+        if let last { tell(last, cameToFront: true) }
     }
 
     /// The Live Activity was swiped away: until when it stays away. nil = it wasn't.
@@ -73,7 +72,7 @@ final class OutsideTheApp: Outside {
     /// The person wants it back now.
     func bringActivityBack() async {
         life.broughtBack()
-        if let last { updateActivity(last, mayStart: true) }
+        if let last { tell(last, cameToFront: true) }
         await line?.value
     }
 
@@ -83,13 +82,17 @@ final class OutsideTheApp: Outside {
 
     /// All that was asked of iOS is done.
     func settled() async {
-        await notices.settled()
         await line?.value
+        await notices.settled()
+    }
+
+    /// A new sensor's warm-up has no reading yet, and the card says it.
+    private func hasGlucose(_ facts: OutsideFacts) -> Bool {
+        facts.card.map { !$0.readings.isEmpty || $0.sensor != nil } ?? false
     }
 
     private func snapshot(_ facts: OutsideFacts) -> WidgetSnapshot? {
-        // a new sensor's warm-up has no reading yet, and the card says it
-        guard let card = facts.card, !card.readings.isEmpty || card.sensor != nil else { return nil }
+        guard let card = facts.card, hasGlucose(facts) else { return nil }
         return WidgetSnapshot(
             writtenAt: card.now, data: card, config: facts.look.config, unit: facts.look.unit,
             name: facts.glucose.whose == .theirs ? facts.glucose.name : nil
@@ -98,10 +101,10 @@ final class OutsideTheApp: Outside {
 
     // MARK: widgets
 
-    private func handToWidgets(_ facts: OutsideFacts) {
+    private func handToWidgets(_ facts: OutsideFacts, _ snapshot: WidgetSnapshot?, isInFront: Bool) {
         if place == nil { place = SukraraPaths.appGroupSnapshot() }
         guard let url = place else { return }
-        if let snapshot = snapshot(facts), let bytes = try? snapshot.encoded() {
+        if let snapshot, let bytes = try? snapshot.encoded() {
             try? bytes.write(
                 to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } else {
@@ -116,7 +119,6 @@ final class OutsideTheApp: Outside {
         let active = facts.alerts.active.map(\.kind.rawValue).joined(separator: ",")
         let state =
             "\(band) \(active) \(facts.alerts.quiets.count) \(facts.alerts.muteAll != nil) \(facts.why.state)"
-        let isInFront = UIApplication.shared.applicationState == .active
         guard
             state != reloaded.state || isInFront
                 || Date.now.timeIntervalSince(reloaded.at) >= Self.reloadsEvery
@@ -127,16 +129,10 @@ final class OutsideTheApp: Outside {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    // MARK: the Live Activity
-
-    private func updateActivity(_ facts: OutsideFacts, mayStart: Bool = false) {
-        let inFront = mayStart || UIApplication.shared.applicationState == .active
-        let snapshot = snapshot(facts)
-        let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
-        let state = picture.flatMap { picture in
-            snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }
-        }
-        let release = ThisApp.time.take("live activity")
+    /// All of it, in its turn.
+    private func tell(_ facts: OutsideFacts, cameToFront: Bool = false) {
+        let inFront = cameToFront || UIApplication.shared.applicationState == .active
+        let release = ThisApp.time.take("outside")
         let before = line
         newest += 1
         let mine = newest
@@ -145,12 +141,21 @@ final class OutsideTheApp: Outside {
             defer { release() }
             // asleep but for a moment, on a busy phone: what must ring goes first
             if !inFront { _ = await atMost(Self.patience) { await PhoneAlerts.shared.settled() } }
-            // several at once: only the last one is worth iOS's time, and what may start one
+            // several at once: only the last one is worth iOS's time, and what may start a Live Activity
             guard mine == newest || inFront else { return }
+            notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
+            let snapshot = snapshot(facts)
+            handToWidgets(facts, snapshot, isInFront: inFront)
+            let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
+            let state = picture.flatMap { picture in
+                snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }
+            }
             await bring(
                 state, stale: picture?.stale, mayStart: inFront && picture?.starts == true, alertsGoOn: facts.ownSensor)
         }
     }
+
+    // MARK: the Live Activity
 
     private func bring(
         _ state: GlucoseActivity.ContentState?, stale: Date?, mayStart: Bool, alertsGoOn: Bool

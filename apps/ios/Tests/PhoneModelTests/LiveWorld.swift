@@ -178,7 +178,11 @@ final class Seen {
 
 final class ShownOutside: Outside {
     private(set) var last: OutsideFacts?
-    func show(_ facts: OutsideFacts) { last = facts }
+    var told: (OutsideFacts) -> Void = { _ in }
+    func show(_ facts: OutsideFacts) {
+        last = facts
+        told(facts)
+    }
 }
 
 final class HandDesk: Desk {
