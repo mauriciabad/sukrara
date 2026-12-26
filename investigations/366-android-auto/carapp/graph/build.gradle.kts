@@ -20,15 +20,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    sourceSets["main"].apply {
-        kotlin.directories += listOf("$sukrara/graph/src/main/kotlin", "$sukrara/model/src/main/kotlin")
-        res.directories += "$sukrara/graph/src/main/res"
-        assets.directories += "$sukrara/graph/src/main/assets"
-    }
 }
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enable = false }
+    onVariants { v ->
+        for (from in listOf("graph", "model")) v.sources.kotlin?.addStaticSourceDirectory("$sukrara/$from/src/main/kotlin")
+        v.sources.res?.addStaticSourceDirectory("$sukrara/graph/src/main/res")
+        v.sources.assets?.addStaticSourceDirectory("$sukrara/graph/src/main/assets")
+    }
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

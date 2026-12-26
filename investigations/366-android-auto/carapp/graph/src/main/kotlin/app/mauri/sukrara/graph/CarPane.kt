@@ -119,7 +119,9 @@ private class PaneFace(
             look == PaneLook.NUMBER -> alone()
             look == PaneLook.CARD -> card()
             inner.width() > 2.1f * inner.height() -> beside()
-            else -> stacked(if (look == PaneLook.COLOUR) 0.5f else 0.44f)
+            // on a low, wide piece the number is large enough with less of the height, and the curve needs it more
+            inner.width() > 1.5f * inner.height() -> stacked(0.36f)
+            else -> stacked(0.44f)
         }
         return rec
     }

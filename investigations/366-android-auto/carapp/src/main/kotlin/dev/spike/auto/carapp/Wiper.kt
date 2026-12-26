@@ -37,7 +37,7 @@ class Wiper : Service() {
     private var first: IBinder? = null
     private var pid = 0
     private val main = Handler(Looper.getMainLooper(), ::on)
-    private val silent = Runnable(::silent)
+    private val silent = Runnable(::hangs)
 
     override fun onBind(intent: Intent): IBinder = Messenger(main).binder
 
@@ -59,7 +59,7 @@ class Wiper : Service() {
         return true
     }
 
-    private fun silent() {
+    private fun hangs() {
         Log.w(TAG, "the app hangs: ended, so that its surfaces can be wiped")
         Process.killProcess(pid)
     }
@@ -99,7 +99,7 @@ class Wiper : Service() {
 
         private val me = Binder()
         private val main = Handler(Looper.getMainLooper())
-        private val alive = Runnable(::alive)
+        private val alive = Runnable(::lives)
         private val mine = LinkedHashMap<String, Bundle>()
         private var wiper: Messenger? = null
         private var bound = false
@@ -128,7 +128,7 @@ class Wiper : Service() {
             if (mine.isEmpty()) main.removeCallbacks(alive)
         }
 
-        private fun alive() {
+        private fun lives() {
             send(ALIVE, Bundle())
             main.postDelayed(alive, ALIVE_MS)
         }
