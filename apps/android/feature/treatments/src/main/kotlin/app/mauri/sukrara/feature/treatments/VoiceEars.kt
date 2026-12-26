@@ -4,7 +4,6 @@
 package app.mauri.sukrara.feature.treatments
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import java.util.Locale
 
 /** A language the microphone listens in: those the rules read ([app.mauri.sukrara.core.model.assistants.TreatmentSentence]). */
@@ -33,25 +32,27 @@ enum class VoiceLanguage(
     }
 }
 
-/** Who turns the voice into words (schema `voice.hears`). */
-enum class VoiceHears(
-    val id: String,
-) {
+/** Who turns the voice into words. */
+enum class VoiceHears {
     /** Android's recogniser on the device: it works without the internet (what Android asks of it: its CDD, 9.8.6). */
-    Phone("phone"),
+    Phone,
 
     /** The recogniser the phone uses for every app (its settings' *Voice input*): Google's sends the sound to Google. */
-    Service("service"),
+    Service,
 }
 
 /** What the phone's own recogniser says of a language. */
 enum class OnPhone { Ready, Coming, Download, No }
 
-/** The phone's recogniser for every app: its [name], and whether it [keeps] the sound here (it may not use the internet). */
+/** The phone's recogniser for every app: its [name], whether it [keeps] the sound here (it may not use the internet), and its [app]. */
 data class VoiceService(
     val name: String,
     val keeps: Boolean,
-)
+    private val app: String = name,
+) {
+    /** What the person says yes to: another app, or the same one once it may use the internet, is asked about anew. */
+    val id: String get() = if (keeps) "offline:$app" else app
+}
 
 /** Who can hear one language on this phone. */
 data class VoiceOffer(
@@ -133,26 +134,4 @@ interface Ears {
     fun download(tag: String)
 
     fun close()
-
-    /** A phone that can't (and what the dialog has before it knows). */
-    object None : Ears {
-        override val any = false
-
-        override suspend fun offer(tag: String) = VoiceOffer()
-
-        override fun listen(
-            tag: String,
-            who: VoiceHears,
-        ): Flow<Heard> = emptyFlow()
-
-        override fun stop() = Unit
-
-        override fun takeSound() = Unit
-
-        override fun giveWay() = Unit
-
-        override fun download(tag: String) = Unit
-
-        override fun close() = Unit
-    }
 }

@@ -134,6 +134,8 @@
     <string name="voice_emptied">Emptied: %1$s</string>
     <!-- after a sentence that ended with "save it" -->
     <string name="voice_unsaved">Not saved yet. Press Save.</string>
+    <!-- TalkBack: *Save* brought an amount into sight that was below the fold; %1$s = "45g carbs" -->
+    <string name="voice_unsaved_amount">Not saved yet: %1$s. Press Save.</string>
     <string name="voice_about">Say, for example, “%1$s”. The form fills in and you press Save.</string>
     <string name="voice_here">On this phone</string>
     <string name="voice_here_about">Works without the internet.</string>

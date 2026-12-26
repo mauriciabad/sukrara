@@ -130,6 +130,8 @@
     <string name="voice_emptied">Vaciado: %1$s</string>
     <!-- after a sentence that ended with "save it" -->
     <string name="voice_unsaved">Aún no está guardado. Pulsa Guardar.</string>
+    <!-- TalkBack: *Save* brought an amount into sight that was below the fold; %1$s = "45g carbs" -->
+    <string name="voice_unsaved_amount">Aún no está guardado: %1$s. Pulsa Guardar.</string>
     <string name="voice_about">Di, por ejemplo, «%1$s». Se rellena el formulario y tú pulsas Guardar.</string>
     <string name="voice_here">En este móvil</string>
     <string name="voice_here_about">Funciona sin internet.</string>

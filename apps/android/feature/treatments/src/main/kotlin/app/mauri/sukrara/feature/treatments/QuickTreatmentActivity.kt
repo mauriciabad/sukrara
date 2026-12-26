@@ -81,6 +81,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.NavTargets
@@ -268,7 +269,8 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             v.chosen(module.voice.first())
-            if (listen) v.tap()
+            // never for somebody who has left meanwhile
+            if (listen) lifecycle.withResumed { v.tap() }
         }
     }
 
@@ -1153,7 +1155,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         countdown =
             LockCountdown(full, start - (full - left)).also {
                 if (left < full) it.firstFrame(start - (full - left))
-                if (duplicate != null) it.pause(start)
+                if (duplicate != null || speaking) it.pause(start)
             }
     }
 
@@ -1187,9 +1189,12 @@ class QuickTreatmentActivity : ComponentActivity() {
         )
     }
 
+    /** It listens, or its options are there to read: the time stands still, and shows so. */
+    private val speaking get() = voice?.let { it.listening || it.options } == true
+
     private fun resumeAfterPrompt() {
         unlocking = false
-        if (duplicate == null) countdown?.resume(SystemClock.elapsedRealtime())
+        if (duplicate == null && !speaking) countdown?.resume(SystemClock.elapsedRealtime())
         if (!keyguard.isKeyguardLocked) endLock()
     }
 

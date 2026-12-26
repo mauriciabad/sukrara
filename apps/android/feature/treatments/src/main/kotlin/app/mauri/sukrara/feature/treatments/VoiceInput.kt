@@ -17,11 +17,15 @@ import app.mauri.sukrara.core.model.assistants.TreatmentSentence
 import app.mauri.sukrara.core.model.assistants.UsualAmounts
 import app.mauri.sukrara.core.model.assistants.Why
 import app.mauri.sukrara.designsystem.form.Moment
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.time.Duration
@@ -34,7 +38,28 @@ import java.util.Locale
 data class VoiceChoice(
     val language: VoiceLanguage? = null,
     val hears: VoiceHears? = null,
-)
+    /** The one said yes to ([VoiceService.id]), with [VoiceHears.Service]. */
+    val service: String? = null,
+) {
+    /** `voice.hears`. */
+    val stored: String get() = if (hears == VoiceHears.Phone) PHONE else service.orEmpty()
+
+    companion object {
+        private const val PHONE = "phone"
+
+        fun of(
+            language: VoiceLanguage?,
+            stored: String,
+        ) = when (stored) {
+            "" -> VoiceChoice(language)
+            PHONE -> VoiceChoice(language, VoiceHears.Phone)
+            else -> VoiceChoice(language, VoiceHears.Service, stored)
+        }
+    }
+}
+
+/** What is felt of the microphone, once each. */
+enum class VoiceMoment { Ready, Filled, Nothing }
 
 /** What the last listening gave: the words as heard with what the rules read in them, or why there are none. */
 data class VoiceResult(
@@ -52,7 +77,10 @@ data class VoiceResult(
     val unsaved: Boolean = false,
 ) {
     /** The kinds whose fields it changed. */
-    val put: Set<TreatmentKind> get() = said?.let { s -> s.treatments.map { it.kind }.toSet() + s.removes }.orEmpty()
+    val put: Set<TreatmentKind> get() = filledIn + said?.removes.orEmpty()
+
+    /** The kinds it gave an amount. */
+    val filledIn: Set<TreatmentKind> get() = said?.treatments.orEmpty().map { it.kind }.toSet()
 
     /** The form isn't as it was. */
     val changed: Boolean get() = said != null && (said.treatments.isNotEmpty() || said.removes.isNotEmpty())
@@ -154,6 +182,11 @@ class VoiceInput(
     var waits by mutableStateOf(false)
         private set
 
+    private val told = MutableSharedFlow<VoiceMoment>(extraBufferCapacity = 4)
+
+    /** What just happened, for the hand: never again when the screen is only drawn anew. */
+    val moments: SharedFlow<VoiceMoment> = told
+
     private var filledAt: Instant? = null
 
     /** The amounts right after the last sentence: other ones are the person's own ([typed]). */
@@ -183,30 +216,40 @@ class VoiceInput(
     }
 
     /** Amounts came into the form by themselves (a sentence, a kept draft): each has to be in sight before it is saved ([hidden]). */
-    fun refilled() = seen.clear()
+    fun refilled() {
+        seen.clear()
+        inSight.keys.toList().forEach { inSight[it] = now() }
+    }
 
-    /** The kinds whose field is in sight, and those that were since the form last filled in by itself. */
-    private val inSight = mutableSetOf<TreatmentKind>()
+    /** The kinds whose field is in sight, since when, and those that were long enough since the form last filled in by itself. */
+    private val inSight = mutableMapOf<TreatmentKind, Instant>()
     private val seen = mutableSetOf<TreatmentKind>()
 
-    /** The field of [kind] came into sight, or left it (scrolled away: a small phone, large text). */
+    /** The field of [kind] is in sight, or not any more (scrolled away, under the keyboard: a small phone, large text). */
     fun sees(
         kind: TreatmentKind,
         visible: Boolean,
     ) {
-        if (visible) inSight += kind else inSight -= kind
-        if (visible) seen += kind
+        if (visible) {
+            inSight.getOrPut(kind) { now() }
+        } else {
+            // a moment before the keyboard came up isn't seen
+            inSight.remove(kind)?.let { if (Duration.between(it, now()).toMillis() >= SEEN_MS) seen += kind }
+        }
     }
 
+    fun isInSight(kind: TreatmentKind): Boolean = kind in inSight
+
     /**
-     * An amount that was never in sight: *Save* brings it there instead, and it has to be seen before the next press. Whoever put it
-     * there: a turned phone or a kept draft doesn't know any more what was said, and a typed one was seen.
+     * An amount that was never in sight: *Save* brings it there instead ([brought]). Whoever put it there: a turned phone or a kept
+     * draft doesn't know any more what was said, and a typed one was seen.
      */
-    fun hidden(): TreatmentKind? {
-        val kind = form().amounts().keys.firstOrNull { it !in seen && it !in inSight } ?: return null
+    fun hidden(): TreatmentKind? = form().amounts().keys.firstOrNull { it !in seen && it !in inSight }
+
+    /** The hidden one stands there now, as much of it as there is room for: from here on it can be seen, and the next press saves. */
+    fun brought(kind: TreatmentKind) {
         seen += kind
         filledAt = now()
-        return kind
     }
 
     /** A finger is on *Save*, and it came down before what it would save could be seen. */
@@ -275,10 +318,16 @@ class VoiceInput(
         host.listening(false, read = true)
     }
 
-    /** An amount was changed by hand after the last sentence: what was said about that sentence is over. */
+    /** An amount was changed by hand after the last sentence: what was said about that sentence is over, a warning only with its amount. */
     fun typed() {
-        if (result != null && !listening && form().amounts() != filledIn) result = null
+        val old = result ?: return
+        if (listening || form().amounts() == filledIn) return
+        val odd = old.odd.filter { it.stands() }
+        result = if (odd.isEmpty()) null else VoiceResult(service = old.service, language = old.language, odd = odd)
+        filledIn = form().amounts()
     }
+
+    private fun SaidTreatment.stands() = form().amounts()[kind] == amount
 
     fun pick(to: VoiceLanguage) {
         if (to == language) return
@@ -308,7 +357,7 @@ class VoiceInput(
             }
 
             else -> {
-                choice = VoiceChoice(language, hears)
+                choice = VoiceChoice(language, hears, now.service?.id?.takeIf { hears == VoiceHears.Service })
                 host.keep(choice)
                 if (host.allowed()) listen() else host.askForMicrophone()
             }
@@ -359,13 +408,16 @@ class VoiceInput(
     ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd()).also { filledIn = form().amounts() }
 
     /** The warnings of earlier sentences, while the amount they are about stands. */
-    private fun stillOdd(): List<SaidTreatment> = before?.odd.orEmpty().filter { form().amounts()[it.kind] == it.amount }
+    private fun stillOdd(): List<SaidTreatment> = before?.odd.orEmpty().filter { it.stands() }
 
     private suspend fun offered(): VoiceOffer =
         ears.offer(tag()).also {
             offer = it
             name = it.service?.name
         }
+
+    /** The phone's service is still the one the person said yes to: another one may send the voice somewhere else. */
+    private fun VoiceOffer.isChosen(who: VoiceHears?) = who != VoiceHears.Service || service?.id == choice.service
 
     /** Asks who can hear [language], and again while the options show: a download ends, a service is chosen in the settings. */
     private fun look() {
@@ -374,7 +426,7 @@ class VoiceInput(
             scope.launch {
                 val first = offered()
                 // what was chosen stays while it can be; else what can
-                val stored = choice.hears.takeIf { choice.language == language }
+                val stored = choice.hears.takeIf { choice.language == language && first.isChosen(it) }
                 val able = { it: VoiceHears -> first.can(it) && cannot(it) == null }
                 hears = stored?.takeIf(able)
                     ?: first.best.takeIf { cannot(it) == null }
@@ -408,41 +460,78 @@ class VoiceInput(
         job?.cancel()
         job =
             scope.launch {
-                if (ask && !offered().can(hears)) {
-                    result = before
-                    stopped(filled = false)
-                    open()
-                    return@launch
+                try {
+                    hear(ask)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // the process of the alerts is this one: a recogniser's or a rule's slip ends here
+                    fail(VoiceFail.Again)
                 }
-                val limit = launch { limit() }
-                var last: Heard = Heard.Failed(VoiceFail.Again)
-                ears.listen(tag(), hears).collect { heard ->
-                    when (heard) {
-                        Heard.Ready -> ready = true
-                        is Heard.Level -> level = heard.of
-                        is Heard.Words -> words = heard.text
-                        Heard.Ended -> ended = true
-                        is Heard.Said, is Heard.Failed -> last = heard
-                    }
-                    whole = heard is Heard.Said
-                }
-                limit.cancel()
-                done(last)
             }
     }
 
-    /** Silence, or a recogniser that never answers: it stops by itself, and says so. */
+    private suspend fun hear(ask: Boolean) =
+        coroutineScope {
+            if (ask && !offered().let { it.can(hears) && it.isChosen(hears) }) {
+                result = before
+                stopped(filled = false)
+                open()
+                return@coroutineScope
+            }
+            var limit = launch { limit() }
+            var last: Heard = Heard.Failed(VoiceFail.Again)
+            ears.listen(tag(), hears).collect { heard ->
+                when (heard) {
+                    Heard.Ready -> {
+                        ready = true
+                        told.tryEmit(VoiceMoment.Ready)
+                    }
+
+                    is Heard.Level -> {
+                        level = heard.of
+                    }
+
+                    is Heard.Words -> {
+                        words = heard.text
+                    }
+
+                    Heard.Ended -> {
+                        ended = true
+                    }
+
+                    is Heard.Said, is Heard.Failed -> {
+                        last = heard
+                    }
+                }
+                // the time to begin counts from when it listens, the wait for the last words from the last ones
+                if (heard == Heard.Ready || (ended && heard !is Heard.Level)) {
+                    limit.cancel()
+                    limit = launch { if (ended) answer() else limit() }
+                }
+                whole = heard is Heard.Said
+            }
+            limit.cancel()
+            done(last)
+        }
+
+    /** Silence, or no end: it stops by itself, and says so. The words so far fill in nothing: cut off, a 2 may be a 22. */
     private suspend fun limit() {
         delay(START_MS)
-        if (words.isEmpty() && !ended) return fail(if (ready) VoiceFail.Silence else VoiceFail.Again)
+        if (words.isEmpty()) return fail(if (ready) VoiceFail.Silence else VoiceFail.Again)
         delay(SENTENCE_MS - START_MS)
-        if (!ended) ears.stop()
+        fail(VoiceFail.Again)
+    }
+
+    /** The person is done, and the last words never come. */
+    private suspend fun answer() {
         delay(ANSWER_MS)
         fail(VoiceFail.Again)
     }
 
     private fun fail(why: VoiceFail) {
-        result = failed(why)
+        result = failed(why, words)
+        told.tryEmit(VoiceMoment.Nothing)
         stopped(filled = false)
     }
 
@@ -461,6 +550,7 @@ class VoiceInput(
                         unsaved = form().entries?.isNotEmpty() == true && SaveOrder.isIn(read),
                     )
                 if (read.changed) filled()
+                told.tryEmit(if (read.changed) VoiceMoment.Filled else VoiceMoment.Nothing)
                 stopped(filled = read.changed)
             }
 
@@ -472,6 +562,7 @@ class VoiceInput(
                     open()
                 } else {
                     result = failed(last.why)
+                    told.tryEmit(VoiceMoment.Nothing)
                 }
             }
 
@@ -484,6 +575,7 @@ class VoiceInput(
     private fun stopped(filled: Boolean) {
         if (!listening) return
         listening = false
+        ready = false
         host.listening(false, filled)
         job?.cancel()
     }

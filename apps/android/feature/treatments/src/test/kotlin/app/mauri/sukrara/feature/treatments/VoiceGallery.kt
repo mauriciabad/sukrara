@@ -94,7 +94,7 @@ class VoiceGallery {
                 ears.hear(Heard.Ready)
             },
             Shot("3-listening-words", go = hearing),
-            Shot("3-listening-google", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service)) { ears ->
+            Shot("3-listening-google", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google")) { ears ->
                 tap()
                 ears.hear(Heard.Ready, Heard.Words("apunta sis de ràpida i 30 grams d'hidrats"))
             },
@@ -134,7 +134,7 @@ class VoiceGallery {
                 tap()
                 ears.hear(Heard.Ready, Heard.Failed(VoiceFail.Silence))
             },
-            Shot("4-no-connection", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service)) { ears ->
+            Shot("4-no-connection", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google")) { ears ->
                 tap()
                 ears.hear(Heard.Failed(VoiceFail.NoConnection))
             },
@@ -143,7 +143,7 @@ class VoiceGallery {
                 ears.hear(Heard.Ready, Heard.Words("me he tomado 1"))
                 alertAhead(true)
             },
-            Shot("4-google-cannot", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service)) { ears ->
+            Shot("4-google-cannot", choice = VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google")) { ears ->
                 tap()
                 ears.hear(Heard.Failed(VoiceFail.NotAllowed))
             },

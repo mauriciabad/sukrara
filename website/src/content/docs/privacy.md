@@ -23,7 +23,8 @@ Sukrara is made by Maurici Abad (Spain) as free software
 - **Treatments** you add (rapid or long insulin units, carbs in grams, a short note) and doses read from an insulin
   pen (with the pen's serial number): kept until you delete them or uninstall.
 - <span id="microphone"></span>**What you say to the microphone** of the treatment form (Android). It's off until you turn it on there. It listens only after you tap it,
-  and stops by itself. Sukrara keeps neither the sound nor what you said, only the treatment you save. With *On this phone*, Android turns your voice
+  and stops by itself. Sukrara keeps neither the sound nor what you said, only the treatment you save. If the form closes by itself
+  before you save, for example over the lock screen, the amounts in it wait on the phone for up to 12 hours. With *On this phone*, Android turns your voice
   into words on the phone itself, without the internet. The other choice, your phone's speech service, is in the table below.
 - **Your settings**, your profile name and generated picture (shown only to the people you share with), and the
   sensor's pairing.

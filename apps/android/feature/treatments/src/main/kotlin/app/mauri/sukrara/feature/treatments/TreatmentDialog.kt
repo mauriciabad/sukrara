@@ -62,6 +62,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -115,6 +116,7 @@ import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.TreatmentKindLabel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -542,14 +544,31 @@ fun TreatmentDialogContent(
     val bringing = rememberCoroutineScope()
     val bring = remember { TreatmentKind.entries.associateWith { BringIntoViewRequester() } }
     val greyed = greyedUnless(speaks?.listening != true, stringResource(R.string.voice_save_waits)) ?: active.greyed(clock, zone)
+    // what a press on *Save* only brought into sight, for a screen reader
+    var onlyShown by remember { mutableStateOf("") }
+    val show = { voice: VoiceInput, kind: TreatmentKind ->
+        val amount = active.amounts().getValue(kind)
+        onlyShown = resources.getString(R.string.voice_unsaved_amount, EntryWords.one(resources, NewEntry(kind, amount), emptyList()))
+        // the fields may stand behind the calendar or the time that is typed
+        if (covered) fold(false)
+        bringing.launch {
+            withTimeoutOrNull(SHOW_MS) {
+                while (!voice.isInSight(kind)) {
+                    bring.getValue(kind).bringIntoView()
+                    withFrameNanos { }
+                }
+            }
+            voice.brought(kind)
+        }
+    }
     val save: () -> Unit = {
         val at = now()
         val list = active.entries?.map { e -> if (e.kind in active.own) e.copy(at = active.at(e.kind, at, zone)) else e }
         val hidden = if (greyed == null && speaks?.unseen() == false) speaks.hidden() else null
         if (speaks?.unseen() == true || hidden != null) {
-            // never saved unseen: the amount that was said comes into sight, and the next press saves
+            // never saved unseen: the amount comes into sight, and the next press saves
             haptics.tick()
-            hidden?.let { bringing.launch { bring.getValue(it).bringIntoView() } }
+            hidden?.let { show(speaks!!, it) }
         } else if (greyed != null || list.isNullOrEmpty() || !active.canSave(at, zone)) {
             haptics.reject()
         } else {
@@ -567,7 +586,27 @@ fun TreatmentDialogContent(
     }
     val hearing = options || speaks?.listening == true
     LaunchedEffect(hearing) { if (hearing) leaveFields() }
-    LaunchedEffect(form.rapid, form.long, form.carbs) { speaks?.typed() }
+    LaunchedEffect(form.rapid, form.long, form.carbs) {
+        speaks?.typed()
+        onlyShown = ""
+    }
+    // now it can be said, and what came of it: felt, so a screen reader needs no words over the microphone
+    LaunchedEffect(voice) {
+        voice?.moments?.collect {
+            when (it) {
+                VoiceMoment.Ready -> haptics.toggle(true)
+                VoiceMoment.Filled -> haptics.confirm()
+                VoiceMoment.Nothing -> haptics.reject()
+            }
+        }
+    }
+    // understood, the first amount is what there is to look at: large text leaves no room for all of it under the words
+    LaunchedEffect(speaks?.result) {
+        val first = speaks?.result?.filledIn?.minOrNull() ?: return@LaunchedEffect
+        // once it is laid out under the words' new lines
+        repeat(2) { withFrameNanos { } }
+        bring.getValue(first).bringIntoView()
+    }
     val optionsTitle = stringResource(R.string.voice_start)
     // nor has the time, until it is typed
     LaunchedEffect(open) { if (open) leaveFields() }
@@ -586,12 +625,12 @@ fun TreatmentDialogContent(
     ) {
         DialogFrame(
             padding = if (sheet) 0.dp else 24.dp,
-            // what is heard, and what came of it, is in sight, whatever was scrolled away
+            // what is heard is in sight, and why it wasn't understood, whatever was scrolled away
             top =
                 when {
                     open || options -> open to options
                     speaks?.listening == true -> speaks.listening
-                    else -> speaks?.result
+                    else -> speaks?.result?.takeIf { !it.changed }
                 },
             header = {
                 val label = whenLabel(active, zone, clock, CardWords.of(LocalContext.current.resources))
@@ -634,7 +673,7 @@ fun TreatmentDialogContent(
                         val (words, why) = voiceGo(speaks)
                         DialogActions(why, lock, null, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words, ring = false)
                     } else {
-                        DialogActions(greyed, lock, onOpenApp, onCancel, save, saves = Modifier.pressed(speaks))
+                        DialogActions(greyed, lock, onOpenApp, onCancel, save, saves = Modifier.pressed(voice))
                     }
                 }
             },
@@ -656,6 +695,7 @@ fun TreatmentDialogContent(
             }
             val time = whenLabel(active, zone, clock, CardWords.of(resources))
             Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, time) else "")
+            Announcement(onlyShown)
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
             VoiceBox(speaks, show = !options && !open, quietFields { speaks?.open() }) { said ->
                 // each with its time, once where all have the same: *6u de rápida · 18u de lenta, hace 20 min*
@@ -1334,3 +1374,6 @@ private val LABEL_ROOM = 42.dp
 
 /** The note's byte count shows from this many bytes before the limit. */
 private const val NOTE_COUNT_FROM = 20
+
+/** The longest that an amount takes into sight, the time folding away before it (ms). */
+private const val SHOW_MS = 1_000L

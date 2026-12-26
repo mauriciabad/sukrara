@@ -288,7 +288,7 @@ object SettingsSpec {
         SettingInfo("root.use", "enum", null, false, null, "statusbar:useRoot", "", null, "android", "Root and LSPosed are Android's", listOf()),
         SettingInfo("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", null, "android", "The treatment dialog over the Android lock screen; the Mac has no lock screen entry", listOf()),
         SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", null, "android", "The Mac's treatment form has no microphone yet (#200); it gets this same setting", listOf()),
-        SettingInfo("voice.hears", "enum", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
+        SettingInfo("voice.hears", "string", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
         SettingInfo("car.on", "bool", null, false, null, "car:carOn", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.look", "enum", null, false, null, "car:carLook", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.size", "enum", null, false, null, "car:carSize", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),

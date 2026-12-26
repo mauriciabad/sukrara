@@ -5,7 +5,9 @@ package app.mauri.sukrara.feature.treatments
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Bundle
 import android.os.Looper
+import android.speech.SpeechRecognizer
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,5 +76,74 @@ class PhoneEarsTest {
         ears.takeSound()
         ears.giveWay()
         assertNull(asked())
+    }
+
+    /** What came of listening once the recogniser did [says]. */
+    private fun heard(says: ShadowSpeechRecognizer.() -> Unit): List<Heard> {
+        val all = mutableListOf<Heard>()
+        scope.launch { ears.listen("es-ES", VoiceHears.Phone).collect { all += it } }
+        shadowOf(Looper.getMainLooper()).idle()
+        shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).says()
+        shadowOf(Looper.getMainLooper()).idle()
+        return all
+    }
+
+    private fun words(
+        vararg readings: String,
+        scores: Boolean = false,
+    ) = Bundle().apply {
+        putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(*readings))
+        if (scores) putFloatArray(SpeechRecognizer.CONFIDENCE_SCORES, FloatArray(readings.size) { 0.9f })
+    }
+
+    @Test fun `the last words are the sentence, with all their readings`() {
+        val all =
+            heard {
+                triggerOnReadyForSpeech(Bundle())
+                triggerOnPartialResults(words("6 de"))
+                triggerOnEndOfSpeech()
+                triggerOnPartialResults(words("6 de Zico", "6 de rápida", scores = true))
+            }
+        assertEquals(listOf(Heard.Ready, Heard.Words("6 de"), Heard.Ended, Heard.Words("6 de Zico")), all.dropLast(1))
+        assertEquals(Heard.Said(listOf("6 de Zico", "6 de rápida")), all.last())
+    }
+
+    /** Measured: the final result comes empty, the words are in what came before. */
+    @Test fun `a final result without words is what was heard before it`() {
+        val said =
+            heard {
+                triggerOnReadyForSpeech(Bundle())
+                triggerOnPartialResults(words("18 de lenta"))
+                triggerOnEndOfSpeech()
+                triggerOnResults(Bundle())
+            }
+        assertEquals(Heard.Said(listOf("18 de lenta")), said.last())
+        assertEquals(Heard.Failed(VoiceFail.Silence), heard { triggerOnResults(Bundle()) }.last())
+    }
+
+    /** The connection goes as the person ends: *lenta 2* may have been *lenta 22*. Only words with their scores are the last ones. */
+    @Test fun `half a sentence is none, though the person had finished it`() {
+        for ((error, why) in listOf(
+            SpeechRecognizer.ERROR_NETWORK to VoiceFail.NoConnection,
+            SpeechRecognizer.ERROR_SERVER to VoiceFail.NoConnection,
+            SpeechRecognizer.ERROR_NO_MATCH to VoiceFail.Silence,
+        )) {
+            val cut =
+                heard {
+                    triggerOnReadyForSpeech(Bundle())
+                    triggerOnPartialResults(words("lenta 2"))
+                    triggerOnEndOfSpeech()
+                    triggerOnError(error)
+                }
+            assertEquals(Heard.Failed(why), cut.last())
+        }
+        val whole =
+            heard {
+                triggerOnReadyForSpeech(Bundle())
+                triggerOnPartialResults(words("lenta 22", scores = true))
+                triggerOnEndOfSpeech()
+                triggerOnError(SpeechRecognizer.ERROR_NETWORK)
+            }
+        assertEquals(Heard.Said(listOf("lenta 22")), whole.last())
     }
 }

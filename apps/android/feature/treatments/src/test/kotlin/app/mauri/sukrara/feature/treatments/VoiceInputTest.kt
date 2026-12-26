@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -50,6 +51,9 @@ internal class TestEars(
     /** A whole sentence: its words as they come, then its [readings]. */
     fun say(vararg readings: String) = hear(Heard.Ready, Heard.Words(readings.first()), Heard.Ended, Heard.Said(readings.toList()))
 
+    /** It fails as no recogniser should. */
+    var breaks = false
+
     /** What the phone takes to answer. */
     var beforeOffer: suspend () -> Unit = {}
 
@@ -66,6 +70,7 @@ internal class TestEars(
         said = Channel(Channel.UNLIMITED)
         val mine = said
         return flow {
+            if (breaks) error("a recogniser's own fault")
             for (h in mine) {
                 emit(h)
                 if (h is Heard.Said || h is Heard.Failed) break
@@ -474,7 +479,7 @@ class VoiceInputTest {
     /** The name stays after a look at the options and *Back*: the box never says *On this phone* while Google hears. */
     @Test fun whoHearsIsStillNamedAfterALookAtTheOptions() =
         runTest {
-            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service))
+            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google"))
             v.tap()
             runCurrent()
             ears.say("hola")
@@ -660,18 +665,113 @@ class VoiceInputTest {
             assertFalse(form.hasInput)
         }
 
+    /** The time to begin counts from when it can be said, not from the tap. */
+    @Test fun aSlowStartTakesNoTimeFromTheSentence() =
+        runTest {
+            val v = voice()
+            v.tap()
+            advanceTimeBy(7_000)
+            ears.hear(Heard.Ready)
+            advanceTimeBy(7_000)
+            assertTrue(v.listening)
+            advanceTimeBy(1_100)
+            assertEquals(VoiceFail.Silence, v.result?.fail)
+        }
+
+    /** Words that never end, or an end without the last words: none of it is a sentence. */
     @Test fun aRecogniserThatNeverAnswersIsLeft() =
         runTest {
             val v = voice()
             v.tap()
             runCurrent()
-            // it heard the beginning, and then nothing more ever comes
-            ears.hear(Heard.Ready, Heard.Words("6 de"))
-            advanceTimeBy(20_100)
-            assertEquals(1, ears.stops)
-            advanceTimeBy(6_100)
+            ears.hear(Heard.Ready, Heard.Words("6 de rápida"))
+            advanceTimeBy(19_900)
+            assertTrue(v.listening)
+            advanceTimeBy(200)
+            assertEquals(VoiceFail.Again to "6 de rápida", v.result?.fail to v.result?.words)
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready, Heard.Words("6 de"), Heard.Ended)
+            advanceTimeBy(5_000)
+            // it had only paused: the wait begins anew
+            ears.hear(Heard.Words("6 de rápida"))
+            advanceTimeBy(5_000)
+            assertTrue(v.listening)
+            advanceTimeBy(1_100)
             assertEquals(VoiceFail.Again, v.result?.fail)
-            assertEquals("", form.rapid)
+            assertFalse(form.hasInput)
+        }
+
+    /** The process of the alerts is this one. */
+    @Test fun aRecogniserThatBreaksEndsOnlyTheListening() =
+        runTest {
+            ears.breaks = true
+            val v = voice()
+            v.tap()
+            runCurrent()
+            assertFalse(v.listening)
+            assertEquals(VoiceFail.Again, v.result?.fail)
+        }
+
+    /** What the hand feels comes once: not again as the button is drawn anew, nor when a sentence is cancelled. */
+    @Test fun eachMomentIsFeltOnce() =
+        runTest {
+            val v = voice()
+            val felt = mutableListOf<VoiceMoment>()
+            backgroundScope.launch { v.moments.collect { felt += it } }
+            runCurrent()
+            say(v, "6 de rápida")
+            assertEquals(listOf(VoiceMoment.Ready, VoiceMoment.Filled), felt)
+            v.tap()
+            runCurrent()
+            v.cancel()
+            runCurrent()
+            assertEquals(2, felt.size)
+            say(v, "hola")
+            assertEquals(listOf(VoiceMoment.Ready, VoiceMoment.Nothing), felt.drop(2))
+        }
+
+    /** Right before the keyboard covers it a field may stand in sight for a frame: that is not seen. */
+    @Test fun aFieldInSightForAMomentIsNotSeen() =
+        runTest {
+            form.carbs = "45"
+            val v = voice()
+            v.sees(TreatmentKind.Carbs, true)
+            now = now.plusMillis(100)
+            v.sees(TreatmentKind.Carbs, false)
+            assertEquals(TreatmentKind.Carbs, v.hidden())
+            v.sees(TreatmentKind.Carbs, true)
+            assertNull(v.hidden())
+            now = now.plusMillis(600)
+            v.sees(TreatmentKind.Carbs, false)
+            assertNull(v.hidden())
+        }
+
+    /** Only the one that was named and said yes to: another app, or the same once it may use the internet, is asked about anew. */
+    @Test fun anotherServiceThanTheOneSaidYesToNeverHears() =
+        runTest {
+            val offline = VoiceService("Whisper", keeps = true, app = "org.whisper")
+            var service = offline
+            ears.offers = { VoiceOffer(OnPhone.No, service) }
+            val v = voice(VoiceChoice())
+            v.tap()
+            runCurrent()
+            v.go()
+            runCurrent()
+            assertEquals(VoiceChoice(VoiceLanguage.Spanish, VoiceHears.Service, "offline:org.whisper"), host.kept)
+            assertEquals(1, ears.listened.size)
+            v.cancel()
+            for (other in listOf(TestEars.GOOGLE, offline.copy(keeps = false))) {
+                service = other
+                v.tap()
+                runCurrent()
+                assertTrue(v.options)
+                assertEquals(1, ears.listened.size)
+                v.cancel()
+            }
+            // and what is stored is that yes
+            assertEquals(host.kept, VoiceChoice.of(VoiceLanguage.Spanish, host.kept!!.stored))
+            assertEquals(on, VoiceChoice.of(VoiceLanguage.Spanish, on.stored))
         }
 
     @Test fun cancelledNothingIsFilledIn() =
@@ -777,7 +877,7 @@ class VoiceInputTest {
     /** The service itself may not use the microphone, or doesn't know the language: said, and not offered again and again. */
     @Test fun whoCouldNotHearIsNotAskedAgain() =
         runTest {
-            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service))
+            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google"))
             v.tap()
             runCurrent()
             ears.hear(Heard.Failed(VoiceFail.NoLanguage))
@@ -803,6 +903,21 @@ class VoiceInputTest {
             assertNull(v.result)
         }
 
+    /** The warning is about an amount in the form: typing another one doesn't take it away, changing that one does. */
+    @Test fun aWarningStaysThoughAnotherAmountIsTyped() =
+        runTest {
+            usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0))
+            val v = voice()
+            say(v, "18 de rápida")
+            form.carbs = "45"
+            v.typed()
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.OtherInsulin), marks(v))
+            assertEquals("", v.result!!.words)
+            form.rapid = "8"
+            v.typed()
+            assertNull(v.result)
+        }
+
     /** *Guárdalo* saves nothing, and somebody who isn't looking would think it did: that is said, in each language. */
     @Test fun anOrderToSaveIsAnsweredThatNothingIsSaved() =
         runTest {
@@ -823,7 +938,7 @@ class VoiceInputTest {
                 )
             for ((language, sentence) in sentences) {
                 form.fill(TreatmentFormState())
-                val other = voice(VoiceChoice(language, VoiceHears.Service))
+                val other = voice(VoiceChoice(language, VoiceHears.Service, "Google"))
                 say(other, sentence)
                 assertEquals(sentence, "18", form.long)
                 assertTrue(sentence, other.result!!.unsaved)
@@ -852,7 +967,7 @@ class VoiceInputTest {
             ears.hear(Heard.Failed(VoiceFail.NoConnection))
             runCurrent()
             assertNull(v.result!!.service)
-            v.chosen(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service))
+            v.chosen(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google"))
             v.tap()
             runCurrent()
             ears.hear(Heard.Failed(VoiceFail.NoConnection))

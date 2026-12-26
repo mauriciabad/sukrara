@@ -426,7 +426,7 @@ public static class SettingsSpec
         new("root.use", "enum", null, false, null, "statusbar:useRoot", "", "", null, []),
         new("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", "", null, []),
         new("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", "", null, []),
-        new("voice.hears", "enum", null, false, null, "settings:voiceHears", "", "", null, []),
+        new("voice.hears", "string", null, false, null, "settings:voiceHears", "", "", null, []),
         new("car.on", "bool", null, false, null, "car:carOn", "", "", null, []),
         new("car.look", "enum", null, false, null, "car:carLook", "", "", null, []),
         new("car.size", "enum", null, false, null, "car:carSize", "", "", null, []),

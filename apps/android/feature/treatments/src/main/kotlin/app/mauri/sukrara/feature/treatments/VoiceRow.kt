@@ -71,7 +71,6 @@ import app.mauri.sukrara.designsystem.field.highContrast
 import app.mauri.sukrara.designsystem.form.ButtonChoice
 import app.mauri.sukrara.designsystem.form.ChoiceButtons
 import app.mauri.sukrara.designsystem.form.Moment
-import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
@@ -103,17 +102,8 @@ private fun VoiceButton(
     onTap: () -> Unit,
 ) {
     val reduced = LocalReducedMotion.current
-    val haptics = rememberHaptics()
     val colors = MaterialTheme.colorScheme
     val on = voice.listening
-    // now it can be said: felt, so a screen reader needs no words over it
-    LaunchedEffect(voice.ready) { if (voice.ready) haptics.toggle(true) }
-    LaunchedEffect(voice.result) {
-        val r = voice.result ?: return@LaunchedEffect
-        // the alert vibrates by itself
-        if (r.fail == VoiceFail.Alert) return@LaunchedEffect
-        if (r.changed) haptics.confirm() else haptics.reject()
-    }
     val box by animateColorAsState(if (on) colors.primary else colors.secondaryContainer, Motion.defaultEffects(reduced), "box")
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSecondaryContainer, Motion.defaultEffects(reduced), "ink")
     val corner by animateFloatAsState(if (on) 16f else 28f, Motion.fastSpatial(reduced), label = "corner")
@@ -263,6 +253,8 @@ private fun HeardLines(
             .orEmpty()
             .ifEmpty { null }
             ?.let { stringResource(R.string.voice_filled, filled(it)) }
+            // as it was when the sentence ended: *6 min ago*, *7 min ago* would be read out again each minute
+            .let { now -> remember(r) { now } }
     val gone =
         r.said
             ?.removes

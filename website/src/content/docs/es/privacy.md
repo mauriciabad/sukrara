@@ -25,7 +25,8 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
 - **Tratamientos** que añades (unidades de insulina rápida o lenta, hidratos en gramos, una nota corta) y dosis leídas
   de una pluma de insulina (con el número de serie de la pluma): se guardan hasta que los borres o desinstales Sukrara.
 - <span id="microphone"></span>**Lo que le dices al micrófono** del formulario de tratamientos (Android). Está desactivado hasta que lo actives ahí. Solo escucha cuando lo
-  tocas, y se para solo. Sukrara no guarda ni el sonido ni lo que has dicho, solo el tratamiento que guardas. Con *En este móvil*, Android convierte tu
+  tocas, y se para solo. Sukrara no guarda ni el sonido ni lo que has dicho, solo el tratamiento que guardas. Si el formulario se
+  cierra antes de que guardes, por ejemplo con el móvil bloqueado, sus cantidades esperan en el móvil hasta 12 horas. Con *En este móvil*, Android convierte tu
   voz en palabras en el propio móvil, sin internet. La otra opción, el servicio de voz de tu móvil, está en la tabla de abajo.
 - **Tus ajustes**, tu nombre de perfil y la imagen generada (que solo ven las personas con las que compartes), y el
   emparejamiento del sensor.

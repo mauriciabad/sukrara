@@ -127,14 +127,14 @@ class TreatmentsModule(
     /** The microphone's language and who hears it, as chosen where it is used (schema `voice.*`). */
     val voice: Flow<VoiceChoice> =
         combine(settings.flow(VoiceLanguageSetting), settings.flow(VoiceHearsSetting)) { language, hears ->
-            VoiceChoice(VoiceLanguage.of(language), VoiceHears.entries.firstOrNull { it.id == hears })
+            VoiceChoice.of(VoiceLanguage.of(language), hears)
         }
 
     fun keepVoice(choice: VoiceChoice) {
         scope.launch {
             runCatching {
                 choice.language?.let { settings.set(VoiceLanguageSetting, it.id) }
-                choice.hears?.let { settings.set(VoiceHearsSetting, it.id) }
+                settings.set(VoiceHearsSetting, choice.stored)
             }
         }
     }

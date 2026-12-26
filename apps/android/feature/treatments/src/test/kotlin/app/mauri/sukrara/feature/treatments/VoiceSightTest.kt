@@ -117,6 +117,8 @@ class VoiceSightTest {
         val form = TreatmentFormState()
         say(show(form), "45 gramos de hidratos y 4 de rápida")
         assertEquals("45", form.carbs)
+        // the first of them comes into sight by itself, under the words
+        assertTrue("${inSight("treatment-rapid")} of the rapid", inSight("treatment-rapid") >= 0.9f)
         allIsShownFirst(2)
     }
 
@@ -136,6 +138,27 @@ class VoiceSightTest {
     fun aFormFromBeforeIsShownToo() {
         show(TreatmentFormState(rapid = "4", carbs = "45"))
         allIsShownFirst(2)
+    }
+
+    /** The calendar stands where the fields were: *Save* folds it and shows the amount, however often it is pressed. */
+    @Test fun anAmountBehindTheCalendarIsShownToo() {
+        val form = TreatmentFormState()
+        say(show(form), "45 gramos de hidratos y 4 de rápida")
+        compose.onNodeWithTag("treatment-when").performClick()
+        compose.runOnIdle { form.time.calendar = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("treatment-carbs").assertDoesNotExist()
+        save()
+        assertEquals(emptyList<Any>(), saved)
+        compose.onNodeWithTag("treatment-carbs").assertExists()
+        now = now.plusSeconds(1)
+        while (saved.isEmpty()) {
+            val shown = inSight("treatment-carbs") >= 0.9f
+            save()
+            if (!shown) assertEquals(emptyList<Any>(), saved)
+            now = now.plusSeconds(1)
+        }
+        assertEquals(listOf(2), saved.map { it.size })
     }
 
     /** What is heard, and why it wasn't understood, stands at the top, wherever the microphone was tapped. */

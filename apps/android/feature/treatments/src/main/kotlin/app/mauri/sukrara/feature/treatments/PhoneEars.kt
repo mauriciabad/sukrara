@@ -66,11 +66,8 @@ internal class PhoneEars(
         val app = (all.firstOrNull { it.serviceInfo.packageName == chosen } ?: return null).serviceInfo.applicationInfo
         val pm = context.packageManager
         val name = if (app.packageName.startsWith("com.google.")) "Google" else pm.getApplicationLabel(app).toString()
-        return VoiceService(
-            name,
-            keeps =
-                pm.checkPermission(Manifest.permission.INTERNET, app.packageName) != PackageManager.PERMISSION_GRANTED,
-        )
+        val keeps = pm.checkPermission(Manifest.permission.INTERNET, app.packageName) != PackageManager.PERMISSION_GRANTED
+        return VoiceService(name, keeps, app.packageName)
     }
 
     private fun recogniser(who: VoiceHears): SpeechRecognizer =
@@ -150,6 +147,9 @@ internal class PhoneEars(
                 private var ended = false
                 private var words = emptyList<String>()
 
+                /** The last ones, by their scores: only these stand though it fails afterwards. */
+                private var last = emptyList<String>()
+
                 override fun onReadyForSpeech(params: Bundle?) {
                     ready = true
                     trySend(Heard.Ready)
@@ -173,7 +173,9 @@ internal class PhoneEars(
                     words = said
                     trySend(Heard.Words(said.first()))
                     // with scores these are the last ones: the final result only repeats them, or comes empty, seconds later
-                    if (ended && partialResults?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) != null) end(Heard.Said(said))
+                    if (partialResults?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) == null) return
+                    last = said
+                    if (ended) end(Heard.Said(said))
                 }
 
                 override fun onResults(results: Bundle?) {
@@ -190,8 +192,8 @@ internal class PhoneEars(
                         }
                         return
                     }
-                    // cut off in the middle (the network went) it is no sentence: a 1 may have been an 18
-                    end(if (ended && words.isNotEmpty()) Heard.Said(words) else Heard.Failed(why(error)))
+                    // cut off, the words so far are no sentence, though the person had finished it: a 2 may have been a 22
+                    end(if (ended && last.isNotEmpty()) Heard.Said(last) else Heard.Failed(why(error)))
                 }
 
                 override fun onEvent(

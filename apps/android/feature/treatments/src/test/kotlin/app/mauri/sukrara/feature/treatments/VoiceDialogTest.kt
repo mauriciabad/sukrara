@@ -453,6 +453,30 @@ class VoiceDialogTest {
         compose.mainClock.autoAdvance = true
     }
 
+    /** The options are a page to read: the time stands still on it, also once the unlock they needed was turned down. */
+    @Test fun aRefusedUnlockLeavesTheOptionsTheirTime() {
+        locked(true)
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        compose.mainClock.autoAdvance = false
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Widget)).use { scenario ->
+            compose.mainClock.advanceTimeByFrame()
+            shadowOf(Looper.getMainLooper()).idle()
+            scenario.onActivity { it.voice!!.open() }
+            shadowOf(Looper.getMainLooper()).idle()
+            scenario.onActivity { it.voice!!.go() }
+            // the person turns the unlock down
+            locked(true)
+            shadowOf(Looper.getMainLooper()).idle()
+            scenario.onActivity {
+                assertTrue(it.voice!!.options)
+                assertTrue(it.countdownPaused)
+                it.voice!!.cancel()
+                assertFalse(it.countdownPaused)
+            }
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
     private fun finishing(scenario: ActivityScenario<QuickTreatmentActivity>): Boolean {
         var f = false
         scenario.onActivity { f = it.isFinishing }
