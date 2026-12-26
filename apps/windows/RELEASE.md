@@ -72,13 +72,22 @@ Not in this list, so still before the release: the restart, last night beside th
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. CareLink among them: which authority
       vouches for its real server was never looked at against the Java that ships (we don't connect to it), so a first sign-in there says it. *Owner.*
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
-      gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
-      alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
-      runs. The release script refuses a real package until then. The website's version has none of this.
+      gives for free. Before any package goes out, *W*: it must alert, start with Windows, and survive a Store update while it runs. Written on 2026-12-25 with
+      its tests; seen in an installed package: [what was tried, and what is left](../../docs/66-windows-distribution.md#with-the-first-installed-package-before-anything-else).
+      The website's version has none of this.
       The owner, 2026-12-25: "i want widgets for the release". Their Store account is ready since that evening, and the name *Sukrara* was free. So the
       Store's version is part of this release: published there too, and seen on a real Widgets board. *W, Owner.*
       First round on the owner's PC (2026-12-25, a package of the trial's own beside their Sukrara): a scheduled notice outlives an update, `defer` refuses even a forced one,
-      *Start with Windows* stays on, one version hands over to the other within a second. **Only the Store itself can show, in a private audience**: its own update, with Sukrara running, closed
+      *Start with Windows* stays on, one version hands over to the other within a second. Two things weren't as wanted: closed for an update all the same, Sukrara
+      left no notice; the Widgets board didn't have the trial in its list.
+      Second round, after a restart (2026-12-26, 03:00 to 03:16): the notice is left, Windows opens Sukrara again after 2 s and it watches after 5; a very low comes to the screen in 0.6 s in *Do not disturb*, silent here, and *Mute* is
+      answered; from one version to the other and back nothing is lost, never two watch, and nobody for 1 s; *Sukrara trial* is in the board's list, and its card is on the board after 6 s and has the next reading. Found and cured since,
+      with tests, **to be seen again** (`run.ps1 -Only d,e`): *may have stopped* of the version that was ended still waited with the other one watching; after a restart the older version watched for 100 s before the newer one came, and a yes
+      in that time would have put its older history over the newer; the website's 0.1.0, which knows of no other version, would have been called *not responding*. The Store's version opens late after a restart: 171 s after the sign-in there.
+      With the owner at the PC (2026-12-26, 16:03 to 16:13): the sound of an alert, its button and its ×, *Start with Windows* off in the Task Manager and Windows' question about important notifications: "all worked".
+      [Nothing is left](../../docs/66-windows-distribution.md#what-had-to-be-seen-before-the-first-upload) that the first upload waits for.
+      **With somebody there**: Narrator on a card and a click on it, light and dark, every size, the widgets' program ended with the board open, the board closed and opened again.
+      **Only the Store itself can show, in a private audience**: its own update, with Sukrara running, closed
       and the PC asleep; *Close and update*; the version it names.
 
 ## 2. Its alerts can be trusted
@@ -141,7 +150,8 @@ Not in this list, so still before the release: the restart, last night beside th
       2026-12-26: down at 01:51:32, started at 01:52:14, signed in at 01:52:38. The owner's Sukrara (0.0.3) opened by itself 62 s after the sign-in, as Windows lets such programs
       wait; it had all of 2499 readings and 169 treatments, the last of the minute the PC went down; it followed live again with the reading of 01:54, seen at 01:54:33, and
       *may have stopped* waited for 02:16. No crash told, no notification, no ring. Open: 01:52 and 01:53, when the PC was off, had no reading a minute later; to be looked at beside the
-      phone. The trial's own two (3, 4 and what of 2 is theirs) belong to the Store's version. What was asked:
+      phone. The trial's own two (3, 4 and what of 2 is theirs) belong to the Store's version: the website's came first, 72 s after the sign-in, and the Store's, used last, after 171 s, in version 2; it asked for the place
+      at once. Never both, never none ([the whole order](../../docs/66-windows-distribution.md#after-a-restart)). *Sukrara trial* was in the board's list, one was added; the trial was taken away and the owner's Sukrara ran on. What was asked:
   1. *Before*: the log's alerts of the night, times and kinds only, before anything else. Is *Start with Windows* on in the owner's own Sukrara, and does it follow? Version 1 of
      the trial's package registered, its start turned on, updated to 2 (`morning-restart.ps1 -Before`). The Widgets board's programs since when.
   2. *Right after signing in*: the owner's Sukrara opens by itself, after how many seconds; the trial's too, in version 2; which of the trial's two watches when both

@@ -173,8 +173,17 @@ GitHub. Los dos ven tu dirección IP; no se envía nada más.
 Todo lo que guarda está en ese PC, en la carpeta `%LOCALAPPDATA%\Sukrara` de tu cuenta de Windows: las lecturas sin límite de
 tiempo, los tratamientos, tus ajustes, el registro de diagnóstico y qué lo detuvo las últimas veces, si alguna vez se cerró
 por un error. Nada los envía. Windows cifra tus claves y tus inicios de sesión para que solo tu cuenta de Windows en ese PC
-pueda leerlos. La notificación de una alerta, con la glucosa, se queda en la lista de notificaciones de Windows hasta que la
-quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
+pueda leerlos. La notificación de una alerta, con la glucosa, también puede verse en la pantalla de bloqueo, según los ajustes de
+Windows, y se queda en la lista de notificaciones de Windows hasta que la quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
+
+**La versión de Microsoft Store** (en preparación, nadie puede conseguirla todavía) hace lo mismo con tres diferencias. No descarga nada: una vez al día, y cuando eliges *Buscar
+actualizaciones…*, pregunta a la Microsoft Store de tu PC si hay una actualización, y Microsoft responde según su propia declaración de
+privacidad. De esta web lee la misma lista una vez al día, y no lo puedes desactivar: solo para ver si puede que tu versión no te avise, y así
+decírtelo. Esta web ve tu dirección IP; no se envía nada más. Lo guarda todo en su propia carpeta, `%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, que Windows elimina
+cuando la desinstalas, sin preguntar. Y tiene widgets: si pones uno en el panel de widgets de Windows, Sukrara le da al panel una imagen con
+tu glucosa, la gráfica y la hora de la lectura mientras el panel está abierto, y la retira cuando se cierra. El panel es de Microsoft.
+
+Con las dos versiones en un PC, la que abres puede copiar las lecturas, los ajustes y los inicios de sesión de la otra, cuando dices que sí.
 
 ## Sukrara para iPhone
 

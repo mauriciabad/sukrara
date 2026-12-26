@@ -19,6 +19,12 @@ export const WINDOWS_READS = {
 	easyView: true,
 };
 
+/**
+ * Sukrara is in the Microsoft Store, for everyone: until then no page offers it there. Its version alone has widgets (docs/66). Say
+ * it with <OnWindows store>.
+ */
+export const IN_THE_MICROSOFT_STORE = false;
+
 export type WindowsSource = keyof typeof WINDOWS_READS;
 
 /** The ones that bring glucose and work, in the pages' order. */

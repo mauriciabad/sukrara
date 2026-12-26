@@ -21,6 +21,7 @@ public sealed partial class DesktopApp : Application
     readonly AppServices services;
     readonly AppDelegate app;
     readonly SingleInstance only;
+    readonly DateTimeOffset began = DateTimeOffset.Now;
     /// <summary>The links to open, the one that started the app first.</summary>
     readonly LinkInbox links = new();
     TrayIcon tray = null!;
@@ -44,7 +45,7 @@ public sealed partial class DesktopApp : Application
         if (link != null) links.Receive(link);
         // first, so that whatever fails after it is recorded and mended
         services = new AppServices(
-            plan, UpdateWindow.Updater(plan, () => app?.Model, () => services?.Notifications, Quit),
+            plan, UpdateWindow.Updater(plan, () => app?.Model, () => services?.Notifications, Quit, () => tray?.Handle ?? 0),
             () =>
             {
                 var activator = new NotificationActivator(plan.Data.Paths);
@@ -52,6 +53,7 @@ public sealed partial class DesktopApp : Application
                 return activator;
             }, () => new SignInWindow());
         plan.Services.Start(services);
+        if (only.TookOver == true) OtherVersion.StartsInstead(services.LoginItem, settings);
         app = new AppDelegate(services.Model(settings, Environment.GetEnvironmentVariable), services);
 #if DEBUG
         // a dev run has no service, and its page is the made-up person's, or a made-up server's of this PC
@@ -116,8 +118,17 @@ public sealed partial class DesktopApp : Application
             stops.Crashed(e);
             Environment.FailFast(e.Message);
         }));
-        only.WhenAsked(answer => queue.TryEnqueue(() => answer()), Open);
+        only.WhenAsked(
+            answer => queue.TryEnqueue(() => answer()), Open,
+            () => OtherVersion.StartsNoMore(services.LoginItem, app.Model.Settings), Quit);
         app.DidFinishLaunching();
+        if (services.Notifications != null && OtherVersion.Of(model.Plan) is { } other)
+            MainActor.Start(stop => other.TakeNotices(
+                () => UpdateNotice.Watches(model, began), SystemNotificationCenter.TakeAllOf, Sleep.For, stop));
+        if (services.RenewStart is { } renew)
+            MainActor.Start(stop => OtherVersion.StartAtSignIn(
+                () => UpdateNotice.Watches(model, began),
+                () => AppDelegate.Attempt("the start with Windows stays as it was written", renew), Sleep.For, stop));
         windows.Welcome();
         foreach (var link in links.Launched()) windows.Coordinator.Open(link);
         if (model.Plan.Services.Allows(Service.Links)) SetTaskbarList(queue, tries: 3);
@@ -222,6 +233,10 @@ public sealed partial class DesktopApp : Application
     /// ends).</summary>
     void InstallerCloses()
     {
+        // the Store updates it, although the manifest has it wait: Windows opens Sukrara again, or this says that it didn't
+        if (app.Model.Plan.Distribution == Distribution.Store)
+            AppDelegate.Attempt("nothing says that Sukrara was closed", () =>
+                UpdateNotice.For(app.Model, services.Notifications)?.LeaveForTheStore());
         AppDelegate.Attempt("the tray icon not taken away", tray.Dispose);
         Environment.Exit(0);
     }

@@ -793,6 +793,34 @@ download, a wrong signature, a full disk) → what went wrong, that this version
 restart → *OK*. *An update matters* (the notification) → a click opens the panel with its row, or its ×; it goes by itself once the new version
 runs. *A history of its own* → *OK*. Everything but Windows' own notifications is in the panel or Settings too, and read by Narrator.
 
+## Microsoft Store version (Windows)
+
+- Two versions of one app, as on the Mac: the website's (an installer, GitHub releases) and the **Microsoft Store's**, a package Microsoft signs, for Windows 11 24H2 and later.
+  Why each thing is so: [docs/66](66-windows-distribution.md#the-package-and-the-widgets-board). Seen installed on one PC ([what was tried](66-windows-distribution.md#what-had-to-be-seen-before-the-first-upload)); it isn't in the Store yet. Tests: `WidgetPackageTests`,
+  `StoreUpdaterTests`, `OtherVersionTests`, `SingleInstanceTests`, `LoginItemTests`.
+- What differs, and nothing else: it has the [widgets](#widgets-board-windows), the Store updates it, *Start with Windows* is the package's startup task, and its data is in
+  the package's own folder, which **Windows deletes with the app without asking**. About and Settings › General say *Microsoft Store version*.
+- **The Store never closes it for an update**: an update waits until Sukrara is closed, so Sukrara says that there is one. It asks the Store once a day. The panel:
+  *Sukrara 0.2.0 is available*, **Install…** and **Later**. Its window: *Close and update* opens Sukrara's page in the Store and quits, never while an alert is up. The notice
+  for five minutes later says *Sukrara isn't monitoring your glucose*, with **Open Sukrara** and **Open the Store**; it goes once Sukrara watches again.
+- **One that matters** (`UpdateFeed.Cure`; [docs/66](66-windows-distribution.md#an-update-that-matters)): Windows says *This version of Sukrara may not alert you* here too, from the same mark in the website's
+  feed, which it reads once a day for that alone. With the cure in the Store: *Sukrara 0.2.0 cures it. Update it now.* Without it yet: *Keep your phone's alerts on until the Microsoft Store has the version that
+  cures it. Sukrara will tell you*, and once it is there the first takes its place, without a sound. Each once for the version that runs. A PC whose Sukrara can't alert anyway isn't told.
+- **Start with Windows** has one switch, Windows'. Turned off in the Task Manager, only there it can be turned on again: Settings and setup say so, with *Open startup apps*.
+  In the website's version what 0.1.0 wrote into Windows' `Run` key counts as on, and is written anew at the first start after an update (`RunKey.Renew`).
+- **Both versions on one PC** (`OtherVersion`): one runs at a time. Opening the other asks *Use this Sukrara from now on?*: yes, and the one that ran quits, starts with Windows no more,
+  and its history, settings and sign-ins come along; no, and its window opens. The first time, with the other one not running, it asks *Bring your history along?* If both start
+  with Windows, the one used last watches: when Windows starts the website's first and the Store's was used after it, the website's starts that one itself and gives it its place, without asking.
+  Where each was used without the other, it asks too: *Replace this one's history?*, with *No* chosen; *No* keeps what this one has. The website's 0.1.0 knows of no other version: it is quit as from its
+  own menu, and the question says that it opens again with Windows until it is uninstalled. A `sukrara:` link is opened by whichever runs. Settings › General says that the other is installed too.
+  What the other one left with Windows (*Sukrara may have stopped*, an update's notice, an old alert in the list) goes once the one that is open watches, and not before: until then it is so.
+
+**States and exits**: *An update waits* → *Install…* → *Close and update* / *Later*; put off, it is said again the next day. *With an alert up* → it waits, or *Later*. *The Store doesn't answer*,
+*doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *It matters* (the notification) → a click opens the
+panel, or its ×; it goes by itself once another version runs. *It matters, and the Store hasn't got it* → the same, then the notification of the row before. *Off in Windows' startup apps* → *Open
+startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *Replace this one's history?* → yes / no; no leaves both as they are. *The history didn't come along* → said once; this version goes on with what it had,
+and the other still has its own. *The other is installed too* → *Installed apps…*, or leave both.
+
 ## Updates (Android, GitHub version)
 
 - **Why** (#188): the phone is the wearer's alarm and the followers' source, and with no backwards compatibility on the
@@ -1105,7 +1133,10 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **While it is up** it shows the newest value, changed without a sound. Dismissed, it stays away until its next ring, also after a
   restart. Never two sounds for one alert. After a crash every alert that was up is there again without a sound, an alarm too.
 - **By day and at night each rings by its own rules**, *like an alarm* included.
-- **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
+- **Do not disturb**: alerts like an alarm pass it; the others only with *Let Sukrara through* (off at first), once the person allows Windows' *important
+  notifications*. Windows asks for that at the first one, so turning the switch on sends one without a sound at once; otherwise the question would come with the
+  first low of a night, which waits meanwhile. Until it is answered the page says that only alerts like an alarm come
+  ([docs/66](66-windows-distribution.md#with-the-first-installed-package-before-anything-else)). Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
 - **A silent PC says an alert once**: muted, without speakers, or with Sukrara's notifications or their sound off, each new try would be one
   more banner, so there is none; the alert stays in the panel and on the taskbar, and its own repeats come as set. Once the PC sounds again (looked at
@@ -1138,7 +1169,8 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
 range. *Up on a silent PC* → the same, or the PC's sound on again. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
-itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
+itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Windows' question unanswered* → allow it,
+*Ask me again*, *Open notification settings*, or the switch off. *Sukrara stopped monitoring* → it comes
 back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
 alert is there again, as it was.
 
@@ -5719,7 +5751,7 @@ removed or resized from the desktop's *Edit Widgets* (system). No widget state b
 
 The Mac's three widgets on Windows 11's Widgets board (Windows key + W). **Nobody has seen them there yet**: Windows shows only the
 widgets of an installed package, which will be the Microsoft Store's version ([docs/66](66-windows-distribution.md#the-package-and-the-widgets-board)).
-The website's version has nothing of them, and the widgets' own settings are greyed there: *Sukrara has no widget on Windows yet*.
+The website's version has nothing of them, and the widgets' own settings are greyed there: *Widgets need Sukrara from the Microsoft Store, which isn't there yet*.
 Tests: `WidgetEntryViewTests`, `WidgetsOnBoardTests`, `WidgetFeedTests`, `WidgetPackageTests`, over a made-up board.
 
 - **Glucose only** (medium), **Graph only** and **Glucose and graph** (medium, large), named in English or Spanish by Windows'

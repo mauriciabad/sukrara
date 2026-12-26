@@ -11,6 +11,14 @@ public sealed record SukraraPaths(string Root)
     /// <summary>The installed app's: <c>%LOCALAPPDATA%\Sukrara</c>.</summary>
     public static SukraraPaths User(string localAppData) => new(Path.Combine(localAppData, SukraraIDs.Folder));
 
+    /// <summary>The Microsoft Store's version's: its package's own folder, named outright. In <see cref="User"/>'s Windows would show
+    /// it the website's version's files and keep what is new elsewhere: half a database in each. Of a package's folders this is
+    /// the one Windows never backs up to the cloud. Windows deletes it with the app.
+    /// (<see href="https://learn.microsoft.com/windows/msix/desktop/desktop-to-uwp-behind-the-scenes">How packaged apps
+    /// run</see>)</summary>
+    public static SukraraPaths Package(string localAppData) =>
+        new(Path.Combine(localAppData, "Packages", SukraraIDs.PackageFamily, "LocalCache", SukraraIDs.Folder));
+
     /// <summary>Readings, treatments, follower state.</summary>
     public string Data => Path.Combine(Root, "Data");
 

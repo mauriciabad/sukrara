@@ -78,8 +78,22 @@ static class UpdateRows
         {
             Value = GeneralPane.VersionText(model.Version, model.Distribution, model.Build),
         };
-        // the Store updates its version by itself
-        if (!model.Distribution.HasOwnUpdater()) return new SettingsSection([version]) { Id = "version" };
+        SettingsRow[] other = host.Other is { IsInstalled: true } too
+            ? [new NoticeRow(new NoticeContent(too.AlsoInstalled)
+            {
+                Buttons = [new Act(L10n.T("Installed apps…"), () => host.OpenLink(InstalledApps))],
+            })] : [];
+        if (!model.Distribution.HasOwnUpdater())
+            return new SettingsSection(
+            [
+                version with
+                {
+                    Detail = L10n.T("The Microsoft Store updates Sukrara, only while it's closed. Sukrara tells you when there is an update."),
+                    Buttons = host.Updates is { } store ? [Check(store)] : [],
+                },
+                .. other,
+            ])
+            { Id = "version" };
         if (host.Updates is not { } updates)
             return new SettingsSection([
                 version with
@@ -87,6 +101,7 @@ static class UpdateRows
                     Buttons = [new Act(L10n.T("Check for updates…"), () => { })
                         { Greyed = new Greyed(L10n.T("Not in this version yet")) }],
                 },
+                .. other,
             ])
             { Id = "version", Title = L10n.T("Updates") };
         return new SettingsSection(
@@ -94,8 +109,7 @@ static class UpdateRows
             version with
             {
                 Detail = LastCheck(updates.LastCheck, DateTimeOffset.Now),
-                Buttons = [new Act(L10n.T("Check for updates…"), updates.CheckNow)
-                    { Greyed = Greyed.Unless(updates.CanCheck, L10n.T("Looking for an update now")) }],
+                Buttons = [Check(updates)],
             },
             new SwitchRow(
                 L10n.T("Check for updates automatically"), updates.AutomaticChecks, on => updates.AutomaticChecks = on)
@@ -111,9 +125,18 @@ static class UpdateRows
                 Detail = L10n.T("Sukrara asks before it restarts to install them."),
                 Greyed = Greyed.BySwitch(updates.AutomaticChecks), Settings = ["update.automaticInstall"],
             },
+            .. other,
         ])
         { Id = "version", Title = L10n.T("Updates") };
     }
+
+    /// <summary>Windows' list of what is installed, where an app is uninstalled.</summary>
+    const string InstalledApps = "ms-settings:appsfeatures";
+
+    static Act Check(Updates updates) => new(L10n.T("Check for updates…"), updates.CheckNow)
+    {
+        Greyed = Greyed.Unless(updates.CanCheck, L10n.T("Looking for an update now")),
+    };
 
     /// <summary>"Last checked 23 Dec 2026, 14:32" / "Not checked yet".</summary>
     internal static string LastCheck(DateTimeOffset? at, DateTimeOffset now) => at switch
@@ -199,6 +222,6 @@ static class StartWithWindowsRows
     /// switch says it all (on / off).</summary>
     internal static string? Note(LoginItem.Status state, string? error) =>
         error is { } e ? L10n.F($"Couldn't change Start with Windows: {e}")
-        : state == LoginItem.Status.NeedsApproval
+        : state is LoginItem.Status.NeedsApproval or LoginItem.Status.OffInWindows
             ? L10n.T("It's switched off in Windows' startup apps. Switch Sukrara on there.") : null;
 }

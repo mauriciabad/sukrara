@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Sukrara.App;
 
-/// <summary>What installs new versions of the GitHub version (Updates.swift; the Mac's Sparkle). None is written for
-/// Windows yet, so the app runs without <see cref="Updates"/> and <i>Check for updates…</i> stays greyed. Made only by
+/// <summary>What finds new versions, and installs the website's version's (Updates.swift; the Mac's Sparkle); the Microsoft Store
+/// installs its own. Made only by
 /// <see cref="AppServices"/> when the launch plan allows <see cref="Service.Updater"/> (never in a dev, test, fixture
 /// or snapshot run).</summary>
 interface UpdaterEngine
@@ -32,7 +32,7 @@ interface UpdaterEngine
 sealed class Updates(UpdaterEngine engine)
 {
     /// <summary>An update a scheduled check found, which the panel offers until the person looks at it.</summary>
-    /// <param name="Version">The version available.</param>
+    /// <param name="Version">The version available; empty = the Microsoft Store didn't say which.</param>
     /// <param name="Ready">Already downloaded: installing it is one click away.</param>
     public sealed record Available(string Version, bool Ready);
 

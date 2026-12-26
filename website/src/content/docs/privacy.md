@@ -166,8 +166,19 @@ IP address; nothing else is sent.
 Everything it keeps is on that PC, in your Windows account's folder `%LOCALAPPDATA%\Sukrara`: readings with no time limit,
 treatments, your settings, the diagnostic log and what stopped it the last times, if it ever crashed. Nothing sends them.
 Your keys and sign-ins are encrypted by Windows, so that only your Windows account on that PC can read them. An alert's
-notification, with the glucose in it, stays in Windows' own list of notifications until it's cleared. Uninstalling Sukrara
+notification, with the glucose in it, can also show on the lock screen, as Windows' settings say, and stays in Windows' own list of
+notifications until it's cleared. Uninstalling Sukrara
 asks whether to delete that folder too; if you keep it, it's there when you install it again.
+
+**The Microsoft Store's version** (in preparation, nobody can get it yet) does the same with three differences. It downloads nothing: once a day, and when you choose *Check for updates…*,
+it asks the Microsoft Store on your PC whether there is an update, which Microsoft answers under its own privacy statement. From this website it
+reads the same list once a day, and you can't turn that off: only to see whether your version may fail to alert you, so that it can tell you. This
+website sees your IP address; nothing else is sent. It keeps everything in its own folder,
+`%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, which Windows deletes when you uninstall it, without asking. And it has widgets: if you put one of
+them on Windows' Widgets board, Sukrara gives the board a picture of your glucose, the graph and the time of the reading while the board is
+open, and takes it back when it closes. The board is Microsoft's.
+
+With both versions on one PC, the one you open can copy the other's readings, settings and sign-ins, once you say yes.
 
 ## Sukrara for iPhone
 

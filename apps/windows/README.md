@@ -24,6 +24,7 @@ and this app doesn't: [`PARITY.md`](PARITY.md). To see it with made-up data: [Lo
 | `src/Sukrara.Restart` | `Sukrara.Restart.exe`: opens the app again after a crash | `SukraraRestart` |
 | `src/Sukrara.Widget` | `Sukrara.Widget.exe`: Windows' Widgets board, in the Store's package only; what it shows is in `Sukrara.App/Widget` | `SukraraWidget` |
 | `package` | the Microsoft Store's version: manifest, texts, build ([docs/66](../../docs/66-windows-distribution.md#the-package-and-the-widgets-board)) | `SukraraAppStore` |
+| `store` | what goes into the Store's form: [SUBMISSION.md](store/SUBMISSION.md) and the descriptions | `AppStore` |
 | `tests/Sukrara.Testing` | the contracts locator, fixtures and fakes | `SukraraTesting` |
 | `tests/Sukrara.LogicStandIn` | a program that stands in for the logic: it plays a script, or runs the C# alert rules over the timelines | |
 

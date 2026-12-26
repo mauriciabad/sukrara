@@ -2993,7 +2993,9 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
 - [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
 
-**Widgets board**, once there is a package (docs/66 "The package, and the Widgets board"; its four questions first). Windows key + W:
+**The Microsoft Store's version**, installed: docs/66 "With the first installed package" from start to end, before anything else of it.
+
+**Widgets board**, with that package. Windows key + W:
 
 - [ ] The picker has the three, with names, pictures and texts in Windows' language; each at each size, light and dark, nothing cut, at text
       size 150 % too.

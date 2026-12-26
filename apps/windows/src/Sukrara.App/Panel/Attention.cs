@@ -154,6 +154,7 @@ static class AttentionContent
         if (model.Updates is { Reminder: { } update } updates)
             yield return new AttentionBlock("update", "\uE896", update.Ready
                 ? L10n.F($"Sukrara {update.Version} is ready to install")
+                : update.Version.Length == 0 ? L10n.T("A new version of Sukrara is available")
                 : L10n.F($"Sukrara {update.Version} is available"))
             {
                 Buttons =

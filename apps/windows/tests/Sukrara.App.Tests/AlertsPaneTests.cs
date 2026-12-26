@@ -75,6 +75,38 @@ public class AlertsPaneTests
         Assert.Equal(new TestAlertHold.Sound(PcSoundState.NoOutput), m.TestAlertHold(AlertKind.High));
     }
 
+    sealed class Asking(SettingsStoring settings) : UnconnectedModel(
+        new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(System.IO.Path.GetTempPath())), settings)
+    {
+        public int Asked { get; private set; }
+        public override void AskImportantNotifications() => Asked++;
+    }
+
+    /// <summary><i>Let Sukrara through</i>: Windows' question comes as it is turned on, not at the first alert, and until it is answered the
+    /// page says that the alerts wait.</summary>
+    [Fact]
+    public Task LettingSukraraThroughMakesWindowsAskAtOnce() => MainThread.Run(() =>
+    {
+        var state = new NotificationState(NotificationPermission.Allowed, TimeSensitive.NotAsked);
+        var m = Model(out var store, () => state);
+        var app = new Asking(store);
+        SettingsSection Rows() => AlertsRangesPane.DoNotDisturb(new SettingsHost(m) { App = app })!;
+        SwitchRow Switch() => Rows().Rows.OfType<SwitchRow>().Single();
+        Assert.Empty(Rows().Rows.OfType<NoticeRow>());
+        Switch().Set(true);
+        Assert.Equal((1, true), (app.Asked, Switch().IsOn));
+        var waits = Rows().Rows.OfType<NoticeRow>().Single().Content;
+        Assert.Equal("Only alerts like an alarm come during Do not disturb", waits.Title);
+        waits.Buttons[0].Do();
+        Assert.Equal(2, app.Asked);
+        // allowed: nothing is left to ask, now or the next time it is turned on
+        state = state with { TimeSensitive = TimeSensitive.On };
+        Assert.Empty(Rows().Rows.OfType<NoticeRow>());
+        Switch().Set(false);
+        Switch().Set(true);
+        Assert.Equal(2, app.Asked);
+    });
+
     /// <summary>The wearer's level stands in words with where it comes from; made this PC's own, it starts there.</summary>
     [Fact]
     public void AMirroredAlertIsShownNotChanged()

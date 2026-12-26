@@ -51,6 +51,10 @@ public class LaunchModeTests
         new ServicesPlan(Service.WidgetFeed).LimitedBy(website.Services).Start(made);
         Assert.Null(made.Widgets);
         var store = Plan(Installed with { Distribution = Distribution.Store });
+        // it asks the Store for its updates, and keeps its data in its package's own folder
+        Assert.Equal(ServicesPlan.All.Enabled, store.Services.Enabled);
+        Assert.Equal(DataScope.User(Local, Distribution.Store), store.Data);
+        Assert.False(store.Data.IsIsolated);
         made = new AppServices(store);
         new ServicesPlan(Service.WidgetFeed).LimitedBy(store.Services).Start(made);
         using var widgets = made.Widgets;
@@ -59,15 +63,14 @@ public class LaunchModeTests
         Assert.Equal(Distribution.Github, PackageIdentity.Distribution);
     }
 
+    /// <summary>The Store installs its version's updates; Sukrara only asks it whether there is one.</summary>
     [Fact]
-    public void TheStoreVersionHasNoUpdater()
+    public void TheStoreVersionDoesntUpdateItself()
     {
         var p = Plan(Installed with { Distribution = Distribution.Store });
         Assert.Equal(Distribution.Store, p.Distribution);
-        Assert.False(p.Services.Allows(Service.Updater));
-        Assert.Equal(ServicesPlan.All.Enabled.Except([Service.Updater]), p.Services.Enabled);
-        // the limit holds whatever the person's settings ask for
-        Assert.False(p.Services.LimitedBy(ServicesPlan.All).Allows(Service.Updater));
+        Assert.True(p.Services.Allows(Service.Updater));
+        Assert.False(p.Distribution.HasOwnUpdater());
         // a dev copy of either version stays offline
         var dev = Plan(RepoRelease with { Distribution = Distribution.Store }, null, Dev);
         Assert.Equal(ServicesPlan.None, dev.Services);
@@ -96,6 +99,9 @@ public class LaunchModeTests
         const string clicked = "----AppNotificationActivated:";
         Assert.Equal(Plan(Installed), Plan(Installed, [clicked]));
         Assert.Equal(Plan(Installed), Plan(Installed, [clicked, "-Embedding"]));
+        // and the person's sign-in
+        Assert.Equal(Plan(Installed), Plan(Installed, [LaunchPlan.AtSignIn]));
+        Assert.IsType<LaunchError.UnknownArgument>(Refused(() => Plan(Installed, [LaunchPlan.AtSignIn, "x"])));
         foreach (var args in new string[][] { [clicked, "x"], [clicked + "x"], ["-Embedding"], [clicked, "-Embedding", "x"] })
             Assert.IsType<LaunchError.UnknownArgument>(Refused(() => Plan(Installed, args)));
         // a dev build still needs its opt-in

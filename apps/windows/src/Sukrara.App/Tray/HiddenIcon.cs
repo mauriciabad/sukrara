@@ -45,10 +45,16 @@ sealed class HiddenIcon(Func<bool?> ask, TimeSource? clock = null)
     /// <summary>A new icon goes behind the ^ and stays there until its switch is on.</summary>
     internal static bool? Of(IEnumerable<Entry> icons, string program)
     {
-        var ours = icons.Where(i => i.Id == TrayIcon.Id
-            && string.Equals(i.Program, program, StringComparison.OrdinalIgnoreCase)).ToList();
+        var ours = icons.Where(i => i.Id == TrayIcon.Id && IsOf(i.Program, program)).ToList();
         return ours.Count == 0 ? null : ours.All(i => i.Shown is null or 0);
     }
+
+    /// <summary>Windows writes a program under one of its own folders as <c>{the folder's GUID}\the rest</c>: the Microsoft Store's
+    /// version is in Program Files.</summary>
+    static bool IsOf(string? written, string program) =>
+        written is ['{', ..] && written.IndexOf('}') is > 0 and var end
+            ? program.EndsWith(written[(end + 1)..], StringComparison.OrdinalIgnoreCase)
+            : string.Equals(written, program, StringComparison.OrdinalIgnoreCase);
 
     static List<Entry> Read()
     {
