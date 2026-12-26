@@ -28,7 +28,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Antes hay que descargar: %@"
+            "value" : "Antes hay que descargar el %@"
           }
         }
       }
@@ -44,7 +44,23 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: ya está en este Mac. Pulsa el micrófono para hablar"
+            "value" : "El %@ ya está en este Mac. Pulsa el micrófono para hablar"
+          }
+        }
+      }
+    },
+    "%@ of %@? That's what you usually take of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@? That's what you usually take of %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ de %@? Es lo que sueles ponerte de %@"
           }
         }
       }
@@ -60,23 +76,23 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha descargado: %@. Inténtalo otra vez"
+            "value" : "No se ha descargado el %@. Inténtalo otra vez"
           }
         }
       }
     },
-    "%@: another time. Add it after saving this" : {
+    "%@ · %@: comes next, once this is saved" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: another time. Add it after saving this"
+            "value" : "%@ · %@: comes next, once this is saved"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: a otra hora. Añádelo después de guardar esto"
+            "value" : "%@ · %@: viene después, al guardar esto"
           }
         }
       }
@@ -97,6 +113,22 @@
         }
       }
     },
+    "Check it, then save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check it, then save"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruébalo y guarda"
+          }
+        }
+      }
+    },
     "Check the amount" : {
       "localizations" : {
         "en" : {
@@ -109,22 +141,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprueba la cantidad"
-          }
-        }
-      }
-    },
-    "Check what was filled in, then save" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check what was filled in, then save"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprueba lo que se ha rellenado y guarda"
           }
         }
       }
@@ -177,18 +193,34 @@
         }
       }
     },
-    "Downloading" : {
+    "Downloading %@…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Downloading"
+            "value" : "Downloading %@…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargando"
+            "value" : "Descargando el %@…"
+          }
+        }
+      }
+    },
+    "Filled in by your voice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filled in by your voice"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellenado con tu voz"
           }
         }
       }
@@ -305,6 +337,38 @@
         }
       }
     },
+    "Listening… %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listening… %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuchando… %@"
+          }
+        }
+      }
+    },
+    "long-acting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "long-acting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lenta"
+          }
+        }
+      }
+    },
     "Needs macOS 26" : {
       "localizations" : {
         "en" : {
@@ -321,34 +385,34 @@
         }
       }
     },
-    "No microphone found" : {
+    "No microphone found. You can type the sentence instead" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No microphone found"
+            "value" : "No microphone found. You can type the sentence instead"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha encontrado ningún micrófono"
+            "value" : "No se ha encontrado ningún micrófono. También puedes escribir la frase"
           }
         }
       }
     },
-    "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs" : {
+    "No treatment heard. Say, for example: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"
+            "value" : "No treatment heard. Say, for example: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: «%@»"
           }
         }
       }
@@ -449,18 +513,50 @@
         }
       }
     },
-    "Say or type: 4 rapid and 18 long-acting" : {
+    "Only for treatments" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say or type: 4 rapid and 18 long-acting"
+            "value" : "Only for treatments"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di o escribe: 4 de rápida y 18 de lenta"
+            "value" : "Solo para los tratamientos"
+          }
+        }
+      }
+    },
+    "rapid" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rapid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rápida"
+          }
+        }
+      }
+    },
+    "Say or type: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say or type: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di o escribe: %@"
           }
         }
       }
@@ -737,18 +833,18 @@
         }
       }
     },
-    "The other insulin has that same amount. Is it one of them, or both?" : {
+    "The other insulin has that same amount. If you took only one, remove the other" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The other insulin has that same amount. Is it one of them, or both?"
+            "value" : "The other insulin has that same amount. If you took only one, remove the other"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
+            "value" : "La otra insulina tiene esa misma cantidad. Si solo te has puesto una, quita la otra"
           }
         }
       }
@@ -769,18 +865,18 @@
         }
       }
     },
-    "This Mac can't understand %@" : {
+    "This Mac can't understand %@. You can type the sentence instead" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Mac can't understand %@"
+            "value" : "This Mac can't understand %@. You can type the sentence instead"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este Mac no entiende: %@"
+            "value" : "Este Mac no entiende el %@. También puedes escribir la frase"
           }
         }
       }
@@ -1409,18 +1505,34 @@
         }
       }
     },
-    "Two amounts of the same kind. Say one" : {
+    "Two amounts of the same kind. Say the total" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Two amounts of the same kind. Say one"
+            "value" : "Two amounts of the same kind. Say the total"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dos cantidades del mismo tipo. Di una"
+            "value" : "Dos cantidades del mismo tipo. Di el total"
+          }
+        }
+      }
+    },
+    "Undo what you said" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo what you said"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer lo que has dicho"
           }
         }
       }
@@ -1501,22 +1613,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "También puedes escribir la frase."
-          }
-        }
-      }
-    },
-    "You usually take this amount of the other insulin" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You usually take this amount of the other insulin"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta cantidad es la habitual de tu otra insulina"
           }
         }
       }
@@ -19909,66 +20005,66 @@
         }
       }
     },
-    "“%@” is what the food weighs. How many grams of carbs?" : {
+    "“%@” is what the food weighs. Say its carbs: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” is what the food weighs. How many grams of carbs?"
+            "value" : "“%@” is what the food weighs. Say its carbs: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"
+            "value" : "«%@» es lo que pesa la comida. Di sus hidratos: «%@»"
           }
         }
       }
     },
-    "“%@”: how much?" : {
+    "“%@” of what? Say the amount and the kind together: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”: how much?"
+            "value" : "“%@” of what? Say the amount and the kind together: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@»: ¿cuánto?"
+            "value" : "¿«%@» de qué? Di la cantidad y el tipo juntos: «%@»"
           }
         }
       }
     },
-    "“%@”: is that each, or all of it?" : {
+    "“%@”: each, or all of it? Say the total: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”: is that each, or all of it?"
+            "value" : "“%@”: each, or all of it? Say the total: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@»: ¿es cada uno o todo junto?"
+            "value" : "«%@»: ¿cada uno o todo junto? Di el total: «%@»"
           }
         }
       }
     },
-    "“%@”: rapid, long-acting or carbs?" : {
+    "“%@”: the amount is missing. Say both together: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”: rapid, long-acting or carbs?"
+            "value" : "“%@”: the amount is missing. Say both together: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@»: ¿rápida, lenta o hidratos?"
+            "value" : "«%@»: falta la cantidad. Di las dos cosas juntas: «%@»"
           }
         }
       }

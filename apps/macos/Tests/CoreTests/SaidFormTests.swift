@@ -92,4 +92,31 @@ import Testing
         #expect(form.odd[.rapid] != nil)
         #expect(form.unclear != nil)
     }
+
+    /// A warning stays at its amount until that one is changed, by hand or by another sentence.
+    @Test func marksStay() {
+        let usual = UsualAmounts(rapid: [4, 5, 6, 4, 5, 6, 7, 4], long: [22, 22, 22, 22, 22])
+        let odd = say("22 de rápida", usual: usual)
+        let more = say("30 gramos de hidratos", to: odd, usual: usual)
+        #expect(more.odd[.rapid] == odd.odd[.rapid] && more.filled == [.rapid, .carbs])
+        var fields = more.fields
+        fields.carbs = "35"
+        let byHand = more.typed(.carbs, fields: fields, when: more.when)
+        #expect(byHand.fields.carbs == "35" && byHand.odd[.rapid] != nil && byHand.filled == [.rapid])
+        #expect(say("6 de rápida", to: byHand, usual: usual).odd[.rapid] == nil)
+        fields.rapid = "2"
+        #expect(byHand.typed(.rapid, fields: fields, when: more.when).odd.isEmpty)
+    }
+
+    /// What was said with another time comes next, with that time.
+    @Test func theOtherTimeComesNext() throws {
+        let form = say("Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos")
+        #expect(form.filledTime)
+        let next = try #require(form.afterSaving(numbers: Locale(identifier: "es_ES")))
+        #expect(next.fields == .init(carbs: "45") && next.when.pick == .now && next.filled == [.carbs])
+        #expect(!next.filledTime && next.afterSaving() == nil)
+        // said meanwhile, it is no longer left out
+        #expect(say("45 gramos de hidratos", to: form).otherTime.isEmpty)
+        #expect(say("6 de rápida").afterSaving() == nil)
+    }
 }

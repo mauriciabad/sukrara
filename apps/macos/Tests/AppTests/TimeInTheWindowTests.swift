@@ -30,8 +30,11 @@ import Testing
 
     final class Host {
         let window: NSWindow
+        /// The microphone stands at the end of the title line, after the time.
+        let hasMicrophone: Bool
 
         init(_ view: some View) async throws {
+            hasMicrophone = view is AddTreatmentView
             _ = TestApp.shared
             window = InvisibleWindow(
                 contentViewController: NSHostingController(
@@ -84,6 +87,18 @@ import Testing
             try await settle()
         }
 
+        /// Return or Escape to the window itself: `key` goes through the app, which passes it on once the window was clicked.
+        @discardableResult func press(_ character: String, _ code: UInt16) async throws -> Bool {
+            let took = window.performKeyEquivalent(
+                with: try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: character,
+                        charactersIgnoringModifiers: character, isARepeat: false, keyCode: code)))
+            try await settle()
+            return took
+        }
+
         func escape() async throws { try await key("\u{1b}", 53) }
         func enter() async throws { try await key("\r", 36) }
         func tab() async throws { try await key("\t", 48) }
@@ -94,10 +109,10 @@ import Testing
             _ = try await becomes { rows.count == 3 }
         }
 
-        /// A click on the time button, at the end of the title line.
+        /// A click on the time button, at the end of the title line but for the microphone.
         func clickTime() async throws {
             let was = rows.count
-            try click(window.contentLayoutRect.maxX - 45, window.contentLayoutRect.maxY - 34)
+            try click(window.contentLayoutRect.maxX - (hasMicrophone ? 95 : 45), window.contentLayoutRect.maxY - 34)
             _ = try await becomes { rows.count != was }
             try await settle()
         }
@@ -525,14 +540,14 @@ import Testing
         #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "4" } })
         try await Task.sleep(for: .milliseconds(400))
         // Return on the 4: the last words make it 40, which nobody has seen
-        try await host.key("\r", 36)
+        #expect(try await host.press("\r", 36))
         #expect(try await host.becomes { voice.state == .off })
         try await host.settle()
         #expect(got.saved.isEmpty)
         #expect(voice.form?.fields.rapid == "40")
         // seen, and Return again
         try await Task.sleep(for: .milliseconds(400))
-        try await host.key("\r", 36)
+        #expect(try await host.press("\r", 36))
         #expect(try await host.becomes { !got.saved.isEmpty })
         #expect(got.saved.first?.map(\.a) == [40])
         #expect(got.saved.count == 1 && got.cancelled == 0)
@@ -554,15 +569,15 @@ import Testing
         voice.start(SaidForm())
         #expect(try await host.becomes { voice.form?.fields.rapid == "4" })
         try await Task.sleep(for: .milliseconds(300))
-        try await host.key("\r", 36)
+        #expect(try await host.press("\r", 36))
         #expect(try await host.becomes { voice.state == .finishing })
-        try await host.key("\u{1b}", 53)
+        #expect(try await host.press("\u{1b}", 53))
         #expect(try await host.becomes { voice.state == .off })
         try await host.settle()
         #expect(got.saved.isEmpty)
         #expect(got.cancelled == 0)
         // the next one leaves the form
-        try await host.key("\u{1b}", 53)
+        #expect(try await host.press("\u{1b}", 53))
         #expect(try await host.becomes { got.cancelled == 1 })
         #expect(got.saved.isEmpty)
     }
@@ -586,5 +601,45 @@ import Testing
         #expect(try await host.becomes { voice.problem == .interrupted })
         #expect(voice.state == .off && voice.form?.fields.rapid == "4")
         #expect(try await host.becomes { !listener.isListening })
+    }
+
+    /// A pump user's two sides (#200): something said on *Treatment* that was hidden behind *Set* before it could be read. Save on
+    /// *Set*, and the Return held or the second click that goes on to *Treatment*'s Save doesn't save it.
+    @Test func aSpokenAmountBehindTheSetIsRead() async throws {
+        let got = Got()
+        var sets = 0
+        let quick = QuickActions(
+            now: {
+                SetNow(
+                    offer: SetChoice(sets: [MySet(id: "minimed-extended", days: 7)], next: "minimed-extended"),
+                    part: nil)
+            },
+            save: { _, _ in
+                sets += 1
+                return true
+            })
+        quick.start()
+        let voice = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "en_US"),
+            patience: .init(reading: .seconds(1)))
+        let host = try await Host(
+            AddTreatmentView(
+                focus: .carbs, quick: quick, voice: voice,
+                save: { entries, _ in got.saved.append(entries) }, cancel: { got.cancelled += 1 }))
+        defer { host.close() }
+        voice.type("4 de rápida", in: SaidForm())
+        #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "4" } })
+        quick.side = .set
+        try await Task.sleep(for: .milliseconds(1300))
+        #expect(try await host.press("\r", 36))
+        #expect(try await host.becomes { sets == 1 && quick.side == .treatment })
+        // Return still held
+        #expect(try await host.press("\r", 36))
+        #expect(try await host.press("\r", 36))
+        #expect(got.saved.isEmpty)
+        try await Task.sleep(for: .milliseconds(1200))
+        try await host.clickSave()
+        #expect(try await host.becomes { got.saved.map { $0.map(\.a) } == [[4]] })
+        #expect(sets == 1)
     }
 }

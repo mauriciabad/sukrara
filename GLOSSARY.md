@@ -175,6 +175,10 @@ símbolo, leyenda
 Something a person took and logged: rapid insulin, long-acting insulin or carbs; a note counts too.
 _Avoid_: event, entry · evento, entrada, anotación
 
+**Say a treatment** · Decir un tratamiento:
+Speaking one so that the form fills in. On the Mac the button has macOS's own names: *Start Dictation*, *Stop Dictation* · *Iniciar dictado*, *Detener dictado*.
+_Avoid_: voice command, voice input · comando de voz, entrada de voz
+
 **Rapid insulin** · Insulina rápida:
 Insulin for meals and corrections. Short: **rapid** · **rápida**.
 _Avoid_: bolus insulin, fast-acting insulin · insulina de acción rápida

@@ -11,6 +11,8 @@ public struct SaidForm: Equatable, Sendable {
     public var when: TreatmentForm.When
     /// The fields the sentence filled in.
     public var filled: Set<Treatment.Kind> = []
+    /// It filled in the time too.
+    public var filledTime = false
     /// Amounts this person doesn't usually log, to be marked at their field.
     public var odd: [Treatment.Kind: OddAmount] = [:]
     /// What wasn't understood, or isn't clear; nil = nothing.
@@ -36,14 +38,26 @@ public struct SaidForm: Equatable, Sendable {
                 text, language: language, now: now, zone: zone, usual: usual, before: form.treatments)
             return (form.with(said, numbers: numbers), said.corrects)
         }
+        // what was marked before stays so, while its amount does
+        func marked(_ form: SaidForm) -> SaidForm {
+            var form = form
+            for kind in self.filled.subtracting(form.filled) where form.amount(kind) == amount(kind) {
+                form.filled.insert(kind)
+                form.odd[kind] = self.odd[kind]
+            }
+            form.filledTime = form.filledTime || filledTime && form.when == when
+            form.otherTime = otherTime.filter { !form.filled.contains($0.kind) } + form.otherTime
+            return form
+        }
         let whole = read(parts.joined(separator: " "), into: self).form
-        guard whole.unclear != nil, parts.count > 1 else { return whole }
-        var form = self, filled: Set<Treatment.Kind> = [], odd: [Treatment.Kind: OddAmount] = [:]
+        guard whole.unclear != nil, parts.count > 1 else { return marked(whole) }
+        var form = SaidForm(fields: fields, when: when), filled: Set<Treatment.Kind> = []
+        var odd: [Treatment.Kind: OddAmount] = [:]
         for part in parts {
             let (next, corrects) = read(part, into: form)
             let clear = (next.unclear == nil || next.unclear?.why == .odd) && next.otherTime.isEmpty
             // an amount said again without a *no*: both of them, or the last?
-            guard clear, corrects || filled.isDisjoint(with: next.filled) else { return whole }
+            guard clear, corrects || filled.isDisjoint(with: next.filled) else { return marked(whole) }
             form = next
             filled.formUnion(next.filled)
             for kind in next.filled { odd[kind] = next.odd[kind] }
@@ -51,6 +65,29 @@ public struct SaidForm: Equatable, Sendable {
         form.filled = filled.filter { form.amount($0) != nil }
         form.odd = odd.filter { form.filled.contains($0.key) }
         form.unclear = form.odd.isEmpty ? nil : Unclear(why: .odd)
+        form.filledTime = form.when != when
+        return marked(form)
+    }
+
+    /// The form as it is on screen after `kind` (nil: the time or the note) was typed in by hand: only its mark goes.
+    public func typed(_ kind: Treatment.Kind?, fields: TreatmentForm.Fields, when: TreatmentForm.When) -> SaidForm {
+        var form = self
+        form.fields = fields
+        if form.when != when { form.filledTime = false }
+        form.when = when
+        guard let kind else { return form }
+        form.filled.remove(kind)
+        form.odd[kind] = nil
+        return form
+    }
+
+    /// Once this form is saved: a new one with what was said with another time; nil = nothing was.
+    public func afterSaving(numbers: Locale = .current) -> SaidForm? {
+        guard let first = otherTime.first else { return nil }
+        var form = SaidForm()
+        form.fill(otherTime, numbers)
+        form.when.pick = first.time ?? .now
+        form.filledTime = first.time != nil
         return form
     }
 
@@ -65,17 +102,23 @@ public struct SaidForm: Equatable, Sendable {
         let unclear = said.unclear?.why == .time
         // no time said: it is the form's, unless another one of the sentence has its own
         let timed = !unclear && said.treatments.contains { $0.time != nil }
-        for treatment in said.treatments {
-            guard unclear || treatment.time == first.time else {
-                form.otherTime.append(treatment)
+        form.fill(said.treatments, numbers, anyTime: unclear)
+        if timed { form.when.pick = first.time ?? .now }
+        form.filledTime = first.time != nil && !unclear
+        return form
+    }
+
+    /// Those with the first one's time go into the fields, the others are left out.
+    private mutating func fill(_ treatments: [SaidTreatment], _ numbers: Locale, anyTime: Bool = false) {
+        for treatment in treatments {
+            guard anyTime || treatment.time == treatments[0].time else {
+                otherTime.append(treatment)
                 continue
             }
-            form.set(treatment.kind, AmountText.of(treatment.amount, locale: numbers))
-            form.filled.insert(treatment.kind)
-            form.odd[treatment.kind] = treatment.odd
+            set(treatment.kind, AmountText.of(treatment.amount, locale: numbers))
+            filled.insert(treatment.kind)
+            odd[treatment.kind] = treatment.odd
         }
-        if timed { form.when.pick = first.time ?? .now }
-        return form
     }
 
     /// The amounts in the form, which *no, eran 9* corrects.

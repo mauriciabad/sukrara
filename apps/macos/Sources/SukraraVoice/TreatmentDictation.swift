@@ -58,6 +58,8 @@ public final class TreatmentDictation {
     /// The line with the sentence shows, from the first press until the form is saved or closed.
     public private(set) var isShown = false
     @ObservationIgnored private var wasSeen = false
+    /// Something was typed in the form since the sentence.
+    @ObservationIgnored private var byHand = false
     /// Ended by hand or given up, not by its last words.
     @ObservationIgnored private var cuts = 0
     /// When the sentence last changed the form, or what is said about it.
@@ -95,11 +97,12 @@ public final class TreatmentDictation {
     /// Listens, filling in `form` as it is now. Asks for the microphone the first time.
     public func start(_ form: SaidForm) {
         guard state == .off else { return }
-        before = SaidForm(fields: form.fields, when: form.when)
+        before = marks(on: form)
         self.form = nil
         problem = nil
         sentence = ""
         isShown = true
+        byHand = false
         state = .starting
         work = Task { await listen() }
     }
@@ -186,10 +189,45 @@ public final class TreatmentDictation {
         problem = nil
     }
 
+    /// `kind` (nil: the time or the note) was typed in by hand; `shown` = the form with it. The microphone closes, a download goes
+    /// on, and only that one's mark goes: what is odd elsewhere, or was left out, stays said.
+    public func typed(_ kind: Treatment.Kind?, shown: SaidForm) {
+        closeMicrophone()
+        byHand = true
+        form = form?.typed(kind, fields: shown.fields, when: shown.when)
+        if problem == .nothingHeard || problem == .interrupted { problem = nil }
+    }
+
+    /// The form is saved. True: something was said with another time, and it is in the form now.
+    public func saved() -> Bool {
+        let next = form?.afterSaving(numbers: numbers)
+        close()
+        guard let next else { return false }
+        isShown = true
+        form = next
+        before = next
+        changed = .now
+        return true
+    }
+
+    /// The form is on screen again after something else had its place: what is in it has to be read anew.
+    public func cameBack() {
+        if form != nil || changed != nil { changed = .now }
+    }
+
+    private func marks(on form: SaidForm) -> SaidForm {
+        guard var marked = self.form, marked.fields == form.fields, marked.when == form.when else {
+            return SaidForm(fields: form.fields, when: form.when)
+        }
+        marked.unclear = nil
+        return marked
+    }
+
     /// The sentence was typed or corrected by hand; `form` = the one on screen when nothing was said before.
     public func type(_ text: String, in form: SaidForm) {
-        if self.form == nil { before = SaidForm(fields: form.fields, when: form.when) }
-        cancel()
+        if self.form == nil || byHand { before = marks(on: form) }
+        byHand = false
+        closeMicrophone()
         problem = nil
         sentence = text
         isShown = true

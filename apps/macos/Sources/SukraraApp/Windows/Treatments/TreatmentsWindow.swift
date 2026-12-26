@@ -82,6 +82,8 @@ public struct AddTreatmentView: View {
     @State private var next: Asked?
     /// *Save* waits for the last words said.
     @State private var saying = false
+    /// The form is going: nothing more is told to VoiceOver.
+    @State private var leaving = false
     /// *Save* came before what was filled in could be read: it says so and waits for another press.
     @State private var checkFirst = false
     @FocusState private var focus: Treatment.Kind?
@@ -164,8 +166,8 @@ public struct AddTreatmentView: View {
                 if let q = setShown {
                     q.when = $0
                 } else {
-                    voice?.typed()
                     when = $0
+                    voice?.typed(nil, shown: shown)
                 }
             })
     }
@@ -174,14 +176,18 @@ public struct AddTreatmentView: View {
     private var shown: SaidForm { SaidForm(fields: fields, when: when) }
 
     /// A field typed in by hand: that is what counts from then on, and the microphone closes.
-    private func typed(_ field: WritableKeyPath<TreatmentForm.Fields, String>) -> Binding<String> {
+    private func typed(_ field: WritableKeyPath<TreatmentForm.Fields, String>, _ kind: Treatment.Kind? = nil)
+        -> Binding<
+            String
+        >
+    {
         Binding(
             get: { fields[keyPath: field] },
             set: {
                 guard $0 != fields[keyPath: field] else { return }
                 checkFirst = false
-                voice?.typed()
                 fields[keyPath: field] = $0
+                voice?.typed(kind, shown: shown)
             })
     }
 
@@ -219,7 +225,8 @@ public struct AddTreatmentView: View {
             .background(WindowVisibility { voice?.window(seen: $0) })
             .onDisappear {
                 saying = false
-                voice?.cancel()
+                leaving = true
+                voice?.closeMicrophone()
             }
             .animation(reduceMotion ? nil : .snappy, value: checkFirst)
             .onChange(of: ringing()) { old, new in if !new.isSubset(of: old) { voice?.interrupt() } }
@@ -231,7 +238,8 @@ public struct AddTreatmentView: View {
             }
             .onAppear { if setShown == nil, !timeOpen { focus = initialFocus } }
             .onChange(of: quick?.side) { _, side in
-                voice?.cancel()
+                voice?.closeMicrophone()
+                if side == .treatment { voice?.cameBack() }
                 timeOpen = false
                 focus = side == .set ? nil : initialFocus
             }
@@ -318,28 +326,28 @@ public struct AddTreatmentView: View {
                     Text(L10n.t("Add Treatment")).font(.title2.weight(.semibold))
                 }
                 Spacer()
-                if setShown == nil {
-                    DictateButton(voice: voice, greyed: voiceGreyed, press: dictate)
-                }
                 WhenButton(when: shownWhen.wrappedValue, now: now, open: timeOpen) {
                     if timeOpen { fold() } else { unfold() }
                 }
+                .modifier(BySpeech(filled: setShown == nil && voice?.form?.filledTime == true))
+                DictateButton(voice: voice, greyed: voiceGreyed, press: dictate)
             }
             if timeOpen {
                 WhenPicker(when: shownWhen, now: now, done: fold, submit: commit)
                     .transition(WhenPicker.transition(reduceMotion: reduceMotion))
             }
             if strip, let voice {
-                SaidStrip(voice: voice, form: shown, submit: commit, escape: escape ?? leave).transition(.opacity)
+                SaidStrip(voice: voice, form: shown, silent: saying || leaving, submit: commit, escape: escape ?? leave)
+                    .transition(.opacity)
             }
             if let q = setShown, q.choosing {
                 cards(q)
             } else {
                 // the amounts keep their room under the set, so the window keeps its size between the sides
                 HStack(alignment: .top, spacing: 8) {
-                    amount(.rapid, typed(\.rapid))
-                    amount(.long, typed(\.long))
-                    amount(.carbs, typed(\.carbs))
+                    amount(.rapid, typed(\.rapid, .rapid))
+                    amount(.long, typed(\.long, .long))
+                    amount(.carbs, typed(\.carbs, .carbs))
                 }
                 .opacity(setShown == nil ? 1 : 0)
                 .disabled(setShown != nil)
@@ -362,10 +370,11 @@ public struct AddTreatmentView: View {
                         .accessibilityLabel(L10n.t("\(Treatment.noteBytes - bytes) characters left"))
                 }
             }
-            if setShown == nil, let q = quietLine {
-                Label(q, systemImage: "bell.slash").foregroundStyle(.secondary)
+            // its room is kept once the sentence's line is open: *Save* doesn't move as the form fills in
+            if setShown == nil, quietLine != nil || strip {
+                Label(quietLine ?? " ", systemImage: "bell.slash").foregroundStyle(.secondary)
+                    .opacity(quietLine == nil ? 0 : 1).accessibilityHidden(quietLine == nil)
             }
-            if checkFirst, setShown == nil { Label(Self.checkText, systemImage: "eye") }
             if let q = setShown, let problem = q.problem {
                 Text(SetChangeText.problem(problem, q.now().word)).font(.callout).foregroundStyle(.red)
             }
@@ -377,6 +386,7 @@ public struct AddTreatmentView: View {
                 L10n.t("Save"), greyed: greyed(now), escape: escape, cancel: leave,
                 confirm: commit
             ) {
+                if checkFirst, setShown == nil { Label(Self.checkText, systemImage: "eye").font(.callout) }
                 if let q = setShown, let stored = q.stored {
                     Button(role: .destructive) {
                         store(q, or: .notDeleted) { await q.delete(stored) }
@@ -404,15 +414,15 @@ public struct AddTreatmentView: View {
         timeOpen = true
     }
 
-    /// What Escape closes first: the time, or the sets' cards.
+    /// What Escape closes first: the microphone, the time, or the sets' cards.
     private var escape: (() -> Void)? {
-        if timeOpen { return fold }
-        if let voice, voice.state != .off {
+        if let voice, voice.isOn || voice.state == .finishing {
             return {
                 saying = false
                 voice.cancel()
             }
         }
+        if timeOpen { return fold }
         guard let q = setShown, q.choosing else { return nil }
         return { q.choosing = false }
     }
@@ -420,7 +430,8 @@ public struct AddTreatmentView: View {
     /// *Cancel*: also of a *Save* that still waits for the last words.
     private func leave() {
         saying = false
-        voice?.cancel()
+        leaving = true
+        voice?.closeMicrophone()
         cancel()
     }
 
@@ -438,7 +449,8 @@ public struct AddTreatmentView: View {
 
     private var voiceGreyed: Greyed? {
         if let noVoice { return Greyed(reason: noVoice) }
-        if case .downloading = voice?.state { return .during(true) }
+        if setShown != nil { return Greyed(reason: L10n.t("Only for treatments")) }
+        if let voice, case .downloading = voice.state { return Greyed(reason: SaidStrip.downloading(voice)) }
         return nil
     }
 
@@ -458,7 +470,7 @@ public struct AddTreatmentView: View {
         return t.k == .long ? L10n.t("\(a) long-acting at \(at)") : L10n.t("\(a) rapid at \(at)")
     }
 
-    private static func units(_ a: Double, spoken: Bool) -> String {
+    static func units(_ a: Double, spoken: Bool) -> String {
         let n = TreatmentsView.amount(a)
         if !spoken { return "\(n)u" }
         return n == "1" ? L10n.t("1 unit") : L10n.t("\(n) units")
@@ -467,6 +479,13 @@ public struct AddTreatmentView: View {
     private func finish(_ entries: [Treatment]) {
         asked = nil
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        // what was said with another time comes next
+        if let voice, voice.form?.otherTime.isEmpty == false {
+            save(entries, false)
+            _ = voice.saved()
+            fields.note = ""
+            return
+        }
         // the set side still holds something she typed or picked: it shows instead of closing
         if let quick, quick.touched {
             save(entries, false)
@@ -497,6 +516,7 @@ public struct AddTreatmentView: View {
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         if fields != TreatmentForm.Fields() {
             q.start()
+            voice?.cameBack()
             q.side = .treatment
             return
         }
@@ -511,18 +531,9 @@ public struct AddTreatmentView: View {
         return VStack(alignment: .leading, spacing: 4) {
             kindLabel(k)
             AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus)
-            if let odd = voice?.form?.odd[k] {
-                Text(SaidText.odd(odd)).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            // what the voice filled in, to be looked at before *Save*
-            if voice?.form?.filled.contains(k) == true {
-                RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.14)).padding(-3).transition(.opacity)
-            }
-        }
+        .modifier(BySpeech(filled: voice?.form?.filled.contains(k) == true))
     }
 
     /// Why Save can't be pressed, said by a click on it: nothing typed, an amount over its limit, a logged change not
@@ -561,7 +572,7 @@ public struct AddTreatmentView: View {
                     log(at: d)
                 } else {
                     checkFirst = true
-                    AccessibilityNotification.Announcement(Self.checkText).post()
+                    AccessibilityNotification.Announcement("\(SaidStrip.spoken(voice)). \(Self.checkText)").post()
                 }
             }
             return
@@ -569,7 +580,7 @@ public struct AddTreatmentView: View {
         log(at: d)
     }
 
-    private static var checkText: String { L10n.t("Check what was filled in, then save") }
+    private static var checkText: String { L10n.t("Check it, then save") }
 
     private func log(at d: Date) {
         guard let t = when.resolve(now: Int64(d.timeIntervalSince1970)) else { return }
@@ -582,6 +593,21 @@ public struct AddTreatmentView: View {
             return
         }
         finish(entries)
+    }
+}
+
+/// What the voice filled in, to be looked at before *Save*: tinted, and VoiceOver says it.
+private struct BySpeech: ViewModifier {
+    let filled: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHint(filled ? L10n.t("Filled in by your voice") : "")
+            .background {
+                if filled {
+                    RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.14)).padding(-3).transition(.opacity)
+                }
+            }
     }
 }
 

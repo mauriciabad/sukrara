@@ -181,6 +181,43 @@ import Testing
         #expect(await d.maySave(both))
     }
 
+    /// By hand in one field: the microphone closes, a download goes on, the other marks stay, and the sentence typed next starts
+    /// from what is on screen.
+    @Test func handsAndVoiceTogether() async throws {
+        let d = try await heard(SyntheticListener([["4 de rápida"]]))
+        d.typed(.carbs, shown: SaidForm(fields: .init(rapid: "4", carbs: "30")))
+        #expect(!d.isOn && d.form?.filled == [.rapid] && d.form?.fields.carbs == "30")
+        d.type("18 de lenta", in: SaidForm(fields: .init(rapid: "4", carbs: "30")))
+        #expect(d.form?.fields == .init(rapid: "4", long: "18", carbs: "30") && d.form?.filled == [.rapid, .long])
+        d.typed(.rapid, shown: SaidForm(fields: .init(rapid: "5", long: "18", carbs: "30")))
+        #expect(d.form?.filled == [.long])
+        let slow = TreatmentDictation(
+            listener: SyntheticListener(ready: ["ca": .needsDownload], pace: .milliseconds(40)), language: "ca",
+            numbers: Locale(identifier: "es_ES"))
+        slow.download()
+        slow.typed(.carbs, shown: SaidForm(fields: .init(carbs: "30")))
+        slow.type("4 de ràpida", in: SaidForm(fields: .init(carbs: "30")))
+        try await settled(slow)
+        #expect(slow.problem == .downloaded && slow.form?.fields == .init(rapid: "4", carbs: "30"))
+    }
+
+    /// Saved: what was said with another time is in the form next, and has to be read too. Back on screen: read anew.
+    @Test func whatComesNextIsReadToo() async throws {
+        let d = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(reading: .milliseconds(200)))
+        d.type("Me he puesto 4 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
+        #expect(d.saved())
+        let next = SaidForm(fields: .init(carbs: "45"))
+        #expect(d.form?.fields == next.fields && d.isShown)
+        #expect(await !d.maySave(next))
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(next))
+        d.cameBack()
+        #expect(await !d.maySave(next))
+        #expect(!d.saved() && !d.isShown && d.form == nil)
+    }
+
     /// A sentence typed is held to the same.
     @Test func typedSentences() async throws {
         let d = TreatmentDictation(
