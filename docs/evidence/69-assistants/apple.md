@@ -126,7 +126,7 @@ that morning, so the numbers compare recognisers and are no rate.
 | the same, given our words (`contextualStrings`) | 48 / 14, wrong 0 / 6 | 23 / 10 | 39 / 27 |
 | the same, with a language model of our sentences | 44 / 10, wrong 0 / 4 | can't be built | not tried |
 
-With the rules as they are now, the whole way from the sound file to the form: of 22 clean Spanish sentences 15 filled in right and the 7 with a brand name or *hocico* asked for
+With the rules as they are now, the whole way from the sound file to the form: of 22 clean Spanish sentences 15 filled in right and the 7 with a brand name or *hocico* (this voice's "5") asked for
 the rest; none was wrong. In Catalan *M'he posat 20 de Toujeo* was heard as *20* and filled in as rapid: a lost word can't be noticed, only seen.
 
 **In Sukrara (Mac).** Added: `SpeechTranscriber` for Spanish and English, `DictationTranscriber` for Catalan, both only on the device (**C**, "SpeechAnalyzer transcriber modules don't send audio data
