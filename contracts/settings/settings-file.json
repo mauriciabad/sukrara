@@ -36,7 +36,7 @@
      "highCheck": true
     }
    },
-   "graph": {
+   "graph": {"iob": true, "pumpLine": true, "setTime": false, "reservoir": true, "battery": false, "placeSetTimeNotification": "on", "placeReservoirNotification": "same", "placeBatteryNotification": "off", "pumpLineKinds": "paused,limited,manual,less", "pumpBands": "paused,limited,manual", "reservoirFormat": "timeFirst", "batteryFormat": "units", "pumpModeNames": "{\"less\":\"Gym\"}", "pumpShape": "cookie", "pumpCorrections": false, "pumpWindow": 60, "pumpScaleAuto": false, "colourTimes": 3, "colourDays": 14, "colourExtra": 0.5, "tipTimes": 1.5, "tipDays": 3, "tipExtra": 0.25, 
     "bandVeryLow": 55, "bandLow": 75, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300,
     "marks": "rapid:point+line+amount,long:point+amount,carbs:point+line+amount,note:point", "lines": "100,180",
     "pumpSets": [{"id": "minimed-mio-advance", "days": 3}],

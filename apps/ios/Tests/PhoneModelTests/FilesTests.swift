@@ -769,7 +769,7 @@ struct FilesTests {
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 49)
+        #expect(found.count == 72)
         #expect(found.stays == ["update.automaticChecks"] && found.unused == 1)
         #expect(found.settings.pump.sets.map(\.id) == ["minimed-mio-advance"] && !found.settings.pump.reminders.daily)
         #expect(found.settings.pens.offer == 12 && found.settings.libreViewEvery == 15)

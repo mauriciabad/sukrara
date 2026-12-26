@@ -273,7 +273,8 @@ private struct TopPage: View {
                 title: "Multiplier", table: "Look",
                 spec: isColour ? SettingsSpec.colourTimes : SettingsSpec.tipTimes,
                 // what is above none but would be no scale can't be chosen
-                room: LevelRoom(over: (least - extra.wrappedValue) / typical - 1e-9), unitName: "×",
+                room: LevelRoom(over: (least - extra.wrappedValue) / typical - 1e-9), isBetweenAlerts: false,
+                unitName: "×",
                 shown: PumpGraphWords.times, level: times, greyed: greyed)
             NumberSection(
                 title: "Days Counted", table: "Look", spec: SettingsSpec.scaleDays, unitName: L10n.t("days"),
@@ -287,7 +288,8 @@ private struct TopPage: View {
                     ?? .unless(times.wrappedValue > 0, "\(L10n.t("Not used with the multiplier at 0"))"))
             NumberSection(
                 title: "Extra", table: "Look", spec: isColour ? SettingsSpec.colourExtra : SettingsSpec.tipExtra,
-                room: LevelRoom(over: least - times.wrappedValue * typical - 1e-9), unitName: isColour ? "u" : "u/h",
+                room: LevelRoom(over: least - times.wrappedValue * typical - 1e-9), isBetweenAlerts: false,
+                unitName: isColour ? "u" : "u/h",
                 shown: isColour ? PumpGraphWords.units : PumpGraphWords.rate, level: extra, greyed: greyed)
             Section {
             } footer: {

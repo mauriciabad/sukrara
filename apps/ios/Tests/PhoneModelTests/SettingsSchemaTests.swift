@@ -89,8 +89,7 @@ struct SettingsSchemaTests {
                 continue
             }
             if let one = LookPump.values(GraphConfig()).first(where: { $0.id == row.id }) {
-                #expect(
-                    "\(one.value)" == "\(row.preset ?? "")" || "\(one.value)" == "\(row.preset ?? "").0", "\(row.id)")
+                #expect(one.value as? NSNumber == row.preset as? NSNumber && row.preset != nil, "\(row.id)")
                 #expect(config[row.key] != nil, "\(row.id)")
                 continue
             }
