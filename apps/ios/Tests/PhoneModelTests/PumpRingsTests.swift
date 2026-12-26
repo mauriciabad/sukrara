@@ -161,8 +161,8 @@ struct PumpRingsTests {
         #expect(world.logic.own.rings.isEmpty, "no pump any more: it is asked again with the next one")
     }
 
-    /// A sensor that this iPhone reads itself is no pump's: it can't ring for this glucose, so a low rings here, the answer goes
-    /// and home doesn't ask.
+    /// A Libre 3 that this iPhone reads itself is no pump's: none can ring for this glucose, so a low rings here and home doesn't
+    /// ask. The answer is kept, and counts again with a glucose that the pump gets too.
     @Test func withItsOwnSensorNoPumpRingsForALow() async {
         let world = await world(about: .tandem, from: .dexcomShare)
         let care = world.logic.parts.pump.care
@@ -173,13 +173,18 @@ struct PumpRingsTests {
         await fall(world, to: 62, pump: false)
         #expect(world.notifier.rang.contains("low"))
         await world.logic.settled()
-        #expect(world.logic.own.rings.isEmpty && !care.asksWhereAlertsRing(world.logic.own))
+        #expect(world.logic.own.rings == [.pump] && world.logic.own.ringsPump == PumpSystem.tandem.rawValue)
 
-        // the same kept answer, from a file or the version before
+        await world.tell(.source(SourceFacts(person: .yours, kind: .dexcomShare)))
+        #expect(world.logic.alerts.ringSettings.rings == [.pump])
+
+        // nobody answered: with one's own sensor home doesn't ask, with the other glucose it does
         var rules = world.logic.own
-        (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.tandem.rawValue)
+        (rules.rings, rules.ringsPump) = ([], "")
         _ = await world.logic.set(alerts: rules)
-        #expect(world.logic.alerts.ringSettings.rings.isEmpty)
+        #expect(care.asksWhereAlertsRing(world.logic.own))
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        #expect(!care.asksWhereAlertsRing(world.logic.own))
     }
 
     /// One's own glucose from one's own other phone: that one rings by its own answer, this one as it is set.

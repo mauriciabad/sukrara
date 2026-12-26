@@ -4,6 +4,37 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.28.6 — 2026-12-26
+
+- **Alerts reach a Pebble.** With Pebble's app, Gravel, microPebble or Gadgetbridge on the phone, Settings › Alerts now suggests *Separate alert
+  notifications*, without which a watch gets hardly any of Sukrara's alerts. With it on, the watch buzzes once for each ring and not every time the
+  glucose moves, a repeat always buzzes, and you can mute with one press: *Mute 30 min* or *Mute 1 h* (#417).
+- **An alert no longer stays silent because another app beeped.** While you dictate to an app or talk to an assistant, Android keeps every
+  notification's sound back, and Sukrara sounds the alert itself. It could take the other app's beep for the alert and stay silent. That could
+  happen to an alert at notification volume: the first one after Sukrara had started, or any whose sound you had picked in Android's settings (#431).
+
+## 0.28.5 — 2026-12-26
+
+- **A very low after a gap no longer leaves the phone dark.** When a very low was the first reading after a gap (*No data*), or came in the same moment as
+  another alert, now and then the phone only rang for a few seconds and its screen stayed dark, without the page that shows the alarm. That came
+  only when it rang again, 5 minutes later. With *Separate alert notifications* on, any
+  alert could go this way, and nothing of it was left on the phone until it rang again. Now an alert stays up, whatever else comes or ends in that
+  moment (#427).
+- **No false *No data* for someone you have just let in.** Their device got the oldest of your last 24 hours first, so *No data* could ring
+  there for a moment, until your glucose of now came. Your phone now sends the newest first, so it helps them with the Sukrara they have.
+- **After you scan your sensor, No data counts from the scan.** If it had already rung and you scanned the sensor again, the next one
+  could take up to an hour. Now the one on screen goes, and if no glucose comes it rings again 20 minutes after the scan, or after the
+  minutes you set (a new sensor: once its warm-up is over). Nor does it ring any more at the scan of a sensor that already runs, when
+  the one before it had ended. Whatever you had muted stays muted ([#416](https://github.com/mauriciabad/sukrara/issues/416)).
+- **Someone you allow without internet, and remove again before there is any, gets nothing.** Their access still went out hours later,
+  before the message that it ended. And **Replace this identity** without internet: cancelled, it no longer tells your followers later
+  that you stopped sharing; carried out, nothing but that still goes out of the old one.
+- **What you log during hours without internet reaches your followers.** A treatment logged, changed or deleted while your phone was offline for
+  over an hour didn't get to them until Sukrara was started again, nor did giving someone access, removing them or letting them add
+  treatments. Now it goes out as soon as there is internet.
+- **Alerts with *System sound* are heard.** If you had chosen *System sound* for your alerts, they showed and vibrated but made no sound, though
+  *Play sound* in the settings did. Now they play your phone's notification sound, or Sukrara's own if your phone has none (#433).
+
 ## 0.28.4 — 2026-12-25
 
 - **Night alerts start as a copy of your alerts by day.** Turn them on for the first time and every alert is at night as you have it by

@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.core.model.pump.PumpRings
 import app.mauri.sukrara.designsystem.alerts.AlertSourcesChoice
 import app.mauri.sukrara.designsystem.alerts.PumpApps
 import app.mauri.sukrara.designsystem.alerts.rememberPumpApp
@@ -40,9 +39,8 @@ internal fun ColumnScope.AlertConfirmStep(
         val careLinkOnly = running.person == Person.Theirs || u.miniMed.careLinkOnly
         NoticeCard(stringResource(if (careLinkOnly) R.string.sh_setup_alerts_carelink else R.string.sh_setup_alerts_minimed))
     }
-    // a pump user's own alarms may ring on the pump or its app already (SPEC §2 "Alert sources"), if it gets this glucose
-    val rings = u.facts.pumpSystem?.let { PumpRings.hears(it, running?.kind) != null } ?: (running?.kind != SourceKind.Sensor)
-    if (u.facts.pump == true && rings && running?.person != Person.Theirs) {
+    // a pump user's own alarms may ring on the pump or its app already (SPEC §2 "Alert sources")
+    if (u.facts.pump == true && running?.person != Person.Theirs) {
         val context = LocalContext.current
         AlertSourcesChoice(
             u.rings,
