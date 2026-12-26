@@ -6374,7 +6374,7 @@ One page (24 KB): the glucose, its trend and the graph. Up and Down: 1, 2 or 3 h
 
 When the watch's clock is set back, faces and app drop the glucose they have until the phone's next message: its age can't be known (`pb_link_tick`).
 
-Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt`, not in the store yet (#423, [68](68-pebble.md); drawn as [SPEC](../contracts/watchface/pebble/SPEC.md) §4, §5 and §8 say; `test/say.c`, `test/screens`).
+Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt` (#423, [68](68-pebble.md); drawn as [SPEC](../contracts/watchface/pebble/SPEC.md) §4, §5 and §8 say; `test/say.c`, `test/screens`).
 
 - *The person*: looks at the wrist for the time, many times a day, and wants the glucose in the same look, without glasses and without a thought. So the number is as tall as the clock on Hills and taller on Tilt, on its range's colour, with
   the range as a word and as a shape too (peaks over it, waves under it), and the picture says where it goes before any digit is read.

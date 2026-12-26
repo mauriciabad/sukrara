@@ -1841,8 +1841,9 @@ page's *Version update pending*, and the first real upload.
 ## Pebble's store
 
 Sukrara's Pebble apps ([68](68-pebble.md)): the watch app, the watch face and the plugin, each a listing of its own. Checked 2026-12-26 by reading
-only: Pebble's guides, the source of its `pebble` tool, public workflows and their runs, the store's public API. **Nothing is published yet, and
-nobody has signed in.**
+only: Pebble's guides, the source of its `pebble` tool, public workflows and their runs, the store's public API. **In the store since
+26 December 2026**, unlisted at first: [Sukrara](https://apps.repebble.com/82b7883a21334dfd97676ab9), [Sukrara Hills](https://apps.repebble.com/4155651f8f7548f58abec041),
+[Sukrara Tilt](https://apps.repebble.com/f951f6054eff4a75be236f81), [Sukrara glucose](https://apps.repebble.com/17d235db86ed48f78eadaf36).
 
 - Free, **no review**: a version is live at once. Pebble can take an app down later. No rule about health apps ([policies](https://developer.repebble.com/legal/program-policies/)).
 - One language (English), one listing for every watch. Only the newest version is given out, so each has to keep every watch.
@@ -1910,7 +1911,7 @@ faces, since nearly everybody who reads them has Pebble's own app.
 
 ### The first publication: the owner's steps
 
-Nothing here before the design is approved and the apps were tried on a wrist.
+Done on 26 December 2026, with version 0.2.0; the owner chose to publish before anybody had it on a wrist. For another app, the same way.
 
 | | Decide | Recommended |
 |---|---|---|
@@ -1923,7 +1924,7 @@ Then, in this order:
 1. **The owner** opens [the dashboard](https://developer.repebble.com/dashboard) in Chrome and signs in with GitHub. Everything after this can be done by an agent in that window.
 2. *Settings*: the name; then *Publish from GitHub Actions*: repository `mauriciabad/sukrara`, workflow `.github/workflows/pebble-store.yml`, branch `main`.
 3. `release.py pebble-app pebble-hills pebble-tilt pebble-plugin`: four GitHub releases with their files, and nothing in the store.
-4. *New* for the app and for each face, *New Plugin* for the plugin: `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
+4. *New* for each, the plugin too: the form knows the kind from the file, shows the icons only for an app and a plugin, and takes a banner for each watch. `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
 5. Their ids into `pebble.json` (`store`): the website then leads to the store instead of the files; the button of `pebble-store.yml`, dry: it has to say that the
    store takes the identity.
 6. Install all four from their links, on a phone that never had them. Then Android's release, then *Listed*.
