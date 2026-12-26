@@ -305,8 +305,9 @@ class ListingTest(World):
         self.assertRegex(ps.text_problems(self.root, "hills")[0], "hills: no listing")
 
     def test_the_first_time_is_by_hand(self):
+        self.edit(ps.REGISTRY, lambda d: next(a for a in d["apps"] if a["app"] == "plugin").update(store=None))
         form = ps.first(self.root, "plugin")
-        self.assertIn("New Plugin", form)
+        self.assertIn("dashboard › New", form)
         self.assertIn("App visibility: Unlisted", form)
         self.assertNotIn("Screenshots", form)
         with self.assertRaisesRegex(ps.Refused, "in the store already"):
