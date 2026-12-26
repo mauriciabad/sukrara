@@ -149,7 +149,7 @@ sealed class OtherVersion(Distribution version, string localAppData)
         Func<(string Title, string Text), bool, bool> Asks, Func<(string Title, string Text), bool> Tells, Action<(string Title, string Text)> Fails,
         Func<LoginItem> Login, Action<string, string> Starts, Func<double, Task> Waits);
 
-    /// <summary>How long (s) the other one may take to come once it was started: right after a sign-in a PC is slow.</summary>
+    /// <summary>How long (s) the other one may take to come: right after a sign-in a PC is slow.</summary>
     const double Comes = 300;
 
     /// <summary>This one is the Sukrara that runs from now on; nothing of its data is read yet, and none of its log written.</summary>
@@ -179,8 +179,8 @@ sealed class OtherVersion(Distribution version, string localAppData)
         {
             if (!starts) talk.Tells(StartsWithNeither);
             if (!standsIn) return;
-            // once the other is there, this one is gone
-            if (alone == Alone.LetsIn && LetIn(talk.Starts)) await talk.Waits(Comes);
+            // once the other is there, this one is gone; Windows may be about to start it too
+            if (alone == Alone.Tells || LetIn(talk.Starts)) await talk.Waits(Comes);
             if (!talk.Tells(WasUsedLast(lastUsed))) return;
             StandsIn(null);
             isUsedNow();

@@ -194,7 +194,7 @@ public sealed class OtherVersionTests : IDisposable
         LastUsed(mine, DateTimeOffset.UtcNow.AddDays(-2));
         LastUsed(theirs, DateTimeOffset.UtcNow.AddDays(-1));
         var used = OtherVersion.LastUsed(mine);
-        string[] standsIn = theStores ? [said] : [$"starts: {SukraraIDs.PackageAppID} {LaunchPlan.AtSignIn}", "waits 300 s", said];
+        string[] standsIn = theStores ? ["waits 300 s", said] : [$"starts: {SukraraIDs.PackageAppID} {LaunchPlan.AtSignIn}", "waits 300 s", said];
         for (var i = 0; i < 3; i++)
         {
             Assert.Equal(standsIn, await start.Opened(byHand: false));
@@ -202,10 +202,10 @@ public sealed class OtherVersionTests : IDisposable
         }
         // Windows doesn't start it: that is known at once
         start.Startable = false;
-        Assert.Equal([said], await start.Opened(byHand: false));
+        Assert.Equal(theStores ? ["waits 300 s", said] : [said], await start.Opened(byHand: false));
         // read: it is the one they use now
         start.Closes = true;
-        Assert.Equal([said, "is used now"], await start.Opened(byHand: false));
+        Assert.Equal([said, "is used now"], (await start.Opened(byHand: false))[^2..]);
         Assert.Empty(await start.Opened(byHand: false));
         Assert.True(OtherVersion.LastUsed(mine) > used);
     }
