@@ -202,10 +202,10 @@ Whatever understands many wordings has to throw words away or give them a second
 
 | | Flexible rules, last build | Commands |
 |---|---|---|
-| Lines of an engine, Swift / Kotlin | 735 / 749 | 345 / 420, of code 272 / 315; the answer's types not counted |
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 347 / 424, of code 273 / 318; the answer's types not counted |
 | Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences |
 | … filled in without a mark though the file says *ask* | | 14, which say what is read; listed in `known.json` for somebody else to judge |
-| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 289 |
+| 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 290 |
 | The exam's 378: understood / wrong | 261, and 56 more filled in / 0 | 175 / 0 |
 
 The price is the wording: a food by its name, a glucose value, a reason, *"y me he puesto 5"* without its kind. The form then says how to say it. **0 wrong on known sentences proves little**: a fourth reviewer decides. Real voices will be worse.

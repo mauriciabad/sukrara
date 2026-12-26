@@ -34,7 +34,9 @@ import Testing
             c["t"] as! String, language: c["l"] as! String, now: now(doc, c), zone: zone,
             usual: UsualAmounts(rapid: usual["rapid"] ?? [], long: usual["long"] ?? [], carbs: usual["carbs"] ?? []),
             before: before.map {
-                SaidTreatment(kind: Treatment.Kind(rawValue: $0[0] as! String)!, amount: $0[1] as! Double)
+                SaidTreatment(
+                    kind: Treatment.Kind(rawValue: $0[0] as! String)!, amount: $0[1] as! Double,
+                    time: $0.count > 2 ? .ago(-($0[2] as! Int)) : nil)
             })
     }
 

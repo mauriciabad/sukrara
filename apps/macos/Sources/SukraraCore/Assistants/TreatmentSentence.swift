@@ -163,6 +163,8 @@ private struct SentenceReader {
             !times.isEmpty || command.meals.allSatisfy({ isWithin($0, minuteNow) })
         else { return not(.time) }
         if command.corrects && count == 0 {
+            // *no, hace una hora* over two that each have their own time: which?
+            guard form.allSatisfy({ $0.time == form[0].time }) else { return not(.correction) }
             out.treatments = form.map { SaidTreatment(kind: $0.kind, amount: $0.amount) }
         }
         for i in out.treatments.indices where !times.isEmpty {

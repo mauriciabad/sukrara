@@ -59,6 +59,7 @@ es 4 hidratos → carbs 4.0 !few
 ca 4 hidrats → carbs 4.0 !few
 en 4 carbs → carbs 4.0
 es 4 gramos de hidratos → carbs 4.0
+es cambia los hidratos a 4 [carbs 45.0] → carbs 4.0 !few
 es hace 20 minutos me he puesto 5 de rápida → rapid 5.0 -20
 ca fa 20 minuts m'he posat 5 de ràpida → rapid 5.0 -20
 en 20 minutes ago I took 5 rapid → rapid 5.0 -20
@@ -101,6 +102,7 @@ es no eran 12 unidades [rapid 9.0] → rapid 12.0 !kind
 es no son 12 [rapid 9.0] → rapid 12.0 !kind
 es no perdona 7 unidades [rapid 9.0] → rapid 7.0 !kind
 es era de lenta [rapid 18.0] → long 18.0 -rapid
+es me he equivocado era la lenta [rapid 18.0] → long 18.0 -rapid
 es me he equivocado eran 20 de lenta [rapid 18.0, long 5.0] → long 20.0
 es quería decir lenta [rapid 18.0] → long 18.0 -rapid
 es corrige la lenta a 20 [rapid 4.0, long 18.0] → long 20.0
@@ -147,6 +149,7 @@ ca no són 12 [rapid 9.0] → rapid 12.0 !kind
 ca no perdona 7 unitats [rapid 9.0] → rapid 7.0 !kind
 ca no eren 22 unitats [long 20.0] → long 22.0 !kind
 ca era de la lenta [rapid 18.0] → long 18.0 -rapid
+ca m'he equivocat era la lenta [rapid 18.0] → long 18.0 -rapid
 ca m'he equivocat eren 20 [long 18.0] → long 20.0 !kind
 ca volia dir 20 unitats [long 18.0] → long 20.0 !kind
 ca volia dir lenta [rapid 18.0] → long 18.0 -rapid
@@ -169,6 +172,7 @@ ca la lenta eren 20 [rapid 4.0, long 18.0] → long 20.0
 ca bol de 5 unitats → rapid 5.0
 ca m'he fotut 5 de humalog → rapid 5.0
 ca m'he posat la basal 18 → long 18.0
+ca m'he posat la basal de 18 i 4 de ràpida → long 18.0, rapid 4.0
 ca acabo de posar-me 18 de lenta → long 18.0
 ca fa una hora i mitja m'he posat 5 de ràpida i 40 grams → rapid 5.0 -90, carbs 40.0 -90
 ca m'he posat 24 de lantus i 6 de fiasp → long 24.0, rapid 6.0
@@ -193,6 +197,8 @@ en make it 20 [long 18.0] → long 20.0 !kind
 en make it 20 units [long 18.0] → long 20.0 !kind
 en make that 50 grams [rapid 4.0, carbs 45.0] → carbs 50.0
 en make that long [rapid 18.0] → long 18.0 -rapid
+en that was my long [rapid 18.0] → long 18.0 -rapid
+en that was the long acting [rapid 18.0] → long 18.0 -rapid
 en and 18 long [rapid 4.0] → long 18.0
 en also 18 long [rapid 4.0] → long 18.0
 en add 45 grams [rapid 4.0] → carbs 45.0
@@ -478,6 +484,7 @@ en I want to log 45 carbs → carbs 45.0
 ca m'he posat la lenta 22 unitats → long 22.0
 ca apunta 6 unitats de novorapid fa deu minuts → rapid 6.0 -10
 ca he corregit amb una unitat → rapid 1.0
+ca era la lenta [rapid 18.0] → long 18.0 -rapid
 ca canvia la ràpida a 7 [rapid 6.0] → rapid 7.0
 ca i la lenta 18 [rapid 6.0] → long 18.0
 ca treu la lenta [rapid 6.0, long 18.0] →  -long
@@ -527,6 +534,7 @@ es corrige la rápida a 8 [rapid 6.0] → rapid 8.0
 es la rápida eran 8 [rapid 6.0] → rapid 8.0
 es era lenta [rapid 18.0] → long 18.0 -rapid
 es no, es lenta [rapid 18.0] → long 18.0 -rapid
+es no, la lenta [rapid 18.0] → long 18.0 -rapid
 es no, de la lenta [rapid 18.0] → long 18.0 -rapid
 es quita los hidratos [rapid 6.0, carbs 45.0] →  -carbs
 es quítalo [rapid 6.0] →  -rapid
@@ -950,6 +958,7 @@ en half eight this morning 5 rapid → rapid 5.0 08:30
 en half four this afternoon I had 4 units → rapid 4.0 16:30 !kind
 en no 18 of long acting [rapid 18.0] → long 18.0 -rapid
 en no it was long acting [rapid 18.0] → long 18.0 -rapid
+en that was the lantus [rapid 22.0] → long 22.0 -rapid
 en sorry I meant rapid [long 6.0] → rapid 6.0 -long
 en no 5 [rapid 4.0] → rapid 5.0 !kind
 en no 8 rapid and 80 carbs [rapid 6.0, carbs 60.0] → rapid 8.0, carbs 80.0
@@ -1316,7 +1325,7 @@ en 30 net carbs → carbs 30.0
 es perdona los hidratos eran 45 [carbs 3.0] → carbs 45.0
 en put down 22 toujeo → long 22.0
 es me he puesto 18 de lenta esta mañana a las 9 → long 18.0 09:00
-refused, correction: 130
+refused, correction: 132
 refused, kind: 743
 refused, limit: 19
 refused, no_amount: 61
@@ -1324,4 +1333,4 @@ refused, nothing: 1
 refused, same_amount: 9
 refused, time: 52
 refused, twice: 43
-refused, unknown: 4449
+refused, unknown: 4440

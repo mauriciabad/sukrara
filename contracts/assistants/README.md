@@ -26,10 +26,10 @@ Three builds of flexible rules understood more, and each was broken within an ho
 Read `common.json` and one language side by side. This is a place of `common.json`, and three of `es.json`:
 
 ```
-dose-last:  [<the> | <of>] <insulin> [, | <been>] (<amount> [<unit>] | <counted>) {dose}
-the:        la | el | los | las | mi | la dosis de | dosis de
+dose-last:  [<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}
+the:        la | el | los | las | mi | [la | una] dosis de
 been:       han sido | fueron
-unit:       unidades | unidad | uds | ud | u
+unit:       unidades | uds | ud | u
 ```
 
 - A **word** is itself. `[ ]` may be left out. `( | )` is one of these. `<name>` is another place, of either file; `<digits>` is a number in digits.

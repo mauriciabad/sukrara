@@ -1,7 +1,7 @@
 {
  "about": "Every sentence the reviewers and the makers of the rules have tried, most of them aimed at weak spots, with what the form should hold afterwards (`after`: kind, amount, and the time if one was said) or \"ask\". before: what the form holds. usual: this person's amounts of the last 30 days. now: when it isn't the file's. A sentence may always be refused; when it isn't, the form is `after`, and an \"ask\" is at least marked (odd). `reads`: how many are read; fewer fails.",
  "now": "2026-06-15T17:00",
- "reads": {"es": 646, "ca": 237, "en": 304},
+ "reads": {"es": 648, "ca": 240, "en": 307},
  "sets": [
   {"name": "the second reviewer", "cases": [
    {"l": "es", "t": "no eran 12 unidades", "before": [["rapid", 9]], "after": [["rapid", 12]]},

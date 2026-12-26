@@ -103,6 +103,7 @@
    {"l": "ca", "t": "4 hidrats", "e": [["carbs", 4]], "odd": {"carbs": "few"}},
    {"l": "en", "t": "4 carbs", "e": [["carbs", 4]]},
    {"l": "es", "t": "4 gramos de hidratos", "e": [["carbs", 4]]},
+   {"l": "es", "t": "cambia los hidratos a 4", "before": [["carbs", 45]], "e": [["carbs", 4]], "odd": {"carbs": "few"}, "corrects": true},
    {"l": "es", "t": "toujeo 300", "e": [], "why": "limit"},
    {"l": "es", "t": "100 de lenta", "e": [], "why": "limit"},
    {"l": "es", "t": "0 de rápida", "e": [], "why": "no_amount"}
@@ -153,6 +154,7 @@
    {"l": "es", "t": "la lenta eran 20", "before": [["rapid", 4], ["long", 18]], "e": [["long", 20]], "corrects": true},
    {"l": "es", "t": "la lenta son 20", "before": [["rapid", 4], ["long", 18]], "e": [], "why": "unknown", "words": "son 20"},
    {"l": "es", "t": "no, hace media hora", "before": [["rapid", 6]], "e": [["rapid", 6, -30]], "corrects": true},
+   {"l": "es", "t": "no, hace media hora", "before": [["rapid", 6], ["long", 18, -60]], "e": [], "why": "correction"},
    {"l": "es", "t": "fue a las 3", "before": [["rapid", 6], ["carbs", 45]], "e": [["rapid", 6, "15:00"], ["carbs", 45, "15:00"]], "corrects": true},
    {"l": "es", "t": "perdón, 9 de rápida", "e": [], "why": "correction"}
   ]},

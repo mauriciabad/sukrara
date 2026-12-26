@@ -49,7 +49,10 @@ class TreatmentSentenceTest {
             c.text("l")!!,
             LocalDateTime.parse(c.text("now") ?: doc.text("now")),
             UsualAmounts(amounts("rapid"), amounts("long"), amounts("carbs")),
-            before.map { it.jsonArray }.map { SaidTreatment(kinds.getValue(it[0].jsonPrimitive.content), it[1].jsonPrimitive.double) },
+            before.map { it.jsonArray }.map {
+                val ago = it.getOrNull(2)?.jsonPrimitive?.int
+                SaidTreatment(kinds.getValue(it[0].jsonPrimitive.content), it[1].jsonPrimitive.double, ago?.let { m -> SaidTime.Ago(-m) })
+            },
         )
     }
 

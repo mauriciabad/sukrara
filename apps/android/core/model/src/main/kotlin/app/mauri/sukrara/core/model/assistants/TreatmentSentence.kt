@@ -209,7 +209,11 @@ private class SentenceReader(
         val isEach = times.size == count
         val isTimed = isEach || times.isEmpty() || (times.size == 1 && !command.hasTwoVerbs)
         if (!isTimed || (times.isEmpty() && !command.meals.all { isWithin(it, minuteNow) })) return not(Why.Time)
-        if (corrects && count == 0) out = form.map { SaidTreatment(it.kind, it.amount) }
+        if (corrects && count == 0) {
+            // *no, hace una hora* over two that each have their own time: which?
+            if (form.any { it.time != form[0].time }) return not(Why.Correction)
+            out = form.map { SaidTreatment(it.kind, it.amount) }
+        }
         if (times.isNotEmpty()) {
             out = out.mapIndexed { i, t -> t.copy(time = times[if (isEach) i else 0].takeIf { it != SaidTime.Ago(0) }) }
         }

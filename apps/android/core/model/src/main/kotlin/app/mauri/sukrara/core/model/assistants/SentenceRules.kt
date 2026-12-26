@@ -56,7 +56,7 @@ internal object SentenceRules {
             "dose" to
                 "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
             "dose-last" to
-                "[<the> | <of>] <insulin> [, | <been>] (<amount> [<unit>] | <counted>) {dose}",
+                "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
             "units" to
                 "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
             "insulin" to
@@ -64,7 +64,9 @@ internal object SentenceRules {
             "food" to
                 "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
             "food-last" to
-                "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
+                "[<the>] <carbs> [, | <been>] [<about>] <carb-amount> {carbs} {dose}",
+            "carb-amount" to
+                "<amount> (<grams> | <few>) | <rations>",
             "amount" to
                 "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
@@ -72,7 +74,7 @@ internal object SentenceRules {
             "past" to
                 "<ago> {ago} | <clock> {clock}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <amount> [<grams>]) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <amount> [<grams>]) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
@@ -94,15 +96,17 @@ internal object SentenceRules {
             "of" to
                 "de [la | mi]",
             "the" to
-                "la | el | los | las | mi | la dosis de | dosis de",
+                "la | el | los | las | mi | [la | una] dosis de",
             "then" to
                 ", | que",
             "together" to
                 "(los | las) dos | todo | ambas",
             "rapid" to
-                "[de acción] (rápida | ultrarrápida | ultrarápida) | [un] bolo [de] | novorapid | novorrapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+                "[de acción] (rápida | ultrarrápida | ultrarápida) | bolo | novorapid | novorrapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
             "long" to
                 "[de acción] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
+            "insulin-of" to
+                "[un] bolo de {rapid} | [una] basal de {long}",
             "any-insulin" to
                 "insulina",
             "for-high" to
@@ -195,7 +199,7 @@ internal object SentenceRules {
             "dose" to
                 "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
             "dose-last" to
-                "[<the> | <of>] <insulin> [, | <been>] (<amount> [<unit>] | <counted>) {dose}",
+                "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
             "units" to
                 "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
             "insulin" to
@@ -203,7 +207,9 @@ internal object SentenceRules {
             "food" to
                 "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
             "food-last" to
-                "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
+                "[<the>] <carbs> [, | <been>] [<about>] <carb-amount> {carbs} {dose}",
+            "carb-amount" to
+                "<amount> (<grams> | <few>) | <rations>",
             "amount" to
                 "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
@@ -211,7 +217,7 @@ internal object SentenceRules {
             "past" to
                 "<ago> {ago} | <clock> {clock}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <amount> [<grams>]) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <amount> [<grams>]) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
@@ -233,15 +239,17 @@ internal object SentenceRules {
             "of" to
                 "de [la | l' | el | meva] | d' | del",
             "the" to
-                "la | el | l' | els | les | la meva | la dosi de | dosi de",
+                "la | el | l' | els | les | la meva | [la | una] dosi de",
             "then" to
                 ", | que",
             "together" to
                 "(els | les) dos | les dues | tot | totes dues",
             "rapid" to
-                "[d'acció] (ràpida | ultraràpida) | [un] (bolus | bol) [de] | novorapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+                "[d'acció] (ràpida | ultraràpida) | bolus | bol | novorapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
             "long" to
                 "[d'acció] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
+            "insulin-of" to
+                "[un] (bolus | bol) de {rapid} | [una] basal de {long}",
             "any-insulin" to
                 "insulina",
             "for-high" to
@@ -336,7 +344,7 @@ internal object SentenceRules {
             "dose" to
                 "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
             "dose-last" to
-                "[<the> | <of>] <insulin> [, | <been>] (<amount> [<unit>] | <counted>) {dose}",
+                "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
             "units" to
                 "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
             "insulin" to
@@ -344,7 +352,9 @@ internal object SentenceRules {
             "food" to
                 "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
             "food-last" to
-                "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
+                "[<the>] <carbs> [, | <been>] [<about>] <carb-amount> {carbs} {dose}",
+            "carb-amount" to
+                "<amount> (<grams> | <few>) | <rations>",
             "amount" to
                 "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
             "when" to
@@ -352,7 +362,7 @@ internal object SentenceRules {
             "past" to
                 "<ago> {ago} | <clock> {clock}",
             "fix" to
-                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <amount> [<grams>]) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <amount> [<grams>]) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+                "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
             "named" to
                 "<dose> | <dose-last> | <food> | <food-last>",
             "undo" to
@@ -380,9 +390,11 @@ internal object SentenceRules {
             "together" to
                 "both | all",
             "rapid" to
-                "(rapid | fast | quick) acting [insulin] | rapid [insulin] | [a] bolus [of] | novorapid | novo rapid | novolog | humalog | fiasp | apidra | lyumjev | admelog | trurapi | aspart | lispro | glulisine",
+                "(rapid | fast | quick) acting [insulin] | rapid [insulin] | bolus | novorapid | novo rapid | novolog | humalog | fiasp | apidra | lyumjev | admelog | trurapi | aspart | lispro | glulisine",
             "long" to
                 "(long | slow) acting [insulin] | long [insulin] | (basal | background) [insulin] | lantus | toujeo | tresiba | levemir | basaglar | abasaglar | semglee | glargine | degludec | detemir",
+            "insulin-of" to
+                "[a] bolus of {rapid}",
             "any-insulin" to
                 "insulin",
             "for-high" to

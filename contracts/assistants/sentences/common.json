@@ -23,16 +23,17 @@
   "join": "[,] <and> | ,",
 
   "dose": "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <to-correct> (<amount> <unit> | <counted>) {rapid}) {dose}",
-  "dose-last": "[<the> | <of>] <insulin> [, | <been>] (<amount> [<unit>] | <counted>) {dose}",
+  "dose-last": "[<the> | <of>] (<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) {dose}",
   "units": "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>)) {units} {dose}",
   "insulin": "[<any-insulin>] (<rapid> {rapid} | <long> {long})",
   "food": "([<about>] <amount> <grams> [[<of>] <carbs>] | [<about>] <amount> [<of>] <carbs> <few> | [<about>] <rations> [<of> <carbs>]) [<about>] {carbs} {dose}",
-  "food-last": "[<the>] <carbs> [, | <been>] [<about>] <amount> (<grams> | <few>) {carbs} {dose}",
+  "food-last": "[<the>] <carbs> [, | <been>] [<about>] <carb-amount> {carbs} {dose}",
+  "carb-amount": "<amount> (<grams> | <few>) | <rations>",
   "amount": "<number> [<and-half>] | <one-alone> <and-half> | <digits> h 30 {0.5} {half}",
   "when": "<past> | <now> {0} {ago}",
   "past": "<ago> {ago} | <clock> {clock}",
 
-  "fix": "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <amount> [<grams>]) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <amount> [<grams>]) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
+  "fix": "((<no> [,] [<was>] | <meant>) (<amount> {bare} {dose} | <units>) | (<no> [,] | <no-was> | <meant>) <named> [<join> <named>]) [[,] <past>] {fix} | <no> , (<took> (<dose> | <units> | <dose-last>) | <ate> <food>) {fix} | (<no> , | <sorry> [,] | <no-was> | <meant>) [<of> | <the>] <insulin> {dose} {fix} | [<no> [,]] [<the>] (<insulin> <meant> <amount> [<unit>] | <carbs> {carbs} <meant> <carb-amount>) {dose} {fix} | <change> [<the>] (<insulin> <to> <amount> [<unit>] | <carbs> {carbs} <to> <carb-amount>) {dose} {fix} | <change-it> <to> (<amount> {bare} {dose} | <units>) {fix} | (<no> , | <sorry> [,] | [<no> [,]] <it-was>) <past> {fix}",
   "named": "<dose> | <dose-last> | <food> | <food-last>",
 
   "undo": "[<no> , | <sorry> [,]] (<remove> [<the>] (<insulin> | <carbs> {carbs} | <any-insulin> {insulin}) | [<the>] <insulin> [,] <remove-it> | <remove-it> {it} | <remove-all> {all}) {remove} [[,] <and> <log> <named>]"

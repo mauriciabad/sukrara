@@ -10,12 +10,13 @@
 
   "and": "i [també] | però | així que | amb",
   "of": "de [la | l' | el | meva] | d' | del",
-  "the": "la | el | l' | els | les | la meva | la dosi de | dosi de",
+  "the": "la | el | l' | els | les | la meva | [la | una] dosi de",
   "then": ", | que",
   "together": "(els | les) dos | les dues | tot | totes dues",
 
-  "rapid": "[d'acció] (ràpida | ultraràpida) | [un] (bolus | bol) [de] | novorapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
+  "rapid": "[d'acció] (ràpida | ultraràpida) | bolus | bol | novorapid | novo rapid | humalog | fiasp | apidra | lyumjev | admelog | trurapi | actrapid | aspart | lispro | glulisina",
   "long": "[d'acció] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
+  "insulin-of": "[un] (bolus | bol) de {rapid} | [una] basal de {long}",
   "any-insulin": "insulina",
   "for-high": "(de correcció | per corregir)",
   "some": "les | els | unes | una dosi de | una injecció de",
