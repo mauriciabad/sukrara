@@ -538,12 +538,12 @@ import Testing
         #expect(told.link.opened == nil)
         #expect(await said(desk.open(invite: "https://sukrara.mauri.app/join#x")) == .no(.notAnInvite))
 
-        // left while it is looked up
-        async let left = desk.open(invite: invite)
+        // left while it is looked up: a task of this actor has begun after one yield, an `async let` maybe not
+        let left = Task { await desk.open(invite: invite) }
         await Task.yield()
         await desk.forgetInvite()
         // the relay beside it may have answered already
-        #expect([.no(.cancelled), .yes].contains(await said(left)))
+        #expect([.no(.cancelled), .yes].contains(said(await left.value)))
         #expect(told.link.opened == nil)
 
         #expect(await said(desk.open(invite: invite)) == .yes)
