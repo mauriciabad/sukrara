@@ -1,4 +1,4 @@
-• Añadir por voz: el formulario de tratamientos tiene un micrófono. Di «6 de rápida y 18 de lenta»: el formulario se rellena y tú pulsas Guardar. En español, catalán o inglés.
-• Tu voz se entiende en el propio móvil, sin internet, o con el servicio del móvil, como el de Google. Lo eliges al tocarlo por primera vez.
-• Las alertas van primero: el micrófono se para cuando una va a sonar.
+• Añadir por voz: di «6 de rápida y 18 de lenta», el formulario se rellena y tú pulsas Guardar. En español, catalán o inglés, en el propio móvil o con su servicio de voz.
+• Tu glucosa en un Pebble: dos esferas, una app de reloj y alertas. Es nuevo y aún no se ha probado en un Pebble real. Ajustes › Compartir con apps.
+• Si se dañan tus datos guardados, se recupera más.
 Con root, Sukrara pide una vez reiniciar System UI.
