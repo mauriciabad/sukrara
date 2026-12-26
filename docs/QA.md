@@ -1733,6 +1733,11 @@ watch; the watch shows the real value: check it against the phone, never photogr
       - On Garmin's notification of a low, *Mute lows 30m* (the new app): *Lows muted for 30 min* only after the phone did it, with a short
         buzz, long enough to read before the app closes; with the phone's Bluetooth off, *Waiting for the phone* after 8 s.
       - Restart the phone, unlock it, log again: *Logged* (the same key).
+      - With the phone's Bluetooth off, *Unmute* on the watch, mute the same alerts on the phone 6 minutes later, Bluetooth on: they stay
+        muted.
+      - With a pen's dose in the log and the phone's Bluetooth off, log the same insulin on the watch and leave the app; Bluetooth on: the
+        glance says *The phone has a question*, and the app asks *Already logged by your pen?* when it opens. *Cancel*: the glance's line
+        goes and nothing is logged.
 - [ ] The app's alert: with the app open, a payload whose `ring` gains a kind (`fake_phone.py --app-case 1`): the
       alert screen comes up with the backlight and a vibration (Simulation shows it), no Garmin notification as well;
       *Treatment* opens the amount on carbs (lows) / rapid (highs); *Remind less* → done with Undo, the button turns to
