@@ -189,6 +189,15 @@ import Testing
         await desk.end()
     }
 
+    /// A pump sends its own arrow: the card goes by it while its glucose shows, and no longer.
+    @Test func thePumpsArrowComesAndGoesWithIt() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .careLink), "miniMed-a")
+        #expect(world.logic.look.config.pumpArrows)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .libreLinkUp)), .history("libreLinkUp-a")])
+        #expect(!world.logic.look.config.pumpArrows)
+    }
+
     // MARK: Medtrum
 
     /// People act on active insulin: a separate account's pump shows only once somebody said whose it is.
