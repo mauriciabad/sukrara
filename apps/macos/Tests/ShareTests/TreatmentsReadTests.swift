@@ -84,14 +84,21 @@ import Testing
             state.epochs = [.init(n: 1, g: SecretKeyHex(keys["G1"]!["sec"]!)!)]
             state.devices = [keys["D"]!["pub"]!]
             state.writers = writers ? [keys["W"]!["pub"]!] : []
+            let told = (fixture["events"] as! [String: Any]).compactMapValues {
+                SignedEvent.decode(json: JSONText.encode($0))
+            }
+            // the relays its roster names, so that it changes nothing but who may add
+            var reader = try FollowerSession(state: state, crypto: NostrSDKCrypto())
+            #expect(
+                reader.receive(try #require(told["roster-1"]), now: fixture["now"] as! Int).verdict
+                    == .accepted("roster"))
+            state.relays = reader.state.relays
             let secrets = InMemorySecretStore()
             secrets.write(try state.encoded(), account: KeychainStore.followerAccount)
             let h = RuntimeHarness(now: fixture["now"] as! Int, secrets: secrets)
             let pools = Pools(), nearby = nearby
             made = pools
-            events = (fixture["events"] as! [String: Any]).compactMapValues {
-                SignedEvent.decode(json: JSONText.encode($0))
-            }
+            events = told
             runtime = FollowerRuntime(
                 secrets: secrets, stores: h.stores, crypto: NostrSDKCrypto(), clock: h.clock,
                 me: Profile(name: "Mac", avatar: nil), makeRelays: { _, _ in pools.make() },
