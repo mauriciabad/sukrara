@@ -29,26 +29,48 @@ import Testing
     }
 
     /// All that one moment showed, kept, asked for and planned, in words. An alert's id is drawn anew in each run, so ids are counted
-    /// in the order they come.
+    /// in the order they come; what has no order (a dictionary) is put in one.
     private struct Words {
         private var ids: [String: Int] = [:]
 
         mutating func of(_ saw: [ScenarioSaw], _ left: AlertPathDevice.Left, _ plan: String) throws -> String {
-            let json = JSONEncoder()
-            json.outputFormatting = .sortedKeys
-            let kept = String(decoding: try json.encode(left.kept), as: UTF8.self)
+            let kept = Self.ordered(try JSONSerialization.jsonObject(with: JSONEncoder().encode(left.kept)))
             let first = counted(
                 "saw \(saw)\nkept \(kept)\nwake \(String(describing: left.wake))\nplan \(plan)\nscreen ")
             // in an order that no id decides
             return first + left.screen.map { counted("\($0.key): \($0.value)") }.sorted().joined(separator: "\n")
         }
 
-        private mutating func counted(_ text: String) -> String {
-            text.replacing(#/\b[0-9a-f]{16}\b/#) { found in
-                let id = String(found.output)
-                if ids[id] == nil { ids[id] = ids.count + 1 }
-                return "alert \(ids[id]!)"
+        /// JSON in words. A dictionary whose keys aren't text is written as a list, key and value by turns, in the order of its hashes.
+        private static func ordered(_ value: Any) -> String {
+            if let all = value as? [String: Any] {
+                return "{"
+                    + all.sorted { $0.key < $1.key }.map { "\($0.key): \(ordered($0.value))" }.joined(separator: ", ")
+                    + "}"
             }
+            guard let list = value as? [Any] else { return "\(value)" }
+            let turns = stride(from: 0, to: list.count, by: 2)
+            guard !list.isEmpty, list.count.isMultiple(of: 2),
+                turns.allSatisfy({ list[$0] is String && !(list[$0 + 1] is String) })
+            else { return "[" + list.map(ordered).joined(separator: ", ") + "]" }
+            return "{" + turns.map { "\(list[$0]): \(ordered(list[$0 + 1]))" }.sorted().joined(separator: ", ") + "}"
+        }
+
+        /// By hand: an expression would look at every letter of every moment for minutes.
+        private mutating func counted(_ text: String) -> String {
+            var out = ""
+            for word in text.split(omittingEmptySubsequences: false, whereSeparator: { !$0.isLetter && !$0.isNumber }) {
+                if word.startIndex > text.startIndex { out.append(text[text.index(before: word.startIndex)]) }
+                guard word.utf8.count == 16, word.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+                else {
+                    out += word
+                    continue
+                }
+                let n = ids[String(word)] ?? ids.count + 1
+                ids[String(word)] = n
+                out += "alert \(n)"
+            }
+            return out
         }
     }
 
