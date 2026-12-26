@@ -1,0 +1,258 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraVoice
+import Testing
+
+@testable import PhoneModel
+
+/// Saying a treatment into the form on the iPhone: an alert comes first, and nothing said is saved unseen. The words are made up; no
+/// microphone opens.
+struct PhoneVoiceTests {
+    /// *Add Treatment* as the page has it: the fields on screen, and what ✓ stored.
+    private final class Page {
+        let microphone = OpenMicrophone()
+        let listener: SyntheticListener
+        let voice: PhoneVoice
+        var shown = SaidForm()
+        private(set) var stored: [SaidForm] = []
+
+        init(_ listener: SyntheticListener, reading: Duration = .milliseconds(60), silence: Duration = .seconds(20)) {
+            self.listener = listener
+            voice = PhoneVoice(
+                listener: listener, microphone: microphone, language: "es", numbers: Locale(identifier: "es_ES"),
+                usual: { UsualAmounts() },
+                patience: .init(first: silence, last: silence, most: .seconds(25), reading: reading))
+        }
+
+        /// What was said shows, as `onChange` puts it there a moment later.
+        func look() {
+            if let form = voice.dictation.form { shown = SaidForm(fields: form.fields, when: form.when) }
+        }
+
+        func press() { voice.press(shown) }
+        func save() { voice.save({ self.shown }) { self.stored.append(self.shown) } }
+
+        func until(_ what: String, _ isSo: () -> Bool) async throws {
+            for _ in 0..<500 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
+            try #require(isSo(), "\(what)")
+        }
+
+        func heard(_ rapid: String, _ long: String) async throws {
+            try await until("heard \(rapid) and \(long)") {
+                look()
+                return shown.fields.rapid == rapid && shown.fields.long == long
+            }
+        }
+    }
+
+    private static let sentence = "18 de lenta y 4 de rápida"
+
+    // MARK: never saved unseen
+
+    @Test("✓ while it still listens saves nothing: the last words come in, and another press saves what is seen")
+    func notWhileListening() async throws {
+        let page = Page(SyntheticListener([["18 de lenta"]], lastWords: [Self.sentence]))
+        page.press()
+        try await page.heard("", "18")
+        page.save()
+        try await page.until("✓ is answered") { !page.voice.isSaving }
+        #expect(page.stored.isEmpty)
+        #expect(page.voice.checksFirst)
+        try await page.heard("4", "18")
+        try await Task.sleep(for: .milliseconds(80))
+        page.save()
+        try await page.until("saved") { !page.stored.isEmpty }
+        #expect(page.stored == [page.shown])
+        #expect(!page.voice.checksFirst)
+    }
+
+    @Test("✓ in the moment in which the amounts appear saves nothing")
+    func notAtOnce() async throws {
+        let page = Page(SyntheticListener([[Self.sentence]]), reading: .seconds(30))
+        page.press()
+        try await page.heard("4", "18")
+        await page.voice.dictation.finish()
+        page.save()
+        try await page.until("✓ is answered") { !page.voice.isSaving }
+        #expect(page.stored.isEmpty)
+        #expect(page.voice.checksFirst)
+    }
+
+    @Test("amounts that aren't on the screen yet are never saved")
+    func notBehindTheScreen() async throws {
+        let page = Page(SyntheticListener([[Self.sentence]]))
+        page.press()
+        try await page.until("understood") { page.voice.dictation.form?.fields.rapid == "4" }
+        await page.voice.dictation.finish()
+        try await Task.sleep(for: .milliseconds(80))
+        // the page hasn't drawn it
+        page.save()
+        try await page.until("✓ is answered") { !page.voice.isSaving }
+        #expect(page.stored.isEmpty)
+    }
+
+    @Test("✕ while ✓ waits for the last words: nothing is saved, then or later")
+    func cancelled() async throws {
+        let listener = SyntheticListener([["18 de lenta"]])
+        listener.hangs = true
+        let page = Page(listener)
+        page.press()
+        try await page.heard("", "18")
+        page.save()
+        #expect(page.voice.isSaving)
+        page.voice.dictation.cancel()
+        page.voice.left()
+        try await page.until("✓ is answered") { !page.voice.isSaving }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(page.stored.isEmpty)
+    }
+
+    @Test("an alert while ✓ waits: nothing is saved, and what was heard stays to be looked at")
+    func alertWhileSaving() async throws {
+        let listener = SyntheticListener([["18 de lenta"]])
+        listener.hangs = true
+        let page = Page(listener)
+        page.press()
+        try await page.heard("", "18")
+        page.save()
+        page.voice.alerts([.init(kind: .low, firedAt: .now)])
+        try await page.until("✓ is answered") { !page.voice.isSaving }
+        #expect(page.stored.isEmpty)
+        #expect(page.shown.fields.long == "18")
+    }
+
+    @Test("pressed twice, ✓ saves once")
+    func twice() async throws {
+        let page = Page(SyntheticListener([[Self.sentence]]))
+        page.press()
+        try await page.heard("4", "18")
+        await page.voice.dictation.finish()
+        try await Task.sleep(for: .milliseconds(80))
+        page.save()
+        page.save()
+        try await page.until("saved") { !page.stored.isEmpty }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(page.stored.count == 1)
+    }
+
+    @Test("nothing was said: what was typed is saved in the same turn, as ever")
+    func typed() {
+        let page = Page(SyntheticListener())
+        page.shown.fields.rapid = "4"
+        page.save()
+        #expect(page.stored == [page.shown])
+    }
+
+    @Test("nothing said is saved by itself, however long it stands there")
+    func neverByItself() async throws {
+        let page = Page(SyntheticListener([[Self.sentence]]), silence: .milliseconds(50))
+        page.press()
+        try await page.until("it ended") { page.voice.dictation.state == .off && page.voice.dictation.form != nil }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(page.stored.isEmpty)
+        #expect(!page.microphone.isOpen)
+    }
+
+    // MARK: an alert comes first
+
+    @Test("an alert that begins closes the microphone at once; what was heard stays, and it says so")
+    func alertBegins() async throws {
+        let page = Page(SyntheticListener([["18 de lenta y"]]))
+        page.voice.alerts([.init(kind: .high, firedAt: .now.addingTimeInterval(-600))])
+        #expect(!page.voice.isAlertSounding, "one that has been up for a while makes no sound now")
+        page.press()
+        try await page.heard("", "18")
+        #expect(page.microphone.isOpen)
+        page.voice.alerts([
+            .init(kind: .high, firedAt: .now.addingTimeInterval(-600)), .init(kind: .low, firedAt: .now),
+        ])
+        #expect(!page.microphone.isOpen)
+        #expect(!page.listener.isListening)
+        try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
+        #expect(page.voice.dictation.sentence == "18 de lenta y")
+        #expect(page.shown.fields.long == "18")
+        // not over its sound
+        #expect(page.voice.isAlertSounding)
+        page.press()
+        #expect(!page.voice.dictation.isOn)
+        #expect(!page.microphone.isOpen)
+    }
+
+    @Test("a notification about to sound closes it before iOS is answered")
+    func notification() async throws {
+        let page = Page(SyntheticListener([["18 de lenta"]]))
+        page.press()
+        try await page.heard("", "18")
+        var wasOpen: Bool?
+        page.microphone.closes(before: [.banner, .sound], rings: true) { _ in
+            wasOpen = page.listener.isListening
+        }
+        #expect(wasOpen == false)
+        try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
+        page.press()
+        #expect(page.voice.isAlertSounding)
+        #expect(!page.voice.dictation.isOn)
+    }
+
+    @Test("an alarm of iOS's that is about to ring closes it 3 seconds before, and none opens until it is stopped")
+    func alarm() async throws {
+        let page = Page(SyntheticListener([["18 de lenta"]]))
+        page.voice.alarms([.init(rings: false, at: .now.addingTimeInterval(PhoneVoice.lead + 0.3))])
+        #expect(!page.voice.isAlertSounding)
+        page.press()
+        try await page.heard("", "18")
+        try await page.until("closed before it rings") { !page.microphone.isOpen }
+        #expect(page.voice.isAlertSounding)
+        page.voice.alarms([.init(rings: true, at: nil)])
+        page.press()
+        #expect(!page.voice.dictation.isOn)
+        page.voice.alarms([])
+        #expect(!page.voice.isAlertSounding)
+        page.press()
+        #expect(page.voice.dictation.isOn)
+        page.voice.left()
+    }
+
+    @Test("an alert's sound is over after some seconds: the microphone can be pressed again")
+    func soundIsOver() async throws {
+        let page = Page(SyntheticListener())
+        page.voice.alerts([.init(kind: .low, firedAt: .now.addingTimeInterval(0.3 - OpenMicrophone.sounding))])
+        #expect(page.voice.isAlertSounding)
+        try await page.until("over") { !page.voice.isAlertSounding }
+    }
+
+    // MARK: leaving
+
+    @Test("covered or off the screen, it closes; iOS's own question about the microphone doesn't end it")
+    func left() async throws {
+        let page = Page(SyntheticListener([["18 de lenta"]]))
+        page.press()
+        page.voice.covered()
+        #expect(page.voice.dictation.isOn, "nothing is open yet")
+        try await page.heard("", "18")
+        page.voice.covered()
+        #expect(!page.microphone.isOpen)
+        try await page.until("the page is told") { !page.voice.dictation.isOn }
+        page.press()
+        try await page.until("open again") { page.microphone.isOpen }
+        page.voice.left()
+        #expect(!page.microphone.isOpen)
+        #expect(!page.voice.dictation.isOn)
+    }
+
+    @Test("its own end leaves no microphone open, also when another language is picked meanwhile")
+    func ends() async throws {
+        let page = Page(SyntheticListener([["18 de lenta"]]))
+        page.press()
+        try await page.heard("", "18")
+        page.voice.pick("ca")
+        try await page.until("listens again") { page.voice.dictation.state == .listening && page.microphone.isOpen }
+        await page.voice.dictation.finish()
+        #expect(!page.microphone.isOpen)
+        #expect(!page.listener.isListening)
+    }
+}

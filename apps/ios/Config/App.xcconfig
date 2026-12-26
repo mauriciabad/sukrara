@@ -12,6 +12,7 @@ APP_ENTITLEMENTS_YES = Config/App-Health.entitlements
 ENABLE_USER_SCRIPT_SANDBOXING = NO
 INFOPLIST_KEY_CFBundleDisplayName = Sukrara
 INFOPLIST_KEY_NSCameraUsageDescription = Sukrara uses the camera to scan the QR code of an invite.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Say a treatment and the form fills in. This iPhone turns your voice into words by itself: nothing is recorded or sent.
 // the sensor is scanned by NFC (Bluetooth and the background modes: App-Info.plist)
 INFOPLIST_KEY_NFCReaderUsageDescription = Sukrara scans your glucose sensor to start reading it, and your insulin pen to log its doses.
 INFOPLIST_KEY_NSSupportsLiveActivities = YES

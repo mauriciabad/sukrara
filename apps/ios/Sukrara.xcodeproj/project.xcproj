@@ -101,6 +101,9 @@
         }, {
           "product-name": "SukraraShare",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraVoice",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
     }, {

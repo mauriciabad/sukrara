@@ -34,7 +34,7 @@ enum AllPlaces {
     private static let all: [any Places.Type] = [
         CareLinkPlaces.self, PumpPlaces.self, LookPlaces.self, WidgetsPlaces.self, SiriPlaces.self, SendingPlaces.self,
         HealthPlaces.self, PensPlaces.self, NearbyPlaces.self, SharingPlaces.self, HistoryPlaces.self,
-        SettingsPlaces.self, RunningPlaces.self,
+        SettingsPlaces.self, RunningPlaces.self, VoicePlaces.self,
     ]
 
     static func settings(_ model: AppModel) -> [SettingsRow] { all.flatMap { $0.settings(model) } }

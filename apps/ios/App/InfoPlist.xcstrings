@@ -25,6 +25,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escribe tu glucosa, tu insulina y tus hidratos en Salud, para las apps a las que dejes leerlos allí." } }
       }
     },
+    "NSMicrophoneUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Say a treatment and the form fills in. This iPhone turns your voice into words by itself: nothing is recorded or sent." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Di un tratamiento y se rellena el formulario. Este iPhone convierte tu voz en palabras por sí solo: no se graba ni se envía nada." } }
+      }
+    },
     "NFCReaderUsageDescription" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it, and your insulin pen to log its doses." } },

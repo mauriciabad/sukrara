@@ -26,6 +26,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
                 .product(name: "SukraraGraph", package: "macos"), .product(name: "SukraraShare", package: "macos"),
+                .product(name: "SukraraVoice", package: "macos"),
             ] + (kotlin ? ["SukraraKotlin"] : []),
             path: "App",
             // the app puts the parts together with what only iOS has
@@ -37,7 +38,7 @@ let package = Package(
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
                 "Outside/BackgroundTime.swift",
-                "Parts/OpenMicrophone.swift",
+                "Parts/OpenMicrophone.swift", "Treatments/PhoneVoice.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
                 "Debug/ScriptedLibreView.swift",
