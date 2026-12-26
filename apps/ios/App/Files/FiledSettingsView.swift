@@ -43,7 +43,7 @@ struct FiledRows: View {
     }
 }
 
-private struct FiledLines: View {
+struct FiledLines: View {
     let lines: [FiledSettings.Line]
     let isDone: Bool
 
@@ -62,7 +62,7 @@ private struct FiledLines: View {
     }
 }
 
-private struct FiledLeft: View {
+struct FiledLeft: View {
     let left: [FiledSettings.Left]
 
     var body: some View {
