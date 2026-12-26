@@ -1,0 +1,127 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "After %@" : {
+      "comment" : "How long a very low may stay without an answer before the followers are told: After 5 min",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras %@"
+          }
+        }
+      }
+    },
+    "If a Very Low Gets No Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si nadie responde a una muy baja"
+          }
+        }
+      }
+    },
+    "It alerts here once more when nobody answers a very low on their phone, also while this iPhone is muted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí te avisa otra vez si nadie responde a una muy baja en su móvil, también con este iPhone silenciado."
+          }
+        }
+      }
+    },
+    "No Answer to a Very Low" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy baja sin respuesta"
+          }
+        }
+      }
+    },
+    "Sharing is off, so nobody would be told now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir está desactivado, así que ahora no se avisaría a nadie."
+          }
+        }
+      }
+    },
+    "Stop on an alarm doesn't: it only ends the sound." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar en una alarma no cuenta: solo para el sonido."
+          }
+        }
+      }
+    },
+    "Tell Me When They Don't Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisarme si no responde"
+          }
+        }
+      }
+    },
+    "Tell My Followers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar a quien me sigue"
+          }
+        }
+      }
+    },
+    "Tell Them After" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisarles tras"
+          }
+        }
+      }
+    },
+    "Touching Sukrara, tapping the alert, the Live Activity or a widget, Open on an alarm, Mute, or carbs you log." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocar Sukrara, la alerta, la actividad en directo o un widget, Abrir en una alarma, silenciar o registrar hidratos."
+          }
+        }
+      }
+    },
+    "What Counts as an Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué cuenta como respuesta"
+          }
+        }
+      }
+    },
+    "Whoever follows you gets an alert of its own, Very low · no response, when nobody answers it on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien te sigue recibe una alerta aparte, Muy baja · sin respuesta, si nadie la responde en este iPhone."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

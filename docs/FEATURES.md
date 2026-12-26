@@ -6343,8 +6343,8 @@ relay; scanning a code or its picture hasn't been seen.
 - **While following** home's title is their name with *Last heard*. Their picture (a letter) opens **Following**: last heard, your
   name, whether you can add treatments.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
-  of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac, with no
-  switch here.
+  of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac; for the
+  very low there is a switch in Settings › Alerts.
 
 **States and exits**: *An opened invite* → *Follow*, *Follow … Instead* or *Done*; ✕, back or *Cancel* leaves everything as it
 was. *Asked, no answer yet* → *Cancel Request* on home, or in Source beside another source; it shows the code they may ask for.
@@ -6373,9 +6373,13 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
   told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The iPhone's exception*;
   `FirstTouch`, `LiveLogic.touched`). A tap on a notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer
-  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver,
-  moving to an element isn't seen as a touch: iOS says where its focus is, not whether the person or VoiceOver itself moved it.
-  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
+  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver
+  there are no touches, and iOS doesn't say whether the person or VoiceOver itself moved it. So the second move answers: from 1 to 15 s
+  after the first, with nothing new on the screen meanwhile or in the 2 s before (`FocusMoves`, #411). Not tried with a real VoiceOver yet;
+  Switch Control moves by itself, so its focus never answers.
+  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone. *Tell My Followers* in Settings › Alerts (`NoAnswerView`) turns it
+  off, or changes the 5 minutes to 30 at most; the page says what counts as an answer, and when nobody would be told: nobody follows, or
+  sharing is off. Who follows another Sukrara has the other side of it there, *Tell Me When They Don't Answer*.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
 - **What followers add** is in the log before it is confirmed to them, with who wrote it.

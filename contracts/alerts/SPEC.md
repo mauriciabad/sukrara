@@ -876,8 +876,9 @@ alert" labels.
 - **The iPhone's exception**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does. Of
   the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
   told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on. It is only the icon: a tap on a
-  notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer as everywhere. With VoiceOver, moving to an
-  element isn't seen as a touch yet: *Mute*, a treatment and those taps answer.
+  notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer as everywhere. VoiceOver keeps
+  the touches to itself, and moves by itself too when Sukrara comes to the front or shows something new. So it answers once it has moved
+  twice, between 1 and 15 s apart, with no new reading or alert meanwhile or in the 2 s before (#411).
 - **The car's screen is not the phone** (#366): nothing in a car answers. Sukrara's card in Android Auto is the music's, so its
   buttons, the wheel's and the headphones' keys that reach it, and whatever the car starts, plays, shows or opens by itself neither
   answer an alert nor stop its sound. A tap on that card opens Sukrara on the phone, and nothing tells it from a tap on the phone's icon.

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 
 /// How sharing is worded.
@@ -201,5 +202,25 @@ extension Words {
             localized:
                 "They get no more glucose or alerts, and their Sukrara says that you stopped sharing. Whoever has an invite that nobody used can still ask to follow you until it ends, and gets nothing unless you allow them."
         )
+    }
+}
+
+extension Words {
+    /// "After 5 min", or "Off".
+    static func noAnswer(_ rules: AlertSettings) -> String {
+        guard rules.on, rules.escalation.on else { return String(localized: "Off") }
+        return String(
+            localized: "After \(Durations.text(rules.escalation.min))", table: "Sharing",
+            comment: "How long a very low may stay without an answer before the followers are told: After 5 min")
+    }
+
+    /// Said where the followers are counted on, and none would get it now; nil = somebody does.
+    static func nobodyToTell(_ facts: SharingFacts?) -> String? {
+        guard let facts else { return nil }
+        if facts.followers.isEmpty {
+            return facts.state == .never
+                ? String(localized: "Nobody follows you yet") : String(localized: "Nobody follows you now")
+        }
+        return facts.isOn ? nil : String(localized: "Sharing is off, so nobody would be told now.", table: "Sharing")
     }
 }
