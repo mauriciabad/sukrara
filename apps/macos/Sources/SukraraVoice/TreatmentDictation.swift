@@ -59,7 +59,7 @@ public final class TreatmentDictation {
     public private(set) var isShown = false
     @ObservationIgnored private var wasSeen = false
     /// Something was typed in the form since the sentence.
-    @ObservationIgnored private var byHand = false
+    private var byHand = false
     /// Ended by hand or given up, not by its last words.
     @ObservationIgnored private var cuts = 0
     /// When the sentence last changed the form, or what is said about it.
@@ -91,6 +91,8 @@ public final class TreatmentDictation {
         self.picked = picked
     }
 
+    /// Emptying the sentence brings back the form as it was before it.
+    public var canTakeBack: Bool { !sentence.isEmpty && !byHand && state == .off }
     /// The microphone is open, or about to be.
     public var isOn: Bool { state == .starting || state == .listening }
 
@@ -137,7 +139,7 @@ public final class TreatmentDictation {
         let read = changed.map { ContinuousClock.now - $0 >= patience.reading } ?? true
         let seen = form, cuts = cuts, before = problem
         // what isn't clear is said once the listening is over: it can't have been read yet
-        let asked = isOn && form?.asks == true
+        let asked = (isOn || state == .finishing) && form?.asks == true
         await finish()
         guard read, !asked, cuts == self.cuts, problem == nil || problem == before, form == seen else { return false }
         return form.map { $0.fields == shown.fields && $0.when == shown.when && $0.times == shown.times } ?? true
@@ -164,7 +166,8 @@ public final class TreatmentDictation {
 
     /// The window came in sight or went out of it (closed, covered, minimized), where nobody is listened to.
     public func window(seen: Bool) {
-        if wasSeen, !seen { closeMicrophone() }
+        // a *Save* that waits for the last words was pressed on what was in sight
+        if wasSeen, !seen, isOn { cancel() }
         wasSeen = seen
     }
 
@@ -184,7 +187,7 @@ public final class TreatmentDictation {
 
     /// The form was typed in by hand: that is what counts from now on. What was heard stays in sight.
     public func typed() {
-        cancel()
+        closeMicrophone()
         form = nil
         problem = nil
     }
@@ -194,7 +197,9 @@ public final class TreatmentDictation {
     public func typed(_ kind: Treatment.Kind?, shown: SaidForm) {
         closeMicrophone()
         byHand = true
-        form = form?.typed(kind, fields: shown.fields, when: shown.when)
+        // one time for all took the single ones away: to be read before it is saved
+        if let form, form.times != shown.times { changed = .now }
+        form = form?.typed(kind, shown: shown)
         if problem == .nothingHeard || problem == .interrupted { problem = nil }
     }
 
@@ -203,11 +208,12 @@ public final class TreatmentDictation {
         if form != nil || changed != nil { changed = .now }
     }
 
+    /// `form`, the one on screen, with the marks it had: what the last sentence left, or what was there before one that said nothing.
     private func marks(on form: SaidForm) -> SaidForm {
-        guard var marked = self.form, marked.fields == form.fields, marked.when == form.when, marked.times == form.times
-        else {
-            return SaidForm(fields: form.fields, when: form.when)
+        let same = [self.form, before].compactMap { $0 }.first {
+            $0.fields == form.fields && $0.when == form.when && $0.times == form.times
         }
+        var marked = same ?? form
         marked.unclear = nil
         return marked
     }

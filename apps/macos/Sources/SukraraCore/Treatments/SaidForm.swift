@@ -70,15 +70,13 @@ public struct SaidForm: Equatable, Sendable {
         return marked(form)
     }
 
-    /// The form as it is on screen after `kind` (nil: the time or the note) was typed in by hand: only its mark goes.
-    public func typed(_ kind: Treatment.Kind?, fields: TreatmentForm.Fields, when: TreatmentForm.When) -> SaidForm {
+    /// The form as it is on screen (`shown`) after `kind` (nil: the time or the note) was typed in by hand: only its mark goes.
+    public func typed(_ kind: Treatment.Kind?, shown: SaidForm) -> SaidForm {
         var form = self
-        form.fields = fields
-        if form.when != when {
-            form.filledTime = false
-            form.times = [:]
-        }
-        form.when = when
+        form.fields = shown.fields
+        if form.when != shown.when { form.filledTime = false }
+        form.when = shown.when
+        form.times = shown.times
         guard let kind else { return form }
         form.filled.remove(kind)
         form.odd[kind] = nil
@@ -105,7 +103,7 @@ public struct SaidForm: Equatable, Sendable {
         let corrects = said.corrects
         // *no, 18 de lenta* after 18 of rapid was heard: the wrong one goes, or both would be saved
         for kind in said.removes { form.set(kind, "") }
-        let kinds = Set(said.treatments.map(\.kind))
+        let kinds = Set(said.treatments.map(\.kind)), corrected = said.removes.compactMap { times[$0] }.first
         for treatment in said.treatments {
             form.set(treatment.kind, AmountText.of(treatment.amount, locale: numbers))
             form.filled.insert(treatment.kind)
@@ -118,9 +116,8 @@ public struct SaidForm: Equatable, Sendable {
         // the form's own time is for all: the sentence sets it when it is about all that is in the form
         if said.contains(where: { $0.time != nil }), form.treatments.allSatisfy({ kinds.contains($0.kind) }) {
             form.when.pick = said.allSatisfy { $0.time != nil } ? said[0].time ?? .now : .now
-            form.filledTime = form.when.pick != .now
+            form.filledTime = form.when.pick != .now || when.pick != .now
         }
-        let corrected = self.times.first { form.amount($0.key) == nil }?.value
         for treatment in said {
             if let time = treatment.time {
                 form.times[treatment.kind] = time == form.when.pick ? nil : time

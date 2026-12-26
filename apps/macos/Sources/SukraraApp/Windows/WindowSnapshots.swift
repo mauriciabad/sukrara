@@ -740,12 +740,15 @@
         private static func voiceScenes() -> [(String, AnyView)] {
             func scene(
                 _ name: String, _ said: [String] = [], into fields: TreatmentForm.Fields = .init(),
+                times: [Treatment.Kind: TreatmentForm.When.Pick] = [:],
                 state: TreatmentDictation.State = .off, problem: TreatmentDictation.Problem? = nil,
                 language: String = "es", usual: UsualAmounts = .init(), quick: QuickActions? = nil
             ) -> (String, AnyView) {
                 let voice = TreatmentDictation(
                     listener: SyntheticListener(), language: language, numbers: L10n.numbers, usual: { usual })
-                voice.show(state, saying: said, into: SaidForm(fields: fields), problem: problem)
+                var before = SaidForm(fields: fields)
+                before.times = times
+                voice.show(state, saying: said, into: before, problem: problem)
                 let form = voice.form ?? SaidForm(fields: fields)
                 return (
                     "treatment-voice-\(name)",
@@ -765,6 +768,9 @@
                 scene("clear", ["Registra 18 de insulina lenta y 4 de rápida"]),
                 scene("time", ["Hace 20 minutos me he puesto 6 de rápida y he comido 45 gramos de hidratos"]),
                 scene("own-time", ["Me he puesto 6 de rápida hace 20 minutos y he comido 45 gramos de hidratos"]),
+                scene(
+                    "own-time-long", ["6 de rápida"], into: .init(long: "18"),
+                    times: [.long: .at(TreatmentForm.Day(Date()).adding(-3), minute: 23 * 60 + 10)]),
                 scene("corrected", ["18 de lenta y 4 de rápida", "ay perdón, 9 de rápida"]),
                 scene("unclear", ["6 de rápida y 18 de Tokio"]), scene("question", ["¿Me pongo 6 de rápida?"]),
                 scene("odd", ["22 de rápida"], usual: .init(rapid: ten, long: Array(repeating: 22, count: 10))),

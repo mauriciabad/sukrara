@@ -82,8 +82,7 @@ struct SaidStrip: View {
                     let text = $0.replacingOccurrences(of: "\n", with: " ")
                     if text != voice.sentence { voice.type(text, in: form) }
                 }),
-            clear: voice.sentence.isEmpty || voice.isOn
-                ? nil : (L10n.t("Undo what you said"), { voice.type("", in: form) }),
+            clear: voice.canTakeBack ? (L10n.t("Undo what you said"), { voice.type("", in: form) }) : nil,
             submit: submit, escape: escape)
     }
 

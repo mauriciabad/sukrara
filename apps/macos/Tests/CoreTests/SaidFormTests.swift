@@ -90,16 +90,29 @@ import Testing
         #expect(beside.when.pick == .now && beside.times == [.rapid: .ago(20)])
     }
 
-    /// The form's time is for all, and takes the single ones away. Typing keeps them, and so does a correction.
+    /// The form's time is for all, and takes the single ones away, also when it stays the same (*Now*). Typing keeps them, and so
+    /// does a correction, but an amount emptied by hand gives its time to nobody.
     @Test func howAnOwnTimeGoes() {
         let form = say(twoTimes)
-        #expect(form.typed(nil, fields: form.fields, when: .init(.ago(10))).times.isEmpty)
-        let emptied = form.typed(.rapid, fields: .init(carbs: "45"), when: form.when)
+        func shown(_ fields: TreatmentForm.Fields, times: [Treatment.Kind: TreatmentForm.When.Pick]? = nil) -> SaidForm
+        {
+            var shown = SaidForm(fields: fields, when: form.when)
+            shown.times = times ?? form.times
+            return shown
+        }
+        #expect(form.typed(nil, shown: SaidForm(fields: form.fields, when: .init(.ago(10)))).times.isEmpty)
+        #expect(form.typed(nil, shown: shown(form.fields, times: [:])).times.isEmpty)
+        let emptied = form.typed(.rapid, shown: shown(.init(carbs: "45")))
         #expect(emptied.times == form.times && emptied.treatments(now: 100_000, u: 1)?.map(\.t) == [100_000])
-        #expect(form.typed(.rapid, fields: .init(rapid: "6", carbs: "45"), when: form.when).times == form.times)
+        #expect(say("16 de lenta", to: emptied).times[.long] == nil)
+        #expect(form.typed(.rapid, shown: shown(.init(rapid: "6", carbs: "45"))).times == form.times)
         let corrected = say("no, 6 de rápida", to: form)
         #expect(corrected.fields == .init(rapid: "6", carbs: "45") && corrected.times == form.times)
         #expect(say("no, 5 de lenta", to: form).times == [.long: .ago(20)])
+        // rapid emptied by hand, then another one corrected
+        var long = SaidForm(fields: .init(long: "18"))
+        long.times = [.rapid: .ago(20)]
+        #expect(say("no, 16 de lenta", to: long).times[.long] == nil)
     }
 
     /// When it was isn't clear: the form keeps its time and it is asked.
@@ -126,10 +139,10 @@ import Testing
         #expect(more.odd[.rapid] == odd.odd[.rapid] && more.filled == [.rapid, .carbs])
         var fields = more.fields
         fields.carbs = "35"
-        let byHand = more.typed(.carbs, fields: fields, when: more.when)
+        let byHand = more.typed(.carbs, shown: SaidForm(fields: fields, when: more.when))
         #expect(byHand.fields.carbs == "35" && byHand.odd[.rapid] != nil && byHand.filled == [.rapid])
         #expect(say("6 de rápida", to: byHand, usual: usual).odd[.rapid] == nil)
         fields.rapid = "2"
-        #expect(byHand.typed(.rapid, fields: fields, when: more.when).odd.isEmpty)
+        #expect(byHand.typed(.rapid, shown: SaidForm(fields: fields, when: more.when)).odd.isEmpty)
     }
 }

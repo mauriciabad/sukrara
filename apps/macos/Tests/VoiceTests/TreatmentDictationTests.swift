@@ -201,6 +201,56 @@ import Testing
         #expect(slow.problem == .downloaded && slow.form?.fields == .init(rapid: "4", carbs: "30"))
     }
 
+    /// Single times (#200) stay through a press that hears nothing and through another language, go when one time is set for all, and
+    /// then have to be read again before *Save*.
+    @Test func singleTimes() async throws {
+        let quick = TreatmentDictation.Patience(
+            first: .milliseconds(80), last: .milliseconds(80), reading: .milliseconds(200))
+        let listener = SyntheticListener()
+        let d = TreatmentDictation(
+            listener: listener, language: "ca", numbers: Locale(identifier: "es_ES"), patience: quick)
+        d.pick("es")
+        d.type("Me he puesto 4 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
+        let form = try #require(d.form)
+        #expect(form.times == [.rapid: .ago(20)])
+        d.start(form)
+        try await settled(d)
+        #expect(d.problem == .nothingHeard)
+        listener.said = [["18 de lenta"]]
+        d.start(form)
+        try await settled(d)
+        #expect(d.form?.fields == .init(rapid: "4", long: "18", carbs: "45") && d.form?.times == form.times)
+        let all = try #require(d.form)
+        d.start(all)
+        d.pick("ca")
+        #expect(d.form?.times == form.times)
+        try await settled(d)
+        d.type("", in: all)
+        #expect(d.form?.times == form.times)
+        // *Now* for all, which it already was for the others: the single one is gone for good
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(all))
+        let now = SaidForm(fields: all.fields, when: all.when)
+        d.typed(nil, shown: now)
+        #expect(d.form?.times.isEmpty == true)
+        #expect(await !d.maySave(now))
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(now))
+    }
+
+    /// The question about the last words shows as the microphone closes: a *Save* in that moment doesn't go past it.
+    @Test func asksWhileItFinishes() async throws {
+        let listener = SyntheticListener([["4 de rápida y 18"]])
+        listener.hangs = true
+        let d = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .seconds(20), last: .milliseconds(300), reading: .milliseconds(50)))
+        d.start(SaidForm())
+        for _ in 0..<2000 where d.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
+        try #require(d.state == .finishing && d.form?.fields.rapid == "4")
+        #expect(await !d.maySave(four))
+    }
+
     /// Back on screen after something else had its place: read anew.
     @Test func backOnScreen() async throws {
         let d = TreatmentDictation(

@@ -644,7 +644,7 @@ import Testing
     }
 
     /// One sentence with two times (#200): one *Save*, one write, each at its own time. The time button is for both.
-    @Test(arguments: [false, true]) func twoTimesInOneSentence(button: Bool) async throws {
+    @Test(arguments: [nil, "10 min ago", "Now"]) func twoTimesInOneSentence(button: String?) async throws {
         let got = Got()
         let voice = TreatmentDictation(
             listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "en_US"),
@@ -656,10 +656,11 @@ import Testing
         defer { host.close() }
         voice.type("Me he puesto 5 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
         #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "45" } })
-        if button {
+        if let button {
             try await host.clickTime()
             #expect(try await host.becomes { host.rows.count == 2 })
-            try await host.pick(1, 1)
+            // for all: another time, or *Now*, which it already was for the carbs
+            if button == "Now" { try await host.pick(0, 0) } else { try await host.pick(1, 1) }
             #expect(try await host.becomes { voice.form?.times.isEmpty == true })
         }
         try await Task.sleep(for: .milliseconds(400))
@@ -668,6 +669,9 @@ import Testing
         #expect(try await host.becomes { !got.saved.isEmpty })
         #expect(got.saved.count == 1 && got.saved.first?.map(\.k) == [.rapid, .carbs])
         let now = Int64(Date().timeIntervalSince1970), ago = got.saved.first?.map { now - $0.t } ?? []
-        #expect(zip(ago, button ? [600, 600] : [1200, 0]).allSatisfy { abs($0 - Int64($1)) < 60 })
+        #expect(
+            zip(ago, button == nil ? [1200, 0] : button == "Now" ? [0, 0] : [600, 600]).allSatisfy {
+                abs($0 - Int64($1)) < 60
+            })
     }
 }
