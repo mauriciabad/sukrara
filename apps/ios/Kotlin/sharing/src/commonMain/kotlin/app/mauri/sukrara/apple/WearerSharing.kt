@@ -440,7 +440,10 @@ class WearerSharing(
             Outcome.Done
         }
 
-    /** The identity for the person's own keychain: [keep] gets a name that is always the same for it, and the key. */
+    /**
+     * The identity for the person's own keychain: [keep] gets a name that is always the same for it, and the key. Also of one that isn't
+     * in use now, while nothing of one's own is read. Done without a word: this iPhone has none; not done: it can't be read.
+     */
     fun key(keep: (name: String, nsec: String) -> Unit, answer: (Outcome) -> Unit) =
         ask(answer) {
             var had = false
@@ -450,7 +453,16 @@ class WearerSharing(
                 // the app knows itself whether it has it
                 false
             }
-            if (had) Outcome.Done else Outcome.NotNow
+            if (had) return@ask Outcome.Done
+            when (val kept = store.load()) {
+                is OwnerIdentityStore.Load.Loaded -> {
+                    val (name, nsec) = engine.forPasswordManager(kept.state)
+                    keep(name, nsec)
+                    Outcome.Done
+                }
+                OwnerIdentityStore.Load.Missing -> Outcome.Done
+                is OwnerIdentityStore.Load.Unreadable -> Outcome.NotNow
+            }
         }
 
     /**

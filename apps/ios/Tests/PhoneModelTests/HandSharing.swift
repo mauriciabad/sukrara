@@ -48,10 +48,13 @@ final class HandSharing: SharingEngine {
         return yes
     }
     func wasPutBack() { lines.append("was put back") }
-    /// The identity's name and key; nil = it has none.
+    /// The identity's name and key; nil = it can't be read now.
     var identity: (name: String, key: String)? = ("Sukrara · npub1a", "nsec1a")
-    func key(_ keep: @escaping @Sendable (String, String) -> Void) async {
+    func key(_ keep: @escaping @Sendable (String, String) -> Void) async -> Bool {
+        // none before the first invite
+        if facts.state == .never { return true }
         if let identity { keep(identity.name, identity.key) }
+        return identity != nil
     }
     /// With which codes the followers were asked for, and what comes of it.
     private(set) var brought: [String] = []

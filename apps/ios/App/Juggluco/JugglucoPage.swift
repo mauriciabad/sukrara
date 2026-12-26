@@ -15,6 +15,7 @@ struct JugglucoPage: View {
     @State private var secret = ""
     @State private var trouble: SignInTrouble?
     @State private var hasNoGlucose = false
+    @State private var found: FoundJuggluco?
     @State private var leaves = false
     @State private var problem: Problem?
     @State private var work = PageWork()
@@ -22,8 +23,11 @@ struct JugglucoPage: View {
 
     private enum Field { case address, secret }
 
-    /// `trouble`: a page of the debug builds.
-    init(whose: Whose, trouble: SignInTrouble? = nil, chosen: @escaping () -> Void) {
+    /// `trouble`, `found`: pages of the debug builds.
+    init(
+        whose: Whose, trouble: SignInTrouble? = nil, found: FoundJuggluco? = nil, chosen: @escaping () -> Void
+    ) {
+        self.found = found
         self.whose = whose
         self.chosen = chosen
         self.trouble = trouble
@@ -83,6 +87,15 @@ struct JugglucoPage: View {
         } message: {
             Text(.running("Readings come here as soon as its sensor gives one."))
         }
+        .alert(
+            Text(whose == .yours ? .running("Is this your Juggluco?") : .running("Is this their Juggluco?")),
+            isPresented: Binding(get: { found != nil }, set: { if !$0 { found = nil } }), presenting: found
+        ) { _ in
+            Button(action: choose) { Text(.running("Use This One")) }.keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) { focus = .address }
+        } message: { found in
+            Text(verbatim: Words.found(found, model.look.unit, now: .now))
+        }
         .confirmationDialog(
             "Stop following \(Words.person(model.followed))?", isPresented: $leaves, titleVisibility: .visible
         ) {
@@ -107,7 +120,11 @@ struct JugglucoPage: View {
         } then: {
             switch $0 {
             case .success(.noGlucose): hasNoGlucose = true
-            case .success: choose()
+            case .success:
+                let one = model.foundJuggluco
+                // the one that is read already, for the same person
+                let isKnown = one?.isRead == true && model.source.kind == .lanJuggluco && model.source.person == whose
+                if let one, !isKnown { found = one } else { choose() }
             case .failure(.cancelled): break
             case .failure(let why): trouble = why
             }
@@ -220,10 +237,17 @@ struct JugglucoRows: View {
                 }
                 Button("Cancel", role: .cancel) { say(.notNow, host) }
             } message: { host in
-                Text(
-                    .running(
-                        "The Juggluco at \(host) has none of the sensors this iPhone has read. If it is the same person's, on a new phone for example, their history goes on with it. If it is someone else's, it is kept apart."
-                    ))
+                if model.source.person == .yours {
+                    Text(
+                        .running(
+                            "The Juggluco at \(host) has none of the sensors this iPhone has read. If it is yours, on a new phone for example, your history goes on with it. If it is someone else's, Sukrara shows their glucose and keeps it apart, and stops sending yours to followers and apps."
+                        ))
+                } else {
+                    Text(
+                        .running(
+                            "The Juggluco at \(host) has none of the sensors this iPhone has read. If it is the same person's, on a new phone for example, their history goes on with it. If it is someone else's, it is kept apart."
+                        ))
+                }
             }
         }
     }

@@ -444,6 +444,8 @@ public actor FollowerRuntime: FollowerService {
             startNearby()
         } else if !on, session == nil {
             await stopNearby()
+        } else if !on {
+            await stopNearbyIfOver()
         }
     }
 
@@ -669,6 +671,7 @@ public actor FollowerRuntime: FollowerService {
             }
             watchExpiry(state.inviteExpiry)
         }
+        await stopNearbyIfOver()
         await resendUnsentTreatments()
         await publishSnapshot()
     }
@@ -689,7 +692,10 @@ public actor FollowerRuntime: FollowerService {
         expiryTask = Task { [weak self, sleep] in
             try? await sleep(wait)
             guard !Task.isCancelled, let self else { return }
-            if await self.expireIfUnanswered() { await self.publishSnapshot() }
+            if await self.expireIfUnanswered() {
+                await self.stopNearbyIfOver()
+                await self.publishSnapshot()
+            }
         }
     }
 
@@ -704,11 +710,22 @@ public actor FollowerRuntime: FollowerService {
         relays = nil
         subscribed = [:]
         connectedRelays = nil
-        if isForNow, nearbyStays { return }
+        if isForNow, nearbyStays, nearbyIsWanted { return }
         await stopNearby()
     }
 
+    /// An iPhone looks for the wearer's phone only while it follows or waits, or while the person looks for one: after a follow has
+    /// ended both phones would be woken for nothing, for ever. A Mac, on its mains, goes on listing who offers pairing (#181).
+    private var nearbyIsWanted: Bool { !nearbyStays || searchingNearby || !canJoin }
+
+    private func stopNearbyIfOver() async {
+        guard nearby != nil, !nearbyIsWanted else { return }
+        await stopNearby()
+        await publishSnapshot()
+    }
+
     private func startNearby() {
+        guard nearbyIsWanted else { return }
         if let nearby, nearbyStays {
             let identity = nearbyIdentity
             Task { await nearby.update(identity: identity) }
@@ -846,6 +863,9 @@ public actor FollowerRuntime: FollowerService {
         }
         persist(force: false)
         if !outcome.deltas.isEmpty || session.update != updateBefore { await publishSnapshot() }
+        await stopNearbyIfOver()
+        // removed and let in again
+        if nearbyStays, nearby == nil, relays != nil { startNearby() }
     }
 
     /// Store writes are skipped once `generation` moved on (each check runs right before its write is enqueued on the

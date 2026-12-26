@@ -51,6 +51,8 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var lost: [String] = []
     /// In `older`: who followed when that backup was made.
     var olderList: [String] = []
+    /// In `older`: the newest list is looked for the first time, so there is nothing to decide yet.
+    var olderIsSought = false
     /// In `unreadable(passes: true)`, and the iPhone is unlocked: it isn't about the lock.
     var isStuck = false
     /// The links of `invites` that this iPhone still has, to show one again.

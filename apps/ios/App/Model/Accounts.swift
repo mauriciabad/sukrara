@@ -172,12 +172,15 @@ protocol Accounts: AnyObject {
     /// Deletes what was kept of someone who isn't read.
     func delete(_ kept: KeptPerson) async
     func tellJuggluco(_ ask: JugglucoAsk) async
+    /// The one that `signIn` found.
+    var foundJuggluco: FoundJuggluco? { get }
     /// Whether the Nightscout site's treatments come, and what is logged here goes there.
     func set(nightscoutTreatments isOn: Bool) async -> Answer
 }
 
 extension Accounts {
     func tellJuggluco(_ ask: JugglucoAsk) async {}
+    var foundJuggluco: FoundJuggluco? { nil }
     func set(nightscoutTreatments isOn: Bool) async -> Answer { .failure(.noLogic) }
 }
 

@@ -141,6 +141,16 @@
         }
       }
     },
+    "If it isn't the right one, type the address of the phone you want." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si no lo es, escribe la dirección del móvil que quieres."
+          }
+        }
+      }
+    },
     "In Juggluco, open Settings › Web server. Turn it on, and turn Local only off." : {
       "localizations" : {
         "es" : {
@@ -171,6 +181,36 @@
         }
       }
     },
+    "Is this their Juggluco?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es su Juggluco?"
+          }
+        }
+      }
+    },
+    "Is this your Juggluco?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Es tu Juggluco?"
+          }
+        }
+      }
+    },
+    "It answers at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde en %@."
+          }
+        }
+      }
+    },
     "It looks like 192.168.1.23." : {
       "localizations" : {
         "es" : {
@@ -197,6 +237,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su dirección y su secreto de la API"
+          }
+        }
+      }
+    },
+    "Its last reading: %@, %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su última lectura: %1$@, %2$@."
+          }
+        }
+      }
+    },
+    "Its sensor is %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su sensor es %@."
           }
         }
       }
@@ -401,6 +461,16 @@
         }
       }
     },
+    "The Juggluco at %@ has none of the sensors this iPhone has read. If it is yours, on a new phone for example, your history goes on with it. If it is someone else's, Sukrara shows their glucose and keeps it apart, and stops sending yours to followers and apps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Juggluco en %@ no tiene ninguno de los sensores que ha leído este iPhone. Si es tuyo, por ejemplo en un móvil nuevo, tu historial sigue con él. Si es de otra persona, Sukrara muestra su glucosa y la guarda aparte, y deja de enviar la tuya a seguidores y apps."
+          }
+        }
+      }
+    },
     "The last glucose is from %@." : {
       "localizations" : {
         "es" : {
@@ -467,6 +537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usarlo ya"
+          }
+        }
+      }
+    },
+    "Use This One" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar este"
           }
         }
       }

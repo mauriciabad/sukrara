@@ -18,6 +18,8 @@ final class JugglucoLive {
     private let places: SourcePlaces
     /// The address as it was typed ("" = found by itself); nil = it isn't used.
     var address: String?
+    /// The one that answered when the person looked for it last in this run, by its sensors.
+    private(set) var found: (what: FoundJuggluco, sensors: Set<String>)?
     /// Wi-Fi came or went: the iPhone may be home now.
     private var isOnWiFi: Bool?
 
@@ -95,9 +97,17 @@ final class JugglucoLive {
             answer = snapshot
             break
         }
+        let sensors = await reader.sensors
         await reader.set(nil)
         guard !Task.isCancelled, let answer else { return .failure(.cancelled) }
-        if case .connected = answer.state { return .success(answer.readings.isEmpty ? .noGlucose : .ready) }
+        if case .connected(let host) = answer.state {
+            let isRead = await !source.sensors.isDisjoint(with: sensors)
+            found = (
+                FoundJuggluco(
+                    host: host, sensor: answer.pair?.counts, newest: answer.readings.last, isRead: isRead), sensors
+            )
+            return .success(answer.readings.isEmpty ? .noGlucose : .ready)
+        }
         return .failure(answer.trouble.map(SignInTrouble.juggluco) ?? .unreachable)
     }
 
@@ -107,8 +117,17 @@ final class JugglucoLive {
         try places.secrets.write(Data(secret.utf8), account: MacSettings.jugglucoSecretAccount)
     }
 
+    /// Another person's from here on: the one that was found last, in a history of its own. false = none was found.
+    func readsAnother() async -> Bool {
+        guard let found else { return false }
+        await source.reads(another: found.sensors)
+        // what is asked of it next is about them already
+        await open()
+        return true
+    }
+
     func forget() {
-        address = nil
+        (address, found) = (nil, nil)
         try? places.secrets.delete(account: MacSettings.jugglucoSecretAccount)
     }
 
@@ -139,7 +158,9 @@ nonisolated extension LanSnapshot {
     /// How long ago it may have answered and still be there: it says something every 20 s, and that is told once a minute.
     private static let isThere: TimeInterval = 150
 
-    var history: String { KeptHistory.id(.lanJuggluco, person.isEmpty ? LanPeople.first : person) }
+    var history: String { KeptHistory.id(.lanJuggluco, whose) }
+    /// Its key, before the first word too.
+    var whose: String { person.isEmpty ? LanPeople.first : person }
 
     /// A try has come to its end.
     var isAnswer: Bool {

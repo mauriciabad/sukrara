@@ -13,7 +13,8 @@ nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var isOn = true
     /// *Upload Interval*, in minutes; nil = never changed, which is every reading.
     var every: Int?
-    /// Over Bluetooth too; nil = never changed, which is on.
+    /// Over Bluetooth too; nil = never changed, which is off: what it costs the battery and the sensor's own link in a night isn't
+    /// measured yet (docs/62), so nobody has it without having asked for it.
     var nearby: Bool?
     var name: String?
     var picture: Avatar?
@@ -104,7 +105,7 @@ final class LiveShare: Sharing {
         // before a word of the glucose: with the switch off nothing may leave, not even at a start
         engine.goesOn(isOn: chosen.isOn, me: chosen.name.map { Me(name: $0, picture: chosen.picture) })
         engine.goesOn(every: every)
-        engine.goesOn(nearby: chosen.nearby ?? true)
+        engine.goesOn(nearby: chosen.nearby ?? false)
         if chosen.isMarked == true, !thisIPhone.isMarked { engine.wasPutBack() }
     }
 
@@ -139,6 +140,7 @@ final class LiveShare: Sharing {
         now.left = everLeft.filter { chosen.seenLeft?.contains($0.id) != true }
         now.lost = chosen.lost ?? []
         now.olderList = now.state == .older ? chosen.follow ?? [] : []
+        now.olderIsSought = now.state == .older && !hasSought
         now.isStuck = facts.isStuck && now.state == .unreadable(passes: true)
         now.backup = engineBackup
         (now.backup.isInCloud, now.backup.cloudFailed) = (chosen.inCloud ?? isThere, cloudFailed)
@@ -185,9 +187,18 @@ final class LiveShare: Sharing {
         Task { _ = await keyIsKept() }
     }
 
-    private func keyIsKept() async -> Bool {
+    private enum KeyKept {
+        /// As they said, or this iPhone has no key yet.
+        case done
+        /// iOS doesn't let it be written, or taken out.
+        case refused
+        /// This iPhone's own can't be read now: whether it is in iCloud isn't known.
+        case unknown
+    }
+
+    private func keyIsKept() async -> KeyKept {
         let (cloud, name, said, done) = (self.cloud, facts.name, chosen.inCloud, Done())
-        await engine.key { id, key in
+        let isKnown = await engine.key { id, key in
             do {
                 switch said {
                 case true?: try cloud.keep(key, as: id, name: name)
@@ -203,7 +214,7 @@ final class LiveShare: Sharing {
         if let id { ownKey = id }
         cloudFailed = said == true && id != nil && !isDone
         lookAtCloud()
-        return id == nil || isDone
+        return id == nil ? (isKnown ? .done : .unknown) : isDone ? .done : .refused
     }
 
     /// What the engine's thread said.
@@ -223,8 +234,16 @@ final class LiveShare: Sharing {
     }
 
     func set(inCloud: Bool) async -> Answer {
+        let before = chosen.inCloud
         guard await change({ $0.inCloud = inCloud }) else { return .failure(.notStored) }
-        return await keyIsKept() ? .success(()) : .failure(.notStored)
+        let kept = await keyIsKept()
+        if kept == .done { return .success(()) }
+        // the switch says what is true. One that iOS refused to keep there stays on: it is tried again, and the page says so
+        if !(inCloud && kept == .refused) {
+            _ = await change { $0.inCloud = before }
+            show(facts)
+        }
+        return .failure(.notStored)
     }
 
     func recoveryCode(password: String) async -> String? { await engine.recoveryCode(password: password) }
@@ -253,10 +272,15 @@ final class LiveShare: Sharing {
     }
 
     func startAnew() async -> Answer {
+        let old = ownKey
         let answer = await engine.startAnew()
         guard case .success = answer else { return answer }
         ownKey = nil
-        _ = await keyIsKept()
+        // the old one is given up: left there it would be offered as another iPhone's, by the same name
+        if await keyIsKept() == .done, chosen.inCloud == true, let old, let ownKey, old != ownKey {
+            try? cloud.forget(old)
+            lookAtCloud()
+        }
         return answer
     }
 
@@ -342,6 +366,8 @@ final class LiveShare: Sharing {
         }
     }
     private var trying: Task<Void, Never>?
+    /// The newest list of followers was looked for once, and not found.
+    private var hasSought = false
 
     /// Looks again every few seconds while Sukrara is in front. Still locked the second time: then it isn't the lock, and the
     /// person has to know that nobody gets anything.
@@ -368,6 +394,11 @@ final class LiveShare: Sharing {
         trying = Task { [weak self, pause] in
             while let self, isInFront, facts.state == .older {
                 try? await Task.sleep(for: pause * 4)
+                // the look at the start, 12 s at most, found none
+                if !hasSought {
+                    hasSought = true
+                    show(facts)
+                }
                 engine.look()
             }
             self?.trying = nil

@@ -169,8 +169,11 @@
 
         func codeIsKept() async { _ = await answer { engine.codeIsKept(answer: $0) } }
 
-        func key(_ keep: @escaping @Sendable (String, String) -> Void) async {
-            _ = await answer { engine.key(keep: { @Sendable in keep($0, $1) }, answer: $0) }
+        func key(_ keep: @escaping @Sendable (String, String) -> Void) async -> Bool {
+            guard case .success = await answer({ engine.key(keep: { @Sendable in keep($0, $1) }, answer: $0) }) else {
+                return false
+            }
+            return true
         }
 
         func bring(code: String, password: String?, replaces: Bool) async -> Result<Int, NotBrought> {

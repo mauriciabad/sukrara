@@ -144,6 +144,93 @@ import Testing
         await desk.end()
     }
 
+    /// Shared while Juggluco is one's own: said to be someone else's, nothing of theirs reaches one's own followers, and back again
+    /// nothing of theirs is in one's own.
+    @Test func someoneElsesNeverGoesToOnesOwnFollowers() async throws {
+        let (servers, engines, seen) = (MadeUpServers(), HandEngines(), Seen())
+        try await servers.start(.juggluco)
+        let desk = servers.desk()
+        let files = LiveFiles(paths: SukraraPaths(home: servers.home))
+        let logic = LiveLogic(
+            desk: desk, files: files, notifier: Rings(), outside: nil, clock: SystemClock(), wake: HandWake(),
+            zone: { .gmt }, shares: engines.shares(files), cloud: MadeUpCloud(), uploads: nil,
+            hold: { _ in {} }, followersWake: { HandWake() }, pumpRules: SimplePumpRules())
+        logic.start { seen.take($0) }
+        await logic.settled()
+        func until(_ what: () -> Bool) async -> Bool {
+            for _ in 0..<300 where !what() { try? await Task.sleep(for: .milliseconds(50)) }
+            return what()
+        }
+        #expect(await connect(desk, "192.168.1.23") == .success(.ready))
+        #expect(isYes(await desk.choose(.yours, .lanJuggluco)))
+        let own = KeptHistory.id(.lanJuggluco, LanPeople.first)
+        #expect(await until { logic.goesOut && engines.engine.lines.contains { $0.hasPrefix("new \(own)") } })
+        engines.isFollowed()
+
+        try await servers.set(.juggluco, "swap=1")
+        desk.retry(.lanJuggluco)
+        #expect(await until { seen.why.state == .account(.juggluco(.another("192.168.1.23"))) })
+        engines.engine.clearLines()
+        await desk.tellJuggluco(.answer(.someoneElse, host: "192.168.1.23"))
+        #expect(await until { seen.glucose.history != own && seen.glucose.history != nil && !seen.values.isEmpty })
+        await logic.settled()
+        let other = try #require(seen.glucose.history)
+        #expect(seen.source == SourceFacts(person: .theirs, kind: .lanJuggluco))
+        #expect(!logic.goesOut)
+        #expect(engines.engine.lines.first == "history nobody ")
+        #expect(!engines.engine.lines.contains { $0.contains(other) })
+
+        // *Mine* again, with one's own phone back at that address
+        try await servers.set(.juggluco, "swap=0")
+        #expect(await connect(desk, "192.168.1.23") == .success(.ready))
+        #expect(desk.foundJuggluco?.isRead == false)
+        #expect(isYes(await desk.choose(.yours, .lanJuggluco)))
+        #expect(await until { logic.goesOut && seen.glucose.history == own && !seen.values.isEmpty })
+        await logic.settled()
+        #expect(engines.engine.lines.contains { $0.hasPrefix("all \(own)") })
+        #expect(!engines.engine.lines.contains { $0.contains(other) })
+        await desk.end()
+    }
+
+    /// What was read of someone else becomes one's own only by the person's word on the one that just answered.
+    @Test func anotherPersonsIsNotTakenForOnesOwnUnseen() async throws {
+        let (servers, desk, _) = try await began()
+        _ = await connect(desk, "192.168.1.23")
+        #expect(desk.foundJuggluco?.host == "192.168.1.23" && desk.foundJuggluco?.newest != nil)
+        #expect(isYes(await desk.choose(.theirs, .lanJuggluco)))
+        await desk.end()
+        let (again, told) = (servers.desk(), Told())
+        again.begin(told)
+        #expect(await told.until { !$0.readings.isEmpty })
+        #expect(!isYes(await again.choose(.yours, .lanJuggluco)))
+        #expect(told.source.person == .theirs)
+        // looked for, and it is that one: it was theirs by mistake
+        #expect(await connect(again, "192.168.1.23") == .success(.ready))
+        #expect(again.foundJuggluco?.isRead == true)
+        #expect(isYes(await again.choose(.yours, .lanJuggluco)))
+        let same = KeptHistory.id(.lanJuggluco, LanPeople.first)
+        #expect(await told.until { $0.source.person == .yours && $0.history == same })
+        await again.end()
+    }
+
+    /// 8 units typed by mistake: whoever got them hears that they went, a pen's too, which lies in the hub's own log.
+    @Test func aDeletedDoseIsToldToo() async throws {
+        let (servers, desk, told) = try await began()
+        _ = await connect(desk)
+        _ = await desk.choose(.yours, .lanJuggluco)
+        #expect(await told.until { !$0.readings.isEmpty })
+        let now = Int64(Date.now.timeIntervalSince1970)
+        var dose = Treatment(k: .rapid, a: 8, t: now - 60, u: now * 1000, o: .phone)
+        guard case .success? = await desk.log([dose]) else { Issue.record("not logged"); return }
+        #expect(await told.until { $0.log.entries.map(\.id) == [dose.id] })
+        (dose.del, dose.u) = (true, dose.u + 1)
+        // a pen's was never logged here before
+        let pens = Treatment(id: "pen", k: .rapid, a: 3, t: now - 120, u: now * 1000, del: true, o: .phone)
+        guard case .success? = await desk.log([dose, pens]) else { Issue.record("not deleted"); return }
+        #expect(await told.until { Set($0.log.entries.filter(\.del).map(\.id)) == [dose.id, "pen"] })
+        await desk.end()
+    }
+
     @Test func onlyAHomeNetworkAndOnlyWhenIOSLetsIt() async throws {
         let servers = MadeUpServers()
         var places = try #require(

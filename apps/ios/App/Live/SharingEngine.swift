@@ -16,8 +16,9 @@ protocol SharingEngine: Sharing {
     func goesOn(nearby: Bool)
     /// This iPhone was put back from a backup: who follows is asked of the relays before anything goes out (#410). Before `history`.
     func wasPutBack()
-    /// The identity's own name, always the same, and its key, for the person's keychain; not at all without one.
-    func key(_ keep: @escaping @Sendable (_ name: String, _ key: String) -> Void) async
+    /// The identity's own name, always the same, and its key, for the person's keychain; not at all without one. false = whether there
+    /// is one can't be read now.
+    func key(_ keep: @escaping @Sendable (_ name: String, _ key: String) -> Void) async -> Bool
     func bring(code: String, password: String?, replaces: Bool) async -> Result<Int, NotBrought>
     /// Whose glucose comes from here on, and from which source (contracts/sources); nil = nobody's, or someone else's. Before
     /// anything of the new one: nothing of the last one goes out after it (#402).

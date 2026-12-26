@@ -275,6 +275,16 @@
         }
       }
     },
+    "Hide Password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar contraseña"
+          }
+        }
+      }
+    },
     "iCloud Keychain" : {
       "localizations" : {
         "es" : {
@@ -382,6 +392,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lista de seguidores"
+          }
+        }
+      }
+    },
+    "Looking for the newest list…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando la lista más reciente…"
           }
         }
       }
@@ -633,6 +653,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compartir está desactivado, así que ahora no se avisaría a nadie."
+          }
+        }
+      }
+    },
+    "Show Password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar contraseña"
           }
         }
       }

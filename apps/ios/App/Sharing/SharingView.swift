@@ -92,12 +92,23 @@ struct SharingView: View {
                     "This iPhone was restored from a backup, so its list of followers may be old. Sukrara looks for the newest one, which needs the internet. If another phone shares as you, turn that off."
                 ))
         } actions: {
+            // whoever was removed since could read again: never the first thing to tap
+            if facts.olderIsSought {
+                Label {
+                    Text(.sharing("Looking for the newest list…"))
+                } icon: {
+                    ProgressView()
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
             Button {
                 isGoingOn = true
             } label: {
-                Text(.sharing("Use the Old List")).fontWeight(.semibold)
+                Text(.sharing("Use the Old List"))
             }
-            .mainButton()
+            .quietButton()
+            .greyed(.unless(!facts.olderIsSought, .sharing("Looking for the newest list…")))
             .confirmationDialog(
                 Text(.sharing("Share with the old list?")), isPresented: $isGoingOn, titleVisibility: .visible
             ) {
