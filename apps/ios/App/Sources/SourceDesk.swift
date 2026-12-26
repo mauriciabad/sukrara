@@ -615,9 +615,15 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     func scanSensor() async -> Result<ScanOutcome, Refusal> {
         guard let sensor else { return .failure(.noLogic) }
+        let before = sensor.family
         let result = await sensor.scan()
         if sensor.isPaired {
             paired(.paired)
+            if sensor.family != before {
+                // a Libre 3 took the other one's place
+                tellSource()
+                listKept()
+            }
         } else if case .success(.libreAppHasIt) = result {
             paired(.libreAppHasIt)
         }

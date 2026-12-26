@@ -149,7 +149,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let desk = servers.desk(sensor: OwnSensor(libre: libre, other: other, folder: folder))
         let newest = Date.now.addingTimeInterval(-600)
-        desk.begin(told, newest: { $0 == "sensor-own" ? newest : nil })
+        desk.begin(told, newest: { $0 != "sensor-accu-chek-smartguide" ? newest : nil })
         #expect(await told.until { !$0.histories.isEmpty })
         #expect(await desk.choose(.yours, .sensor).isDone)
         _ = await desk.scanSensor()
@@ -160,6 +160,10 @@ import Testing
         other.reads(104)
         #expect(told.readings.values.sorted() == [104])
         #expect(await told.until { $0.accounts.kept.map(\.id) == ["sensor-own"] })
+        // and back: the hub's rules and the pages know at once that it is a Libre 3 again
+        _ = await desk.scanSensor()
+        #expect(told.source.otherSensor == nil && told.source.pairing == .paired)
+        #expect(await told.until { $0.history == "sensor-own" && $0.accounts.kept.map(\.id) == ["sensor-dexcom-g7"] })
         #expect(await desk.forgetSensor().isDone)
         #expect(told.history == nil && told.source.otherSensor == nil && told.source.pairing == .none)
         await desk.end()
