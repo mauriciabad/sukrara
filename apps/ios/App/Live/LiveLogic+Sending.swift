@@ -23,7 +23,7 @@ final class SendingPart: HubPart, SendingAsks {
     private var opened: (id: String, kind: SourceKind?)?
     /// What the engines were told last; of nothing else they get anything.
     private var told: OpenGlucose?
-    /// The Nightscout site that is known, whether it is the source or not.
+    /// The Nightscout site that is known, whether it is the source or not, as `Account.login` has it.
     private var site: String?
     private var own = OwnHistories()
     private lazy var ownFile: JSONFileStore<OwnHistories> = hub.files.store("sending-histories", hub.clock)
@@ -49,7 +49,7 @@ final class SendingPart: HubPart, SendingAsks {
     func heard(_ fact: Fact) {
         switch fact {
         case .accounts(let now):
-            site = now[.nightscout]?.address
+            site = now[.nightscout]?.login
             tellWhose()
         case .source, .glucose, .sensor: tellWhose()
         case .treatments: to?.look()
@@ -69,7 +69,7 @@ final class SendingPart: HubPart, SendingAsks {
         let now = openGlucose
         keepOwn(now)
         told = now
-        if now?.whose == .yours { told?.before = own.before }
+        if let now, now.whose == .yours, now.kind != .sukrara { told?.before = own.before }
         to?.reads(told, sensor: hub.worn, newest: hub.readings.newest?.t)
     }
 
@@ -91,8 +91,11 @@ final class SendingPart: HubPart, SendingAsks {
             id: history.id, whose: whose, kind: kind, site: kind == .nightscout ? site(of: history.id) : nil)
     }
 
+    /// The whole address, with the port and the path. A made-up site on this computer isn't found, and gets nothing.
     private func site(of history: String) -> String? {
-        if let site, KeptHistory.id(.nightscout, site) == history { return site }
+        if let known = site.map({ NightscoutSite.parse($0).root }), KeptHistory.id(.nightscout, known) == history {
+            return known
+        }
         return own.open?.id == history ? own.open?.site : nil
     }
 

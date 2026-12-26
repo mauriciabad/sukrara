@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Settings › Share with Apps: where your glucose goes by itself, and what a later version brings.
+/// Settings › Share with Apps: where your glucose goes by itself.
 struct AppsView: View {
     @Environment(AppModel.self) private var model
 
@@ -16,10 +16,10 @@ struct AppsView: View {
                     } label: {
                         row("LibreView", line(now)) { IconTile(mark: .letter("L"), colour: .tileOrange) }
                     }
-                }
-                Section("Not in This Version Yet") {
-                    later("Nightscout", "Your own Nightscout site") { ServiceLogo(kind: .nightscout) }
-                    later("Tidepool", "One place for you and your clinic") {
+                    place(.nightscout, facts.nightscout.map { .init($0, model.source) }, now) {
+                        ServiceLogo(kind: .nightscout)
+                    }
+                    place(.tidepool, facts.tidepool.map { .init($0, model.source) }, now) {
                         IconTile(mark: .letter("T"), colour: .tilePurple)
                     }
                 }
@@ -27,6 +27,23 @@ struct AppsView: View {
         }
         .navigationTitle("Share with Apps")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var facts: UploadsFacts { model.doors.sending.facts }
+
+    /// nil = this build can't send there.
+    @ViewBuilder private func place(
+        _ place: UploadPlace, _ facts: PlaceFacts?, _ now: Date, icon: () -> some View
+    ) -> some View {
+        if let facts {
+            NavigationLink {
+                UploadPage(place: place)
+            } label: {
+                row("\(place.name)", Words.sendingLine(facts, now: now), icon: icon)
+            }
+        } else {
+            row("\(place.name)", String(localized: Greyed.notYet.reason), icon: icon).opacity(0.45).greyed(.notYet)
+        }
     }
 
     private func line(_ now: Date) -> String {
@@ -45,11 +62,5 @@ struct AppsView: View {
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func later(
-        _ name: LocalizedStringResource, _ line: LocalizedStringResource, icon: () -> some View
-    ) -> some View {
-        row(name, String(localized: line), icon: icon).opacity(0.45).greyed(.notYet)
     }
 }

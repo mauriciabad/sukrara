@@ -12,7 +12,8 @@ struct UploadPage: View {
         switch place {
         // what waits is said once on home: whoever looked knows where it stays
         case .libreView: LibreViewUploadView().onAppear(perform: sawWhatWaits)
-        case .nightscout, .tidepool: EmptyView()
+        case .nightscout: NightscoutUploadView(source: model.source)
+        case .tidepool: TidepoolUploadView(source: model.source)
         }
     }
 
@@ -20,3 +21,24 @@ struct UploadPage: View {
         for note in model.uploadNotes { if case .waits = note.what { model.doors.sending.hidden.hide(note) } }
     }
 }
+
+#if DEBUG
+    /// A page of an upload in one of its states, for its picture.
+    struct UploadPicture: View {
+        let place: UploadPlace
+        let example: UploadExample
+        let source: SourceFacts
+        @Environment(AppModel.self) private var model
+
+        var body: some View {
+            NavigationStack {
+                switch place {
+                case .libreView: UploadPage(place: place)
+                case .nightscout: NightscoutUploadView(source: source)
+                case .tidepool: TidepoolUploadView(source: source)
+                }
+            }
+            .onAppear { model.doors.sending.show(example) }
+        }
+    }
+#endif

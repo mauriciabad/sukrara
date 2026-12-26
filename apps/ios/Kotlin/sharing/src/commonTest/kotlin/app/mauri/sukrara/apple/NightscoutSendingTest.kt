@@ -243,6 +243,26 @@ class NightscoutSendingTest {
             assertEquals(phone.readings.getValue(OWN).size, site.entries.size)
         }
 
+    /** Asked with what is kept: nothing is sent, and nothing turned on. */
+    @Test
+    fun aTestChangesNothing() =
+        run {
+            own()
+            assertEquals(UploadAnswer.NotThere, asked { sending.test(it) }, "no site yet")
+            assertEquals(0, site.asked)
+            assertEquals(UploadAnswer.Done, connect())
+            asked { sending.turn(false, it) }
+            phone.reads(OWN, 5)
+            val had = site.sent.size
+            assertEquals(UploadAnswer.Done, asked { sending.test(it) })
+            site.takes = false
+            assertEquals(UploadAnswer.WrongPassword, asked { sending.test(it) })
+            site.isThere = false
+            assertEquals(UploadAnswer.NoAnswer, asked { sending.test(it) })
+            assertEquals(had, site.sent.size)
+            assertFalse(now!!.isOn)
+        }
+
     @Test
     fun besideAnotherAppItWaitsForAWord() =
         run {

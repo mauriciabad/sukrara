@@ -224,7 +224,7 @@ struct SettingsFacts: Equatable {
         shares = model.sharing != nil
         sharingLine = Words.row(model.sharing)
         uploads = model.libreView != nil
-        uploadLine = Words.row(model.libreView, now: model.now)
+        uploadLine = Words.apps(model.libreView, model.otherUploads, now: model.now)
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
