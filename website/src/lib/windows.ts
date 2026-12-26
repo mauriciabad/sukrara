@@ -23,7 +23,7 @@ export const WINDOWS_READS = {
  * Sukrara is in the Microsoft Store, for everyone: until then no page offers it there. Its version alone has widgets (docs/66). Say
  * it with <OnWindows store>.
  */
-export const IN_THE_MICROSOFT_STORE = false;
+export const IN_THE_MICROSOFT_STORE = true;
 
 export type WindowsSource = keyof typeof WINDOWS_READS;
 

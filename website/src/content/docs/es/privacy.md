@@ -187,7 +187,7 @@ por un error. Nada los envía. Windows cifra tus claves y tus inicios de sesión
 pueda leerlos. La notificación de una alerta, con la glucosa, también puede verse en la pantalla de bloqueo, según los ajustes de
 Windows, y se queda en la lista de notificaciones de Windows hasta que la quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
 
-**La versión de Microsoft Store** (en preparación, nadie puede conseguirla todavía) hace lo mismo con tres diferencias. No descarga nada: una vez al día, y cuando eliges *Buscar
+**La versión de Microsoft Store** hace lo mismo con tres diferencias. No descarga nada: una vez al día, y cuando eliges *Buscar
 actualizaciones…*, pregunta a la Microsoft Store de tu PC si hay una actualización, y Microsoft responde según su propia declaración de
 privacidad. De esta web lee la misma lista una vez al día, y no lo puedes desactivar: solo para ver si puede que tu versión no te avise, y así
 decírtelo. Esta web ve tu dirección IP; no se envía nada más. Lo guarda todo en su propia carpeta, `%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, que Windows elimina

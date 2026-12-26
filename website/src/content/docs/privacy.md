@@ -180,7 +180,7 @@ notification, with the glucose in it, can also show on the lock screen, as Windo
 notifications until it's cleared. Uninstalling Sukrara
 asks whether to delete that folder too; if you keep it, it's there when you install it again.
 
-**The Microsoft Store's version** (in preparation, nobody can get it yet) does the same with three differences. It downloads nothing: once a day, and when you choose *Check for updates…*,
+**The Microsoft Store's version** does the same with three differences. It downloads nothing: once a day, and when you choose *Check for updates…*,
 it asks the Microsoft Store on your PC whether there is an update, which Microsoft answers under its own privacy statement. From this website it
 reads the same list once a day, and you can't turn that off: only to see whether your version may fail to alert you, so that it can tell you. This
 website sees your IP address; nothing else is sent. It keeps everything in its own folder,
