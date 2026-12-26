@@ -27,13 +27,14 @@ final class Live {
             // made-up glucose never leaves the app: no widget, no Live Activity, no alert, and followers only over the made-up
             // relay of this computer
             logic = LiveLogic(
-                desk: desk, files: files, notifier: SilentNotifier(), outside: nil,
+                desk: desk, files: files, notifier: SilentNotifier(), outside: nil, secrets: places.secrets,
+                isMadeUp: true,
                 shares: Self.sharing(files, places.secrets, isMadeUp: true, relay: places.madeUpRelay),
                 hold: { ThisApp.time.take($0) })
             model = AppModel(logic: logic, phone: ThisPhone())
         } else {
             logic = Self.ringing(
-                desk: desk, files: files, outside: OutsideTheApp.shared,
+                desk: desk, files: files, outside: OutsideTheApp.shared, secrets: places.secrets,
                 shares: Self.sharing(files, places.secrets, isMadeUp: false))
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
@@ -49,7 +50,8 @@ final class Live {
 
     /// The hub whose alerts ring on this iPhone.
     private static func ringing(
-        desk: any Desk, files: LiveFiles, outside: (any Outside)?,
+        desk: any Desk, files: LiveFiles, outside: (any Outside)?, secrets: any SecretStoring,
+        isMadeUp: Bool = false,
         shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?
     ) -> LiveLogic {
         weak var made: LiveLogic?
@@ -58,8 +60,8 @@ final class Live {
             paths: files.paths, clock: PhoneClock(), unit: { made?.look.unit ?? LookFacts().unit },
             settings: { made?.alerts.ringSettings ?? kept })
         let logic = LiveLogic(
-            desk: desk, files: files, notifier: notifier, outside: outside, shares: shares,
-            hold: { ThisApp.time.take($0) })
+            desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
+            isMadeUp: isMadeUp, shares: shares, hold: { ThisApp.time.take($0) })
         made = logic
         return logic
     }
@@ -143,13 +145,14 @@ final class Live {
         static func example(every seconds: Double) -> AppModel {
             let home = URL.temporaryDirectory.appending(path: "example", directoryHint: .isDirectory)
             let files = LiveFiles(paths: SukraraPaths(home: home))
-            let shares = sharing(
-                files, KeychainStore(service: "\(SukraraIDs.keychainService).example"), isMadeUp: true)
+            let secrets = KeychainStore(service: "\(SukraraIDs.keychainService).example")
+            let shares = sharing(files, secrets, isMadeUp: true)
             #if targetEnvironment(simulator)
                 // `-rings 1`: to try the alerts themselves, never on a person's iPhone
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(
-                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared, shares: shares)
+                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared,
+                        secrets: secrets, isMadeUp: true, shares: shares)
                     exampleLogic = logic
                     let model = AppModel(logic: logic, phone: ThisPhone())
                     connect(logic, model)
@@ -158,7 +161,7 @@ final class Live {
             #endif
             let logic = LiveLogic(
                 desk: ExampleDesk(every: seconds), files: files, notifier: SilentNotifier(), outside: nil,
-                shares: shares, hold: { ThisApp.time.take($0) })
+                secrets: secrets, isMadeUp: true, shares: shares, hold: { ThisApp.time.take($0) })
             exampleLogic = logic
             let model = AppModel(logic: logic, phone: UnconnectedPhone())
             model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }

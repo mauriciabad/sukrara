@@ -9,61 +9,65 @@ struct SiriPage: View {
     var body: some View {
         List {
             Section {
-                Phrase("“Log in Sukrara”", "Siri asks what you took. Say, for example: 18 long-acting and 4 rapid.")
-                Phrase("“Undo in Sukrara”", "Takes back what was last logged without opening Sukrara.")
+                Phrase(
+                    .siri("“Log in Sukrara”"),
+                    .siri("Siri asks what you took. Say, for example: 18 long-acting and 4 rapid."))
+                Phrase(.siri("“Undo in Sukrara”"), .siri("Takes back what was last logged without opening Sukrara."))
             } header: {
-                Text("Say to Siri", tableName: "Siri")
+                Text(.siri("Say to Siri"))
             } footer: {
                 Text(
-                    "Siri always asks before it saves. Apple's Siri hears you; this iPhone works out the amounts.",
-                    tableName: "Siri")
+                    .siri(
+                        "Siri always asks before it saves. Apple's Siri hears you; this iPhone works out the amounts."))
             }
             Section {
                 Phrase(
-                    "Log carbs or insulin",
-                    "Touch and hold the alert, tap Log Carbs or Log Rapid Insulin, and type the amount.")
+                    .siri("Log carbs or insulin"),
+                    .siri("Touch and hold the alert, tap Log Carbs or Log Rapid Insulin, and type the amount."))
             } header: {
-                Text("On an Alert", tableName: "Siri")
+                Text(.siri("On an Alert"))
             }
             Section {
-                Control("Read Glucose Aloud", "speaker.wave.2.fill")
-                Control("Add Treatment", "plus")
-                Place("Control Center", "Open it, touch and hold an empty place, then tap Add a Control.")
-                Place("Lock Screen", "Touch and hold it, tap Customize, then one of the two buttons at the bottom.")
-                Place("Action button", "In iPhone's Settings, under Action Button, choose Controls or Shortcut.")
+                Control(LocalizedStringResource("Read Glucose Aloud", table: "Controls"), "speaker.wave.2.fill")
+                Control(LocalizedStringResource("Add Treatment", table: "Controls"), "plus")
+                Place(.siri("Control Center"), .siri("Open it, touch and hold an empty place, then tap Add a Control."))
+                Place(
+                    .siri("Lock Screen"),
+                    .siri("Touch and hold it, tap Customize, then one of the two buttons at the bottom."))
+                Place(
+                    .siri("Action button"),
+                    .siri("In iPhone's Settings, under Action Button, choose Controls or Shortcut."))
             } header: {
-                Text("Controls", tableName: "Siri")
+                Text(.siri("Controls"))
             } footer: {
-                Text("Look for Sukrara there.", tableName: "Siri")
+                Text(.siri("Look for Sukrara there."))
             }
             Section {
-                Locked("Read Glucose Aloud", asks: false)
-                Locked("Log and undo, by Siri or on an alert", asks: false)
-                Locked("Add Treatment, which opens Sukrara", asks: true)
+                Locked(.siri("Read Glucose Aloud"), asks: false)
+                Locked(.siri("Log and undo, by Siri or on an alert"), asks: false)
+                Locked(.siri("Add Treatment, which opens Sukrara"), asks: true)
             } header: {
-                Text("With the iPhone Locked", tableName: "Siri")
+                Text(.siri("With the iPhone Locked"))
             } footer: {
-                Text(
-                    "Whether Siri answers a locked iPhone is chosen in iPhone's Settings, under Siri.",
-                    tableName: "Siri")
+                Text(.siri("Whether Siri answers a locked iPhone is chosen in iPhone's Settings, under Siri."))
             }
             Section { ShortcutsLink().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }
-        .navigationTitle(Text("Siri and Controls", tableName: "Siri"))
+        .navigationTitle(Text(.siri("Siri and Controls")))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 /// What is said or done, and what comes of it.
 private struct Phrase: View {
-    let title: LocalizedStringKey
-    let line: LocalizedStringKey
-    init(_ title: LocalizedStringKey, _ line: LocalizedStringKey) { (self.title, self.line) = (title, line) }
+    let title: LocalizedStringResource
+    let line: LocalizedStringResource
+    init(_ title: LocalizedStringResource, _ line: LocalizedStringResource) { (self.title, self.line) = (title, line) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title, tableName: "Siri")
-            Text(line, tableName: "Siri").font(.subheadline).foregroundStyle(.secondary)
+            Text(title)
+            Text(line).font(.subheadline).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -73,13 +77,13 @@ private typealias Place = Phrase
 
 /// A control as iOS's gallery shows it.
 private struct Control: View {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     let symbol: String
-    init(_ title: LocalizedStringKey, _ symbol: String) { (self.title, self.symbol) = (title, symbol) }
+    init(_ title: LocalizedStringResource, _ symbol: String) { (self.title, self.symbol) = (title, symbol) }
 
     var body: some View {
         Label {
-            Text(title, tableName: "Controls")
+            Text(title)
         } icon: {
             Image(systemName: symbol).foregroundStyle(.tint)
         }
@@ -87,15 +91,15 @@ private struct Control: View {
 }
 
 private struct Locked: View {
-    let what: LocalizedStringKey
+    let what: LocalizedStringResource
     let asks: Bool
-    init(_ what: LocalizedStringKey, asks: Bool) { (self.what, self.asks) = (what, asks) }
+    init(_ what: LocalizedStringResource, asks: Bool) { (self.what, self.asks) = (what, asks) }
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(what, tableName: "Siri")
-                Text(asks ? "Asks for Face ID or the code" : "Works without unlocking", tableName: "Siri")
+                Text(what)
+                Text(asks ? .siri("Asks for Face ID or the code") : .siri("Works without unlocking"))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         } icon: {
