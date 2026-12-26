@@ -11,10 +11,9 @@ import Testing
 
 /// When the wearer's treatments are all here (contracts/assistants/answers.json `stored`), and that the follower says so.
 @Suite(.endsInTime) struct TreatmentsReadTests {
-    private static let stored = loadJSON("assistants/answers.json")["stored"] as! [String: Any]
-
     @Test func everyCase() throws {
-        let cases = Self.stored["cases"] as! [[String: Any]]
+        let stored = loadJSON("assistants/answers.json")["stored"] as! [String: Any]
+        let cases = stored["cases"] as! [[String: Any]]
         #expect(cases.count >= 25)
         for c in cases {
             var read = TreatmentsRead()
