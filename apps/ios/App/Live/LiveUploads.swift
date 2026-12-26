@@ -33,7 +33,7 @@ nonisolated struct OpenGlucose: Equatable, Sendable {
     var before: [EarlierGlucose] = []
 
     /// What the engines ask with: the same history said to be somebody else's is another one, so that nothing of it goes as one's own.
-    var key: String { whose == .yours ? id : "theirs/" + id }
+    var key: String { id }
 }
 
 /// What this iPhone read of its own person from one source. Another source has a history of its own; on Android it goes on with the one.

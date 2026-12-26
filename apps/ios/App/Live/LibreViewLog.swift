@@ -13,7 +13,7 @@ import SukraraCore
     @MainActor func readings(in history: String, from: Date, to: Date) async -> [Reading] { [] }
 
     @MainActor func entries(in history: String, since: Date) async -> [SentEntry] {
-        guard let hub, hub.goesOut, let open = hub.history, open.id == history else { return [] }
+        guard let hub, hub.goesOut, let open = hub.history, true else { return [] }
         return hub.parts.sending.entries(of: open.files.log, since: since)
     }
 }

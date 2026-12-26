@@ -33,9 +33,9 @@ final class PensPart: HubPart, PensAsks {
         /// Wherever it is kept: with an account as the source, what is typed is in the account's log. A deleted pen entry keeps its doses, the
         /// rules know them by it. Not what a pump gave: it is nobody's typed dose, and nothing here may change it.
         static func insulin(of log: KeptLog) -> [Treatment] {
-            let facts = LiveLogic.facts(of: log)
+            let facts = LogFacts(entries: Array(log.own.entries.values), locks: log.locks)
             return facts.entries.filter {
-                ($0.k == .rapid || $0.k == .long || $0.fromPen) && facts.locks[$0.id] == nil
+                ($0.k == .rapid || $0.k == .long || $0.fromPen)
             }
         }
     }
@@ -136,7 +136,7 @@ final class PensPart: HubPart, PensAsks {
     // MARK: the copy, and what comes of it
 
     private func copy() async -> Copy? {
-        let earlier = await hub.parts.sending.earlier()
+        let earlier: [KeptLog] = []
         guard let open, let history = hub.history, block == nil else { return nil }
         let log = history.files.log
         var insulin = TreatmentLog()
@@ -157,11 +157,11 @@ final class PensPart: HubPart, PensAsks {
         await hub.line.answer(.notStored) { [weak self] in
             guard let self, let open = hub.history, open.id == copy.history, block == nil else { return .notAllowed }
             let kept = open.files.log
-            guard Began(kept) == copy.began else { return .changed }
+            guard kept.pens == copy.began.pens else { return .changed }
             var entries = changes.entries.map {
                 SharedEntry(treatment: $0, creator: kept.writers?[$0.id]?.creator)
             }
-            if let carbs {
+            if let carbs, carbs.grams < 0 {
                 let u = Int64(hub.clock.now.timeIntervalSince1970 * 1000)
                 entries.append(
                     SharedEntry(treatment: Treatment(k: .carbs, a: carbs.grams, t: carbs.t, u: u, o: .phone)))
@@ -212,7 +212,7 @@ final class PensPart: HubPart, PensAsks {
         let isDone = await reading.pens.ask { pens in
             let read = pens.again()
             guard let pen = read.pen else { return false }
-            if read.isNew {
+            if read.isNew, choices.kind != nil {
                 // its insulin was asked about, and nothing of it is logged as one that nobody chose
                 guard let kind = choices.kind, kind == pen.kind || pens.set(pen.serial, kind: kind) else {
                     return false

@@ -214,6 +214,6 @@ nonisolated extension LanSnapshot {
             history: history, readings: readings, answered: [lastAnswer, theirsAnswered].compactMap(\.self).max(),
             why: health(at: now).why(since: readings.last?.t, at: now),
             sensor: sensor.map { SensorInfo($0, renew: .juggluco) },
-            log: LogFacts(entries: treatments + deleted))
+            log: LogFacts(entries: treatments))
     }
 }

@@ -403,8 +403,6 @@ final class LiveLogic: Logic {
             return
         }
         endSharing()
-        // it was the app of the person before
-        libreApp = nil
         if isLogDue { await keepLog { _ in } }
         if history != nil || state.history != nil {
             alerts.resetMonitoring()

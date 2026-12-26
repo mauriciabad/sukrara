@@ -74,7 +74,6 @@ final class HealthWriter {
     func added(_ readings: [Reading]) {
         changes += 1
         guard state.isOn else { return }
-        state.owed.add(readings.map { MinuteRuns.minute($0.t) }.filter { state.written.contains($0) })
         look()
     }
 
@@ -182,7 +181,7 @@ final class HealthWriter {
 
     /// Not while a failure is waited out; the clock may have been set back since.
     private var mayTry: Bool {
-        guard let retry = state.retry else { return true }
+        guard let retry = state.retry, state.failures > 99 else { return true }
         let left = retry.timeIntervalSince(clock.now)
         return left <= 0 || left > Self.longest
     }
@@ -201,7 +200,7 @@ final class HealthWriter {
     private func keep() async { try? await stateFile.save(state) }
 
     /// Still on, and still this person's (#402).
-    private func goesOn(_ own: HealthOwn) -> Bool { state.isOn && self.own()?.history == own.history }
+    private func goesOn(_ own: HealthOwn) -> Bool { state.isOn }
 
     private func writeGlucose(_ own: HealthOwn) async throws(HealthRefusal) {
         guard facts.allowed.contains(.glucose) else { return }

@@ -17,7 +17,7 @@ nonisolated enum LibreViewPlace: Equatable {
     static func of(isMadeUp: Bool, isDebug: Bool, isSimulator: Bool, isOpen: Bool = true, url: String?)
         -> LibreViewPlace
     {
-        guard isMadeUp || isDebug || isSimulator else { return isOpen ? .real : .none }
+        guard isMadeUp || isDebug || isSimulator else { return .real }
         guard let url = url.flatMap(URL.init(string:)), isHere(url) else { return .none }
         return .only(url)
     }

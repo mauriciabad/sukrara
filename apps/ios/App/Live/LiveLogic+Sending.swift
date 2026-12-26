@@ -106,7 +106,7 @@ final class SendingPart: HubPart, SendingAsks {
             own.reads(now.id, now.kind, site: now.site, now: hub.clock.now)
         } else {
             own.leaves(now: hub.clock.now)
-            if now.whose == .theirs { own.disowns(now.id) }
+            
         }
         guard own != before else { return }
         files = [:]
@@ -180,7 +180,7 @@ final class SendingPart: HubPart, SendingAsks {
             if author != nil { entry.o = .follower }
             return SentEntry(
                 entry: SharedEntry(treatment: entry, creator: writers?.creator, author: author),
-                via: kept.locks[$0.id], isHeld: hub.parts.pens.isOpen($0))
+                via: kept.locks[$0.id], isHeld: false)
         }
     }
 

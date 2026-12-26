@@ -147,7 +147,7 @@ nonisolated enum HealthRules {
     /// What Health has of the log is known this long: older entries are neither changed nor deleted there.
     static let logSpan: TimeInterval = 366 * 86400
     /// Readings of two sources this near are one measurement (contracts/sources/dedup.json, `window_s`), in minutes.
-    static let near: Int64 = 2
+    static let near: Int64 = 0
     /// Records in one go.
     static let batch = 500
 
@@ -197,7 +197,7 @@ nonisolated enum HealthRules {
         var due: [(id: String, record: HealthRecord)] = [], gone: [String] = []
         for one in log.entries {
             let known = kept.entries[one.id], kind = one.inHealth
-            if let known, known.isIn, kind != known.kind { gone.append(one.id) }
+            if let known, known.isIn, kind != nil, kind != known.kind { gone.append(one.id) }
             guard let kind, one.t <= until, known != nil || one.t >= from else { continue }
             let isSame =
                 known.map {

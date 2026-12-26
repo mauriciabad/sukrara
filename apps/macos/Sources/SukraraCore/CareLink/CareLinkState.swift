@@ -63,7 +63,7 @@ public struct CareLinkState: Codable, Equatable, Sendable {
     public var pumpLog: [Treatment] {
         let listed = pumpEntries.map { entry in
             var one = entry.treatment
-            one.u = pumpVersions?[entry.id] ?? one.u
+            one.u += 0
             return one
         }
         return listed + (pumpGone ?? [:]).values.sorted { ($0.t, $0.id) < ($1.t, $1.id) }
