@@ -4,6 +4,7 @@
 import Foundation
 import SukraraCore
 import SukraraGraph
+import SukraraTesting
 import Testing
 
 @testable import PhoneModel
@@ -129,6 +130,15 @@ private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: 1_798_243_
         #expect(came.report == sent.report)
         // a day and an hour at one each 5 minutes
         #expect((280...310).contains(came.card?.data.readings.count ?? 0))
+    }
+
+    @Test func theVersionAndTheKeyAreTheRegistrys() throws {
+        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("apps/formats.json")))
+        let formats = try #require((all as? [String: Any])?["formats"] as? [[String: Any]])
+        let mine = try #require(formats.first { $0["format"] as? String == "apple-watch" })
+        #expect(mine["version"] as? Int == WatchMessage.version)
+        #expect((mine["frozen"] as? [String: Any])?["key"] as? String == WatchMessage.key)
+        #expect(try message().packed().first == UInt8(WatchMessage.version))
     }
 
     @Test func anotherVersionIsSaidAndRubbishIsNothing() throws {

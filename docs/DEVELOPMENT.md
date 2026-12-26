@@ -309,6 +309,13 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   (`iphone-restarts` in `tools/ci/changes.py`): **without them about 10½**. They play in as many processes as the machine has
   cores, three there (`tools/ci/iphone-restarts.sh`); in one they took 11½.
 
+**Apple Watch.** Scheme *Watch*, `-destination 'generic/platform=watchOS Simulator'`; inside the iPhone's app with `SUKRARA_WATCH=YES` on
+xcodebuild's command line (a signed build needs profiles for `app.mauri.sukrara.watchkitapp` and `.watchkitapp.widget`). A debug build of
+the watch app shows made-up states: `-scene ordinary | low | high | old | none | muted | following | waiting | away | newer | empty`,
+`-page overview | report | treatments | graph | large | small` (the last two: the complications), `-back 40` (readings back on the graph's
+page), `-dim 1`, `-tinted 1`, `-hidden 1`, `-unit mmol`. Pictures on GitHub: the job `watch` of `ios-quick.yml`
+(`tools/ci/ios-quick/watch.sh`). A simulator has no complication transfers.
+
 ## Garmin face on CI
 
 Checks' `garmin` job (when `apps/garmin`, `contracts/`, `assets/`, `tools/watchface` or its

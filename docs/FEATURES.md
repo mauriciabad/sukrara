@@ -6738,6 +6738,38 @@ opening Sukrara starts it again. *Ended after its hours* → open Sukrara. *Turn
 *Off* and opens iOS's Settings; home doesn't say it. *A widget placed* → iOS's *Remove Widget*. *No readings to show* → the Live
 Activity ends, a widget says *Open Sukrara*.
 
+## Sukrara on the Apple Watch (iPhone)
+
+In development, and not in any build a person has: the iPhone's app carries the watch's only when it is built with `SUKRARA_WATCH = YES`
+(`apps/ios/Config/App.xcconfig`). The iPhone reads, counts, decides and rings; the watch shows. **Nothing rings from the watch app**, and
+no alert waits for it. Wearer and follower alike.
+
+- **It opens on the overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
+  (`CardSurface.watchApp`), on black, the graph's words at their largest. A followed person's name stands at the top.
+- **One turn of the crown: the report** for 1, 7, 14 or 90 days, counted on the iPhone over all it keeps, again every half hour. **Another
+  turn: the last 24 hours' treatments.**
+- **A tap on the graph opens it on its own**, where the crown goes back in time, a tap of the wrist at each reading: the value read then,
+  its time, and what had been logged by then (`CardSurface.watchLook`). The value of now isn't beside it. The left button goes through 3,
+  6, 12 and 24 hours; it goes back as far as the last day.
+- **On the watch face**: *Glucose and graph* (large, round, corner, one line), *Graph* and *Glucose* (large), *Last Dose* (round; a tap
+  opens the treatments). Each has its reading's time from the start, and turns old by itself (`WidgetTimeline`): struck through from
+  5 minutes (or the source's own limit), no number from 20.
+- **With the wrist down** the value stays with its time, without the metric and what was logged, the graph darker. Who hides Sukrara in
+  the watch's *Always On* settings sees *Glucose hidden* there.
+- **How it gets there** (`WatchLink`, `WatchFeed`, `WatchPace`): one message with the last day. The open app gets each reading, and asks
+  when it is opened, which starts Sukrara on an iPhone near it. The face gets it at once when an alert begins or ends, another range is
+  reached, something is logged or muted, and otherwise evenly over the day: iOS lets 50 a day through for sure, 8 of them stay for the
+  night. In between, one waits in iOS's queue every 5 minutes, only the newest.
+- **How old the readings on it are** is written down on the watch, without the glucose (`AgeNote`: two weeks, two small files), to be
+  measured before the first version. Nothing sends or shows it.
+
+**States and exits**: nothing came yet: *Waiting for your iPhone*, fills by itself. The iPhone was restarted: *Unlock your iPhone once*.
+Nobody's glucose: *No glucose yet*, with where to choose it. Another version: which of the two to update. Old, or no reading: as the card
+says it, and *Your iPhone isn't near* under it when it doesn't answer. Low, high, muted: the card's pill; **answering, muting, unmuting
+and logging are on the iPhone** until they come to the watch. Back in time: *Now*, the back button, by itself after a minute without a
+touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence, *Go Back in Time* as its action, the graph's page
+moved with a swipe up or down.
+
 ## Sensor reminders and countdowns
 
 Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`); followers get none of these. Settings → **Sensor end**.

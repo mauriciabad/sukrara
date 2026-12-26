@@ -9,7 +9,7 @@ import WidgetKit
 /// What the watch shows: the last message, and how it stands with the iPhone.
 @Observable
 final class WatchModel {
-    enum Phone: Equatable {
+    nonisolated enum Phone: Equatable, Sendable {
         /// It answered, or has not been asked yet.
         case fine
         case away

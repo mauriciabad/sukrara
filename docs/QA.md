@@ -2657,6 +2657,10 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
       too; off again: it goes there at once.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+- [ ] ☐ Apple Watch (a build with `SUKRARA_WATCH = YES`): a low rings on the iPhone as fast with the watch paired as without. Each shape of
+      the complication on a real face, one line and corner struck through when old. iPhone switched off: the face turns old at 5 and loses
+      its number at 20 minutes. The watch app opened with Sukrara swiped away on the iPhone: does a reading come? After a week, the two
+      files `ages-app.txt` and `ages-face.txt` of the watch's App Group say how old the readings were.
 
 ## Q29 Website
 

@@ -309,6 +309,14 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
   person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
   Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **Apple Watch**: targets `SukraraWatch` (`Watch/`, embedded in the iPhone's app) and `SukraraWatchWidget` (`WatchWidget/`), both over
+  `WatchShared/` and the Mac's `SukraraCore` and `SukraraGraph`, linked. `SUKRARA_WATCH` (Config/App.xcconfig, `NO`) decides whether the
+  iPhone's app builds, carries and feeds them; the scheme *Watch* builds them alone. The message (`WatchMessage`, format `apple-watch`):
+  the first byte is the version, then compressed JSON: `card` (a `WidgetSnapshot`, one reading each 5 minutes for a day and an hour),
+  `report` (`GlucoseReport.Counted` for 1, 7, 14, 90 days), `count` (the higher one is newer), `sent`, `readBy` (always `iphone`) and
+  `epoch` (always 0; docs/60 §4). `WatchLine` is the one owner of `WCSession`, on a queue of its own, told after the alerts and the
+  widgets. Never `updateApplicationContext`: it blocked other glucose apps' main threads until iOS ended them. Doubles become `Int64`
+  there, never `Int`: Series 6 to 8 count in 32 bits, and no simulator shows it.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
 - **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
   under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.

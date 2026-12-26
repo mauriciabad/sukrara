@@ -84,6 +84,19 @@
         "answer": {"r": "v", "v": "integer"},
         "unversioned": 5
       }
+    },
+    {
+      "format": "apple-watch",
+      "name": "Apple Watch: the message from the iPhone",
+      "version": 1,
+      "spec": "docs/ARCHITECTURE.md",
+      "apps": ["iphone"],
+      "reads": "current",
+      "carries": "the card's whole input for the last day (one reading each 5 minutes), the report's numbers for 1, 7, 14 and 90 days, a running number, the time sent, and which of the two reads the sensor. The watch app comes inside the iPhone's, so both have one version but for the minutes of an update",
+      "frozen": {
+        "key": "watch",
+        "content": ["the first byte is the version; the rest, compressed JSON, belongs to that version"]
+      }
     }
   ]
 }

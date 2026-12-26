@@ -37,6 +37,6 @@ struct SukraraWatchApp: App {
     private static func lookLater() {
         WKApplication.shared().scheduleBackgroundRefresh(
             withPreferredDate: .now.addingTimeInterval(15 * 60), userInfo: look as NSString
-        ) { _ in }
+        ) { @Sendable _ in }
     }
 }

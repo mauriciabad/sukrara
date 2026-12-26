@@ -107,7 +107,7 @@
             .redacted(reason: UserDefaults.standard.bool(forKey: "hidden") ? .privacy : [])
         }
 
-        private func faces(@ViewBuilder _ content: () -> some View) -> some View {
+        private func faces<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
             ScrollView { VStack(spacing: 6) { content() }.frame(maxWidth: .infinity) }.tint(isTinted ? .orange : nil)
         }
 

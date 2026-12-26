@@ -119,7 +119,8 @@ actor WatchLine {
         guard !ways.isEmpty, let bytes = message(told) else { return }
         let envelope = [WatchMessage.key: bytes]
         if ways.contains(.message) {
-            session.sendMessage(envelope, replyHandler: nil) { error in
+            // `@Sendable`: iOS calls it on a thread of its own, and one that belonged to this actor would end the app there
+            session.sendMessage(envelope, replyHandler: nil) { @Sendable error in
                 Self.log.info("not heard: \(error.localizedDescription, privacy: .public)")
             }
         }

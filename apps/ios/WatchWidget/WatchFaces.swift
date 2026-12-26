@@ -7,7 +7,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct SukraraWatchWidget: WidgetBundle {
+struct WatchFaces: WidgetBundle {
     var body: some Widget {
         BothFace()
         GraphFace()

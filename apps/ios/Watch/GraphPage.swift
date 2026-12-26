@@ -11,20 +11,24 @@ import SwiftUI
 struct GraphPage: View {
     let card: WidgetSnapshot
     /// How many readings back.
-    @State private var back = 0.0
-    @State private var hours: Int
+    @State private var back = GraphPage.first
+    /// nil = as long as the card shows.
+    @State private var chosen: Int?
     @Environment(\.displayScale) private var scale
     @Environment(\.isLuminanceReduced) private var isDimmed
 
     static let spans = [3, 6, 12, 24]
     static let staysBack: Duration = .seconds(60)
-
-    init(card: WidgetSnapshot) {
-        self.card = card
-        _hours = State(initialValue: Self.spans.min { abs($0 - card.config.hours) < abs($1 - card.config.hours) } ?? 12)
+    private static var first: Double {
         #if DEBUG
-            _back = State(initialValue: UserDefaults.standard.double(forKey: "back"))
+            UserDefaults.standard.double(forKey: "back")
+        #else
+            0
         #endif
+    }
+
+    private var hours: Int {
+        chosen ?? Self.spans.min { abs($0 - card.config.hours) < abs($1 - card.config.hours) } ?? 12
     }
 
     private var readings: [GraphReading] { card.data.readings }
@@ -60,7 +64,7 @@ struct GraphPage: View {
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
                 Button {
-                    hours = Self.spans[((Self.spans.firstIndex(of: hours) ?? 1) + 1) % Self.spans.count]
+                    chosen = Self.spans[((Self.spans.firstIndex(of: hours) ?? 1) + 1) % Self.spans.count]
                 } label: {
                     Text("\(hours)h").monospacedDigit()
                 }
@@ -74,9 +78,7 @@ struct GraphPage: View {
         }
         .task(id: back) {
             guard back > 0 else { return }
-            #if DEBUG
-                if UserDefaults.standard.double(forKey: "back") > 0 { return }
-            #endif
+            if back == Self.first { return }
             try? await Task.sleep(for: Self.staysBack)
             if !Task.isCancelled { withAnimation { back = 0 } }
         }
