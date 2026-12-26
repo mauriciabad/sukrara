@@ -162,8 +162,9 @@ enum AssistantSetup {
     /// Claude Code, in a terminal.
     nonisolated static func claudeCode(helper: String, secret: String) -> String {
         let path = "'" + helper.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        // an entry it had would stay, with a secret that opens nothing any more
         return
-            "claude mcp add --scope user --env \(AssistantLink.secretVariable)=\(secret) --transport stdio sukrara -- \(path)"
+            "claude mcp remove --scope user sukrara 2>/dev/null; claude mcp add --scope user --env \(AssistantLink.secretVariable)=\(secret) --transport stdio sukrara -- \(path)"
     }
 }
 
