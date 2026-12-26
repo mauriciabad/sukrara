@@ -23,7 +23,7 @@ enum AssistantSetup {
     /// Opens the extension in Claude, which shows what it is and asks to install it. False = Claude didn't open.
     static func openInClaude(secret: String) async -> Bool {
         guard let claude = app(claudeID) else { return false }
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        clear()
         let file = folder.appending(path: "Sukrara.mcpb")
         do {
             try FileManager.default.createDirectory(
@@ -32,13 +32,19 @@ enum AssistantSetup {
             _ = try await NSWorkspace.shared.open(
                 [file], withApplicationAt: claude, configuration: NSWorkspace.OpenConfiguration())
         } catch { return false }
-        // it holds the secret; Claude reads it when it asks
+        // Claude reads it when it opens and when *Install* is pressed
         Task {
             try? await Task.sleep(for: .seconds(600))
-            try? FileManager.default.removeItem(at: folder)
+            clear()
         }
         return true
     }
+
+    private static let folder = FileManager.default.temporaryDirectory.appending(
+        path: "\(Bundle.main.bundleIdentifier ?? "dev").claude")
+
+    /// The file for Claude has its secret: it goes once Claude has asked, after ten minutes, and when Sukrara opens or quits.
+    static func clear() { try? FileManager.default.removeItem(at: folder) }
 
     /// A desktop extension (MCPB, manifest 0.3) with settings alone: what it starts is `helper`.
     nonisolated static func claudeExtension(helper: String, secret: String, version: String) throws -> Data {
@@ -94,7 +100,7 @@ enum AssistantSetup {
 
     /// Whether a table can be added at the end: not where the servers are written in one line, or Sukrara with dots.
     nonisolated static func canAdd(to text: String) -> Bool {
-        !text.split(separator: "\n").contains {
+        !text.components(separatedBy: .newlines).contains {
             let key = bare($0)
             return key.hasPrefix("mcp_servers=") || key.hasPrefix("mcp_servers.") || key.hasPrefix("sukrara=")
                 || key.hasPrefix("sukrara.")
@@ -104,12 +110,12 @@ enum AssistantSetup {
     /// `text` with Sukrara's table at its end instead of the one it had; every other line stays as it is.
     nonisolated static func chatGPTSettings(_ text: String, helper: String, secret: String) -> String {
         var own = false
-        var lines = text.components(separatedBy: "\n").filter { line in
+        var lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n").filter { line in
             let key = bare(line)
             if key.hasPrefix("[") {
                 own = key.hasPrefix("[mcp_servers.sukrara]") || key.hasPrefix("[mcp_servers.sukrara.")
             }
-            return !own
+            return !own || key.hasPrefix("#")  // a comment is the person's
         }
         while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
         func quoted(_ s: String) -> String {

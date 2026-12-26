@@ -44,13 +44,16 @@ public enum AssistantLink {
         }
     }
 
-    /// Asks the Sukrara listening at `socket`; nil = nobody listens there, or nothing readable came back.
+    /// Asks the Sukrara listening at `socket`; nil = nobody listens there.
     public static func ask(_ call: Call, at socket: URL, timeout: Int = 20) -> AssistantReply? {
         guard let question = call.data, let fd = open(socket, bind: false) else { return nil }
         defer { close(fd) }
         limit(fd, seconds: timeout)
-        guard write(question, to: fd), shutdown(fd, SHUT_WR) == 0, let answer = read(from: fd) else { return nil }
-        return try? JSONDecoder().decode(AssistantReply.self, from: answer)
+        guard write(question, to: fd), shutdown(fd, SHUT_WR) == 0,
+            let answer = read(from: fd, longest: .seconds(timeout)),
+            let reply = try? JSONDecoder().decode(AssistantReply.self, from: answer)
+        else { return .silent() }
+        return reply
     }
 
     /// A socket bound to `url` (for this user only, nothing listens yet) or connected to it.
@@ -87,17 +90,19 @@ public enum AssistantLink {
         }
     }
 
-    /// Everything until the other side has said all, at most `limit` bytes.
-    static func read(from fd: Int32) -> Data? {
+    /// Everything until the other side has said all: at most `limit` bytes, and not longer than `longest` drop by drop.
+    static func read(from fd: Int32, longest: Duration = .seconds(1)) -> Data? {
         var all = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
-        while true {
+        let start = ContinuousClock.now
+        while start.duration(to: .now) < longest {
             let n = Darwin.read(fd, &buffer, buffer.count)
             if n == 0 { return all }
             if n < 0 && errno == EINTR { continue }
             guard n > 0, all.count + n <= limit else { return nil }
             all.append(contentsOf: buffer[..<n])
         }
+        return nil
     }
 
     static func write(_ data: Data, to fd: Int32) -> Bool {
@@ -112,11 +117,13 @@ public enum AssistantLink {
     }
 }
 
-/// Sukrara's end: answers each question that arrives at the socket until it is stopped.
+/// Sukrara's end: answers what arrives at the socket until it is stopped, one question at a time on a thread of its own: a
+/// program that keeps it waiting keeps other programs waiting for a second, never the app, which is somebody's alarm.
 public final class AssistantListener: @unchecked Sendable {
     private let socket: URL
     private let source: any DispatchSourceRead
-    private let queue = DispatchQueue(label: "assistants", qos: .userInitiated, attributes: .concurrent)
+    /// The file bound here: another copy of Sukrara may have put its own in its place since.
+    private let file: ino_t
 
     /// nil = this Mac won't have it (no container, a home folder with too long a path).
     public init?(at socket: URL, answer: @escaping @Sendable (Data) async -> AssistantReply) {
@@ -126,11 +133,14 @@ public final class AssistantListener: @unchecked Sendable {
             return nil
         }
         self.socket = socket
-        source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
-        source.setEventHandler { [queue] in
+        file = Self.file(at: socket)
+        source = DispatchSource.makeReadSource(
+            fileDescriptor: fd, queue: DispatchQueue(label: "assistants", qos: .userInitiated))
+        source.setEventHandler {
             let client = accept(fd, nil, nil)
             guard client >= 0 else { return }
-            queue.async { Self.serve(client, answer) }
+            Self.serve(client, answer)
+            close(client)
         }
         source.setCancelHandler { close(fd) }
         source.resume()
@@ -139,19 +149,30 @@ public final class AssistantListener: @unchecked Sendable {
     public func stop() {
         guard !source.isCancelled else { return }
         source.cancel()
-        unlink(socket.path)
+        if Self.file(at: socket) == file { unlink(socket.path) }
+    }
+
+    private static func file(at url: URL) -> ino_t {
+        var info = stat()
+        return lstat(url.path, &info) == 0 ? info.st_ino : 0
     }
 
     private static func serve(_ fd: Int32, _ answer: @escaping @Sendable (Data) async -> AssistantReply) {
         var user = uid_t.max, group = gid_t.max
-        AssistantLink.limit(fd, seconds: 5)
+        AssistantLink.limit(fd, seconds: 1)
         guard getpeereid(fd, &user, &group) == 0, user == getuid(), let question = AssistantLink.read(from: fd) else {
-            close(fd)
             return
         }
+        let done = DispatchSemaphore(value: 0)
+        let reply = Reply()
         Task {
-            if let reply = try? JSONEncoder().encode(await answer(question)) { _ = AssistantLink.write(reply, to: fd) }
-            close(fd)
+            reply.data = try? JSONEncoder().encode(await answer(question))
+            done.signal()
         }
+        done.wait()
+        if let data = reply.data { _ = AssistantLink.write(data, to: fd) }
     }
+
+    /// Written before the signal, read after it.
+    private final class Reply: @unchecked Sendable { var data: Data? }
 }

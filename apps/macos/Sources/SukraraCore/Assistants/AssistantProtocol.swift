@@ -83,7 +83,10 @@ public struct AssistantProtocol {
             guard AssistantAction(rawValue: name) != nil else {
                 return .failure(Wrong(code: -32602, message: "Unknown tool"))
             }
-            let reply = ask(name, params["arguments"] as? [String: Any] ?? [:])
+            guard let arguments = (params["arguments"] ?? [String: Any]()) as? [String: Any] else {
+                return .failure(Wrong(code: -32602, message: "Invalid arguments"))
+            }
+            let reply = ask(name, arguments)
             return .success(["content": [["type": "text", "text": reply.text]], "isError": reply.error])
         default: return .failure(Wrong(code: -32601, message: "Method not found"))
         }

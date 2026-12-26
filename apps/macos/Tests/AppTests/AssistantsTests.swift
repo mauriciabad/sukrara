@@ -30,10 +30,12 @@ import Testing
         return m
     }
 
-    @concurrent nonisolated private func ask(_ secret: String, at socket: URL, _ action: String = "glucose_now") async
+    @concurrent nonisolated private func ask(
+        _ secret: String, at socket: URL, _ action: String = "glucose_now", timeout: Int = 5
+    ) async
         -> AssistantReply?
     {
-        AssistantLink.ask(.init(secret: secret, action: action, arguments: [:]), at: socket, timeout: 5)
+        AssistantLink.ask(.init(secret: secret, action: action, arguments: [:]), at: socket, timeout: timeout)
     }
 
     @Test func onlyASecretGivenHereIsAnswered() async throws {
@@ -62,6 +64,37 @@ import Testing
         m.set(on: false)
         #expect(await ask(second, at: socket) == nil)
         #expect(!FileManager.default.fileExists(atPath: socket.path))
+    }
+
+    /// Programs that connect and say nothing cost others a second each, and Sukrara nothing.
+    @Test func silentProgramsDontStopIt() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let m = model(folder), socket = folder.appending(path: "ask")
+        let secret = m.connect(.other, name: "x")
+        m.set(on: true)
+        let silent = (0..<4).compactMap { _ in AssistantLink.open(socket, bind: false) }
+        #expect(silent.count == 4)
+        #expect(await ask(secret, at: socket, timeout: 15)?.error == false)
+        silent.forEach { close($0) }
+        m.set(on: false)
+    }
+
+    /// A removal that can't be written (a full disk) isn't undone by a restart.
+    @Test func aRemovedProgramStaysRemoved() throws {
+        let folder = try folder()
+        let inside = folder.appending(path: "in"), file = inside.appending(path: "assistants.json")
+        defer {
+            try? DiskFull.allow(inside)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let m = AssistantsModel(file: file)
+        _ = m.connect(.claude, name: "Claude")
+        // not writable at all, so the file can't be deleted either: emptied in place, which a full disk allows too
+        try DiskFull.refuse(inside)
+        m.remove(try #require(m.program(.claude)).id)
+        try DiskFull.allow(inside)
+        #expect(AssistantsModel(file: file).programs.isEmpty)
     }
 
     /// The secret itself isn't on this Mac outside the program it was given to.

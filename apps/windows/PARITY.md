@@ -11,7 +11,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| Asking from AI apps, Spotlight and Shortcuts | 1420 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
+| Asking from AI apps, Spotlight and Shortcuts | 1481 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
 | Home | 298 lines: Moment |  |
 
 ## Without a twin of their own
@@ -26,6 +26,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
 - `SukraraApp/Panel/ShellSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself
+- `SukraraApp/Windows/AssistantsSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/Flow/FlowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/FollowerAdapter.swift`: between the windows and the Mac's follower runtime: here AppModel is what the windows know, and its logic is Android's Kotlin (docs/67)
 - `SukraraApp/Windows/PumpPaneSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them

@@ -4,12 +4,11 @@
 import CryptoKit
 import Foundation
 import Observation
-import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 
-/// A program the person let ask: its name, when it last did, and the hash of the secret it was given (the secret itself is
-/// only in that program's settings).
+/// A program the person let ask: its name, when it last did, and the hash of the secret it was given (the secret itself
+/// isn't kept here).
 struct AssistantProgram: Codable, Equatable, Identifiable {
     enum Kind: String, Codable { case claude, chatGPT, other }
 
@@ -86,11 +85,17 @@ final class AssistantsModel {
     }
 
     private func save() {
-        guard let file, let data = try? JSONEncoder().encode(programs) else { return }
-        try? FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: file, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        guard let file else { return }
+        do {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(programs).write(to: file, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        } catch {
+            // a full disk: a program that was just removed must not be back after a restart. Better none than that one
+            chmod(file.path, 0o600)
+            truncate(file.path, 0)
+        }
     }
 
     // MARK: answers
@@ -102,10 +107,16 @@ final class AssistantsModel {
         let hash = AssistantProgram.hash(call.secret)
         guard let at = programs.firstIndex(where: { $0.hash == hash }) else { return .notConnected() }
         guard let ask = AssistantQuestion(action: call.action, arguments: call.arguments) else { return .unknown() }
+        AssistantSetup.clear()  // whoever asks has read its file
+        // the row says it in minutes: no write for every question
+        let before = programs[at].asked
         programs[at].asked = Date()
-        save()
+        if before.map({ Date().timeIntervalSince($0) >= 60 }) ?? true { save() }
         AppLog.app.info("assistant asked: \(call.action, privacy: .public)")
-        return await answer(ask)
+        let reply = await answer(ask)
+        // disconnected, or turned off, while it was worked out
+        guard on else { return .off() }
+        return programs.contains { $0.hash == hash } ? reply : .notConnected()
     }
 
     func answer(_ question: AssistantQuestion) async -> AssistantReply {
@@ -126,17 +137,4 @@ final class AssistantsModel {
     @concurrent nonisolated private static func work(_ question: AssistantQuestion, _ facts: AssistantFacts) async
         -> AssistantReply
     { AssistantAnswer.of(question, facts) }
-}
-
-extension AppModel {
-    /// What an assistant's answer is made from now.
-    var assistantFacts: AssistantFacts {
-        let night = alerts?.settings.night
-        return AssistantFacts(
-            whose: glucoseWhose, card: cardData,
-            readings: Self.graph(allReadings, delay: sourceDelay, start: sourceStartEvery), treatments: treatments,
-            config: graph, unit: unit,
-            night: (night?.from ?? NightSettings.defaultFrom, night?.to ?? NightSettings.defaultTo),
-            automaticInsulin: pump.source != nil, reason: notMonitoringReason)
-    }
 }

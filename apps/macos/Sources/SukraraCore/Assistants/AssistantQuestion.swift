@@ -19,6 +19,14 @@ public enum AssistantQuestion: Equatable, Sendable {
 
     /// The question a tool call means; nil = the action isn't known or an argument isn't one of its own.
     public init?(action: String, arguments: [String: Any]) {
+        let known: Set<String> =
+            switch AssistantAction(rawValue: action) {
+            case .glucoseNow, nil: []
+            case .glucosePeriod: ["period"]
+            case .lastTreatments: ["hours", "kind"]
+            }
+        // `days: 3` isn't *today*: an answer to something else would be taken for the one asked for
+        guard known.isSuperset(of: arguments.keys) else { return nil }
         switch (AssistantAction(rawValue: action), arguments) {
         case (.glucoseNow, _): self = .now
         case (.glucosePeriod, let a):
@@ -94,6 +102,13 @@ extension AssistantReply {
         said(
             "Sukrara isn't open on this Mac, so there is no glucose to tell. Open Sukrara and ask again.",
             "Sukrara no está abierta en este Mac, así que no hay glucosa que decir. Abre Sukrara y pregunta otra vez.",
+            language)
+    }
+
+    /// Sukrara has the question and didn't answer in time.
+    public static func silent(_ language: AppLanguage = .current) -> AssistantReply {
+        said(
+            "Sukrara didn't answer in time. Ask again.", "Sukrara no ha respondido a tiempo. Pregunta otra vez.",
             language)
     }
 

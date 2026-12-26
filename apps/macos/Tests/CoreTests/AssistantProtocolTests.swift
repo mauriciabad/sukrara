@@ -69,6 +69,8 @@ import Testing
     }
 
     @Test func brokenLines() throws {
+        let odd = try send(#"{"id":1,"method":"tools/call","params":{"name":"glucose_now","arguments":[1]}}"#)
+        #expect((odd?["error"] as? [String: Any])?["code"] as? Int == -32602)
         #expect((try send("{")?["error"] as? [String: Any])?["code"] as? Int == -32700)
         #expect((try send("[]")?["error"] as? [String: Any])?["code"] as? Int == -32600)
         #expect(

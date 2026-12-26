@@ -50,7 +50,7 @@ struct AssistantsPane: View {
             Section(L10n.t("Spotlight and Shortcuts")) {
                 Text(
                     L10n.t(
-                        "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. The answer stays on this Mac, so they need no switch."
+                        "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
                     ))
             }
         }
@@ -70,7 +70,7 @@ struct AssistantsPane: View {
     private var footer: String {
         var parts = [
             L10n.t(
-                "What they read goes to the company behind the app, such as OpenAI or Anthropic, and stays in that chat. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat."
+                "What they read goes to the company behind the app, such as OpenAI or Anthropic, and is kept there: in the chat, and maybe in its memory for other chats. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat."
             )
         ]
         if case .person(let name) = assistants.whose() { parts.append(L10n.t("It's \(name)'s glucose: ask first.")) }
@@ -93,7 +93,9 @@ struct AssistantsPane: View {
             name, icon: app.map { NSWorkspace.shared.icon(forFile: $0.path) },
             status: program == nil && app == nil
                 ? L10n.t("Needs the \(name) app on this Mac")
-                : note[kind] ?? program.map(Self.status) ?? L10n.t("Not connected")
+                : (program?.asked == nil ? note[kind] : nil) ?? program.map(Self.status)
+                    ?? (kind == .chatGPT
+                        ? L10n.t("Not connected. For Work and Codex tasks on this Mac") : L10n.t("Not connected"))
         ) {
             if let program {
                 disconnect(program)
@@ -157,7 +159,7 @@ struct AssistantsPane: View {
 
     private func chatGPT() async {
         switch await AssistantSetup.addToChatGPT(secret: { assistants.connect(.chatGPT, name: "ChatGPT") }) {
-        case .done: note[.chatGPT] = L10n.t("Quit ChatGPT and open it again to finish")
+        case .done: note[.chatGPT] = L10n.t("Quit ChatGPT, open it again and ask in Work or Codex")
         case .cancelled: break
         case .notThere: note[.chatGPT] = L10n.t("Choose the folder “.codex”. Open ChatGPT once if it isn't there.")
         case .unreadable:
@@ -187,7 +189,7 @@ struct ConnectAppSheet: View {
                 }
                 .pickerStyle(.radioGroup)
             }
-            .disabledAfterCopy(copied)
+            .greyed(.unless(!copied, L10n.t("Already copied")))
             Text(
                 copied
                     ? terminal
@@ -216,7 +218,8 @@ struct ConnectAppSheet: View {
     private func copy() {
         let secret = assistants.connect(.other, name: String(trimmed.prefix(40)))
         let helper = AssistantSetup.helper
-        NSPasteboard.general.clearContents()
+        // not to the person's other devices (Universal Clipboard)
+        NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
         // clipboard managers leave out what is marked as a secret (nspasteboard.org)
         NSPasteboard.general.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         NSPasteboard.general.setString(
@@ -224,12 +227,5 @@ struct ConnectAppSheet: View {
                 ? AssistantSetup.claudeCode(helper: helper, secret: secret)
                 : AssistantSetup.json(helper: helper, secret: secret), forType: .string)
         copied = true
-    }
-}
-
-extension View {
-    /// The choices of what was already copied: read, no longer changed.
-    fileprivate func disabledAfterCopy(_ copied: Bool) -> some View {
-        allowsHitTesting(!copied).opacity(copied ? 0.5 : 1)
     }
 }

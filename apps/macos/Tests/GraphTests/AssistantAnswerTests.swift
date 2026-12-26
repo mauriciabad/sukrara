@@ -42,10 +42,15 @@ import Testing
         }
         return AssistantFacts(
             whose: who.string("person").map { .person($0) } ?? who.string("source").map { .source($0) },
+            ready: c.bool("ready") ?? true,
             card: CardData(
-                readings: readings, alerts: CardAlerts(status: c.string("needed") == nil ? .none : .needed(.high)),
+                readings: readings,
+                sensor: c.number("sensorEnded").map {
+                    SensorInfo(start: now - 15 * 86400, end: now - $0, warmupEnd: now - 15 * 86400 + 3600)
+                }, alerts: CardAlerts(status: c.string("needed") == nil ? .none : .needed(.high)),
                 now: now),
-            readings: readings, treatments: treatments, config: GraphConfig(),
+            readings: readings.map { Reading(t: Date(timeIntervalSince1970: $0.t), mgdl: Int($0.v)) },
+            treatments: treatments, config: GraphConfig(),
             unit: c.string("unit") == "mmol" ? .mmol : .mgdl, night: (22 * 60, 7 * 60),
             automaticInsulin: c.bool("automatic") ?? false, reason: c.string("reason"),
             zone: TimeZone(identifier: Self.file.string("zone")!)!, words: words)

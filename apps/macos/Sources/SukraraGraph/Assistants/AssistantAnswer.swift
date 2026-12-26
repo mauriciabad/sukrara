@@ -13,10 +13,12 @@ public struct AssistantFacts: Sendable {
     }
 
     public var whose: Whose?
+    /// A source answered and its history was read. Until then "nothing was logged" would only mean "not known".
+    public var ready: Bool
     /// The card now (`CardData`), with its unit and settings.
     public var card: CardData
     /// Everything stored, oldest first, for the periods.
-    public var readings: [GraphReading]
+    public var readings: [Reading]
     public var treatments: [Treatment]
     public var config: GraphConfig
     public var unit: GlucoseUnit
@@ -30,11 +32,13 @@ public struct AssistantFacts: Sendable {
     public var words: CardWords
 
     public init(
-        whose: Whose?, card: CardData, readings: [GraphReading], treatments: [Treatment], config: GraphConfig,
+        whose: Whose?, ready: Bool = true, card: CardData, readings: [Reading], treatments: [Treatment],
+        config: GraphConfig,
         unit: GlucoseUnit, night: (from: Int, to: Int), automaticInsulin: Bool = false, reason: String? = nil,
         zone: TimeZone = .current, words: CardWords = .current
     ) {
         self.whose = whose
+        self.ready = ready
         self.card = card
         self.readings = readings
         self.treatments = treatments
@@ -57,6 +61,7 @@ public enum AssistantAnswer {
         let a = Answers(f: facts, w: facts.words, own: AssistantWords.of(facts.words))
         return switch question {
         case .now: a.current()
+        case _ where !facts.ready: a.notReady()
         case .period(let period): a.period(period)
         case .treatments(let hours, let kind): a.treatments(hours: hours, kind: kind)
         }
@@ -71,15 +76,15 @@ public enum AssistantAnswer {
         let rs = GlucoseStats.window(readings, from: from, to: to)
         let lasts = GlucoseStats.weights(rs, to: to)
         var count = 0
-        var spell: (start: TimeInterval, end: TimeInterval)?
+        var spell: (start: TimeInterval, end: TimeInterval, readings: Int)?
         // 30 s less: three readings of 5 min are 15 min, give or take a sensor's seconds
-        func close() { if let s = spell, s.end - s.start >= lowLasts - 30 { count += 1 } }
+        func close() { if let s = spell, s.readings > 1, s.end - s.start >= lowLasts - 30 { count += 1 } }
         for (r, last) in zip(rs, lasts) where r.sgv < low {
             if let s = spell, r.t - s.end < lowLasts {
-                spell = (s.start, r.t + last)
+                spell = (s.start, r.t + last, s.readings + 1)
             } else {
                 close()
-                spell = (r.t, r.t + last)
+                spell = (r.t, r.t + last, 1)
             }
         }
         close()
@@ -127,23 +132,32 @@ private struct Answers {
         var style = CardSurface.menubarTitle.style(
             f.config, sensor: f.card.sensor, pause: f.card.pause, pump: f.card.pump, words: w)
         style.badge = false  // *Take insulin*, *Muted*: what to do and what is quiet aren't asked
-        let said = A11y.value(f.card, unit: f.unit, surface: .menubarTitle, style: style, words: w)
-        guard GlucoseCard.face(f.card, unit: f.unit, surface: .menubarTitle).state == .value, let r = f.card.latest
+        var card = f.card
+        if hasValue { card.sensor = nil }  // nor is *Replace sensor*, after a value
+        let said = A11y.value(card, unit: f.unit, surface: .menubarTitle, style: style, words: w)
+        guard hasValue, let r = f.card.latest
         else {
             return failed(own.noValue, f.reason ?? said)
         }
         return AssistantReply("\(title(own.glucose)): \(said). \(own.measured(time(r.t))).")
     }
 
+    private var hasValue: Bool { GlucoseCard.face(f.card, unit: f.unit, surface: .menubarTitle).state == .value }
+
+    func notReady() -> AssistantReply { failed(own.notReady, f.reason ?? own.askAgain) }
+
     func period(_ period: AssistantPeriod) -> AssistantReply {
         let (from, to) = AssistantAnswer.span(period, now: now, night: f.night, zone: f.zone)
+        // only the period's of up to 90 days, and here: the app hands them over on its main thread
+        let rs = GlucoseStats.window(
+            f.readings.filter { $0.t.timeIntervalSince1970 >= from && $0.t.timeIntervalSince1970 < to + 30 }
+                .map(GraphReading.init), from: from, to: to)
         let report = GlucoseReport.of(
-            f.readings, from: from, to: to, days: period.days ?? 1, config: f.config, unit: f.unit, words: w)
+            rs, from: from, to: to, days: period.days ?? 1, config: f.config, unit: f.unit, words: w)
         let when = "\(own.periods[period] ?? "") (\(own.fromTo(moment(from), moment(to))))"
         guard !report.empty else { return failed(own.noReadings, when) }
         func share(_ kind: GlucoseReport.Row.Kind) -> String { report.rows.first { $0.kind == kind }?.share ?? "" }
         let target = report.rows.first { $0.kind == .target }?.range ?? ""
-        let rs = GlucoseStats.window(f.readings, from: from, to: to)
         let low = rs.min { $0.sgv < $1.sgv }, high = rs.max { $0.sgv < $1.sgv }
         func extreme(_ r: GraphReading?) -> String {
             guard let r else { return "" }
@@ -153,7 +167,7 @@ private struct Answers {
             "\(title(own.glucose)), \(when): \(own.average(report.average.value))",
             own.shares("\(target) \(f.unit.symbol)", share(.target), share(.below), share(.above)),
             own.extremes(extreme(low), extreme(high)),
-            own.lows(AssistantAnswer.lows(f.readings, from: from, to: to, below: f.config.bands.sane().low)),
+            own.lows(AssistantAnswer.lows(rs, from: from, to: to, below: f.config.bands.sane().low)),
             own.coverage(report.coverage),
         ]
         if report.lowCoverage { parts.append(own.little) }
@@ -167,9 +181,11 @@ private struct Answers {
             .filter { kind == nil ? AssistantQuestion.kinds.contains($0.k) : $0.k == kind }
             .sorted { ($0.t, $0.id) > ($1.t, $1.id) }
         let head = "\(title(own.treatments)), \(own.last(hours))"
-        let automatic = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
+        var after = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
+        // with no value now, what was logged since the last one may not have arrived either
+        if !hasValue, let last = f.card.latest { after += " \(own.nothingSince(moment(last.t)))." }
         guard !given.isEmpty else {
-            return AssistantReply("\(head): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(automatic)")
+            return AssistantReply("\(head): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
         }
         let rows = given.map { A11y.logged($0.k.rawValue, amount: $0.a, at: dayTime($0.t), words: w) }
         let totals = AssistantQuestion.kinds.compactMap { k -> String? in
@@ -185,22 +201,23 @@ private struct Answers {
     /// An error: what is missing and why, and still whose it is; never a glucose.
     private func failed(_ what: String, _ why: String) -> AssistantReply {
         let end = why.hasSuffix(".") ? "" : "."
-        return AssistantReply("\(title(own.glucose)): \(what) \(w.sentence(why))\(end)", error: true)
+        return AssistantReply("\(title(own.glucose)): \(what) \(w.sentence(line(why, 200)))\(end)", error: true)
     }
 
     /// "Anna's glucose", "Glucose from Dexcom Share", "Glucose". A name is someone else's text: one short line of it.
     private func title(_ what: AssistantWords.Title) -> String {
-        func clean(_ s: String) -> String {
-            let line = s.unicodeScalars.filter {
-                !CharacterSet.controlCharacters.contains($0) && !CharacterSet.newlines.contains($0)
-            }
-            return String(String(String.UnicodeScalarView(line)).prefix(40)).trimmingCharacters(in: .whitespaces)
-        }
         switch f.whose {
-        case .person(let name) where !clean(name).isEmpty: return what.of(clean(name))
-        case .source(let name) where !clean(name).isEmpty: return what.from(clean(name))
+        case .person(let name) where !line(name).isEmpty: return what.of(line(name))
+        case .source(let name) where !line(name).isEmpty: return what.from(line(name))
         default: return what.plain
         }
+    }
+
+    /// The first line of someone else's text, without what isn't seen, and short.
+    private func line(_ s: String, _ longest: Int = 40) -> String {
+        let first = s.split(whereSeparator: \.isNewline).first ?? ""
+        let seen = first.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
+        return String(String(String.UnicodeScalarView(seen)).prefix(longest)).trimmingCharacters(in: .whitespaces)
     }
 
     private func value(_ sgv: Int) -> String {
@@ -248,7 +265,8 @@ struct AssistantWords: Sendable {
         let of, from: @Sendable (String) -> String
     }
     let glucose, treatments: Title
-    let noValue, noReadings: String
+    let noValue, noReadings, notReady, askAgain: String
+    let nothingSince: @Sendable (_ moment: String) -> String
     let measured: @Sendable (_ time: String) -> String
     let periods: [AssistantPeriod: String]
     let fromTo: @Sendable (_ from: String, _ to: String) -> String
@@ -271,6 +289,8 @@ struct AssistantWords: Sendable {
             plain: "Treatments logged", of: { "\($0)'s logged treatments" },
             from: { "Treatments logged (glucose from \($0))" }),
         noValue: "Sukrara has no current glucose value.", noReadings: "There are no readings in that period.",
+        notReady: "Sukrara has read nothing yet.", askAgain: "Ask again in a moment",
+        nothingSince: { "Nothing has arrived since \($0), so something may be missing" },
         measured: { "Measured at \($0)" },
         periods: [
             .lastNight: "last night", .today: "today", .yesterday: "yesterday", .days7: "last 7 days",
@@ -287,7 +307,7 @@ struct AssistantWords: Sendable {
         little: "That is too little to judge the whole period by",
         last: { $0 == 1 ? "last hour" : "last \($0) hours" }, newestFirst: "newest first",
         nothing: "none, or they weren't logged", total: "In total",
-        automatic: "What the pump gives by itself isn't in this list",
+        automatic: "What the pump gives by itself, or hasn't confirmed, isn't in this list",
         none: [
             .rapid: "no rapid insulin, or it wasn't logged", .long: "no long-acting insulin, or it wasn't logged",
             .carbs: "no carbs, or they weren't logged",
@@ -299,6 +319,8 @@ struct AssistantWords: Sendable {
             plain: "Tratamientos apuntados", of: { "Tratamientos apuntados de \($0)" },
             from: { "Tratamientos apuntados (glucosa de \($0))" }),
         noValue: "Sukrara no tiene un valor de glucosa actual.", noReadings: "No hay lecturas en ese periodo.",
+        notReady: "Sukrara aún no ha leído nada.", askAgain: "Pregunta otra vez en un momento",
+        nothingSince: { "No ha llegado nada desde el \($0), así que puede faltar algo" },
         measured: { "Medida a las \($0)" },
         periods: [
             .lastNight: "anoche", .today: "hoy", .yesterday: "ayer", .days7: "últimos 7 días",
@@ -312,7 +334,7 @@ struct AssistantWords: Sendable {
         little: "Es muy poco para juzgar todo el periodo",
         last: { $0 == 1 ? "última hora" : "últimas \($0) horas" }, newestFirst: "primero el más reciente",
         nothing: "ninguno, o no se apuntaron", total: "En total",
-        automatic: "Lo que la bomba pone por sí sola no está en esta lista",
+        automatic: "Lo que la bomba pone por sí sola, o no ha confirmado, no está en esta lista",
         none: [
             .rapid: "nada de insulina rápida, o no se apuntó", .long: "nada de insulina lenta, o no se apuntó",
             .carbs: "nada de hidratos, o no se apuntaron",

@@ -277,6 +277,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         assistants.facts = { [weak model] in model?.assistantFacts }
         assistants.whose = { [weak model] in model?.glucoseWhose }
         windows.settings.assistants = assistants
+        AssistantSetup.clear()
         assistants.set(on: store.value(MacSettings.assistantsAsk))
         AssistantDoor.answer = { [assistants, started = ContinuousClock.now] in
             await assistants.answerSoon($0, started: started)
@@ -370,7 +371,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.reply(toApplicationShouldTerminate: true)
     }
 
-    public func applicationWillTerminate(_ notification: Notification) { network.cancel() }
+    public func applicationWillTerminate(_ notification: Notification) {
+        network.cancel()
+        AssistantSetup.clear()
+    }
 
     /// `sukrara:` links (Info.plist CFBundleURLTypes) and the web invite `https://sukrara.mauri.app/join#…` (given to
     /// the app with `open -a Sukrara <link>` or dropped on it): invite links go to the follow step's confirmation,

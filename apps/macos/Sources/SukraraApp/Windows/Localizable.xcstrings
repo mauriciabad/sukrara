@@ -97,6 +97,22 @@
         }
       }
     },
+    "Already copied" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already copied"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya está copiado"
+          }
+        }
+      }
+    },
     "Another app" : {
       "localizations" : {
         "en" : {
@@ -625,6 +641,22 @@
         }
       }
     },
+    "Not connected. For Work and Codex tasks on this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected. For Work and Codex tasks on this Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conectar. Para tareas de Work y Codex en este Mac"
+          }
+        }
+      }
+    },
     "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then." : {
       "localizations" : {
         "en" : {
@@ -641,34 +673,34 @@
         }
       }
     },
-    "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. The answer stays on this Mac, so they need no switch." : {
+    "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. The answer stays on this Mac, so they need no switch."
+            "value" : "Press ⌘ Space and type “Glucose now”, “Glucose over a period” or “Last treatments”. The Shortcuts app has them too. They need no switch: the answer stays on this Mac, unless you ask through Siri or your shortcut sends it on."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa ⌘ Espacio y escribe «Glucosa ahora», «Glucosa en un periodo» o «Últimos tratamientos». También están en la app Atajos. La respuesta se queda en este Mac, así que no necesitan interruptor."
+            "value" : "Pulsa ⌘ Espacio y escribe «Glucosa ahora», «Glucosa en un periodo» o «Últimos tratamientos». También están en la app Atajos. No necesitan interruptor: la respuesta se queda en este Mac, salvo que preguntes a través de Siri o que tu atajo la envíe."
           }
         }
       }
     },
-    "Quit ChatGPT and open it again to finish" : {
+    "Quit ChatGPT, open it again and ask in Work or Codex" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quit ChatGPT and open it again to finish"
+            "value" : "Quit ChatGPT, open it again and ask in Work or Codex"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cierra ChatGPT y ábrela otra vez para terminar"
+            "value" : "Cierra ChatGPT, ábrela otra vez y pregunta en Work o Codex"
           }
         }
       }
@@ -1505,18 +1537,18 @@
         }
       }
     },
-    "What they read goes to the company behind the app, such as OpenAI or Anthropic, and stays in that chat. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat." : {
+    "What they read goes to the company behind the app, such as OpenAI or Anthropic, and is kept there: in the chat, and maybe in its memory for other chats. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What they read goes to the company behind the app, such as OpenAI or Anthropic, and stays in that chat. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat."
+            "value" : "What they read goes to the company behind the app, such as OpenAI or Anthropic, and is kept there: in the chat, and maybe in its memory for other chats. Your settings there say whether it may train their AI. They can get it wrong: look at Sukrara before you treat."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que leen va a la empresa de la app, como OpenAI o Anthropic, y se queda en ese chat. Tus ajustes allí dicen si puede entrenar su IA. Pueden equivocarse: mira Sukrara antes de tratar."
+            "value" : "Lo que leen va a la empresa de la app, como OpenAI o Anthropic, y se guarda allí: en el chat y quizá en su memoria para otros chats. Tus ajustes allí dicen si puede entrenar su IA. Pueden equivocarse: mira Sukrara antes de tratar."
           }
         }
       }

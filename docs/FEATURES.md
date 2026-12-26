@@ -3423,20 +3423,20 @@ reachable from Help, the right-click menu and Settings › General. *Window open
   servers. The switch names whose glucose it is and says what they can read, that it goes to the company behind the app, and that they can get it wrong. The Mac doesn't
   ask whose glucose it shows, so a source that names nobody is named itself (*Glucose from Dexcom Share*).
   - *Claude*: *Connect…* opens a small extension file in Claude, *Install* there ends it. *ChatGPT*: *Connect…* asks for the folder
-    `.codex` (the App Store version may write only where the person says) and adds Sukrara's table to its `config.toml`; ChatGPT is opened again. *Another
+    `.codex` (the App Store version may write only where the person says) and adds Sukrara's table to its `config.toml`; ChatGPT is opened again. It reads that file for tasks that run on this Mac (Work, Codex); a chat in OpenAI's cloud doesn't reach the Mac, and the row says so. *Another
     app*: a name, then a command for Claude Code or JSON on the clipboard.
-  - Each has a secret of its own; Sukrara keeps only its hash (`assistants.json`), and shows when it last asked. *Disconnect* ends it at once.
+  - Each has a secret of its own; Sukrara keeps only its hash (`assistants.json`), and shows when it last asked. *Disconnect* ends it at once, also for a question being worked out. The file for Claude goes once Claude has asked, after ten minutes, or when Sukrara quits.
 - **How it runs**: the AI app starts `Contents/Helpers/SukraraMCP` (both versions), which speaks MCP over stdin and stdout (with the handshake, to 2025-11-25, and
-  without, 2026-07-28) and passes each question to the open Sukrara over a Unix socket in the App Group container. No port on any network, so no web page and no other user of the Mac reaches it. The helper is
+  without, 2026-07-28) and passes each question to the open Sukrara over a Unix socket in the App Group container. No port on any network, so no web page and no other user of the Mac reaches it. Questions are taken one at a time on a thread of their own, a second at most for whoever says nothing: nobody can hold up Sukrara and its alerts. The helper is
   sandboxed with the App Group alone: no network, no files. Sukrara answers only a known secret. A program that runs with the person's full rights could read a
   secret in another app's settings, as it could read much else of theirs: the secret says who asks and ends one app without the others.
 - **The answers** (`AssistantAnswer`; contracts/assistants `actions.json` for the questions, `answers.json` word for word, English and Spanish) are finished sentences with numbers
   worked out by the code that draws them elsewhere: the spoken sentence and when it was measured; a period's average, time in range, lowest and highest with their times, lows of 15 min or longer
-  and how much of it has readings (the Glucose Report's numbers); the insulin and carbs logged in up to 72 h with their totals. *Last night* is THE night window. Never *Take insulin* or anything else to do,
-  never a note (someone's free text could give the AI orders), and a name is one short line.
-- **No value** (no reading for 20 min, warming up, nobody followed, Sukrara closed, the switch off, disconnected): the tool fails and says why, without a glucose. Sukrara isn't opened by an AI app.
+  and how much of it has readings (the Glucose Report's numbers); the insulin and carbs logged in up to 72 h with their totals. *Last night* is THE night window. Never *Take insulin* or anything else to do, never a site's address,
+  never a note (someone's free text could give the AI orders), and a name is its first line.
+- **No value** (no reading for 20 min, warming up, nobody followed, nothing read yet, Sukrara closed, the switch off, disconnected): the tool fails and says why, without a glucose. Sukrara isn't opened by an AI app.
 - **Spotlight and Shortcuts**: *Glucose now*, *Glucose over a period* and *Last treatments* (`SukraraIntents`), always there: the answer stays on the Mac unless the
-  person's own shortcut sends it on. They open Sukrara when it is closed. No App Shortcuts: Apple's guidelines say the Mac has none. `Bundle/intents.sh` writes the metadata Xcode would.
+  person asks through Siri or their own shortcut sends it on, so they need no switch. They open Sukrara when it is closed. No App Shortcuts: Apple's guidelines say the Mac has none. `Bundle/intents.sh` writes the metadata Xcode would.
 - Tests: `AssistantAnswerTests`, `AssistantProtocolTests`, `AssistantsTests`. A debug dev run listens only in the folder `SUKRARA_ASK` names.
 
 **States and exits**: *Off* (at first, nothing listens) → the switch. *On, nothing connected* → *Connect…*, or the switch. *Connected, hasn't asked yet* / *Last asked …* → *Disconnect*, also with the

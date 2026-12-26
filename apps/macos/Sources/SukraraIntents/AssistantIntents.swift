@@ -13,7 +13,15 @@ public struct SukraraIntentsPackage: AppIntentsPackage {}
 
 /// Who answers: the app sets it at its start.
 @MainActor public enum AssistantDoor {
-    public static var answer: (AssistantQuestion) async -> AssistantReply = { _ in .closed() }
+    public static var answer: (AssistantQuestion) async -> AssistantReply = { question in
+        // the action opened the app, and its start isn't over
+        for _ in 0..<100 where !isSet { try? await Task.sleep(for: .milliseconds(100)) }
+        return isSet ? await answer(question) : .closed()
+    }
+    {
+        didSet { isSet = true }
+    }
+    private static var isSet = false
 }
 
 /// No value: the shortcut stops here and says why.

@@ -78,6 +78,7 @@
     "SukraraApp/Widget/WidgetFeed.swift": ["Sukrara.App/Widget/WidgetFeed.cs", "Sukrara.App/Widget/WidgetPipe.cs", "Sukrara.App/AppModel.Widget.cs"],
     "SukraraApp/Windows/AboutView.swift": "Sukrara.App/Windows/AboutView.cs",
     "SukraraApp/Windows/AppWindows.swift": "Sukrara.App/Windows/AppWindows.cs",
+    "SukraraApp/Windows/AssistantsSnapshots.swift": {"none": "test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them"},
     "SukraraApp/Windows/Controls.swift": ["Sukrara.App/Windows/Controls.cs", "Sukrara/Settings/Controls.cs"],
     "SukraraApp/Windows/Flow/FlowLine.swift": ["Sukrara.App/Windows/Flow/FlowLine.cs", "Sukrara/Flow/FlowLine.xaml.cs"],
     "SukraraApp/Windows/Flow/FlowSnapshots.swift": {"none": "test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them"},
