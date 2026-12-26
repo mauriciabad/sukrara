@@ -141,7 +141,6 @@ private struct InviteForm: View {
     @State private var label = ""
     @State private var name = ""
     @State private var canAdd = false
-    /// Asked with the first invite, which makes what is kept there.
     @State private var inCloud: Bool?
     @State private var work = PageWork()
     @State private var problem: Problem?
@@ -179,16 +178,7 @@ private struct InviteForm: View {
                 Text("The carbs, insulin and notes they add appear in your log. You can change it later.")
             }
             if facts.state == .never {
-                Section {
-                    Toggle(isOn: Binding(get: { inCloud ?? facts.backup.isInCloud }, set: { inCloud = $0 })) {
-                        Text(.sharing("Followers Come to a New iPhone"))
-                    }
-                } footer: {
-                    Text(
-                        .sharing(
-                            "What they need is then in your iCloud Keychain, which nobody but you can read, not even Apple."
-                        ))
-                }
+                ComesAlongSection(isOn: $inCloud)
             }
             Section {
             } footer: {
@@ -221,15 +211,34 @@ private struct InviteForm: View {
 
     private func make() {
         let mine = model.sharing?.name == nil ? SharedName.clean(name) : nil
-        let inCloud = inCloud
+        let answer = model.sharing.flatMap { $0.state == .never ? inCloud ?? $0.backup.startsInCloud : nil }
         work.run {
-            if let inCloud, inCloud != model.sharing?.backup.isInCloud { _ = await model.set(inCloud: inCloud) }
+            // before there is a key. An answer that can't be kept is none: then nothing goes to iCloud, and Sharing asks
+            if let answer { _ = await model.set(inCloud: answer) }
             return await model.inviteSomeone(label: SharedName.clean(label), canAdd: canAdd, name: mine)
         } then: { answer in
             switch answer {
             case .success(let invite): made(invite)
             case .failure(let error): problem = error.problem
             }
+        }
+    }
+}
+
+/// Asked with the first invite, which makes what is kept there: whether a new iPhone brings the followers along. nil = not touched.
+struct ComesAlongSection: View {
+    @Binding var isOn: Bool?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { isOn ?? model.sharing?.backup.startsInCloud ?? false }, set: { isOn = $0 })) {
+                Text(.sharing("Followers Come to a New iPhone"))
+            }
+        } footer: {
+            Text(
+                .sharing(
+                    "What they need is then in your iCloud Keychain, which nobody but you can read, not even Apple."))
         }
     }
 }

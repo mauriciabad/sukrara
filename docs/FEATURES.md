@@ -6407,9 +6407,10 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **A new iPhone**: its backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
   and nobody would know why. Home and Sharing name who followed (`KeptSharing.follow`, `lost`), until each of them follows again under that
   name, *Bring Followers from Your Last Phone*, or *Don't Remind Me*. The same after *Start Again*.
-- **Backup** (Settings › Backup, and in Sharing; `BackupView`, `LiveShare`): where the sharing identity is besides this iPhone. **iCloud Keychain**,
-  on unless it is turned off, there or with the first invite, which asks (`IdentityInCloud`: one item for each identity, synchronised, with
-  the name; off takes it out of there). Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
+- **Backup** (Settings › Backup, and in Sharing; `BackupView`, `LiveShare`): where the sharing identity is besides this iPhone. **iCloud Keychain**:
+  no key goes there without a yes. The first invite asks, with the switch on, also when it is for someone beside you; whoever shared before that was asked is offered it
+  once on Sharing (*Turn On*, *Not Now*), and until then nothing of theirs changes (`KeptSharing.inCloud` nil). `IdentityInCloud`: one item for each
+  identity, synchronised, with the name; off takes it out of there. Whether *Passwords & Keychain* is on in iCloud no app can know, so the page says that it is needed.
   **Recovery code**: a password of 12 characters or more, seen while it is typed, then the code (NIP-49, some seconds) to copy; ten minutes in
   the clipboard, never kept. It works on Android too, and Android's here. **List of Followers**: when the relays last got it, encrypted.
   *New Sharing Identity* ends this one for everybody who follows it.

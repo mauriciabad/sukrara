@@ -37,14 +37,19 @@ nonisolated struct KeptIdentity: Equatable, Identifiable, Sendable {
 /// Where the identity is besides this iPhone, without which a new one loses the followers.
 nonisolated struct SharingBackup: Equatable, Sendable {
     /// In the person's keychain in iCloud: `isInCloud` as chosen, `cloudFailed` = iOS refused to keep it.
-    var isInCloud = true
+    var isInCloud = false
     var cloudFailed = false
+    /// The person was never asked: the first invite does, or the sharing page, once. Until they say yes no key goes there.
+    var asksForCloud = false
     /// When a recovery code was last copied.
     var codeKept: Date?
     /// When the relays last got the encrypted list of followers: a new iPhone reads who follows from it.
     var list: Date?
     /// Of other iPhones, or of this one before it was erased: never the one in use.
     var others: [KeptIdentity] = []
+
+    /// How the switch of the first invite stands before it is touched.
+    var startsInCloud: Bool { isInCloud || asksForCloud }
 
     /// The identity itself, and not only the list, is somewhere else.
     var isSafe: Bool { isInCloud && !cloudFailed || codeKept != nil }

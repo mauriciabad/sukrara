@@ -184,9 +184,9 @@ lecturas, alertas, tratamientos y notas, el inicio y el final de tu sensor, cóm
 gráfica que tus seguidores pueden usar, y el nombre y la imagen dibujada que eliges. Antes de dar acceso a la primera persona, y cuando ya no
 te sigue nadie, no se envía nada de eso; los relés ven entonces solo tus invitaciones, la lista de seguidores y una copia
 de ella, todo cifrado, y tu dirección IP. Las claves, los seguidores y los enlaces de las invitaciones sin usar están en el
-llavero del iPhone, solo para este iPhone. Una cosa más va a tu llavero de iCloud, si no lo desactivas (con tu primera
-invitación, o en Ajustes › Copia de seguridad): tu clave para compartir, con tu nombre, para que un iPhone nuevo tuyo pueda traer a
-tus seguidores. Apple la cifra de modo que solo tus propios dispositivos puedan leerla. Un código de recuperación, protegido con tu
+llavero del iPhone, solo para este iPhone. Solo si dices que sí, tu clave para compartir, con tu nombre, va también a tu llavero de
+iCloud, para que un iPhone nuevo tuyo pueda traer a tus seguidores: tu primera invitación lo pregunta, con el interruptor activado, y lo
+cambias cuando quieras en Ajustes › Copia de seguridad; al desactivarlo se borra de allí. Apple la cifra de modo que solo tus propios dispositivos puedan leerla. Un código de recuperación, protegido con tu
 contraseña, se crea solo cuando lo pides, y va donde tú lo pegues.
 
 ## Sukrara para Garmin

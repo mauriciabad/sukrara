@@ -339,7 +339,7 @@ now the iPhone reads the sensor itself, which the Mac never did, so the risk is 
 | `sukrara.db` | the app's container, never the App Group: an app suspended with an SQLite lock there is killed (`0xDEAD10CC`, [GRDB](https://github.com/groue/GRDB.swift/blob/master/GRDB/Documentation.docc/DatabaseSharing.md)) | *Until first unlock* (iOS's default). No SQLCipher: docs/31's reasons hold, the key would be needed while locked |
 | Snapshot for widgets, Live Activity, watch; sounds; the extension's inbox | App Group, small files written atomically; the extension appends, the app imports at its next run | *Until first unlock* |
 | Sensor link, alert state and plan, last 3 h | app container | *None* (section 1), as little as Android keeps there |
-| Sharing identity `I`, device key, read keys, follower key, push key | keychain, group shared by app and notification extension | `AfterFirstUnlockThisDeviceOnly`: used while locked; never in iCloud Keychain or a backup. `I` is backed up by the password manager, as today |
+| Sharing identity `I`, device key, read keys, follower key, push key | keychain, group shared by app and notification extension | `AfterFirstUnlockThisDeviceOnly`: used while locked; never in a backup. A copy of `I` alone goes to iCloud Keychain, once the person said yes to it |
 | Live Activity key (derived) | App Group file (section 3) | *Until first unlock* |
 
 - **iCloud backup**: exclude database and snapshots (`isExcludedFromBackup`): guideline 5.1.3 and Android's `allowBackup="false"`. A new iPhone gets its history from export, clouds or Import history.

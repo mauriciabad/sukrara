@@ -152,6 +152,7 @@ struct BesideYouPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var name = ""
+    @State private var inCloud: Bool?
     @State private var work = PageWork()
     @State private var problem: Problem?
     /// Those who had asked before: they aren't who this page waits for.
@@ -162,8 +163,8 @@ struct BesideYouPage: View {
         let facts = model.sharing ?? SharingFacts()
         let nearby = facts.nearby ?? SharingNearby()
         Group {
-            if facts.name == nil {
-                naming
+            if facts.name == nil || facts.state == .never && facts.backup.asksForCloud {
+                first(facts)
             } else if !facts.isOn || !nearby.isOn {
                 off(facts, nearby)
             } else if let need = BluetoothNeed.of(
@@ -199,26 +200,20 @@ struct BesideYouPage: View {
         }
     }
 
-    private var naming: some View {
+    /// What the first invite asks, whichever way it goes.
+    private func first(_ facts: SharingFacts) -> some View {
         List {
-            Section {
-                LabeledContent {
-                    TextField(text: $name) { Text(near: "Needed") }
-                        .multilineTextAlignment(.trailing)
-                        .textContentType(.givenName)
-                        .submitLabel(.done)
-                } label: {
-                    Text(near: "Your Name")
-                }
-            } footer: {
-                Text(near: "Your followers see it, to know whose glucose it is.")
-            }
+            if facts.name == nil { naming }
+            if facts.state == .never { ComesAlongSection(isOn: $inCloud) }
         }
         .safeAreaBar(edge: .bottom) {
             Button {
-                let typed = SharedName.clean(name)
-                work.run {
-                    await model.set(me: Me(name: typed))
+                let me = facts.name == nil ? Me(name: SharedName.clean(name)) : nil
+                let answer = facts.state == .never ? inCloud ?? facts.backup.startsInCloud : nil
+                work.run { () async -> Problem? in
+                    // before the page opens for others: then there is a key
+                    if let answer, let no = await model.set(inCloud: answer) { return no }
+                    return if let me { await model.set(me: me) } else { nil }
                 } then: {
                     problem = $0
                 }
@@ -226,9 +221,24 @@ struct BesideYouPage: View {
                 NearbyMainLabel(title: "Continue", isWorking: work.isRunning)
             }
             .mainButton()
-            .greyed(.unless(!SharedName.clean(name).isEmpty, .near("Needs your name")))
+            .greyed(.unless(facts.name != nil || !SharedName.clean(name).isEmpty, .near("Needs your name")))
             .padding(.horizontal, 28)
             .padding(.bottom, 8)
+        }
+    }
+
+    private var naming: some View {
+        Section {
+            LabeledContent {
+                TextField(text: $name) { Text(near: "Needed") }
+                    .multilineTextAlignment(.trailing)
+                    .textContentType(.givenName)
+                    .submitLabel(.done)
+            } label: {
+                Text(near: "Your Name")
+            }
+        } footer: {
+            Text(near: "Your followers see it, to know whose glucose it is.")
         }
     }
 

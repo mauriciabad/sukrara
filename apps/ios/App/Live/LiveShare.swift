@@ -15,7 +15,7 @@ nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var nearby: Bool?
     var name: String?
     var picture: Avatar?
-    /// The identity is in the person's keychain in iCloud; nil = nothing else was chosen.
+    /// Whether the identity's key goes to the person's keychain in iCloud; nil = they were never asked, and then it doesn't.
     var inCloud: Bool?
     /// `ThisIPhone` was marked.
     var isMarked: Bool?
@@ -137,7 +137,8 @@ final class LiveShare: Sharing {
         now.olderList = now.state == .older ? chosen.follow ?? [] : []
         now.isStuck = facts.isStuck && now.state == .unreadable(passes: true)
         now.backup = engineBackup
-        (now.backup.isInCloud, now.backup.cloudFailed) = (isInCloud, cloudFailed)
+        (now.backup.isInCloud, now.backup.cloudFailed) = (chosen.inCloud ?? isThere, cloudFailed)
+        now.backup.asksForCloud = chosen.inCloud == nil && !isThere && (now.state == .never || ownKey != nil)
         now.backup.others = others
         guard now != facts else { return }
         facts = now
@@ -154,7 +155,8 @@ final class LiveShare: Sharing {
 
     /// The engine's part of it.
     private var engineBackup = SharingBackup()
-    private var isInCloud: Bool { chosen.inCloud ?? true }
+    /// iCloud has this identity's key, whoever put it there.
+    private var isThere = false
     private var cloudFailed = false
     /// Looked after since the start, or since the identity changed.
     private var isKeyKept = false
@@ -172,17 +174,22 @@ final class LiveShare: Sharing {
         note { $0.isMarked = true }
     }
 
-    /// The identity's key goes to the person's keychain in iCloud, or out of it. Asked of the engine: only it has the key.
+    /// The identity's key goes to the person's keychain in iCloud, or out of it, as they said; not a word there before they did. Asked of
+    /// the engine: only it has the key.
     private func keepKey() {
         isKeyKept = true
         Task { _ = await keyIsKept() }
     }
 
     private func keyIsKept() async -> Bool {
-        let (cloud, name, isInCloud, done) = (self.cloud, facts.name, self.isInCloud, Done())
+        let (cloud, name, said, done) = (self.cloud, facts.name, chosen.inCloud, Done())
         await engine.key { id, key in
             do {
-                if isInCloud { try cloud.keep(key, as: id, name: name) } else { try cloud.forget(id) }
+                switch said {
+                case true?: try cloud.keep(key, as: id, name: name)
+                case false?: try cloud.forget(id)
+                case nil: break
+                }
                 done.tell(id, true)
             } catch {
                 done.tell(id, false)
@@ -190,7 +197,7 @@ final class LiveShare: Sharing {
         }
         let (id, isDone) = done.answer
         if let id { ownKey = id }
-        cloudFailed = isInCloud && id != nil && !isDone
+        cloudFailed = said == true && id != nil && !isDone
         lookAtCloud()
         return id == nil || isDone
     }
@@ -204,7 +211,10 @@ final class LiveShare: Sharing {
 
     /// Another iPhone's may have come since: iCloud takes its time on a new one.
     private func lookAtCloud() {
-        if let all = try? cloud.all() { others = all.filter { $0.id != ownKey } }
+        if let all = try? cloud.all() {
+            others = all.filter { $0.id != ownKey }
+            isThere = all.contains { $0.id == ownKey }
+        }
         show(facts)
     }
 
@@ -226,8 +236,13 @@ final class LiveShare: Sharing {
             answer = await engine.bring(code: key, password: nil, replaces: replaces)
         }
         guard case .success = answer else { return answer }
-        // they needn't be invited again
-        _ = await change { $0.lost = nil }
+        let isFromCloud = if case .cloud = with { true } else { false }
+        _ = await change {
+            // they needn't be invited again
+            $0.lost = nil
+            // it is there already, and there it stays
+            if isFromCloud { $0.inCloud = true }
+        }
         ownKey = nil
         _ = await keyIsKept()
         return answer
