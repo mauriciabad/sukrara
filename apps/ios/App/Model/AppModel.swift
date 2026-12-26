@@ -356,6 +356,8 @@ final class AppModel {
         }
     }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
+    /// What an answer of `pumpCare` says to the person.
+    func settingProblem(_ answer: Answer) -> Problem? { problem(.settings, answer) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
         problem(.settings, await logic.set(sensorEnd: sensorEnd))

@@ -26,6 +26,8 @@ nonisolated struct PumpCareMemory: Codable, Equatable, Sendable {
     var unitsT: Int64 = 0
     var jump: Int64 = 0
     var clock = ClockAsked()
+    /// *Where should your alerts ring?* was closed on home for this pump (a `PumpSystem`).
+    var ringsTipClosed: String?
 
     /// The new reservoir still worth asking about at `now`: the page asks the same.
     func pendingRefill(at now: Int64) -> Int64? {

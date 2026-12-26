@@ -49,7 +49,7 @@ struct PumpCareTests {
     /// Monday, 09:00 UTC.
     private static let monday = Date(
         timeIntervalSince1970: 1_800_003_600 - 1_800_003_600 % 86_400 + 9 * 3600)
-    private static var set: MySet { MySet(id: "extended", days: 7) }
+    private static var set: MySet { MySet(id: "minimed-extended", days: 7) }
     private let day: Int64 = 86_400
 
     private func world() async -> (LiveWorld, PumpCare, ShownOutside) {
@@ -85,12 +85,12 @@ struct PumpCareTests {
         #expect(told(outside)?.reminders.isEmpty == true)
         try await world.logic.answerPump(.changed).get()
         let worn = try #require(care.worn)
-        #expect(worn.type == "extended" && worn.lifeDays == 7 && care.left(worn) == 7)
+        #expect(worn.type == "minimed-extended" && worn.lifeDays == 7 && care.left(worn) == 7)
         let telling = try #require(told(outside))
         // the due day at 20:00, then each day until it is changed
         #expect(telling.reminders.first == .init(at: now + 7 * day + 11 * 3600, left: 0))
         #expect(telling.reminders.dropFirst().first?.left == -1)
-        #expect(care.last?.st == "extended")
+        #expect(care.last?.st == "minimed-extended")
     }
 
     @Test func theCardCountsTheSameDays() async throws {
@@ -107,11 +107,11 @@ struct PumpCareTests {
         _ = await care.put(Self.set)
         await world.tell(.pump(pump(at: now)))
         _ = await world.logic.answerPump(.changed)
-        _ = await care.put(MySet(id: "extended", days: 5))
+        _ = await care.put(MySet(id: "minimed-extended", days: 5))
         #expect(care.last?.sd == 5 && care.worn.flatMap(care.left) == 5)
         #expect(told(outside)?.reminders.first?.at == now + 5 * day + 11 * 3600)
         // off the list, the one worn keeps its days
-        _ = await care.remove("extended")
+        _ = await care.remove("minimed-extended")
         #expect(care.sets.isEmpty && care.worn?.lifeDays == 5)
     }
 

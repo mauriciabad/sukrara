@@ -300,6 +300,21 @@ final class PumpCare {
                 chosen: "", glucose: now.glucose?.inSharedRules, read: now.pump.source?.id)
     }
 
+    /// Home asks once: a pump shows beside one's own glucose, nobody answered, and it wasn't closed for this pump.
+    func asksWhereAlertsRing(_ settings: AlertSettings) -> Bool {
+        guard let alarmPump, now.pump.source != nil || alarmPump.unread, settings.on, settings.rings.isEmpty else {
+            return false
+        }
+        return memory.ringsTipClosed != alarmPump.rawValue
+    }
+
+    func closeRingsTip() {
+        guard let alarmPump else { return }
+        var next = memory
+        next.ringsTipClosed = alarmPump.rawValue
+        remember(next)
+    }
+
     /// Whether the answer still holds (SPEC §2 "Alert sources"): only while that pump is heard.
     func holds(_ settings: AlertSettings) -> Bool {
         PumpRings.holds(answeredFor: settings.ringsPump, pump: alarmPump, read: now.pump, now: seconds)
