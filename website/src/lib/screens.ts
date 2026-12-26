@@ -9,6 +9,7 @@
  *   - the example day's card, drawn by `sukrara-snap showcase` (website/src/assets/showcase);
  *   - Mac renders by `sukrara-snap` (website/src/assets/mac: how to render them again is in website/README.md);
  *   - the Windows app's own windows, living the example day (website/src/assets/windows, the same README);
+ *   - the glucose on Windows' taskbar, drawn by the app's own code (website/src/assets/windows/bar, the same README);
  *   - Sukrara Aura renders by its reference implementation (website/src/assets/garmin, the same README);
  *   - Android Auto's card, cut out of the test head unit's screen (website/src/assets/car, docs/58-android-auto.md);
  *   - the pages of the apps' settings (lib/settings-screens.ts);
@@ -76,6 +77,39 @@ import winTreatmentDark from '../assets/windows/en/treatment-add-dark.webp';
 import winTreatmentLight from '../assets/windows/en/treatment-add-light.webp';
 import winTreatmentDarkEs from '../assets/windows/es/treatment-add-dark.webp';
 import winTreatmentLightEs from '../assets/windows/es/treatment-add-light.webp';
+// The glucose on Windows' taskbar, every way it can be shown (website/README.md "Pictures").
+import winBarTaskbarDark from '../assets/windows/bar/taskbar-dark.webp';
+import winBarTaskbarLight from '../assets/windows/bar/taskbar-light.webp';
+import winBarFloatingDark from '../assets/windows/bar/floating-dark.webp';
+import winBarFloatingLight from '../assets/windows/bar/floating-light.webp';
+import winBarIconDark from '../assets/windows/bar/icon-dark.webp';
+import winBarIconLight from '../assets/windows/bar/icon-light.webp';
+import winBarSizesDark from '../assets/windows/bar/sizes-dark.webp';
+import winBarSizesLight from '../assets/windows/bar/sizes-light.webp';
+import winBarArrowSparkRightDark from '../assets/windows/bar/arrow-graph-right-dark.webp';
+import winBarArrowSparkRightLight from '../assets/windows/bar/arrow-graph-right-light.webp';
+import winBarArrowSparkLeftDark from '../assets/windows/bar/arrow-graph-left-dark.webp';
+import winBarArrowSparkLeftLight from '../assets/windows/bar/arrow-graph-left-light.webp';
+import winBarArrowDark from '../assets/windows/bar/arrow-dark.webp';
+import winBarArrowLight from '../assets/windows/bar/arrow-light.webp';
+import winBarSparkRightDark from '../assets/windows/bar/graph-right-dark.webp';
+import winBarSparkRightLight from '../assets/windows/bar/graph-right-light.webp';
+import winBarSparkLeftDark from '../assets/windows/bar/graph-left-dark.webp';
+import winBarSparkLeftLight from '../assets/windows/bar/graph-left-light.webp';
+import winBarTextDark from '../assets/windows/bar/value-text-dark.webp';
+import winBarTextLight from '../assets/windows/bar/value-text-light.webp';
+import winBarPillDark from '../assets/windows/bar/value-pill-dark.webp';
+import winBarPillLight from '../assets/windows/bar/value-pill-light.webp';
+import winBarMixedDark from '../assets/windows/bar/value-mixed-dark.webp';
+import winBarMixedLight from '../assets/windows/bar/value-mixed-light.webp';
+import winBarNoColorDark from '../assets/windows/bar/no-colour-dark.webp';
+import winBarNoColorLight from '../assets/windows/bar/no-colour-light.webp';
+import winBarInsulinDark from '../assets/windows/bar/en/insulin-dark.webp';
+import winBarInsulinLight from '../assets/windows/bar/en/insulin-light.webp';
+import winBarInsulinDarkEs from '../assets/windows/bar/es/insulin-dark.webp';
+import winBarInsulinLightEs from '../assets/windows/bar/es/insulin-light.webp';
+import winBarCornersDark from '../assets/windows/bar/corners-dark.webp';
+import winBarCornersLight from '../assets/windows/bar/corners-light.webp';
 import garminHero from '../assets/garmin/en/hero.webp';
 import garminHeroEs from '../assets/garmin/es/hero.webp';
 import garminHigh from '../assets/garmin/en/high.webp';
@@ -272,6 +306,114 @@ export const SCREENS = {
 		alt: {
 			en: 'Add treatment on Windows: 6 units of rapid insulin and 55 g of carbs, now, with room for long insulin and a note; it says that highs stay quiet for 1 h and lows for 15 min.',
 			es: 'Añadir tratamiento en Windows: 6 unidades de insulina rápida y 55 g de hidratos, ahora, con sitio para insulina lenta y una nota; dice que las altas se callan 1 h y las bajas 15 min.',
+		},
+	},
+	winBarTaskbar: {
+		pictures: { en: { light: winBarTaskbarLight, dark: winBarTaskbarDark } },
+		alt: {
+			en: 'The right end of the taskbar: 108, its trend arrow and a mini graph of the last 3 hours stand to the left of the ^, beside the network, sound and battery icons and the clock.',
+			es: 'El extremo derecho de la barra de tareas: 108, su flecha de tendencia y una minigráfica de las últimas 3 horas, a la izquierda de la ^, junto a los iconos de red, sonido y batería y el reloj.',
+		},
+	},
+	winBarFloating: {
+		pictures: { en: { light: winBarFloatingLight, dark: winBarFloatingDark } },
+		alt: {
+			en: 'The floating glucose: 108, its trend arrow and a mini graph in a small card above the clock, over the corner of another window.',
+			es: 'La glucosa flotante: 108, su flecha de tendencia y una minigráfica en una pequeña tarjeta encima del reloj, sobre la esquina de otra ventana.',
+		},
+	},
+	winBarIcon: {
+		pictures: { en: { light: winBarIconLight, dark: winBarIconDark } },
+		alt: {
+			en: 'Only the icon: 108 as small as the other icons of the taskbar, between the ^ and the network icon.',
+			es: 'Solo el icono: 108, tan pequeño como los demás iconos de la barra de tareas, entre la ^ y el icono de red.',
+		},
+	},
+	winBarSizes: {
+		pictures: { en: { light: winBarSizesLight, dark: winBarSizesDark } },
+		alt: {
+			en: 'The floating glucose in its three sizes, small, medium and large: each with 108, its trend arrow and the mini graph.',
+			es: 'La glucosa flotante en sus tres tamaños, pequeño, mediano y grande: cada uno con 108, su flecha de tendencia y la minigráfica.',
+		},
+	},
+	winBarArrowSparkRight: {
+		pictures: { en: { light: winBarArrowSparkRightLight, dark: winBarArrowSparkRightDark } },
+		alt: {
+			en: '112, its trend arrow and, to their right, the mini graph.',
+			es: '112, su flecha de tendencia y, a su derecha, la minigráfica.',
+		},
+	},
+	winBarArrowSparkLeft: {
+		pictures: { en: { light: winBarArrowSparkLeftLight, dark: winBarArrowSparkLeftDark } },
+		alt: {
+			en: 'The mini graph and, to its right, 112 with its trend arrow.',
+			es: 'La minigráfica y, a su derecha, 112 con su flecha de tendencia.',
+		},
+	},
+	winBarArrow: {
+		pictures: { en: { light: winBarArrowLight, dark: winBarArrowDark } },
+		alt: {
+			en: '112 and its trend arrow, without a mini graph.',
+			es: '112 y su flecha de tendencia, sin minigráfica.',
+		},
+	},
+	winBarSparkRight: {
+		pictures: { en: { light: winBarSparkRightLight, dark: winBarSparkRightDark } },
+		alt: {
+			en: '112 and, to its right, the mini graph, whose end points where the glucose is going. No arrow.',
+			es: '112 y, a su derecha, la minigráfica, cuyo final apunta hacia donde va la glucosa. Sin flecha.',
+		},
+	},
+	winBarSparkLeft: {
+		pictures: { en: { light: winBarSparkLeftLight, dark: winBarSparkLeftDark } },
+		alt: {
+			en: 'The mini graph, whose end points where the glucose is going, and 112 to its right. No arrow.',
+			es: 'La minigráfica, cuyo final apunta hacia donde va la glucosa, y 112 a su derecha. Sin flecha.',
+		},
+	},
+	winBarText: {
+		pictures: { en: { light: winBarTextLight, dark: winBarTextDark } },
+		alt: {
+			en: 'The value as text in four ranges, each with its trend arrow: 51 and 63 in red, 125 in the taskbar’s own colour and 276 in orange.',
+			es: 'El valor como texto en cuatro rangos, cada uno con su flecha de tendencia: 51 y 63 en rojo, 125 en el color de la barra de tareas y 276 en naranja.',
+		},
+	},
+	winBarPill: {
+		pictures: { en: { light: winBarPillLight, dark: winBarPillDark } },
+		alt: {
+			en: 'The value always in a pill, in four ranges, each with its trend arrow: 51 and 63 in red, 125 in the taskbar’s own colour and 276 in orange.',
+			es: 'El valor siempre en una píldora, en cuatro rangos, cada uno con su flecha de tendencia: 51 y 63 en rojo, 125 en el color de la barra de tareas y 276 en naranja.',
+		},
+	},
+	winBarMixed: {
+		pictures: { en: { light: winBarMixedLight, dark: winBarMixedDark } },
+		alt: {
+			en: 'A pill only when very low or very high: 51 in a red pill, 63 as red text, 125 as text in the taskbar’s own colour and 276 in an orange pill.',
+			es: 'Píldora solo cuando está muy baja o muy alta: 51 en una píldora roja, 63 como texto rojo, 125 como texto en el color de la barra de tareas y 276 en una píldora naranja.',
+		},
+	},
+	winBarNoColor: {
+		pictures: { en: { light: winBarNoColorLight, dark: winBarNoColorDark } },
+		alt: {
+			en: 'Without colour by range: 51, 63, 125 and 276 with their trend arrows, all in the taskbar’s own colour; 51 and 276 are still in a pill.',
+			es: 'Sin color según el rango: 51, 63, 125 y 276 con sus flechas de tendencia, todos en el color de la barra de tareas; 51 y 276 siguen en una píldora.',
+		},
+	},
+	winBarInsulin: {
+		pictures: {
+			en: { light: winBarInsulinLight, dark: winBarInsulinDark },
+			es: { light: winBarInsulinLightEs, dark: winBarInsulinDarkEs },
+		},
+		alt: {
+			en: '124, its trend arrow, the mini graph and, last, 2.4u: the active insulin.',
+			es: '124, su flecha de tendencia, la minigráfica y, al final, 2,4u: la insulina activa.',
+		},
+	},
+	winBarCorners: {
+		pictures: { en: { light: winBarCornersLight, dark: winBarCornersDark } },
+		alt: {
+			en: 'The three corners a pill can have, each with 276 and its trend arrow: square, rounded and round.',
+			es: 'Las tres esquinas que puede tener la píldora, cada una con 276 y su flecha de tendencia: cuadradas, redondeadas y redondas.',
 		},
 	},
 	garmin: {
