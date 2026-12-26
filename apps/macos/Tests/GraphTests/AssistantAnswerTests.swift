@@ -64,9 +64,20 @@ import Testing
         let ask = try #require(question(c.child("ask")))
         for (language, words) in [("en", CardWords.en), ("es", .es)] {
             let reply = try Clock.$hour24Source.withValue({ true }) { AssistantAnswer.of(ask, try facts(c, words)) }
-            #expect(reply.text == c.child("expect").string(language), "\(c.string("name") ?? "") \(language)")
+            #expect(try reply.text == expected(c, language), "\(c.string("name") ?? "") \(language)")
             #expect(reply.error == (c.bool("error") ?? false))
         }
+    }
+
+    /// Without a value the answer is the card's own sentence, whose clock is this Mac's: it needn't be in the file's zone.
+    private func expected(_ c: JSON, _ language: String) throws -> String? {
+        let text = c.child("expect").string(language)
+        guard c.bool("error") == true, let read = try facts(c, .en).readings.last?.t else { return text }
+        let zone = try #require(TimeZone(identifier: Self.file.string("zone") ?? ""))
+        func clock(_ zone: TimeZone) -> String {
+            Clock.time(read, hour24: true, locale: Locale(identifier: "en"), zone: zone)
+        }
+        return text?.replacingOccurrences(of: clock(zone), with: clock(.current))
     }
 
     /// No answer says what to do: neither the card's pill nor anything like it.

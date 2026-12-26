@@ -500,7 +500,8 @@ public actor JugglucoLanSource: LanSourcing {
         return (try? await history(people.read).readings.load(since: since)) ?? []
     }
 
-    public func sendsSecretAgain() { isRefused = [] }
+    // `async`: a caller that holds this source itself, not `any LanSourcing`, would get the protocol's empty one else
+    public func sendsSecretAgain() async { isRefused = [] }
 
     private func forgetNetwork() { (vouched, isRight, isRefused) = (nil, [], []) }
 

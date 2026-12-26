@@ -318,7 +318,10 @@ import Testing
                 if url.path().hasSuffix("status.json") { return (200, Data(#"{"name": "Juggluco"}"#.utf8)) }
                 return url.path().hasSuffix(".json") ? (200, Data("[]".utf8)) : (404, Data())
             },
-            live: { $0.host() == Self.ana ? (200, ["data: {\"timestamp\": \(now), \"glucoseMgDl\": 250}", ""]) : nil })
+            live: {
+                guard $0.host() == Self.ana else { return nil }
+                return (200, ["event: glucose", "data: {\"timestamp\": \(now), \"glucoseMgDl\": 250}", ""])
+            })
         let next = open(empty)
         await next.set(LanConfig())
         #expect(await wait(next) { $0.state == .another(Self.ana) } != nil)

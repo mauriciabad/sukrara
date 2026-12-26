@@ -310,7 +310,7 @@ jobs:
       # and the last ones never come (#306).
       - name: swift build + swift test (contract tests over contracts/)
         working-directory: apps/macos
-        timeout-minutes: 30
+        timeout-minutes: 45 # 27 on a slow Mac (December 2026)
         env:
           NSUnbufferedIO: "YES"
         run: |
