@@ -10,8 +10,8 @@ the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
 and only to where that feature says: the people you share with (end-to-end encrypted, so no one in between can read
-it), or a service you sign in to yourself (LibreView, Tidepool, CareLink, Dexcom Share, your Nightscout site). The developer
-receives none of it, only [a report or an idea you send](#reports).
+it), or a service you sign in to yourself (LibreView, Tidepool, CareLink, Dexcom Share, your Nightscout site), or, if you choose it
+for [the microphone](#microphone), your phone's speech service. The developer receives none of it, only [a report or an idea you send](#reports).
 
 Sukrara is made by Maurici Abad (Spain) as free software
 ([source code](https://github.com/mauriciabad/sukrara), GPL-3.0-or-later). Questions or requests:
@@ -22,6 +22,10 @@ Sukrara is made by Maurici Abad (Spain) as free software
 - **Glucose readings** from your sensor (or from the person you follow): kept with no time limit, until you uninstall.
 - **Treatments** you add (rapid or long insulin units, carbs in grams, a short note) and doses read from an insulin
   pen (with the pen's serial number): kept until you delete them or uninstall.
+- <span id="microphone"></span>**What you say to the microphone** of the treatment form (Android). It's off until you turn it on there. It listens only after you tap it,
+  and stops by itself. Sukrara keeps neither the sound nor what you said, only the treatment you save. If the form closes by itself
+  before you save, for example over the lock screen, the amounts in it wait on the phone for up to 12 hours. With *On this phone*, Android turns your voice
+  into words on the phone itself, without the internet. The other choice, your phone's speech service, is in the table below.
 - **Your settings**, your profile name and generated picture (shown only to the people you share with), and the
   sensor's pairing.
 - **Keys and sign-ins**: the sharing keys, the tokens for LibreView, Tidepool, Nightscout and CareLink when you use
@@ -78,6 +82,7 @@ it.
 | **Medtrum EasyView** (your insulin pump, phone or Mac) | The e-mail and password of the EasyView follower account you sign in with, kept encrypted on the device (the Mac's Keychain) and never in a backup or export. Sukrara reads the names of the people the account follows, to ask you whose pump it is; when it's the person whose glucose you see, it reads that pump every 2 minutes, and until then it asks for nothing more. It uploads nothing. | Medtrum (easyview.medtrum.eu, or easyview.medtrum.fr in France) |
 | **Tandem Source** (Import history) | You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in. It downloads your pump's log once and uploads nothing. | Tandem (tandemdiabetes.com) |
 | **Nightscout as the source** (setup or Settings › Source, phone or Mac) | Your access token (exchanged for a short-lived sign-in) or your API secret (sent only as its SHA-1 hash), kept encrypted on the device; Sukrara reads glucose and treatments from the site and, with *Treatments both ways*, writes the insulin, carbs and notes you log here with a random device name. Only to an `https://` address. Nothing that came from the site is uploaded back to it. | Your own (or the person's) Nightscout site |
+| **Your phone's speech service** (the microphone in the treatment form, if you choose the service there instead of *On this phone*) | The sound of your voice, from your tap until it stops listening, and the language. The service turns it into words and gives them to Sukrara; Sukrara sends nothing else. It's the one your phone uses for every app, and the form says its name before you use it. Catalan isn't understood on the phone today, only by Google's. A service that has no access to the internet keeps the sound on the phone, and the form says so. | That service's company, under its own privacy policy: often Google ([its policy](https://policies.google.com/privacy?hl=en)) |
 | **Health Connect** (Share with apps › Health Connect) | Your glucose readings (write only; Sukrara reads nothing from Health Connect). They stay in Health Connect if you turn this off; delete them there. | Health Connect, on your phone |
 | **Sukrara on your Garmin watch** (Share with apps › Garmin, on whenever Garmin Connect is installed) | To each Sukrara app on your watch (watch faces, the watch app, the data field), only what it shows: each reading and the recent hours (up to 24), the state of your alerts and the one ringing now, your treatments (up to 24 hours) and usual amounts, time in range and the glucose report's numbers, the sensor's dates and the display settings; to the watch app also a key that signs what it sends back. Each app also fetches the same from this phone (127.0.0.1:17582), which opens only while a watch is known to have a Sukrara app: then any app on this phone can read it too, and other watch faces on your watch can read the watch faces' part the same way (read only). Back from the watch app, through Garmin Connect on this phone to Sukrara on it (127.0.0.1): the treatments you log and the mutes you set there, each signed, so no other app can add them. The data field saves your glucose in the activity (on by default, a setting of the field turns it off); your watch syncs it to your Garmin account with the rest of the activity. The switch *Send to Sukrara on your watch* turns all of it off. | Your Garmin watch, through Garmin Connect on this phone; an activity's glucose, with the activity, to your Garmin account |
 | **Android Auto** (Settings › Android Auto › *Glucose in the car*) | A picture with your glucose (or that of the person you follow), its arrow, the last hours and the metrics you chose, on the cover of what plays. Sukrara gives it to Android Auto on this phone, which shows it on the car's screen: everyone in the car sees it. The screens the car draws itself get the song's own cover, without your glucose. Other apps on this phone with notification access can see that Sukrara shows the song, and the colour of your glucose's range, not the value or the picture with it. Sukrara sends nothing over the internet for this. | Android Auto (Google's app) on this phone, and the car it is connected to |
@@ -93,7 +98,8 @@ Bluetooth too once someone follows you, because that is how sharing works (Setti
 and *Over Bluetooth nearby* turn them off). Every connection Sukrara makes is encrypted (`https` or `wss`), except the
 opt-in ones on your own phone or home network named above.
 
-Sukrara never asks for your location, contacts, microphone or files. The camera is used only to scan an invite QR code,
+Sukrara never asks for your location, contacts or files. The microphone is used only after you tap it to say a treatment. Android asks you about it the
+first time; you can take it away in Android's settings for Sukrara › Permissions, and everything else works the same. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
 MiniMed Mobile as the source and for Omnipod 5, for the notifications above, and for Android Auto, to see what plays and pass its buttons
 on: for the music, Sukrara reads no notification.

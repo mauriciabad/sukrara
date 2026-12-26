@@ -177,6 +177,8 @@
     "SukraraApp/Windows/WindowVisibility.swift": "Sukrara/Shell/Desk.cs",
     "SukraraAppStore/main.swift": {"none": "the App Store executable: on Windows the Store version is the same program (Distribution)"},
     "SukraraCore/Assistants/SentenceRules.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)"},
+    "SukraraCore/Assistants/Said.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/Said.kt (docs/67)"},
+    "SukraraCore/Assistants/SentenceGrammar.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/SentenceGrammar.kt (docs/67)"},
     "SukraraCore/Assistants/TreatmentSentence.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)"},
     "SukraraCore/AppLanguage.swift": "Sukrara.Core/AppLanguage.cs",
     "SukraraCore/Assistants/AssistantLink.swift": {"pending": "Asking from AI apps, Spotlight and Shortcuts"},

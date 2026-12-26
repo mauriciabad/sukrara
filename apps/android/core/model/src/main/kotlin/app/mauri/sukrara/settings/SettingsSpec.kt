@@ -294,6 +294,8 @@ object SettingsSpec {
         SettingInfo("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", null, "android", "The Mac's treatment form has no microphone yet (#200); it gets this same setting", listOf()),
+        SettingInfo("voice.hears", "string", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", null, "android", "Watch apps read the phone the watch is paired to", listOf()),
         SettingInfo("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", null, "android", "Phone-side local API for apps on the phone and the home network", listOf()),
@@ -465,6 +467,8 @@ object SettingsSpec {
         const val CAR_AXIS_LABELS = "carAxisLabels"
         const val CAR_METRICS = "carMetrics"
         const val CAR_OWN_CARD = "carOwnCard"
+        const val VOICE_LANGUAGE = "voiceLanguage"
+        const val VOICE_HEARS = "voiceHears"
         const val GARMIN = "garmin"
         const val XDRIP_SERVER = "xdripServer"
         const val NIGHTSCOUT_SERVER = "nightscoutServer"

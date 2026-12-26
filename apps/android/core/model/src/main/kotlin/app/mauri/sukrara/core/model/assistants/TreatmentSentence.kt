@@ -4,99 +4,28 @@
 package app.mauri.sukrara.core.model.assistants
 
 import app.mauri.sukrara.core.model.TreatmentKind
-import java.text.Normalizer
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 
-/** What a sentence said ([TreatmentSentence.read]). */
-data class Said(
-    /** What was understood, in the order it was said, at most one per kind: a form sets these kinds, and leaves the others as they are. */
-    val treatments: List<SaidTreatment>,
-    /** Null: every word was explained and nothing is odd. Only then may a sentence ever be logged without the person seeing the form. */
-    val unclear: Unclear?,
-    /** It is about what was there before (*no, eran 9*, *quita la rápida*). A treatment without a time keeps the one the form has. */
-    val corrects: Boolean = false,
-    /** The kinds the form empties first: *no, 18 de lenta* over 18 of rapid takes the rapid away. */
-    val removes: Set<TreatmentKind> = emptySet(),
-)
-
-data class SaidTreatment(
-    val kind: TreatmentKind,
-    /** Units to 0.1 or whole grams, within the treatment form's limits. */
-    val amount: Double,
-    /** When it happened; null = not said, so now. */
-    val time: SaidTime? = null,
-    /** Not what this person usually logs: to be looked at. */
-    val odd: OddAmount? = null,
-)
-
-/** A time as the treatment form holds it. */
-sealed interface SaidTime {
-    data class Ago(
-        val minutes: Int,
-    ) : SaidTime
-
-    /** [minute] of the [day], 0–1439. */
-    data class At(
-        val day: LocalDate,
-        val minute: Int,
-    ) : SaidTime
-}
-
-enum class OddAmount(val id: String) { Far("far"), OtherInsulin("other_insulin") }
-
-/** Why a sentence isn't clear as a whole, and the [words] of it that this is about (empty: all of it). */
-data class Unclear(
-    val why: Why,
-    val words: String = "",
-)
-
-/** [id]: its texts in contracts/assistants/sentences/texts.json. */
-enum class Why(val id: String) {
-    Nothing("nothing"),
-    Question("question"),
-    Denied("denied"),
-    Plan("plan"),
-    Correction("correction"),
-    Kind("kind"),
-    NoAmount("no_amount"),
-    FoodWeight("food_weight"),
-    Each("each"),
-    Twice("twice"),
-    SameAmount("same_amount"),
-    Limit("limit"),
-    Time("time"),
-    Unknown("unknown"),
-    Odd("odd"),
-}
-
-/** The amounts this person logged in the last 30 days, in any order; empty = not known. */
-data class UsualAmounts(
-    val rapid: List<Double> = emptyList(),
-    val long: List<Double> = emptyList(),
-    val carbs: List<Double> = emptyList(),
-)
-
 /**
- * What a person said (*me he puesto 9 y 16 de lenta*) → treatments, by the rules of contracts/assistants (README). The Mac and the
- * iPhone run the same in Swift. A sentence is written as letters, one a word (*T N & N o L*), and laid out with tiles: a word that no
- * tile covers makes the whole unclear, never a guess.
+ * What a person said (*18 de lenta y 4 de rápida*) → treatments, by the commands of contracts/assistants (README). The Mac and the
+ * iPhone run the same in Swift.
  */
 object TreatmentSentence {
     /** The languages it reads: the one the recogniser listened in, not the app's. */
     val LANGUAGES: Set<String> = setOf("es", "ca", "en")
 
     private const val MAX_LENGTH = 400
-    private val readers = ConcurrentHashMap<String, SentenceReader>()
+    private val spaces = Regex(SentenceRules.SPACES)
+    private val es by lazy { SentenceGrammar(SentenceRules.es) }
+    private val ca by lazy { SentenceGrammar(SentenceRules.ca) }
+    private val en by lazy { SentenceGrammar(SentenceRules.en) }
 
     /**
-     * [language]: one of [LANGUAGES], with a region or not (`es-ES`). [before]: what the form holds or was logged last, which *no, eran 9*
-     * corrects; without it there is nothing to correct.
+     * [language]: one of [LANGUAGES], with a region or not (`es-ES`). [before]: what the form holds, which *no, 9 unidades* corrects.
      */
     fun read(
         text: String,
@@ -106,567 +35,365 @@ object TreatmentSentence {
         before: List<SaidTreatment> = emptyList(),
     ): Said {
         val code = language.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
-        if (code !in LANGUAGES || text.length > MAX_LENGTH) return Said(emptyList(), Unclear(Why.Unknown))
-        return SentenceReading(readers.getOrPut(code) { SentenceReader(code) }, text, now, usual, before).result()
+        if (code !in LANGUAGES || text.length > MAX_LENGTH) return Said(unclear = Unclear(Why.Unknown))
+        val pieces = spaces.replace(text, " ").split(' ').filter { it.isNotEmpty() }
+        // each word with the piece it was written in; commas only between words
+        val words = mutableListOf<Pair<String, Int>>()
+        pieces.forEachIndexed { i, piece ->
+            for (word in SentenceGrammar.words(piece)) if (word != "," || (words.lastOrNull()?.first ?: ",") != ",") words += word to i
+        }
+        if (words.lastOrNull()?.first == ",") words.removeAt(words.lastIndex)
+        if (words.isEmpty()) return Said(unclear = Unclear(Why.Nothing))
+
+        val grammar =
+            if (code == "es") {
+                es
+            } else if (code == "ca") {
+                ca
+            } else {
+                en
+            }
+        val readings = grammar.read(words.map { it.first })
+        // *la lenta treinta y dos unidades* isn't 30 and two units. Any other second way to read it may be what was meant, so it asks:
+        // *lantus twenty five minutes ago* has no amount
+        val commands = readings.notes.map { Command(it) }
+        val all =
+            commands
+                .filter { it.isWhole }
+                .ifEmpty { commands }
+                .map { SentenceReader(now, usual, before).said(it) }
+                .distinct()
+        val why = all.mapNotNull { it.unclear?.why }.filter { it != Why.Odd }.minOrNull()
+        if (why != null) return Said(unclear = Unclear(why))
+        if (all.size == 1) return all[0]
+        val from = if (all.isEmpty()) words.getOrNull(readings.stuck)?.second ?: 0 else 0
+        return Said(unclear = Unclear(Why.Unknown, pieces.drop(from).joinToString(" ")))
     }
 }
 
-/** One word or phrase: its letter, a number's or a time's value, how it was written. */
-private class Token(
-    val letter: Char,
-    val value: Double,
-    val text: String,
-    val part: String = "",
-)
+/** What the notes of a command add up to ({ } in contracts/assistants/sentences/common.json). */
+private class Command(notes: List<String>) {
+    /** [what]: a kind; `units` or `bare` when only the amount was said. [meal]: *he cenado*, it was at that time of the day. */
+    class Dose(val what: String, val amount: Double?, val odd: OddAmount?, val meal: Hours?)
 
-private fun List<Token>.letters() = map { it.letter }.toCharArray().concatToString()
+    /** Hours of the day, from one up to the other; past 24 = the next day's. */
+    class Hours(val from: Int, val to: Int)
 
-/** The group [name] of [m]; null when this pattern has none, or it took no part. */
-private fun Regex.group(m: MatchResult, name: String): MatchGroup? = if ("(?<$name>" in pattern) m.groups[name] else null
+    /** [hour]: of a clock time (-1: it has none); null = minutes ago. [within]: *de la tarde*. */
+    class Time(val minutes: Double, val hour: Double?, val within: Hours?)
 
-private val MARKS = Regex("\\p{Mn}+")
+    val doses = mutableListOf<Dose>()
 
-private fun plain(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(MARKS, "")
+    /** None, one for all, or one for each dose. */
+    val times = mutableListOf<Time>()
 
-private val MARK_RULES = SentenceRules.marks.map { Regex(it.from) to it.to }
-private val NUMBER = Regex(SentenceRules.number)
-private val ARTICLE = Regex(SentenceRules.article)
-private val EDITS = SentenceRules.edits.map(::Regex)
-private val CORRECTION = Regex(SentenceRules.correction)
-private val REMOVES = Regex(SentenceRules.removes)
-private val RENAMES = Regex(SentenceRules.renames)
-private val TILES = SentenceRules.tiles.map { it.kind to Regex(it.pattern) }
-private val VETOES = SentenceRules.vetoes.map { it to Regex(it.pattern) }
+    /** *Acabo de*: now, unless a time is said. */
+    var isNow = false
+        private set
+    var corrects = false
+        private set
 
-/** One language's words and phrases, compiled. */
-private class SentenceReader(code: String) {
-    private val rules =
-        when (code) {
-            "es" -> SentenceRules.es
-            "ca" -> SentenceRules.ca
-            else -> SentenceRules.en
+    /** *Cambia la lenta a 6* is about the long-acting, *no, 6 de lenta* about whatever was heard. */
+    var changes = false
+        private set
+
+    /** A kind, `insulin`, `it` or `all`. */
+    var removes: String? = null
+        private set
+
+    /** *He comido 45 gramos y me he puesto 5 de rápida*: one time isn't for both. */
+    var hasTwoVerbs = false
+        private set
+
+    /**
+     * Each amount has a kind of its own, else a number was cut in two; *9 unidades* are rapid when nothing but carbs is beside them. And
+     * one time isn't for two verbs.
+     */
+    val isWhole: Boolean
+        get() {
+            val kinds = doses.map { it.what }.toSet()
+            return kinds.size == doses.size &&
+                !(hasTwoVerbs && times.size == 1 && times[0].minutes > 0) &&
+                (doses.size < 2 || ("bare" !in kinds && ("units" !in kinds || kinds == setOf("units", "carbs"))))
         }
-
-    /** word → class; the language's own over the common ones. */
-    private val classes =
-        (SentenceRules.words.toList() + rules.words.toList()).flatMap { (name, words) -> words.split(' ').map { it to name } }.toMap()
-    private val macros: Map<String, String>
-    private val rewrite: List<Pair<Regex, String>>
-    private val amounts: List<Pair<Regex, String>>
-    private val phrases: List<Pair<Phrase, Regex>>
-    private val numbers = HashMap<String, Int>()
 
     init {
-        val byClass = classes.entries.groupBy({ it.value }, { it.key }).mapValues { it.value.joinToString("|") }
-        val named = listOf("rapid", "long", "insulin", "carbs", "grams", "ration", "unit").mapNotNull(byClass::get).joinToString("|")
-        val own =
-            mapOf(
-                "n" to "(?:#\\d[\\d.]*(?!\\S)|@)",
-                "g" to "#\\d[\\d.]*(?!\\S)",
-                "h" to "(?:#\\d[\\d.]*(?!\\S)|@|\\d+[:.]\\d\\d)",
-                "part" to rules.part,
-                "moving" to rules.moving,
-                // the number before it is no amount: no unit or kind follows, or one with a number of its own
-                "free" to "(?! (?:(?:${byClass["of"]}) )?(?:$named)(?!\\S)(?! #))",
-            )
-        macros = byClass + own
-        rewrite = rules.rewrite.map { whole(it.from) to it.to }
-        amounts = rules.amounts.map { whole(it.from) to it.to }
-        phrases = (rules.phrases + SentenceRules.phrases).map { it to whole(it.pattern) }
-        val small =
-            rules.small
-                .split(' ')
-                .withIndex()
-                .associate { it.value to it.index } + rules.also
-        val below = small.toMutableMap()
-        for ((ten, v) in rules.tens) {
-            if (' ' !in ten) below[ten] = v
-            for ((word, i) in small) if (i in 1..9) below[join(ten, rules.tensJoin, word)] = v + i
-        }
-        numbers += below
-        for ((hundred, v) in rules.hundreds) {
-            numbers[hundred] = v
-            for ((word, i) in below) {
-                if (i == 0) continue
-                numbers[join(hundred, word)] = v + i
-                numbers[join(hundred, rules.hundredsJoin, word)] = v + i
-            }
-        }
-        // *9 U*: a unit, though *trenta-u* is 31
-        numbers -= classes.keys
-    }
-
-    private fun join(vararg words: String) = words.filter { it.isNotEmpty() }.joinToString(" ")
-
-    private fun whole(pattern: String): Regex =
-        Regex("(?<!\\S)(?:" + pattern.replace(Regex("\\{([a-z]+)\\}")) { macros[it.groupValues[1]] ?: "(?!)" } + ")(?!\\S)")
-
-    private fun String.with(rules: List<Pair<Regex, String>>) = rules.fold(this) { s, (from, to) -> from.replace(s, to) }
-
-    fun tokens(text: String): List<Token> {
-        val spaced =
-            plain(text)
-                .with(MARK_RULES)
-                .split(Regex("\\s+"))
-                .filter { it.isNotEmpty() }
-                .joinToString(" ")
-        val words =
-            spaced
-                .with(rewrite)
-                .replace("'", "")
-                .split(' ')
-                .filter { it.isNotEmpty() }
-        val out = named(numbered(words).with(amounts))
-        val s = out.letters()
-        return out.filterIndexed { i, _ -> ARTICLE.matchAt(s, i) == null }
-    }
-
-    /** *cuarenta y cinco* and *45* → `#45`; an article alone, which may be a one → `@`. */
-    private fun numbered(words: List<String>): String {
-        val out = mutableListOf<String>()
-        var i = 0
-        while (i < words.size) {
-            val word = words[i]
-            val lone = NUMBER.matches(word) || word in rules.one
-            val length = (LONGEST downTo 1).firstOrNull { it <= words.size - i && ((it == 1 && lone) || phrase(words, i, it) in numbers) }
-            out +=
-                when {
-                    length == null -> word
-                    length > 1 || !lone -> "#${numbers[phrase(words, i, length)]}"
-                    word in rules.one -> "@"
-                    else -> "#$word"
-                }
-            i += length ?: 1
-        }
-        return out.joinToString(" ")
-    }
-
-    private fun phrase(words: List<String>, from: Int, length: Int) = words.subList(from, from + length).joinToString(" ")
-
-    /** Phrases first (the one that starts first, then the longest), then words. */
-    private fun named(text: String): List<Token> {
-        val out = mutableListOf<Token>()
-        var from = 0
-        while (from < text.length) {
-            val best =
-                phrases
-                    .mapNotNull { (phrase, regex) -> regex.find(text, from)?.let { Triple(phrase, regex, it) } }
-                    .minWithOrNull(compareBy({ it.third.range.first }, { -it.third.range.last }))
-            words(text.substring(from, best?.third?.range?.first ?: text.length), out)
-            val (phrase, regex, m) = best ?: break
-            letter(phrase.what)?.let { out += Token(it, time(regex, m, phrase.add), m.value, part(regex, m)) }
-            from = m.range.last + 1
-        }
-        return out
-    }
-
-    private fun words(text: String, out: MutableList<Token>) {
-        for (word in text.split(' ')) {
+        var sum: Double? = null
+        var what = ""
+        var odd: OddAmount? = null
+        var hour: Double? = null
+        var within: Hours? = null
+        for (note in notes) {
+            val hours = note.split("to").mapNotNull { it.toIntOrNull() }
+            val number = note.toDoubleOrNull()
             when {
-                word.isEmpty() -> Unit
-                word[0] == '#' -> out += Token('N', word.drop(1).toDouble(), word.drop(1))
-                word == "@" -> out += Token('1', 1.0, "1")
-                word == "," -> if (out.isNotEmpty() && out.last().letter != ',') out += Token(',', 0.0, ",")
-                else -> (if (word in classes) letter(classes.getValue(word)) else '?')?.let { out += Token(it, 0.0, word) }
+                hours.size == 2 -> {
+                    within = Hours(hours[0], hours[1])
+                }
+
+                number != null -> {
+                    sum = (sum ?: 0.0) + number
+                }
+
+                note == "x10" || note == "x60" -> {
+                    hour = sum
+                    sum = (sum ?: 0.0) * note.drop(1).toDouble()
+                }
+
+                note == "dose" -> {
+                    // *it was 3* may have been *it was at 3*
+                    doses += Dose(what, sum, odd.takeIf { it != OddAmount.Kind || what == "bare" }, within)
+                    sum = null
+                    what = ""
+                    odd = null
+                    within = null
+                }
+
+                note == "meal" -> {
+                    val last = doses.removeAt(doses.lastIndex)
+                    doses += Dose(last.what, last.amount, last.odd, within ?: last.meal)
+                    within = null
+                }
+
+                note == "ago" || note == "clock" -> {
+                    times += Time(sum ?: 0.0, if (note == "ago") null else hour ?: -1.0, within)
+                    sum = null
+                    within = null
+                }
+
+                note == "remove" -> {
+                    removes = what
+                    what = ""
+                }
+
+                note == "fix" || note == "change" -> {
+                    corrects = true
+                    changes = note == "change"
+                }
+
+                note == "now" -> {
+                    isNow = true
+                }
+
+                note == "verb" -> {
+                    hasTwoVerbs = hasTwoVerbs || doses.isNotEmpty()
+                }
+
+                else -> {
+                    val mark = OddAmount.entries.firstOrNull { it.id == note }
+                    if (mark == null) what = note else odd = mark
+                }
             }
         }
-    }
-
-    /** Null: says nothing (a filler, what the glucose was). */
-    private fun letter(name: String): Char? = SentenceRules.letters[name]?.single()
-
-    private fun time(regex: Regex, m: MatchResult, add: Int): Double {
-        fun number(name: String): Double {
-            val s = regex.group(m, name)?.value ?: return 0.0
-            if (s == "@") return 1.0
-            if (s[0] == '#') return s.drop(1).toDouble()
-            return s.split(':', '.').let { (hours, minutes) -> hours.toDouble() + minutes.toDouble() / 60 }
-        }
-        return Math.round(number("hours") * 60 + number("quarters") * 15 + number("minutes") - number("less") + add).toDouble()
-    }
-
-    /** Which half of the day a clock time says: *de la noche*, or written as `09:00`. */
-    private fun part(regex: Regex, m: MatchResult): String =
-        PARTS.firstOrNull { regex.group(m, it) != null }
-            ?: if (regex
-                    .group(m, "hours")
-                    ?.value
-                    .orEmpty()
-                    .trimStart('#')
-                    .startsWith('0')
-            ) {
-                "24"
-            } else {
-                ""
-            }
-
-    private companion object {
-        val PARTS = listOf("am", "morning", "pm", "night", "noon")
-
-        /** Words of the longest number: *ciento cuarenta y cinco*. */
-        const val LONGEST = 6
     }
 }
 
-/** An amount at token [at] and what a tile calls it: a kind, *insulin* (units, no kind), *bare* (only a number) or *before*. */
-private data class Entry(
-    val at: Int,
-    val name: String,
-    val tenfold: Boolean,
-)
-
-/** The best ways to lay the rest of a sentence: what all of them have, what any has, and the words that some leave over. */
-private class Way(
-    val cost: Int,
-    val sure: Set<Entry>,
-    val maybe: Set<Entry>,
-    val gaps: Set<Int>,
-)
-
-private class SentenceReading(
-    reader: SentenceReader,
-    private val said: String,
+private class SentenceReader(
     private val now: LocalDateTime,
     private val usual: UsualAmounts,
-    before: List<SaidTreatment>,
+    private val before: List<SaidTreatment>,
 ) {
-    /** What the form still holds. */
-    private var form = before
-    private var tokens = reader.tokens(said)
-    private val letters get() = tokens.letters()
-    private var unclear: Unclear? = null
-
-    private fun unclear(why: Why, words: String = "") {
-        if (unclear == null) unclear = Unclear(why, words)
-    }
-
-    fun result(): Said {
-        val nothingBefore = form.isEmpty()
-        EDITS.forEach(::edit)
-        val removed = removed() ?: return cantTell()
-        form = form.filter { it.kind !in removed }
-        if (removed.isNotEmpty() && tokens.isEmpty()) return Said(emptyList(), null, true, removed)
-        if (!nothingBefore) RENAMES.matchEntire(letters)?.let { return renamed(it) }
-        val amounts = CORRECTION.matches(letters)
-        // *no* or *eran*, not only *perdón*, which may just as well begin something forgotten
-        val denied = letters.any { it in "z!cb" }
-        if (amounts) tokens = tokens.filter { it.letter !in "zs!c=btV" }
-        val treatments = treatments(letters, amounts)
-        val corrects = amounts || removed.isNotEmpty()
-        if (corrects && nothingBefore) unclear(Why.Correction)
-        if (!corrects && isTheOthers(treatments)) unclear(Why.SameAmount)
-        if (!corrects || nothingBefore) return Said(treatments, unclearOr(treatments), corrects)
-        // a correction is taken whole or not at all
-        val replaced = if (amounts) replaced(treatments, denied) else emptySet()
-        if (replaced == null || unclear != null) return cantTell()
-        return Said(treatments, unclearOr(treatments), true, removed + replaced - treatments.map { it.kind }.toSet())
-    }
-
-    private fun cantTell() = Said(emptyList(), unclear ?: Unclear(Why.Correction), true)
-
-    private fun unclearOr(treatments: List<SaidTreatment>) = unclear ?: Unclear(Why.Odd).takeIf { treatments.any { it.odd != null } }
-
-    private fun treatments(s: String, corrects: Boolean): List<SaidTreatment> {
-        if (s.none { it in "N1qzpY" }) {
-            val strange = '?' in s
-            val about = if (strange) "?" else "RLICGQ"
-            unclear(
-                if (strange) {
-                    Why.Unknown
-                } else if (s.any { it in about }) {
-                    Why.NoAmount
-                } else {
-                    Why.Nothing
-                },
-                own { it in about },
-            )
+    fun said(command: Command): Said {
+        fun not(why: Why) = Said(unclear = Unclear(why))
+        val corrects = command.corrects
+        var form = before
+        val removes = mutableSetOf<TreatmentKind>()
+        command.removes?.let { what ->
+            val gone =
+                form.map { it.kind }.filter { what in setOf(NAMES[it], "it", "all") || (what == "insulin" && it != TreatmentKind.Carbs) }
+            if (gone.isEmpty() || (gone.size > 1 && what != "all")) return not(Why.Correction)
+            removes += gone
+            form = form.filter { it.kind !in gone }
         }
-        var leaves = ""
-        for ((veto, regex) in VETOES) {
-            val m = regex.find(s) ?: continue
-            unclear(Why.entries.first { it.id == veto.why }, own(m.range))
-            if (leaves.isEmpty()) leaves = veto.leaves
-        }
-        val way = lay(s, corrects)
-        val doubtful = way.sure.filter { it.name in UNNAMED && mayBeAnother(it.at, s, way.gaps) }
-        if (doubtful.isNotEmpty()) unclear(Why.Kind, doubtful.joinToString(" ") { own(it.at..it.at) })
-        if (way.gaps.isNotEmpty() || way.sure != way.maybe) {
-            val left = (way.gaps + (way.maybe - way.sure).map { it.at }).sorted()
-            val c = left.map { s[it] }
-            val why =
-                if ('N' in c || '1' in c) {
-                    Why.Kind
-                } else if (c.any { it in "RLICGQ" }) {
-                    Why.NoAmount
-                } else {
-                    Why.Unknown
+        if (corrects && form.isEmpty()) return not(Why.Correction)
+
+        val count = command.doses.size
+        val insulin = form.filter { it.kind != TreatmentKind.Carbs }
+        var out = emptyList<SaidTreatment>()
+        // *no, de lenta* corrects what was heard; anywhere else a kind alone lacks its amount
+        val isKindOnly = corrects && count == 1 && command.doses[0].amount == null
+        if (!isKindOnly && command.isWhole && command.doses.any { it.amount == null }) return not(Why.NoAmount)
+        for (dose in command.doses) {
+            // *no, 9 unidades* is of the insulin that is there
+            val old = (if (dose.what == "bare") form else insulin).singleOrNull().takeIf { corrects }
+            val named = NAMES.entries.firstOrNull { it.value == dose.what }?.key
+            val rapid = TreatmentKind.RapidInsulin.takeIf { dose.what == "units" && !corrects && command.isWhole }
+            val kind = named ?: old?.kind ?: rapid ?: return not(if (corrects) Why.Correction else Why.Kind)
+            val amount = (dose.amount ?: old?.amount)?.takeIf { it > 0 } ?: return not(if (corrects) Why.Correction else Why.NoAmount)
+            val few = OddAmount.Few.takeIf { kind == TreatmentKind.Carbs && dose.what == "bare" }
+            var said = treatment(kind, amount, if (isKindOnly) OddAmount.Amount else dose.odd ?: few) ?: return not(Why.Limit)
+            if (named == null && kind != TreatmentKind.Carbs) said = sure(said, form, corrects) ?: return not(Why.Kind)
+
+            val isThere = form.any { it.kind == kind }
+            if (out.any { it.kind == kind } || (isThere && !corrects)) return not(Why.Twice)
+            if (corrects && !isThere) {
+                // the kind was heard wrong: it is the amount of the other one. Else all that is there is said again
+                if (count == 1 && kind != TreatmentKind.Carbs && !command.changes && old != null && old.amount == said.amount) {
+                    removes += old.kind
+                    said = said.copy(time = old.time)
+                } else if (!form.all { f -> command.doses.any { it.what == NAMES[f.kind] } }) {
+                    return not(Why.Correction)
                 }
-            unclear(why, left.joinToString(" ") { own(it..it) })
+            }
+            out = out + said
         }
-        val entries = (way.sure - doubtful).sortedBy { it.at }
-        val times = times(s, entries)
-        if (leaves == "all") return emptyList()
-        val found = entries.mapNotNull { treatment(it, s, times[it]) }.filter { leaves != "carbs" || it.kind != TreatmentKind.Carbs }
-        val out = found.filter { t -> found.count { it.kind == t.kind } == 1 }
-        if (out.size < found.size) unclear(Why.Twice)
-        if (out.isEmpty()) unclear(Why.Nothing)
-        return out
+        // *no 9 de rápida* over that very amount denies it; the same amount elsewhere may be the one that is meant
+        val kinds = out.map { it.kind }.toSet()
+        val isSame =
+            form.any { f -> f.kind !in removes && out.any { it.amount == f.amount && (it.kind == f.kind || f.kind !in kinds) } }
+        if (isSame) return not(if (corrects) Why.Correction else Why.SameAmount)
+
+        val justNow = listOf(SaidTime.Now)
+        val meals = command.doses.map { it.meal }
+        val isEach = command.times.size == count
+        var times =
+            command.times.mapIndexed { i, time ->
+                pick(time, (if (isEach) listOf(meals[i]) else meals).filterNotNull()) ?: return not(Why.Time)
+            }
+        val isTimed = isEach || times.isEmpty() || times == justNow || (times.size == 1 && !command.hasTwoVerbs)
+        if (!isTimed || (times.isEmpty() && !meals.all { it == null || isWithin(it, minuteNow) })) return not(Why.Time)
+        // *acabo de comer 45 gramos y 6 de rápida hace media hora*: now, or half an hour ago?
+        if (command.isNow && count > 1 && times.size == 1 && times != justNow) return not(Why.Time)
+        if (isHalfOpen(command, times)) return not(Why.Time)
+        if (times.isEmpty() && command.isNow) times = justNow
+        if (corrects && count == 0) {
+            // *no, hace una hora* over two that each have their own time: which?
+            if (form.any { (it.time ?: SaidTime.Now) != (form[0].time ?: SaidTime.Now) }) return not(Why.Correction)
+            out = form.map { SaidTreatment(it.kind, it.amount) }
+        }
+        if (times.isNotEmpty()) {
+            out = out.mapIndexed { i, t -> t.copy(time = times[if (times.size > 1) i else 0]) }
+        }
+        val odd = Unclear(Why.Odd).takeIf { out.any { it.odd != null } }
+        return Said(out, odd, corrects || command.removes != null, removes)
     }
 
-    /** Units without a kind are rapid, but not beside a word nobody knows (*lantis 24 units*), nor with a kind left over. */
-    private fun mayBeAnother(at: Int, s: String, gaps: Set<Int>): Boolean {
-        val next = (at + 1..s.lastIndex).firstOrNull { s[it] !in "Uo," }
-        val last = (at - 1 downTo 0).firstOrNull { s[it] !in "o,=" }
-        return gaps.any { s[it] in "RL" || (s[it] == '?' && (it == next || it == last)) }
+    // Amounts
+
+    /** As the form rounds and limits it; null = too much. */
+    private fun treatment(kind: TreatmentKind, value: Double, odd: OddAmount?): SaidTreatment? {
+        val isCarbs = kind == TreatmentKind.Carbs
+        val amount = if (isCarbs) floor(value + 0.5) else floor(value * 10 + 0.5) / 10
+        if (value > if (isCarbs) SentenceRules.carbs else SentenceRules.insulin) return null
+        val isEnough = odd == OddAmount.Few && amount >= SentenceRules.oddFew
+        return SaidTreatment(kind, amount, odd = odd(kind, amount) ?: odd.takeIf { !isEnough })
     }
 
-    /** *Quita la rápida*, *borra los 9*, *quita todo*, at the start: the kinds it takes from the form; null = can't tell. */
-    private fun removed(): Set<TreatmentKind>? {
-        val m = REMOVES.matchAt(letters, 0) ?: return emptySet()
-        val kind = REMOVES.group(m, "kind")?.value
-        val amount = REMOVES.group(m, "amount")?.let { tokens[it.range.first].value }
-        val all = REMOVES.group(m, "all") != null
-        val gone = form.filter { (kind == null || isKind(it.kind, kind)) && (amount == null || it.amount == amount) }
-        if (gone.isEmpty() || (gone.size > 1 && !all)) return null
-        tokens = tokens.drop(m.value.length)
-        return gone.map { it.kind }.toSet()
-    }
-
-    private fun isKind(kind: TreatmentKind, letter: String) =
+    private fun known(kind: TreatmentKind) =
         when (kind) {
-            TreatmentKind.RapidInsulin -> letter in "RI"
-            TreatmentKind.LongInsulin -> letter in "LI"
-            else -> letter == "C"
+            TreatmentKind.LongInsulin -> usual.long
+            TreatmentKind.Carbs -> usual.carbs
+            else -> usual.rapid
         }
 
-    /** *No, de lenta*: the same amount, of the other kind. */
-    private fun renamed(m: MatchResult): Said {
-        val kind = KINDS.first { isKind(it, RENAMES.group(m, "kind")!!.value) }
-        val from = RENAMES.group(m, "from")?.value
-        val others = form.filter { it.kind != kind && (from == null || isKind(it.kind, from)) }
-        val was = (if (kind == TreatmentKind.Carbs) others else others.filter { isInsulin(it.kind) }.ifEmpty { others }).singleOrNull()
-        if (was == null || form.any { it.kind == kind }) return cantTell()
-        val said = treatment(kind, was.amount, most(kind))?.takeIf { it.amount == was.amount } ?: return cantTell()
-        return Said(listOf(said), unclearOr(listOf(said)), true, setOf(was.kind))
-    }
-
-    /** The kinds of the form that [said] takes the place of, when it doesn't name them; null = can't tell, so nothing changes. */
-    private fun replaced(said: List<SaidTreatment>, denied: Boolean): Set<TreatmentKind>? {
-        val (again, kept) = form.partition { f -> said.any { it.kind == f.kind } }
-        if (kept.isEmpty()) return emptySet()
-        // what was put right is what another one holds: both can't be true
-        val moved = said.filter { s -> again.any { it.kind == s.kind && it.amount != s.amount } && kept.any { it.amount == s.amount } }
-        if (moved.isNotEmpty()) return null
-        return said.filter { s -> again.none { it.kind == s.kind } }.fold(emptySet<TreatmentKind>()) { out, new ->
-            val same = kept.filter { it.amount == new.amount && it.kind !in out }
-            when {
-                same.size == 1 -> out + same.single().kind
-                same.isEmpty() && again.any { it.amount == new.amount } -> out
-                denied && form.size == 1 && said.size == 1 && isInsulin(new.kind) && isInsulin(kept[0].kind) -> setOf(kept[0].kind)
-                else -> return null
-            }
-        }
-    }
-
-    private fun isInsulin(kind: TreatmentKind) = kind != TreatmentKind.Carbs
-
-    /** The form holds this very amount of the other insulin, and the sentence doesn't say that it corrects it. */
-    private fun isTheOthers(said: List<SaidTreatment>): Boolean {
-        val kept = form.filter { f -> isInsulin(f.kind) && said.none { it.kind == f.kind } }
-        return said.any { isInsulin(it.kind) && it.amount in kept.map(SaidTreatment::amount) }
-    }
-
-    /** *10, no, perdón, 12*: the second amount takes the first one's place. */
-    private fun edit(regex: Regex) {
-        while (true) {
-            val m = regex.find(letters) ?: return
-            val drop = regex.group(m, "drop")!!.range
-            val out = tokens.toMutableList()
-            regex.group(m, "from")?.let { out[regex.group(m, "to")!!.range.first] = tokens[it.range.first] }
-            tokens = out.filterIndexed { i, _ -> i !in drop }
-        }
-    }
-
-    /** From the end to the start: at each word every tile that fits, or the word left over, which costs. */
-    private fun lay(s: String, corrects: Boolean): Way {
-        val ways = arrayOfNulls<Way>(s.length + 1)
-        ways[s.length] = Way(0, emptySet(), emptySet(), emptySet())
-        for (i in s.indices.reversed()) {
-            val options = mutableListOf<Way>()
-
-            fun add(next: Int, entry: Entry? = null, gap: Boolean = false) {
-                val w = ways[next]!!
-                val e = setOfNotNull(entry)
-                options += Way(w.cost + if (gap) 1 else 0, w.sure + e, w.maybe + e, if (gap) w.gaps + i else w.gaps)
-            }
-            add(i + 1, gap = true)
-            if (corrects && s[i] == 'N' && s.count { it == 'N' } == 1) add(i + 1, Entry(i, "before", false))
-            for ((kind, regex) in TILES) {
-                val m = regex.matchAt(s, i) ?: continue
-                add(i + m.value.length, if (kind.isEmpty()) null else Entry(s.indexOf('N', i), kind, 'Q' in m.value))
-            }
-            val best = options.filter { it.cost == options.minOf(Way::cost) }
-            val sure = best.map { it.sure }.reduce(Set<Entry>::intersect)
-            ways[i] = Way(best[0].cost, sure, best.flatMap { it.maybe }.toSet(), best.flatMap { it.gaps }.toSet())
-        }
-        return ways[0]!!
-    }
-
-    /** *Hace 20 minutos* at the start is about what follows, at the end about what was just said; in the middle an *and* decides. */
-    private fun times(s: String, entries: List<Entry>): Map<Entry, Token> {
-        val out = mutableMapOf<Entry, Token>()
-        val at = s.indices.filter { s[it] in "AK" }
-
-        fun verb(from: Int, to: Int) = s.substring(from, to).any { it in "TEDP" }
-        for (p in at) {
-            val later = at.firstOrNull { it > p } ?: s.length
-            val past = entries.filter { it.at < p }
-            val next = entries.filter { it.at in p + 1 until later }
-            val mine =
-                when {
-                    past.isEmpty() -> {
-                        next
-                    }
-
-                    next.isEmpty() -> {
-                        val same = past.takeLastWhile { it !in out && !verb(it.at, past.last().at) }
-                        if (same.size < past.size && past[past.size - same.size - 1] !in out) unclear(Why.Time, own(p..p))
-                        same.ifEmpty { past.takeLast(1) }
-                    }
-
-                    s[p + 1] in "&," && verb(p, next[0].at) -> {
-                        past.takeLast(1)
-                    }
-
-                    s[p - 1] == '&' || verb(past.last().at, p) -> {
-                        next
-                    }
-
-                    else -> {
-                        emptyList<Entry>().also { unclear(Why.Time, own(p..p)) }
-                    }
-                }
-            for (e in mine) if (out.put(e, tokens[p]) != null) unclear(Why.Time, own(p..p))
-        }
-        return out
-    }
-
-    private fun treatment(e: Entry, s: String, time: Token?): SaidTreatment? {
-        val value = tokens[e.at].value * if (e.tenfold) 10 else 1
-        val kind =
-            when (e.name) {
-                "long" -> TreatmentKind.LongInsulin
-                "carbs" -> TreatmentKind.Carbs
-                "before" -> form.singleOrNull()?.kind ?: return null.also { unclear(Why.Correction, own(e.at..e.at)) }
-                else -> TreatmentKind.RapidInsulin
-            }
-        val said = treatment(kind, value, if (e.name == "bare") SentenceRules.oddBareInsulin else most(kind, bareGrams(e.at, s)))
-        if (said == null) unclear(Why.Limit, own(e.at..e.at))
-        if (said != null && e.name in UNNAMED && isUsual(usual.long, said.amount) && !isUsual(usual.rapid, said.amount)) {
-            return null.also { unclear(Why.Kind, own(e.at..e.at)) }
-        }
-        return said?.copy(time = time?.let(::time))
-    }
-
-    /** *45 gramos*, without a word of what. */
-    private fun bareGrams(at: Int, s: String) = s.getOrNull(at + 1) == 'G' && s.getOrNull(at + 2) !in setOf('C', 'o')
-
-    /** What nobody is likely to take at once. */
-    private fun most(kind: TreatmentKind, bareGrams: Boolean = false) =
-        when (kind) {
-            TreatmentKind.RapidInsulin -> SentenceRules.oddRapid
-            TreatmentKind.LongInsulin -> SentenceRules.insulin
-            else -> if (bareGrams) SentenceRules.oddBareGrams else SentenceRules.oddCarbs
-        }
-
-    /** As the form rounds and limits it; null = not possible. */
-    private fun treatment(kind: TreatmentKind, value: Double, most: Double): SaidTreatment? {
-        val carbs = kind == TreatmentKind.Carbs
-        val amount = if (carbs) floor(value + 0.5) else floor(value * 10 + 0.5) / 10
-        if (amount <= 0 || value > if (carbs) SentenceRules.carbs else SentenceRules.insulin) return null
-        return SaidTreatment(kind, amount, odd = odd(kind, amount) ?: OddAmount.Far.takeIf { amount > most })
-    }
-
-    private fun isUsual(known: List<Double>, amount: Double) =
-        known.size >= SentenceRules.oddUsualNeeds && known.any { abs(it - amount) <= it * SentenceRules.oddUsualSame }
-
+    /** Unlike what they usually take, or a lot while that isn't known. */
     private fun odd(kind: TreatmentKind, amount: Double): OddAmount? {
-        val long = kind == TreatmentKind.LongInsulin
-        val known =
-            if (long) {
-                usual.long
-            } else if (kind == TreatmentKind.Carbs) {
-                usual.carbs
-            } else {
-                usual.rapid
+        val most =
+            when (kind) {
+                // while only the other insulin is known, that one says how much is a lot
+                TreatmentKind.LongInsulin -> minOf(SentenceRules.oddLong, (usual.rapid.maxOrNull() ?: 99.0) * SentenceRules.oddLongTimes)
+
+                TreatmentKind.Carbs -> SentenceRules.oddCarbs
+
+                else -> minOf(SentenceRules.oddRapid, usual.long.maxOrNull() ?: SentenceRules.oddRapid)
             }
-        if (known.size < SentenceRules.oddUsualNeeds) return null
-        val far =
-            if (long) {
-                known.all { abs(it - amount) > max(SentenceRules.oddUsualLongMore, it * SentenceRules.oddUsualLongShare) }
-            } else {
-                val more = if (kind == TreatmentKind.Carbs) SentenceRules.oddUsualCarbsMore else SentenceRules.oddUsualRapidMore
-                amount > max(known.max() * SentenceRules.oddUsualTimes, known.max() + more)
+        val isTheirs =
+            known(kind).any {
+                val more =
+                    when {
+                        kind == TreatmentKind.Carbs -> SentenceRules.oddUsualCarbsMore
+                        it < SentenceRules.oddUsualSmall -> SentenceRules.oddUsualSmallMore
+                        else -> SentenceRules.oddUsualMore
+                    }
+                if (kind == TreatmentKind.LongInsulin) {
+                    isNear(it, amount, more)
+                } else {
+                    amount <= max(it * SentenceRules.oddUsualTimes, it + more)
+                }
             }
-        val other =
-            if (long) {
-                usual.rapid
-            } else if (kind == TreatmentKind.RapidInsulin) {
-                usual.long
-            } else {
-                emptyList()
-            }
-        return if (!far) {
-            null
-        } else if (isUsual(other, amount)) {
-            OddAmount.OtherInsulin
-        } else {
-            OddAmount.Far
+        return when {
+            isTheirs -> null
+            isOthers(kind, amount) -> OddAmount.OtherInsulin
+            else -> OddAmount.Far.takeIf { isKnown(kind) || amount > most }
         }
     }
 
-    private fun time(t: Token): SaidTime? {
-        if (t.letter == 'A') {
-            if (t.value > SentenceRules.minutesAgo) return null.also { unclear(Why.Time, own(t.text)) }
-            return t.value
-                .toInt()
-                .takeIf { it > 0 }
-                ?.let(SaidTime::Ago)
+    /** The long-acting is about the same every day, so one is enough. */
+    private fun isKnown(kind: TreatmentKind) =
+        known(kind).size >= if (kind == TreatmentKind.LongInsulin) SentenceRules.oddUsualNeedsLong else SentenceRules.oddUsualNeeds
+
+    /** About what they take of the other insulin. */
+    private fun isOthers(kind: TreatmentKind, amount: Double) =
+        when (kind) {
+            TreatmentKind.RapidInsulin -> usual.long.any { isNear(it, amount) }
+            TreatmentKind.LongInsulin -> usual.rapid.any { abs(it - amount) <= max(1.0, it * SentenceRules.oddUsualSame) }
+            else -> false
         }
-        val value = t.value.toInt()
-        val half = Math.floorMod(value, HALF_DAY)
-        // both halves of the day unless it says which one; the latest that has been
-        val minutes =
-            when (t.part) {
-                "am" -> listOf(half)
-                "morning" -> listOf(if (value < HALF_DAY) half else half + HALF_DAY)
-                "pm" -> listOf(half + HALF_DAY)
-                "night" -> listOf(if (half < HALF_DAY / 2) half else half + HALF_DAY)
-                "noon" -> listOf(if (half < HALF_DAY / 2) half + HALF_DAY else half)
-                "24" -> listOf(Math.floorMod(value, 2 * HALF_DAY))
-                else -> if (value >= HALF_DAY + 60) listOf(value % (2 * HALF_DAY)) else listOf(half, half + HALF_DAY)
-            }
-        val present = now.hour * 60 + now.minute
-        val minute = minutes.minBy { Math.floorMod(present - it, 2 * HALF_DAY) }
-        val ago = Math.floorMod(present - minute, 2 * HALF_DAY)
-        val most = if (minutes.size > 1) SentenceRules.clockHours else SentenceRules.clockHoursNamed
-        if (ago > most * 60) return null.also { unclear(Why.Time, own(t.text)) }
-        return SaidTime.At(now.minusMinutes(ago.toLong()).toLocalDate(), minute)
+
+    /** About this dose of the long-acting. */
+    private fun isNear(long: Double, amount: Double, more: Double = SentenceRules.oddUsualMore) =
+        abs(long - amount) <= max(more, long * SentenceRules.oddUsualLongShare)
+
+    /**
+     * An amount without its kind may be what was heard of *9 unidades de Toujeo*, so it has to fit: null = it doesn't. While nobody knows
+     * what this person takes of both, it is to be looked at.
+     */
+    private fun sure(t: SaidTreatment, form: List<SaidTreatment>, corrects: Boolean): SaidTreatment? {
+        val isKnown = isKnown(t.kind)
+        // a correction is near what it corrects, anything else isn't near the long-acting that is there
+        val kind = if (corrects) t.kind else TreatmentKind.LongInsulin
+        val isNearForm = form.any { it.kind == kind && isNear(it.amount, t.amount) }
+        val isBothKnown = isKnown && (corrects || !usual.takesLong || usual.long.isNotEmpty())
+        return when {
+            isOthers(t.kind, t.amount) || (t.odd == OddAmount.Far && (isKnown || !corrects || !isNearForm)) -> null
+            !corrects && isNearForm -> null
+            !isBothKnown && t.odd == null -> t.copy(odd = OddAmount.Kind)
+            else -> t
+        }
     }
 
-    private fun own(which: (Char) -> Boolean) = tokens.filter { which(it.letter) }.joinToString(" ") { own(it.text) }
+    // Times
 
-    private fun own(range: IntRange) = range.mapNotNull(tokens::getOrNull).joinToString(" ") { own(it.text) }
+    private val minuteNow = now.hour * 60 + now.minute
 
-    /** A token's words as the person wrote them, accents too. */
-    private fun own(text: String): String {
-        val written = said.split(Regex("[\\s;:!?¡¿]+|[.,](?!\\d)")).associateBy { plain(it).replace(',', '.') }
-        return text.split(' ').filter { it != "@" && it != "," }.joinToString(" ") { w -> w.removePrefix("#").let { written[it] ?: it } }
+    private fun isWithin(hours: Command.Hours, minute: Int) = (minute - hours.from * 60).mod(DAY) < (hours.to - hours.from) * 60
+
+    /**
+     * *He cenado a las 9 y 18 de lenta a las 8*, said at 8:30 am: two hours of the clock far apart, and one may be of the other half of the
+     * day.
+     */
+    private fun isHalfOpen(command: Command, times: List<SaidTime>): Boolean {
+        val agos = times.filterIsInstance<SaidTime.At>().map { (minuteNow - it.minute).mod(DAY) }
+        val isOpen =
+            command.times.zip(command.doses).any { (time, dose) ->
+                time.within == null && dose.meal == null && (time.hour ?: 0.0) in 1.0..12.0
+            }
+        return isOpen && (agos.maxOrNull() ?: 0) - (agos.minOrNull() ?: 0) > 60 * SentenceRules.clockHours
+    }
+
+    /** The last time a clock showed it, in the part of the day that was said or that is the meal's; null = too long ago to be sure. */
+    private fun pick(time: Command.Time, meals: List<Command.Hours>): SaidTime? {
+        if (time.minutes < 0 || time.minutes > DAY) return null
+        val minutes = floor(time.minutes + 0.5).toInt()
+        val hour =
+            time.hour
+                ?: return (if (minutes == 0) SaidTime.Now else SaidTime.Ago(minutes)).takeIf { time.minutes <= SentenceRules.minutesAgo }
+        if (minutes !in 0..<DAY || hour < 0 || hour != floor(hour)) return null
+        // both halves of the day, unless it says which one
+        val isOne = hour == 0.0 || hour > 12
+        val within = time.within?.let(::listOf) ?: if (isOne) emptyList() else meals
+        val ways =
+            (if (isOne) listOf(minutes) else listOf(minutes % HALF_DAY, minutes % HALF_DAY + HALF_DAY))
+                .filter { minute -> within.all { isWithin(it, minute) } }
+        val most = if (ways.size > 1) SentenceRules.clockHours else SentenceRules.clockHoursNamed
+        val ago = ways.minOfOrNull { (minuteNow - it).mod(DAY) }?.takeIf { it <= 60 * most } ?: return null
+        val today = now.toLocalDate()
+        return SaidTime.At(if (ago > minuteNow) today.minusDays(1) else today, (minuteNow - ago).mod(DAY))
     }
 
     private companion object {
+        const val DAY = 1440
         const val HALF_DAY = 720
-        val UNNAMED = setOf("insulin", "bare")
-        val KINDS = listOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
+        val NAMES = mapOf(TreatmentKind.RapidInsulin to "rapid", TreatmentKind.LongInsulin to "long", TreatmentKind.Carbs to "carbs")
     }
 }

@@ -237,7 +237,7 @@ final class QuickLog {
         if said.corrects { return .unclear(QuickWords.why(.correction)) }
         // an odd amount is asked about like every other, and named in the question
         if let unclear = said.unclear, unclear.why != .odd {
-            return .unclear(QuickWords.why(unclear.why, unclear.words))
+            return .unclear(QuickWords.why(unclear.why, unclear.words, language: language))
         }
         let now = self.now
         var doses: [Dose] = []

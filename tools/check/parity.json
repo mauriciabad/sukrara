@@ -149,7 +149,7 @@
     {
       "name": "assistants",
       "level": "fail",
-      "why": "What a person said is read by the same rules everywhere (contracts/assistants): Android :core:model TreatmentSentence and Mac SukraraCore TreatmentSentence give the same answer to every case",
+      "why": "What a person said is read by the same commands everywhere (contracts/assistants): Android :core:model TreatmentSentence and Mac SukraraCore TreatmentSentence give the same answer to every case",
       "sides": {
         "android": ["apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/assistants/*"],
         "mac": ["apps/macos/Sources/SukraraCore/Assistants/*Sentence*.swift"]
