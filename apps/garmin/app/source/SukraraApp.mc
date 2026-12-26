@@ -194,6 +194,7 @@ module AppNav {
     }
 
     function opened() as Void {
+        _later = null;
         check(false);
         if (asks && alert == null) {
             ask();
@@ -223,9 +224,10 @@ module AppNav {
         }
     }
 
-    // what waited went out as the app opened, and page 1 is still up: what the phone said to it, now
+    // what waited went out as the app opened, and page 1 is still up: what the phone said to it, now (before the first view
+    // is up, opened says it: never twice, one screen over the other)
     function flushed() as Void {
-        if (asks && alert == null && current != null && (current as AppView).kind.equals("pages")) {
+        if (_later == null && asks && alert == null && current != null && (current as AppView).kind.equals("pages")) {
             lost();
         }
     }

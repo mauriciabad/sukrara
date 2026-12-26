@@ -163,7 +163,11 @@ class AppCasesView extends WatchUi.View {
             }
             var snd = Sending.state(now);
             if (snd != null) {
-                xs = {"sending" => {"text" => AppParts.sendingText(snd), "ask" => snd.equals("ask"), "lost" => snd.equals("lost")}};
+                var line = {"text" => AppParts.sendingText(snd), "ask" => snd.equals("ask")} as Dictionary;
+                if (snd.equals("lost")) {
+                    line.put("lost", true);
+                }
+                xs = {"sending" => line};
             }
         } else {
             AppDraw.glance = false;
