@@ -909,7 +909,7 @@ class AppGraph(
 
     /** What the Pebble app's messages need; null = not started yet: the watch keeps them and tries again. */
     val pebbleIncoming: PebbleHost.Incoming?
-        get() = pebbleNow.value?.let { PebbleHost.Incoming(integrations.pebblePhoneApps, it, scope) }
+        get() = pebbleNow.value?.let { PebbleHost.Incoming(it, scope) }
 
     val alerts: AlertsModule by lazy {
         AlertsModule(

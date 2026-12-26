@@ -14,25 +14,35 @@ import kotlinx.coroutines.launch
 interface PebbleHost {
     val pebble: Incoming?
 
-    /** What a message needs: who may bring it, where it goes, and where it is worked on. */
+    /** What a message needs: where it goes, and where it is worked on. */
     class Incoming(
-        val apps: PebblePhoneApps,
         val link: PebbleLink,
         val scope: CoroutineScope,
     )
 }
 
 /**
- * Where the Pebble app brings what a watch sends (PebbleKit Android 2's `RECEIVE_DATA_FROM_WATCH`). It has to be exported
- * without a permission, since the Pebble app has none to show: every call is taken only from the chosen Pebble app, named by
- * Android and checked by its certificate, and any other gets an empty answer, as the library gives.
+ * Where the Pebble app brings what a watch sends (PebbleKit Android 2's `RECEIVE_DATA_FROM_WATCH`). Any app on the phone can bind
+ * it, since the Pebble apps hold no permission that Sukrara could ask for: the library's own is defined by nobody any more, and
+ * one that Sukrara defined could be asked for by anybody. So:
+ * - it is switched off ([PebblePort.receive]) until the person has turned Pebble on and a known Pebble app is here;
+ * - every call is looked at before anything of it is read: who calls, by the uid Android gives, its package and its signing
+ *   certificate ([PebblePhoneApps.caller]). A stranger gets no answer at all, always the same, and leaves nothing behind;
+ * - the real one is taken only while it is the chosen one, else it gets an empty answer, as the library gives.
  */
 class PebbleListener : Service() {
+    /** Who is known (tests sign their own). */
+    internal lateinit var apps: PebblePhoneApps
+
+    override fun onCreate() {
+        super.onCreate()
+        if (!::apps.isInitialized) apps = PebblePhoneApps(this)
+    }
+
     override fun onBind(intent: Intent?): IBinder =
-        PebbleWire.Service { uid, request, answer ->
+        PebbleWire.Service(apps::caller) { app, request, answer ->
             val host = (applicationContext as? PebbleHost)?.pebble
-            val app = host?.apps?.caller(uid)
-            if (host == null || app == null || !host.link.listensTo(app)) return@Service answer(Bundle())
+            if (host == null || !host.link.listensTo(app)) return@Service answer(Bundle())
             host.scope.launch { answer(runCatching { take(host, app, request) }.getOrDefault(Bundle())) }
         }
 

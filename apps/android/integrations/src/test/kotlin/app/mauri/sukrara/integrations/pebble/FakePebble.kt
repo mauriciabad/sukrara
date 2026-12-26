@@ -55,6 +55,13 @@ internal class FakePebble : PebblePort {
     var tries = 0
     private val changed = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
 
+    /** Whether Sukrara lets the Pebble app bind it, each time it said so. */
+    val receives = mutableListOf<Boolean>()
+
+    override fun receive(on: Boolean) {
+        receives += on
+    }
+
     fun tell() {
         changed.tryEmit(Unit)
     }

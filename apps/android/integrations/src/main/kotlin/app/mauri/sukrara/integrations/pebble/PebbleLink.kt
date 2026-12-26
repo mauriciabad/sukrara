@@ -200,12 +200,21 @@ class PebbleLink(
             app.flatMapLatest { if (it == null) emptyFlow() else source.payloads() }.shareIn(scope, SharingStarted.Eagerly, 1)
         this.payloads = payloads
         this.scope = scope
+        val read = CompletableDeferred<Unit>()
         scope.keep("pebble") {
             memory?.data?.first()?.let { m ->
                 _state.update { it.copy(heard = m.heard + it.heard) }
                 owed.update { m.owed.associateWith { 0L } + it }
             }
-            chosen.collect { c -> _state.update { it.copy(settings = c, phoneApps = port.installed()) } }
+            chosen.collect { c ->
+                _state.update { it.copy(settings = c, phoneApps = port.installed()) }
+                read.complete(Unit)
+            }
+        }
+        scope.keep("pebble") {
+            // not before the settings are read: the Pebble app may have started Sukrara with a message, by the very same door
+            read.await()
+            app.collect { port.receive(it != null) }
         }
         scope.keep("pebble") {
             while (true) {

@@ -137,9 +137,13 @@ internal object PebbleWire {
         }
     }
 
-    /** The other end: [take] gets the caller's uid as Android says it, the request, and how to answer it (from any thread). */
-    class Service(
-        private val take: (uid: Int, request: Bundle, answer: (Bundle) -> Unit) -> Unit,
+    /**
+     * The other end: [who] says who calls by the uid Android gives, on every call and before anything of it is read; null = a
+     * stranger, who gets no answer. [take] gets the caller, the request, and how to answer it (from any thread).
+     */
+    class Service<T : Any>(
+        private val who: (uid: Int) -> T?,
+        private val take: (caller: T, request: Bundle, answer: (Bundle) -> Unit) -> Unit,
     ) : Binder() {
         override fun onTransact(
             code: Int,
@@ -148,10 +152,11 @@ internal object PebbleWire {
             flags: Int,
         ): Boolean {
             if (code != TX) return super.onTransact(code, data, reply, flags)
+            val caller = who(getCallingUid()) ?: return true
             data.enforceInterface(DESCRIPTOR)
             val request = data.readTypedObject(Bundle.CREATOR) ?: Bundle()
             val back = data.readStrongBinder()
-            take(getCallingUid(), request) { back?.let { b -> answer(b, it) } }
+            take(caller, request) { back?.let { b -> answer(b, it) } }
             reply?.writeNoException()
             return true
         }

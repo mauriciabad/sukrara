@@ -6,6 +6,8 @@ package app.mauri.sukrara.integrations.pebble
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
+import android.os.IBinder
+import android.os.Parcel
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
@@ -339,13 +341,9 @@ class PebbleLinkTest {
             val link = link()
             pebble.screens["w1"] = PebbleApp.App.id
             val host = ApplicationProvider.getApplicationContext<Host>()
-            host.pebble = PebbleHost.Incoming(SignedApps.phoneApps(host), link, backgroundScope)
-            val door =
-                Robolectric
-                    .buildService(PebbleListener::class.java)
-                    .create()
-                    .get()
-                    .onBind(Intent(PebbleWire.RECEIVE))
+            host.pebble = PebbleHost.Incoming(link, backgroundScope)
+            val service = Robolectric.buildService(PebbleListener::class.java).also { it.get().apps = SignedApps.phoneApps(host) }
+            val door = service.create().get().onBind(Intent(PebbleWire.RECEIVE))
             val gravel = PebblePhoneApp.Gravel.pkg
 
             suspend fun brings(
@@ -362,11 +360,8 @@ class PebbleLinkTest {
                         putString(PebbleWire.WATCH, "w1")
                         putBundle(PebbleWire.DATA, PebbleWire.dictionary(mapOf(PebblePlan.KEY_REQUEST to request)))
                     }
-                return PebbleWire
-                    .ask(door, message, 1_000)
-                    .also { wait(5) }
-                    ?.getBundle(PebbleWire.RESULTS)
-                    ?.getString(PebbleWire.TYPE)
+                val answer = PebbleWire.ask(door, message, 1_000).also { wait(5) } ?: return null
+                return answer.getBundle(PebbleWire.RESULTS)?.getString(PebbleWire.TYPE) ?: "empty"
             }
             val write = entry("3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b", 0, "4.5", clock.now().epochSecond, WatchKey(secure).get()!!)
 
@@ -377,9 +372,16 @@ class PebbleLinkTest {
             // it says it is a Pebble app; Android says which app it is
             SignedApps.install(host, "org.example.other", uid = 10_301)
             for (action in listOf(PebbleWire.GOT_DATA, PebbleWire.GOT_OPENED)) {
-                assertEquals(null, brings(10_301, action = action))
+                assertEquals("no answer at all", null, brings(10_301, action = action))
                 nothing("another app")
             }
+            // what isn't even a request: nothing of a stranger's is read, so nothing is said of it either
+            assertTrue(door.transact(PebbleWire.TX, Parcel.obtain().apply { writeString("no request") }, Parcel.obtain(), 0))
+            val said = lines.size
+            repeat(500) { door.transact(PebbleWire.TX, Parcel.obtain(), null, IBinder.FLAG_ONEWAY) }
+            wait(5)
+            nothing("again and again")
+            assertEquals("nor does it fill the log", said, lines.size)
             assertEquals(null, brings(10_301, request = write))
             nothing("another app, with an entry that is signed right")
             assertEquals(null, brings(10_999))
@@ -399,9 +401,24 @@ class PebbleLinkTest {
             assertEquals(1, entries.stored.size)
             settings.set(PebbleSettings.On, false)
             wait(1)
-            assertEquals("off", null, brings(10_302))
+            assertEquals("off", "empty", brings(10_302))
+            assertEquals("off, a stranger", null, brings(10_301))
             host.pebble = null
-            assertEquals("before Sukrara is up", null, brings(10_302))
+            assertEquals("before Sukrara is up", "empty", brings(10_302))
+            assertEquals("before Sukrara is up, a stranger", null, brings(10_301))
+        }
+
+    @Test
+    fun theDoorIsOpenOnlyWhilePebbleIsOnAndItsAppIsTheRealOne() =
+        runTest {
+            link(on = false)
+            assertEquals("said once, after the settings were read", listOf(false), pebble.receives)
+            settings.set(PebbleSettings.On, true)
+            wait(1)
+            assertEquals(listOf(false, true), pebble.receives)
+            pebble.phoneApps = mapOf(PebblePhoneApp.Gravel to PebbleTrust.Foreign)
+            wait(120)
+            assertEquals("another app took Gravel's place", listOf(false, true, false), pebble.receives)
         }
 
     // ---- one ring, one way (the table in docs/68, line by line)

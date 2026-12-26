@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
@@ -43,6 +44,9 @@ interface PebblePort {
 
     /** Whenever [app]'s watches change (one connects or goes), told by Android without keeping [app] awake. */
     fun changes(app: PebblePhoneApp): Flow<Unit>
+
+    /** Whether other apps can bind [PebbleListener]: only while Pebble is on. Android keeps it, also through an update. */
+    fun receive(on: Boolean)
 
     /** Sends [parts] to the watch app [uuid] on [watch]. */
     suspend fun send(
@@ -199,6 +203,12 @@ class PebbleKit(
             }
             awaitClose { context.contentResolver.unregisterContentObserver(watching) }
         }.conflate()
+
+    override fun receive(on: Boolean) {
+        val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val listener = ComponentName(context, PebbleListener::class.java)
+        runCatching { context.packageManager.setComponentEnabledSetting(listener, state, PackageManager.DONT_KILL_APP) }
+    }
 
     private fun at(app: PebblePhoneApp) = "content://${app.pkg}.pebblekit"
 

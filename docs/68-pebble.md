@@ -71,9 +71,23 @@ those already in use. Writing to the plugins' makers or to Core Devices is the o
 - **Gravel hides the watch's serial number** in one direction and gives it in the other, so the link never depends on the two being equal.
 - **Both Pebble apps can't be installed together** **C**: they declare the same provider. The choice exists in Sukrara all the same.
 
+**The door.** `PebbleListener`, where the Pebble app brings what a watch sends, is open to every app on the phone: no permission would do better **C**. PebbleKit's own
+(`io.rebble.pebblekit2.permission.RECEIVE_DATA_FROM_WATCH`) is still asked for by both Pebble apps, but nobody defines it any more, and if Sukrara did, anyone could ask for it too. So it is
+switched off until Pebble is on in Sukrara and a known Pebble app is here; every call is looked at (uid, package, certificate) before any of it is read; a stranger never gets an answer, the
+same whatever Sukrara's state, and leaves neither work nor a line in the log. What a stranger can still learn: that Pebble is on. The cost: a face opened before Pebble is turned on has to be
+opened again, since the Pebble app looks for Sukrara only then.
+
 **The Pebble app's certificate.** Gravel's is in F-Droid's own index: `ffb5bd16…08d5d2`. **Pebble's own app has no sure source**: Core Devices publishes it only
-on Google Play and names its certificate nowhere (`repebble.com/.well-known/assetlinks.json` is an empty list). APKMirror, which isn't theirs, shows
-`e16246184f6fc8f7a3f27314a43c300854556d11acf5956008a4df4ffe61c39d` ("O=Core Devices") on several versions. Until it is read from a phone that has the app from Google Play
+on Google Play and names its certificate nowhere. Looked for on 2026-12-26, one by one:
+- **Digital Asset Links**: `repebble.com`, `www.` and `store.repebble.com` serve an empty list, and Google's own service says the same; `cloud.repebble.com`, the one App Links host in the app's manifest
+  (`autoVerify`), has no file (404), nor have `apps.`, `developer.` and `index.repebble.com`.
+- **Their repository** (`coredevices/mobileapp` e806799): its `google-services` file is a dummy ("replaceme" where the certificate goes). No releases, no build files to download; no issue names it.
+- **F-Droid and IzzyOnDroid**: not there.
+- **Exodus Privacy**, which downloads from Google Play itself: no certificate read ("no signatures found"), but the file's own SHA-256 for 1.18.0.3, `ba8141ebf68eb21adf3359d7c1da3613e263f22bf7f2d7bbd6858533b6a4908e`.
+- **APKMirror**, which isn't theirs: `e16246184f6fc8f7a3f27314a43c300854556d11acf5956008a4df4ffe61c39d` ("C=US, ST=CA, L=Palo Alto, O=Core Devices, OU=Apps, CN=Core Devices") on 1.0.4.1 and 1.0.4.8, more than a year old.
+  If its base file of 1.18.0.3 has the SHA-256 that Exodus gives, that certificate is Google Play's. Not done: it is no official source either.
+
+Until it is read from a phone that has the app from Google Play
 (`adb shell pm path coredevices.coreapp`, `adb pull`, `apksigner verify --print-certs`), **Sukrara doesn't talk to that app**: one line in `PebblePhoneApp` and one in `pebble.json`.
 
 **iPhone:** no companion link today: the phone app's own source says PebbleKit iOS doesn't work through it, and since

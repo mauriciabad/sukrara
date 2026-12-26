@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -53,7 +54,7 @@ class PebbleKitTest {
     /** The Pebble app's service: [how] it answers each request. */
     private fun serves(how: (Bundle, (Bundle) -> Unit) -> Unit): IBinder {
         val service =
-            PebbleWire.Service { _, request, answer ->
+            PebbleWire.Service({ it }) { _, request, answer ->
                 asked += request
                 how(request, answer)
             }
@@ -136,6 +137,18 @@ class PebbleKitTest {
         install(PebblePhoneApp.Pebble)
         assertEquals("no certificate that is sure", PebbleTrust.Unchecked, apps.trust(PebblePhoneApp.Pebble))
         assertEquals(null, apps.caller(android.os.Process.myUid() + 7))
+    }
+
+    @Test
+    fun theDoorForThePebbleAppIsOffUntilItIsNeeded() {
+        val door = ComponentName(app, PebbleListener::class.java)
+        for ((on, state) in listOf(
+            true to PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            false to PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        )) {
+            kit.receive(on)
+            assertEquals(state, app.packageManager.getComponentEnabledSetting(door))
+        }
     }
 
     @Test

@@ -71,10 +71,12 @@
             </intent-filter>
         </receiver>
         <!-- What a Pebble sends (pebble/PebbleListener, PebbleKit Android 2): the Pebble app binds it and holds no permission
-             Sukrara could ask, so it is exported without one. Every call is taken only from the chosen Pebble app, by the
-             uid Android gives and its signing certificate; anyone else gets an empty answer. Not direct-boot aware -->
+             Sukrara could ask, so it is exported without one. Off until the person turns Pebble on. Every call is taken only
+             from the chosen Pebble app, by the uid Android gives and its signing certificate, before any of it is read;
+             anyone else gets no answer. Not direct-boot aware -->
         <service
             android:name=".pebble.PebbleListener"
+            android:enabled="false"
             android:exported="true"
             tools:ignore="ExportedService">
             <intent-filter>
