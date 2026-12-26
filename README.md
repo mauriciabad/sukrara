@@ -56,8 +56,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Sukrara companion apps:
   - Family and friends see your glucose live on their devices.
   - Via Bluetooth when nearby, or Nostr (internet) when far away. Both sides see which: your header marks the
-    followers nearby, the followers list who is paired nearby, and their phone or Mac shows Nearby, Internet or Offline.
-  - Platforms: macOS and Android.
+    followers nearby, the followers list who is paired nearby, and their phone, Mac or PC shows Nearby, Internet or Offline.
+  - Platforms: Android, macOS and Windows.
   - End-to-end encrypted, no server to host.
   - Choose who can add treatments to your log when you invite them; change it any time from their sheet.
   - When someone stops following, your phone is told and lists them as a past follower, even if their phone was
@@ -215,7 +215,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Mac asks only where the glucose comes from: names come from the source.
 - One person, one link: a device follows a Sukrara or reads another source, never both. Picking another source while
   following asks first; leaving asks which settings and history the device keeps, and the wearer is told.
-- Sukrara for Mac opens again by itself after a crash, and says when it stopped and whether alerts may have been missed.
+- Sukrara for Mac and for Windows open again by themselves after a crash, and say when it stopped and whether alerts may have been missed.
 - A feature you use that Android or macOS blocks (a missing permission, a login item waiting for you) never fails
   silently: home or the menu bar panel says so, with Allow and Turn off.
 
@@ -258,6 +258,12 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   doesn't replace your alerts, which sound from the phone's own speaker in the car. Tried in one real car so far.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.
+- Windows companion app with glucose on the taskbar, with its arrow and a sparkline of the last hours, or floating over your
+  other windows, or only as an icon. A click opens the graph and the treatments; a window has the rest. It does what the Mac app
+  does: follows a phone by invite or Bluetooth nearby, or reads LibreLinkUp, Dexcom Share, Nightscout, MiniMed CareLink or Juggluco on the home
+  network by itself; the same alarms and sounds, a very low until you answer; treatments, the glucose report, the pump. It opens again by itself
+  after a crash or a hang, and says when it may have stopped. A PC that sleeps, is off or waits for you to sign in alerts nobody. No source has
+  been tried with a real account on Windows yet. Its widgets are for the Microsoft Store's version, in preparation.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
   Forerunner 570, Descent Mk3i 43 mm …), with four fields of your choice: time in range, your last treatment or anything the watch
   has (steps, heart rate, weather, sleep, training…).
@@ -293,7 +299,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 - Glucose report: time in ranges, average glucose, GMI (estimated HbA1c) and glucose variability (CV), over 1, 7,
   14, 30 or 90 days.
-- Your whole history stays: every reading and treatment, with no time limit, on the phone and the Mac (a follower's
+- Your whole history stays: every reading and treatment, with no time limit, on the phone, the Mac and the PC (a follower's
   too), and Sukrara stays as fast after years.
 - Your doctor or clinic still gets your data through LibreView or Tidepool.
 - Bring your history back: everything Tidepool, LibreView (you sign in on LibreView's own page inside Sukrara and tap
@@ -358,13 +364,13 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 
 | Pump | Through | On | Tried with a real pump |
 |---|---|---|---|
-| MiniMed 780G | CareLink | Android, Mac | Yes, on Android |
+| MiniMed 780G | CareLink | Android, Mac, Windows | Yes, on Android |
 | Any pump AAPS runs | AAPS on the same phone | Android | Not yet |
-| Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac | Not yet |
-| Medtrum TouchCare Nano | an EasyView follower account | Android, Mac | Not yet |
-| Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac | Not yet |
+| Any pump Loop, Trio, AAPS or OpenAPS runs | your Nightscout site, as the glucose source too | Android, Mac, Windows | Not yet |
+| Medtrum TouchCare Nano | an EasyView follower account | Android, Mac, Windows | Not yet |
+| Tandem t:slim X2, Mobi (history only) | Tandem Source (Android), or Nightscout with tconnectsync | Android, Mac, Windows | Not yet |
 | Omnipod 5 | the Omnipod 5 app's notifications, on the same phone | Android | Not yet |
-| Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac | Not yet |
+| Omnipod 5 (history only) | Nightscout with Glooko | Android, Mac, Windows | Not yet |
 
 ## Install
 
@@ -403,7 +409,9 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
   works).
 - **Windows** (Windows 10 1809+ and 11): from [its page](https://sukrara.mauri.app/windows/), once its first version is there:
   `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon. It needs no administrator. It has no certificate
-  that Windows knows, so Windows asks first; the page says what to press, and what it does. Sukrara then updates itself.
+  that Windows knows, so Windows asks first; the page says what to press, and what it does. Sukrara then updates itself: once a day it looks for
+  a new version, signed by Sukrara and checked before it installs, and asks before it restarts for it
+  ([docs/FEATURES.md › Updates](docs/FEATURES.md#updates-windows-github-version)). Tried so far on Windows 11 with an Intel or AMD processor.
 - **Garmin**: from the Connect IQ store
   ([Sukrara Aura](https://apps.garmin.com/en-US/apps/2859fe48-7e9e-4e52-ae2a-a319fa76fcfc),
   [the watch app](https://apps.garmin.com/en-US/apps/c8c7b5e9-35e6-4941-b811-3bf7c9238c9a),
@@ -462,14 +470,15 @@ the rules in [CLAUDE.md](CLAUDE.md); the design in [docs/ARCHITECTURE.md](docs/A
 | iPhone: tests (no simulator) | `cd apps/ios && swift test` ([docs/DEVELOPMENT.md › iPhone](docs/DEVELOPMENT.md#iphone)) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview / what CI runs | `cd website && npm run dev` / `npm run build && npm run check` |
+| Windows: build + tests (on a PC, in Git Bash) | `tools/windows/test.sh` ([PORTING.md](apps/windows/PORTING.md#build-and-test)) |
 | Mac: app bundle with the widget | `cd apps/macos && Bundle/bundle.sh` (`--unsigned` without the signing identity; the provisioning profiles in `~/.apple-dev/profiles` are used when there, `--no-profile` skips them) |
 | Settings code after a schema change | `python3 tools/settings/gen.py` |
 | What waits for a release (each app has its own version) | `tools/release/release.py` (the change files in `changes/`) |
 | Release apps to their channels (GitHub, Sparkle, Homebrew, Google Play, TestFlight / App Store, Connect IQ) | `tools/release/release.py android mac …` ([docs/DEVELOPMENT.md › Release](docs/DEVELOPMENT.md#release)) |
-| Release builds | `tools/release/android-release.sh`, `tools/release/play-bundle.sh` (Google Play), `tools/release/mac-release.sh`, `tools/release/mac-appstore.sh` (Mac App Store) |
+| Release builds | `tools/release/android-release.sh`, `tools/release/play-bundle.sh` (Google Play), `tools/release/mac-release.sh`, `tools/release/mac-appstore.sh` (Mac App Store), `tools/release/windows-release.py` (on GitHub) |
 
 Manual checks per surface: [docs/QA.md](docs/QA.md). Release history: each app's own CHANGELOG
-([Android](apps/android/CHANGELOG.md), [Mac](apps/macos/CHANGELOG.md), [Sukrara Aura](apps/garmin/aura/CHANGELOG.md),
+([Android](apps/android/CHANGELOG.md), [Mac](apps/macos/CHANGELOG.md), [Windows](apps/windows/CHANGELOG.md), [Sukrara Aura](apps/garmin/aura/CHANGELOG.md),
 [watch app](apps/garmin/app/CHANGELOG.md), [data field](apps/garmin/field/CHANGELOG.md),
 [SukraraFace](apps/garmin/sdk/CHANGELOG.md)), up to 0.17.1 [CHANGELOG.md](CHANGELOG.md). The investigations, one
 report each: `docs/NN-*.md`.
