@@ -42,7 +42,8 @@ def write(c, langs, quote, item, listing, mapping, language):
     out = [("marks", pairs(c["marks"])), ("number", quote(c["number"])), ("words", words(c["words"])),
            ("phrases", phrases(c["phrases"])), ("letters", words(c["letters"])), ("article", quote(c["article"])),
            ("edits", listing(map(quote, c["edits"]))),
-           ("correction", quote(c["correction"])), ("tiles", listing(item("Tile", quote(k), quote(p)) for k, p in c["tiles"])),
+           ("correction", quote(c["correction"])), ("removes", quote(c["removes"])), ("renames", quote(c["renames"])),
+           ("tiles", listing(item("Tile", quote(k), quote(p)) for k, p in c["tiles"])),
            ("vetoes", listing(item("Veto", *map(quote, v)) for v in c["vetoes"]))]
     for name in LANGUAGES:
         r = langs[name]
@@ -100,7 +101,8 @@ def swift(c, langs):
         return "(%s)" % ", ".join(a)
 
     types = {"marks": "[Swap]", "words": "[String: String]", "phrases": "[Phrase]", "letters": "[String: String]", "edits": "[String]",
-             "tiles": "[Tile]", "vetoes": "[Veto]", "number": "String", "article": "String", "correction": "String"}
+             "tiles": "[Tile]", "vetoes": "[Veto]", "number": "String", "article": "String", "correction": "String",
+             "removes": "String", "renames": "String"}
     out = [HEADER.rstrip(), "// swift-format-ignore-file", NOTE.rstrip(), "",
            "/// How a sentence is read (contracts/assistants/README.md): the words, the phrases and the tiles. `TreatmentSentence` runs them.",
            "enum SentenceRules {", "    typealias Swap = (from: String, to: String)", "    typealias Phrase = (what: String, pattern: String, add: Int)",

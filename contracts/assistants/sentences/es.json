@@ -32,6 +32,7 @@
   ["(#\\d+) con #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\\S)|$)", "$1.5"]
  ],
  "words": {
+  "remove": "quita quitame quitalo quitala borra borrame borralo borrala elimina eliminalo eliminala",
   "unit": "unidad unidades unid uds ud u ui iu",
   "rapid": "rapida rapidas rapido ultrarrapida ultrarapida ultrarrapidas bolo bolos bolus prandial",
   "long": "lenta lentas lento basal basales",
@@ -66,6 +67,7 @@
   "half": "medio media"
  },
  "phrases": [
+  ["remove all", "(?:{remove}) todo"],
   ["planEat", "(?:que )?(?:me |nos |ya )?(?:voy|vamos) a (?:comer|cenar|desayunar|merendar|almorzar|zampar|tomar|beber)(?:me|nos)?"],
   ["ago", "hace (?:unos |unas |como |casi )?(?<minutes>{n}) (?:minutos?|min)"],
   ["ago", "hace (?:unas |como |casi )?(?<hours>{n}) (?:horas?|h) y media(?! unidad| racion)", 30],
