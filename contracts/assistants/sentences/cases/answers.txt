@@ -1320,7 +1320,7 @@ refused, kind: 743
 refused, limit: 19
 refused, no_amount: 61
 refused, nothing: 1
-refused, same_amount: 8
+refused, same_amount: 9
 refused, time: 52
 refused, twice: 43
-refused, unknown: 4451
+refused, unknown: 4450

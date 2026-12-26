@@ -18,7 +18,7 @@
   "long": "[de acción] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
   "any-insulin": "insulina",
   "for-high": "(de corrección | para corregir)",
-  "some": "las | mis | unas | una dosis de | una inyección de",
+  "some": "las | los | mis | unas | una dosis de | una inyección de",
   "for-meal": "para (comer | la comida) | para (cenar | la cena) {17to27} | para (desayunar | el desayuno) {5to13} | para (merendar | la merienda) {15to21}",
   "to-correct": "[una] corrección de | [me] he corregido con",
   "unit": "unidades | uds | ud | u",

@@ -108,7 +108,7 @@ internal object SentenceRules {
             "for-high" to
                 "(de corrección | para corregir)",
             "some" to
-                "las | mis | unas | una dosis de | una inyección de",
+                "las | los | mis | unas | una dosis de | una inyección de",
             "for-meal" to
                 "para (comer | la comida) | para (cenar | la cena) {17to27} | para (desayunar | el desayuno) {5to13} | para (merendar | la merienda) {15to21}",
             "to-correct" to
@@ -247,7 +247,7 @@ internal object SentenceRules {
             "for-high" to
                 "(de correcció | per corregir)",
             "some" to
-                "les | unes | una dosi de | una injecció de",
+                "les | els | unes | una dosi de | una injecció de",
             "for-meal" to
                 "per (dinar | al dinar) {12to18} | per (sopar | al sopar) {17to27} | per (esmorzar | a l'esmorzar) {5to13} | per (berenar | al berenar) {15to21}",
             "to-correct" to
