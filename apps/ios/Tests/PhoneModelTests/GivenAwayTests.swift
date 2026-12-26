@@ -26,19 +26,19 @@ struct GivenAwayTests {
         #expect(settings.contains("\nSWIFT_ACTIVE_COMPILATION_CONDITIONS = PENS_$(SUKRARA_PENS) "))
     }
 
-    /// Asking Siri, Shortcuts and Spotlight for the glucose is in no build, a debug one neither, until its answers are cured (#200): the flag
-    /// is off, the module with those actions isn't linked, and nothing names it, its actions or its phrases without the flag.
-    @Test func nobodyIsAskedForTheGlucoseYet() throws {
+    /// Asking Siri, Shortcuts and Spotlight for the glucose is on in every build (#200), and one flag away from off: the module with those
+    /// actions is linked, and nothing names it, its actions or its phrases without the flag.
+    @Test func askingIsOnAndOneFlagTurnsItOff() throws {
         let config = Self.phone.appending(path: "Config")
         let settings = try FileManager.default.contentsOfDirectory(at: config, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "xcconfig" }.map { try String(contentsOf: $0, encoding: .utf8) }
             .joined(separator: "\n").split(separator: "\n")
-        #expect(settings.filter { $0.hasPrefix("SUKRARA_ASKS") } == ["SUKRARA_ASKS = NO"])
+        #expect(settings.filter { $0.hasPrefix("SUKRARA_ASKS") } == ["SUKRARA_ASKS = YES"])
         let conditions = settings.filter { $0.hasPrefix("SWIFT_ACTIVE_COMPILATION_CONDITIONS") }
         #expect(conditions.count == 2 && conditions.allSatisfy { $0.hasSuffix(" ASKS_$(SUKRARA_ASKS)") })
         let project = try String(
             contentsOf: Self.phone.appending(path: "Sukrara.xcodeproj/project.xcproj"), encoding: .utf8)
-        #expect(project.contains("\"SukraraCore\"") && !project.contains("SukraraIntents"))
+        #expect(project.contains("\"SukraraCore\"") && project.contains("\"SukraraIntents\""))
         let asking =
             #/SukraraIntents|AssistantDoor|GlucoseNowIntent|GlucosePeriodIntent|LastTreatmentsIntent|"Ask Siri"/#
         var files = 0

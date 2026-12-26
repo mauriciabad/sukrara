@@ -7160,11 +7160,15 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
   too, and their carbs are asked for like insulin; a yes that comes once Sukrara shows another log saves nothing. A pen's dose near a typed one is named
   (*The pen logged 4u rapid insulin at 14:00 already*); one that comes while the question is up has it asked again.
-- **Asking is off in every build** (`SUKRARA_ASKS`, `Config/Shared.xcconfig`): the review found answers that could be wrong, such as an old value told as
-  current with the clock behind, or *none logged* where nothing had arrived (#200). Siri, Shortcuts and Spotlight have no such action, no phrase works and the
-  page names none. Built for it: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last
-  treatments in Sukrara"*, each a finished sentence (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) with its age and, for somebody you
-  follow, their name.
+- **Asking**: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last treatments in
+  Sukrara"*: finished sentences (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) from the card, the Glucose
+  Report's readings and the log, with the age and, for somebody you follow, their name (or where it comes from). *Last night* is THE night window.
+  Never something to do, never an address, never a note. No value → why, and no glucose; with this iPhone's clock behind, only that it is.
+  What isn't known comes first, since when and from whom: with no new readings, treatments and *no lows* are only told of the time before.
+  ***None*** **is only said of the time this iPhone can know**: its own sensor's log; a followed Sukrara and MiniMed up to their last reading; a
+  Nightscout site from when to when its treatments were read. LibreLinkUp, Dexcom Share and Juggluco bring no treatments, a site with
+  *Treatments both ways* off neither, and a pump beside this iPhone's sensor doesn't bring its boluses: there Siri tells what was logged here,
+  or that Sukrara can't know. The flag `SUKRARA_ASKS` (`Config/Shared.xcconfig`) takes all of it out of a build.
 - ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
   voice, a yes) opens it.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
@@ -7178,14 +7182,14 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
-- **With the iPhone locked**: *Read Glucose Aloud* and logging work. *Undo* and *Add Treatment* ask for Face ID or the code. With
+- **With the iPhone locked**: *Read Glucose Aloud*, the glucose now and logging work. *Undo*, *Add Treatment*, a past period and the last treatments ask for Face ID or the code. With
   neither a Live Activity nor a Lock Screen widget, the glucose isn't said either until it is unlocked. The rule is the Lock Screen's: what it
-  shows anyway, anybody there can hear. Whether Siri answers a locked iPhone is iOS's own switch.
+  shows anyway, anybody there can hear, and nobody's name where only a widget is there. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
 - **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background: the app
   asks for no `audio` background mode until an iPhone shows that it needs one.
 - Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriStartedTests` (iOS starts Sukrara for the yes), `SiriAskedTests`, `SiriTextsTests`,
-  `GivenAwayTests` (nobody can ask yet).
+  `GivenAwayTests` (one flag turns asking off).
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
 there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *Not Undone* → a tap opens the entry. *It couldn't be stored* → the question

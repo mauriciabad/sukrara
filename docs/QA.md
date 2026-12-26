@@ -2637,8 +2637,7 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] *"Log carbs in Sukrara"*, *"Apunta hidratos en Sukrara"*, locked and not: Siri asks how many grams, says kind and amount back, and saves only after
       *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* asks for the unlock and says what it took back;
       corrected in Sukrara before that, it stays, and Siri offers to open it.
-- [ ] Siri, Shortcuts and Spotlight have no *Glucose now*, *Glucose over a period* or *Last treatments* while `SUKRARA_ASKS` is `NO`. Once it is `YES`:
-      *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
+- [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
       Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
 - [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
       Sukrara ended by iOS: it speaks, with the age; a second press stops it. Silent there but not in the open app: iOS wants the `audio` background

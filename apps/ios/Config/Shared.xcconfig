@@ -24,10 +24,9 @@ ENABLE_TESTABILITY[config=Debug] = YES
 // Kotlin nor the control and the shortcut are in the app
 SUKRARA_PENS = NO
 SUKRARA_PENS[config=Debug] = YES
-// asking Siri, Shortcuts and Spotlight for the glucose now, a period or the last treatments: NO in every build until the review's faults in
-// the answers are cured (#200): an old value could be told as current, and "none logged" where nothing had arrived. NO: no such action,
-// phrase or line on the page. YES also wants the Mac's product SukraraIntents linked again (Sukrara.xcodeproj, the app)
-SUKRARA_ASKS = NO
+// asking Siri, Shortcuts and Spotlight for the glucose now, a period or the last treatments (#200). NO: no such action,
+// phrase or line on the page; then the Mac's product SukraraIntents isn't linked either (Sukrara.xcodeproj, the app)
+SUKRARA_ASKS = YES
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = PENS_$(SUKRARA_PENS) ASKS_$(SUKRARA_ASKS)
 SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG PENS_$(SUKRARA_PENS) ASKS_$(SUKRARA_ASKS)
 SWIFT_OPTIMIZATION_LEVEL[config=Debug] = -Onone
