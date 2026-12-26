@@ -12,12 +12,15 @@ import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.garmin.Payloads
+import app.mauri.sukrara.integrations.garmin.PushedKey
 import app.mauri.sukrara.integrations.garmin.UpdateSide
 import app.mauri.sukrara.integrations.garmin.WatchEntries
 import app.mauri.sukrara.integrations.garmin.WatchKey
+import app.mauri.sukrara.integrations.garmin.WatchKind
 import app.mauri.sukrara.integrations.garmin.WatchPayloadSource
 import app.mauri.sukrara.integrations.garmin.WatchProfile
 import app.mauri.sukrara.integrations.garmin.WatchWrites
+import app.mauri.sukrara.integrations.garmin.from
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -80,16 +83,21 @@ data class PebbleLinkState(
     val heard: Map<String, Int> = emptyMap(),
     /** The person hasn't let the watch app talk to Sukrara (asked in the Pebble app). */
     val notAllowed: Boolean = false,
+    /** This phone has no key for the watch app to sign with ([WatchKey.error]): nothing logged or muted there is taken. */
+    val keyless: Boolean = false,
 ) {
     /** The Pebble app Sukrara talks to now; null = off, none, or two and the person hasn't chosen. */
     val phoneApp: PebblePhoneApp? get() = if (settings.on) PebblePhoneApps.choose(phoneApps, settings.phoneApp) else null
+
+    /** The watch app (its UUID) that reads an older version: the one to update. */
+    val old: String? get() = heard.entries.firstOrNull { it.value < PebblePlan.VERSION }?.key
 
     /** THE VERSION RULE (contracts/apps/formats.json `watch-packed`): which side to update, null = none. */
     val update: UpdateSide?
         get() =
             when {
                 heard.values.any { it > PebblePlan.VERSION } -> UpdateSide.Phone
-                heard.values.any { it < PebblePlan.VERSION } -> UpdateSide.Watch
+                old != null -> UpdateSide.Watch
                 else -> null
             }
 
@@ -150,7 +158,7 @@ class PebbleLink(
     private val io: CoroutineDispatcher,
     private val log: (String) -> Unit,
     entries: WatchEntries = WatchEntries.None,
-    private val key: WatchKey? = null,
+    key: WatchKey? = null,
     alerts: AlertControls? = null,
     private val memory: StateStore<PebbleMemory>? = null,
     /** Whether the phone is locked now, for a ring that comes back from the watch's app. */
@@ -167,7 +175,8 @@ class PebbleLink(
         payloadSource(
             _state.map { s -> s.watches.any { it.open == PebbleApp.App } }.distinctUntilChanged(),
         )
-    private val writes = WatchWrites(key, entries, alerts, clock, ::trace, source::lately)
+    private val writes = WatchWrites(key, entries.from(WatchKind.Pebble), alerts, clock, ::trace, source::lately)
+    private val pushedKey = PushedKey(key, ::trace) { none -> _state.update { it.copy(keyless = none) } }
 
     /**
      * The rings no watch is known to have, each [place]'s newest by its number: on their way ([saying]), or waiting for a watch
@@ -335,7 +344,7 @@ class PebbleLink(
     ): Map<String, Any?> {
         var out = p[profile].orEmpty() + ("sent" to clock.now().epochSecond.toInt())
         if (profile == WatchProfile.Face) p[WatchProfile.App]?.let { out = out + faceToo(it, clock.now().epochSecond) }
-        if (logs) key?.get()?.let { out = out + ("key" to WatchKey.hex(it)) }
+        if (logs) pushedKey.hex()?.let { out = out + ("key" to it) }
         return out
     }
 

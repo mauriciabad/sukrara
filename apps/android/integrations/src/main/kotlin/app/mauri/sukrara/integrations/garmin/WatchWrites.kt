@@ -49,6 +49,8 @@ data class WatchEntry(
     val force: Boolean,
     /** Since when one is taken ([WatchWrites.takenSince]): one from before it isn't logged ([WatchLogged.When]). */
     val since: Instant,
+    /** The make of watch it came from ([WatchEntries.from]). */
+    val watch: WatchKind = WatchKind.Garmin,
 )
 
 /** What the phone's entry path did with a [WatchEntry]. */

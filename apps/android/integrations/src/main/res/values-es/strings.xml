@@ -152,6 +152,7 @@
     <string name="in_pebble_watch_got">recibió tu glucosa a las %1$s</string>
     <string name="in_pebble_watch_closed">Sukrara no está abierta en él</string>
     <string name="in_pebble_watch_failed">no responde, se vuelve a intentar</string>
+    <string name="in_pebble_keyless">Nada de lo que registres o silencies en él llega a este móvil · vuelve a abrir Sukrara en él, o reinicia el móvil</string>
     <string name="in_pebble_get_group">App para tu reloj</string>
     <string name="in_pebble_get_gravel">En F-Droid. La app y la esfera de Sukrara funcionan con ella</string>
     <string name="in_pebble_get_pebble">En Google Play. Por ahora, con ella solo pueden mostrar tu glucosa las esferas de otros autores</string>

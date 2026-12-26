@@ -2974,7 +2974,10 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
 - [ ] Pebble's own app instead: does the notice read calmly, and is it clear what works? The row *Separate alert notifications* lands on that setting in Settings › Alerts, flashed, and says the new state on the way back.
 - [ ] Take the app's *notification access* away: the page says so on the way back; *Allow* opens Android's page.
 - [ ] Each of the four louder options, one at a time, on a wrist: does it do what its line says, no more?
-- [ ] TalkBack: the question's number is read digit by digit; each greyed row says why.
+- [ ] **Not logged from your watch, with only a Pebble**: with Pebble off in Sukrara, log 1 g of carbs in its app on the watch; turn Pebble on and open the app there again. The
+      watch says that it wasn't logged, a silent notification comes, and its tap opens **the Pebble page** with the carbs and their time, also with Sukrara open on another page, and once more with a
+      second entry. *Log* → in home's list at that time, once; gone from the Garmin page too. With a Garmin as well: each entry's notification opens its own watch's page.
+- [ ] TalkBack: the question's number is read digit by digit; each greyed row says why; a watch's row with a problem reads the problem and then what it says of the connection.
 
 **A test build, and the store** ([DEVELOPMENT.md](DEVELOPMENT.md#a-test-build), [docs/20](20-publishing.md#pebbles-store))
 - [ ] The pre-release's text alone, on a phone that never had ours: from the link to a value on the wrist, in Gravel and in Pebble's app.

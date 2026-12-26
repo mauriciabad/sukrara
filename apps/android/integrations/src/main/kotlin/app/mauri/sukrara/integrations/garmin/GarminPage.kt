@@ -439,16 +439,8 @@ data class GarminUi(
     /** Each watch's own settings for the watch app (a watch not listed follows the app), and its name when they were set. */
     val own: Map<Long, WatchDisplay> = emptyMap(),
     val ownNames: Map<Long, String> = emptyMap(),
-    /** What a watch sent too late to be logged ([NotLogged]), until the person logs it or removes it. */
-    val notLogged: List<NotLogged> = emptyList(),
-    /** The one of them that a pen may have logged already: the person is asked before it is logged too. */
-    val byPen: LoggedByPen? = null,
-)
-
-/** The person wants [entry] in the log, and [pen] is in it already. */
-data class LoggedByPen(
-    val entry: NotLogged,
-    val pen: WatchLogged.Pen,
+    /** *Not logged from your watch*. */
+    val late: NotLoggedUi = NotLoggedUi(),
 )
 
 class GarminViewModel(
@@ -456,19 +448,17 @@ class GarminViewModel(
     xdrip: XdripServer,
     context: Context,
     io: CoroutineDispatcher,
-    private val watches: WatchSettingsStore? = null,
-    /** The phone's own treatment entry: what is logged after all goes through it. */
-    private val entries: WatchEntries = WatchEntries.None,
+    watches: WatchSettingsStore? = null,
+    entries: WatchEntries = WatchEntries.None,
 ) : ViewModel() {
     private val app = context.applicationContext
     private val readers = MutableStateFlow<List<ServerReader>>(emptyList())
     private val own = watches?.displays ?: flowOf(emptyMap())
     private val names = watches?.names ?: flowOf(emptyMap())
-    private val late = watches?.notLogged ?: flowOf(emptyList())
-    private val byPen = MutableStateFlow<LoggedByPen?>(null)
+    val late = NotLoggedList(viewModelScope, watches, entries)
     val ui: StateFlow<GarminUi> =
-        combine(combine(link.state, xdrip.state, readers, ::Triple), own, names, late, byPen) { (l, x, r), o, n, e, p ->
-            GarminUi(l, x, r, o, n, e, p)
+        combine(combine(link.state, xdrip.state, readers, ::Triple), own, names, late.ui) { (l, x, r), o, n, e ->
+            GarminUi(l, x, r, o, n, e)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarminUi(link.state.value))
 
     init {
@@ -480,32 +470,6 @@ class GarminViewModel(
     }
 
     fun sendNow() = link.sendNow()
-
-    /**
-     * The person says [e] belongs in the log: stored as the watch sent it, and it leaves the list once it is there. One that a pen
-     * may have logged is asked about first ([GarminUi.byPen]), as in Add treatment; [anyway]: they said *Log anyway*.
-     */
-    fun log(
-        e: NotLogged,
-        anyway: Boolean = false,
-    ) {
-        byPen.value = null
-        viewModelScope.launch {
-            // refused or not stored: its row stays
-            val done = e.entry(anyway)?.let { runCatching { entries.add(it) }.getOrNull() }
-            if (done is WatchLogged.Pen) byPen.value = LoggedByPen(e, done)
-            if (done is WatchLogged.Stored || done is WatchLogged.Known) watches?.forget(e.id)
-        }
-    }
-
-    /** *Cancel* on the pen's question: nothing is logged, and its row stays. */
-    fun leaveToPen() {
-        byPen.value = null
-    }
-
-    fun removeNotLogged() {
-        viewModelScope.launch { watches?.forget(null) }
-    }
 
     /** Garmin Connect, where the watch's connection and Bluetooth are fixed; false when it can't be opened. */
     fun openGarminConnect(): Boolean {
@@ -545,12 +509,8 @@ class GarminActions(
     val openStore: (GarminApp) -> Unit = {},
     /** Sukrara's own update on this phone: the GitHub version's updater, or Sukrara's Google Play listing. */
     val updateSukrara: () -> Unit = {},
-    /** *Not logged from your watch*: logs one after all, and lets them all go. */
-    val log: (NotLogged) -> Unit = {},
-    val removeNotLogged: () -> Unit = {},
-    /** The pen's question: *Log anyway*, and *Cancel*. */
-    val logAnyway: (NotLogged) -> Unit = {},
-    val leaveToPen: () -> Unit = {},
+    /** *Not logged from your watch*. */
+    val late: NotLoggedActions = NotLoggedActions(),
 )
 
 @Composable
@@ -576,10 +536,7 @@ fun GarminPage(
             openWatch,
             { viewModel.openStore(it) },
             updateSukrara,
-            { viewModel.log(it) },
-            viewModel::removeNotLogged,
-            { viewModel.log(it, anyway = true) },
-            viewModel::leaveToPen,
+            viewModel.late.actions,
         ),
         modifier,
     )
@@ -587,7 +544,7 @@ fun GarminPage(
 
 /** [problem], and [rest] under it in the summary's own colour: a row's *warning* colours all that has none. */
 @Composable
-private fun problemThen(
+internal fun problemThen(
     problem: String,
     rest: String,
 ): CharSequence {
@@ -646,8 +603,7 @@ fun GarminContent(
             },
     )
     UpdateNotice(status as? GarminStatus.Outdated, actions)
-    NotLoggedGroup(ui.notLogged, now, actions.log, actions.removeNotLogged)
-    ui.byPen?.let { PenQuestion(it, actions.logAnyway, actions.leaveToPen) }
+    NotLoggedGroup(ui.late, now, actions.late)
     if (s.on) {
         if (s.garminConnect) {
             // always enabled: SPA draws a disabled button's label at full contrast, and a send with no watch near does no harm

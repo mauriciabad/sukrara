@@ -21,6 +21,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -31,6 +32,7 @@ import app.mauri.sukrara.integrations.garmin.UpdateSide
 import app.mauri.sukrara.integrations.garmin.WatchEntries
 import app.mauri.sukrara.integrations.garmin.WatchEntry
 import app.mauri.sukrara.integrations.garmin.WatchKey
+import app.mauri.sukrara.integrations.garmin.WatchKind
 import app.mauri.sukrara.integrations.garmin.WatchLogged
 import app.mauri.sukrara.integrations.garmin.WatchPayloadSource
 import app.mauri.sukrara.integrations.garmin.WatchUndone
@@ -94,9 +96,18 @@ class PebbleLinkTest {
 
     private class Entries : WatchEntries {
         val stored = mutableListOf<WatchEntry>()
+
+        /** What this phone keeps for the person to log. */
+        val late = mutableListOf<WatchEntry>()
+        var tooLate = false
         override val open = flowOf(true)
 
+        override suspend fun notLogged(e: WatchEntry) {
+            late += e
+        }
+
         override suspend fun add(e: WatchEntry): WatchLogged {
+            if (tooLate) return WatchLogged.When
             val t = Treatment(e.id, e.kind, e.amount.toDouble(), e.at, modifiedAt = e.at, origin = TreatmentOrigin.Phone)
             if (stored.any { it.id == e.id }) return WatchLogged.Known(t)
             stored += e
@@ -113,6 +124,7 @@ class PebbleLinkTest {
     private suspend fun TestScope.link(
         on: Boolean = true,
         memory: InMemoryStateStore<PebbleMemory> = this@PebbleLinkTest.memory,
+        secure: SecureStore = this@PebbleLinkTest.secure,
     ): PebbleLink {
         val d = StandardTestDispatcher(testScheduler)
         settings.set(PebbleSettings.On, on)
@@ -347,15 +359,71 @@ class PebbleLinkTest {
             assertEquals("made when Garmin's link first asks", clock.now(), garmins.since())
         }
 
+    /** The phone's list is for every make of watch; its notification opens the page of this one. */
+    @Test
+    fun whatAPebbleSentTooLateIsKeptAsAPebbles() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.App.id)
+            entries.tooLate = true
+            val key = WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!
+            val write =
+                entry("3f0a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b", 0, "4.5", clock.now().epochSecond - 3600, key, clock.now().epochSecond)
+            assertTrue(link.message(PebblePhoneApp.Gravel, PebbleApp.App.id, "w1", mapOf(PebblePlan.KEY_REQUEST to write)))
+            assertEquals(listOf("4.5" to WatchKind.Pebble), entries.late.map { it.amount to it.watch })
+        }
+
+    /** As on Garmin (#429): the glucose never waits for the key, but its absence is said, once, and each payload asks again. */
+    @Test
+    fun withoutAKeyTheAppStillGetsItsGlucoseAndTheLinkSaysWhatDoesntWork() =
+        runTest {
+            var why: Exception? = IllegalArgumentException("unknown secret")
+            val failing =
+                object : SecureStore by secure {
+                    override suspend fun read(name: String): ByteArray? = why?.let { throw it } ?: secure.read(name)
+                }
+            val link = link(secure = failing)
+
+            fun said() = lines.filter { "no key" in it || "key is there" in it }
+            opens(link, PebbleApp.Hills.id)
+            assertFalse("a face writes nothing, so it needs none", link.state.value.keyless)
+            opens(link, PebbleApp.App.id)
+            assertEquals("the app has its glucose", PebbleApp.App.id, pebble.got.last().uuid)
+            assertTrue(link.state.value.keyless)
+            glucose.value = glucose.value.copy(latest = Reading(clock.now(), 64, null, SourceId.Libre3))
+            wait(5)
+            assertEquals(listOf("no key for the watch (IllegalArgumentException): it can't log or mute here"), said())
+            // the page's way out: opened on the watch again, it asks
+            why = null
+            assertTrue(link.asks(PebbleApp.App.id))
+            wait(5)
+            assertFalse(link.state.value.keyless)
+            assertEquals("the watch's key is there again", said().last())
+            val key = WatchKey.hex(WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!)
+            assertTrue(
+                "the app has it",
+                key in
+                    WatchKey.hex(
+                        pebble.got
+                            .last()
+                            .parts
+                            .getValue(PebblePlan.KEY_PAYLOAD),
+                    ),
+            )
+            assertTrue("never the key itself", lines.none { key in it })
+        }
+
+    /** [at]: when it was taken; [sent]: when the watch sends it. */
     private fun entry(
         id: String,
         kind: Int,
         amount: String,
         at: Long,
         key: ByteArray,
+        sent: Long = at,
     ): ByteArray {
         fun i32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
-        val text = "$id|${PebblePlan.kinds[kind]}|$amount|$at|$at|0|0"
+        val text = "$id|${PebblePlan.kinds[kind]}|$amount|$at|$sent|0|0"
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(text.toByteArray())
         val uuid =
             id
@@ -363,7 +431,7 @@ class PebbleLinkTest {
                 .chunked(2)
                 .map { it.toInt(16).toByte() }
                 .toByteArray()
-        return byteArrayOf(PebblePlan.VERSION.toByte(), 1) + uuid + i32(at) + kind.toByte() + i32(at) + 0 + 0 +
+        return byteArrayOf(PebblePlan.VERSION.toByte(), 1) + uuid + i32(sent) + kind.toByte() + i32(at) + 0 + 0 +
             amount.length.toByte() + amount.toByteArray() + mac
     }
 

@@ -63,7 +63,13 @@ import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.garmin.NotLoggedActions
+import app.mauri.sukrara.integrations.garmin.NotLoggedGroup
+import app.mauri.sukrara.integrations.garmin.NotLoggedList
 import app.mauri.sukrara.integrations.garmin.UpdateSide
+import app.mauri.sukrara.integrations.garmin.WatchEntries
+import app.mauri.sukrara.integrations.garmin.WatchSettingsStore
+import app.mauri.sukrara.integrations.garmin.problemThen
 import app.mauri.sukrara.integrations.garmin.ticking
 import app.mauri.sukrara.integrations.ui.since
 import kotlinx.coroutines.CoroutineDispatcher
@@ -83,12 +89,16 @@ class PebbleViewModel(
     private val settings: SettingsRepository,
     context: Context,
     private val io: CoroutineDispatcher,
+    watches: WatchSettingsStore? = null,
+    entries: WatchEntries = WatchEntries.None,
 ) : ViewModel() {
     private val app = context.applicationContext
     private val readers = MutableStateFlow<Set<PebblePhoneApp>?>(null)
+    val late = NotLoggedList(viewModelScope, watches, entries)
     val ui: StateFlow<PebbleUi> =
-        combine(link.state, plugin.state, readers, settings.flow(SurfaceSettings.SeparateAlerts)) { l, p, r, s -> PebbleUi(l, p, r, s) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PebbleUi(link.state.value, plugin.state.value))
+        combine(link.state, plugin.state, readers, settings.flow(SurfaceSettings.SeparateAlerts), late.ui) { l, p, r, s, n ->
+            PebbleUi(l, p, r, s, late = n)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PebbleUi(link.state.value, plugin.state.value))
 
     /** An app installed, or its *notification access* changed, outside Sukrara meanwhile. */
     fun look() {
@@ -138,6 +148,8 @@ class PebbleActions(
     val disconnect: () -> Unit = {},
     /** Sukrara's own update on this phone. */
     val updateSukrara: () -> Unit = {},
+    /** *Not logged from your watch*. */
+    val late: NotLoggedActions = NotLoggedActions(),
 )
 
 /** The Pebble app's own name. */
@@ -203,6 +215,7 @@ fun PebblePage(
             viewModel::answer,
             viewModel::disconnect,
             updateSukrara,
+            viewModel.late.actions,
         )
     PebbleContent(ui, ticking(now), actions, modifier)
     ui.plugin.asks?.let { key -> PebbleConnectDialog(PebblePlugin.number(key)) { allow -> actions.answer(key, allow) } }
@@ -210,7 +223,8 @@ fun PebblePage(
 
 /**
  * Settings › Share with apps › *Pebble*, built like the Garmin page: the main switch, with what to do first under it ([PebbleStatus])
- * and the Pebble app's button; what Pebble's own app can't have yet, said once, whatever the switch; *Watches*; *Alerts*, greyed until
+ * and the Pebble app's button; *Not logged from your watch* while there is any, as on the Garmin page ([NotLoggedGroup]); what Pebble's own
+ * app can't have yet, said once, whatever the switch; *Watches*; *Alerts*, greyed until
  * Sukrara has been opened on the watch, all that makes it vibrate more or closes what is open there off by itself; *Other watch
  * faces*, the plugin, which only Pebble's own app has. Without a Pebble app: where to get one. Nothing below the switch goes
  * while it is off.
@@ -244,7 +258,8 @@ fun PebbleContent(
         greyed = greyedUnless(here != null || s.on, todo.orEmpty()),
         note = todo,
     )
-    PebbleUpdate(status as? PebbleStatus.Outdated, here, actions)
+    PebbleUpdate(status as? PebbleStatus.Outdated, here, ui.link.old, actions)
+    NotLoggedGroup(ui.late, now, actions.late)
     if (s.on && here != null && status != PebbleStatus.Choose) {
         val name = stringResource(here.nameRes)
         ActionButtonsRow(
@@ -282,7 +297,16 @@ fun PebbleContent(
         }
         if (ui.link.watches.isNotEmpty()) {
             SettingsGroup(title = stringResource(R.string.in_garmin_watches)) {
-                for (w in ui.link.watches) InfoRow(w.title(), summary = watchText(w, now))
+                for (w in ui.link.watches) {
+                    val text = watchText(w, now)
+                    // without a key nothing logged or muted there is taken: said where the watch is, with the way out
+                    val keyless = ui.link.keyless
+                    InfoRow(
+                        w.title(),
+                        summary = if (keyless) problemThen(stringResource(R.string.in_pebble_keyless), text) else text,
+                        warning = keyless,
+                    )
+                }
             }
         }
         AlertRows(ui, actions)
@@ -303,11 +327,12 @@ private fun todoText(status: PebbleStatus): String? =
         else -> pebbleStatusText(status, Instant.EPOCH)
     }
 
-/** THE VERSION RULE's notice, as the Garmin page's: which side to update, and the way there. */
+/** THE VERSION RULE's notice, as the Garmin page's: which side to update, and the way there ([old]: the watch app's page in the Pebble app). */
 @Composable
 private fun PebbleUpdate(
     status: PebbleStatus.Outdated?,
     here: PebblePhoneApp?,
+    old: String?,
     actions: PebbleActions,
 ) {
     val pebble = stringResource(R.string.in_pebble_title)
@@ -321,7 +346,7 @@ private fun PebbleUpdate(
                 },
                 newer = !watch,
             ) {
-                if (watch) here?.let { app -> actions.open(app, PebbleApp.App.id) } else actions.updateSukrara()
+                if (watch) here?.let { app -> actions.open(app, old) } else actions.updateSukrara()
             }
         }
     BannerSlot(banner)

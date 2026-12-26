@@ -71,9 +71,20 @@ data class WatchOverrides(
     }
 }
 
+/** The makes of watch Sukrara has apps for, each with a page of its own in Share with apps. */
+@Serializable
+enum class WatchKind { Garmin, Pebble }
+
+/** These entries, for the link of a [kind] of watch: what isn't logged is kept as one of its ([NotLogged.watch]). */
+internal fun WatchEntries.from(kind: WatchKind): WatchEntries =
+    object : WatchEntries by this@from {
+        override suspend fun notLogged(e: WatchEntry) = this@from.notLogged(e.copy(watch = kind))
+    }
+
 /**
  * An entry from a watch that this phone didn't log because it is from before the phone had its key, or waited over a day
- * ([WatchLogged.When]): as the watch sent it, [k] and [a] in the contract's words, [t] when it was taken (epoch s).
+ * ([WatchLogged.When]): as the watch sent it, [k] and [a] in the contract's words, [t] when it was taken (epoch s). [watch]: the make of
+ * watch it came from, whose page its notification opens; every page lists it.
  */
 @Serializable
 data class NotLogged(
@@ -81,6 +92,7 @@ data class NotLogged(
     val k: String,
     val a: String,
     val t: Long,
+    val watch: WatchKind = WatchKind.Garmin,
 ) {
     /** Whether it can still be logged at [now]: as far back as an entry may be. */
     fun loggable(now: Instant): Boolean = now.epochSecond - t in -WatchWrites.CLOCK_S..WatchWrites.DAY_S
@@ -90,10 +102,10 @@ data class NotLogged(
      * logged one near it. Null = no kind of ours.
      */
     fun entry(anyway: Boolean = false): WatchEntry? =
-        WatchWrites.KINDS[k]?.let { WatchEntry(id, it, a, Instant.ofEpochSecond(t), force = anyway, since = Instant.EPOCH) }
+        WatchWrites.KINDS[k]?.let { WatchEntry(id, it, a, Instant.ofEpochSecond(t), force = anyway, since = Instant.EPOCH, watch = watch) }
 
     companion object {
-        fun of(e: WatchEntry) = NotLogged(e.id, WatchWrites.word(e.kind), e.amount, e.at.epochSecond)
+        fun of(e: WatchEntry) = NotLogged(e.id, WatchWrites.word(e.kind), e.amount, e.at.epochSecond, e.watch)
     }
 }
 

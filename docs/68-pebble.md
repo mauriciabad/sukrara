@@ -345,11 +345,13 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | Only in development builds, until `pebble.json` has the listings (`PebbleOffer`) | the row, the search result and the plugin's link. A published version would promise what nobody can install |
 | *Separate alert notifications* greyed while the Pebble gets the alerts | it is on by itself then, on both pages that have it |
 | The website's page for the plugin's link when the browser opens it | says that nothing was connected, and takes the part after the # out of the address |
+| *Not logged from your watch*, and the line for a phone without a key, as the Garmin page has them (`NotLoggedList`, `PushedKey`: one class each for both) | they were on the Garmin page alone, where somebody with only a Pebble never looks. The notification opens the page of the watch that sent the last one |
 
 | Left out | Why |
 |---|---|
 | A page that says *coming* in published versions, where a Pebble app is installed | it could do nothing and would go stale; what works there today is offered in Settings › Alerts (#417) |
-| A *Send* button, as Garmin has | every change goes out by itself, and only to what is open on the watch: a tap would mostly show nothing |
+| A *Send* button, as Garmin has | every change goes out by itself, and only to what is open on the watch: a tap would mostly show nothing. Without a key, opening Sukrara on the watch again asks for it |
+| An address on the website for the notification's tap, as the watch's and the plugin's links have | nothing outside Sukrara opens it: an action of its own (`ACTION_WATCH_PAGE`), as the other notifications |
 | Rows to our listings in the store | there are none yet: they come with step 9, where *Open Sukrara once on your watch* needs them |
 | A preview of the watch | the design isn't approved |
 

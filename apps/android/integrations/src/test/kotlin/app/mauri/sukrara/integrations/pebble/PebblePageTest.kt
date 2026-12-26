@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -35,11 +36,15 @@ import app.mauri.sukrara.integrations.AppsActions
 import app.mauri.sukrara.integrations.AppsContent
 import app.mauri.sukrara.integrations.AppsUi
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.garmin.NotLogged
+import app.mauri.sukrara.integrations.garmin.NotLoggedUi
+import app.mauri.sukrara.integrations.garmin.WatchKind
 import app.mauri.sukrara.integrations.localserver.XdripState
 import app.mauri.sukrara.integrations.repeatedRowIcons
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +54,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 import java.time.Instant
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * Settings › Share with apps › Pebble: what each state lets the person do, and a picture of every state for the review (synthetic):
@@ -83,6 +89,14 @@ class PebblePageTest {
     )
 
     private val works = uiOf()
+    private val late =
+        NotLoggedUi(
+            listOf(
+                NotLogged("a", "rapid", "4.5", (now - Duration.ofMinutes(50)).epochSecond, WatchKind.Pebble),
+                NotLogged("b", "carbs", "30", (now - Duration.ofHours(14)).epochSecond, WatchKind.Pebble),
+                NotLogged("c", "long", "14", (now - Duration.ofDays(9)).epochSecond, WatchKind.Pebble),
+            ),
+        )
     private val unopened = PebbleWatch(time2.copy(open = null))
     private val states: List<Pair<String, PebbleUi>> =
         listOf(
@@ -131,6 +145,12 @@ class PebblePageTest {
                         ),
                 ),
             "alerts-off" to uiOf { copy(settings = settings.copy(alerts = false)) },
+            // the app on the watch signs with a key this phone can't make: nothing logged or muted there arrives
+            "no-key" to uiOf(watches = listOf(got.copy(device = time2.copy(open = PebbleApp.App.id)))) { copy(keyless = true) },
+            // what a watch sent too late to be logged: two that still can be, one of over a day ago
+            "not-logged" to works.copy(late = late),
+            // and with the switch off, where the person may have turned it off since
+            "not-logged-off" to uiOf(on = false, watches = emptyList()).copy(late = late),
             "all-on" to
                 uiOf { copy(settings = settings.copy(opens = true, repeats = true, sound = true, throughQuiet = true)) },
         )
@@ -318,6 +338,51 @@ class PebblePageTest {
         state("choose")
         tap(R.string.in_pebble_gravel)
         assertEquals(listOf("get gravel", "access", "alerts", "choose gravel"), other)
+        // *Update* opens the watch app that is old, also when it is a face
+        state("update-watch")
+        tap(DsR.string.ds_update)
+        assertEquals(PebblePhoneApp.Gravel to PebbleApp.Hills.id, opened.last())
+        ui = uiOf { copy(heard = mapOf(PebbleApp.Hills.id to PebblePlan.VERSION, PebbleApp.App.test to PebblePlan.VERSION - 1)) }
+        compose.waitForIdle()
+        tap(DsR.string.ds_update)
+        assertEquals("the build it speaks from", PebblePhoneApp.Gravel to PebbleApp.App.test, opened.last())
+        state("update-phone")
+        tap(DsR.string.ds_update)
+        assertEquals("update", other.last())
+    }
+
+    /** Without a key nothing logged or muted on the watch arrives (#429): said where the watch is, with the way out, and only that as a problem. */
+    @Test
+    fun whatDoesntWorkFromTheWatchIsSaidWhereTheWatchIs() = keylessIsSaid()
+
+    @Test
+    @Config(qualifiers = "+es", fontScale = 2f)
+    fun whatDoesntWorkFromTheWatchIsSaidInTheLargestSpanish() = keylessIsSaid()
+
+    private fun keylessIsSaid() {
+        var ui by mutableStateOf(states.first { it.first == "no-key" }.second)
+        compose.setContent { Page { PebbleContent(ui, now, PebbleActions()) } }
+        val problem = text(R.string.in_pebble_keyless)
+        compose.onNode(hasText("Pebble Time 2") and hasText(problem, substring = true)).performScrollTo().assertIsDisplayed()
+        val said =
+            compose
+                .onNodeWithText(problem, substring = true, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .single()
+        val connected = text(R.string.in_garmin_connected)
+
+        fun colourOf(words: String) =
+            said.text.indexOf(words).let { i ->
+                said.spanStyles
+                    .last { i >= it.start && i < it.end }
+                    .item.color
+            }
+        assertNotEquals("$said", colourOf(problem), colourOf(connected))
+        ui = works
+        compose.waitForIdle()
+        compose.onNodeWithText(problem, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(connected, substring = true).assertExists()
     }
 
     /** The plugin ends here, also while Pebble is off, and with Gravel alone it is greyed with what it needs. */

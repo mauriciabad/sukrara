@@ -113,6 +113,7 @@ import app.mauri.sukrara.integrations.export.ExportPage
 import app.mauri.sukrara.integrations.export.ExportPeriod
 import app.mauri.sukrara.integrations.garmin.GarminApp
 import app.mauri.sukrara.integrations.garmin.GarminPage
+import app.mauri.sukrara.integrations.garmin.WatchKind
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectPage
 import app.mauri.sukrara.integrations.history.ImportPage
 import app.mauri.sukrara.integrations.libreview.LibreViewPage
@@ -660,6 +661,19 @@ fun isPebbleConnectLink(uri: Uri?): Boolean =
         uri.host == "sukrara.mauri.app" &&
         uri.path.orEmpty().let { it.startsWith("/pebble/connect") || it.startsWith("/es/pebble/connect") }
 
+/**
+ * The page a make of watch has in Share with apps. Garmin's where this version has none for a Pebble any more ([pebbleShown]): both list what
+ * wasn't logged from any watch.
+ */
+internal fun watchPage(
+    watch: WatchKind,
+    pebbleShown: Boolean,
+): AppRoute =
+    when (watch) {
+        WatchKind.Garmin -> GarminRoute
+        WatchKind.Pebble -> if (pebbleShown) PebbleRoute else GarminRoute
+    }
+
 /** The page the plugin opens on the phone (the website says what to do where Sukrara didn't open). */
 const val PEBBLE_CONNECT_URL = "https://sukrara.mauri.app/pebble/connect/"
 
@@ -690,6 +704,9 @@ fun SukraraNavigation(
     onSetShow: () -> Unit = {},
     openGlucose: Boolean = false,
     onGlucoseShow: () -> Unit = {},
+    /** *Not logged from your watch* was tapped: that watch's page, until it is open. */
+    openWatch: WatchKind? = null,
+    onWatchShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
@@ -735,6 +752,13 @@ fun SukraraNavigation(
         if (!openPump) return@LaunchedEffect
         backStack.openFromOutside(PumpRoute)
         pumpShown()
+    }
+    // *Not logged from your watch* (its tap): the page of the watch it came from
+    val watchShown by rememberUpdatedState(onWatchShow)
+    LaunchedEffect(openWatch) {
+        val watch = openWatch ?: return@LaunchedEffect
+        backStack.openFromOutside(watchPage(watch, graph.integrations.pebbleShown.first()))
+        watchShown()
     }
     // a CSV opened with Sukrara (Chrome's Open, Files' Open with, #299): Import history, which imports it at once or
     // says why not; before setup, over setup (Back returns to it)

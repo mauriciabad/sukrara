@@ -953,7 +953,10 @@ class IntegrationsModule(
         get() = viewModelFactory { initializer { BroadcastsViewModel(broadcasts, installedApps, wearer, dispatchers.io) } }
 
     val pebbleViewModels: ViewModelProvider.Factory
-        get() = viewModelFactory { initializer { PebbleViewModel(pebble, pebblePlugin, settings, context, dispatchers.io) } }
+        get() =
+            viewModelFactory {
+                initializer { PebbleViewModel(pebble, pebblePlugin, settings, context, dispatchers.io, watchSettings, watchEntries) }
+            }
 
     val garminViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings, watchEntries) } }

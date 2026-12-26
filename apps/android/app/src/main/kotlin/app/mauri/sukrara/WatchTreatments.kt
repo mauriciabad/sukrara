@@ -7,7 +7,6 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.feature.treatments.FromWatch
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
@@ -79,9 +78,9 @@ class WatchTreatments(
 }
 
 /**
- * *Not logged from your watch* · *4.5u rapid insulin, 20:41 · 30g carbs, 19:10*: a tap opens the Garmin page, where each can
- * still be logged and where they stay until the person logs or removes them. Silent, on *Unsaved treatments*' channel, and
- * private on the lock screen (only the title shows there).
+ * *Not logged from your watch* · *4.5u rapid insulin, 20:41 · 30g carbs, 19:10*: a tap opens the page of the watch that sent the last one
+ * ([watchPage]), where each can still be logged and where they stay until the person logs or removes them. Silent, on *Unsaved
+ * treatments*' channel, and private on the lock screen (only the title shows there).
  */
 internal object NotLoggedNotice {
     private const val REQUEST = 431
@@ -90,15 +89,17 @@ internal object NotLoggedNotice {
         ctx: Context,
         all: List<NotLogged>,
         now: Instant,
+        /** The one that has just come. */
+        last: NotLogged? = all.firstOrNull(),
     ) {
-        val newest = all.firstOrNull() ?: return
+        if (all.isEmpty() || last == null) return
         NotificationGroups.post(ctx, NotificationIds.WATCH_NOT_LOGGED, Channels.TREATMENT_DRAFT) {
             val title = ctx.getString(IntegrationsR.string.in_garmin_late_group)
             val text = notLoggedText(ctx, all, now)
-            // the page's own link; the id makes it another one than the last, as the app opens each link once
             val page =
-                Intent(Intent.ACTION_VIEW, Uri.parse("$GARMIN_SETUP_URL?late=${newest.id}"))
+                Intent(NavTargets.ACTION_WATCH_PAGE)
                     .setClass(ctx, MainActivity::class.java)
+                    .putExtra(NavTargets.EXTRA_WATCH, last.watch.name)
                     .putExtra(NavTargets.EXTRA_BY_PERSON, true)
             val open =
                 PendingIntent.getActivity(
