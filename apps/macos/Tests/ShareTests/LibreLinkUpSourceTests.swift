@@ -191,7 +191,7 @@ import Testing
         #expect(snap.readings.last?.sensorRate == 1.5)
         #expect(snap.health(at: clock.now) == .live)
         #expect(snap.email == Self.email && !snap.signInAgain)
-        #expect(snap.name == "Alex Example")
+        #expect(snap.name == "Alex Example" && snap.firstName == "Alex")
         #expect(snap.sensor?.serial == "0D00ABC123")
         // every call: https to LibreView's hosts, the product and version, the account's id hashed
         #expect(

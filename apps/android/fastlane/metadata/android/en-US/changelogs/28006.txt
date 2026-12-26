@@ -1,0 +1,3 @@
+• An alert no longer stays silent because another app beeped, for example while you dictate a message or talk to an assistant.
+• Alerts reach a Pebble: one buzz for each ring, and you mute with one press. Settings › Alerts suggests the setting for it.
+Coming from before 0.26? Update every phone and Mac that shares glucose.

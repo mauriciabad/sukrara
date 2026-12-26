@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 import SukraraTesting
 import Testing
 
@@ -850,5 +851,61 @@ struct FilesTests {
         #expect(anew.settings == old)
         await anew.look()
         #expect(anew.before == nil)
+    }
+
+    /// What is kept of an old CareLink account is deleted while CareLink's 90 days are busy: that waits, and every reading is heard meanwhile.
+    @Test(.timeLimit(.minutes(1))) func aLowRingsWhileWhatCameByItselfIsDeleted() async throws {
+        let desk = try await start()
+        await world.reading(120)
+        let engine = BusyDays()
+        desk.engine = engine
+        let lender = Lender(folder)
+        desk.fill(from: lender, file: folder.appending(path: "days.json"))
+        let old = Reading(t: now.addingTimeInterval(-86_400 * 40), mgdl: 150)
+        _ = await world.logic.changeImports {
+            _ = await $0.fill("old", [old]); return .success(())
+        }
+        await desk.look()
+        #expect(desk.imports.map(\.byItself) == ["old"])
+        world.clock.advance(by: 60)
+        world.desk.tell(.forgotten("old"))
+        world.desk.tell(.answered(now))
+        world.desk.tell(.readings([Reading(t: now, mgdl: 50)]))
+        for _ in 0..<500 where world.notifier.rang.isEmpty || engine.goes == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(world.notifier.rang == ["very_low"] && desk.imports.count == 1)
+        try #require(engine.goes).resume()
+        for _ in 0..<500 where !desk.imports.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(desk.imports.isEmpty)
+    }
+}
+
+/// CareLink's 90 days in the middle of something: a deletion waits for them until `goes`.
+private final class BusyDays: HistoryEngine, CareLinkDays {
+    private(set) var goes: CheckedContinuation<Void, Never>?
+
+    func isCareLink(_ head: String) -> Bool { false }
+    func careLink(_ text: String) -> Fetching { Fetching(source: .careLink) { _, _ in FetchEnd() } }
+    func tidepool() -> Fetching? { nil }
+    func tandem(isUnitedStates: Bool) -> TandemDoor? { nil }
+    func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays { self }
+
+    func heard(_ account: String) {}
+    func bringBack(_ account: String) {}
+    func stop() {}
+    func removed() async { await withCheckedContinuation { goes = $0 } }
+    func network(isOnline: Bool) {}
+}
+
+private final class Lender: LendsCareLink {
+    let careLinkReports: CareLinkSource
+    var onCareLink: ((CareLinkSnapshot) -> Void)?
+
+    init(_ folder: URL) {
+        careLinkReports = CareLinkSource(
+            http: FakeCareLinkHTTP { _ in nil },
+            directory: folder.appending(path: "reads"), kept: folder.appending(path: "kept"),
+            secrets: InMemorySecretStore())
     }
 }

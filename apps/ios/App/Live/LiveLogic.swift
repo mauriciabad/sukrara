@@ -300,8 +300,8 @@ final class LiveLogic: Logic {
             parts.settings.heard(sensor: said)
             applySensorChoices()
             if said != nil { alerts.sourceAnswered() }
-        case .name(let now):
-            keepLogAfterwards { $0.name = now }
+        case .name(let now, let first):
+            keepLogAfterwards { ($0.name, $0.firstName) = (now, first) }
             tellGlucose()
         case .treatments(let now):
             let before = Set(log.entries)
@@ -337,7 +337,8 @@ final class LiveLogic: Logic {
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
         case .forgotten(let id):
-            await fileDesk?.forgotten(id)
+            // not in the line: it can wait for CareLink's 90 days, which ask what is here in this line, and no reading would be heard any more
+            Task { [fileDesk] in await fileDesk?.forgotten(id) }
             guard id != history?.id else { break }
             files.forget(id)
             if id == state.past { await dropPast() }
@@ -914,6 +915,12 @@ final class LiveLogic: Logic {
     private let noSharing = NoSharing()
     /// The person asks for it: the relays that don't answer are tried again at once.
     func lookAtRelays() { share?.look() }
+    /// Whether all that followers logged is in one's own log now, asked of the relays at most this long (`LiveShare.added`).
+    func followersLog(within seconds: Double) async -> Bool {
+        let isHere = await share?.added(within: seconds) ?? true
+        await settled()
+        return isHere
+    }
 
     /// Read by this iPhone, of its own person. What comes from another Sukrara goes out from there.
     private static func isOwn(_ source: SourceFacts) -> Bool { source.person == .yours && source.kind != .sukrara }
@@ -1246,7 +1253,8 @@ final class LiveLogic: Logic {
         // a request that waits beside another source has a name too: it isn't whose glucose this is
         GlucoseFacts(
             whose: state.source.person ?? .yours,
-            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name, history: shown)
+            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name,
+            firstName: history?.files.log.firstName, history: shown)
     }
 
     /// What is kept of it is on the screens: whose glucose is read, or what a forgotten sensor left.

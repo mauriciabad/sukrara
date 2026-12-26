@@ -522,6 +522,8 @@ final class PhoneCenter: NotificationPosting {
             p.place == place && p.at <= clock.now && mayRingByAlarm(p)
                 && (side == nil || AlertKind(rawValue: p.kind)?.side == side)
         }
+        // no plan wants them any more, and what a plan wants isn't taken back
+        for id in rung.keys { byAlarm.remove(id) }
         goes(alarms: rung.keys.map(Self.alarmID))
     }
 

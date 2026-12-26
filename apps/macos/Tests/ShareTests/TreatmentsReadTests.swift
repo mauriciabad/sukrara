@@ -72,8 +72,9 @@ import Testing
             }
         }
 
-        /// `writers`: whether the roster held already lets the other follower add.
-        init(writers: Bool = true) throws {
+        /// `writers`: whether the roster held already lets the other follower add; `relays`: where the wearer sends to, nil = the one
+        /// relay of the fixture's roster.
+        init(writers: Bool = true, relays: [String]? = nil) throws {
             let fixture = loadJSON("protocol/sync/other-version.json")
             let keys = fixture["keys"] as! [String: [String: String]]
             var state = FollowerState(
@@ -92,7 +93,7 @@ import Testing
             #expect(
                 reader.receive(try #require(told["roster-1"]), now: fixture["now"] as! Int).verdict
                     == .accepted("roster"))
-            state.relays = reader.state.relays
+            state.relays = relays ?? reader.state.relays
             let secrets = InMemorySecretStore()
             secrets.write(try state.encoded(), account: KeychainStore.followerAccount)
             let h = RuntimeHarness(now: fixture["now"] as! Int, secrets: secrets)
@@ -112,6 +113,13 @@ import Testing
         func ends(_ relay: String, _ id: String = "treatments") {
             made.last.say(.endOfStored(subscription: id, relay: relay))
         }
+        /// Each its treatments, and the end.
+        func givesAll(_ relays: String..., as id: String = "treatments") {
+            for relay in relays {
+                gives("writer-readable", relay, as: id)
+                ends(relay, id)
+            }
+        }
         func now() async -> FollowerSnapshot {
             for await snapshot in await runtime.snapshots() { return snapshot }
             return .empty
@@ -126,7 +134,7 @@ import Testing
     }
 
     @Test func theFollowerSaysWhenTheyAreAllHere() async throws {
-        let f = try Following()
+        let f = try Following(relays: Wire.defaultRelays)
         await f.runtime.start()
         // the glucose is here, a relay that has nothing has ended
         f.gives("live-readable", "a", as: "live")
@@ -135,14 +143,17 @@ import Testing
         await f.handled()
         #expect(await f.now().treatments.count == 1)
         #expect(await !f.isRead())
+        // one relay alone may lack the newest
         f.ends("a")
+        await f.handled()
+        #expect(await !f.isRead())
+        f.givesAll("c")
         #expect(await eventually { await f.isRead() })
         // the connection is lost, and the relay is there again
         f.made.last.say(.connection(.disconnected, relay: "a"))
         await f.handled()
         #expect(await !f.isRead())
-        f.gives("writer-readable", "a")
-        f.ends("a")
+        f.givesAll("a")
         #expect(await eventually { await f.isRead() })
         // sleep
         await f.runtime.rest()
@@ -150,8 +161,7 @@ import Testing
         await f.runtime.reconnect()
         await f.handled()
         #expect(await !f.isRead() && f.made.count == 2)
-        f.gives("writer-readable", "a")
-        f.ends("a")
+        f.givesAll("a", "b")
         #expect(await eventually { await f.isRead() })
         await f.runtime.stop()
     }
@@ -163,12 +173,10 @@ import Testing
         #expect(await f.made.last.asked == ["inbox", "live", "roster", "settings", "treatments", "chunks"])
         f.gives("roster-1", "a", as: "roster")
         #expect(await eventually { await f.made.last.asked.last?.hasPrefix("treatments-") ?? false })
-        f.gives("writer-readable", "a")
-        f.ends("a")
+        f.givesAll("a", "b")
         await f.handled()
         #expect(await !f.isRead())
-        f.gives("writer-readable", "a", as: "treatments-2")
-        f.ends("a", "treatments-2")
+        f.givesAll("a", "b", as: "treatments-2")
         #expect(await eventually { await f.isRead() })
         await f.runtime.stop()
     }

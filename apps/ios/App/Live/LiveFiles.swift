@@ -16,6 +16,8 @@ nonisolated struct KeptLog: Codable, Sendable {
     var given: [Treatment] = []
     var locks: [String: LogFacts.Lock] = [:]
     var name: String?
+    /// The first name alone, where the source has first and last name.
+    var firstName: String?
     var sensor: SensorInfo?
     /// When the source last answered, once the sensor was past its end.
     var answered: Date?

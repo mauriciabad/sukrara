@@ -216,6 +216,8 @@ final class AppModel {
 
     /// Whom this phone follows, in the words of `Words.person`.
     var followed: Followed { Followed(whose: glucose.whose, name: glucose.name) }
+    /// The same where a voice says it.
+    var followedAloud: Followed { Followed(whose: glucose.whose, name: spokenName) }
 
     /// Why this phone can't write in the log it shows; nil = it can.
     var logLock: LogLock? {

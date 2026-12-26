@@ -19,6 +19,8 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
     var current: Read?
     /// Chosen, and not giving glucose yet.
     var next: Read?
+    /// When `current` changed for the last time; nil = there was none before it (`SourceFacts.since`).
+    var since: Date?
     /// LibreLinkUp's person and Dexcom's account as last picked.
     var picks: [String: String] = [:]
     /// Nightscout's address, while one is signed in to.
@@ -37,6 +39,12 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
     var isLeaving = false
     /// How far the pairing of this iPhone's own sensor is.
     var pairing = SourceFacts.Pairing.none
+
+    /// Whether `current` is another one than in `before`: whose it is may be said anew of the same.
+    mutating func changed(from before: SourceChoice, at now: Date) {
+        guard current?.kind != before.current?.kind || current?.of != before.current?.of else { return }
+        since = before.current == nil && before.since == nil ? nil : now
+    }
 }
 
 /// THE one place that knows where the glucose comes from: which source is on, the change from one to the next, the
@@ -219,6 +227,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing, LendsCareLink {
     private func change(_ edit: (inout SourceChoice) -> Void) -> Bool {
         let before = choice
         edit(&choice)
+        choice.changed(from: before, at: clock.now)
         do { try save() } catch {
             choice = before
             return false
@@ -358,7 +367,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing, LendsCareLink {
         SourceFacts(
             person: choice.current?.person, kind: choice.current?.kind, pairing: choice.pairing,
             next: choice.next?.kind,
-            nextPerson: choice.next?.person)
+            nextPerson: choice.next?.person, since: choice.current == nil ? nil : choice.since)
     }
 
     /// Reads `kind` from now on; with another source in use, as soon as `kind` gives glucose.
@@ -584,7 +593,9 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing, LendsCareLink {
                 old: next.read.kind == .sensor ? clock.now : old.newest, new: next.newest, now: clock.now)
         else { return }
         // on a full disk it is kept with the next change: the new one's lows don't wait for that
+        let before = choice
         (choice.current, choice.next) = (next.read, nil)
+        choice.changed(from: before, at: clock.now)
         try? save()
         self.next = nil
         current = next
