@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.pebble
 
+import android.app.Activity
+import android.content.Intent
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
@@ -16,6 +18,7 @@ import app.mauri.sukrara.integrations.localserver.HttpRequest
 import app.mauri.sukrara.integrations.localserver.LocalHttpServer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,12 +32,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /** *Other watch faces* on the Pebble page. */
 data class PebblePluginState(
     /** The person allowed the plugin on this phone, and hasn't ended it. */
     val connected: Boolean = false,
-    /** The plugin's settings page asks to be allowed: the key it made, until the person answers. */
+    /** The plugin's settings page asks to be allowed: the key it made, until the person answers or [PebblePlugin.ASK_MS] pass. */
     val asks: String? = null,
     /** When it last read, since Sukrara started. */
     val read: Instant? = null,
@@ -64,6 +68,9 @@ class PebblePlugin(
     @Volatile private var key: String? = null
 
     @Volatile private var current: Payloads? = null
+
+    /** The keys the person said no to, since Sukrara started. */
+    private val refused = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile private var scope: CoroutineScope? = null
     private val server = LocalHttpServer(port, ::answer, posts = setOf(END))
@@ -96,23 +103,45 @@ class PebblePlugin(
         }
     }
 
-    /** The plugin's settings page opened [link]; true = the person is asked on the Pebble page ([PebblePluginState.asks]). */
-    fun ask(link: String): Boolean {
+    /**
+     * [link] was opened by the app [from] ([openedBy]); true = it is the plugin's, so the Pebble page opens. The person is asked
+     * there ([PebblePluginState.asks]) only when a Pebble app opened it: a web page or another app gets no question. Another
+     * maker's page inside the Pebble app could still open one with a key of its own, so the question shows the key's [number],
+     * which the plugin's own page shows too. A link is asked about once: not again after a no, nor once it is allowed.
+     */
+    fun ask(
+        link: String,
+        from: String?,
+    ): Boolean {
         val asked = key(link) ?: return false
-        // the same link again, once it is allowed
-        if (asked != key) _state.update { it.copy(asks = asked) }
+        if (asked == key || asked in refused || PebblePhoneApp.entries.none { it.pkg == from }) return true
+        _state.update { it.copy(asks = asked) }
+        scope?.launch {
+            delay(ASK_MS)
+            answer(asked, allow = false)
+        }
         return true
     }
 
-    /** The person's answer to [ask]. Allowed, it takes the place of an earlier key, and the Pebble link is on. */
-    suspend fun answer(allow: Boolean) {
-        val asked = _state.value.asks ?: return
+    /**
+     * The person's answer about the key [asked], the one the question showed: a newer one that came meanwhile isn't answered by
+     * it. Allowed, it takes the place of an earlier key, and the Pebble link is on.
+     */
+    suspend fun answer(
+        asked: String,
+        allow: Boolean,
+    ) {
+        if (_state.value.asks != asked) return
         if (allow) {
             withContext(io) { secrets.write(SECRET, asked.encodeToByteArray()) }
             key = asked
             settings.set(PebbleSettings.On, true)
+        } else {
+            refused += asked
         }
-        _state.update { it.copy(asks = null, connected = key != null, read = if (allow) null else it.read) }
+        _state.update {
+            it.copy(asks = it.asks.takeIf { a -> a != asked }, connected = key != null, read = if (allow) null else it.read)
+        }
     }
 
     suspend fun disconnect() {
@@ -156,7 +185,25 @@ class PebblePlugin(
         private val REFUSED = HttpAnswer("401 Unauthorized", "{}")
         private val LINK = Regex("https://sukrara\\.mauri\\.app(?:/es)?/pebble/connect/?#([0-9a-f]{32})")
 
+        /** A question that nobody answers goes away as a no. */
+        const val ASK_MS = 5 * 60_000L
+
         /** The key in the link that the plugin's settings page opens; null = not such a link. */
         fun key(link: String): String? = LINK.matchEntire(link)?.groupValues?.get(1)
+
+        /** Four digits of [key], the same on the plugin's page (config.html `number`): this question is about that page. */
+        fun number(key: String): String = (key.take(8).toLong(16) % 10_000).toString().padStart(4, '0')
+
+        /**
+         * The app that opened [activity] with its present intent, as Android wrote it down; null = it doesn't say. What the opener
+         * says of itself is an extra, which `Activity.getReferrer` would believe first: taken out before.
+         */
+        fun openedBy(activity: Activity): String? {
+            activity.intent?.run {
+                removeExtra(Intent.EXTRA_REFERRER)
+                removeExtra(Intent.EXTRA_REFERRER_NAME)
+            }
+            return activity.referrer?.takeIf { it.scheme == "android-app" }?.host
+        }
     }
 }

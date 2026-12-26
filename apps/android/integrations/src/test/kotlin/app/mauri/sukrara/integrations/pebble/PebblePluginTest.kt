@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.pebble
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
@@ -14,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -25,16 +29,21 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
 import java.net.Socket
 import java.time.Instant
 
 /** What the plugin in the Pebble app reads: who gets it, what is in it, and how the person allows and ends it. */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class PebblePluginTest {
     private val clock = FakeClock(Instant.parse("2026-11-16T10:09:36Z"))
     private val settings = InMemorySettingsRepository()
     private val secrets = InMemorySecureStore()
     private val key = "0123456789abcdef0123456789abcdef"
+    private val pebble = PebblePhoneApp.Pebble.pkg
     private val link = "https://sukrara.mauri.app/pebble/connect/#$key"
     private val face =
         mapOf(
@@ -79,8 +88,8 @@ class PebblePluginTest {
 
     private suspend fun TestScope.allowed(): PebblePlugin {
         val p = plugin()
-        assertTrue(p.ask(link))
-        p.answer(allow = true)
+        assertTrue(p.ask(link, pebble))
+        p.answer(key, allow = true)
         runCurrent()
         return p
     }
@@ -90,17 +99,62 @@ class PebblePluginTest {
         runTest {
             val p = plugin()
             assertNull(p.get())
-            assertTrue(p.ask(link))
+            assertTrue(p.ask(link, pebble))
             runCurrent()
             assertEquals(key, p.state.value.asks)
             assertNull("asked, not answered", p.get())
-            p.answer(allow = false)
+            p.answer(key, allow = false)
             runCurrent()
             assertEquals(PebblePluginState(), p.state.value)
             assertNull(p.get())
             assertNull(secrets.read(PebblePlugin.SECRET))
             assertFalse("a no turns nothing on", settings.flow(PebbleSettings.On).first())
         }
+
+    @Test
+    fun onlyThePebbleAppCanAskAndEachLinkOnceAndNotForLong() =
+        runTest {
+            val p = plugin()
+            for (stranger in listOf(null, "com.android.chrome", "org.example.other", "app.mauri.sukrara")) {
+                assertTrue("the Pebble page opens all the same", p.ask(link, stranger))
+                assertNull("$stranger", p.state.value.asks)
+            }
+            p.ask(link, pebble)
+            // a newer one comes while the question is on the screen: the tap was for the first
+            val other = "a".repeat(32)
+            p.ask(link.replace(key, other), pebble)
+            p.answer(key, allow = true)
+            assertFalse(p.state.value.connected)
+            assertEquals(other, p.state.value.asks)
+            p.answer(other, allow = false)
+            p.ask(link.replace(key, other), pebble)
+            assertNull("no is no", p.state.value.asks)
+            p.ask(link, pebble)
+            assertEquals(key, p.state.value.asks)
+            advanceTimeBy(PebblePlugin.ASK_MS + 1)
+            assertNull("nobody answered", p.state.value.asks)
+            p.answer(key, allow = true)
+            runCurrent()
+            assertFalse("too late", p.state.value.connected)
+            assertNull(p.get())
+            assertEquals(
+                "as the plugin's page has it (test/plugin.mjs)",
+                listOf("8743", "0010"),
+                listOf(key, "0000000a" + "f".repeat(24)).map(PebblePlugin::number),
+            )
+        }
+
+    /** Who opened the link, as Android has it: what the opener writes about itself doesn't count. */
+    @Test
+    fun theOpenerCannotSayThatItIsAnotherApp() {
+        val said =
+            Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                .putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://$pebble"))
+                .putExtra(Intent.EXTRA_REFERRER_NAME, "android-app://$pebble")
+        val a = Robolectric.buildActivity(Activity::class.java, said).create().get()
+        assertEquals(pebble, a.referrer?.host)
+        assertFalse(pebble == PebblePlugin.openedBy(a))
+    }
 
     @Test
     fun allowedOnlyItsKeyReadsAndOnlyTheGlucose() =
@@ -144,8 +198,8 @@ class PebblePluginTest {
             runCurrent()
             assertNull("ended in Sukrara", p.get())
             assertNull(secrets.read(PebblePlugin.SECRET))
-            p.ask(link)
-            p.answer(allow = true)
+            p.ask(link, pebble)
+            p.answer(key, allow = true)
             runCurrent()
             assertEquals(401, p.get(PebblePlugin.END, with = "f".repeat(32), method = "POST")?.first)
             assertTrue(p.state.value.connected)
@@ -161,11 +215,11 @@ class PebblePluginTest {
             allowed()
             val again = plugin()
             assertEquals(200, again.get()?.first)
-            again.ask(link)
+            again.ask(link, pebble)
             assertNull("the same link once it is allowed asks nothing", again.state.value.asks)
             val other = "a".repeat(32)
-            again.ask(link.replace(key, other))
-            again.answer(allow = true)
+            again.ask(link.replace(key, other), pebble)
+            again.answer(other, allow = true)
             runCurrent()
             assertEquals(listOf(401, 200), listOf(key, other).map { again.get(with = it)?.first })
         }

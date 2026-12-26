@@ -128,6 +128,8 @@ const denied = new Error('no'); denied.name = 'NotAllowedError'; vault.key = 'k'
 await ask(denied, C.now);
 is('page: no local network', (await tell({})).state, 'blocked');
 const html = text('plugin/src/config.html');
+const number = vm.runInNewContext(`(${html.match(/function number\(key\) \{.*\}/)[0]})`);
+is('page: the number that Sukrara shows (PebblePluginTest)', ['0123456789abcdef0123456789abcdef', '0000000a' + 'f'.repeat(24)].map(number), ['8743', '0010']);
 is('page: it loads nothing', /(src|href)=|https?:|fetch\(|import /.test(html.replace(/<!--[\s\S]*?-->/g, '')), false);
 is('page: both languages say the same things', ...['en', 'es'].map((l) => [...html.match(new RegExp(`\\n    ${l}: \\{([\\s\\S]*?)\\n    \\}`))[1].matchAll(/(?:^|[\s,])(\w+): ['[]/g)].map((x) => x[1])));
 

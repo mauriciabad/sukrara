@@ -38,7 +38,7 @@
       connect: 'Connect', end: 'Disconnect',
       old: 'Always look at the time. Sukrara stops giving a value that is old, but many faces keep showing the last one they got.',
       new: ['Not connected', 'Sukrara opens and asks whether you allow it.'],
-      waiting: ['Waiting for Sukrara', 'Allow it there, then come back here.'],
+      waiting: ['Waiting for Sukrara', 'It asks about the number {n}. Allow it there, then come back here.'],
       refused: ['Disconnected in Sukrara', 'Connect again to give your glucose to other faces.'],
       away: ['Sukrara doesn’t answer', 'Open Sukrara on this phone: Settings › Share with apps › Pebble.'],
       blocked: ['This plugin can’t reach Sukrara', 'Allow it to use the local network, in the Pebble app: Sukrara is on this same phone.'],
@@ -50,23 +50,23 @@
       connect: 'Conectar', end: 'Desconectar',
       old: 'Mira siempre la hora. Sukrara deja de dar un valor cuando es antiguo, pero muchas esferas siguen mostrando el último que recibieron.',
       new: ['Sin conectar', 'Se abre Sukrara y te pregunta si lo permites.'],
-      waiting: ['Esperando a Sukrara', 'Permítelo allí y vuelve aquí.'],
+      waiting: ['Esperando a Sukrara', 'Te pregunta por el número {n}. Permítelo allí y vuelve aquí.'],
       refused: ['Desconectado en Sukrara', 'Conecta otra vez para dar tu glucosa a otras esferas.'],
       away: ['Sukrara no responde', 'Abre Sukrara en este móvil: Ajustes › Compartir con apps › Pebble.'],
       blocked: ['Este plugin no llega a Sukrara', 'Permítele usar la red local, en la app de Pebble: Sukrara está en este mismo móvil.'],
       on: ['Conectado', 'Ahora mismo no hay glucosa.'], last: '{0} a las {1}'
     }
   };
-  var lang = /^es/i.test(navigator.language) ? 'es' : 'en', W = WORDS[lang], links = {}, waiting = false;
+  var lang = /^es/i.test(navigator.language) ? 'es' : 'en', W = WORDS[lang], links = {}, waiting = null;
   function at(id) { return document.getElementById(id); }
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = W[e.dataset.t]; });
 
   function show(a) {
-    if (a.state === 'on') waiting = false;
+    if (a.state === 'on') waiting = null;
     links = a.links;
     // until the person has answered, Sukrara doesn't answer or doesn't know the key
-    var state = waiting && a.state !== 'blocked' ? 'waiting' : W[a.state] ? a.state : 'away', why = W[state][1];
+    var state = waiting && a.state !== 'blocked' ? 'waiting' : W[a.state] ? a.state : 'away', why = W[state][1].replace('{n}', waiting);
     if (state === 'on' && a.text) {
       var time = new Date(a.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       why = W.last.replace('{0}', a.text + (/\d/.test(a.text) ? a.unit === 'mmol' ? ' mmol/L' : ' mg/dL' : '')).replace('{1}', time);
@@ -77,14 +77,17 @@
     at('end').hidden = state !== 'on';
   }
 
+  // four digits of the key, which Sukrara shows too (PebblePlugin.number): its question is about this page
+  function number(key) { return ('000' + parseInt(key.slice(0, 8), 16) % 10000).slice(-4); }
+
   function tell(m) { return Pebble.sendMessage('plugin', m).then(show); }
 
   at('connect').onclick = function () {
     var key = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
-    waiting = true;
+    waiting = number(key);
     tell({ do: 'connect', key: key })
       .then(function () { return Pebble.openUrl(links[lang] + '#' + key); })
-      .then(function (opened) { if (!opened) { waiting = false; tell({ do: 'end' }); } });
+      .then(function (opened) { if (!opened) { waiting = null; tell({ do: 'end' }); } });
   };
   at('end').onclick = function () { tell({ do: 'end' }); };
   Pebble.addEventListener('ready', function () {

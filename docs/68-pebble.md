@@ -209,7 +209,13 @@ How the key gets from one app to the other **C** (read in the Pebble app's sourc
 | **The other way round: the plugin's settings page makes the key and opens Sukrara with it** | *Connect*, *Open*, *Allow* | **taken**: nothing to type, and Sukrara asks in its own words |
 
 - The page's *Connect* makes a random key of 128 bits, keeps it in the plugin's `secureStorage` and opens `https://sukrara.mauri.app/pebble/connect/#<key>` (`Pebble.openUrl`, http(s) only; the Pebble app shows the
-  address and asks). Android gives that link to Sukrara, as it does an invite's. The part after the # never reaches the website, and the key opens nothing until the person allows it.
+  address and asks). Android gives that link to Sukrara, as it does an invite's.
+- **A stranger's link.** Anyone can write such a link with a key of their own, and would read the glucose if the person said yes. So:
+  - Sukrara asks only when **the Pebble app opened it**, by Android's own record (`Activity.getReferrer` with the opener's own words taken out first **?** on a phone). A web page or another app only gets the Pebble page.
+  - Another maker's settings page in the Pebble app could still open one. The question therefore shows **a number of four digits made from the key, which our plugin's page shows too**, says to answer yes only right after *Connect* there, and has *Not now* as the easy answer.
+  - It asks **once per link**, for five minutes; a yes counts only for the number that was on the screen. A key from an app that isn't asked about is dropped.
+- **If the browser opens the link** instead, the key stays in its history and is worth nothing: Sukrara never got it, and *Connect* makes a new one each time. The page there says that nothing was connected and how to let Sukrara
+  open its links, and takes the part after the # out of the address. That part never reaches the website's server.
 - The key is kept in each app's encrypted store. It is no setting: it isn't in the settings file, nor in a log.
 - **It ends from both sides**: *Disconnect* in the plugin tells Sukrara and forgets the key; in Sukrara the port closes, and the plugin's page says it was disconnected there.
 - Its page says what a face can't: always look at the time.
