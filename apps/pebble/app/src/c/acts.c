@@ -172,11 +172,15 @@ void screen_rest(void) {
   rows(n, st.rest);
 }
 
-void screen_pen(void) {
+static const char *pens(void) {
   static char b[48];
   char amount[SK_WORD + 2];
   strcpy(amount, amount_text(st.it.k, st.it.pen_a));
   snprintf(b, sizeof b, ROUND && !BIG ? T(YOUR_PEN_LOGGED_S_AT_S_SHORT) : T(YOUR_PEN_LOGGED_S_AT_S), amount, clock_text(st.it.pen_t));
+  return b;
+}
+
+void screen_pen(void) {
   int h = ROUND ? (BIG ? 46 : 34) : BIG ? 54 : 42, top = ROUND ? CY - (BIG ? 14 : 12) : H - 2 * h;
   int font = ROUND ? FH : UP(FT); // the same for both
   for (int i = 0; i < 2; i++) {
@@ -188,8 +192,10 @@ void screen_pen(void) {
     int y = top + i * h;
     if (chosen) rect(0, y, W, h, 0, INK);
     txt(font, t, ROUND ? CX : BIG ? 12 : 8, y + h / 2, ROUND ? AT_MIDDLE : AT_LEFT, chosen ? PAPER : INK);
+    if (!ROUND && st.pen < 0) icon(i ? I_DOWN : I_UP, W - (BIG ? 12 : 9), i ? y + h - (BIG ? 8 : 7) : y + (BIG ? 8 : 7), 9, INK, PAPER);
   }
-  para(ROUND ? (BIG ? FT : FB) : BIG ? G28B : G18B, b, CX, ROUND ? (BIG ? 38 : 26) : BIG ? 16 : 10, ROUND ? W * 64 / 100 : W - 16, AT_MIDDLE, INK);
+  if (ROUND) more(st.pen < 0, st.pen < 0); // the buttons that choose them
+  para(ROUND ? (BIG ? FT : FB) : BIG ? G28B : G18B, pens(), CX, ROUND ? (BIG ? 38 : 26) : BIG ? 16 : 10, ROUND ? W * 64 / 100 : W - 16, AT_MIDDLE, INK);
 }
 
 // ---- the amount: two fields; what Select's press does is its icon, what its hold does stands beside it
@@ -334,6 +340,13 @@ static __attribute__((noinline)) void answer(void) {
     return;
   }
   int left = 100 - (int)((st_ms() - st.since) * 100 / UNDO_MS);
+  if (st.gone && st.said == SK_SAID_PEN) {
+    s_a.icon = I_CROSS;
+    s_a.title = T(NOT_LOGGED);
+    s_a.what = kind_with(it->k, item_amount(it));
+    s_a.more = pens();
+    return;
+  }
   if (it->what == SK_ASK_ENTRY) {
     const SkUsual *u = st_usual(it->k);
     s_a.icon = I_CHECK;

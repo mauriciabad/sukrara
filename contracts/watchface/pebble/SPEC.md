@@ -38,7 +38,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 | **Sending** | what goes, on a plain screen | – | – | Now; it goes on |
 | **Logged** | the entry; the mute it brought | – | undo, 10 s, counted down | Now |
 | **Not logged yet** | the entry with its time; what makes it go | – | undo, as long as it waits | Now; it keeps waiting |
-| **Your pen logged it** | the pen's dose and time | rows | *Same dose, skip it* / *Another dose, log it* | not logged |
+| **Your pen logged it** | the pen's dose and time | Up: the first row, Down: the second; neither is chosen at first | the chosen one: *Same dose, skip it* (then *Not logged* and what the pen logged, 3 s) / *Another dose, log it*; nothing without a choice | not logged |
 | **Mute** | the side, how long and until when; what is easily forgotten: *Very low too* (lows, all alerts), *Very high too* | longer / shorter: 15, 30 min, 1, 2 h, *Until I unmute* (all alerts only) | mute; once muted: unmute | keeps it as it is; from an alert: the alert |
 | **Alert** | the bell and the reason, the value, the arrow, 2 h of graph, the trend's word | log carbs (low side) or rapid insulin (high side) / **opens Mute for this side at 30 min** | the rest: repeat less (or as usual), the other insulin, mute all | leaves it; the alert stays on the phone |
 | **Repeat less** | which side, and *Until you are back in range* | – | undo, 10 s | Now |
@@ -49,7 +49,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
   fill has reached changes places, black and white. Letting go drains it; a notification over the app cancels it. Full: *Sending*, plain again.
 - **A choice nobody goes on with ends**: a minute without a press on the list or the amount, and the glucose is back (or the alert it began at), the half-chosen dose gone. An alert's own time doesn't count: the minute begins anew when Back shows the dose again.
 - **One press never mutes a low.** In Pebble's own notifications Down reads on, so people press it half asleep, and an app the phone has just opened gets a press meant for something else.
-  No button counts in the first second after the app opened by itself.
+  No button counts in the first second after the app opened by itself, nor after any screen that came by itself: *Logged* brings Select's *Undo* at a moment nobody can foresee.
 - **Any button ends an alert's vibration**, and does what it always does.
 - **An alert always says why it rings**: the value's range, or the alert's own name when the value is in range (a low alert at 80 with the range from 70). What Up opens, and its mark, go by the alert too, never by the value.
 - **A phone that takes no entries** (`log` null): the three kinds stay in the list, greyed, with *This phone can't add treatments*; the cursor starts at the first row that works.

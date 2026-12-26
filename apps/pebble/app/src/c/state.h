@@ -39,7 +39,7 @@ typedef struct {
   uint32_t pressed; // when a button last counted, ms
   uint8_t hours, period;
   bool phones; // they have been the phone's own
-  int8_t sel, rest, pen; // the chosen rows
+  int8_t sel, rest, pen; // the chosen rows; pen: -1 = none yet
   Row on;          // the chosen one of the list: rows above it come and go by themselves, and the phone changes their order
   // the amount
   uint8_t kind;
@@ -52,7 +52,7 @@ typedef struct {
   // the answers: what goes, waits or is done
   SkItem it;
   uint8_t said;    // DONE, LOST: SK_SAID_…; SK_NOTHING: there was no room for it in the outbox
-  bool gone;       // DONE: taken back before it went out
+  bool gone;       // DONE: taken back before it went out; with SK_SAID_PEN: skipped, the pen has it
   // the mute
   uint8_t side, length;
   bool muted;

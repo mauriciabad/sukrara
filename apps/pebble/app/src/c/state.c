@@ -34,6 +34,9 @@ static void hold_ends(void) {
   st.hold = HOLD_NONE;
 }
 
+static bool s_press; // a button brings what is shown now; else it came by itself, and no button counts at first
+static uint32_t guard(void) { return s_press ? 0 : GUARD_MS; }
+
 Screen st_top(void) { return st.stack[st.n - 1]; }
 
 static const SkPayload *now_(void) { return &pb_data()->payload; }
@@ -59,7 +62,7 @@ static void show(Screen s, Move m) {
   st.stack[st.n++] = s;
   st.move = m;
   st.since = st_ms();
-  st.guard = 0;
+  st.guard = guard();
   hold_ends();
 }
 
@@ -80,7 +83,7 @@ static void back(void) {
   if (st.n > 1) st.n--;
   st.move = MOVE_OUT;
   st.since = st_ms();
-  st.guard = 0;
+  st.guard = guard();
   hold_ends();
   if (st.news && browses()) unheard(false);
 }
@@ -91,7 +94,7 @@ static void home(void) {
   st.stack[0] = NOW;
   st.move = MOVE_OUT;
   st.since = st_ms();
-  st.guard = 0;
+  st.guard = guard();
   st.exit = st.by_phone;
   if (st.news) unheard(false);
 }
@@ -281,7 +284,7 @@ static void goes_mute(uint8_t act, uint8_t side, uint8_t min) { goes(pb_send_mut
 
 static void asks(const SkItem *it) {
   st.it = *it;
-  st.pen = 0;
+  st.pen = -1; // neither: each answer takes two buttons
 }
 
 // what wasn't done, on the screen that says so
@@ -347,7 +350,7 @@ static void unheard(bool opening) {
   if (rings & ~st.left) {
     st.kinds = rings;
     show(ALERT, opening ? MOVE_NONE : MOVE_IN);
-    if (!opening) st.guard = GUARD_MS;
+    st.guard = GUARD_MS;
     return;
   }
   for (int i = 0; i < o->n; i++) {
@@ -500,13 +503,16 @@ static void select(void) {
       if (undoable()) take_back();
       break;
     case PEN: {
+      if (st.pen < 0) break;
       bool anyway = st.pen == 1;
       pb_send_pen(st.it.id, anyway);
       const SkItem *it = sk_outbox_find(pb_outbox(), st.it.id);
       if (anyway && it) {
         goes(it, 0, 0);
       } else {
-        home();
+        st.gone = true; // said: the pen has it, this one isn't logged
+        st.said = SK_SAID_PEN;
+        swap(DONE, MOVE_IN);
       }
       break;
     }
@@ -560,7 +566,7 @@ static bool counts(void) {
   return true;
 }
 
-void st_press(Button b) {
+static void pressed(Button b) {
   if (!counts()) return;
   Screen s = st_top();
   if (b == BACK) {
@@ -591,6 +597,12 @@ void st_press(Button b) {
   } else {
     moves(b == UP ? -1 : 1);
   }
+}
+
+void st_press(Button b) {
+  s_press = true;
+  pressed(b);
+  s_press = false;
 }
 
 void st_long(Button b) {
@@ -662,7 +674,6 @@ void st_told(const SkNote *note) {
     }
   }
   swap(s, MOVE_IN);
-  if (s == PEN) st.guard = PRESS_MS;
 }
 
 static void drop(Screen s) {
@@ -700,6 +711,7 @@ void st_changed(void) {
     drop(ALERT);
     if (st_top() != top) { // over, or answered on the phone
       st.since = st_ms();
+      st.guard = GUARD_MS;
       st.move = MOVE_OUT;
       if (st.by_phone && st.n == 1) st.exit = true; // not from a dose being chosen or on its way
     }
@@ -731,7 +743,9 @@ void st_time(void) {
     case AMOUNT:
       if (st.hold == HOLD_FULL) {
         hold_ends();
+        s_press = true; // the hold brings it
         goes(pb_send_entry(st.kind, st.tenths, time(NULL) - st.ago * 60), SK_ASK_ENTRY, 0);
+        s_press = false;
       }
       break;
     case SENDING:
