@@ -173,6 +173,9 @@ class QuickTreatmentActivity : ComponentActivity() {
     internal var voice by mutableStateOf<VoiceInput?>(null)
         private set
 
+    /** The person closed the dialog, or saved. */
+    private var left = false
+
     /** Android's question about the microphone is up: its answer is read when the dialog is back in front. */
     private var askedMicrophone = false
 
@@ -663,6 +666,8 @@ class QuickTreatmentActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screen) }
+        // the countdown, the alarm's page or another app took the dialog away, not the person
+        if (isFinishing && !left) voice?.unsaid()?.let(module::unsaid)
         voice?.close()
         super.onDestroy()
     }
@@ -875,6 +880,7 @@ class QuickTreatmentActivity : ComponentActivity() {
      * snackbar for everything it saved. What is still shown isn't saved.
      */
     private fun close() {
+        left = true
         if (leaving) return
         if (stored.isEmpty()) {
             finish()
@@ -927,6 +933,7 @@ class QuickTreatmentActivity : ComponentActivity() {
 
     /** The dialog leaves (the countdown ends with it, the pen reader and the keyboard go), then [c] shows. */
     private fun leave(c: Confirmation) {
+        left = true
         endLock()
         stopPenReader()
         voice?.cancel()

@@ -1316,16 +1316,16 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] **Android's own microphone switch off** (Quick Settings › *Mic access*): what the person sees, Android's question or *Nothing was heard*. Write it down.
 - [ ] **Earphones**, wired and Bluetooth: which microphone hears; a sentence comes in whole from the first word, after the haptic.
 - [ ] A call, a voice recorder or music at the same time: the call isn't disturbed, the words come or the form says why not.
-- [ ] **A low while it listens** (docs/15, *Has it rung?*; nobody has heard it on a phone yet). Set *Low* above your glucose, open the form, tap the microphone and talk until the next
-      reading. The alert sounds as loud and as soon as without the microphone, it vibrates, the form says *An alert came…*, and the microphone is back after 3 s. The diagnostic log
-      says `low: rang`; *rang with Sukrara's own player: Android played nothing* means that the microphone didn't give way in time. Once each:
-  - [ ] *On this phone*, Google, and a phone whose speech service isn't Google's.
-  - [ ] An alert like an alarm, and one at notification volume.
-  - [ ] It has just started (*One moment…*), and it has just ended.
-  - [ ] Over the lock screen, where the alarm's page comes over the form.
-  - [ ] Bluetooth headphones on: whether they change to call mode as it listens, and that the alert comes out of the phone too.
-  - [ ] On a phone that follows someone.
-- [ ] While it listens, `adb shell dumpsys audio`: who holds the audio focus, and whether it is `GAIN_TRANSIENT_EXCLUSIVE`; and whether a volume or the phone's mode changed. For each recogniser.
+- [ ] **A low while it listens** (docs/15, *Has it rung?*; measured on emulators with Android 14 and 16, nobody has heard it on a phone yet). Set *Low* above
+      your glucose, open the form, tap the microphone, talk until the next reading. The alert sounds as loud and as soon as without the microphone, the form
+      says *An alert came…*, the microphone is back after 3 s. The diagnostic log says `low: rang`; *rang with Sukrara's own player: Android played nothing* means
+      that the microphone didn't give way in time. What only a phone can show:
+  - [ ] A phone whose speech service isn't Google's (a Samsung): `adb shell dumpsys audio` while it listens: who has the audio focus, and whether it is
+        `GAIN_TRANSIENT_EXCLUSIVE`.
+  - [ ] Bluetooth headphones on: whether they change to call mode, and that the alert comes out of the phone too.
+  - [ ] Whether the alert is as loud as ever, and whether speaking again after 3 s, with the alert still sounding, turns it down or gets it into the words.
+  - [ ] Over the lock screen, with the phone in the hand: the sound, then the alarm's page; then *Treatment not saved* with the words that were cut off.
+  - [ ] TalkBack on: the reason is read after the alert's sound, not under it.
 - [ ] After those 3 s, with the alert still up: say what you ate. Whether the rest of the alert's sound goes down as it starts to listen, and what of it gets into the words.
 - [ ] Home button, screen off, another app over it, turning the phone: the green dot goes at once, nothing is filled in afterwards.
 - [ ] **A phone without Google** (GrapheneOS): the microphone is greyed and says why. With another recogniser installed and chosen in Android's settings: its own name, and whether

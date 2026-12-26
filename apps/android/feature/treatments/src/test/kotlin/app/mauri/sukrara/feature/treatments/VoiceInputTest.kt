@@ -489,8 +489,10 @@ class VoiceInputTest {
             v.alertAhead(true)
             assertEquals(1, ears.gaveWay)
             assertFalse(v.listening)
-            assertEquals(VoiceResult("me he puesto 1", fail = VoiceFail.Alert), v.result)
-            assertEquals(listOf(true to false, false to false), host.listening)
+            assertEquals(VoiceResult("me he puesto 1", fail = VoiceFail.Alert, language = VoiceLanguage.Spanish), v.result)
+            // over the lock screen the time begins anew: to read that nothing was filled in
+            assertEquals(listOf(true to false, false to true), host.listening)
+            assertEquals("me he puesto 1", v.unsaid())
             // what the recogniser still says of it comes too late
             ears.hear(Heard.Said(listOf("me he puesto 18")))
             runCurrent()

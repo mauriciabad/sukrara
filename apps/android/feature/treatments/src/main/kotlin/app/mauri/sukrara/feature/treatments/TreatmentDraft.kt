@@ -120,10 +120,15 @@ interface DraftNotice {
     /** Shows it with [summary] (the entries as typed, e.g. *4.5u rapid insulin · 30g carbs*; empty = none valid). */
     fun show(summary: String)
 
+    /** [words] were being said when an alert came, and the dialog went with nothing of them in the form. */
+    fun unsaid(words: String)
+
     fun clear()
 
     object None : DraftNotice {
         override fun show(summary: String) = Unit
+
+        override fun unsaid(words: String) = Unit
 
         override fun clear() = Unit
     }
@@ -150,18 +155,21 @@ class AndroidDraftNotice(
     private val ctx: Context,
     private val ports: DraftNotificationPorts,
 ) : DraftNotice {
-    override fun show(summary: String) = ports.post { notice(summary) }
+    override fun show(summary: String) =
+        ports.post {
+            notice(
+                if (summary.isEmpty()) {
+                    ctx.getString(R.string.treatment_draft_tap)
+                } else {
+                    ctx.getString(R.string.treatment_draft_text, summary)
+                },
+            )
+        }
 
-    private fun notice(summary: String): Notification.Builder {
+    override fun unsaid(words: String) = ports.post { notice(ctx.getString(R.string.voice_unsaid, words)) }
+
+    private fun notice(text: String): Notification.Builder {
         val title = ctx.getString(R.string.treatment_draft_title)
-        val text =
-            if (summary.isEmpty()) {
-                ctx.getString(
-                    R.string.treatment_draft_tap,
-                )
-            } else {
-                ctx.getString(R.string.treatment_draft_text, summary)
-            }
         val open =
             PendingIntent.getActivity(
                 ctx,

@@ -599,11 +599,16 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   26 s if the recogniser never answers (*Couldn't listen*). A connection that fails in the middle fills in nothing: half a sentence may be another
   amount.
 - **An alert comes first**: a recogniser can keep an alert's sound away for as long as it listens (docs/15, *Has it rung?*). So as an alert is about to
-  sound, whoever's glucose it is and a test alert too, listening ends at once, before the alert is posted; the alert never waits for it. The words so
+  sound, whoever's glucose it is and a test alert too, and for every other notice of Sukrara's that sounds (the sensor's reminders, *Monitoring
+  stopped*, the set's reminders), listening ends at once, before the alert is posted; the alert never waits for it. The words so
   far stay to be read, and nothing of them is filled in (cut off, an 18 is a 1): *An alert came, so the microphone stopped and nothing was filled in.
   Tap it and say it again.* A sentence that was already whole goes in. For 3 s from there the microphone, and *Speak* in the options, are greyed: *An alert
   is about to sound. The microphone is back in a moment.* **Then it can be used again, with the alert still up**: what you eat for a low is said just then.
   Each repeat ends it again. The alert's sound may get into the sentence then. It has no words, what is heard is shown, and *Save* is a press.
+  Over the lock screen the countdown starts anew, to read that nothing was filled in; if the form goes by itself then (the time, the alarm's page, another app),
+  *Treatment not saved* says so: *An alert came while you said “me he puesto 1”. Nothing was saved. Tap to add it.* It goes with the next treatment that is saved.
+  Measured on Android 14 and 16 with Google's recogniser: the alert sounds 0.8 to 1.1 s after its post, as without the microphone (up to 1.45 s on a locked,
+  busy phone); without this it was 3.0 to 3.4 s, and *Sensor ended* made no sound. Android's own recogniser on the phone keeps no sound away.
 - **Over the lock screen** it works the same once Android has given the microphone. What Android has to ask needs the unlock first: the first *Speak*,
   *Download*, *Android settings*. The countdown stands still while it listens and while the options are read (they show no ring). With something filled
   in it starts anew, to look at it; after listening for nothing it goes on where it was, so noise in a pocket adds no time; after the options at least 5 s are

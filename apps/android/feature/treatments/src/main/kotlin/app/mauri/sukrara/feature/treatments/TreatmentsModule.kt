@@ -181,7 +181,7 @@ class TreatmentsModule(
         val added =
             scope.async {
                 try {
-                    log.add(entries, at).also { if (fromDraft) forgetDraft() }
+                    log.add(entries, at).also { if (fromDraft || draft() == null) forgetDraft() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -296,6 +296,11 @@ class TreatmentsModule(
                 draftNotice.show(summary)
             }
         }
+    }
+
+    /** The dialog went with [words] cut off by an alert: *Treatment not saved* says so, until the next one is saved. */
+    fun unsaid(words: String) {
+        scope.launch { runCatching { if (draft() == null) draftNotice.unsaid(words) } }
     }
 
     /** The draft was saved or discarded: it is no longer offered (store and notification). */

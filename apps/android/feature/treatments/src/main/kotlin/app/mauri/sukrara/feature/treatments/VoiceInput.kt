@@ -284,8 +284,12 @@ class VoiceInput(
         runCatching { ears.giveWay() }
         if (!listening || whole) return
         result = failed(VoiceFail.Alert, words)
-        stopped(filled = false)
+        // over the lock screen: the time anew, to read that nothing of it is in the form
+        stopped(filled = words.isNotBlank())
     }
+
+    /** The words an alert cut off and nobody has said again: gone with the dialog, they would look logged ([VoiceFail.Alert]). */
+    fun unsaid(): String? = result?.takeIf { it.fail == VoiceFail.Alert }?.words?.ifBlank { null }
 
     fun close() {
         cancel()

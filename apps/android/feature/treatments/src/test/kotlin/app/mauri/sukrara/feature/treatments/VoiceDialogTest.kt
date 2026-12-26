@@ -214,6 +214,48 @@ class VoiceDialogTest {
         assertEquals(1, ears.tookSound.get())
     }
 
+    /** Cut off by an alert over the lock screen, and the dialog goes by itself: a dose nobody logged is said, until one is saved. */
+    @Test fun whatAnAlertCutOffIsSaidWhenTheDialogGoesByItself() {
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Widget)).use { scenario ->
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-voice").fetchSemanticsNodes().isNotEmpty() }
+            cutOff()
+            // the countdown, the alarm's page
+            scenario.onActivity { it.finish() }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("me he puesto 1", app.unsaid)
+        open {
+            say("me he puesto 18 de lenta")
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+        }
+        assertEquals(null, app.unsaid)
+        assertEquals(listOf(TreatmentKind.LongInsulin to 18.0), log())
+    }
+
+    /** The person closed it: they have seen it. */
+    @Test fun whatAnAlertCutOffIsNotSaidToWhoClosedIt() {
+        open {
+            cutOff()
+            compose.onNodeWithText("Cancelar").performClick()
+            compose.waitForIdle()
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(null, app.unsaid)
+    }
+
+    private fun cutOff() {
+        listen()
+        ears.hear(Heard.Ready, Heard.Words("me he puesto 1"))
+        compose.waitForIdle()
+        app.ringAhead.value = true
+        compose.waitForIdle()
+        app.ringAhead.value = false
+        compose.waitForIdle()
+        compose.onNodeWithTag("treatment-heard").assertExists()
+    }
+
     @Test fun aCorrectedKindSavesOneTreatment() =
         open {
             say("18 de rápida")
