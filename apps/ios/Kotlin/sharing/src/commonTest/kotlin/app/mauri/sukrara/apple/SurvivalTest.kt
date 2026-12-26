@@ -100,6 +100,7 @@ class SurvivalTest {
                 handled,
                 log,
                 network,
+                radio = null,
                 testRelays = listOf("ws://127.0.0.1:1"),
                 failed = { line -> noted.update { it + line } },
                 tell = { now.value = it },
@@ -108,7 +109,7 @@ class SurvivalTest {
         /** One's own glucose, and the first invite, which makes the identity. */
         suspend fun begin() {
             sharing.history("me", "sensor")
-            sharing.name("Example") {}
+            sharing.me("Example", null) {}
             assertEquals(Outcome.Done, invite())
             until(sent) { it > 0 }
             events!!.message("""["NOTICE","made up"]""")

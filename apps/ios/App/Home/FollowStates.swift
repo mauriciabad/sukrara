@@ -144,6 +144,7 @@ struct FollowingView: View {
                     Text("You decide what this iPhone sees and adds, in Settings › Sharing on your other phone.")
                 }
             }
+            FollowedNearbySection()
             Section {
                 Button("Stop Following", role: .destructive) { isAsking = true }
                     .confirmationDialog(

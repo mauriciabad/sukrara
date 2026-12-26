@@ -27,6 +27,7 @@ extension Words {
     /// Which invite they used, and when they asked.
     static func used(_ request: FollowRequest, now: Date) -> String {
         let asked = moment(request.asked, now: now)
+        if request.isNearby { return String(localized: "Beside this iPhone · \(asked)", table: "Nearby") }
         return request.label.isEmpty
             ? String(localized: "An invite of yours · \(asked)") : "\(invite(for: request.label)) · \(asked)"
     }

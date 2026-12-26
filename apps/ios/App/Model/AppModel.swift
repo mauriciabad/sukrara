@@ -107,8 +107,8 @@ final class AppModel {
     /// Where home's graph looks.
     @ObservationIgnored let graph: GraphLook
 
-    @ObservationIgnored private let logic: any Logic
-    @ObservationIgnored private let device: any Phone
+    @ObservationIgnored let logic: any Logic
+    @ObservationIgnored let device: any Phone
     @ObservationIgnored private let clock: () -> Date
 
     init(logic: any Logic, phone: any Phone, clock: @escaping () -> Date = { Date.now }) {
@@ -510,7 +510,7 @@ final class AppModel {
         await readPhone()
     }
 
-    private func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
+    func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
         if case .failure(let why) = answer { Problem(doing: doing, why: why) } else { nil }
     }
 }

@@ -67,7 +67,7 @@ final class ThisPhone: NSObject, Phone {
     func finishSetUp() { UserDefaults.standard.set(true, forKey: Self.setUpKey) }
 
     /// iOS asks when the first manager is made; its state comes once the person has answered.
-    private func askForBluetooth() async {
+    func askForBluetooth() async {
         guard CBManager.authorization == .notDetermined else { return }
         await withCheckedContinuation { continuation in
             asked = continuation

@@ -49,10 +49,13 @@ internal class Outgoing(
             }
         }
 
+    /** Nothing of the glucose, not even encrypted, while nobody may read it. */
+    fun mayGo(event: SignedEvent): Boolean = event.kind !in ABOUT_GLUCOSE || event.pubkey == identity() || isRead()
+
     override fun publish(event: SignedEvent) {
         val isReading = event.kind == Wire.KIND_LIVE && isReadingNext
         if (isReading) isReadingNext = false
-        if (event.kind in ABOUT_GLUCOSE && event.pubkey != identity() && !isRead()) return
+        if (!mayGo(event)) return
         val at = now()
         sent.update { s ->
             // what no relay took in that time comes again with the next connection, and nobody waits for it now

@@ -62,6 +62,8 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var backup = SharingBackup()
     /// The identity is being replaced; until it is, `cancelReplace()` keeps it.
     var telling: TellingFollowers?
+    /// Over Bluetooth; nil = this iPhone, or this version, can't.
+    var nearby: SharingNearby?
 
     /// Entries, readings and alerts go out now, or as soon as there is internet.
     var shares: Bool {
@@ -107,6 +109,8 @@ nonisolated struct FollowRequest: Equatable, Identifiable, Sendable {
     /// The invite they used: its page goes on by itself.
     var invite: SentInvite.ID
     var picture: Avatar?
+    /// Asked beside this iPhone (`pairNearby`): `code` has six digits, and both people compare them.
+    var isNearby = false
 }
 
 nonisolated struct SentInvite: Equatable, Identifiable, Sendable {
@@ -163,6 +167,22 @@ protocol Sharing: AnyObject {
     func cancelReplace()
     /// In `older`: who is on this iPhone's list follows.
     func goOnWithOlderList() async -> Answer
+
+    /// The switch of Bluetooth alone.
+    func set(nearby: Bool) async -> Answer
+    /// For 10 minutes, or until `endPairing`, whoever is beside this iPhone can ask to follow without a link. The first one ever
+    /// makes the identity and needs `name`, as `invite`.
+    func pairNearby() async -> Answer
+    func endPairing() async
+    /// The person allowed Bluetooth just now.
+    func bluetoothAllowed()
+}
+
+extension Sharing {
+    func set(nearby: Bool) async -> Answer { .failure(.noLogic) }
+    func pairNearby() async -> Answer { .failure(.noLogic) }
+    func endPairing() async {}
+    func bluetoothAllowed() {}
 }
 
 extension SentInvite {

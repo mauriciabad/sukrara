@@ -40,6 +40,12 @@ protocol Desk: AnyObject {
     var accounts: any Accounts { get }
     /// Which pump, whose, and Medtrum's account (`Logic.pumps`).
     var pumps: any Pumps { get }
+    /// Following somebody beside this iPhone (`Logic.nearby`).
+    var nearby: any NearbyFollowing { get }
+}
+
+extension Desk {
+    var nearby: any NearbyFollowing { NobodyNearby.shared }
 }
 
 extension Desk {

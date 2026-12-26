@@ -36,7 +36,7 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
 /// THE one place that knows where the glucose comes from: which source is on, the change from one to the next, the
 /// accounts and the follower. The hub hears one stream (`SourceNews`), always of one person. The rule of a change: the
 /// source in use goes on, with its alerts, until the new one gives glucose, or until it is silent itself.
-final class SourceDesk: Desk, Accounts {
+final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// A source that runs: in use, or waiting to be.
     private final class Running {
         let read: SourceChoice.Read
@@ -119,7 +119,8 @@ final class SourceDesk: Desk, Accounts {
         pumpDesk = PumpDesk(places: places, clock: clock)
         follower = FollowerRuntime(
             secrets: places.secrets, stores: .files(places.paths, clock: clock), crypto: NostrSDKCrypto(), clock: clock,
-            me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays)
+            me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays, makeNearby: places.nearby,
+            nearbyStays: true)
     }
 
     /// iOS gives no app the phone's own name: what the wearer sees until the person types theirs.
@@ -694,11 +695,20 @@ final class SourceDesk: Desk, Accounts {
             if case .failure(let why) = await lookUp(invite: invite.link) { return .failure(why) }
         }
         guard let found = invites[invite.link] else { return .failure(.notAnInvite) }
+        return await join(found.identity, whose: whose, as: name) { [follower] () async throws(FollowerJoinError) in
+            try await follower.join(invite: found)
+        }
+    }
+
+    /// `ask` makes this iPhone's key and asks `identity`, over the internet or beside their phone.
+    private func join(
+        _ identity: String, whose: Whose, as name: String, ask: () async throws(FollowerJoinError) -> Void
+    ) async -> Answer {
         // one person at a time: the page said that whoever is followed or was asked is left for this one
-        let isInstead = isAskedOrFollowed && follow.identity != found.identity
+        let isInstead = isAskedOrFollowed && follow.identity != identity
         if isInstead, !(await makeRoom()) { return .failure(.notStored) }
         await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: picture)
-        do { try await follower.join(invite: found) } catch {
+        do { try await ask() } catch {
             // left already: nobody is followed then, and another source goes on
             if isInstead, choice.current == nil { _ = await none() }
             if isInstead, choice.next?.kind == .sukrara, change({ $0.next = nil }) { await drop() }
@@ -707,8 +717,8 @@ final class SourceDesk: Desk, Accounts {
         }
         (openedLink, openedInvite) = (nil, nil)
         invites = [:]
-        _ = change { $0.follows = found.identity }
-        let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: found.identity))
+        _ = change { $0.follows = identity }
+        let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: identity))
         // asked, and this iPhone couldn't keep that it is the source: better not asked at all
         if case .failure = answer { await follower.unfollow(keepHistory: false) }
         return answer
@@ -722,6 +732,31 @@ final class SourceDesk: Desk, Accounts {
         await follower.setProfile(name: me.name.orNil ?? Self.phoneName, avatar: picture)
         tellLink()
         return .success(())
+    }
+
+    // MARK: Nearby
+
+    var nearby: any NearbyFollowing { self }
+
+    func search(nearby isOn: Bool) async { await follower.searchNearby(isOn) }
+
+    func bluetoothAllowed() async { await follower.nearbyAllowed() }
+
+    func join(nearby offer: PhoneNearby, whose: Whose, as name: String) async -> Answer {
+        guard isOpen else { return .failure(.notStored) }
+        guard let found = follow.nearbyOffer, found.invite.identity == offer.of else { return .failure(.used) }
+        return await join(found.invite.identity, whose: whose, as: name) {
+            [follower] () async throws(FollowerJoinError) in try await follower.joinNearby(found)
+        }
+    }
+
+    func compared(isSame: Bool) async -> Answer {
+        guard isSame else {
+            // whoever answered isn't who is beside the person: nothing of theirs was used, and nobody is told
+            guard await follower.confirmNearby(same: false) else { return .failure(.used) }
+            return await stopFollowing()
+        }
+        return await follower.confirmNearby(same: true) ? .success(()) : .failure(.used)
     }
 
     /// Also takes back a request, and forgets one that ended without a yes.
@@ -1103,7 +1138,7 @@ final class SourceDesk: Desk, Accounts {
         var link = follow.linkFacts(at: clock.now, me: follow.me, opened: openedInvite)
         // its last goodbye is under way
         if choice.isLeaving { link.state = .none }
-        if !isOnline { link.path = .offline }
+        if !isOnline, link.path != .nearby { link.path = .offline }
         guard told.link != link else { return }
         told.link = link
         tell?(.link(link))

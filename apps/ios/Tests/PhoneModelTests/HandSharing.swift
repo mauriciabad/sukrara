@@ -33,6 +33,13 @@ final class HandSharing: SharingEngine {
         self.me = me
         lines.append("goes on \(isOn ? "on" : "off") \(me?.name ?? "-")")
     }
+    /// Whether anything may go out over Bluetooth, once it was said.
+    private(set) var isNearby: Bool?
+    func goesOn(nearby: Bool) { isNearby = nearby }
+    func set(nearby: Bool) async -> Answer {
+        isNearby = nearby
+        return yes
+    }
     func wasPutBack() { lines.append("was put back") }
     /// The identity's name and key; nil = it has none.
     var identity: (name: String, key: String)? = ("Sukrara · npub1a", "nsec1a")

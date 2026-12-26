@@ -11,6 +11,8 @@ import Synchronization
 /// What the person chose of sharing, and this iPhone keeps (the followers and the identity are the engine's).
 nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var isOn = true
+    /// Over Bluetooth too; nil = never changed, which is on.
+    var nearby: Bool?
     var name: String?
     var picture: Avatar?
     /// The identity is in the person's keychain in iCloud; nil = nothing else was chosen.
@@ -99,6 +101,7 @@ final class LiveShare: Sharing {
             } ?? [:]
         // before a word of the glucose: with the switch off nothing may leave, not even at a start
         engine.goesOn(isOn: chosen.isOn, me: chosen.name.map { Me(name: $0, picture: chosen.picture) })
+        engine.goesOn(nearby: chosen.nearby ?? true)
         if chosen.isMarked == true, !thisIPhone.isMarked { engine.wasPutBack() }
     }
 
@@ -408,6 +411,14 @@ final class LiveShare: Sharing {
         guard await change({ $0.isOn = on }) else { return .failure(.notStored) }
         return await engine.set(on: on)
     }
+
+    func set(nearby: Bool) async -> Answer {
+        guard await change({ $0.nearby = nearby }) else { return .failure(.notStored) }
+        return await engine.set(nearby: nearby)
+    }
+    func pairNearby() async -> Answer { await engine.pairNearby() }
+    func endPairing() async { await engine.endPairing() }
+    func bluetoothAllowed() { engine.bluetoothAllowed() }
 
     func stop() async -> Answer { await engine.stop() }
     func goOn() async -> Answer { await engine.goOn() }

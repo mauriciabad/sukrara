@@ -94,6 +94,8 @@ public actor FollowerRuntime: FollowerService {
     private var me: Profile
     private let makeRelays: RelayFactory
     private let makeNearby: NearbyFactory?
+    /// An iPhone's: Bluetooth goes on when the relays rest or connect again, for its words are what wakes the app then.
+    private let nearbyStays: Bool
     private let sleep: @Sendable (Double) async throws -> Void
     /// Carries *Stop following*'s `leave` to the wearer until two relays keep it (PROTOCOL-v2 "Leave").
     private let leaver: LeaveSender
@@ -112,6 +114,8 @@ public actor FollowerRuntime: FollowerService {
     private var nearby: (any NearbyTransport)?
     private var nearbyTask: Task<Void, Never>?
     private var nearbyState: NearbyState?
+    /// The phone nearby that got the request, and whose it was (`greet`).
+    private var greeted: (phone: UUID, follower: SecretKeyHex)?
     /// The relays connected now (from the pool's connection events); nil until the first one, after each connect.
     private var connectedRelays: Set<String>?
     private var nearbyOffer: NearbyOffer?
@@ -152,7 +156,7 @@ public actor FollowerRuntime: FollowerService {
     public init(
         secrets: any SecretStoring, account: String = KeychainStore.followerAccount, stores: FollowerStores,
         crypto: any NostrCrypto, clock: any TimeSource, me: Profile, makeRelays: @escaping RelayFactory,
-        makeNearby: NearbyFactory? = nil,
+        makeNearby: NearbyFactory? = nil, nearbyStays: Bool = false,
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         leaveRelays: RelayFactory? = nil
     ) {
@@ -164,6 +168,7 @@ public actor FollowerRuntime: FollowerService {
         self.me = me
         self.makeRelays = makeRelays
         self.makeNearby = makeNearby
+        self.nearbyStays = nearbyStays
         self.sleep = sleep
         leaver = LeaveSender(
             store: stores.leaves, crypto: crypto, clock: clock, makeRelays: leaveRelays ?? makeRelays, sleep: sleep)
@@ -313,11 +318,19 @@ public actor FollowerRuntime: FollowerService {
     /// left open would only be found dead (an iPhone; a Mac never rests).
     public func rest() async {
         guard !stopped, session != nil else { return }
-        await serially(.disconnect)
+        await serially(.rest)
         persist(force: true)
     }
 
-    private enum ConnectionChange { case connect, disconnect, reconnect }
+    /// The person allowed Bluetooth just now: it is looked at again.
+    public func nearbyAllowed() async {
+        guard nearby != nil else { return }
+        await stopNearby()
+        if session != nil || searchingNearby { startNearby() }
+        await publishSnapshot()
+    }
+
+    private enum ConnectionChange { case connect, disconnect, reconnect, rest }
 
     /// Runs `change` after every earlier connection change has finished.
     private func serially(_ change: ConnectionChange) async {
@@ -329,8 +342,12 @@ public actor FollowerRuntime: FollowerService {
             case .disconnect: await disconnect()
             case .reconnect:
                 reconnectQueued = false
-                await disconnect()
+                await disconnect(isForNow: true)
                 await connect()
+            case .rest:
+                await disconnect(isForNow: true)
+                // how the glucose comes now
+                await publishSnapshot()
             }
         }
         lifecycle = task
@@ -676,7 +693,7 @@ public actor FollowerRuntime: FollowerService {
         }
     }
 
-    private func disconnect() async {
+    private func disconnect(isForNow: Bool = false) async {
         expiryTask?.cancel()
         expiryTask = nil
         relayTask?.cancel()
@@ -687,10 +704,16 @@ public actor FollowerRuntime: FollowerService {
         relays = nil
         subscribed = [:]
         connectedRelays = nil
+        if isForNow, nearbyStays { return }
         await stopNearby()
     }
 
     private func startNearby() {
+        if let nearby, nearbyStays {
+            let identity = nearbyIdentity
+            Task { await nearby.update(identity: identity) }
+            return
+        }
         guard nearby == nil, let makeNearby, !stopped else { return }
         let transport = makeNearby(nearbyIdentity)
         nearby = transport
@@ -753,6 +776,7 @@ public actor FollowerRuntime: FollowerService {
         case .event(let signed): await receive(signed)
         case .state(let state):
             nearbyState = state
+            if state == .searching { greeted = nil }
             await publishSnapshot()
         case .info(let info, let owner, let phone):
             // nobody followed or a follow that ended: phones offering *Pair nearby* are listed (#181)
@@ -778,7 +802,27 @@ public actor FollowerRuntime: FollowerService {
                 }
             } else if owner == .other {
                 await nearby?.leave(phone: phone, for: Self.nearbyLeaveOther)  // another wearer's phone
+            } else if owner == .ours {
+                await greet(phone)
             }
+        }
+    }
+
+    /// Their phone proved itself just now: without internet it gets here what no relay took. Once a connection's key: each
+    /// HELLO has an INFO, and what is sent twice changes nothing there.
+    private func greet(_ phone: UUID) async {
+        guard let nearby, var session, greeted?.phone != phone || greeted?.follower != session.state.follower else {
+            return
+        }
+        greeted = (phone, session.state.follower)
+        if session.state.status == .requested, session.state.pair?.code == nil,
+            let request = try? session.requestAccess(now: now)
+        {
+            self.session = session
+            persist(force: true)
+            if !(await nearby.send(request)) { greeted = nil }
+        } else {
+            await resendUnsentTreatments()
         }
     }
 

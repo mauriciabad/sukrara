@@ -9,8 +9,8 @@
     },
     "NSBluetoothAlwaysUsageDescription" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sensor sends its readings over Bluetooth, also while Sukrara is closed." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu sensor envía sus lecturas por Bluetooth, también con Sukrara cerrada." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Readings come from your sensor, and go between phones near each other, over Bluetooth, also while Sukrara is closed." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las lecturas llegan de tu sensor, y pasan entre móviles cercanos, por Bluetooth, también con Sukrara cerrada." } }
       }
     },
     "NSCameraUsageDescription" : {

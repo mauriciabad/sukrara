@@ -50,7 +50,7 @@
 	<key>NSAlarmKitUsageDescription</key>
 	<string>The alerts you set to ring like an alarm sound in silent mode and Focus too.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Your sensor sends its readings over Bluetooth, also while Sukrara is closed.</string>
+	<string>Readings come from your sensor, and go between phones near each other, over Bluetooth, also while Sukrara is closed.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Sukrara writes your glucose, insulin and carbs into Health, for the apps you let read them there.</string>
 	<key>SukraraHealthKit</key>
@@ -63,6 +63,7 @@
 	<array>
 		<string>audio</string>
 		<string>bluetooth-central</string>
+		<string>bluetooth-peripheral</string>
 		<string>fetch</string>
 		<string>processing</string>
 	</array>

@@ -110,6 +110,8 @@ protocol Logic: AnyObject {
     var sharing: any Sharing { get }
     /// How the others see you: your followers, and whoever you follow.
     func set(me: Me) async -> Answer
+    /// Asking somebody beside this iPhone.
+    var nearby: any NearbyFollowing { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
     /// What the packages add, one each.
@@ -119,6 +121,7 @@ protocol Logic: AnyObject {
 extension Logic {
     var fileDesk: FileDesk? { nil }
     func set(me: Me) async -> Answer { await sharing.set(me: me) }
+    var nearby: any NearbyFollowing { NobodyNearby.shared }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }
@@ -131,6 +134,8 @@ protocol Phone: AnyObject {
     var isSetUp: Bool { get }
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
+    /// Bluetooth alone; once it was answered iOS asks no more.
+    func askForBluetooth() async
     func finishSetUp()
     /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have for it,
     /// and like an alarm or as a notification.
@@ -140,6 +145,7 @@ protocol Phone: AnyObject {
 }
 
 extension Phone {
+    func askForBluetooth() async {}
     func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {}
     func stopTryingAlert() {}
 }
