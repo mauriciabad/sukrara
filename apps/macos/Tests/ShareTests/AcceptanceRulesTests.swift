@@ -12,12 +12,12 @@ import Testing
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 
-    func session(status: LinkStatus = .requested) throws -> FollowerSession {
+    func session(status: LinkStatus = .requested, clock: (any TimeSource)? = nil) throws -> FollowerSession {
         var state = FollowerState(
             follower: v.secret("F"), identity: v.pub("I"), token: "t", code: "0000", pair: nil,
             me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
         state.status = status
-        return try FollowerSession(state: state, crypto: crypto, clock: nil)
+        return try FollowerSession(state: state, crypto: crypto, clock: clock)
     }
 
     @Test func ogsScenario() throws {
@@ -190,8 +190,7 @@ import Testing
     @Test func aReadingIsTakenInWithThisMacsClockBehind() throws {
         let device = FakeClock(Date(timeIntervalSince1970: TimeInterval(v.now - 1800)), steady: true)
         let clock = HeardClock(device)
-        var follower = try session()
-        follower.clock = clock
+        var follower = try session(clock: clock)
         func now() -> Int { Int(clock.now.timeIntervalSince1970) }
         _ = follower.receive(v.event("key-1"), now: now())
         _ = follower.receive(v.event("roster-1"), now: now())
