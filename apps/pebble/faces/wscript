@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Built by apps/pebble/build.sh, which puts apps/pebble/shared and gen beside src/c first. SK_PROFILES: which payloads a face
 # reads (gen/sk_payload.h), a bit each: the face's.
+import os
+
 top = '.'
 out = 'build'
 PROFILES = {}
@@ -27,6 +29,8 @@ def build(ctx):
         ctx.env.append_value('CFLAGS', ['-Wextra', '-Wno-unused-parameter', '-Wno-error=format-truncation',
                                         '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS),
                                         '-I' + ctx.path.find_dir('src/c/shared').abspath(), '-I' + ctx.path.find_dir('src/c/gen').abspath()])
+        if os.environ.get('SK_SCREENS'):  # apps/pebble/test/screens
+            ctx.env.append_value('CFLAGS', ['-include', ctx.path.find_node('src/c/screens.h').abspath()])
         elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=elf, bin_type='app')
         binaries.append({'platform': platform, 'app_elf': elf})

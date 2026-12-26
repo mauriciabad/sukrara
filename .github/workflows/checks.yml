@@ -652,12 +652,14 @@ jobs:
   # poc/ changed never ran. Its Python reference still runs in `rules` (sync_crosscheck.py).
 
   # The Pebble apps (apps/pebble; docs/DEVELOPMENT.md › Pebble). The rules first: they need no SDK and take seconds. Then the
-  # four files, every watch in each, with the memory each must have left. No account and no secret: nothing is published here.
+  # four files, every watch in each, with the memory each must have left; then the faces' screens, drawn by each watch's own software
+  # in its emulator (apps/pebble/test/screens): the approved pictures, the stack, no text cut. No account and no secret: nothing is
+  # published here.
   pebble:
     needs: changes
     if: needs.changes.outputs.pebble == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The generated files, the contracts' cases and damaged messages over the C and the plugin
@@ -672,6 +674,25 @@ jobs:
           path: apps/pebble/dist
           if-no-files-found: error
           retention-days: 90
+      - name: What the emulators need
+        if: success() || failure()
+        run: sudo apt-get update -q >/dev/null; sudo apt-get install -yq libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0 >/dev/null
+      - name: The faces' screens on every watch
+        if: success() || failure()
+        run: |
+          python="$(uv tool dir)/pebble-tool/bin/python" bad=0
+          for app in hills tilt; do
+            apps/pebble/build.sh "$app" --screens > "$RUNNER_TEMP/build.txt" 2>&1 || { tail -40 "$RUNNER_TEMP/build.txt"; exit 1; }
+            "$python" apps/pebble/test/screens/screens.py "$app" aplite,basalt,chalk,diorite,emery,flint,gabbro "$RUNNER_TEMP/screens" --jobs 4 || bad=1
+          done
+          exit $bad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: pebble-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 14
 
   # A new version of a Pebble app (its package.json changed): GitHub signs that this run built these files from this commit. A .pbw
   # has no signature of its own; pebble-store.yml sends none without this one, and anybody can check it (`gh attestation

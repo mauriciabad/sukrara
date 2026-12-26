@@ -24,7 +24,7 @@ PERMISSIONS = {"app": [], "hills": [], "tilt": [], "plugin": ["LocalNetwork"]}
 # PebbleProcessInfo (the SDK's pebble_process_info.h): the magic, three versions, the load size, the entry, a checksum, the
 # name, the company, the icon, the symbols, the flags, the relocations, the UUID, the resources' checksum and time, the size
 INFO = struct.Struct("<8s6sHII32s32sIIII16sIIH")
-TEST_WORDS = [b"sk_flat", b"SK_CASES", b"check.c doesn't know"]
+TEST_WORDS = [b"drawn, stack", b"sk_flat", b"SK_CASES", b"check.c doesn't know"]
 
 
 def entry(app):
