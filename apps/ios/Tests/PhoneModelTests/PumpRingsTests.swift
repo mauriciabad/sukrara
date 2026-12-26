@@ -161,25 +161,21 @@ struct PumpRingsTests {
         #expect(world.logic.own.rings.isEmpty, "no pump any more: it is asked again with the next one")
     }
 
-    /// A sensor that this iPhone reads itself is no pump's: it can't ring for this glucose, so a low rings here, the answer goes
-    /// and home doesn't ask.
-    @Test func withItsOwnSensorNoPumpRingsForALow() async {
+    /// The sensor read by this iPhone itself changes nothing about the answer (SPEC §2): it holds, is kept, and home asks where
+    /// nobody answered.
+    @Test func withItsOwnSensorTheAnswerStays() async {
         let world = await world(about: .tandem, from: .dexcomShare)
         let care = world.logic.parts.pump.care
         await world.tell(.pumpUse(PumpFacts(pump: .tandem, isAnswered: true, person: .yours)))
-        #expect(world.logic.alerts.ringSettings.rings == [.pump])
         await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
-        #expect(world.logic.alerts.ringSettings.rings.isEmpty && care.alarmPump == nil)
-        await fall(world, to: 62, pump: false)
-        #expect(world.notifier.rang.contains("low"))
         await world.logic.settled()
-        #expect(world.logic.own.rings.isEmpty && !care.asksWhereAlertsRing(world.logic.own))
+        #expect(care.alarmPump == .tandem && world.logic.alerts.ringSettings.rings == [.pump])
+        #expect(world.logic.own.rings == [.pump] && !care.asksWhereAlertsRing(world.logic.own))
 
-        // the same kept answer, from a file or the version before
         var rules = world.logic.own
-        (rules.rings, rules.ringsPump) = ([.pump], PumpSystem.tandem.rawValue)
+        (rules.rings, rules.ringsPump) = ([], "")
         _ = await world.logic.set(alerts: rules)
-        #expect(world.logic.alerts.ringSettings.rings.isEmpty)
+        #expect(care.asksWhereAlertsRing(world.logic.own))
     }
 
     /// One's own glucose from one's own other phone: that one rings by its own answer, this one as it is set.
