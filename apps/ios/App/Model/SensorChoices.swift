@@ -84,7 +84,10 @@ nonisolated struct SensorChoices: Codable, Equatable, Sendable {
 
 nonisolated extension SourceKind {
     /// The same source of the Mac's list, which knows what each says of a sensor; nil = this iPhone reads the sensor itself.
-    var shared: SukraraCore.SourceKind? { SukraraCore.SourceKind(rawValue: contract) }
+    /// Not by `contract`: followers know Juggluco by another name.
+    var shared: SukraraCore.SourceKind? {
+        SukraraCore.SourceKind(rawValue: self == .lanJuggluco ? rawValue : contract)
+    }
 
     /// Where a new sensor is started that the source doesn't speak of.
     fileprivate var renew: SensorRenew? { self == .dexcomShare ? .dexcomApp : .itsApp }

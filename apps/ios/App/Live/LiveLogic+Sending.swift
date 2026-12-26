@@ -152,21 +152,25 @@ final class SendingPart: HubPart, SendingAsks {
 
     /// The files as the uploads read them.
     @MainActor private final class HubHistories: UploadHistories {
+        // an upload may ask after the hub has gone; asked before, both stay until the answer
         private weak let part: SendingPart?
-        init(_ part: SendingPart) { self.part = part }
+        private weak let hub: LiveLogic?
+        init(_ part: SendingPart) { (self.part, hub) = (part, part.hub) }
 
         @MainActor func readings(in history: String, from: Date, to: Date) async -> [Reading] {
-            guard let part, let files = await part.files(of: history) else { return [] }
+            guard let hub, let part, let files = await part.files(of: history) else { return [] }
+            defer { withExtendedLifetime(hub) {} }
             let told = part.told
             // a trend is worked out from the readings before it
             let stored = try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to)
-            let trend = part.hub.look.config.usedTrend
+            let trend = hub.look.config.usedTrend
             let found = await Readings.outgoing(stored ?? [], from: from, files.log.earlier, trend)
             return part.told?.key == told?.key ? found : []
         }
 
         @MainActor func entries(in history: String, since: Date) async -> [SentEntry] {
-            guard let part, let kept = await part.files(of: history)?.log else { return [] }
+            guard let hub, let part, let kept = await part.files(of: history)?.log else { return [] }
+            defer { withExtendedLifetime(hub) {} }
             return part.entries(of: kept, since: since)
         }
     }

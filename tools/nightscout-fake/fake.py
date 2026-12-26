@@ -244,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
                 if f"find[{key}]" in query:
                     docs = [d for d in docs if d.get(key) == query[f"find[{key}]"]]
             return self.answer(200, sorted(docs, key=lambda d: d["created_at"], reverse=True)[:count])
+        if path == "/api/v1/status.json":
+            return self.answer(200, {"status": "ok", "name": "nightscout", "version": "15.0.3"})
         if path == "/api/v1/devicestatus.json":
             since = epoch(query.get("find[created_at][$gte]", iso(0)))
             return self.answer(200, [d for d in status(self.other) if epoch(d["created_at"]) >= since][:count])

@@ -305,7 +305,7 @@ import Testing
         p.engine.answers = false
         p.world.logic.cameToFront()
         #expect(p.engine.told.last == .look)
-        #expect(p.world.held.open == 1)
+        #expect(p.world.held.open(for: "libreview") == 1)
         await p.world.logic.wake(atMost: 0)
         #expect(p.engine.told.filter { $0 == .look }.count == 2)
         p.engine.waiting.forEach { $0() }

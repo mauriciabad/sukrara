@@ -76,7 +76,11 @@ final class PumpHubPart: HubPart, PumpAsks {
         if let set = care.checklist { hub.alerts.setPumpSet(set) }
         // in no turn of the hub's line: it waits for all settings, and no reading waits for those
         if care.isAboutAnother(hub.own) {
-            Task { [weak self, weak hub] in if hub != nil { await self?.forgetRings() } }
+            Task { [weak self, weak hub] in
+                guard let self, let hub else { return }
+                await forgetRings()
+                withExtendedLifetime(hub) {}
+            }
         }
         // how long the pump's data counts moved: what iOS was given to ring later goes by it
         if !hub.own.rings.isEmpty, care.now != before || care.now.use != asked { hub.alerts.ringsMoved() }

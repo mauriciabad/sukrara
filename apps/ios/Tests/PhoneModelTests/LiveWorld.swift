@@ -58,7 +58,7 @@ final class LiveWorld {
             desk: desk, files: files, notifier: notifier, outside: outside,
             clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files), cloud: cloud,
             uploads: uploads(files),
-            hold: { _ in held.take() }, followersWake: { followersWake }, pumpRules: SimplePumpRules())
+            hold: { held.take(for: $0) }, followersWake: { followersWake }, pumpRules: SimplePumpRules())
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.
@@ -144,13 +144,19 @@ final class LiveWorld {
 }
 
 nonisolated final class Held: Sendable {
-    private let counts = Mutex((taken: 0, open: 0))
-    var taken: Int { counts.withLock { $0.taken } }
-    var open: Int { counts.withLock { $0.open } }
+    private let counts = Mutex([String: (taken: Int, open: Int)]())
+    var taken: Int { counts.withLock { $0.values.map(\.taken).reduce(0, +) } }
+    var open: Int { counts.withLock { $0.values.map(\.open).reduce(0, +) } }
+    /// What was taken for one thing (`hold`'s word for it), whatever else goes on.
+    func taken(for what: String) -> Int { counts.withLock { $0[what]?.taken ?? 0 } }
+    func open(for what: String) -> Int { counts.withLock { $0[what]?.open ?? 0 } }
 
-    func take() -> @Sendable () -> Void {
-        counts.withLock { $0 = ($0.taken + 1, $0.open + 1) }
-        return { [self] in counts.withLock { $0.open -= 1 } }
+    func take(for what: String = "") -> @Sendable () -> Void {
+        counts.withLock {
+            $0[what, default: (0, 0)].taken += 1
+            $0[what, default: (0, 0)].open += 1
+        }
+        return { [self] in counts.withLock { $0[what, default: (0, 0)].open -= 1 } }
     }
 }
 

@@ -36,8 +36,12 @@ struct NearbyWayTests {
         await world.reading(120, minutesAgo: 1)
         try await until("never shared") { facts.state == .never }
         // nobody to share with: nothing is advertised
-        #expect(!air.isOpen && facts.nearby?.state == .off && facts.nearby?.isOn == true)
+        #expect(!air.isOpen && facts.nearby?.state == .off && facts.nearby?.isOn == false)
         #expect(await sharing.set(name: "Ana").isDone)
+        // off until it is asked for, also for pairing
+        #expect(await sharing.pairNearby().failure == .notAllowed)
+        #expect(await sharing.set(nearby: true).isDone)
+        #expect(!air.isOpen)
         #expect(await sharing.pairNearby().isDone)
         try await until("open") { air.isOpen && facts.nearby?.pairingEnds != nil && facts.nearby?.state == .on }
         #expect(facts.invites.isEmpty)
@@ -99,6 +103,7 @@ struct NearbyWayTests {
             Issue.record("no name")
         }
         #expect(await sharing.set(name: "Ana").isDone)
+        #expect(await sharing.set(nearby: true).isDone)
         #expect(await sharing.pairNearby().isDone)
         let berta = NearbyFollower("Berta", air)
         await berta.runtime.start()
