@@ -99,7 +99,15 @@ class SecretNamesTest {
             Regex("""(?s)\bclass (\w+)\((?:(?!\n\)).)*?\bval $parameter: String(?: = ([\w.]+))?,""").find(text) ?: return emptyList()
         val (name, default) = made.destructured
         val said = Regex("""\b$name\([^()]*?\b((?:\w+\.)?[A-Z][A-Z_]+)\)""")
-        return listOf(default).filter(String::isNotEmpty) + code.flatMap { (_, t) -> said.findAll(t).map { it.groupValues[1] } }
+        // or a function that makes it with its own parameter: what that one is called with
+        val by = Regex("""fun (\w+)\((\w+): String\) =\s+$name\([^()]*\b\2\b""")
+        val through =
+            code.flatMap { (_, t) ->
+                by.findAll(t).toList().flatMap { f ->
+                    Regex("""(?<!fun )\b${f.groupValues[1]}\(((?:\w+\.)?[A-Z][A-Z_]+)\)""").findAll(t).map { it.groupValues[1] }
+                }
+            }
+        return listOf(default).filter(String::isNotEmpty) + code.flatMap { (_, t) -> said.findAll(t).map { it.groupValues[1] } } + through
     }
 
     /** The text of the constant [name], as [file] or the class it names says it. */
