@@ -50,5 +50,5 @@ object EntryWords {
         TreatmentMarks.amount(
             Treatment("", kind, amount, Instant.EPOCH, modifiedAt = Instant.EPOCH, origin = TreatmentOrigin.Phone),
             res.configuration.locales[0],
-        )
+        ).orEmpty()
 }

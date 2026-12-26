@@ -1331,7 +1331,7 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] **A phone without Google** (GrapheneOS): the microphone is greyed and says why. With another recogniser installed and chosen in Android's settings: its own name, and whether
       it may use the internet.
 - [ ] A phone whose speech service isn't Google's (a Samsung): its name in the options; Spanish; Catalan: *Couldn't listen* or the options, never a wrong amount.
-- [ ] The icon's *Say treatment*: the first time the options, later it listens; dragged to the home screen; from TalkBack's *Actions* on the icon.
+- [ ] The icon's *Add by voice*: the first time the options, later it listens; dragged to the home screen; from TalkBack's *Actions* on the icon.
 - [ ] Spanish and English, dark, the largest text, a small phone, *Remove animations*.
 
 ## Q22 Follower over a local relay

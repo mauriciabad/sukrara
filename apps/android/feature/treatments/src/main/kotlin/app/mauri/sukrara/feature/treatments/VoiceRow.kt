@@ -201,7 +201,12 @@ private fun WhoHears(
     ) {
         val name = voice.offer?.service?.name
         val who = if (voice.hears == VoiceHears.Service && name != null) name else stringResource(R.string.voice_here)
-        Text("${voice.language.label} · $who", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = tint)
+        Text(
+            "${voice.language.label} · $who",
+            Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+        )
         Icon(painterResource(DsR.drawable.ds_ic_arrow_drop_down), contentDescription = null, Modifier.size(20.dp), tint = tint)
     }
 }
@@ -293,7 +298,7 @@ internal fun problems(
         when (r.fail) {
             null -> Unit
             VoiceFail.Silence -> add(res.getString(R.string.voice_silence))
-            VoiceFail.NoConnection -> add(r.service?.let { res.getString(R.string.voice_no_connection, it) } ?: res.getString(R.string.voice_again))
+            VoiceFail.NoConnection -> add(res.getString(if (r.service != null) R.string.voice_no_connection else R.string.voice_again, r.service))
             VoiceFail.NoMicrophone -> add(res.getString(R.string.voice_no_microphone))
             VoiceFail.Alert -> add(res.getString(R.string.voice_alert))
             VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> add(res.getString(R.string.voice_again))

@@ -43,7 +43,8 @@ data class TreatmentDraft(
     /** The form filled with it, at its time (Save stores it then; *Now* moves it to the moment of saving). */
     fun form(zone: ZoneId): TreatmentFormState =
         TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone)).also { form ->
-            form.ownTimes(ownMs.entries.associate { (kind, ms) -> TreatmentKind.valueOf(kind) to Moment.of(Instant.ofEpochMilli(ms), zone) })
+            val own = ownMs.map { (kind, ms) -> TreatmentKind.valueOf(kind) to Moment.of(Instant.ofEpochMilli(ms), zone) }
+            form.ownTimes(own.toMap())
         }
 
     companion object {

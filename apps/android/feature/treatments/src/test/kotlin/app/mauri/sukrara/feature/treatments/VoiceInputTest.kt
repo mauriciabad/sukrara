@@ -316,8 +316,12 @@ class VoiceInputTest {
     @Test fun theQuietCountsFromEachOnesTime() {
         val now = Instant.parse("2026-06-15T17:00:00Z")
         val rules = QuietRules(afterInsulinMin = 60, afterCarbsMin = 15)
-        assertEquals(QuietNote(60, 5), QuietNote.of(rules, rapid = true, carbs = true, at = now, now = now, carbsAt = now.minusSeconds(600)))
-        assertEquals(QuietNote(20, 15), QuietNote.of(rules, rapid = true, carbs = true, at = now.minusSeconds(2400), now = now, carbsAt = now))
+        fun quiet(
+            rapid: Instant,
+            carbs: Instant,
+        ) = QuietNote.of(rules, rapid = true, carbs = true, at = rapid, now = now, carbsAt = carbs)
+        assertEquals(QuietNote(60, 5), quiet(now, now.minusSeconds(600)))
+        assertEquals(QuietNote(20, 15), quiet(now.minusSeconds(2400), now))
     }
 
     /** A phone that kept it over the lock screen, or couldn't store it, offers each with its own time again. */
@@ -329,7 +333,8 @@ class VoiceInputTest {
             assertEquals(now.minusSeconds(3600), kept.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
             assertEquals(now, kept.at(TreatmentKind.RapidInsulin, now, ZoneOffset.UTC))
             val left = listOf(NewEntry(TreatmentKind.Carbs, 50.0, at = now.minusSeconds(3600)))
-            assertEquals(now.minusSeconds(3600), TreatmentDraft.of(left, now, now)!!.form(ZoneOffset.UTC).at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
+            val offered = TreatmentDraft.of(left, now, now)!!.form(ZoneOffset.UTC)
+            assertEquals(now.minusSeconds(3600), offered.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
             @Suppress("UNCHECKED_CAST")
             assertEquals(form.own.toMap(), TreatmentFormState.restored(form.saved()).own.toMap())
         }

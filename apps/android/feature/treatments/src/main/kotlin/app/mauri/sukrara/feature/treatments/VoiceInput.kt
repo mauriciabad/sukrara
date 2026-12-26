@@ -47,10 +47,6 @@ data class VoiceResult(
 
     /** The form isn't as it was. */
     val changed: Boolean get() = said != null && (said.treatments.isNotEmpty() || said.removes.isNotEmpty())
-        said != null && said.treatments
-            .map { it.time }
-            .distinct()
-            .size > 1
 }
 
 /** What the dialog's host does for the microphone. */
@@ -417,13 +413,18 @@ class VoiceInput(
         val at = LocalDateTime.ofInstant(now(), zone)
         val known = usual()
         val before = form().said()
-        val all = readings.map { VoiceResult(it, TreatmentSentence.read(it, language.id, at, known, before), service = service(), language = language) }
+        val all =
+            readings.map {
+                VoiceResult(it, TreatmentSentence.read(it, language.id, at, known, before), service = service(), language = language)
+            }
         val first = all.first()
         if (first.said?.unclear?.why !in MISHEARD) return first
         val heard = numbers(first.words)
+        val amounts = first.said?.treatments.orEmpty().map { it.kind to it.amount }
         return all.firstOrNull { later ->
-            later.said?.unclear.let { it == null || it.why == Why.Odd } && numbers(later.words).containsAll(heard) &&
-                first.said?.treatments.orEmpty().all { t -> later.said?.treatments.orEmpty().any { it.kind == t.kind && it.amount == t.amount } }
+            val why = later.said?.unclear?.why
+            (why == null || why == Why.Odd) && numbers(later.words).containsAll(heard) &&
+                later.said?.treatments.orEmpty().map { it.kind to it.amount }.containsAll(amounts)
         } ?: first
     }
 

@@ -305,7 +305,11 @@ class TreatmentFormState(
                 start = it[8] as List<String?>,
             ).also { form ->
                 val own = it[9] as List<List<Any?>>
-                form.ownTimes(own.associate { (kind, m) -> TreatmentKind.valueOf(kind as String) to MomentState.Saver.restore(m!!)!!.moment })
+                form.ownTimes(
+                    own.associate { (kind, m) ->
+                        TreatmentKind.valueOf(kind as String) to MomentState.Saver.restore(m!!)!!.moment
+                    },
+                )
             }
 
         /**
@@ -636,7 +640,8 @@ fun TreatmentDialogContent(
                     })
                 }
             }
-            Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, whenLabel(active, zone, clock, CardWords.of(resources))) else "")
+            val time = whenLabel(active, zone, clock, CardWords.of(resources))
+            Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, time) else "")
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
             VoiceBox(speaks, show = !options && !open, quietFields { speaks?.open() }) { said ->
                 EntryWords.of(resources, said.map { NewEntry(it.kind, it.amount) }, emptyList())
@@ -783,13 +788,28 @@ private fun AmountFields(
     val carbs = name(TreatmentKind.Carbs, R.string.treatment_carbs)
     val fields: @Composable (Modifier) -> Unit = { m ->
         if (editing == null || editing == TreatmentKind.RapidInsulin) {
-            TreatmentAmountField(form.rapidText, "rapid", m.then(cursor(DialogField.Rapid)).justFilled(form, voice, TreatmentKind.RapidInsulin).testTag("treatment-rapid"), name = rapid)
+            TreatmentAmountField(
+                form.rapidText,
+                "rapid",
+                m.then(cursor(DialogField.Rapid)).justFilled(form, voice, TreatmentKind.RapidInsulin).testTag("treatment-rapid"),
+                name = rapid,
+            )
         }
         if (editing == null || editing == TreatmentKind.LongInsulin) {
-            TreatmentAmountField(form.longText, "long", m.then(cursor(DialogField.Long)).justFilled(form, voice, TreatmentKind.LongInsulin).testTag("treatment-long"), name = long)
+            TreatmentAmountField(
+                form.longText,
+                "long",
+                m.then(cursor(DialogField.Long)).justFilled(form, voice, TreatmentKind.LongInsulin).testTag("treatment-long"),
+                name = long,
+            )
         }
         if (editing == null || editing == TreatmentKind.Carbs) {
-            TreatmentAmountField(form.carbsText, "carbs", m.then(cursor(DialogField.Carbs)).justFilled(form, voice, TreatmentKind.Carbs).testTag("treatment-carbs"), name = carbs)
+            TreatmentAmountField(
+                form.carbsText,
+                "carbs",
+                m.then(cursor(DialogField.Carbs)).justFilled(form, voice, TreatmentKind.Carbs).testTag("treatment-carbs"),
+                name = carbs,
+            )
         }
     }
     val names = listOf(rapid, long, carbs)

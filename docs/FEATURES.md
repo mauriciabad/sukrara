@@ -550,22 +550,24 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 ## Say a treatment (Android)
 
 - **What it does** (#200; `:feature:treatments`: `VoiceInput` its states, `VoiceRow` what is drawn, `VoiceEars` / `PhoneEars` the phone's
-  recognisers): the treatment form has a microphone. The person says what they took in one breath (*6 de rápida y 18 de lenta*, *9 unidades hace
-  20 minutos*), the phone turns it into words, Sukrara's own rules read them on the phone (`TreatmentSentence`, `contracts/assistants/sentences`,
-  the same on every app), and the form fills in: each amount in its field, and the time if one was said. What wasn't said stays, the note too.
-- **Nothing said is ever saved by itself**, understood or not, *guárdalo* included: *Save* is a press. For 0.5 s after the form fills in it only
-  ticks, for a finger already on its way. Pressed while it still listens, it saves what the form shows, not what is being said.
+  recognisers): the treatment form has a microphone. The person says what they took in one breath (*6 de rápida y 18 de lenta*), the phone turns it
+  into words, Sukrara reads them on the phone (`TreatmentSentence`, the sentences it knows in `contracts/assistants/sentences`, the same on every
+  app), and the form fills in: each amount in its field, which is tinted for a moment, and the time if one was said. What wasn't said stays, the
+  note too. A sentence it doesn't know fills in nothing, and the form says what can be said.
+- **Nothing said is ever saved by itself**, *guárdalo* included: *Save* is a press, on amounts in sight. For 0.5 s after the form fills in it only ticks,
+  for a finger already on its way, and again when a form with a spoken amount comes back into sight (after a pump user's *Set*). While it
+  listens *Save* is greyed (*Stop the microphone first*): what is being said would be lost and look logged.
 - **Where**: in the form that adds a treatment, in the app and outside it (a pump user's *Treatment* side); not on *Set*, not while editing. It
-  stands at the end of the note's line, outside every field (a microphone inside a field says that only that field takes speech), 56 dp, no
-  height added. Touch and hold Sukrara's icon › **Say treatment** (es *Decir tratamiento*) opens the form already listening; like any shortcut it
-  can stand on the home screen by itself.
-- **The first tap opens its options**, in the fields' place: an example to say, the language, and who hears. *Back* and *Speak* stand where
-  *Cancel* and *Save* were. Only *Speak* makes Android ask for the microphone, never setup or a page before. From then on a tap listens at
-  once, and the options open from the box it listens in.
+  stands at the end of the note's line, outside every field and in a colour of its own (a microphone inside a field says that only that field
+  takes speech), 56 dp, no height added. Touch and hold Sukrara's icon › **Add by voice** (es *Añadir por voz*) opens the form already
+  listening; like any shortcut it can stand on the home screen by itself.
+- **The first tap opens its options**, a page of its own in the form's place, *Add by voice*: an example to say, the language, and who hears.
+  *Back* and *Speak* stand where *Cancel* and *Save* were. Only *Speak* makes Android ask for the microphone, never setup or a page before. From
+  then on a tap listens at once. The options open again from the line that says the language and who hears, while it listens and after each sentence.
 - **Language**: *Español*, *Català*, *English*, each in its own name; it starts with the app's. The phone's own variety is asked for when the
   person has it among the phone's languages (`es-MX`), else `es-ES`, `ca-ES`, `en-US`.
 - **Who hears** is one of two, and the options say what becomes of the voice:
-  - ***On this phone***: Android's recogniser on the device. *It understands you by itself, without the internet.* It says itself what it knows of a language: ready;
+  - ***On this phone***: Android's recogniser on the device. *Works without the internet.* It says itself what it knows of a language: ready;
     to be downloaded once (the button is *Download*, and Android's own dialog asks); on its way (*Android waits for Wi-Fi*); or not at all, then
     greyed with *This phone can't understand this language by itself*. Proposed first wherever it can.
   - **The recogniser the phone uses for every app**, by its name: *Google* for Google's, else the app's own. *The sound of your voice is sent to
@@ -573,20 +575,26 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
     doesn't have it.
   - Sukrara never changes who hears by itself: if the phone no longer has the language, a tap opens the options instead of listening. The
     options look again every 2 s, so a finished download turns *Download* into *Speak*.
-- **While it listens** the keyboard is away and the note's box holds what is heard: *One moment…*, then *Listening…* (a haptic says it's ready),
-  then the words as they come. Its label says the language and who hears. The microphone becomes *Stop*, with a halo as loud as the voice (none
-  with reduced motion), and a circle that turns while the last words are on their way.
-- **Afterwards** the words stand under the fields as they were heard, and below them in the error colour whatever needs a look, in the
-  texts every app has (`texts.json`): *“100 gramos de pasta” is what the food weighs. How many grams of carbs?* What was understood is filled in all
-  the same, a plan too (*Save it once you have*). A question, a *no me he puesto…* and an unclear correction fill in nothing. Where the likeliest reading has
-  a word misheard (*Zico de rápida*) the next one that makes sense is taken; a *no*, a question or a plan is never read away.
-- **Corrections**: the next sentence is read with what the form holds. *No, 18 de lenta* over 18 of rapid empties *Rapid* and fills *Long*; *quita
-  la rápida* empties it; *ay perdón, quería decir 9 unidades* changes the amount. *18 de lenta* over 18 of rapid without a *no*
-  fills in both and asks: *Is it one of them, or both?*
-- **Several times in one sentence**: the form has one. It takes the first and says *Not clear when it was. Check the time*.
-- **Amounts that aren't usual** are filled in and marked: *18u rapid insulin: You usually take this amount of the other insulin*, or *Not your usual
-  amount*. Usual is what was logged in the last 30 days, from 3 treatments of that kind on; without them only the very large ones are marked. *9
-  unidades* alone is rapid, unless 9 is this person's usual long dose: then it asks which.
+- **While it listens** the keyboard is away and a box stands over the amounts it fills in: the language and who hears, then an example to say
+  until the first word, then the words as they come. A haptic says it is ready. A tap on the words is the same as the microphone, now *Stop*:
+  it takes what was said. The microphone has a halo as loud as the voice (none with reduced motion), and a circle that turns while the last
+  words are on their way.
+- **Who can't hear is said**: a service that may not use the microphone, or doesn't know the language, leads back to the options, greyed there with
+  its reason, and isn't asked again and again.
+- **Afterwards** the box stays with the words as they were heard, and under them in the error colour what to do, in the texts every app has
+  (`texts.json`), with what can be said in the language that is listened to: *No treatment heard. Say, for example: “4 de rápida y 45 gramos de
+  hidratos”*. An amount changed by hand ends it. Where the likeliest reading has a word misheard (*Zico de rápida*) a later one is taken if
+  it is a whole sentence with every number of the first; a *no*, a question or a plan is never read away.
+- **Corrections**: the next sentence is read with what the form holds, and says which fields it fills in and which it empties (*no, 18 de lenta* over
+  18 of rapid leaves only the long-acting).
+- **Two times in one sentence** (*5 de rápida ahora y 18 de lenta hace una hora*): both stay in the form, and the one with another time says it in its
+  field's name, *Lenta · hace 1 h*, where TalkBack reads it with the amount; where the name doesn't fit, the fields stand one under the other. One
+  *Save* stores each at its own time, one *Undo* takes both back, and *Highs quiet for…* counts from the rapid insulin's own. A correction moves
+  only its field, an amount changed by hand keeps its time, and so does a form kept over the lock screen. **The time button is for all**: another
+  time there, or the same one again, ends the fields' own; they are seen to lose it (the tint) and TalkBack hears *10 min ago, for all of them*. If the
+  phone can't store one of the two, *Treatment not saved* offers that one, at its time (Treatments, *After Save*).
+- **Amounts that aren't usual** are filled in and marked: *¿18u de rápida? Es lo que sueles ponerte de lenta*, or *Not your usual amount*. Usual is
+  what was logged in the last 30 days.
 - **It stops by itself**: when the person stops talking; after 8 s without a word (*Nothing was heard*); after 20 s, with what was said so far; after
   26 s if the recogniser never answers (*Couldn't listen*). A connection that fails in the middle fills in nothing: half a sentence may be another
   amount.
@@ -597,11 +605,13 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   is about to sound. The microphone is back in a moment.* **Then it can be used again, with the alert still up**: what you eat for a low is said just then.
   Each repeat ends it again. The alert's sound may get into the sentence then. It has no words, what is heard is shown, and *Save* is a press.
 - **Over the lock screen** it works the same once Android has given the microphone. What Android has to ask needs the unlock first: the first *Speak*,
-  *Download*, *Android settings*. The countdown stands still while it listens. With something filled in it starts anew, to look at it; else it goes on where it was, so noise
-  in a pocket adds no time. When it runs out nothing is saved: what was filled in is kept as any typed draft (Treatments, *Lock-screen countdown*).
-- **TalkBack**: *Say treatment* / *Stop listening*; the box reads the language and who hears, *Change the language or who hears you*. TalkBack falls silent by
-  itself while a microphone is on, unless there are headphones, so the start is a haptic, not words. Afterwards one polite sentence: *Filled in: 6u rapid insulin · 18u
-  long-acting insulin*, the words heard, and what needs a look.
+  *Download*, *Android settings*. The countdown stands still while it listens and while the options are read (they show no ring). With something filled
+  in it starts anew, to look at it; after listening for nothing it goes on where it was, so noise in a pocket adds no time; after the options at least 5 s are
+  left. The screen going off closes the form as ever. When the time runs out nothing is saved: what was filled in is kept as any typed draft
+  (Treatments, *Lock-screen countdown*).
+- **TalkBack**: *Add by voice* / *Stop listening* / *One moment…*; the line with the language and who hears is a button (*Change the language or who
+  hears you*). TalkBack falls silent by itself while a microphone is on, unless there are headphones, so the start is a haptic, not words. Afterwards
+  one polite sentence: *Filled in: 6u rapid insulin · 18u long-acting insulin*, the words heard, and what to do. The options are announced as a page.
 - **A phone without speech recognition** (GrapheneOS, for one) has the microphone greyed; a tap says *This phone has no speech recognition*.
 - **Kept**: the language and who hears (`voice.language`, `voice.hears`, Android only, stored with *Speak*; no page in Settings, they are changed where they
   are used). `voice.hears` isn't in a settings export: each phone has its own recognisers and its own yes. Neither the sound nor the words are stored or logged.
@@ -616,10 +626,11 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 language or who hears (kept once *Speak* is pressed); *Asking this phone what it understands* → by itself, in 3 s at most. *To be downloaded* → *Download*, then Android's
 dialog; *being downloaded* → it ends by itself, or choose the other one that hears, or *Back*. *Microphone refused* → *Sukrara isn't allowed to use the microphone* with
 *Android settings* (allow it there and come back: the button is *Speak* again), or *Back*; taken away later in Android's settings → the next tap opens the options and *Speak* asks again.
-*Listening* → the microphone (stops, and takes what was said), back (stops, nothing filled in), a tap on a field, the time or the other side (the same), the box (the
-options), *Save* (saves the form as it is), *Cancel*, the time limits, or leaving the window: nothing listens behind another screen or with the screen off. *Filled in* → *Save*, *Cancel*,
-another sentence, or any field by hand; the lines below stay until the next sentence. *Not understood*, *nothing heard*, *No connection to
-Google*, *The microphone can't be used now* → the microphone again, or by hand: the form keeps all it had. *An alert came* → it ends by itself in 3 s, then the
+*Listening* → the microphone or the words (stops, and takes what was said), back (stops, nothing filled in), a tap on a field, the time or the other
+side (the same), the line with the language (the options), *Cancel*, the time limits, or leaving the window: nothing listens behind another screen or with
+the screen off; *Save* is greyed meanwhile. *Filled in* → *Save*, *Cancel*, another sentence, or any field by hand (the box goes). *A field's own time* → the time button (one
+for all), a correction, or its amount taken out. *Not understood*, *nothing heard*, *No connection to Google*, *The microphone can't be used now* → the microphone
+again, another language, or by hand: the form keeps all it had. *It can't hear* (its reason, greyed) → the other one, another language, or *Back*. *An alert came* → it ends by itself in 3 s, then the
 microphone again, or by hand; the words stay until the next sentence. *Greyed microphone* → the reason on a tap; the form works
 by hand. **Off for good**: Android's settings › Sukrara › Permissions › Microphone; nothing listens without a tap either way.
 
