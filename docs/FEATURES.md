@@ -7187,7 +7187,9 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   *Sent* takes its place. Something typed then is asked for again.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
   account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. With this
-  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
+  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first, never a
+  surname that LibreLinkUp or CareLink has, or *the person you follow* where there is no name. What is said has its numbers as the voice reads
+  them, whatever the iPhone's formats: a point in English, in Spanish what its country writes (`AppLanguage.spoken`).
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
 - **With the iPhone locked**: *Read Glucose Aloud* and logging work. *Undo* and *Add Treatment* ask for Face ID or the code. With
