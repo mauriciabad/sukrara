@@ -196,7 +196,13 @@ class PhoneEarsTest {
         assertEquals("Google", service()?.name)
         chooses("org.futo.voiceinput", "FUTO Voice Input")
         assertEquals("FUTO Voice Input", service()?.name)
-        val unnamed = mapOf("org.without.name" to null, "org.with.blanks" to "  ", "org.pretends" to "google", "com.google.pretends" to "Google")
+        val unnamed =
+            mapOf(
+                "org.without.name" to null,
+                "org.with.blanks" to "  ",
+                "org.pretends" to "google",
+                "com.google.pretends" to "Google",
+            )
         for ((app, label) in unnamed) {
             chooses(app, label)
             assertEquals("Another app on this phone ($app)", service()?.name)

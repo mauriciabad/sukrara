@@ -68,14 +68,18 @@ internal class PhoneEars(
         val label = runCatching { pm.getApplicationLabel(app).toString().trim() }.getOrDefault("")
         val name =
             when {
-                app.packageName in GOOGLE -> GOOGLES_NAME
+                app.packageName in GOOGLE -> {
+                    GOOGLES_NAME
+                }
 
                 // without a name of its own, or with Google's: it is still said that it is another app, and which
                 label.isEmpty() || label == app.packageName || label.equals(GOOGLES_NAME, ignoreCase = true) -> {
                     context.getString(R.string.voice_other_app, app.packageName)
                 }
 
-                else -> label
+                else -> {
+                    label
+                }
             }
         val keeps = pm.checkPermission(Manifest.permission.INTERNET, app.packageName) != PackageManager.PERMISSION_GRANTED
         return VoiceService(name, keeps, app.packageName)

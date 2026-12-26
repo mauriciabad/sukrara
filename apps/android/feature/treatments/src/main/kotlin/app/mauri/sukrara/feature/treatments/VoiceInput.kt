@@ -300,7 +300,11 @@ class VoiceInput(
     fun tap() {
         if (listening) {
             // nothing hears yet: a recogniser that is only asked for would begin after it
-            if (!ready) cancel() else if (!ended) ears.stop()
+            if (!ready) {
+                cancel()
+            } else if (!ended) {
+                ears.stop()
+            }
             return
         }
         if (choice.hears != null && host.allowed()) listen() else open()
@@ -574,8 +578,11 @@ class VoiceInput(
                 val fresh = read.said?.treatments.orEmpty()
                 result =
                     read.copy(
-                        // *no, hace una hora* says the same amount again, which is no less unusual
-                        odd = stillOdd().filter { old -> fresh.none { it.kind == old.kind && it.odd != null } } + fresh.filter { it.odd != null },
+                        // *no, hace una hora* gives the same amount again, which is no less unusual
+                        odd =
+                            stillOdd().filter { old ->
+                                fresh.none { it.kind == old.kind && (it.odd != null || read.said?.corrects != true) }
+                            } + fresh.filter { it.odd != null },
                         moved = form().moment != time,
                         kept = !read.changed && holds(),
                         unsaved = holds() && SaveOrder.isIn(read),
@@ -696,8 +703,9 @@ internal object SaveOrder {
 /** The amounts in the form, also beside one that isn't an amount yet (*0,*). */
 internal fun TreatmentFormState.amounts(): Map<TreatmentKind, Double> =
     mapOf(TreatmentKind.RapidInsulin to rapid, TreatmentKind.LongInsulin to long, TreatmentKind.Carbs to carbs)
-        .mapValues { (kind, text) -> (TreatmentForm.parse(text, grams = kind == TreatmentKind.Carbs) as? TreatmentForm.Amount.Valid)?.value }
-        .mapNotNull { (kind, amount) -> amount?.let { kind to it } }
+        .mapValues { (kind, text) ->
+            (TreatmentForm.parse(text, grams = kind == TreatmentKind.Carbs) as? TreatmentForm.Amount.Valid)?.value
+        }.mapNotNull { (kind, amount) -> amount?.let { kind to it } }
         .toMap()
 
 /** What the form holds, each with its time, for a correction (*no, eran 9*). */
