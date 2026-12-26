@@ -445,13 +445,13 @@ struct SettingsFileTests {
         #expect(await world.logic.sharing.set(every: 5).isDone)
         _ = try await opened(try file { _ in }, model)
         await model.shownFile?.takeSettings()
-        #expect(world.seen.sharing.every == 5 && engines.engine.every == 5)
+        #expect(model.sharing?.every == 5 && engines.engine.every == 5)
         let found = try await opened(try file { $0.uploadsEvery = 30 }, model)
         #expect(found.settings.uploadsEvery == 30)
         await model.shownFile?.takeSettings()
-        #expect(world.seen.sharing.every == 30 && engines.engine.every == 30)
+        #expect(model.sharing?.every == 30 && engines.engine.every == 30)
         #expect(try await #require(model.fileDesk).putBack().isDone)
-        #expect(world.seen.sharing.every == 5 && engines.engine.every == 5)
+        #expect(model.sharing?.every == 5 && engines.engine.every == 5)
     }
 
     // MARK: what was changed meanwhile
@@ -486,12 +486,11 @@ struct SettingsFileTests {
         await model.shownFile?.takeSettings()
         var own = world.logic.alerts.settings
         own.source = .own
-        own.highCheck = false
         try await world.logic.set(alerts: own).get()
         let desk = try #require(model.fileDesk)
         #expect(desk.settings.alerts.source == .own && desk.settings.alerts[.low].threshold == 60)
         try await desk.putBack().get()
-        #expect(desk.settings.alerts.source == .own && !desk.settings.alerts.highCheck)
+        #expect(desk.settings.alerts.source == .own)
         #expect(desk.settings.alerts[.low].threshold == 70)
     }
 

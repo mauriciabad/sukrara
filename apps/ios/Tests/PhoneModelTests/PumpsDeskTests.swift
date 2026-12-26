@@ -102,6 +102,35 @@ import Testing
         await again.end()
     }
 
+    /// A pump's past that came with a file fills what was before. Its alarms, of days ago or of a minute ago, ring nobody, and it is never
+    /// the pump of now.
+    @Test func anImportedPastIsNeverThePumpOfNow() async throws {
+        let servers = MadeUpServers()
+        try await servers.start(.careLink)
+        let (desk, told) = await begun(servers)
+        #expect(await signIn(desk) == .success(.ready))
+        #expect(isDone(await desk.choose(.yours, .careLink)))
+        #expect(await told.until { $0.readings.count > 200 && $0.pump?.source != nil && $0.pumpUse.isAnswered })
+        let (before, use) = (told.pump, told.pumpUse.pump)
+        let now = Int64(Date.now.timeIntervalSince1970)
+        let info = PumpSourceInfo(
+            id: "import-carelink", model: nil, algorithm: .pump,
+            caps: PumpCaps(
+                liveRate: false, separatesAutoBoluses: true, sendsIob: false, sendsMinus: false, sendsMax: false,
+                liveBolus: false), rank: .imported, everyS: 300, delayS: 0)
+        let old = now - 2 * 86_400
+        let rows = PumpUpdate(
+            alarms: [.init(kind: .deliveryStopped, t: now - 60), .init(kind: .insulinEmpty, t: old)])
+        let pasts = try #require(desk.pumps as? any TakesPumpPasts)
+        pasts.imported([(info: info, rows: rows)])
+        #expect(await told.until { $0.pump?.alarms.contains { $0.t == old } == true })
+        #expect(told.pump?.source == before?.source && told.pump?.status == before?.status)
+        #expect(told.pumpAlarms.isEmpty && told.pumpUse.pump == use)
+        pasts.imported([])
+        #expect(await told.until { $0.pump?.alarms.contains { $0.t == old } == false })
+        await desk.end()
+    }
+
     @Test func closedOrRefusedPagesKeepNothing() async throws {
         let servers = MadeUpServers()
         try await servers.start(.careLink)

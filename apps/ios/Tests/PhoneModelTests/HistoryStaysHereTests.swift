@@ -179,31 +179,4 @@ struct HistoryStaysHereTests {
         #expect(left.isEmpty && desk.imports.isEmpty)
         #expect(world.seen.values == [100])
     }
-
-    // MARK: a pump's past
-
-    /// Its alarms and its insulin are years old or of a minute ago: it is never the pump of now, and nothing of it rings.
-    @Test func anImportedPumpIsNeverTheOneOfNow() async throws {
-        let servers = MadeUpServers()
-        try await servers.start(.careLink)
-        let (sources, told) = (servers.desk(), Told())
-        sources.begin(told)
-        #expect(await told.until { !$0.histories.isEmpty || $0.source.kind != nil })
-        let now = Int64(Date.now.timeIntervalSince1970)
-        let info = PumpSourceInfo(
-            id: "import-carelink", model: nil, algorithm: .pump,
-            caps: PumpCaps(
-                liveRate: false, separatesAutoBoluses: true, sendsIob: false, sendsMinus: false, sendsMax: false,
-                liveBolus: false), rank: .imported, everyS: 300, delayS: 0)
-        let rows = PumpUpdate(
-            alarms: [.init(kind: .deliveryStopped, t: now - 60), .init(kind: .insulinEmpty, t: now - 90 * 86_400)])
-        let pasts = try #require(sources.pumps as? any TakesPumpPasts)
-        pasts.imported([(info: info, rows: rows)])
-        #expect(await told.until { $0.pump?.alarms.count == 2 })
-        #expect(told.pumpAlarms.isEmpty && told.pump?.source == nil && told.pump?.status == nil)
-        #expect(told.pumpUse.pump == PumpFacts().pump)
-        pasts.imported([])
-        #expect(await told.until { $0.pump?.alarms.isEmpty ?? true })
-        await sources.end()
-    }
 }

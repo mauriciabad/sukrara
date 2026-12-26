@@ -41,7 +41,7 @@
     "marks": "rapid:point+line+amount,long:point+amount,carbs:point+line+amount,note:point", "lines": "100,180",
     "pumpSets": [{"id": "minimed-mio-advance", "days": 3}],
     "pumpSetReminders": {"on": true, "reminders": [{"days": 1, "minute": 1200}, {"days": 0, "minute": 480}], "daily": false},
-    "pumpClockPrompt": false, "pumpClockApart": 45,
+    "pumpClockPrompt": false, "pumpClockApart": 60,
     "graphHours": 6, "placeHoursNotification": 3, "placeMetricsNotification": "1", "placeSensorTimeNotification": "off", "gridHours": 2, "ringMarks": true, "side": false, "lastTreatment": true, "sensorTime": true,
     "metricsCount": "2", "columnCrown": false, "trend": "smooth", "trendSame": "off", "arrowStyle": "stacked", "slots": "TIR:604800:0,TIR:2592000:1,TIR:86400:1", "metricsFit": "smaller", "metricsSide": "left", "temporaryPlace": "before", "pumpStatus": "paused,manual", "ringRange": "TIGHT", "ringOrder": "VERY_LOW,LOW,TIGHT,TARGET,HIGH,VERY_HIGH", "lastRapidHours": 3.5, "lastCarbsHours": 2},
    "sharing": {"relayInterval": 15},

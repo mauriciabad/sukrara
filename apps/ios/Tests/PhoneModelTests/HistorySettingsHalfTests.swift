@@ -51,7 +51,7 @@ struct HistorySettingsHalfTests {
         await world.start()
         var first = world.logic.ownSettings
         // each has its file
-        first.pump.clockApartMin += 1
+        first.pump.clockApartMin = 60
         first.pens.cluster += 1
         first.alerts[.low].threshold = 75
         first.look.config.hours = 6
