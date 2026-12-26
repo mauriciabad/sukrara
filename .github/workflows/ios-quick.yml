@@ -18,7 +18,7 @@ on:
         required: true
       what:
         type: choice
-        options: [tests, pictures]
+        options: [tests, pictures, watch]
         default: tests
       filter:
         description: Tests to run (a regular expression as for `swift test --filter`; "none" only compiles, "all" is all but the restarts)
@@ -39,7 +39,7 @@ on:
         default: by hand
   # only so that GitHub knows the workflow without it being on the default branch
   push:
-    branches: [ios-quick]
+    branches: [ios-quick, ios-watch-2]
     paths: [.github/workflows/ios-quick.yml]
 permissions:
   contents: read
@@ -132,4 +132,45 @@ jobs:
         if: inputs.keep && steps.compiled.outputs.cache-hit != 'true'
         with:
           path: ~/quick-app
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
+  # the Apple Watch app (scheme Watch), which the iPhone's app carries only with SUKRARA_WATCH = YES
+  watch:
+    if: inputs.what == 'watch'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .quick
+          sparse-checkout: tools/ci/ios-quick
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      # what another run compiled: whatever is the same in this commit isn't compiled again
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: ~/quick-watch
+          key: ios-quick-watch-${{ env.KEPT }}-${{ hashFiles('apps/macos/Sources/**', 'apps/macos/Tests/SukraraTesting/**', 'apps/ios/Package.resolved') }}
+          restore-keys: ios-quick-watch-${{ env.KEPT }}-
+      - run: python3 .quick/tools/ci/ios-quick/same-times.py
+      - name: The watch app and its pages
+        env:
+          PAGES: ${{ inputs.pages }}
+        run: .quick/tools/ci/ios-quick/watch.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: watch
+          path: ${{ runner.temp }}/out
+          retention-days: 2
+          overwrite: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.keep && steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: ~/quick-watch
           key: ${{ steps.compiled.outputs.cache-primary-key }}

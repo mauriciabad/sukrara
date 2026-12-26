@@ -1,0 +1,10 @@
+#include "OnWatch.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara.watchkitapp
+INFOPLIST_FILE = Config/Watch-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Sukrara
+// it needs the iPhone's app, which reads, decides and rings
+INFOPLIST_KEY_WKCompanionAppBundleIdentifier = app.mauri.sukrara
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
+SKIP_INSTALL = YES

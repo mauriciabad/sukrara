@@ -201,6 +201,21 @@ final class FileDesk {
         return await Self.count(own, own.isWhole ? shelf : nil, days: days, look, now: clock.now)
     }
 
+    /// The numbers of several periods, for the Apple Watch, which has only the last day; none = nobody's glucose is here.
+    func counted(days: [Int]) async -> [GlucoseReport.Counted] {
+        guard let own = await logic.ownHistory(), let most = days.max() else { return [] }
+        return await Self.count(own, own.isWhole ? shelf : nil, days, most, logic.look.config, now: clock.now)
+    }
+
+    @concurrent nonisolated private static func count(
+        _ own: OwnHistory, _ imports: ImportShelf?, _ days: [Int], _ most: Int, _ config: GraphConfig, now: Date
+    ) async -> [GlucoseReport.Counted] {
+        let readings = await own.readings(
+            from: now.addingTimeInterval(-Double(most) * 86_400 - 3600), to: now.addingTimeInterval(1), with: imports
+        ).map(GlucoseRange.normalised).map(GraphReading.init)
+        return days.map { GlucoseReport.count(readings, days: $0, now: now.timeIntervalSince1970, config: config) }
+    }
+
     @concurrent nonisolated private static func count(
         _ own: OwnHistory, _ imports: ImportShelf?, days: Int, _ look: LookFacts, now: Date
     ) async -> GlucoseReport {

@@ -381,12 +381,14 @@ enum DefaultAlertRules {
                                         (.value, CGSize(width: 103, height: 44)),
                                         (.slots, CGSize(width: 103, height: 44)), (.graph, size),
                                     ]
+                                // the registered sizes are the graph's: beside the value in the large complication, or alone
+                                case .watchFace: [(.value, CGSize(width: 78, height: 69)), (.graph, size)]
                                 default: [(.all, size)]
                                 }
                             let lays = parts.map { part, box in
                                 GlucoseCard.draw(
                                     cardContext(box), size: box, readings: data.readings, marks: data.marks, now: now,
-                                    st, pal, surface: s, part: part, alerts: data.alerts)
+                                    st, pal, surface: s, part: part, alerts: data.alerts, fontScale: s.textScale)
                             }
                             let r = Render(
                                 surface: s, size: "\(Int(size.width))x\(Int(size.height))", scene: sc.id, settings: sid,

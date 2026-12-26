@@ -1,0 +1,6 @@
+// What the watch app and its widget share: all of the iPhone's settings, on watchOS.
+#include "Shared.xcconfig"
+SDKROOT = watchos
+WATCHOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 4
+CODE_SIGN_ENTITLEMENTS = Config/Sukrara.entitlements

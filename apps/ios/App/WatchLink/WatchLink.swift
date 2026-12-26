@@ -1,0 +1,210 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import OSLog
+import SukraraCore
+import SukraraGraph
+@preconcurrency import WatchConnectivity
+
+/// The iPhone's end of the line to its Apple Watch. It is told last, once what must ring is with iOS and the widgets have
+/// theirs, and hands everything over to its own queue: `WCSession` can stand still for seconds. Never
+/// `updateApplicationContext`: it held up the main thread of other glucose apps until iOS ended them.
+///
+/// A build without the watch app (`SUKRARA_WATCH`, Config/App.xcconfig) sends nothing.
+final class WatchLink {
+    static let shared = WatchLink()
+
+    /// The report's numbers, counted over the whole history.
+    var counts: () async -> [GlucoseReport.Counted] = { [] }
+    /// They are counted again after this long, for an open app or with the next message.
+    static let countsEvery: TimeInterval = 30 * 60
+
+    #if WATCH
+        private let line: WatchLine? = .shared
+    #else
+        private let line: WatchLine? = nil
+    #endif
+    private var counted: (at: Date, whose: String, report: [GlucoseReport.Counted])?
+    private var newest = 0
+
+    /// What stands now; it comes back at once.
+    func tell(_ facts: OutsideFacts, _ card: WidgetSnapshot?) {
+        guard let line else { return }
+        newest += 1
+        let mine = newest
+        let stand = WatchFeed.Stand(card, alerts: facts.alerts)
+        let night = facts.night
+        let release = ThisApp.time.take("watch")
+        Task {
+            defer { release() }
+            guard await line.hasWatch(), mine == newest else { return }
+            let whose = facts.glucose.history ?? ""
+            await line.take(
+                .init(card: card, report: counted?.whose == whose ? counted?.report ?? [] : [], stand: stand),
+                night: night)
+            // a month and more of readings: after the message, and seldom
+            guard counted?.whose != whose || Date.now.timeIntervalSince(counted?.at ?? .distantPast) > Self.countsEvery
+            else { return }
+            let report = card == nil ? [] : await counts()
+            counted = (.now, whose, report)
+            guard mine == newest else { return }
+            await line.take(.init(card: card, report: report, stand: stand), night: night)
+        }
+    }
+}
+
+/// Everything asked of `WCSession`, one after the other on a queue of its own. It is the only one: a session has one delegate.
+actor WatchLine {
+    /// Made, and the session with it, by the first who needs it.
+    static let shared = WatchLine()
+
+    nonisolated struct Told: Sendable {
+        var card: WidgetSnapshot?
+        var report: [GlucoseReport.Counted]
+        var stand: WatchFeed.Stand
+    }
+
+    private let queue = DispatchSerialQueue(label: "app.mauri.sukrara.watch", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    private let ears = Ears()
+    private var feed = WatchFeed()
+    private var told: Told?
+    private var night = (from: 23 * 60, to: 7 * 60)
+    /// Watches that asked before anything stood.
+    private var asking: [@Sendable (Data?) -> Void] = []
+    private var paired: (@Sendable (Bool) -> Void)?
+    private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "watch")
+
+    private init() {
+        guard WCSession.isSupported() else { return }
+        ears.asked = { [weak self] answer in
+            Task { [weak self] in if let self { await self.answer(answer) } else { answer(nil) } }
+        }
+        ears.changed = { [weak self] in Task { [weak self] in await self?.again() } }
+        // its answer comes on a thread of iOS's
+        WCSession.default.delegate = ears
+        queue.async { WCSession.default.activate() }
+    }
+
+    private var session: WCSession? {
+        let s = WCSession.default
+        return WCSession.isSupported() && s.activationState == .activated && s.isPaired && s.isWatchAppInstalled
+            ? s : nil
+    }
+
+    func hasWatch() -> Bool {
+        session != nil || WCSession.isSupported() && WCSession.default.activationState != .activated
+    }
+
+    func take(_ new: Told, night: (from: Int, to: Int)) {
+        let isReport =
+            told?.stand == new.stand && told?.card?.data.latest == new.card?.data.latest && told?.report != new.report
+        (told, self.night) = (new, night)
+        let waiting = asking
+        asking = []
+        for answer in waiting { self.answer(answer) }
+        send(alsoTheSame: isReport)
+    }
+
+    /// `alsoTheSame`: an open app hears it though nothing of the glucose is new.
+    private func send(alsoTheSame: Bool = false) {
+        guard let session, let told else { return }
+        let link = WatchFeed.Link(
+            isInFront: session.isReachable, isOnFace: session.isComplicationEnabled,
+            left: session.remainingComplicationUserInfoTransfers)
+        var ways = feed.ways(told.stand, reading: told.card?.data.latest?.t, link, now: .now, night: night)
+        if alsoTheSame, link.isInFront { ways.insert(.message) }
+        guard !ways.isEmpty, let bytes = message(told) else { return }
+        let envelope = [WatchMessage.key: bytes]
+        if ways.contains(.message) {
+            session.sendMessage(envelope, replyHandler: nil) { error in
+                Self.log.info("not heard: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        if ways.contains(.face) {
+            session.transferCurrentComplicationUserInfo(envelope)
+        }
+        if ways.contains(.queue) {
+            // only the newest one waits
+            for old in session.outstandingUserInfoTransfers where !old.isCurrentComplicationInfo { old.cancel() }
+            session.transferUserInfo(envelope)
+        }
+    }
+
+    /// The watch app was opened, or looks by itself: what stands now goes back as the answer.
+    private func answer(_ answer: @escaping @Sendable (Data?) -> Void) {
+        guard let told else {
+            // iOS started Sukrara for this: its first word comes in a moment
+            asking.append(answer)
+            let count = asking.count
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                if asking.count == count {
+                    let late = asking
+                    asking = []
+                    for answer in late { answer(nil) }
+                }
+            }
+            return
+        }
+        feed.answered(told.stand, reading: told.card?.data.latest?.t)
+        answer(message(told))
+    }
+
+    /// The watch came near, was paired anew or has another face.
+    private func again() {
+        tellPaired()
+        send()
+    }
+
+    /// Whether a watch is paired, now and whenever that changes.
+    func tellPaired(_ tell: @escaping @Sendable (Bool) -> Void) {
+        paired = tell
+        tellPaired()
+    }
+
+    private func tellPaired() {
+        // before the session is active `isPaired` means nothing: what was known stays
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        paired?(WCSession.default.isPaired)
+    }
+
+    private func message(_ told: Told) -> Data? {
+        let defaults = UserDefaults.standard
+        let count = defaults.integer(forKey: Self.countKey) + 1
+        defaults.set(count, forKey: Self.countKey)
+        let m = WatchMessage(count: count, sent: Date.now.timeIntervalSince1970, card: told.card, report: told.report)
+        do { return try m.packed() } catch {
+            Self.log.error("no message: \(error, privacy: .public)")
+            return nil
+        }
+    }
+
+    private static let countKey = "watch.count"
+}
+
+/// iOS calls these on threads of its own.
+nonisolated private final class Ears: NSObject, WCSessionDelegate, @unchecked Sendable {
+    /// Set once, before the session is activated.
+    var asked: @Sendable (@escaping @Sendable (Data?) -> Void) -> Void = { $0(nil) }
+    var changed: @Sendable () -> Void = {}
+
+    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
+        changed()
+    }
+
+    // another watch: the session is made anew for it
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+    func sessionDidDeactivate(_ session: WCSession) { session.activate() }
+    func sessionWatchStateDidChange(_ session: WCSession) { changed() }
+    func sessionReachabilityDidChange(_ session: WCSession) { changed() }
+
+    func session(
+        _ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void
+    ) {
+        nonisolated(unsafe) let reply = replyHandler
+        asked { reply($0.map { [WatchMessage.key: $0] } ?? [:]) }
+    }
+}

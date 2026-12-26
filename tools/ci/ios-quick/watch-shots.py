@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""watch-shots.py <app> <folder> <pages>: watch.sh's pages on two watches, and a sheet of each page (needs Pillow)."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+BUNDLE = "app.mauri.sukrara.watchkitapp"
+LOOKS = {"en": "English", "es": "Spanish", "ax": "Largest text"}
+WATCHES = [("Ultra 3 (49mm)", "49"), ("Series 11 (42mm)", "42"), ("Series 11 (46mm)", "46")]
+
+
+def simctl(*args, check=True, timeout=240):
+    return subprocess.run(["xcrun", "simctl", *args], capture_output=True, text=True, check=check, timeout=timeout).stdout
+
+
+def watches():
+    """The largest and the smallest, of the newest watchOS that has them."""
+    found = {}
+    for runtime, devices in json.loads(simctl("list", "devices", "available", "-j"))["devices"].items():
+        version = re.search(r"watchOS-(\d+)-(\d+)", runtime)
+        for d in devices if version else []:
+            for name, size in WATCHES:
+                if name in d["name"]:
+                    v = tuple(map(int, version.groups()))
+                    if size not in found or found[size][0] < v:
+                        found[size] = (v, d["udid"], d["name"])
+    return [(size, *found[size][1:]) for size in ("49", "42", "46") if size in found][:2]
+
+
+def parse(spec):
+    spec, _, more = spec.partition("?")
+    parts = spec.split(":")
+    looks = parts.pop().split(",") if len(parts) > 1 and set(parts[-1].split(",")) <= set(LOOKS) else list(LOOKS)
+    scene, page = parts if len(parts) > 1 else ("ordinary", parts[0])
+    args = [y for x in more.split("&") if x for y in ("-" + x.partition("=")[0], x.partition("=")[2])]
+    name = "-".join([scene, page] + [a.lstrip("-") for a in args])
+    return re.sub(r"[^\w.-]", "_", name), scene, page, looks, args
+
+
+def main():
+    from PIL import Image, ImageDraw, ImageFont
+
+    app, folder, pages = sys.argv[1:4]
+    devices, bad = watches(), 0
+    if not devices:
+        print("no watch simulator:", simctl("list", "devices", "available")[:1500])
+        return 1
+    for _, udid, _ in devices:
+        subprocess.run(["xcrun", "simctl", "boot", udid], capture_output=True)
+    for _, udid, _ in devices:
+        simctl("bootstatus", udid, "-b", timeout=600)
+        simctl("install", udid, app)
+    size_now = {}
+    for spec in pages.split():
+        name, scene, page, looks, args = parse(spec)
+        shots = []
+        for size, udid, _ in devices:
+            for look in looks:
+                text = "accessibility-extra-extra-extra-large" if look == "ax" else "large"
+                if size_now.get(udid) != text:
+                    simctl("ui", udid, "content_size", text, check=False)
+                    size_now[udid] = text
+                words = ["-scene", scene, "-page", page] + args
+                words += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"] if look == "es" else []
+                path = os.path.join(folder, "full", f"{name}-{size}-{look}.png")
+                try:
+                    pid = simctl("launch", "--terminate-running-process", udid, BUNDLE, *words).rpartition(":")[2].strip()
+                    before, began = None, time.time()
+                    time.sleep(2.5)
+                    while time.time() - began < 12:
+                        simctl("io", udid, "screenshot", path)
+                        now = open(path, "rb").read()
+                        if now == before:
+                            break
+                        before = now
+                        time.sleep(0.8)
+                    os.kill(int(pid), 0)
+                    shots.append((f"{size} {LOOKS[look]}", path))
+                except (OSError, ValueError, subprocess.SubprocessError) as e:
+                    bad += 1
+                    print(f"{name} {size} {look}: {e} {getattr(e, 'stderr', '') or ''}"[:500])
+        if shots:
+            pictures = [(w, Image.open(p).convert("RGB")) for w, p in shots]
+            top, gap = 20, 10
+            whole = Image.new(
+                "RGB", (gap + sum(p.width + gap for _, p in pictures), top + max(p.height for _, p in pictures) + gap), (120, 120, 128))
+            draw, x = ImageDraw.Draw(whole), gap
+            for w, p in pictures:
+                draw.text((x, 2), f"{name} · {w}", fill="white", font=ImageFont.load_default(14))
+                whole.paste(p, (x, top))
+                x += p.width + gap
+            whole.save(os.path.join(folder, name + ".png"), optimize=True)
+            print(name + ".png")
+    reports = os.path.expanduser("~/Library/Logs/DiagnosticReports")
+    for f in sorted(os.listdir(reports) if bad and os.path.isdir(reports) else []):
+        if f.startswith("SukraraWatch"):
+            text = open(os.path.join(reports, f), errors="replace").read()
+            print(f, *re.findall(r'"(?:asi|termination)"[^\n]{0,300}', text)[:3], *re.findall(r'"symbol" ?: ?"([^"]{1,120})"', text)[:12], sep="\n    ")
+            break
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(1 if main() else 0)

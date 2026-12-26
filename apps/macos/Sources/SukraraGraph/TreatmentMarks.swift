@@ -376,6 +376,14 @@ extension GlucoseCard {
         return ctx.makeImage()
     }
 
+    /// A treatment's amount as the chart writes it ("3.5u", "40g"; nil = a note), for a place that lists them itself.
+    public static func amount(_ mark: GraphMark, words: CardWords = .current) -> String? {
+        TreatmentMarks.amount(mark, locale: words.locale)
+    }
+
+    /// A treatment kind's colour on the card.
+    public static func treatmentColor(_ kind: String, dark: Bool) -> CGColor { TreatmentMarks.color(kind, dark: dark) }
+
     /// A past reading as VoiceOver says it, in the card's words: "142 milligrams per decilitre, rising" (`band` = the
     /// reading's own trend band, nil = "trend unknown"); LO / HI as "below 40 …" / "above 400 …".
     public static func spokenReading(sgv: Int, band: Int?, unit: GlucoseUnit, words: CardWords = .current) -> String {

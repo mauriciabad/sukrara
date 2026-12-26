@@ -34,6 +34,9 @@
         { "path": "Sukrara.entitlements" },
         { "path": "Widget.xcconfig" },
         { "path": "Widget-Info.plist" },
+        { "path": "Watch.xcconfig" },
+        { "path": "Watch-Info.plist" },
+        { "path": "WatchWidget.xcconfig" },
       ],
     }, {
       "kind": "group",
@@ -47,12 +50,17 @@
     { "kind": "folder", "path": "../macos/Sources/SukraraApp/Resources/ServiceIcons", "target-membership": [ "Sukrara" ] },
     { "kind": "folder", "path": "Shared", "target-membership": [ "Sukrara", "SukraraWidget" ] },
     { "kind": "folder", "path": "Widget", "target-membership": [ "SukraraWidget" ] },
+    { "kind": "folder", "path": "Watch", "target-membership": [ "SukraraWatch" ] },
+    { "kind": "folder", "path": "WatchShared", "target-membership": [ "SukraraWatch", "SukraraWatchWidget" ] },
+    { "kind": "folder", "path": "WatchWidget", "target-membership": [ "SukraraWatchWidget" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Sukrara.app", "id": "00E622539BEBB1992D936114", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/SukraraWidget.appex", "id": "DE5AD8BC178B79FAD4285DAA", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Sukrara/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/SukraraWatch.app", "id": "5A7C40D1E2B34F6898A10001", "type": "wrapper.application", "index": false, "target-membership": [ { "build-phase": "Sukrara/copy/Embed Watch Content", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/SukraraWatchWidget.appex", "id": "5A7C40D1E2B34F6898A10002", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "SukraraWatch/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -68,6 +76,7 @@
       ],
       "dependencies": [
         "SukraraWidget",
+        "SukraraWatch",
       ],
       "build-phases": [
         {
@@ -84,6 +93,12 @@
           "kind": "copy",
           "name": "Embed Foundation Extensions",
           "bundle-base-path": "plugins-directory",
+        },
+        {
+          "kind": "copy",
+          "name": "Embed Watch Content",
+          "bundle-base-path": "build-products-directory",
+          "relative-path": "$(CONTENTS_FOLDER_PATH)/Watch",
         },
       ],
       "package-product-members": [
@@ -112,6 +127,60 @@
       "specialized-configurations": [
         { "name": "Debug", "file": "Config/Widget.xcconfig" },
         { "name": "Release", "file": "Config/Widget.xcconfig" },
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "SukraraCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraGraph",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    }, {
+      "name": "SukraraWatch",
+      "id": "5A7C40D1E2B34F6898A10003",
+      "product": "Products/SukraraWatch.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "Config/Watch.xcconfig" },
+        { "name": "Release", "file": "Config/Watch.xcconfig" },
+      ],
+      "dependencies": [
+        "SukraraWatchWidget",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "product-name": "SukraraCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraGraph",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    }, {
+      "name": "SukraraWatchWidget",
+      "id": "5A7C40D1E2B34F6898A10004",
+      "product": "Products/SukraraWatchWidget.appex",
+      "product-type": "app-extension",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "Config/WatchWidget.xcconfig" },
+        { "name": "Release", "file": "Config/WatchWidget.xcconfig" },
       ],
       "build-phases": [
         "compile-sources",

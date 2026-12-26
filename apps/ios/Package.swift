@@ -36,6 +36,8 @@ let package = Package(
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
                 "Outside/BackgroundTime.swift",
+                "WatchLink/WatchMessage.swift", "WatchLink/WatchBox.swift", "WatchLink/AgeNote.swift",
+                "WatchLink/WatchPace.swift", "WatchLink/WatchFeed.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
                 "Debug/ExampleDesk.swift",

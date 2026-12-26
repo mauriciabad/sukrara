@@ -226,6 +226,74 @@ extension GlucoseCard {
     }
 }
 
+extension GlucoseCard {
+    /// The same alone, in the value's own place (`CardSurface.readsAlone`): the value read large, beside it its time, and
+    /// under that what had been logged by then. For the newest reading that is *Now*.
+    static func drawMomentAlone(
+        _ ctx: CGContext, _ box: CGRect, _ m: GraphMoment, now: TimeInterval, latest: TimeInterval?, bands: Bands,
+        unit: GlucoseUnit, arrows: ArrowStyle, words: CardWords, _ pal: GraphPalette, d: CGFloat, rec: CardLayout
+    ) {
+        let b = bands.sane()
+        let isNow = m.reading != nil && m.reading?.t == latest && now - m.t < m.reading!.staleAge
+        let isOld = m.reading != nil && m.reading?.t == latest && !isNow
+        let time = Clock.time(Date(timeIntervalSince1970: m.t))
+        let day = words.day(m.t, now: now)
+        let entries = m.entries.map { MomentEntry($0, words: words) }
+        let bold = Ink.font(15 * d, .semibold), soft = Ink.font(13 * d, .regular), amount = Ink.font(13 * d, .semibold)
+        // the first line: when; the second: what was logged, else which day, or the time of now
+        let head = isNow ? words.sentence(words.drawn.now) : time
+        let under = isNow ? time : day == words.drawn.today ? words.ago(short: now - m.t) : day
+        let entryW = entries.map { 11 * d + Ink.width($0.text, amount) }
+        let rowW =
+            isNow || entries.isEmpty ? Ink.width(under, soft) : entryW.reduce(0, +) + CGFloat(entries.count - 1) * 7 * d
+        let text = m.reading.map { Freshness.valueText($0.sgv, unit: unit) } ?? words.drawn.noReading
+        let gap = 8 * d
+        var size = m.reading == nil ? 15 * d : min(box.height * 0.98, 52 * d)
+        func font() -> CTFont { Ink.font(size, m.reading == nil ? .semibold : .bold, rounded: m.reading != nil) }
+        let arrow: CGFloat = m.reading == nil ? 0 : 0.7
+        let room = box.width - max(Ink.width(head, bold), rowW) - gap
+        for _ in 0..<3 {
+            let w = Ink.width(text, font()) + size * arrow
+            if w > room, room > 0 { size *= room / w * 0.995 }
+        }
+        let number = font(), capH = CTFontGetCapHeight(number)
+        let color = m.reading.map { isOld ? pal.inkSoft : pal.at(b, $0.v) } ?? pal.inkSoft
+        Ink.draw(ctx, text, x: box.minX, y: box.midY + capH / 2, number, color, strike: isOld)
+        let numberW = Ink.width(text, number)
+        if let r = m.reading {
+            let side = size * 0.62, x = box.minX + numberW + size * 0.08 + side / 2
+            if !isOld, let band = r.trendBand, let rate = r.rate {
+                ctx.saveGState()
+                ctx.translateBy(x: x, y: box.midY)
+                drawTrend(ctx, rate: rate, band: band, style: arrows, box: side, color: color)
+                ctx.restoreGState()
+            } else {
+                let radius = TrendMark.ringRadius(side)
+                ctx.setStrokeColor(color)
+                ctx.setLineWidth(TrendMark.ringStroke(side))
+                ctx.strokeEllipse(
+                    in: CGRect(x: x - radius, y: box.midY - radius, width: 2 * radius, height: 2 * radius))
+            }
+        }
+        let left = box.minX + numberW + size * arrow + gap
+        Ink.draw(ctx, head, x: left, y: box.midY - 3 * d, bold, pal.ink)
+        if isNow || entries.isEmpty {
+            Ink.draw(ctx, under, x: left, y: box.midY + 14 * d, soft, pal.inkSoft)
+        } else {
+            var x = left
+            for (i, e) in entries.enumerated() {
+                let color = TreatmentMarks.color(e.kind, dark: pal.dark)
+                TreatmentMarks.marker(ctx, e.kind, x: x + 4 * d, y: box.midY + 9.5 * d, r: 4 * d, color: color)
+                Ink.draw(ctx, e.text, x: x + 11 * d, y: box.midY + 14 * d, amount, pal.ink)
+                x += entryW[i] + 7 * d
+            }
+        }
+        rec.add(
+            "moment", box,
+            ([head, text] + (isNow || entries.isEmpty ? [under] : entries.map(\.text))).joined(separator: " | "))
+    }
+}
+
 /// A treatment as the moment's face writes it: "55g 2:12 PM", a note by its first words.
 private struct MomentEntry {
     let kind, text, time: String

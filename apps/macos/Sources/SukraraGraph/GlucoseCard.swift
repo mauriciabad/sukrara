@@ -130,7 +130,8 @@ public enum GlucoseCard {
             let box = CGRect(x: 0, y: 0, width: valueRight, height: sideBySide ? h : headerH)
             // while a moment of the chart is read, it stands where the slots are
             let read =
-                sideBySide || part == .value || graph == nil ? nil : view?.reading.flatMap { $0.shown > 0 ? $0 : nil }
+                sideBySide || part == .value || graph == nil || surface.readsAlone
+                ? nil : view?.reading.flatMap { $0.shown > 0 ? $0 : nil }
             var ringsW: CGFloat = 0
             if !sideBySide && !wordsAlone && part != .value {
                 func rings() {
@@ -149,6 +150,12 @@ public enum GlucoseCard {
                 } else {
                     rings()
                 }
+            }
+            if surface.readsAlone, let alone = view?.reading, !stacked {
+                drawMomentAlone(
+                    ctx, box, alone.moment, now: now, latest: latest?.t, bands: bands, unit: st.unit, arrows: st.arrows,
+                    words: words, pal, d: d, rec: rec)
+                return rec
             }
             drawValue(
                 ctx, stacked ? chart : CGRect(x: box.minX, y: box.minY, width: box.width - ringsW, height: box.height),
@@ -953,11 +960,11 @@ public enum GlucoseCard {
         size: CGSize, scale: CGFloat = 2, readings: [GraphReading], marks: [GraphMark], now: TimeInterval,
         _ st: CardStyle, _ pal: GraphPalette, background: CGColor? = nil, surface: CardSurface,
         metricsOf: ((RingSpec, Bands) -> GlucoseMetrics)? = nil, alerts: CardAlerts = .none,
-        overflow: CGFloat = 0, view: ChartView? = nil
+        overflow: CGFloat = 0, view: ChartView? = nil, part: CardPart = .all
     ) -> CGImage? {
         render(
             size: size, scale: scale, readings: readings, marks: marks, now: now, st, pal, background: background,
-            surface: surface, metricsOf: metricsOf, alerts: alerts, overflow: overflow, view: view
+            surface: surface, metricsOf: metricsOf, alerts: alerts, overflow: overflow, view: view, part: part
         )?.image
     }
 
@@ -966,7 +973,7 @@ public enum GlucoseCard {
         size: CGSize, scale: CGFloat = 2, readings: [GraphReading], marks: [GraphMark], now: TimeInterval,
         _ st: CardStyle, _ pal: GraphPalette, background: CGColor? = nil, surface: CardSurface,
         metricsOf: ((RingSpec, Bands) -> GlucoseMetrics)? = nil, alerts: CardAlerts = .none,
-        overflow: CGFloat = 0, view: ChartView? = nil
+        overflow: CGFloat = 0, view: ChartView? = nil, part: CardPart = .all
     ) -> (image: CGImage, layout: CardLayout)? {
         let pw = max(16, Int((size.width + 2 * overflow) * scale)),
             ph = max(16, Int((size.height + 2 * overflow) * scale))
@@ -984,9 +991,9 @@ public enum GlucoseCard {
         }
         ctx.translateBy(x: overflow, y: overflow)
         let layout = draw(
-            ctx, size: size, readings: readings, marks: marks, now: now, st, pal, surface: surface, part: .all,
+            ctx, size: size, readings: readings, marks: marks, now: now, st, pal, surface: surface, part: part,
             metricsOf: metricsOf,
-            alerts: alerts, view: view, onClear: background == nil)
+            alerts: alerts, view: view, fontScale: surface.textScale, onClear: background == nil)
         return ctx.makeImage().map { ($0, layout) }
     }
 }
@@ -1149,11 +1156,11 @@ extension GlucoseCard {
     /// and the placement's `overrides`. `tinted` = a tinted widget rendering mode (accented / vibrant): the card comes
     /// back as a `tintedMask`, the same in light and dark, for the surface to fill with its foreground style.
     /// `overflow`: room around the card for what overflows it (a ring's laurel or crown). `words` = the language it
-    /// draws in (the person's).
+    /// draws in (the person's). `part`: only that part, for a surface that puts them in boxes of their own.
     public static func image(
         surface: CardSurface, size: CGSize, config: GraphConfig, overrides: PlaceOverrides = PlaceOverrides(),
         data: CardData, unit: GlucoseUnit, dark: Bool, tinted: Bool = false, scale: CGFloat = 2, overflow: CGFloat = 0,
-        view: ChartView? = nil, contrast: Bool = false, words: CardWords = .current
+        view: ChartView? = nil, contrast: Bool = false, words: CardWords = .current, part: CardPart = .all
     ) -> CGImage? {
         // tinted: drawn light-on-clear (the dark palette's inks, the tinted decoration), then made a mask
         let palette =
@@ -1165,7 +1172,8 @@ extension GlucoseCard {
         style.unit = unit
         let img = image(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style, palette,
-            surface: surface, metricsOf: data.metrics, alerts: data.alerts, overflow: overflow, view: view)
+            surface: surface, metricsOf: data.metrics, alerts: data.alerts, overflow: overflow, view: view,
+            part: part)
         return tinted ? img.flatMap(tintedMask) : img
     }
 
@@ -1228,7 +1236,7 @@ extension GlucoseCard {
     /// The panel's card sits on a recessed module: its grid (and with Increase Contrast its secondary ink) is stronger.
     static func palette(_ surface: CardSurface, dark: Bool, contrast: Bool) -> GraphPalette {
         let p = GraphPalette.of(dark: dark)
-        return surface == .menubarCard ? p.onModule(contrast: contrast) : p
+        return surface == .menubarCard ? p.onModule(contrast: contrast) : surface.onWatch ? p.onBlack() : p
     }
 
     /// The room every surface leaves around the card, on every side, for what the card draws past its edges: a ring's
@@ -1318,8 +1326,8 @@ extension GlucoseCard {
         style.unit = unit
         draw(
             ctx, size: size, readings: data.readings, marks: data.marks, now: data.now, style,
-            GraphPalette.of(dark: dark), surface: surface,
-            part: part, metricsOf: data.metrics, alerts: data.alerts)
+            palette(surface, dark: dark, contrast: false), surface: surface,
+            part: part, metricsOf: data.metrics, alerts: data.alerts, fontScale: surface.textScale)
     }
 
     /// The value's decision for text places (the menu bar title, notifications): the state, the value in `unit`, the

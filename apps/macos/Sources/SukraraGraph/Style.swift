@@ -67,6 +67,15 @@ struct GraphPalette {
     }
 }
 
+extension GraphPalette {
+    /// On the watch's black screen what the card fills in its own colour is black too.
+    func onBlack() -> GraphPalette {
+        var p = self
+        p.bg = Self.hex(0x000000)
+        return p
+    }
+}
+
 /// A chart scrolled through time (the dropdown; Android's app panel; the other surfaces can't scroll): the window ends
 /// at `end` (at most now) instead of now; `y` = the y range to draw while the surface animates it towards the window's
 /// own (`GlucoseCard.yRange`; nil = the window's own); `now` = the "Now" pill's visibility 0…1 (0 = none). GlucoseGraph.kt `ChartView`.

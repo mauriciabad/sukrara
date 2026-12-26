@@ -52,6 +52,18 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
     }
 }
 
+extension [GraphReading] {
+    /// One each `every` seconds from `from` on, counted back from the newest, which stays: it is the value.
+    public func thinned(from: TimeInterval, every: TimeInterval) -> [GraphReading] {
+        var kept: [GraphReading] = []
+        for r in sorted(by: { $0.t > $1.t }) where r.t >= from || kept.isEmpty {
+            if let last = kept.last, last.t - r.t < every - 30 { continue }
+            kept.append(r)
+        }
+        return kept.reversed()
+    }
+}
+
 extension WidgetSnapshot {
     /// The same card with the readings and the treatments it draws: the last day, or the graph's hours. The longer rings are
     /// counted over all of them first. An iPhone gives a widget 30 MB, and a month of a reading a minute takes more only to be
@@ -76,5 +88,18 @@ extension WidgetSnapshot {
         s.config.sensorTime = false
         s.config.marks = config.marks.withoutTimes()
         return s
+    }
+}
+
+extension GraphConfig {
+    /// For a screen that stays on while nobody looks at it (a watch with the wrist down): the value and the line, no metric
+    /// and nothing that was logged.
+    public func calm() -> GraphConfig {
+        var c = self
+        c.metricsShown = 0
+        c.lastOn = false
+        c.sensorTime = false
+        for kind in MarkShow.kinds { for part in MarkShow.parts(kind) { c.marks = c.marks.with(kind, part, false) } }
+        return c
     }
 }

@@ -46,6 +46,8 @@ public struct GlucoseReport: Equatable, Sendable {
     /// A summary number with its goal: average glucose, GMI, CV; `met` nil = no verdict (too little data).
     public struct Metric: Equatable, Sendable {
         public var value: String
+        /// The number alone, where there is little room: "138", "6.6 %".
+        public var short: String
         public var goal: String
         public var met: Bool?
     }
@@ -87,13 +89,31 @@ public struct GlucoseReport: Equatable, Sendable {
     public var gmi: Metric
     public var cv: Metric
 
+    /// A period's numbers without their words: counted where the history is, written where it is read (the watch has only
+    /// the last day).
+    public struct Counted: Codable, Equatable, Sendable {
+        public var days: Int
+        var metrics: GlucoseMetrics
+    }
+
+    public static func count(_ readings: [GraphReading], days: Int, now: TimeInterval, config: GraphConfig) -> Counted {
+        let to = end(now)
+        return Counted(
+            days: days,
+            metrics: GlucoseMetrics.of(
+                readings, from: to - TimeInterval(days) * 86400, to: to, bands: config.bands.sane()))
+    }
+
     /// The report over `readings` for the `days` before `now`, with the user's ranges and unit.
     public static func of(
         _ readings: [GraphReading], days: Int, now: TimeInterval, config: GraphConfig, unit: GlucoseUnit
     ) -> GlucoseReport {
+        of(count(readings, days: days, now: now, config: config), config: config, unit: unit)
+    }
+
+    public static func of(_ counted: Counted, config: GraphConfig, unit: GlucoseUnit) -> GlucoseReport {
         let b = config.bands.sane()
-        let to = end(now)
-        let m = GlucoseMetrics.of(readings, from: to - TimeInterval(days) * 86400, to: to, bands: b)
+        let (days, m) = (counted.days, counted.metrics)
         let t = m.tir
         // every number in the card's language, like the values: "5,2", "6,8 %" in Spanish
         let locale = CardWords.current.locale
@@ -132,14 +152,16 @@ public struct GlucoseReport: Equatable, Sendable {
             note: note, rows: rows,
             bar: order.map { BarPiece(band: $0, share: t.share($0)) }.filter { $0.share > 0 },
             average: Metric(
-                value: "\(u(mean)) \(unit.symbol)",
+                value: "\(u(mean)) \(unit.symbol)", short: u(mean),
                 goal: unit == .mgdl ? Goal.average.text : "< \(u(154)) \(unit.symbol)",
                 met: judged ? Goal.average.met(m) : nil),
             gmi: Metric(
                 value: String(format: "%.1f %%  ·  %d mmol/mol", locale: locale, m.gmi, Int(m.gmiMmolMol.rounded())),
+                short: String(format: "%.1f %%", locale: locale, m.gmi),
                 goal: Goal.gmi.text + " · < 53", met: judged ? Goal.gmi.met(m) : nil),
             cv: Metric(
-                value: String(format: "%.1f %%", locale: locale, m.cv), goal: Goal.cv.text,
+                value: String(format: "%.1f %%", locale: locale, m.cv),
+                short: String(format: "%.0f %%", locale: locale, m.cv), goal: Goal.cv.text,
                 met: judged ? Goal.cv.met(m) : nil
             ))
     }

@@ -510,7 +510,7 @@
     "sources": [
       "apps/ios/App/*.swift",
       "apps/ios/Widget/*.swift",
-      "apps/ios/Shared/*.swift"
+      "apps/ios/Shared/*.swift", "apps/ios/Watch/*.swift", "apps/ios/WatchShared/*.swift", "apps/ios/WatchWidget/*.swift"
     ],
     "tests": [
       "apps/macos/Tests/*.swift",
@@ -568,6 +568,33 @@
         "entry": "AlertText.body",
         "what": "an alert notification's body, and what an alarm says: the Mac's own file, which the app compiles through apps/ios/App/Mac",
         "files": ["apps/macos/Sources/SukraraApp/Alerts/AlertText.swift"]
+      },
+      {
+        "id": "watch-app",
+        "kind": "card",
+        "entry": "Apple Watch: OverviewPage's WholeCard (GlucoseCard.picture)",
+        "parts": ["all"],
+        "size": "the watch app's first page: the screen's width less the system's margins, down to the bottom's; the chart's words at the renderer's largest scale. The smallest (41 mm) and the largest (49 mm)",
+        "sizes": [[160, 150], [195, 190]],
+        "files": ["apps/ios/Watch/OverviewPage.swift", "apps/ios/WatchShared/FacePicture.swift"]
+      },
+      {
+        "id": "watch-look",
+        "kind": "card",
+        "entry": "Apple Watch: GraphPage (GlucoseCard.picture with a ChartView): what is read of the past stands alone in the value's place",
+        "parts": ["all"],
+        "size": "the same width, above two buttons",
+        "sizes": [[160, 118], [195, 150]],
+        "files": ["apps/ios/Watch/GraphPage.swift"]
+      },
+      {
+        "id": "watch-face",
+        "kind": "card",
+        "entry": "Apple Watch complications: FacePicture (GlucoseCard.image, one part per box), and FaceView's text (GlucoseCard.face) in the round, corner and inline shapes",
+        "parts": ["value", "graph"],
+        "size": "'sizes' are the graph's: three hours right of the value (which has 45 % of the large complication, 78 x 69 on the smallest watch), or alone under a line of text",
+        "sizes": [[88, 69], [98, 76], [184, 54]],
+        "files": ["apps/ios/WatchShared/FacePicture.swift", "apps/ios/WatchShared/FaceView.swift"]
       }
     ]
   },
@@ -615,7 +642,7 @@
         "overflowRoom",
         "chartSpan",
         "treatmentBadge",
-        "spokenReading",
+        "amount", "treatmentColor", "spokenReading",
         "spokenTime",
         "spokenWindow",
         "pumpGlance"

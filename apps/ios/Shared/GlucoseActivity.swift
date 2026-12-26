@@ -34,8 +34,7 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
         let whole = snapshot.light()
         for (hours, every) in [(6.0, 300.0), (3, 300), (3, 600), (1, 600)] {
             var s = whole
-            s.data.readings = thinned(
-                snapshot.data.readings, from: s.data.now - hours * 3600, every: every)
+            s.data.readings = snapshot.data.readings.thinned(from: s.data.now - hours * 3600, every: every)
             s.data.marks = snapshot.data.marks.filter { $0.t >= s.data.now - hours * 3600 }
             s.config.hours = Int(hours)
             guard let bytes = try? s.encoded(),
@@ -44,17 +43,5 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
             if small.count <= most { return ContentState(card: small, at: at, needsOpenApp: needsOpenApp) }
         }
         return nil
-    }
-
-    /// Counted back from the newest, which stays: it is the value.
-    static func thinned(_ readings: [GraphReading], from: TimeInterval, every: TimeInterval)
-        -> [GraphReading]
-    {
-        var kept: [GraphReading] = []
-        for r in readings.sorted(by: { $0.t > $1.t }) where r.t >= from || kept.isEmpty {
-            if let last = kept.last, last.t - r.t < every - 30 { continue }
-            kept.append(r)
-        }
-        return kept.reversed()
     }
 }

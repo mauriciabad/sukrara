@@ -146,6 +146,7 @@ final class OutsideTheApp: Outside {
             notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
             let snapshot = snapshot(facts)
             handToWidgets(facts, snapshot, isInFront: inFront)
+            WatchLink.shared.tell(facts, snapshot)
             let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
             let state = picture.flatMap { picture in
                 snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }

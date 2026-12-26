@@ -1,0 +1,7 @@
+#include "OnWatch.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara.watchkitapp.widget
+INFOPLIST_FILE = Config/Widget-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Sukrara
+APPLICATION_EXTENSION_API_ONLY = YES
+SKIP_INSTALL = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks

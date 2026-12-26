@@ -35,10 +35,23 @@ public enum CardSurface: String, CaseIterable, Sendable {
     /// The iPhone's Dynamic Island, opened: the combined widget's card in three boxes, the value and the slots beside the camera
     /// and the graph under them.
     case island = "island"
+    /// The Apple Watch app's first page: the whole card, on black, with one metric.
+    case watchApp = "watch-app"
+    /// The watch app's graph page, where the crown goes back in time: what was read stands alone over the graph.
+    case watchLook = "watch-look"
+    /// On a watch face and in the Smart Stack: the value and the graph in boxes of their own, three hours.
+    case watchFace = "watch-face"
     /// Snapshots and tests that draw the card outside any registered surface.
     case test = "test"
 
     var glyph: Bool { self == .menubarTitle || self == .alertNotification || self == .trendPreview }
+
+    /// The Apple Watch: always black, and near to small, so its card has black under it and the chart's words at their largest.
+    var onWatch: Bool { self == .watchApp || self == .watchLook || self == .watchFace }
+    /// The chart's text scale here (`GlucoseGraph.textScale`). On a face the graph is too low for larger words.
+    var textScale: CGFloat { self == .watchApp || self == .watchLook ? GlucoseGraph.maxTextScale : 1 }
+    /// What is read of the past takes the value's own place: nothing of now stands beside it that it could be taken for.
+    var readsAlone: Bool { self == .watchLook }
 }
 
 /// What one `GlucoseCard.draw` call laid out (CardLayout in CardSurface.kt): every element, its box (in the call's own
@@ -85,6 +98,9 @@ public struct PlaceOverrides: Equatable, Sendable {
 }
 
 extension CardSurface {
+    /// A watch face's graph shows this long.
+    static let faceHours = 3
+
     /// What this surface's card shows with the app's graph settings `cfg` and the placement's `overrides`; `sensor` =
     /// the sensor's state. The ONE place a surface's style is decided: the app, the widget and the layout tests ask it,
     /// so the tests render exactly what the surfaces show. A glyph surface has no card (its text is `GlucoseCard.face`).
@@ -106,6 +122,16 @@ extension CardSurface {
         case .widgetGraph:
             st = CardStyle(graph: g, rings: [], value: false, sensorTime: rc.sensorTime, bands: cfg.bands)
         case .widgetCombined, .island: st = rc.cardStyle(graph: g)
+        case .watchApp, .watchLook:
+            st = rc.cardStyle(graph: g)
+            st.maxSlots = min(st.maxSlots, self == .watchApp ? 1 : 0)
+        case .watchFace:
+            g = cfg.graphStyle(hours: overrides.hours ?? Self.faceHours)
+            g.side = false
+            g.treatments = false
+            rc.sensorTime = false
+            st = rc.cardStyle(graph: g)
+            st.maxSlots = 0
         }
         if let n = overrides.slots { st.maxSlots = Swift.max(0, Swift.min(Slots.maxCount, n)) }
         st.sensor = sensor
