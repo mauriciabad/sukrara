@@ -41,6 +41,17 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -227,6 +238,46 @@ class PebbleMeetsWatchTest {
         glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf(kind)))
         return kept
     }
+
+    /** The watch's C drops a message it can't read whole, the glucose with it: what the phone sends instead of a broken key it has to take. */
+    @Test
+    fun theGlucoseComesWhateverElseOfThePayloadIsBroken() {
+        val cases = Json.parseToJsonElement(Contracts.file("watchface/payload/cases.json").readText()).jsonObject
+        var at = clock.now().epochSecond.toInt()
+        for ((list, app) in listOf("cases" to PebbleApp.Hills, "app" to PebbleApp.App)) {
+            val payload =
+                plain(
+                    cases
+                        .getValue(list)
+                        .jsonArray[0]
+                        .jsonObject
+                        .getValue("payload"),
+                ) as Map<*, *>
+            watch.say("open ${PebblePlan.profiles.indexOf(app.profile?.key)}")
+            for ((i, f) in PebblePlan.fields.filter { app.profile?.key in it.profiles }.withIndex()) {
+                at += 5
+                watch.say("clock $at")
+                val g = mapOf("t" to at - 30, "v" to 100 + i, "rate" to -1.0, "band" to 0, "deg" to 0.0, "old" to at + 270)
+                val whole =
+                    payload.entries.associate { (k, v) -> k as String to v } +
+                        PebbleLink.faceToo(emptyMap(), 0) + mapOf("ring" to emptyList<Any>(), "sent" to at, "g" to g)
+                val broken = whole + (f.key to if (f.key == "g") g + ("band" to Any()) else Any())
+                val without = mutableListOf<String>()
+                val bytes = PebblePacker.pack(broken) { without += it }
+                assertEquals(listOf(f.key), without)
+                assertEquals(f.key, "taken", watch.say("gets ${PebblePlan.KEY_PAYLOAD}=${WatchKey.hex(bytes)}"))
+                assertEquals("$list without ${f.key}", "${100 + i} 0", watch.say("sees").substringBeforeLast(' '))
+            }
+        }
+    }
+
+    private fun plain(e: JsonElement): Any? =
+        when (e) {
+            is JsonNull -> null
+            is JsonObject -> e.mapValues { plain(it.value) }
+            is JsonArray -> e.map(::plain)
+            is JsonPrimitive -> if (e.isString) e.content else e.booleanOrNull ?: e.intOrNull ?: e.float
+        }
 
     @Test
     fun aRingThePhoneKeepsToItselfVibratesTheFaceOnce() = ringsOnce(PebbleApp.Hills)

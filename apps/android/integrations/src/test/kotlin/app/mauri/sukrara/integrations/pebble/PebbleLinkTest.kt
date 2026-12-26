@@ -74,6 +74,7 @@ class PebbleLinkTest {
     private val lines = mutableListOf<String>()
     private var locked = true
     private var otherWatch = false
+    private val treatments = InMemoryTreatmentsRepository()
 
     /** The notifications given to the watch after all. */
     private val posted = mutableListOf<String>()
@@ -134,7 +135,7 @@ class PebbleLinkTest {
                 WatchPayloadSource(
                     settings,
                     glucose,
-                    InMemoryTreatmentsRepository(),
+                    treatments,
                     InMemoryReadingsRepository(),
                     clock,
                     d,
@@ -357,6 +358,26 @@ class PebbleLinkTest {
             val garmins = WatchKey(secure, clock)
             assertFalse(pebbles.contentEquals(garmins.get()))
             assertEquals("made when Garmin's link first asks", clock.now(), garmins.since())
+        }
+
+    /** #423: the phone packed none of it and tried again for half an hour, with the glucose in the same message. */
+    @Test
+    fun carbsOnCarbsNeverKeepTheGlucoseFromTheWatch() =
+        runTest {
+            val link = link()
+            val now = clock.now()
+            for ((i, d) in listOf(27 to 7.5, 17 to 75.0, 2 to 15.0, 1 to 5.0).withIndex()) {
+                val at = now - Duration.ofMinutes(d.first.toLong())
+                val kind = if (i == 0) TreatmentKind.RapidInsulin else TreatmentKind.Carbs
+                val t = Treatment(UUID.randomUUID().toString(), kind, d.second, at, modifiedAt = at, origin = TreatmentOrigin.Phone)
+                treatments.upsertIfNewer(TreatmentRecord(t))
+            }
+            val quiet = TreatmentQuiet(rapidS = 3600, carbsS = 900)
+            glucose.value = glucose.value.copy(alerts = glucose.value.alerts.copy(treatmentQuiet = quiet))
+            opens(link, PebbleApp.Hills.id)
+            opens(link, PebbleApp.App.id, watch = "w2")
+            assertEquals(setOf("w1", "w2"), pebble.got.map { it.watch }.toSet())
+            assertTrue("whole", lines.none { "without" in it })
         }
 
     /** The phone's list is for every make of watch; its notification opens the page of this one. */

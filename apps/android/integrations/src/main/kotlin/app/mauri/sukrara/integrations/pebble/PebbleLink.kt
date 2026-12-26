@@ -311,12 +311,14 @@ class PebbleLink(
         val to = PebbleApp.of(uuid) ?: return PebbleSent.Closed
         val profile = to.profile ?: return PebbleSent.Closed
         val at = at(watch, uuid)
+
+        fun without(key: String) = trace("${to.key}: without $key, unknown to the contract")
         // one message at a time to a watch, so the last one built is the last one there
         val sent =
             order.getOrPut(watch) { Mutex() }.withLock {
                 if (unlessHas != null && got[at] === p && (given[at] ?: 0) > unlessHas) return PebbleSent.Taken
                 val bytes =
-                    runCatching { PebblePacker.pack(payload(p, profile, to.logs)) }
+                    runCatching { PebblePacker.pack(payload(p, profile, to.logs), ::without) }
                         .onFailure { trace("${to.key}: a payload the contract doesn't have (${it.javaClass.simpleName})") }
                         .getOrNull() ?: return PebbleSent.NoAnswer
                 val parts = mapOf(PebblePlan.KEY_PAYLOAD to bytes)

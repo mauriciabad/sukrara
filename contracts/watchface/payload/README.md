@@ -259,9 +259,14 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 - **A key that may be missing** stays one here, by the rule above; one that must be there has no byte before it. When a
   glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
   so its glucose is struck at 5 minutes.
-- **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character;
-  anything else too long isn't sent. No message is over 2,048 bytes, and none for a face over 1,024 (`faceMessage`: the first Pebble
+- **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character, and `last`
+  after four (what follows then comes with a later message). No message is over 2,048 bytes, and none for a face over 1,024 (`faceMessage`: the first Pebble
   has 24 KB for a face and its message box); a full day with 64 treatments takes about 1,500, a face about 200.
+
+- **The glucose never depends on what comes after the head.** A key that the phone can't pack (a value this list doesn't have, too long
+  a text) goes as if there were none of it, the rest as it is, and the phone's log names the key; with more than a message takes, every
+  key after the head goes so. That is null where null may be, else empty: no history, no `ring`, a sensor without its dates, the phone's own
+  settings. Of the glucose itself: no trend, and old at 5 minutes.
 
 ### The watch's requests
 
