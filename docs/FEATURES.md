@@ -6435,7 +6435,7 @@ Bluetooth here is tested with a made-up radio; no two real devices have tried it
   reads and how that does (*Working*, or why nothing comes; *Not known* once their phone isn't heard: `TheirSource`); **Their
   Sensor**, drawn, when their phone reads it itself, with its days.
 - **Their log can come after their glucose**, when iPhone wakes or connects again. Until what is stored was read to its end
-  (`FollowerSnapshot.treatmentsRead`, the Mac's follower too) an empty log says *What was logged may not all have arrived yet*, never
+  (`FollowerSnapshot.treatmentsRead`, the Mac's follower too: by two relays, or the only one, for one alone may lack the newest) an empty log says *What was logged may not all have arrived yet*, never
   *Nothing logged*, and an answer to an assistant gives neither *none* nor a total as if it were all.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
   of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac; for the
@@ -7178,9 +7178,12 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   treatments in Sukrara"*, each a finished sentence (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) with its age and, for somebody you
   follow, their name (no surname of LibreLinkUp's or CareLink's) or *the person you follow*.
 - **What an answer about treatments doesn't know, it says first**, and then it gives neither *none* nor a total as if it were all. Another source took
-  the place of the last one: *What was logged before … may be missing*, for each has a log of its own (`SourceFacts.since`). MiniMed's
+  the place of the last one: *What was logged before … may be missing*, for each has a log of its own (`SourceFacts.since`). A follower may add
+  treatments: the relays are asked again at each question, up to 4 seconds; until two of them (the only one, where there is one) gave all they keep
+  and all of it is in the log, *What was logged may not all have arrived yet* (`OwnerEngine.added`), also with *Over the Internet* off. MiniMed's
   answers bring new glucose and nothing of the pump: *What was logged since … may be missing*. With nothing missing, what comes from elsewhere (a
-  Sukrara, MiniMed, Nightscout) is told *as of 14:32*: a dose of the last minutes may be on its way.
+  Sukrara, MiniMed, Nightscout) is told *as of 14:32*: a dose of the last minutes may be on its way. **Not known to it**: a dose that two relays
+  lost and only another one keeps.
 - ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
   voice, a yes) opens it.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In

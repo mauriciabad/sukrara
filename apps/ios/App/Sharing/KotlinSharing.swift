@@ -114,6 +114,12 @@
             }
         }
 
+        func added(within seconds: Double) async -> Bool {
+            await withCheckedContinuation { done in
+                engine.added(atMost: Int64(seconds * 1000)) { @Sendable in done.resume(returning: $0.boolValue) }
+            }
+        }
+
         /// Only a test ends it.
         func close() async { await withCheckedContinuation { done in engine.close { @Sendable in done.resume() } } }
 

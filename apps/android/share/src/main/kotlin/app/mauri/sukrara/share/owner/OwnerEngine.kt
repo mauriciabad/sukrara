@@ -60,8 +60,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -132,6 +135,14 @@ class OwnerEngine(
     private val pumpEvents = PublishPump(ctx)
     private val _state = MutableStateFlow<OwnerShareState>(OwnerShareState.Loading)
     val state: StateFlow<OwnerShareState> = _state.asStateFlow()
+
+    private val _added = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+    /** A relay, each time it has given all it keeps of what the writers logged, and all of that is in the log ([askAdded]). */
+    val added: SharedFlow<String> = _added.asSharedFlow()
+
+    /** The relays that gave something newer than [ADDED_REACH] of the writers' since their last end that isn't in the log. */
+    private val withMissing = HashSet<String>()
 
     private val _sent = MutableStateFlow(SentCounts())
 
@@ -520,10 +531,27 @@ class OwnerEngine(
 
             is RelayInbound.Event -> {
                 when (m.subscription) {
-                    OWN -> conflicts.check(s, m.event, now())?.let { commit(it) }
-                    INBOX -> if (s.conflict == null) inboxOnce(owner ?: s, m.event)
-                    WRITERS -> writer(s, m.event, m.relay)
+                    OWN -> {
+                        conflicts.check(s, m.event, now())?.let { commit(it) }
+                    }
+
+                    INBOX -> {
+                        if (s.conflict == null) inboxOnce(owner ?: s, m.event)
+                    }
+
+                    WRITERS -> {
+                        var isMissing = true
+                        try {
+                            isMissing = writer(s, m.event, m.relay)
+                        } finally {
+                            if (isMissing && m.event.createdAt > now() - ADDED_REACH) withMissing += m.relay
+                        }
+                    }
                 }
+            }
+
+            is RelayInbound.EndOfStored -> {
+                if (m.subscription == WRITERS && !withMissing.remove(m.relay)) _added.tryEmit(m.relay)
             }
 
             else -> {
@@ -531,6 +559,9 @@ class OwnerEngine(
             }
         }
     }
+
+    /** The relays are asked again for all that the writers logged. */
+    fun askAdded() = transport.check(WRITERS)
 
     /**
      * A gift wrap to the identity, handled once across relays, Bluetooth and restarts (the relays send every one they
@@ -544,8 +575,8 @@ class OwnerEngine(
         if (!inbox(s, wrap)) seen.mark(wrap.id, now())
     }
 
-    /** A writer's entry: merged and echoed, or its other version said on the follower's row. */
-    private suspend fun writer(s: OwnerState, event: SignedEvent, via: String?) {
+    /** A writer's entry: merged and echoed, or its other version said on the follower's row. True: what they logged isn't in the log. */
+    private suspend fun writer(s: OwnerState, event: SignedEvent, via: String?): Boolean {
         val r = treatments.receive(s, event, now(), via)
         r.echo?.let(::send)
         when (r.verdict) {
@@ -553,6 +584,7 @@ class OwnerEngine(
             SyncTreatments.Verdict.Accepted -> version(event.pubkey, null)
             else -> Unit
         }
+        return r.verdict.isMissing
     }
 
     /** [follower]'s messages are of another version ([newer]), or again of this one (null): the row says it. */
@@ -1124,6 +1156,9 @@ class OwnerEngine(
         const val INBOX = "inbox"
         const val OWN = "own"
         const val WRITERS = "writers"
+
+        /** No question about the log reaches further back (`AssistantQuestion`; the followers' side: `TreatmentsRead.reach`). */
+        const val ADDED_REACH = 3 * Wire.DAY
         const val NEARBY_VIA = "ble"
         const val SETTINGS_DEBOUNCE_MS = 3_000L
         const val CONTROL_REFRESH = 6 * Wire.DAY

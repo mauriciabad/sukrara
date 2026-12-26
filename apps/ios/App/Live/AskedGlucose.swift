@@ -39,10 +39,17 @@ struct AskedGlucose {
     func answer(_ question: AssistantQuestion) async -> AssistantReply {
         let seen = await sees()
         guard seen != .nothing else { return AssistantReply(QuickWords.unlockFirst, error: true) }
-        if case .treatments = question { await freshen(log: true) } else { await freshen() }
+        var isAdded = true
+        if case .treatments = question {
+            async let followers = logic.followersLog(within: patience)
+            await freshen(log: true)
+            isAdded = await followers
+        } else {
+            await freshen()
+        }
         let readings: [Reading]
         if case .period(let period) = question { readings = await stored(period) } else { readings = [] }
-        return await Self.said(question, model.assistantFacts(readings, named: seen == .all, words))
+        return await Self.said(question, model.assistantFacts(readings, added: isAdded, named: seen == .all, words))
     }
 
     /// iOS may have started Sukrara for just this: an account or a site is asked, and a sensor that is due is waited for, a moment.
@@ -78,15 +85,16 @@ struct AskedGlucose {
 }
 
 extension AppModel {
-    /// `readings`: those of the period asked about; `named`: another person's name may be said.
-    fileprivate func assistantFacts(_ readings: [Reading], named: Bool, _ words: CardWords)
+    /// `readings`: those of the period asked about; `added`: what followers logged is all here; `named`: another person's name may be
+    /// said.
+    fileprivate func assistantFacts(_ readings: [Reading], added: Bool, named: Bool, _ words: CardWords)
         -> AssistantFacts
     {
         let night = alerts.rules.night
         return AssistantFacts(
             whose: whose(named: named), ready: isReady && glucose.history != nil, card: card(at: now),
             readings: readings,
-            treatments: treatments, log: assistantLog, began: source.since?.timeIntervalSince1970,
+            treatments: treatments, log: assistantLog, began: source.since?.timeIntervalSince1970, added: added,
             config: look.config, unit: look.unit,
             night: (night.from, night.to),
             // one that is used and silent now too

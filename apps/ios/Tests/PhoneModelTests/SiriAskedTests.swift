@@ -372,6 +372,55 @@ import Testing
         }
     }
 
+    /// A follower who may add writes in one's own log over the relays: until those gave all of it, an empty log isn't *none* and the
+    /// doses there aren't all. Those who only look change nothing.
+    @Test(arguments: Language.allCases) func whatAFollowerLoggedMayStillBeOnItsWay(_ language: Language) async {
+        let none = language("none, or they weren't logged.", "ninguno, o no se registraron.")
+        let missing = language("may not all have arrived yet", "aún no haya llegado todo lo registrado")
+        let hand = HandEngines()
+        let it = Asked(LiveWorld(shares: hand.shares))
+        await it.start()
+        await it.world.reading(112)
+        hand.isFollowed()
+        hand.engine.isAdded = false
+        let onlyLooks = await it.ask(.day, language)
+        #expect(
+            !onlyLooks.error && onlyLooks.text.hasSuffix(none) && !onlyLooks.text.contains(missing), "\(onlyLooks.text)"
+        )
+
+        hand.engine.facts.followers[0].canAdd = true
+        let empty = await it.ask(.day, language)
+        #expect(empty.error && empty.text.contains(missing) && !empty.text.contains(none), "\(empty.text)")
+        _ = await it.world.logic.log([it.world.entry(.rapid, 2, minutesAgo: 60)])
+        let one = await it.ask(.day, language)
+        #expect(!one.error && one.text.contains(missing), "\(one.text)")
+        #expect(one.text.contains(language("In total of these", "En total de estos")), "\(one.text)")
+
+        // the relays give it now: it is in this very answer
+        hand.engine.isAdded = true
+        hand.engine.adds = [
+            (SharedEntry(treatment: it.world.entry(.rapid, 5, minutesAgo: 20), creator: "a", author: "a"), "me")
+        ]
+        let all = await it.ask(.day, language)
+        #expect(!all.error && !all.text.contains(missing), "\(all.text)")
+        #expect(
+            all.text.contains(language("In total: rapid insulin 7 units", "En total: insulina rápida 7 unidades")),
+            "\(all.text)")
+    }
+
+    /// Who follows isn't known yet, or can't be read: nor what they logged.
+    @Test func withoutTheFollowersNothingIsNone() async {
+        for state in [SharingFacts.State.starting, .unreadable(passes: true), .older] {
+            let hand = HandEngines()
+            let it = Asked(LiveWorld(shares: hand.shares))
+            await it.start()
+            await it.world.reading(112)
+            hand.engine.facts = SharingFacts(state: state)
+            let reply = await it.ask(.day)
+            #expect(reply.error && reply.text.contains("may not all have arrived yet"), "\(state): \(reply.text)")
+        }
+    }
+
     /// CareLink's answers bring new glucose and say nothing of the pump, as with a clock of the pump that is doubted.
     @Test(arguments: Language.allCases) func thePumpsTreatmentsEndWhereCareLinkSpokeForThem(_ language: Language) async
     {

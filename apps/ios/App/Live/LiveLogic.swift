@@ -913,6 +913,12 @@ final class LiveLogic: Logic {
     private let noSharing = NoSharing()
     /// The person asks for it: the relays that don't answer are tried again at once.
     func lookAtRelays() { share?.look() }
+    /// Whether all that followers logged is in one's own log now, asked of the relays at most this long (`LiveShare.added`).
+    func followersLog(within seconds: Double) async -> Bool {
+        let isHere = await share?.added(within: seconds) ?? true
+        await settled()
+        return isHere
+    }
 
     /// Read by this iPhone, of its own person. What comes from another Sukrara goes out from there.
     private static func isOwn(_ source: SourceFacts) -> Bool { source.person == .yours && source.kind != .sukrara }
