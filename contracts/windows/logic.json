@@ -52,8 +52,8 @@
 
     {"m": "glucose", "reading": {"t": 1798135200, "mgdl": 62, "flag": null, "rate": -1.2, "band": -1, "from": "readings"}, "whose": "theirs", "name": "Ana", "stale": 300.0, "start": 1798130000, "answered": 1798135210, "awaits": true, "ownLog": false, "someoneElse": true, "pumpArrows": false},
     {"m": "glucose", "reading": {"t": 1798135200, "mgdl": 39, "flag": "lo", "rate": null, "band": null, "from": null}, "whose": "yours", "name": null, "stale": null, "start": null, "answered": null, "awaits": true, "ownLog": true, "someoneElse": false, "pumpArrows": false},
-    {"m": "why", "state": "live", "problem": null, "since": null, "until": null, "clockBehind": null, "update": null, "wearer": null},
-    {"m": "why", "state": "noNewReadings", "problem": "maintenance", "since": 1798131600, "until": 1798142400, "clockBehind": 7, "update": "wearer", "wearer": "libreLinkUp"},
+    {"m": "why", "state": "live", "problem": null, "since": null, "until": null, "clockBehind": null, "clockPut": null, "update": null, "wearer": null},
+    {"m": "why", "state": "noNewReadings", "problem": "maintenance", "since": 1798131600, "until": 1798142400, "clockBehind": 7, "clockPut": 420, "update": "wearer", "wearer": "libreLinkUp"},
     {"m": "readings", "history": 3, "list": [[1795000000, 118, null, null], [1798135140, 64, -1.1, -1], [1798135200, 62, -1.2, -1]]},
     {"m": "sensor", "kind": "libre3", "id": "MADEUP01", "start": 1797530400, "end": 1798740000, "warmUntil": 1797534000, "says": "asked", "ended": 1798740060, "manual": false},
     {"m": "pump",

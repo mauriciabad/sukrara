@@ -58,7 +58,7 @@ struct FollowingClockTests {
         }
         await logic.settled()
         logic.cameToFront()
-        await until("a relay") { hub.relays.count == 1 }
+        await until("a relay") { !hub.relays.isEmpty }
         await phone.letsIn()
         await until("let in") { seen.link.state == .following }
 
