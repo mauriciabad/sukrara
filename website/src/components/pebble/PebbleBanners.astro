@@ -67,7 +67,7 @@ const at = { faces: { en: 'watch-faces', es: 'esferas' }, app: { en: 'the-watch-
 		grid-template-rows: auto 1fr;
 		overflow: hidden;
 		margin: 0;
-		padding: 0.95rem 1.1rem;
+		padding: 4.6cqi 5.3cqi;
 		/* The watch at the right, and to its left as much as the words take. */
 		aspect-ratio: 1.74;
 		border-radius: var(--round);
@@ -91,20 +91,21 @@ const at = { faces: { en: 'watch-faces', es: 'esferas' }, app: { en: 'the-watch-
 		margin: 0;
 	}
 	.pbb__title {
-		max-width: 8rem;
-		font: 850 1.6rem / 1.05 var(--sk-font-display);
+		max-width: 5em;
+		font: 850 clamp(1.35rem, 7.8cqi, 2.75rem) / 1.05 var(--sk-font-display);
 		letter-spacing: -0.02em;
 	}
 	.pbb__note {
 		align-self: end;
-		max-width: 8.6rem;
-		font-size: var(--sl-text-sm);
+		max-width: 9.8em;
+		font-size: clamp(0.75rem, 4.27cqi, 1.5rem);
 		font-weight: 600;
 		line-height: 1.35;
 		white-space: pre-line;
 	}
-	/* No dot of the dawn between its letters. */
+	/* Its lines as they are written, and no dot of the dawn between their letters. */
 	.is-hills .pbb__note {
+		max-width: none;
 		text-shadow:
 			0 0 3px #000,
 			0 0 3px #000,
@@ -113,13 +114,22 @@ const at = { faces: { en: 'watch-faces', es: 'esferas' }, app: { en: 'the-watch-
 	}
 	/* Under the moon. */
 	.is-hills .pbb__title {
-		margin-top: 1.5rem;
-		font-size: 2.3rem;
+		margin-top: 7.3cqi;
+		font-size: clamp(2rem, 11.2cqi, 4rem);
 	}
 	/* Room for two side by side: the widest picture whole, over both. */
 	@container (min-width: 40rem) {
 		.pbb {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.pbb li {
+			padding: 0.95rem 1.1rem;
+		}
+		.pbb__title {
+			font-size: 1.6rem;
+		}
+		.pbb__note {
+			font-size: var(--sl-text-sm);
 		}
 		.pbb .is-hills {
 			grid-column: 1 / -1;
@@ -132,7 +142,6 @@ const at = { faces: { en: 'watch-faces', es: 'esferas' }, app: { en: 'the-watch-
 			font-size: 4.5rem;
 		}
 		.is-hills .pbb__note {
-			max-width: 11.5rem;
 			font-size: var(--sl-text-xl);
 		}
 	}

@@ -31,10 +31,7 @@
     "graph-12": {"title": {"en": "The graph", "es": "La gráfica"}, "note": {"en": "3, 6, 12 or 24 hours, with your treatments.", "es": "3, 6, 12 o 24 horas, con tus tratamientos."}},
     "range": {"title": {"en": "Time in range", "es": "Tiempo en rango"}, "note": {"en": "The last 24 hours, or 7, 14 or 30 days, each part with its goal.", "es": "Las últimas 24 horas, o 7, 14 o 30 días, cada parte con su objetivo."}},
     "avg": {"title": {"en": "Averages", "es": "Medias"}, "note": {"en": "Average glucose, GMI and variability.", "es": "Glucosa media, GMI y variabilidad."}},
-    "list-0": {"title": {"en": "Log or mute", "es": "Registra o silencia"}, "note": {"en": "Each kind with the last one you logged.", "es": "Cada tipo con lo último que registraste."}},
     "amount-rapid": {"title": {"en": "The amount", "es": "La cantidad"}, "note": {"en": "Up and Down change it. A press on the middle button sets the time.", "es": "Arriba y Abajo la cambian. Una pulsación en el botón central pone la hora."}},
-    "hold-46": {"title": {"en": "Hold to log", "es": "Mantén para registrar"}, "note": {"en": "Let go and nothing is logged.", "es": "Si sueltas, no se registra nada."}},
-    "logged-rapid": {"title": {"en": "Logged", "es": "Registrado"}, "note": {"en": "Once your phone has it, with Undo.", "es": "Cuando lo tiene tu móvil, con Deshacer."}},
     "alert-low": {"title": {"en": "An alert", "es": "Una alerta"}, "note": {"en": "Log carbs, mute, or the rest.", "es": "Registra hidratos, silencia, o lo demás."}},
     "mute-lows": {"title": {"en": "Mute", "es": "Silenciar"}, "note": {"en": "15 minutes to 2 hours. It says what else goes quiet.", "es": "De 15 minutos a 2 horas. Dice qué más se queda en silencio."}},
     "mute-lows-on": {"title": {"en": "Muted", "es": "Silenciada"}, "note": {"en": "Change it or unmute in the same place.", "es": "Cámbialo o reactívalas en el mismo sitio."}},
@@ -52,12 +49,12 @@
   "banners": {
     "hills": {
       "title": {"en": "Hills", "es": "Hills"},
-      "note": {"en": "The hills are your last three hours.\nThe sun is now.", "es": "Las colinas son tus últimas tres horas.\nEl sol, este momento."},
+      "note": {"en": "The hills are your\nlast three hours.\nThe sun is now.", "es": "Las colinas son tus\núltimas tres horas.\nEl sol, este momento."},
       "alt": {"en": "Hills on a Pebble Time 2 at 10:15, with 131 and falling. Its hills run on past the watch, through sunrise and back into a starry night.", "es": "Hills en un Pebble Time 2 a las 10:15, con 131 y bajando. Sus colinas siguen más allá del reloj, por el amanecer hasta una noche estrellada."}
     },
     "tilt": {
       "title": {"en": "Tilt", "es": "Tilt"},
-      "note": {"en": "It leans the way your glucose goes.", "es": "Se inclina hacia donde va tu glucosa."},
+      "note": {"en": "It leans the way\nyour glucose goes.", "es": "Se inclina hacia\ndonde va tu glucosa."},
       "alt": {"en": "Tilt on a Pebble Round 2 at 21:30, with 218, high and rising. Its yellow half climbs from far outside the watch, through it and beyond.", "es": "Tilt en un Pebble Round 2 a las 21:30, con 218, alta y subiendo. Su mitad amarilla sube desde muy fuera del reloj, lo cruza y sigue."}
     },
     "app": {
