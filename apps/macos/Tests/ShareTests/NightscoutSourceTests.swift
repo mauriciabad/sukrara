@@ -224,7 +224,8 @@ import Testing
         _ source: NightscoutSource, started: @escaping @Sendable () -> Bool,
         _ ok: @escaping @Sendable (NightscoutSnapshot) -> Bool
     ) async -> NightscoutSnapshot? {
-        let deadline = ContinuousClock.now + .seconds(15)
+        // real time: on GitHub all suites share the machine, and tests that do nothing took 16 s there (run 51874283656)
+        let deadline = ContinuousClock.now + .seconds(90)
         while ContinuousClock.now < deadline {
             if started() {
                 // a new subscription's first value is the snapshot now
