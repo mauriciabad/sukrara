@@ -9,6 +9,7 @@ import SwiftUI
 enum HomeRoute: Hashable {
     case log, settings, following, source, sharing
     case sensor(SensorStep)
+    case upload(UploadPlace)
 }
 
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
@@ -48,6 +49,7 @@ struct HomeView: View {
                 case .following: FollowingView()
                 case .source: SourceView()
                 case .sharing: SharingView()
+                case .upload(let place): UploadPage(place: place)
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -153,6 +155,7 @@ private struct GlucosePage: View {
                 path.append(HomeRoute.source)
             }
             WaitingFile()
+            UploadOnHome(now: now) { path.append(HomeRoute.upload($0)) }
             SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }

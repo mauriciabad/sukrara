@@ -56,14 +56,16 @@
             case .earlier:
                 (facts.state, facts.from) = (.sent, now.addingTimeInterval(-600))
                 facts.earlier = now.addingTimeInterval(-26 * 3600)
-            case .behind: (facts.state, facts.at) = (.behind, now.addingTimeInterval(-5 * 3600))
+            case .behind:
+                (facts.state, facts.at) = (.behind, now.addingTimeInterval(-5 * 3600))
+                facts.behind = facts.at
             case .offline: (facts.state, facts.trouble) = (.failing, .offline)
             case .maintenance: (facts.state, facts.trouble) = (.failing, .maintenance)
             case .busy: (facts.state, facts.trouble) = (.failing, .busy)
             case .odd: (facts.state, facts.trouble) = (.failing, .refused)
             }
             // as Android's uploader says it of an iPhone without a sensor
-            if !reads { (facts.state, facts.trouble, facts.earlier) = (.off, nil, nil) }
+            if !reads { (facts.state, facts.trouble, facts.earlier, facts.behind) = (.off, nil, nil, nil) }
             return facts
         }
     }
@@ -109,7 +111,12 @@
         func set(on: Bool) async -> Answer {
             await work()
             facts.isOn = on
-            if on { go() } else { (facts.state, facts.from, facts.earlier, facts.trouble) = (.off, nil, nil, nil) }
+            if on {
+                go()
+            } else {
+                (facts.state, facts.from, facts.earlier) = (.off, nil, nil)
+                (facts.trouble, facts.behind) = (nil, nil)
+            }
             return done()
         }
 

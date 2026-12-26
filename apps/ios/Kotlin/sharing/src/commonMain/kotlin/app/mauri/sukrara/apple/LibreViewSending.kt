@@ -68,6 +68,8 @@ data class LibreViewNow internal constructor(
      */
     val earlier: Long,
     val everyMinutes: Double,
+    /** Home's word: since when LibreView lacks hours of glucose for another reason than the internet, whatever [state] says; 0 = it doesn't. */
+    val behind: Long,
 )
 
 /** One value of the sensor by its own minute. */
@@ -154,7 +156,9 @@ class LibreViewSending internal constructor(
         }
         next { uploader.load() }
         scope.launch {
-            combine(uploader.page, state.data, unsent.data, none.data, worn) { p, st, u, no, w -> now(p, st, w?.let { earlier(st, u, no.of(it), it) } ?: 0) }
+            combine(uploader.page, state.data, unsent.data, combine(none.data, worn, ::Pair), uploader.glucoseBehind) { p, st, u, (no, w), behind ->
+                now(p, st, w?.let { earlier(st, u, no.of(it), it) } ?: 0, behind?.epochSecond ?: 0)
+            }
                 .distinctUntilChanged()
                 .collect(tell)
         }
@@ -355,7 +359,7 @@ class LibreViewSending internal constructor(
             else -> UploadAnswer.NoAnswer
         }
 
-    private fun now(p: LvPageState, st: LvState, earlier: Long): LibreViewNow {
+    private fun now(p: LvPageState, st: LvState, earlier: Long, behind: Long): LibreViewNow {
         val s = p.status
         val from = p.glucoseFrom?.epochSecond ?: 0
         return LibreViewNow(
@@ -380,6 +384,7 @@ class LibreViewSending internal constructor(
             from,
             earlier,
             p.intervalMin,
+            behind,
         )
     }
 

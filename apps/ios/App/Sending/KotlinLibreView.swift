@@ -132,6 +132,7 @@
             facts.from = date(now.from)
             facts.earlier = date(now.earlier)
             facts.minutes = now.everyMinutes
+            facts.behind = date(now.behind)
             return facts
         }
 

@@ -41,6 +41,8 @@ nonisolated struct LibreViewFacts: Equatable, Sendable {
     var earlier: Date?
     /// How often it goes up.
     var minutes = 5.0
+    /// For home: since when LibreView lacks hours of glucose, whatever `state` says; nil also while only the internet is missing.
+    var behind: Date?
 }
 
 /// What the page asks. Every question gets one answer; a state that changes with it may come a moment after.
