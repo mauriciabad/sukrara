@@ -21,6 +21,16 @@ public nonisolated enum SpokenLanguage {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
+    /// What to say, for example, in that language: both kinds of amount, or the carbs of a food
+    /// (contracts/assistants/sentences/texts.json `examples`).
+    public static func example(_ language: String, carbs: Bool = false) -> String {
+        switch language {
+        case "es": carbs ? "45 gramos de hidratos" : "4 de rápida y 45 gramos de hidratos"
+        case "ca": carbs ? "45 grams d'hidrats" : "4 de ràpida i 45 grams d'hidrats"
+        default: carbs ? "45 grams of carbs" : "4 rapid and 45 grams of carbs"
+        }
+    }
+
     /// With the person's region where they have one for the language (en-GB, es-MX), else Spain's and the US's.
     static func locale(_ language: String, system: [String] = Locale.preferredLanguages) -> Locale {
         let own = system.first { $0.hasPrefix(language + "-") }

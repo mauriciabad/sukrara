@@ -7,11 +7,6 @@
     import SukraraCore
     import Synchronization
 
-    #if os(macOS)
-        import CoreAudio
-        import IOKit
-    #endif
-
     /// Apple's recognisers that only work on the device: "SpeechAnalyzer transcriber modules don't send audio data of the
     /// user's voice to Apple's servers" (developer.apple.com, *Asking Permission to Use Speech Recognition*), so the
     /// microphone is the only permission. Nothing said is kept. Needs `NSMicrophoneUsageDescription` and, on the Mac, the `device.audio-input` entitlement.
@@ -24,7 +19,7 @@
         }
 
         private let source: Source
-        private let capture = Mutex<MicrophoneCapture?>(nil)
+        private let open = Mutex<MicrophoneOpening?>(nil)
 
         public init(_ source: Source = .microphone) { self.source = source }
 
@@ -71,11 +66,13 @@
         ) -> AsyncThrowingStream<[String], Error> {
             let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
             let source = source
-            let capture = MicrophoneCapture(feed)
-            if case .microphone = source { self.capture.withLock { $0 = capture } }
+            let microphone = Microphone(feed)
+            let opening = MicrophoneOpening(microphone) { feed.finish() }
+            microphone.lost = { [weak opening] in opening?.close(interrupted: $0) }
+            if case .microphone = source { open.withLock { $0 = opening } }
             return AsyncThrowingStream { said in
                 let work = Task {
-                    defer { capture.stop() }
+                    defer { opening.close() }
                     guard let recogniser = await Recogniser.of(language) else {
                         said.finish(throwing: SpeechError.notReady)
                         return
@@ -91,8 +88,9 @@
                                 compatibleWith: [recogniser.module])
                             guard let format else { throw SpeechError.notReady }
                             try await analyzer.prepareToAnalyze(in: format)
-                            try await capture.start(as: format)
-                            began()
+                            microphone.format = format
+                            try await opening.start()
+                            if !opening.isClosed { began() }
                             _ = try await analyzer.analyzeSequence(input)
                         case .file(let url):
                             began()
@@ -100,32 +98,33 @@
                         }
                         try await analyzer.finalizeAndFinishThroughEndOfInput()
                         try await hearing.value
-                        said.finish(throwing: capture.wasInterrupted ? SpeechError.interrupted : nil)
+                        said.finish(throwing: opening.wasInterrupted ? SpeechError.interrupted : nil)
                     } catch {
                         hearing.cancel()
-                        said.finish(throwing: error)
+                        // stopped before the microphone was open: nothing was said
+                        said.finish(throwing: error is CancellationError ? nil : error)
                         await analyzer.cancelAndFinishNow()
                     }
                 }
                 said.onTermination = { _ in
-                    capture.stop()
+                    opening.close()
                     work.cancel()
                 }
             }
         }
 
-        public func stop() { taken()?.stop() }
+        public func stop() { taken()?.close() }
 
         public nonisolated func close(then done: @escaping @Sendable () -> Void) {
-            if let capture = taken() {
-                capture.stop(interrupted: true, then: done)
+            if let opening = taken() {
+                opening.close(interrupted: true, then: done)
             } else {
-                MicrophoneCapture.queue.async(execute: done)
+                MicrophoneOpening.queue.async(execute: done)
             }
         }
 
-        private nonisolated func taken() -> MicrophoneCapture? {
-            capture.withLock { open in
+        private nonisolated func taken() -> MicrophoneOpening? {
+            open.withLock { open in
                 defer { open = nil }
                 return open
             }
@@ -173,157 +172,6 @@
                     heard(result.text, final: result.isFinal, catalan: catalan)
                 }
             }
-        }
-    }
-
-    /// The microphone's sound as the recogniser takes it, from `start` to `stop`, on a queue of its own. A microphone that
-    /// goes away (earphones taken out) ends it as `stop` does.
-    @available(macOS 26, iOS 26, *)
-    private nonisolated final class MicrophoneCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate,
-        @unchecked Sendable
-    {
-        /// One for all of them: a capture that closes lets go of the sound before the next one takes it.
-        static let queue = DispatchQueue(label: "app.mauri.sukrara.microphone", qos: .userInitiated)
-        private let feed: AsyncStream<AnalyzerInput>.Continuation
-        // only on `Self.queue`
-        private var session: AVCaptureSession?
-        private var format: AVAudioFormat?
-        private var converter: AVAudioConverter?
-        private var stopped = false
-        private var watched: [any NSObjectProtocol] = []
-        private let interrupted = Atomic(false)
-
-        /// Closed by an alert or by the system, not by the person or a pause.
-        var wasInterrupted: Bool { interrupted.load(ordering: .relaxed) }
-
-        init(_ feed: AsyncStream<AnalyzerInput>.Continuation) { self.feed = feed }
-
-        func start(as format: AVAudioFormat) async throws {
-            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-                Self.queue.async { done.resume(with: Result { try self.open(format) }) }
-            }
-        }
-
-        func stop(interrupted: Bool = false, then done: @escaping @Sendable () -> Void = {}) {
-            Self.queue.async {
-                if interrupted, !self.stopped { self.interrupted.store(true, ordering: .relaxed) }
-                self.stopped = true
-                if let session = self.session {
-                    session.stopRunning()
-                    #if os(iOS)
-                        // else the app's sounds stay as they are while a microphone is open
-                        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-                    #endif
-                }
-                self.session = nil
-                self.watched.forEach(NotificationCenter.default.removeObserver)
-                self.watched = []
-                self.feed.finish()
-                done()
-            }
-        }
-
-        private func open(_ format: AVAudioFormat) throws {
-            guard !stopped else { return }
-            guard let device = Self.device() else { throw SpeechError.noMicrophone }
-            let session = AVCaptureSession()
-            let input = try AVCaptureDeviceInput(device: device), output = AVCaptureAudioDataOutput()
-            guard session.canAddInput(input), session.canAddOutput(output) else { throw SpeechError.noMicrophone }
-            session.addInput(input)
-            session.addOutput(output)
-            output.setSampleBufferDelegate(self, queue: Self.queue)
-            self.format = format
-            self.session = session
-            watch(AVCaptureDevice.wasDisconnectedNotification, of: device) { $0.stop() }
-            watch(AVCaptureSession.runtimeErrorNotification, of: session) { $0.stop(interrupted: true) }
-            #if os(iOS)
-                try Self.share(session)
-                watch(AVCaptureSession.wasInterruptedNotification, of: session) { $0.stop(interrupted: true) }
-                watch(AVAudioSession.interruptionNotification, of: nil, only: Self.begins) {
-                    $0.stop(interrupted: true)
-                }
-            #endif
-            session.startRunning()
-        }
-
-        private func watch(
-            _ name: Notification.Name, of object: AnyObject?,
-            only: @escaping @Sendable (Notification) -> Bool = { _ in true },
-            _ act: @escaping @Sendable (MicrophoneCapture) -> Void
-        ) {
-            watched.append(
-                NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] note in
-                    if let self, only(note) { act(self) }
-                })
-        }
-
-        #if os(iOS)
-            /// The microphone beside everything else: earphones and a car keep their sound (no call quality), alerts come out of
-            /// the speaker and not the earpiece, and system sounds and haptics go on.
-            private static func share(_ session: AVCaptureSession) throws {
-                session.automaticallyConfiguresApplicationAudioSession = false
-                let audio = AVAudioSession.sharedInstance()
-                try audio.setCategory(
-                    .playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
-                try audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
-                try audio.setActive(true)
-            }
-
-            private static let begins: @Sendable (Notification) -> Bool = {
-                $0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-                    == AVAudioSession.InterruptionType.began.rawValue
-            }
-
-            private static func device() -> AVCaptureDevice? { AVCaptureDevice.default(for: .audio) }
-        #else
-            /// The Mac's chosen microphone; but its own one instead of a Bluetooth headset's. Opening that would switch the
-            /// headset to call quality: whatever it plays, an alert too, comes out thinner, after a gap. With the lid closed
-            /// the Mac's own hears nothing.
-            private static func device() -> AVCaptureDevice? {
-                guard let chosen = AVCaptureDevice.default(for: .audio) else { return nil }
-                let wireless = [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE]
-                guard wireless.contains(UInt32(bitPattern: chosen.transportType)), !lidClosed else { return chosen }
-                return AVCaptureDevice.DiscoverySession(
-                    deviceTypes: [.microphone], mediaType: .audio, position: .unspecified
-                ).devices.first { UInt32(bitPattern: $0.transportType) == kAudioDeviceTransportTypeBuiltIn } ?? chosen
-            }
-
-            private static var lidClosed: Bool {
-                let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
-                defer { IOObjectRelease(root) }
-                let state = IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, nil, 0)
-                return state?.takeRetainedValue() as? Bool ?? false
-            }
-        #endif
-
-        func captureOutput(_: AVCaptureOutput, didOutput sample: CMSampleBuffer, from _: AVCaptureConnection) {
-            guard !stopped, let format, let sound = Self.sound(sample) else { return }
-            if converter?.inputFormat != sound.format { converter = AVAudioConverter(from: sound.format, to: format) }
-            guard let converter else { return }
-            let frames = Double(sound.frameLength) * format.sampleRate / sound.format.sampleRate
-            guard
-                let out = AVAudioPCMBuffer(
-                    pcmFormat: format, frameCapacity: AVAudioFrameCount(frames.rounded(.up)) + 16)
-            else { return }
-            nonisolated(unsafe) var given = false
-            converter.convert(to: out, error: nil) { _, status in
-                status.pointee = given ? .noDataNow : .haveData
-                defer { given = true }
-                return given ? nil : sound
-            }
-            if out.frameLength > 0 { feed.yield(AnalyzerInput(buffer: out)) }
-        }
-
-        private static func sound(_ sample: CMSampleBuffer) -> AVAudioPCMBuffer? {
-            let frames = AVAudioFrameCount(sample.numSamples)
-            guard frames > 0, let description = sample.formatDescription,
-                let sound = AVAudioPCMBuffer(
-                    pcmFormat: AVAudioFormat(cmAudioFormatDescription: description), frameCapacity: frames)
-            else { return nil }
-            sound.frameLength = frames
-            let copied = CMSampleBufferCopyPCMDataIntoAudioBufferList(
-                sample, at: 0, frameCount: Int32(frames), into: sound.mutableAudioBufferList)
-            return copied == noErr ? sound : nil
         }
     }
 #endif
