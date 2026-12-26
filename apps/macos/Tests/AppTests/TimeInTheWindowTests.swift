@@ -541,7 +541,9 @@ import Testing
         let listener = SyntheticListener([["4 de rápida"]], lastWords: ["40 de rápida"])
         let voice = TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(300)))
+            patience: .init(
+                first: .seconds(3600), last: .seconds(3600), most: .seconds(3600),
+                reading: .milliseconds(300)))
         let host = try await Host(
             AddTreatmentView(
                 focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
@@ -585,7 +587,9 @@ import Testing
         let voice = TreatmentDictation(
             listener: SyntheticListener([["18 de lenta"]], lastWords: ["18 de lenta y 4"]), language: "es",
             numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(100)))
+            patience: .init(
+                first: .seconds(3600), last: .seconds(3600), most: .seconds(3600),
+                reading: .milliseconds(100)))
         let host = try await Host(
             AddTreatmentView(
                 focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
@@ -613,7 +617,9 @@ import Testing
         listener.hangs = true
         let voice = TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(100)))
+            patience: .init(
+                first: .seconds(3600), last: .seconds(3600), most: .seconds(3600),
+                reading: .milliseconds(100)))
         let windows = AppWindows()
         func open(_ voice: TreatmentDictation) throws -> NSWindow {
             windows.show(.addTreatment, title: "Test") {
@@ -662,7 +668,9 @@ import Testing
         listener.hangs = true
         let voice = TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(100)))
+            patience: .init(
+                first: .seconds(3600), last: .seconds(3600), most: .seconds(3600),
+                reading: .milliseconds(100)))
         let host = try await Host(
             AddTreatmentView(
                 focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },

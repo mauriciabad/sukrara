@@ -9,7 +9,7 @@
       "latest": true,
       "changelog": "apps/android/CHANGELOG.md",
       "paths": ["apps/android/"],
-      "exclude": ["apps/android/VERSION", "apps/android/CHANGELOG.md", "apps/android/README.md", "apps/android/fastlane/"],
+      "exclude": ["apps/android/VERSION", "apps/android/CHANGELOG.md", "apps/android/README.md", "apps/android/fastlane/", "apps/android/app/src/test/"],
       "build": ["contracts/alerts/sounds/android/"],
       "channels": ["github", "play"]
     },
@@ -32,7 +32,7 @@
       "tag": "mac-v",
       "changelog": "apps/macos/CHANGELOG.md",
       "paths": ["apps/macos/"],
-      "exclude": ["apps/macos/VERSION", "apps/macos/CHANGELOG.md", "apps/macos/README.md", "apps/macos/AppStore/whats-new/"],
+      "exclude": ["apps/macos/VERSION", "apps/macos/CHANGELOG.md", "apps/macos/README.md", "apps/macos/AppStore/whats-new/", "apps/macos/Tests/"],
       "build": ["contracts/alerts/sounds/mac/", "assets/brand/sukrara/macos/"],
       "channels": ["github", "sparkle", "homebrew", "testflight", "appstore"]
     },

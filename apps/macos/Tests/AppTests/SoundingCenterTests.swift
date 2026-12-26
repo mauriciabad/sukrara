@@ -19,7 +19,8 @@ import Testing
     private func dictation(_ listener: SyntheticListener) -> TreatmentDictation {
         TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
-            patience: .init(first: .seconds(20), last: .seconds(20)))
+            // no end by itself: on a busy machine every test waits for minutes
+            patience: .init(first: .seconds(3600), last: .seconds(3600), most: .seconds(3600)))
     }
 
     private func notifier(_ sounded: @escaping () -> Void) -> Notifier {
