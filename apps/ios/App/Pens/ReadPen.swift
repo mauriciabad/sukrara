@@ -32,14 +32,16 @@ private struct ReadsPen: ViewModifier {
     let carbs: String
     let saved: () -> Void
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
     @State private var scanner = PenTagReader()
     @State private var read: PenRead?
     @State private var end: PenScanEnd?
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: isOn, initial: true) {
-                guard isOn else { return }
+            // iOS gives no scan before the app is in front: a control may have started it
+            .onChange(of: isOn && phase == .active, initial: true) {
+                guard isOn, phase == .active else { return }
                 isOn = false
                 scan()
             }

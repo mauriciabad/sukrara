@@ -118,6 +118,7 @@ final class Live {
             }
             model.asksToForgetSensor = true
         }
+        PenControlDoor.read = { [weak model] in model?.doors.pens.readIfPossible() }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         model.tellsOpened = { [weak logic] in logic?.opened() }
         PhoneAlerts.shared.answers(to: logic.alerts)

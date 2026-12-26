@@ -27,6 +27,9 @@ final class PensDoor {
     /// A control, a shortcut or a card of home asked for a scan: home opens it.
     var asksToRead = false
 
+    /// From a control or a shortcut: where no pen can be read, Sukrara just opens.
+    func readIfPossible() { if block == nil { asksToRead = true } }
+
     /// The newest read of any pen.
     var lastScan: Int64? { pens.filter { $0.check != .failed }.map(\.lastScan).max() }
 
