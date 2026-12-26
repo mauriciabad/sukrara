@@ -433,7 +433,11 @@ final class WindowCoordinator {
             let chosen = store.value(MacSettings.voiceLanguage)
             return TreatmentDictation(
                 listener: make(), language: chosen.isEmpty ? SpokenLanguage.preferred() : chosen,
-                numbers: L10n.numbers, usual: { [weak self] in self?.treatments.usual() ?? UsualAmounts() },
+                numbers: L10n.numbers,
+                usual: { [weak self] in
+                    guard let self else { return UsualAmounts() }
+                    return self.treatments.usual(pump: self.model.logsSetChanges)
+                },
                 picked: { [weak self] in self?.store.set($0, for: MacSettings.voiceLanguage) })
         }
     }

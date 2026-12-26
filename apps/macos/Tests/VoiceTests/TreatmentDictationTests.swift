@@ -88,27 +88,80 @@ import Testing
         #expect(await !d.maySave(four))
     }
 
-    /// The last words add only a question about the 18: the 4 alone isn't saved over it.
-    @Test func neverSavesOverAQuestion() async throws {
-        let d = try await heard(SyntheticListener([["4 de rápida"]], lastWords: ["4 de rápida y 18 de Tokio"]))
-        try await Task.sleep(for: read)
-        #expect(await !d.maySave(four))
-        #expect(d.form?.fields == four.fields)
-        #expect(d.form?.unclear != nil)
-        try await Task.sleep(for: read)
-        #expect(await d.maySave(four))
+    /// Return on "18 de lenta" as "y 4" comes in: the 18 alone isn't saved, for more was said. The form goes back to what it was before
+    /// the sentence, and says why.
+    @Test func neverSavesPartOfASentence() async throws {
+        for last in ["4 de rápida y 18", "4 de rápida y 18 de Tokio", "4 de rápida no"] {
+            let d = try await heard(SyntheticListener([["4 de rápida"]], lastWords: [last]))
+            try await Task.sleep(for: read)
+            #expect(await !d.maySave(four), "\(last)")
+            #expect(d.form?.fields == .init() && d.form?.isUnderstood == false && d.sentence == last, "\(last)")
+            // the 4 is still on screen: it isn't what was understood
+            #expect(await !d.maySave(four), "\(last)")
+        }
     }
 
-    /// Half a sentence is no question while somebody speaks, so nothing is asked yet: the press that ends it can't save past it.
-    @Test func asksBeforeItSaves() async throws {
-        let listener = SyntheticListener([["4 de rápida y 18"]])
+    /// While somebody speaks the form keeps what it had: a sentence is often none for a word or two. What it understands goes in at
+    /// once, and what it doesn't is said once the microphone is closed.
+    @Test func noFlickerWhileTheySpeak() async throws {
+        let words = [
+            "18 de lenta", "18 de lenta y", "18 de lenta y 4", "18 de lenta y 4 de", "18 de lenta y 4 de rápida",
+        ]
+        let listener = SyntheticListener(words.map { [$0] }, pace: .milliseconds(20))
+        let d = dictation(listener)
+        var seen: [TreatmentForm.Fields] = []
+        d.start(SaidForm(fields: .init(carbs: "30")))
+        while d.state != .off {
+            if let form = d.form {
+                #expect(form.isUnderstood)
+                if form.fields != seen.last { seen.append(form.fields) }
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(seen == [.init(long: "18", carbs: "30"), .init(rapid: "4", long: "18", carbs: "30")])
+        // the same, and it ends in the middle
+        listener.said = words.prefix(3).map { [$0] }
+        d.start(SaidForm(fields: .init(carbs: "30")))
+        for _ in 0..<2000 where d.sentence != "18 de lenta y 4" { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(d.state == .listening && d.form?.fields == .init(long: "18", carbs: "30") && d.form?.unclear == nil)
+        try await settled(d)
+        #expect(d.form?.fields == .init(carbs: "30") && d.form?.unclear?.why == .kind)
+    }
+
+    /// However it ends in the middle of a sentence, nothing of half a sentence stays without a word about it.
+    @Test func cutOffInTheMiddle() async throws {
+        func half() async throws -> TreatmentDictation {
+            let d = try await heard(SyntheticListener([["4 de rápida"], ["4 de rápida y 18"]]))
+            for _ in 0..<2000 where d.sentence != "4 de rápida y 18" { try await Task.sleep(for: .milliseconds(1)) }
+            #expect(d.form?.fields == four.fields && d.form?.unclear == nil)
+            return d
+        }
+        for end in [{ $0.cancel() }, { $0.interrupt() }, { $0.closeMicrophone() }] as [(TreatmentDictation) -> Void] {
+            let d = try await half()
+            end(d)
+            #expect(d.form?.fields == .init() && d.form?.unclear?.why == .kind)
+        }
+        // typed in by hand: what was in sight stays, and the rest is said. It has to be read before *Save*
+        let d = try await half(), both = SaidForm(fields: .init(rapid: "4", carbs: "30"))
+        d.typed(.carbs, shown: both)
+        #expect(d.form?.fields == both.fields && d.form?.unclear?.why == .kind)
+        #expect(await !d.maySave(both))
+        try await Task.sleep(for: read)
+        #expect(await d.maySave(both))
+    }
+
+    /// The window closed while *Save* waits: nothing is saved. Opened again it is a new form with a microphone of its own, and what the
+    /// old one still hears goes nowhere.
+    @Test func closedWhileSaveWaits() async throws {
+        let listener = SyntheticListener([["4 de rápida"]])
+        listener.hangs = true
         let d = try await heard(listener)
-        #expect(d.form?.unclear != nil)
         try await Task.sleep(for: read)
-        #expect(await !d.maySave(four))
-        #expect(await !d.maySave(four))
-        try await Task.sleep(for: read)
-        #expect(await d.maySave(four))
+        let saves = Task { await d.maySave(four) }
+        for _ in 0..<500 where d.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
+        d.closeMicrophone()
+        #expect(await !saves.value)
+        #expect(!listener.isListening && d.state == .off)
     }
 
     /// Out of sight nobody is listened to; before the window was ever seen (a snapshot) nothing is closed.
@@ -210,7 +263,7 @@ import Testing
         let d = TreatmentDictation(
             listener: listener, language: "ca", numbers: Locale(identifier: "es_ES"), patience: quick)
         d.pick("es")
-        d.type("Me he puesto 4 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
+        d.type("4 de rápida hace 20 minutos", in: SaidForm(fields: .init(carbs: "45")))
         let form = try #require(d.form)
         #expect(form.times == [.rapid: .ago(20)])
         d.start(form)
@@ -240,7 +293,7 @@ import Testing
 
     /// The question about the last words shows as the microphone closes: a *Save* in that moment doesn't go past it.
     @Test func asksWhileItFinishes() async throws {
-        let listener = SyntheticListener([["4 de rápida y 18"]])
+        let listener = SyntheticListener([["4 de rápida"], ["4 de rápida y 18"]])
         listener.hangs = true
         let d = TreatmentDictation(
             listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
@@ -249,6 +302,7 @@ import Testing
         for _ in 0..<2000 where d.state != .finishing { try await Task.sleep(for: .milliseconds(1)) }
         try #require(d.state == .finishing && d.form?.fields.rapid == "4")
         #expect(await !d.maySave(four))
+        #expect(d.form?.fields == .init() && d.form?.unclear?.why == .kind)
     }
 
     /// Back on screen after something else had its place: read anew.
@@ -262,6 +316,34 @@ import Testing
         #expect(await !d.maySave(four))
         try await Task.sleep(for: read)
         #expect(await d.maySave(four))
+    }
+
+    /// A sentence typed by hand is one once nobody types for a moment: no word of it is called wrong before.
+    @Test func typedLetterByLetter() async throws {
+        let d = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(reading: .milliseconds(50), typing: .milliseconds(300)))
+        let there = SaidForm(fields: .init(carbs: "30")), whole = "18 de lenta y 4 de rápida"
+        for n in 1...whole.count {
+            d.type(String(whole.prefix(n)), in: d.form ?? there)
+            #expect(d.form?.isUnderstood != false)
+        }
+        #expect(d.form?.fields == .init(rapid: "4", long: "18", carbs: "30"))
+        d.type("18 de lenta y 4", in: there)
+        #expect(d.form?.fields == .init(rapid: "4", long: "18", carbs: "30") && d.form?.unclear == nil)
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(d.form?.fields == there.fields && d.form?.unclear?.why == .kind)
+        // Return before that: said at once, and nothing is saved
+        d.type("18 de lenta", in: there)
+        try await Task.sleep(for: .milliseconds(100))
+        d.type("18 de lenta y", in: there)
+        #expect(await !d.maySave(SaidForm(fields: .init(long: "18", carbs: "30"))))
+        #expect(d.form?.fields == there.fields && d.form?.isUnderstood == false)
+        // the microphone right after a key: what is said now isn't ended by the typing
+        d.type("18 de lenta y", in: there)
+        d.start(there)
+        #expect(d.sentence.isEmpty && d.form == nil)
+        d.cancel()
     }
 
     /// A sentence typed is held to the same.

@@ -414,7 +414,7 @@ public struct AddTreatmentView: View {
                 L10n.t("Save"), greyed: greyed(now), escape: escape, cancel: leave,
                 confirm: commit
             ) {
-                if checkFirst, setShown == nil { Label(Self.checkText, systemImage: "eye").font(.callout) }
+                if let check { Label(check, systemImage: "eye").font(.callout) }
                 if let q = setShown, let stored = q.stored {
                     Button(role: .destructive) {
                         store(q, or: .notDeleted) { await q.delete(stored) }
@@ -617,7 +617,10 @@ public struct AddTreatmentView: View {
                     log(at: d)
                 } else {
                     checkFirst = true
-                    AccessibilityNotification.Announcement("\(SaidStrip.spoken(voice)). \(Self.checkText)").post()
+                    let look = voice.form?.isUnderstood != false && !voice.asksToSave
+                    AccessibilityNotification.Announcement(
+                        SaidStrip.spoken(voice) + (look ? ". " + L10n.t("Check it, then save") : "")
+                    ).post()
                 }
             }
             return
@@ -625,7 +628,12 @@ public struct AddTreatmentView: View {
         log(at: d)
     }
 
-    private static var checkText: String { L10n.t("Check it, then save") }
+    /// What was said waits for a look and a press: *Save* came too soon, or was said (*guárdalo*).
+    private var check: String? {
+        guard setShown == nil, greyed(now()) == nil else { return nil }
+        if voice?.asksToSave == true { return L10n.t("Not saved yet. Check it, then save") }
+        return checkFirst ? L10n.t("Check it, then save") : nil
+    }
 
     private func log(at d: Date) {
         guard let entries = shown.treatments(now: Int64(d.timeIntervalSince1970), u: TreatmentsModel.millis(d)),

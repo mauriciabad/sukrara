@@ -6,7 +6,9 @@ import Observation
 import SukraraCore
 
 /// A treatment said into the Add Treatment form, on the Mac and the iPhone: the form fills in while the person speaks,
-/// and *Save* stays a press. It never saves, and never changes what was typed by hand: typing in the form ends it.
+/// and *Save* stays a press. It never saves, and never changes what was typed by hand: typing in the form ends it. Half a sentence
+/// is often none that is understood, so while they speak the form keeps what it had; only once it ends is that said, and the form
+/// is as it was before it.
 @Observable
 public final class TreatmentDictation {
     public enum State: Equatable {
@@ -34,15 +36,16 @@ public final class TreatmentDictation {
     }
 
     public struct Patience: Sendable {
-        var first: Duration, last: Duration, most: Duration, reading: Duration
+        var first: Duration, last: Duration, most: Duration, reading: Duration, typing: Duration
         public init(
             first: Duration = .seconds(8), last: Duration = .seconds(3), most: Duration = .seconds(60),
-            reading: Duration = .milliseconds(700)
+            reading: Duration = .milliseconds(700), typing: Duration = .seconds(1)
         ) {
             self.first = first
             self.last = last
             self.most = most
             self.reading = reading
+            self.typing = typing
         }
     }
 
@@ -52,6 +55,8 @@ public final class TreatmentDictation {
     public private(set) var sentence = ""
     /// The form with the sentence in it; nil = nothing said since it was last typed in.
     public private(set) var form: SaidForm?
+    /// The words so far aren't understood: what the form becomes if they stay so.
+    @ObservationIgnored private var pending: SaidForm?
     /// The language spoken: one of `SpokenLanguage.languages`.
     public private(set) var language: String
 
@@ -71,8 +76,8 @@ public final class TreatmentDictation {
     @ObservationIgnored private let numbers: Locale
     /// The language was picked.
     @ObservationIgnored private let picked: (String) -> Void
-    /// How long it waits for the first words, after the last ones, and at most (a television never pauses); and how
-    /// long an amount has to have been on screen before *Save* takes it.
+    /// How long it waits for the first words, after the last ones, and at most (a television never pauses); how long an amount has
+    /// to have been on screen before *Save* takes it; and after how long without a key a sentence typed by hand is one.
     @ObservationIgnored private let patience: Patience
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var silence: Task<Void, Never>?
@@ -93,6 +98,12 @@ public final class TreatmentDictation {
 
     /// Emptying the sentence brings back the form as it was before it.
     public var canTakeBack: Bool { !sentence.isEmpty && !byHand && state == .off }
+    /// The last words ask for it to be saved (*guárdalo*, *save it*), which only a press does: to be said in the form.
+    public var asksToSave: Bool {
+        let words = sentence.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return !byHand && form?.isUnderstood == true
+            && words.contains(/\b((guarda|registra|apunta|anota)(lo|-ho)|(save|log) (it|that))\W*$/)
+    }
     /// The microphone is open, or about to be.
     public var isOn: Bool { state == .starting || state == .listening }
 
@@ -101,6 +112,8 @@ public final class TreatmentDictation {
         guard state == .off else { return }
         before = marks(on: form)
         self.form = nil
+        pending = nil
+        silence?.cancel()
         problem = nil
         sentence = ""
         isShown = true
@@ -112,7 +125,7 @@ public final class TreatmentDictation {
     /// Ends the listening; the last words still come in. Returns once they have.
     public func finish() async {
         guard isOn else {
-            if state == .finishing { await work?.value }
+            if state == .finishing { await work?.value } else { settle() }
             return
         }
         if state == .starting {
@@ -145,14 +158,27 @@ public final class TreatmentDictation {
         return form.map { $0.fields == shown.fields && $0.when == shown.when && $0.times == shown.times } ?? true
     }
 
-    /// Off at once, whatever it was doing. What is filled in stays.
+    /// Off at once, whatever it was doing. What is filled in stays, if all that was heard is.
     public func cancel() {
+        halt()
+        settle()
+    }
+
+    private func halt() {
         guard state != .off else { return }
         cuts += 1
         listener.stop()
         work?.cancel()
         silence?.cancel()
         state = .off
+    }
+
+    /// The last word was said, or typed: it is understood as it stands, or it is said why not and the form is as before the sentence.
+    private func settle() {
+        guard let pending else { return }
+        self.pending = nil
+        form = pending
+        changed = .now
     }
 
     /// An alert begins: the microphone closes at once, so that its sound comes as it always does. What was heard stays, and
@@ -188,6 +214,7 @@ public final class TreatmentDictation {
     /// The form was typed in by hand: that is what counts from now on. What was heard stays in sight.
     public func typed() {
         closeMicrophone()
+        pending = nil
         form = nil
         problem = nil
     }
@@ -195,6 +222,14 @@ public final class TreatmentDictation {
     /// `kind` (nil: the time or the note) was typed in by hand; `shown` = the form with it. The microphone closes, a download goes
     /// on, and only that one's mark goes: what is odd elsewhere stays said.
     public func typed(_ kind: Treatment.Kind?, shown: SaidForm) {
+        // half a sentence that isn't understood: what it had filled in was in sight and stays, and the rest is said
+        if let pending {
+            self.pending = nil
+            var said = form ?? before
+            said.unclear = pending.unclear
+            form = said
+            changed = .now
+        }
         closeMicrophone()
         byHand = true
         // one time for all took the single ones away: to be read before it is saved
@@ -222,11 +257,18 @@ public final class TreatmentDictation {
     public func type(_ text: String, in form: SaidForm) {
         if self.form == nil || byHand { before = marks(on: form) }
         byHand = false
+        pending = nil
         closeMicrophone()
         problem = nil
         sentence = text
         isShown = true
         read([text])
+        guard pending != nil else { return }
+        silence?.cancel()
+        silence = Task {
+            try? await Task.sleep(for: patience.typing)
+            if !Task.isCancelled { settle() }
+        }
     }
 
     /// Another language: what it heard in the wrong one goes, and it listens again.
@@ -307,6 +349,8 @@ public final class TreatmentDictation {
         let new =
             parts.contains { !$0.isEmpty }
             ? before.saying(parts, language: language, usual: usual(), numbers: numbers) : before
+        pending = new.isUnderstood ? nil : new
+        guard pending == nil else { return }
         if new != old { changed = .now }
         form = new
     }
@@ -325,6 +369,7 @@ public final class TreatmentDictation {
         listener.stop()
         self.problem = problem
         state = .off
+        settle()
         if form?.asks == true { changed = .now }
     }
 
@@ -337,6 +382,13 @@ public final class TreatmentDictation {
             before = form
             sentence = parts.joined(separator: " ")
             if !parts.isEmpty { read(parts) }
+            if state == .listening {
+                // word by word, as it comes
+                let words = sentence.split(separator: " ")
+                for n in words.indices { read([words[...n].joined(separator: " ")]) }
+            } else {
+                settle()
+            }
             self.state = state
             self.problem = problem
             isShown = state != .off || problem != nil || !parts.isEmpty
@@ -345,6 +397,6 @@ public final class TreatmentDictation {
 }
 
 extension SaidForm {
-    /// Something of the sentence isn't clear, and is said.
+    /// Something about the sentence is to be read: why it isn't understood, or a mark.
     fileprivate var asks: Bool { unclear != nil }
 }

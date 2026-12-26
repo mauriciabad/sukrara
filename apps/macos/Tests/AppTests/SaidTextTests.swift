@@ -27,18 +27,19 @@ import Testing
             }
         }
         for spoken in SpokenLanguage.languages {
-            let values = ["words": "9", "sentence": examples["sentence"]?[spoken], "carbs": examples["carbs"]?[spoken]]
+            let values = ["words": "9", "sentence": examples["sentence"]?[spoken]]
             for reason in Why.allCases {
                 #expect(
                     SaidText.why(Unclear(why: reason, words: "9"), language: spoken)
                         == filled(why[reason.rawValue]?[here], values))
             }
         }
-        let rapid = kinds["rapid"]?[here], long = kinds["long"]?[here]
+        let rapid = kinds["rapid"]?[here], long = kinds["long"]?[here], carbs = kinds["carbs"]?[here]
         for reason in OddAmount.allCases {
             let text = odd[reason.rawValue]?[here]
             #expect(SaidText.odd(reason, .rapid, 18) == filled(text, ["amount": "18u", "kind": rapid, "other": long]))
             #expect(SaidText.odd(reason, .long, 4) == filled(text, ["amount": "4u", "kind": long, "other": rapid]))
+            #expect(SaidText.odd(reason, .carbs, 150) == filled(text, ["amount": "150g", "kind": carbs, "other": ""]))
         }
         // the Spanish of the catalog, whatever this Mac speaks
         let path = try #require(Bundle.module.path(forResource: "es", ofType: "lproj"))
@@ -48,5 +49,61 @@ import Testing
             let key = try #require(words["en"])
             #expect(spanish.localizedString(forKey: key, value: nil, table: nil) == words["es"])
         }
+    }
+
+    /// Of all that may end a sentence (`closing` in contracts/assistants/sentences), what asks for it to be saved is answered in the
+    /// form: only a press saves.
+    @Test func whatAsksToSave() throws {
+        let sentence = ["es": "18 de lenta y 4 de rápida", "ca": "18 de lenta i 4 de ràpida", "en": "18 long, 4 rapid"]
+        var asks: Set<String> = []
+        for language in SpokenLanguage.languages {
+            let voice = TreatmentDictation(
+                listener: SyntheticListener(), language: language, numbers: Locale(identifier: "en_US"))
+            let data = try Data(contentsOf: Contracts.url("assistants/sentences/\(language).json"))
+            let places = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let closing = try #require(places["closing"] as? String)
+            for words in closing.components(separatedBy: " | ") {
+                voice.type("\(sentence[language] ?? ""), \(words).", in: SaidForm())
+                #expect(voice.form?.fields == .init(rapid: "4", long: "18"), "\(words)")
+                if voice.asksToSave { asks.insert(words) }
+            }
+            voice.type("guárdalo 18", in: SaidForm())
+            #expect(!voice.asksToSave)
+        }
+        #expect(
+            asks == [
+                "guárdalo", "apúntalo", "anótalo", "regístralo", "guarda-ho", "apunta-ho", "anota-ho", "registra-ho",
+                "save it", "log it", "save that", "log that",
+            ])
+    }
+
+    /// VoiceOver hears what the window shows, once the microphone is closed.
+    @Test func spokenIsWhatShows() {
+        let voice = TreatmentDictation(
+            listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "en_US"),
+            usual: { .init(rapid: [4, 5, 6], long: [18]) })
+        func said(_ sentence: String, _ problem: TreatmentDictation.Problem? = nil) -> String {
+            voice.show(saying: [sentence], problem: problem)
+            return SaidStrip.spoken(voice)
+        }
+        let check = L10n.t("Not saved yet. Check it, then save")
+        #expect(said("4 de rápida, guárdalo").hasSuffix(check))
+        #expect(!said("4 de rápida").contains(check))
+        #expect(said("18 de rápida").contains(SaidText.odd(.otherInsulin, .rapid, 18, spoken: true)))
+        let unknown = said("4 de rápida y 18 de Tokio")
+        #expect(unknown == SaidText.why(Unclear(why: .unknown, words: "Tokio"), language: "es"))
+        let cut = said("4 de rápida", .interrupted)
+        #expect(cut.hasPrefix(SaidStrip.words(.interrupted, language: "")) && cut.contains(SaidText.spoken(.rapid, 4)))
+    }
+
+    /// *He cenado a las 9*, said the next morning: an own time that isn't today's says its day beside the hour.
+    @Test func theDayOfAnOwnTime() throws {
+        let now = try #require(Calendar.current.date(from: .init(year: 2026, month: 12, day: 26, hour: 8, minute: 30)))
+        let nine = try #require(Calendar.current.date(from: .init(year: 2026, month: 12, day: 25, hour: 21)))
+        let yesterday = L10n.t("Yesterday \(Clock.time(nine))")
+        #expect(WhenButton.label(.init(.at(TreatmentForm.Day(nine), minute: 21 * 60)), now: now) == yesterday)
+        #expect(
+            WhenButton.inside(.at(TreatmentForm.Day(nine), minute: 21 * 60), now: now)
+                == yesterday.prefix(1).lowercased() + yesterday.dropFirst())
     }
 }

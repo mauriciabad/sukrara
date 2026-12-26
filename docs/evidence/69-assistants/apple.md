@@ -126,8 +126,16 @@ that morning, so the numbers compare recognisers and are no rate.
 | the same, given our words (`contextualStrings`) | 48 / 14, wrong 0 / 6 | 23 / 10 | 39 / 27 |
 | the same, with a language model of our sentences | 44 / 10, wrong 0 / 4 | can't be built | not tried |
 
-With the rules as they are now, the whole way from the sound file to the form: of 22 clean Spanish sentences 15 filled in right and the 7 with a brand name or *hocico* (this voice's "5") asked for
-the rest; none was wrong. In Catalan *M'he posat 20 de Toujeo* was heard as *20* and filled in as rapid: a lost word can't be noticed, only seen.
+**The whole way**, from the sound file to the form, with the whole commands that came into Sukrara (one speed; two voices in English; `SpeechTranscriber`, Catalan by dictation):
+
+| Filled in right / nothing filled in, and why / wrong | Clean | Noise |
+|---|---|---|
+| Spanish (24) | 14 / 10 / **0** | 4 / 20 / **0** |
+| English (32) | 16 / 16 / **0** | 11 / 21 / **0** |
+| Catalan (18) | 6 / 12 / **0** | 2 / 16 / **0** |
+
+Most that ask are a brand name (*Lantus* → *adelantos*, *Atlantis*), *hocico* (this voice's "5") or, in Catalan, *lenta* → *30*. *20 de Toujeo*, heard as *20* in Catalan, was rapid insulin with the flexible rules and is nothing now. In 18 of the 148 something was
+filled in while the voice spoke and gone at its last word (*8 units*, then *of human log*): the form says why. Cut at every place where a pause could be, 6,125 known sentences change in 19 of 35,597 ways, all of them corrections after the pause.
 
 **In Sukrara (Mac).** Added: `SpeechTranscriber` for Spanish and English, `DictationTranscriber` for Catalan, both only on the device (**C**, "SpeechAnalyzer transcriber modules don't send audio data
 of the user's voice to Apple's servers", [Apple](https://developer.apple.com/documentation/speech/asking-permission-to-use-speech-recognition)), so the microphone is the only permission (**M**: also in a sandboxed

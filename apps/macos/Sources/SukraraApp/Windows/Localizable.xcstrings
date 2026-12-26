@@ -49,6 +49,22 @@
         }
       }
     },
+    "%@ of %@? Only the amount was said" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@? Only the amount was said"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ de %@? Solo se ha dicho la cantidad"
+          }
+        }
+      }
+    },
     "%@ of %@? That's what you usually take of %@" : {
       "localizations" : {
         "en" : {
@@ -61,6 +77,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿%@ de %@? Es lo que sueles ponerte de %@"
+          }
+        }
+      }
+    },
+    "%@ of %@? You haven't logged an amount like that lately" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@? You haven't logged an amount like that lately"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ de %@? No has registrado una cantidad así últimamente"
           }
         }
       }
@@ -109,6 +141,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Responde otro Juggluco en esta red"
+          }
+        }
+      }
+    },
+    "carbs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "carbs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hidratos"
           }
         }
       }
@@ -237,6 +285,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De Apple, una sola vez: unos minutos y hasta 1 GB. Después este Mac lo entiende por sí solo."
+          }
+        }
+      }
+    },
+    "How much? Say each kind with its amount: “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much? Say each kind with its amount: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuánto? Di cada tipo con su cantidad: «%@»"
+          }
+        }
+      }
+    },
+    "Is it %@? It was heard as a time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is it %@? It was heard as a time"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Son %@? Se ha oído como una hora"
           }
         }
       }
@@ -433,66 +513,66 @@
         }
       }
     },
-    "Not clear what to correct. Say all of it again, or change it by hand" : {
+    "Not clear what to correct. Change it by hand" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not clear what to correct. Say all of it again, or change it by hand"
+            "value" : "Not clear what to correct. Change it by hand"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+            "value" : "No está claro qué corregir. Cámbialo a mano"
           }
         }
       }
     },
-    "Not clear when it was. Check the time" : {
+    "Not clear when it was. Say only what it was, “%@”, and set the time by hand" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not clear when it was. Check the time"
+            "value" : "Not clear when it was. Say only what it was, “%@”, and set the time by hand"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No está claro cuándo fue. Comprueba la hora"
+            "value" : "No está claro cuándo fue. Di solo qué ha sido, «%@», y pon la hora a mano"
           }
         }
       }
     },
-    "Not understood: “%@”. Check the amounts" : {
+    "Not saved yet. Check it, then save" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not understood: “%@”. Check the amounts"
+            "value" : "Not saved yet. Check it, then save"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
+            "value" : "Aún no se ha guardado. Compruébalo y guarda"
           }
         }
       }
     },
-    "Not your usual amount" : {
+    "Not understood: “%@”. Say, for example: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not your usual amount"
+            "value" : "Not understood: “%@”. Say, for example: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No es tu cantidad habitual"
+            "value" : "No se ha entendido: «%@». Di, por ejemplo: «%@»"
           }
         }
       }
@@ -525,6 +605,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada te avisará cuando dejen de llegar lecturas tras el fin del sensor. Sin datos ya no suena entonces."
+          }
+        }
+      }
+    },
+    "Of what? Say each amount with its kind: “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of what? Say each amount with its kind: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿De qué? Di cada cantidad con su tipo: «%@»"
+          }
+        }
+      }
+    },
+    "Only %@? If you meant portions of 10 g, change it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %@? If you meant portions of 10 g, change it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Solo %@? Si eran raciones de 10 g, cámbialo"
           }
         }
       }
@@ -589,6 +701,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iniciar dictado"
+          }
+        }
+      }
+    },
+    "Still %@? Only the kind was said" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still %@? Only the kind was said"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Siguen siendo %@? Solo se ha dicho el tipo"
           }
         }
       }
@@ -817,66 +945,34 @@
         }
       }
     },
-    "That sounds like a question. Say what you took" : {
+    "That's more than can be saved" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That sounds like a question. Say what you took"
+            "value" : "That's more than can be saved"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
+            "value" : "Es más de lo que se puede guardar"
           }
         }
       }
     },
-    "That sounds like something you haven't taken yet. Save it once you have" : {
+    "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That sounds like something you haven't taken yet. Save it once you have"
+            "value" : "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
-          }
-        }
-      }
-    },
-    "The other insulin has that same amount. If you took only one, remove the other" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The other insulin has that same amount. If you took only one, remove the other"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La otra insulina tiene esa misma cantidad. Si solo te has puesto una, quita la otra"
-          }
-        }
-      }
-    },
-    "There was a “no” in it. Say only what you took" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There was a “no” in it. Say only what you took"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
+            "value" : "El formulario tiene esa misma cantidad de otra cosa. Para cambiar de qué es, empieza por «no». Si son las dos, escríbela"
           }
         }
       }
@@ -1521,18 +1617,18 @@
         }
       }
     },
-    "Two amounts of the same kind. Say the total" : {
+    "Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Two amounts of the same kind. Say the total"
+            "value" : "Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dos cantidades del mismo tipo. Di el total"
+            "value" : "Dos cantidades del mismo tipo. Di el total. Para cambiar la del formulario, empieza por «no»"
           }
         }
       }
@@ -20001,86 +20097,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Igual que tu bomba"
-          }
-        }
-      }
-    },
-    "“%@” is more than can be saved" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is more than can be saved"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@» es más de lo que se puede guardar"
-          }
-        }
-      }
-    },
-    "“%@” is what the food weighs. Say its carbs: “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is what the food weighs. Say its carbs: “%@”"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@» es lo que pesa la comida. Di sus hidratos: «%@»"
-          }
-        }
-      }
-    },
-    "“%@” of what? Say the amount and the kind together: “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” of what? Say the amount and the kind together: “%@”"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿«%@» de qué? Di la cantidad y el tipo juntos: «%@»"
-          }
-        }
-      }
-    },
-    "“%@”: each, or all of it? Say the total: “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”: each, or all of it? Say the total: “%@”"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿cada uno o todo junto? Di el total: «%@»"
-          }
-        }
-      }
-    },
-    "“%@”: the amount is missing. Say both together: “%@”" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”: the amount is missing. Say both together: “%@”"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: falta la cantidad. Di las dos cosas juntas: «%@»"
           }
         }
       }

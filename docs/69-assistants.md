@@ -233,6 +233,13 @@ The price is the wording: a food by its name, a glucose value, a reason, *"y me 
 - Brand names a recogniser turns into other words (*Tokio, Malón*): a guess at the kind of insulin.
 - The prototype's Python: a third engine to keep in step.
 
+### The microphone in the Mac's form
+
+**In:** a microphone in *Add Treatment*, Apple's recognisers on the device, and the form that a sentence fills in ([what it does](FEATURES.md#say-a-treatment-mac), [measured, and what was left out](evidence/69-assistants/apple.md#4b-our-own-microphone-on-the-mac-measured-and-built-26-december-2026)). The iPhone's
+is made of the same parts (`SukraraVoice`, `SaidForm`).
+
+**Decided while building:** nothing is half filled in: a sentence is understood as a whole, or the form is as it was before it. While somebody speaks the form keeps what it had. *Guárdalo* at the end saves nothing, and the form says so.
+
 ## Discarded
 
 | | Why |

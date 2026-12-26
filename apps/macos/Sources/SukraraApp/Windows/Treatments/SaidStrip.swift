@@ -64,13 +64,23 @@ struct SaidStrip: View {
             }
             notice
         }
-        .onChange(of: voice.state) { old, new in
+        .onChange(of: Told(state: voice.state, unclear: voice.form?.unclear)) { old, new in
             // while it listens VoiceOver would talk into the microphone: a tone says when to speak, as the Mac's own dictation does
-            if new == .listening, NSWorkspace.shared.isVoiceOverEnabled { NSSound(named: "Tink")?.play() }
-            if new == .off, old != .off, !silent {
+            if new.state == .listening, old.state != .listening, NSWorkspace.shared.isVoiceOverEnabled {
+                NSSound(named: "Tink")?.play()
+            }
+            // it ended, or a sentence typed by hand isn't understood
+            let asks = new.unclear != nil && new.unclear != old.unclear
+            if new.state == .off, old.state != .off || asks, !silent {
                 AccessibilityNotification.Announcement(Self.spoken(voice)).post()
             }
         }
+    }
+
+    /// What VoiceOver is told about.
+    private struct Told: Equatable {
+        var state: TreatmentDictation.State
+        var unclear: Unclear?
     }
 
     private var sentence: some View {
@@ -149,7 +159,7 @@ struct SaidStrip: View {
         case .some(let problem): Notice(Self.words(problem, language: name))
         case nil: EmptyView()
         }
-        // while somebody still speaks half a sentence is no question yet
+        // while somebody still speaks there is no time to read a warning
         if !voice.isOn { questions }
     }
 
@@ -190,21 +200,20 @@ struct SaidStrip: View {
 
     /// VoiceOver, once the microphone is closed: what the form holds now, or what went wrong.
     static func spoken(_ voice: TreatmentDictation) -> String {
-        if let problem = voice.problem {
-            return words(problem, language: SpokenLanguage.name(voice.language, in: L10n.locale))
-        }
-        guard let form = voice.form else { return "" }
+        let problem = voice.problem.map { words($0, language: SpokenLanguage.name(voice.language, in: L10n.locale)) }
+        // an alert came: what was heard until then is in the form
+        guard let form = voice.form, voice.problem == nil || voice.problem == .interrupted else { return problem ?? "" }
         let amounts = form.fields.amounts.compactMap { kind, amount -> String? in
             guard case .value(let value) = amount, form.filled.contains(kind) else { return nil }
-            let text = SaidText.amount(.init(kind: kind, amount: value), spoken: true)
+            let text = SaidText.spoken(kind, value)
             return form.times[kind].map { "\(text), \(WhenButton.inside($0, now: .now))" } ?? text
         }
         let time = form.when.pick == .now ? [] : [WhenButton.label(form.when, now: .now)]
         let odd = Self.odd(voice, spoken: true)
-        return
-            (amounts + time + odd
-            + (form.unclear.map { $0.why == .odd ? [] : [SaidText.why($0, language: voice.language)] } ?? []))
-            .joined(separator: ". ")
+        let why = form.isUnderstood ? nil : form.unclear.map { SaidText.why($0, language: voice.language) }
+        let unsaved = voice.asksToSave ? L10n.t("Not saved yet. Check it, then save") : nil
+        let before = [problem].compactMap { $0 }, after = [why, unsaved].compactMap { $0 }
+        return (before + amounts + time + odd + after).joined(separator: ". ")
     }
 
     private static func openMicrophoneSettings() {
@@ -218,46 +227,48 @@ struct SaidStrip: View {
 enum SaidText {
     /// `language`: the one listened to, which its example is in.
     static func why(_ unclear: Unclear, language: String) -> String {
-        let words = unclear.words, sentence = SpokenLanguage.example(language)
-        let carbs = SpokenLanguage.example(language, carbs: true)
+        let sentence = SpokenLanguage.example(language)
         return switch unclear.why {
         case .nothing: L10n.t("No treatment heard. Say, for example: “\(sentence)”")
-        case .question: L10n.t("That sounds like a question. Say what you took")
-        case .denied: L10n.t("There was a “no” in it. Say only what you took")
-        case .plan: L10n.t("That sounds like something you haven't taken yet. Save it once you have")
-        case .correction: L10n.t("Not clear what to correct. Say all of it again, or change it by hand")
-        case .kind: L10n.t("“\(words)” of what? Say the amount and the kind together: “\(sentence)”")
-        case .noAmount: L10n.t("“\(words)”: the amount is missing. Say both together: “\(sentence)”")
-        case .foodWeight: L10n.t("“\(words)” is what the food weighs. Say its carbs: “\(carbs)”")
-        case .each: L10n.t("“\(words)”: each, or all of it? Say the total: “\(carbs)”")
-        case .twice: L10n.t("Two amounts of the same kind. Say the total")
-        case .sameAmount: L10n.t("The other insulin has that same amount. If you took only one, remove the other")
-        case .limit: L10n.t("“\(words)” is more than can be saved")
-        case .time: L10n.t("Not clear when it was. Check the time")
-        case .unknown: L10n.t("Not understood: “\(words)”. Check the amounts")
+        case .unknown: L10n.t("Not understood: “\(unclear.words)”. Say, for example: “\(sentence)”")
+        case .kind: L10n.t("Of what? Say each amount with its kind: “\(sentence)”")
+        case .noAmount: L10n.t("How much? Say each kind with its amount: “\(sentence)”")
+        case .twice:
+            L10n.t("Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”")
+        case .sameAmount:
+            L10n.t(
+                "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in"
+            )
+        case .correction: L10n.t("Not clear what to correct. Change it by hand")
+        case .limit: L10n.t("That's more than can be saved")
+        case .time: L10n.t("Not clear when it was. Say only what it was, “\(sentence)”, and set the time by hand")
         case .odd: L10n.t("Check the amount")
         }
     }
 
-    static func odd(_ odd: OddAmount, _ kind: Treatment.Kind, _ amount: Double, spoken: Bool = false) -> String {
-        let names = [L10n.t("rapid"), L10n.t("long-acting")]
-        let (this, other) = kind == .long ? (names[1], names[0]) : (names[0], names[1])
+    static func odd(_ odd: OddAmount, _ kind: Treatment.Kind, _ value: Double, spoken: Bool = false) -> String {
+        let rapid = L10n.t("rapid"), long = L10n.t("long-acting")
+        let (this, other) = kind == .carbs ? (L10n.t("carbs"), "") : kind == .long ? (long, rapid) : (rapid, long)
+        let amount = amount(kind, value, spoken: spoken)
         return switch odd {
-        case .far: L10n.t("Not your usual amount")
-        case .otherInsulin:
-            L10n.t(
-                "\(AddTreatmentView.units(amount, spoken: spoken)) of \(this)? That's what you usually take of \(other)"
-            )
+        case .far: L10n.t("\(amount) of \(this)? You haven't logged an amount like that lately")
+        case .otherInsulin: L10n.t("\(amount) of \(this)? That's what you usually take of \(other)")
+        case .kind: L10n.t("\(amount) of \(this)? Only the amount was said")
+        case .amount: L10n.t("Still \(amount)? Only the kind was said")
+        case .half: L10n.t("Is it \(amount)? It was heard as a time")
+        case .few: L10n.t("Only \(amount)? If you meant portions of 10 g, change it")
         }
     }
 
-    /// "18u long-acting insulin"; VoiceOver: "18 units, Long".
-    static func amount(_ t: SaidTreatment, spoken: Bool = false) -> String {
-        guard spoken else {
-            return TreatmentsView.title(Treatment(k: t.kind, a: t.amount, t: 0, u: 0, o: .mac), mine: [])
-        }
-        let n = TreatmentsView.amount(t.amount)
-        let amount = t.kind == .carbs ? L10n.t("\(n) grams") : n == "1" ? L10n.t("1 unit") : L10n.t("\(n) units")
-        return "\(TreatmentKindLook.name(t.kind)): \(amount)"
+    /// "18u", "45g"; VoiceOver: "18 units", "45 grams".
+    private static func amount(_ kind: Treatment.Kind, _ value: Double, spoken: Bool) -> String {
+        guard kind == .carbs else { return AddTreatmentView.units(value, spoken: spoken) }
+        let n = TreatmentsView.amount(value)
+        return spoken ? L10n.t("\(n) grams") : "\(n)g"
+    }
+
+    /// VoiceOver: "Long: 18 units".
+    static func spoken(_ kind: Treatment.Kind, _ value: Double) -> String {
+        "\(TreatmentKindLook.name(kind)): \(amount(kind, value, spoken: true))"
     }
 }

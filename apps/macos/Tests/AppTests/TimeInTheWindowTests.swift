@@ -523,7 +523,7 @@ import Testing
     }
 
     /// A treatment said (#200): it fills in the form and saves nothing; *Save* takes only what was on screen to be read.
-    @Test func aSpokenAmountIsNeverSavedUnseen() async throws {
+    @Test(arguments: ["Return", "Save"]) func aSpokenAmountIsNeverSavedUnseen(_ press: String) async throws {
         let got = Got()
         let listener = SyntheticListener([["4 de rápida"]], lastWords: ["40 de rápida"])
         let voice = TreatmentDictation(
@@ -539,18 +539,103 @@ import Testing
         #expect(got.saved.isEmpty)
         #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "4" } })
         try await Task.sleep(for: .milliseconds(400))
-        // Return on the 4: the last words make it 40, which nobody has seen
-        #expect(try await host.press("\r", 36))
+        func save() async throws {
+            if press == "Save" { try await host.clickSave() } else { try await host.press("\r", 36) }
+        }
+        // on the 4: the last words make it 40, which nobody has seen
+        try await save()
         #expect(try await host.becomes { voice.state == .off })
         try await host.settle()
         #expect(got.saved.isEmpty)
         #expect(voice.form?.fields.rapid == "40")
-        // seen, and Return again
+        // seen, then a second sentence, and pressed as its 18 appears
         try await Task.sleep(for: .milliseconds(400))
-        #expect(try await host.press("\r", 36))
+        listener.said = [["18 de lenta"]]
+        listener.lastWords = nil
+        voice.start(try #require(voice.form))
+        #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "18" } })
+        try await save()
+        #expect(try await host.becomes { voice.state == .off })
+        try await host.settle()
+        #expect(got.saved.isEmpty)
+        // both seen, and pressed again
+        try await Task.sleep(for: .milliseconds(400))
+        try await save()
         #expect(try await host.becomes { !got.saved.isEmpty })
-        #expect(got.saved.first?.map(\.a) == [40])
-        #expect(got.saved.count == 1 && got.cancelled == 0)
+        #expect(got.saved.map { $0.map(\.a) } == [[40, 18]] && got.cancelled == 0)
+    }
+
+    /// Return on 18 of long-acting as *y 4* comes in (#200): more was said than that, so nothing is saved. The window is as it was before
+    /// the sentence, which stays in its field with what to say.
+    @Test func halfASentenceIsNeverSaved() async throws {
+        let got = Got()
+        let voice = TreatmentDictation(
+            listener: SyntheticListener([["18 de lenta"]], lastWords: ["18 de lenta y 4"]), language: "es",
+            numbers: Locale(identifier: "en_US"),
+            patience: .init(first: .seconds(20), last: .seconds(20), reading: .milliseconds(100)))
+        let host = try await Host(
+            AddTreatmentView(
+                focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
+                cancel: { got.cancelled += 1 }))
+        defer { host.window.close() }
+        voice.start(SaidForm())
+        #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "18" } })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await host.press("\r", 36))
+        #expect(try await host.becomes { !host.all(NSTextField.self).contains { $0.stringValue == "18" } })
+        #expect(host.all(NSTextField.self).contains { $0.stringValue == "18 de lenta y 4" })
+        try await Task.sleep(for: .milliseconds(300))
+        // nothing is in the form, so nothing can be saved
+        try await host.press("\r", 36)
+        try await host.clickSave()
+        try await host.settle()
+        #expect(got.saved.isEmpty && got.cancelled == 0)
+    }
+
+    /// The window closed (its red button, ⌘W) while *Save* waits for the last words (#200): nothing is saved, then or later, and
+    /// opened again it is an empty form.
+    @Test func closingStopsASaveThatWaits() async throws {
+        let got = Got()
+        let listener = SyntheticListener([["4 de rápida"]])
+        listener.hangs = true
+        let voice = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "en_US"),
+            patience: .init(first: .seconds(20), last: .milliseconds(600), reading: .milliseconds(100)))
+        let windows = AppWindows()
+        func open(_ voice: TreatmentDictation) throws -> NSWindow {
+            windows.show(.addTreatment, title: "Test") {
+                AddTreatmentView(
+                    focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
+                    cancel: { got.cancelled += 1 })
+            }
+            let window = try #require(windows.window(.addTreatment))
+            window.alphaValue = 0
+            return window
+        }
+        var window: NSWindow? = try open(voice)
+        voice.start(SaidForm())
+        for _ in 0..<500 where voice.form?.fields.rapid != "4" { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(400))
+        let number = window?.windowNumber ?? 0
+        let enter = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: number,
+                context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        #expect(window?.performKeyEquivalent(with: enter) == true)
+        for _ in 0..<500 where voice.state != .finishing { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(voice.state == .finishing)
+        window?.performClose(nil)
+        window = nil
+        #expect(!windows.isOpen(.addTreatment))
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(voice.state == .off && !listener.isListening && got.saved.isEmpty)
+        let again = try open(
+            TreatmentDictation(
+                listener: SyntheticListener(), language: "es", numbers: Locale(identifier: "en_US")))
+        try await Task.sleep(for: .milliseconds(300))
+        _ = again.performKeyEquivalent(with: enter)
+        #expect(got.saved.isEmpty)
+        windows.close(.addTreatment)
     }
 
     /// Escape while *Save* waits for the last words (#200): nothing is saved, then or later.
@@ -654,7 +739,7 @@ import Testing
                 focus: .carbs, voice: voice, save: { entries, _ in got.saved.append(entries) },
                 cancel: { got.cancelled += 1 }))
         defer { host.close() }
-        voice.type("Me he puesto 5 de rápida hace 20 minutos y he comido 45 gramos de hidratos", in: SaidForm())
+        voice.type("45 gramos ahora y 5 de rápida hace 20 minutos", in: SaidForm())
         #expect(try await host.becomes { host.all(NSTextField.self).contains { $0.stringValue == "45" } })
         if let button {
             try await host.clickTime()

@@ -4,8 +4,8 @@
 import Foundation
 
 /// The Add Treatment form after a sentence (*18 de lenta y 4 de rápida hace 20 minutos*), the same on the Mac and the
-/// iPhone: what was understood goes into its fields, the rest of the form stays as it was. Nothing is saved: *Save* is a
-/// press, on what the person sees.
+/// iPhone: its treatments go into the fields, the rest of the form stays as it was. A sentence that isn't understood as a whole
+/// fills in nothing. Nothing is saved: *Save* is a press, on what the person sees.
 public struct SaidForm: Equatable, Sendable {
     public var fields: TreatmentForm.Fields
     public var when: TreatmentForm.When
@@ -15,7 +15,7 @@ public struct SaidForm: Equatable, Sendable {
     public var filledTime = false
     /// Amounts this person doesn't usually log, to be marked at their field.
     public var odd: [Treatment.Kind: OddAmount] = [:]
-    /// What wasn't understood, or isn't clear; nil = nothing.
+    /// Why nothing was filled in; nil = it was understood, `.odd` = it was, and is to be looked at (`odd`).
     public var unclear: Unclear?
     /// Amounts with a time of their own (*5 de rápida ahora y 18 de lenta hace una hora*), said at their field; all others have the
     /// form's (`when`). Touching the form's time takes these away.
@@ -28,8 +28,8 @@ public struct SaidForm: Equatable, Sendable {
 
     /// This form with `parts` read into it, always from the form as it was before they were said: a word that the
     /// recogniser changes its mind about leaves nothing behind. `parts`: what was said, cut at its pauses. All of it is
-    /// one sentence when it is clear as one; else each pause ends a sentence, as in *18 de lenta y 4 de rápida* … *ay
-    /// perdón, 9 de rápida*, if all of them are clear that way.
+    /// one sentence, or one and its corrections, each after a pause: *18 de lenta y 4 de rápida* … *ay perdón, 9 de rápida*. Anything
+    /// else said after a pause may be about what came before it (*hace una hora*), so it asks.
     public func saying(
         _ parts: [String], language: String, now: Date = .now, zone: TimeZone = .current,
         usual: UsualAmounts = UsualAmounts(), numbers: Locale = .current
@@ -54,11 +54,9 @@ public struct SaidForm: Equatable, Sendable {
         var form = SaidForm(fields: fields, when: when), filled: Set<Treatment.Kind> = []
         form.times = times
         var odd: [Treatment.Kind: OddAmount] = [:]
-        for part in parts {
+        for (i, part) in parts.enumerated() {
             let (next, corrects) = read(part, into: form)
-            let clear = next.unclear == nil || next.unclear?.why == .odd
-            // an amount said again without a *no*: both of them, or the last?
-            guard clear, corrects || filled.isDisjoint(with: next.filled) else { return marked(whole) }
+            guard next.isUnderstood, i == 0 || corrects else { return marked(whole) }
             form = next
             filled.formUnion(next.filled)
             for kind in next.filled { odd[kind] = next.odd[kind] }
@@ -95,38 +93,34 @@ public struct SaidForm: Equatable, Sendable {
         return entries
     }
 
-    /// `said` in the fields.
+    /// All of it was understood: it is in the form.
+    public var isUnderstood: Bool { unclear == nil || unclear?.why == .odd }
+
+    /// `said` in the fields; nothing of it when it isn't understood.
     private func with(_ said: Said, numbers: Locale) -> SaidForm {
         var form = SaidForm(fields: fields, when: when)
         form.times = times
         form.unclear = said.unclear
-        let corrects = said.corrects
+        guard form.isUnderstood else { return form }
+        // an amount emptied by hand leaves its time to nobody
+        form.times = times.filter { amount($0.key) != nil }
         // *no, 18 de lenta* after 18 of rapid was heard: the wrong one goes, or both would be saved
         for kind in said.removes { form.set(kind, "") }
-        let kinds = Set(said.treatments.map(\.kind)), corrected = said.removes.compactMap { times[$0] }.first
-        for treatment in said.treatments {
+        var treatments = said.treatments
+        for (i, treatment) in treatments.enumerated() {
             form.set(treatment.kind, AmountText.of(treatment.amount, locale: numbers))
             form.filled.insert(treatment.kind)
             form.odd[treatment.kind] = treatment.odd
+            // *hace una hora* was said of something else: what comes now without a time is of now. A time set by hand is for all
+            if treatment.time == nil, filledTime, !said.corrects { treatments[i].time = .now }
         }
-        // when it was isn't clear: the form keeps its time, and the sentence asks to look at it
-        let said =
-            said.unclear?.why == .time
-            ? said.treatments.map { SaidTreatment(kind: $0.kind, amount: $0.amount) } : said.treatments
-        // the form's own time is for all: the sentence sets it when it is about all that is in the form
-        if said.contains(where: { $0.time != nil }), form.treatments.allSatisfy({ kinds.contains($0.kind) }) {
-            form.when.pick = said.allSatisfy { $0.time != nil } ? said[0].time ?? .now : .now
-            form.filledTime = form.when.pick != .now || when.pick != .now
+        // the form's own time is for all: a sentence with a time sets it when it is about all that is in the form
+        let kinds = Set(treatments.map(\.kind)), timed = treatments.filter { $0.time != nil }
+        if let first = timed.first?.time, form.treatments.allSatisfy({ kinds.contains($0.kind) }) {
+            form.when.pick = timed.count == treatments.count ? first : .now
         }
-        for treatment in said {
-            if let time = treatment.time {
-                form.times[treatment.kind] = time == form.when.pick ? nil : time
-            } else if !corrects {
-                form.times[treatment.kind] = nil
-            } else if times[treatment.kind] == nil {
-                form.times[treatment.kind] = corrected
-            }
-        }
+        form.filledTime = form.when != when
+        for treatment in timed { form.times[treatment.kind] = treatment.time == form.when.pick ? nil : treatment.time }
         form.times = form.times.filter { form.amount($0.key) != nil }
         return form
     }

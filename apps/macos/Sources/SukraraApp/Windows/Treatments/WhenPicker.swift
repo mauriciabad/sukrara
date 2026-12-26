@@ -62,7 +62,7 @@ struct WhenButton: View {
         case .today: return L10n.t("Today \(Clock.time(d))")
         case .yesterday: return L10n.t("Yesterday \(Clock.time(d))")
         default:
-            let day = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            let day = Date.FormatStyle(locale: L10n.regionLocale).weekday(.abbreviated).day().month(.abbreviated)
             let thisYear = Calendar.current.isDate(d, equalTo: now, toGranularity: .year)
             return d.formatted(thisYear ? day : day.year()) + " " + Clock.time(d)
         }
