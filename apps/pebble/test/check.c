@@ -310,8 +310,11 @@ static void id_of(uint8_t id[16], const char *s) {
   }
 }
 
+#define WATCH 1000 // a watch whose clock is far off: the lead makes it the phone's
 static SkItem item_of(const SkWrite *w) {
-  SkItem it = {.what = w->what, .k = w->k, .f = w->f, .act = w->do_, .side = w->side, .min = w->min, .t = w->t};
+  const int32_t lead = w->s - WATCH;
+  SkItem it = {.what = w->what, .k = w->k, .f = w->f, .late = w->late, .act = w->do_, .side = w->side, .min = w->min, .at = w->t - lead,
+               .pressed = w->c - lead};
   id_of(it.id, w->id);
   if (w->a) strcpy(it.amount, w->a);
   return it;
@@ -333,11 +336,11 @@ static void writes(void) {
     o.has_key = 1;
     unhex(o.key, SK_CASE_KEY, 32);
     o.items[o.n++] = item_of(w);
-    const int32_t now = 1000; // a watch whose clock is far off: the lead makes it the phone's
+    const int32_t now = WATCH;
     o.lead = w->s - now;
-    char text[100];
-    sk_signed(&o.items[0], w->s, text);
-    says("signed", text, w->signed_);
+    char text[112];
+    sk_signed(&o.items[0], o.lead, w->s, text);
+    if (w->request[0] == SK_VERSION) says("signed", text, w->signed_); // else what an app of another version sent
     const SkItem *it = sk_outbox_next(&o);
     is("it goes", it == &o.items[0], 1);
     if (!it) continue;
@@ -351,22 +354,23 @@ static void writes(void) {
     bool go = sk_outbox_answer(&o, a, w->answer_n, now, &note, &other);
     if (said == SK_SAID_V) {
       is("another version: it stays", o.n, 1);
-      is("and waits for an update", sk_outbox_state(&o, now), SK_SENDING_UPDATE);
+      is("and waits for an update", o.items[0].wait, SK_WAIT_UPDATE);
     } else if (said == SK_SAID_SIG) {
       is("a wrong key: it stays", o.items[0].wait, SK_WAIT_KEY);
     } else if (said == SK_SAID_CLOCK) {
       is("the phone's clock is taken", now + o.lead, 1794823776); // the files' `now`
       is("and it goes again", sk_outbox_next(&o) != NULL, 1);
     } else if (said == SK_SAID_PEN) {
-      is("the person is asked", sk_outbox_state(&o, now), SK_SENDING_ASK);
+      is("the person is asked", o.items[0].wait == SK_WAIT_PERSON && note.said == SK_SAID_PEN, 1);
       is("nothing goes meanwhile", sk_outbox_next(&o) == NULL, 1);
       is("the pen's amount", o.items[0].pen_a, 4000);
       sk_outbox_pen(&o, o.items[0].id, true);
       is("log it anyway", o.items[0].f, 1);
     } else {
       is("it leaves", o.n, 0);
-      is("the person hears of it", note.said != SK_NOTHING, said == SK_SAID_STORED || said == SK_SAID_KNOWN || said == SK_SAID_DONE
-                                                              || said == SK_SAID_GONE || said == SK_SAID_WHEN || said == SK_SAID_OFF);
+      bool in = said == SK_SAID_STORED || said == SK_SAID_KNOWN;
+      is("what became of it", note.said, said == SK_SAID_GONE || said == SK_SAID_UNKNOWN ? SK_SAID_DONE : said);
+      is("not logged, until it is seen", o.lost_n, w->what == SK_ASK_ENTRY && !in);
     }
     is("on with the next", go, said != SK_SAID_V);
     for (int m = 0; m < w->answer_n; m++) { // an answer cut anywhere stays inside it
@@ -385,17 +389,26 @@ static void writes(void) {
   static SkPayload p;
   memset(&o, 0, sizeof o);
   const int32_t now = 1794823776;
-  is("an entry waits without a key", sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 45, now, 1) && sk_outbox_next(&o) == NULL, 1);
-  is("the phone is waited for", sk_outbox_state(&o, now), SK_SENDING_WAIT);
+  is("an entry waits without a key", sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 45, now, now, 1) && sk_outbox_next(&o) == NULL, 1);
   says("its amount", o.items[0].amount, "4.5");
   is("its id is a version 4", o.items[0].id[6] >> 4, 4);
-  is("no entry of nothing", sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 0, now, 1), 0);
+  is("no entry of nothing", sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 0, now, now, 1) == NULL, 1);
   p.sent = now + 60;
   p.key_on = 1;
   is("a payload brings the key", sk_outbox_received(&o, &p, SK_OK, now), 1);
   is("and the phone's clock", o.lead, 60);
   is("now it goes", sk_outbox_next(&o) == &o.items[0], 1);
-  sk_outbox_undo(&o, o.items[0].id);
+  is("and says that it waited for the key", o.items[0].late, 1);
+  sk_outbox_entry(&o, SK_ENTRY_K_LONG, 140, now, now, 2);
+  sk_outbox_received(&o, &p, SK_OK, now);
+  is("one confirmed with the key doesn't, whatever comes", o.items[1].late, 0);
+  is("nothing gone out: taken back at once", sk_outbox_cancel(&o, o.items[1].id, now, 3) && o.n == 1, 1);
+  o.lead = 9000; // a wrong clock for a moment
+  char text[112];
+  sk_signed(&o.items[0], 60, now + 60, text);
+  is("the dose's time is the phone's of the moment it goes", strstr(text, "|4.5|1794823836|1794823836|0|1") != NULL, 1);
+  o.lead = 60;
+  sk_outbox_undo(&o, &o.items[0], now);
   is("its undo after it", sk_outbox_next(&o) == &o.items[0], 1);
   o.items[0].wait = SK_WAIT_PERSON;
   is("nor while its entry waits for the person", sk_outbox_next(&o) == NULL, 1);
@@ -409,18 +422,56 @@ static void writes(void) {
   a[1] = SK_SAID_DONE;
   sk_outbox_answer(&o, a, 18, now, &note, &other);
   is("its own does", o.n, 0);
-  sk_outbox_entry(&o, SK_ENTRY_K_CARBS, 300, now, 1);
-  sk_outbox_entry(&o, SK_ENTRY_K_CARBS, 300, now, 1);
+
+  // gone out and unanswered: the phone may have it, so what takes it back goes in its place
+  const SkItem *it = sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 45, now, now, 4);
+  memcpy(a + 2, it->id, 16);
+  sk_outbox_went(&o, it->id);
+  is("not simply dropped", sk_outbox_cancel(&o, a + 2, now, 5), 0);
+  is("but undone there", o.n == 1 && o.items[0].what == SK_ASK_UNDO && !memcmp(o.items[0].id, a + 2, 16), 1);
+  a[1] = SK_SAID_STORED;
+  sk_outbox_answer(&o, a, 19, now, &note, &other);
+  is("the entry's answer, late, changes nothing", o.n == 1 && note.said == SK_NOTHING, 1);
+  a[1] = SK_SAID_UNKNOWN;
+  sk_outbox_answer(&o, a, 18, now, &note, &other);
+  is("it never got there: undone", o.n == 0 && note.said == SK_SAID_DONE, 1);
+
+  sk_outbox_entry(&o, SK_ENTRY_K_CARBS, 300, now, now, 1);
+  sk_outbox_entry(&o, SK_ENTRY_K_CARBS, 300, now, now, 1);
   says("grams", o.items[1].amount, "30");
   is("two ids", memcmp(o.items[0].id, o.items[1].id, 16) != 0, 1);
-  char first[9];
-  sprintf(first, "%02x%02x%02x%02x", o.items[0].id[0], o.items[0].id[1], o.items[0].id[2], o.items[0].id[3]);
-  memcpy(p.tx.i[0], first, 8);
-  p.tx.i_n = 1;
+  memcpy(a + 2, o.items[1].id, 16);
+  a[1] = SK_SAID_OFF;
+  char first[2][9];
+  for (int i = 0; i < 2; i++) sprintf(first[i], "%02x%02x%02x%02x", o.items[i].id[0], o.items[i].id[1], o.items[i].id[2], o.items[i].id[3]);
+  sk_outbox_answer(&o, a, 18, now, &note, &other);
+  is("refused: said until it is seen", o.lost_n == 1 && o.lost[0].why == SK_SAID_OFF, 1);
+  memcpy(p.tx.i[0], first[0], 8);
+  memcpy(p.tx.i[1], first[1], 8);
+  p.tx.i_n = 2;
   sk_outbox_received(&o, &p, SK_OK, now);
-  is("one the phone's list has already leaves", o.n, 1);
-  while (o.n < SK_OUTBOX_MOST) sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_ALL, 30, o.n);
-  is("full: refused, nothing dropped", sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 10, now, 9) || o.n != SK_OUTBOX_MOST, 0);
+  is("one the phone's list has already leaves", o.n, 0);
+  is("and what wasn't logged is, after all", o.lost_n, 0);
+
+  // mutes
+  sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_LOW, 30, now, 1);
+  sk_outbox_mute(&o, SK_MUTE_DO_LESS, SK_MUTE_SIDE_LOW, 0, now, 2);
+  sk_outbox_mute(&o, SK_MUTE_DO_UNMUTE, SK_MUTE_SIDE_LOW, 0, now, 3);
+  is("their last word on a side; how often is another thing", o.n == 2 && o.items[0].act == SK_MUTE_DO_LESS && o.items[1].act == SK_MUTE_DO_UNMUTE, 1);
+  sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_HIGH, 30, now, 4);
+  is("ten minutes a mute waits", sk_outbox_expire(&o, now + 600, &note), 0);
+  is("no longer", sk_outbox_expire(&o, now + 601, &note) && note.said == SK_SAID_WHEN && note.it.act == SK_MUTE_DO_LESS, 1);
+  is("nor the other", sk_outbox_expire(&o, now + 601, &note) && note.it.side == SK_MUTE_SIDE_HIGH, 1);
+  is("who unmutes wants to be woken: that stays", sk_outbox_expire(&o, now + 80000, &note) || o.n != 1, 0);
+  sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_ALL, 30, now, 5);
+  uint8_t id[16];
+  memcpy(id, o.items[1].id, 16);
+  sk_outbox_went(&o, id);
+  is("a mute that may be there is ended there", sk_outbox_cancel(&o, id, now, 6), 0);
+  is("under an id of its own", o.items[1].act == SK_MUTE_DO_UNMUTE && memcmp(o.items[1].id, id, 16) != 0, 1);
+
+  while (o.n < SK_OUTBOX_MOST) sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 10, now, now, o.n);
+  is("full: refused, nothing dropped", sk_outbox_entry(&o, SK_ENTRY_K_RAPID, 10, now, now, 9) || o.n != SK_OUTBOX_MOST, 0);
   is("the ask", sk_ask(SK_PROFILE_APP, out), 3);
 }
 

@@ -12,7 +12,7 @@ decoder together.
 
   apps/pebble/gen/sk_payload.{h,c}   the payload as C structs and the decoder
   apps/pebble/gen/sk_contract.h      the freshness steps, the message keys, the watch's requests and the phone's answers
-  apps/pebble/gen/sk_words.h         apps/pebble/words.json, English and Spanish
+  apps/pebble/gen/sk_words.[hc]      apps/pebble/words.json, English and Spanish
   apps/pebble/gen/sk_cases.{h,c}     the contracts' cases as C data (test/check.c runs them)
   apps/pebble/plugin/gen/contract.js what the plugin's rules need
   …/integrations/pebble/PebblePlan.kt   what the phone's packer walks
@@ -1286,16 +1286,31 @@ def kotlin(m):
 def c_words(read):
     w = load(read, WORDS)
     names = ["SK_W_" + re.sub(r"[^A-Z0-9]+", "_", k.upper()).strip("_") for k in w]
-    return c_header([
-        "// words.json, in the watch's language: Spanish when it is set to it, else English",
-        "#include <pebble.h>",
-        "enum { " + ", ".join(names) + " };",
-        "static inline const char *sk_word(int w) {",
-        "  static const char *const en[] = {%s};" % ", ".join(cstr(k) for k in w),
-        "  static const char *const es[] = {%s};" % ", ".join(cstr(v) for v in w.values()),
-        "  return (strncmp(i18n_get_system_locale(), \"es\", 2) ? en : es)[w];",
-        "}",
-    ])
+    twice = {n for n in names if names.count(n) > 1}
+    if twice:
+        raise SystemExit("words.json: %s twice, once letters and digits alone are left" % ", ".join(sorted(twice)))
+    return c_header(["// words.json, in the watch's language: Spanish when it is set to it, else English"]
+                    + wrap("enum { ", names, " };") + ["const char *sk_word(int w);", "// whether that is Spanish", "bool sk_spanish(void);"]) \
+        .replace("#pragma once\n", "#pragma once\n#include <stdbool.h>\n"), \
+        "".join("// %s\n" % h for h in HEADER) + "// " + NOTE + "\n" + "\n".join([
+            '#include "sk_words.h"', "", "#include <pebble.h>", "",
+            "static const char *const s_words[][2] = {",
+            *("    {%s, %s}," % (cstr(k), cstr(v)) for k, v in w.items()),
+            "};",
+            'bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), "es", 2); }',
+            "const char *sk_word(int w) { return s_words[w][sk_spanish()]; }", ""])
+
+
+def wrap(start, words, end):
+    """[words] between commas, in lines of at most 140 characters"""
+    out, line = [], start
+    for i, w in enumerate(words):
+        w += "," if i < len(words) - 1 else end
+        if len(line) + len(w) > 138:
+            out.append(line.rstrip())
+            line = "  "
+        line += w + " "
+    return out + [line.rstrip()]
 
 
 def plugin(read, m):
@@ -1323,7 +1338,8 @@ def outputs(read):
         GEN + "sk_payload.h": h,
         GEN + "sk_payload.c": c,
         GEN + "sk_contract.h": c_contract(m),
-        GEN + "sk_words.h": c_words(read),
+        GEN + "sk_words.h": c_words(read)[0],
+        GEN + "sk_words.c": c_words(read)[1],
         GEN + "sk_cases.h": ch,
         GEN + "sk_cases.c": cc,
         KOTLIN: kotlin(m),
