@@ -353,6 +353,21 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | Rows to our listings in the store | there are none yet: they come with step 9, where *Open Sukrara once on your watch* needs them |
 | A preview of the watch | the design isn't approved |
 
+**Step 6, the faces** (2026-12-26), [FEATURES.md](FEATURES.md) "Hills and Tilt". Both approved as drawn, two apps with one program:
+
+| Brought in | |
+|---|---|
+| The drawings, function by function, over one drawing kit that the app has too | laid over the approved pictures, picture by picture, on every watch |
+| The treatments of the last 3 h in a face's payload (`also`) | Hills' flags; Garmin's face has only the last one |
+| A message box of 1,024 bytes for a face (`faceMessage`) | the first Pebble has 24 KB for the face, its message and its drawing |
+| The screens as a test, drawn by each watch's own software | fingerprints, the stack, cut texts: `apps/pebble/test/screens`; the app's code runs as it is, with a clock and a language that the test sets |
+
+| Left out | Why |
+|---|---|
+| **A field of the person's choice** from another plugin (weather, next event, steps) | Only JavaScript in the face can read one today (`preferences/complications`, the readings a person picked in the Pebble app). It would cost: the face that can't go online and asks for nothing would ask for the location or the calendar, one question each, because we have an app on the phone and data could leave it; Gravel has no plugins; our messages would reach the Pebble app's log; and a second listener would stand beside the one that answers for an alert. Pebble says that reading plugins from C is *likely*: then it is a small text beside the date, off until chosen, and nothing of the above. The issue of Pebble's limits has it |
+| Dial | the owner chose two |
+| A setting on the watch or on the phone's page | nothing to choose yet |
+
 **Step 9, the store** (2026-12-26), [20 › Pebble's store](20-publishing.md#pebbles-store). Nothing published, nobody signed in:
 
 | Brought in | |

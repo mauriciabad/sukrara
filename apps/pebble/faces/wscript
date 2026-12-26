@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Built by apps/pebble/build.sh, which puts apps/pebble/shared and gen beside src/c first. SK_PROFILES: which payloads a face
 # reads (gen/sk_payload.h), a bit each: the face's.
+import os
+
 top = '.'
 out = 'build'
 PROFILES = {}
@@ -25,8 +27,13 @@ def build(ctx):
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
         ctx.env.append_value('CFLAGS', ['-Wextra', '-Wno-unused-parameter', '-Wno-error=format-truncation',
-                                        '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS),
-                                        '-I' + ctx.path.find_dir('src/c/shared').abspath(), '-I' + ctx.path.find_dir('src/c/gen').abspath()])
+                                        '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS)])
+        # here and not as flags: waf follows the headers to pebble.h, which waits for the generated resource header
+        ctx.env.append_value('INCLUDES', [ctx.path.find_dir(d).abspath() for d in ('src/c/shared', 'src/c/gen')])
+        if platform == 'aplite':  # 24 KB for everything: the linker leaves out what only it can see that nobody uses
+            ctx.env.append_value('CFLAGS', ['-flto'])
+        if os.environ.get('SK_SCREENS'):  # apps/pebble/test/screens
+            ctx.env.append_value('CFLAGS', ['-include', ctx.path.find_node('src/c/screens.h').abspath()])
         elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=elf, bin_type='app')
         binaries.append({'platform': platform, 'app_elf': elf})

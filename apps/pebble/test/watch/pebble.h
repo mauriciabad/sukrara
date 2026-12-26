@@ -1,8 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Stands in for Pebble's own <pebble.h> on a computer: the few calls the link and the storage make (shared/pb_link.c,
-// pb_store.c), with a storage that can be full and a clock the test sets. test/link.c has them.
+// Stands in for Pebble's own <pebble.h> on a computer: the few calls the link, the storage and the words make (shared/pb_link.c,
+// pb_store.c, pb_say.c), with a storage that can be full, a clock and a language the test sets. test/link.c and test/say.c have them.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

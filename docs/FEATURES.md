@@ -6137,6 +6137,22 @@ Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (
 read notifications* → *Allow* opens Android's page. *Plugin connected* → when it last read, or that another app has its port; *Disconnect* here (asks once) or in the plugin, and *Connect* there gives it again. *Asked* → *Allow*, *Not now*, or it goes after five minutes; before setup is
 done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed.
 
+## Hills and Tilt: the watch faces for a Pebble
+
+Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt`, not in the store yet (#423, [68](68-pebble.md); drawn as [SPEC](../contracts/watchface/pebble/SPEC.md) §4, §5 and §8 say; `test/say.c`, `test/screens`).
+
+- *The person*: looks at the wrist for the time, many times a day, and wants the glucose in the same look, without glasses and without a thought. So the number is as tall as the clock on Hills and taller on Tilt, on its range's colour, with
+  the range as a word and as a shape too (peaks over it, waves under it), and the picture says where it goes before any digit is read.
+- **Hills**: the last 3 hours are the land, with treatments as flags; the sun, at night the moon, stands at the newest reading, and what lies beyond leans with the trend. **Tilt**: the line between clock and glucose leans with the trend.
+- **The line under the number**: the range's word or *Falling fast*, a bell while an alert rings, a mute that covers this side with its time left, the reading's age from 2 minutes; when none of these is there, the pump's active insulin and state, else the last treatment.
+- **An alert**: the watch vibrates and the face changes with it; it has no buttons, so the phone or the watch app answers.
+- **By itself**: dark while Quiet Time is on, the watch's language (English, Spanish), its 12 or 24 hours, the phone's unit. A new reading moves in, in under half a second, by day.
+- **No settings and no permissions**, and nothing of it can go online: it talks to Sukrara on the phone and to nobody else.
+
+**States and exits**: *nothing yet* → *Waiting for your phone*, until the first message. *No sensor* → *Set up Sukrara on your phone*. *Current* → each minute older by itself, also after a restart and without the phone. *Late*, from 2 min → its age. *Old* (the phone says from when, else 5 min) →
+struck through, grey, no range, a hollow ring for the arrow, its age. *20 min without one* → no value: *No readings since…*, *Sensor ended* or *Warming up, ready at…*; back at the first reading. *An alert rings* → over when it ends, is muted or answered on the phone. *Another version of Sukrara* → the
+glucose alone and which one to update. *A timeline event over it* → the date and the land make room, and come back after it.
+
 ## Sukrara on Garmin watches: the app and the data field (the watch)
 
 The watch side of the two apps above (`apps/garmin/app`, `apps/garmin/field`; design `contracts/watchface/app/SPEC.md`,

@@ -144,7 +144,6 @@ void watch_goes(bool far) {
   watch_far = far;
   if (s_reach.pebble_app_connection_handler) s_reach.pebble_app_connection_handler(!far);
 }
-const char *i18n_get_system_locale(void) { return "en_US"; }
 bool clock_is_24h_style(void) { return true; }
 struct tm *watch_localtime(const time_t *t) { return gmtime(t); }
 
@@ -170,3 +169,6 @@ bool watch_gets(const WatchPart *parts, int n) {
 }
 
 void watch_empty(void) { memset(s_kept, 0, sizeof s_kept); }
+
+const char *watch_language = "en_US";
+const char *i18n_get_system_locale(void) { return watch_language; }

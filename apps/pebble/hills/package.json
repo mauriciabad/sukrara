@@ -53,6 +53,74 @@
             "emery",
             "gabbro"
           ]
+        },
+        {
+          "type": "font",
+          "name": "F_70",
+          "file": "fonts/fredoka.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "F_54",
+          "file": "fonts/fredoka.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_72",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_60",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_54",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_48",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint"
+          ]
         }
       ]
     },

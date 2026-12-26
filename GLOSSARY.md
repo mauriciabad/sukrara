@@ -50,6 +50,7 @@ _Avoid_: tight range (fine in help, search and the report)
 
 **Extremely high** · Extremadamente alta:
 The highest range, above *very high*.
+On a watch, where the whole word doesn't fit: *Extrem. alta*.
 _Avoid_: urgent high · alta urgente
 
 **Time in range** · Tiempo en rango:

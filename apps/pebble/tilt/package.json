@@ -53,6 +53,45 @@
             "emery",
             "gabbro"
           ]
+        },
+        {
+          "type": "font",
+          "name": "B_66",
+          "file": "fonts/barlow.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "B_54",
+          "file": "fonts/barlow.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "B_110",
+          "file": "fonts/barlow.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "B_78",
+          "file": "fonts/barlow.ttf",
+          "characterRegex": "[0-9.,:LOHI-]"
         }
       ]
     },
