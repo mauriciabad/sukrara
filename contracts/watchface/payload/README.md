@@ -338,7 +338,7 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 
 | `r` | When | Stored? | The watch |
 |---|---|---|---|
-| `sig` | `mac` doesn't match | no | keeps it; sends it again once a push brought another key (another app on the phone can't sign) |
+| `sig` | `mac` doesn't match | no | keeps it; sends it again once a push brought another key (another app on the phone can't sign), or at once when that key came while this answer was on its way (a Pebble) |
 | `clock` | `s` more than 300 s from the phone's clock; the answer has `now` (the phone's clock) | no | sets `lead` from `now` and sends it again at once (a replay outside that window also ends here) |
 | `id` | `id` isn't a lowercase UUID v4 | no | drops it (a bug) |
 | `kind` | `k` isn't one of the three (notes stay the phone's) | no | drops it |

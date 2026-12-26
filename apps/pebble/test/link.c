@@ -148,6 +148,40 @@ static void writes(const uint8_t *payload, uint16_t n) {
   pb_link_close();
 }
 
+// The phone's new key and its answer about the one before cross: what went out goes once more, with the new key, and ends.
+static void keys_cross(uint8_t *p, uint16_t n) {
+  opens();
+  phone(p, n, NULL);
+  uint8_t *key = memmem(p, n, pb_outbox()->key, 32), id[16];
+  is("the key stands in the payload", key != NULL, true);
+  if (!key) return;
+  for (int i = 0; i < 2; i++) { // the payload first, the answer first
+    memcpy(id, pb_send_entry(SK_ENTRY_K_RAPID, 45, watch_clock)->id, 16);
+    watch_runs(1000);
+    is("a dose is on its way", watch_out[1] == SK_ASK_ENTRY && !memcmp(watch_out + 2, id, 16), true);
+    watch_out_n = 0;
+    key[0]++;
+    sent_at(p, watch_clock);
+    if (i) answers(id, SK_SAID_SIG);
+    phone(p, n, NULL);
+    if (!i) answers(id, SK_SAID_SIG);
+    watch_runs(50);
+    is("it goes again, and says that it waited for the key", watch_out_n > 40 && !memcmp(watch_out + 2, id, 16) && watch_out[28] == 1, true);
+    watch_out_n = 0;
+    watch_runs(5000);
+    is("once", watch_out_n, 0);
+    if (i) break;
+    answers(id, SK_SAID_WHEN);
+    is("not logged, and said", s_note.said == SK_SAID_WHEN && pb_outbox()->n == 0 && pb_outbox()->lost_n == 1, true);
+    pb_send_seen(0);
+  }
+  answers(id, SK_SAID_SIG);
+  is("refused with the new key it waits for another", pb_outbox()->items[0].wait, SK_WAIT_KEY);
+  watch_runs(60000);
+  is("and doesn't go meanwhile", watch_out_n, 0);
+  pb_link_close();
+}
+
 // ---- Keep vibrating
 static int s_flashes;
 static void flash(void) { s_flashes++; }
@@ -308,6 +342,8 @@ int main(void) {
     fresh_watch();
     watch_clock = sent_of(p);
     writes(p, keyed);
+    fresh_watch();
+    keys_cross(p, keyed);
   }
   is("an app's payload with a key can be made of a case", keyed > 0, true);
   for (int i = 0; i < SK_CASES_N; i++) {

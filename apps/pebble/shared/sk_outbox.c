@@ -108,6 +108,7 @@ bool sk_outbox_received(SkOutbox *o, const SkPayload *p, SkRead how, int32_t now
     // What a new key finds here waited for it, not for the phone to be near: the person may have logged it there meanwhile, so
     // the entry says so and the phone asks (README "What waited for a key"). Not one with the phone's question: they answer it now.
     for (int i = 0; i < o->n; i++) {
+      if (o->items[i].sent) o->items[i].sent = SK_SENT_BEFORE;
       if (o->items[i].what == SK_ASK_ENTRY && o->items[i].wait != SK_WAIT_PERSON) o->items[i].late = 1;
       // and what silences was pressed for the glucose this watch showed, maybe another person's: its time is up (sk_outbox_expire)
       if (silences(&o->items[i])) o->items[i].pressed = now - SK_MUTE_LATE_S - 1;
@@ -362,8 +363,8 @@ bool sk_outbox_answer(SkOutbox *o, const uint8_t *b, uint16_t n, int32_t now, Sk
     return false;
   }
   if (!about(it, said)) return false;
-  if (said == SK_SAID_SIG) {
-    it->wait = SK_WAIT_KEY;
+  if (said == SK_SAID_SIG) { // about the key before this one, when the payload with the new one crossed it: no other comes
+    it->wait = it->sent == SK_SENT_BEFORE ? SK_WAIT_SEND : SK_WAIT_KEY;
     return true;
   }
   if (said == SK_SAID_CLOCK) {
