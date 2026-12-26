@@ -1,6 +1,6 @@
 # 68 · Pebble: an app, a watch face, and glucose for other faces
 
-Issue #201. Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
+Issue #423 (from #201). Checked 2026-12-26: Pebble's guides (SDK 4.44), the source of its phone app, its firmware and PebbleKit
 Android 2, the whole store catalogue, and a bench on the seven emulated watches with synthetic values. **Nothing was
 tried on a real watch.** The first release is being built since 2026-12-26 ([decided](#decided)).
 
