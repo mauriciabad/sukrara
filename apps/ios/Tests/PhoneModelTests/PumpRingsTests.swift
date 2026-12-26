@@ -137,6 +137,21 @@ struct PumpRingsTests {
         #expect(after > world.clock.now.addingTimeInterval(300))
     }
 
+    /// Planning anew takes back what iOS has, and it may keep the main thread waiting: the reading that came with the pump's word
+    /// is judged first.
+    @Test func theReadingComesBeforeAnyNewPlan() async {
+        let world = await world()
+        await world.tell(.pump(pump(at: world.clock.now)))
+        await fall(world, to: 62, pump: true)
+        await world.pass(minutes: 1)
+        let now = world.clock.now
+        var newest: [Date?] = []
+        world.notifier.planned = { newest.append(world.logic.readings.newest?.t) }
+        await world.tell([.pump(pump(at: now)), .readings([Reading(t: now, mgdl: 45)])])
+        #expect(!newest.isEmpty && newest.allSatisfy { $0 == now })
+        #expect(world.notifier.rang.contains("very_low"))
+    }
+
     @Test func aPumpThatIsNeverReadHoldsAsLongAsItIsInUse() async {
         let world = await world(about: .tandem, from: .dexcomShare)
         #expect(world.logic.alerts.ringSettings.rings.isEmpty)
