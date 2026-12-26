@@ -23,6 +23,8 @@ nonisolated struct Arrives: Equatable, Sendable {
         state.name = name
         state.sensor = sensor
         state.sends = sends
+        // iOS shows no app another's notifications: a 780G comes through CareLink alone
+        state.notification = false
         guard let kind = source.kind else { return state }
         func say(_ link: FlowLink, _ now: FlowNow) { if now != .works { state.links[link] = now } }
         switch kind {
@@ -35,7 +37,14 @@ nonisolated struct Arrives: Equatable, Sendable {
             // their phone is there, and what it reads gives nothing
             if isTheirSource { say(.otherSource, .broken) } else { say(.other, glucose) }
         }
-        if let system, system.source?.rawValue != kind.catalog { say(.pumpApp, pumpLink(now)) }
+        if let system, system.source?.rawValue != kind.catalog {
+            switch system {
+            case .miniMed: say(.careLink, pumpLink(now))
+            // the map has one word for both accounts: the glucose's
+            case .nightscout: if ![.libreLinkUp, .dexcomShare].contains(kind) { say(.account, pumpLink(now)) }
+            default: say(.pumpApp, pumpLink(now))
+            }
+        }
         return state
     }
 

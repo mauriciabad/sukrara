@@ -105,14 +105,14 @@ struct LookTests {
     private func picture(
         _ kind: PhoneModel.SourceKind?, _ why: WhyFacts.State = .live, person: Whose? = .yours,
         reads: Bool = true,
-        status: WearerStatus? = nil, sends: [FlowSend] = []
+        status: WearerStatus? = nil, pump: PumpState = .none, sends: [FlowSend] = []
     ) -> FlowState {
         var link = LinkFacts()
         link.status = status
         return Arrives(
             source: SourceFacts(person: person, kind: kind), link: link, why: WhyFacts(state: why),
             name: "Ana",
-            hasReadings: reads, sends: sends
+            hasReadings: reads, pump: pump, sends: sends
         ).state(at: now)
     }
 
@@ -125,6 +125,27 @@ struct LookTests {
         #expect(picture(.libreLinkUp, .account(.silent(never: false))).links == [.account: .broken])
         #expect(picture(.careLink, .offline).links == [.careLink: .broken])
         #expect(picture(nil).source == nil)
+    }
+
+    private func pump(_ id: String, minutesAgo: Double) -> PumpState {
+        var pump = PumpState()
+        pump.source = PumpSourceInfo(
+            id: id, model: "minimed_780g", algorithm: .pump, caps: CareLinkPumpMap.info.caps, rank: .online,
+            everyS: 300, delayS: 0)
+        let t = Int64(now.timeIntervalSince1970 - minutesAgo * 60)
+        pump.status = PumpStatus(t: t, model: "minimed_780g", algorithm: .pump)
+        return pump
+    }
+
+    /// iOS shows no app another's notifications: a 780G reaches this iPhone through CareLink, beside another sensor too.
+    @Test func aPumpBreaksWhereItReallyComes() {
+        #expect(FlowMap.of(picture(.careLink)).says.map(\.say) == [.throughPump, .bothOnline])
+        #expect(picture(.sensor, pump: pump("carelink", minutesAgo: 2)).links.isEmpty)
+        #expect(picture(.sensor, pump: pump("carelink", minutesAgo: 600)).links == [.careLink: .broken])
+        #expect(picture(.sensor, pump: pump("nightscout:x", minutesAgo: 600)).links == [.account: .broken])
+        // the glucose of LibreLinkUp arrives, whatever the site's pump does
+        #expect(picture(.libreLinkUp, pump: pump("nightscout:x", minutesAgo: 600)).links.isEmpty)
+        #expect(picture(.sensor, pump: pump("medtrum", minutesAgo: 600)).links == [.pumpApp: .broken])
     }
 
     /// Their phone that isn't heard, and their phone whose source gives nothing, are two places on the way.
@@ -167,8 +188,12 @@ struct LookTests {
     /// Every map of an iPhone is said in the contract's words, in both languages, and the package's table has them.
     @Test func theMapsWordsAreTheContracts() throws {
         let contract = try json(Contracts.url("sources/flow.json"))
-        let table =
-            try json(Self.app.appending(path: "Texts/Look.xcstrings"))["strings"] as? [String: Any] ?? [:]
+        // where `L10n` looks for them
+        var table: [String: Any] = [:]
+        for name in ["Texts/Look.xcstrings", "Localizable.xcstrings"] {
+            let words = try json(Self.app.appending(path: name))["strings"] as? [String: Any] ?? [:]
+            table.merge(words) { $1 }
+        }
         func spanish(_ key: String) -> String? {
             let entry = (table[key] as? [String: Any])?["localizations"] as? [String: Any]
             return ((entry?["es"] as? [String: Any])?["stringUnit"] as? [String: Any])?["value"]
@@ -194,6 +219,13 @@ struct LookTests {
                         maps.append(
                             FlowMap.of(picture(kind, why, person: person, reads: reads, status: status)))
                     }
+                }
+            }
+        }
+        for id in ["carelink", "nightscout:x", "medtrum"] {
+            for minutes in [2.0, 600] {
+                for kind in PhoneModel.SourceKind.allCases {
+                    maps.append(FlowMap.of(picture(kind, pump: pump(id, minutesAgo: minutes))))
                 }
             }
         }
