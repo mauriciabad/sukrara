@@ -39,7 +39,7 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  green commit with the same Mac sources: apps/macos/VERSION reaches only the bundle, which this gate
                  builds and smokes).
   github         the release commit's Checks run green (its push or one started by hand, any branch; the one wait for
-                 CI; a release without windows doesn't wait for the Windows jobs, nor mind a red one); main fast-forwarded once; per app a tag <tag><version> and a normal GitHub release titled
+                 CI; a release without windows, the iPhone or a Pebble app doesn't wait for their jobs, nor mind a red one); main fast-forwarded once; per app a tag <tag><version> and a normal GitHub release titled
                  "<name> <version>" with only its files, its CHANGELOG entry as notes; Android's is GitHub's Latest
                  (the updater, Obtainium, IzzyOnDroid), every other one --latest=false. windows: first the files that run
                  built are fetched and signed here (windows-release.py sign, which writes
@@ -519,6 +519,14 @@ def pick_run(runs):
 
 
 WINDOWS_JOBS = ("windows", "windows-logic", "windows-logic-tests", "windows-release")  # checks.yml's
+# Jobs that look at one kind of app alone, by how its ids begin: slow, or cut off by an emulator that froze (Pebble's), they hold up no
+# release without such an app. The Garmin ones do: a watch and its phone speak one format.
+OWN_JOBS = {"windows": WINDOWS_JOBS, "iphone": ("iphone",), "pebble": ("pebble", "pebble-release")}
+
+
+def idle_jobs(released):
+    """The jobs of the kinds of app that aren't among the released ids."""
+    return tuple(j for kind, jobs in OWN_JOBS.items() if not any(i.split("-")[0] == kind for i in released) for j in jobs)
 
 
 def gate_needs(workflow):
@@ -529,17 +537,17 @@ def gate_needs(workflow):
     return [n.strip() for n in m.group(1).split(",")]
 
 
-def other_jobs(jobs, names):
-    """A run's jobs (gh run view --json jobs) but for the Windows ones and the gate, which waits for those too: ('success' |
-    'pending' | 'failure', the Windows jobs that aren't green). A job that GitHub hasn't listed yet is pending: it lists one
+def other_jobs(jobs, names, idle=WINDOWS_JOBS):
+    """A run's jobs (gh run view --json jobs) but for the idle ones and the gate, which waits for those too: ('success' |
+    'pending' | 'failure', the idle jobs that aren't green). A job that GitHub hasn't listed yet is pending: it lists one
     only once those it needs have ended. One in parts, "windows-logic-tests (2)", is as its worst part is."""
     state = {}
     for j in jobs:
         name, end = j["name"].split(" (")[0], j.get("conclusion") if j.get("status") == "completed" else None
         ends = [state[name], end] if name in state else [end]
         state[name] = next((e for e in ends if e not in (None, "success", "skipped")), None if None in ends else ends[0])
-    others = [n for n in names if n not in WINDOWS_JOBS]
-    left = ["%s (%s)" % (n, state.get(n) or "not finished") for n in WINDOWS_JOBS if n in names
+    others = [n for n in names if n not in idle]
+    left = ["%s (%s)" % (n, state.get(n) or "not finished") for n in idle if n in names
             and state.get(n) not in ("success", "skipped")]
     if any(state.get(n) not in (None, "success", "skipped") for n in others):
         return "failure", left
@@ -646,23 +654,24 @@ class Release:
         runs = commit_runs(self.gh_json(["run", "list", "-R", REPO, "--workflow", workflow, "--commit", sha] + where
                                         + ["--json", "event,status,conclusion,url,databaseId", "-L", "20"]) or [])
         state = pick_run(runs)  # one green run is enough: a stuck or failed-to-start one beside it doesn't count
-        if state != "success" and workflow == "checks.yml" and not self.has("windows"):
-            state = self.without_windows(runs, state)
+        idle = idle_jobs(self.v)
+        if state != "success" and workflow == "checks.yml" and idle:
+            state = self.without(idle, runs, state)
         if state == "failure":
             return "failure (%s)" % ", ".join(r.get("url", "") for r in runs)
         return state
 
-    def without_windows(self, runs, state):
-        """The commit's runs for a release without Windows: its jobs are the slowest and say nothing of the other apps, so what is
+    def without(self, idle, runs, state):
+        """The commit's runs for a release without some kinds of app (OWN_JOBS): their jobs say nothing of the other apps, so what is
         red or still running of them holds up nobody else. On next they count as every other does (the job `gate`)."""
         names = gate_needs(self.read(".github/workflows/checks.yml"))
-        mine = [other_jobs(self.gh_json(["run", "view", str(r["databaseId"]), "-R", REPO, "--json", "jobs"])["jobs"], names)
+        mine = [other_jobs(self.gh_json(["run", "view", str(r["databaseId"]), "-R", REPO, "--json", "jobs"])["jobs"], names, idle)
                 for r in runs if r.get("databaseId")]
         good = next((left for s, left in mine if s == "success"), None)
         if good is not None:
-            print("  going on without the Windows jobs, which this release doesn't have: %s" % ", ".join(good))
+            print("  going on without the jobs of apps that this release doesn't have: %s" % ", ".join(good))
             return "success"
-        # red for another reason than Windows: a run that goes on elsewhere may still be good
+        # red for another reason: a run that goes on elsewhere may still be good
         return state if not mine or all(s == "failure" for s, _ in mine) else "pending"
 
     def git_ok(self, args):

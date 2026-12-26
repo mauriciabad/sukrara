@@ -1050,7 +1050,7 @@ class WindowsFilesTest(unittest.TestCase):
 
 
 class OwnJobsTest(unittest.TestCase):
-    """A release waits for its own jobs: the Windows ones hold up nobody else's, and Windows' own needs every one."""
+    """A release waits for its own jobs: those of Windows, the iPhone and Pebble hold up nobody else's, and their own needs every one."""
     NAMES = ["changes", "rules", "android", "mac", "windows", "windows-logic", "windows-logic-tests", "windows-release", "website"]
 
     def jobs(self, **ends):
@@ -1089,7 +1089,8 @@ class OwnJobsTest(unittest.TestCase):
 
     def test_the_real_gate_names_every_job(self):
         names = release.gate_needs(read(".github/workflows/checks.yml"))
-        self.assertTrue({"changes", "android", "mac", "website"} | set(release.WINDOWS_JOBS) <= set(names))
+        own = {j for jobs in release.OWN_JOBS.values() for j in jobs}
+        self.assertTrue({"changes", "android", "mac", "website", "garmin"} | own <= set(names))
         with self.assertRaisesRegex(ValueError, "no gate"):
             release.gate_needs("jobs:\n  android:\n    needs: [changes]\n")
 
@@ -1113,6 +1114,23 @@ class OwnJobsTest(unittest.TestCase):
         # red for a reason of its own
         red[names.index("android")]["conclusion"] = "failure"
         self.assertEqual(self.state({"mac": "1.0.0"}, failed, red), "failure (u)")
+
+
+    def test_the_iphone_and_pebble_hold_up_only_their_own(self):
+        names = release.gate_needs(read(".github/workflows/checks.yml"))
+        failed = {"status": "completed", "conclusion": "failure"}
+
+        def with_red(*red):
+            return [{"name": n, "status": "completed", "conclusion": "failure" if n in red else "success"} for n in names]
+        three = {"android": "1.0.0", "mac": "1.0.0", "windows": "0.1.0"}
+        self.assertEqual(release.idle_jobs(three), ("iphone", "pebble", "pebble-release"))
+        self.assertEqual(release.idle_jobs({"iphone": "1.0.0", "pebble-hills": "1.0.0", "windows": "1.0.0"}), ())
+        self.assertEqual(self.state(three, failed, with_red("iphone", "pebble")), "success")
+        for app, job in (("pebble-app", "pebble"), ("pebble-tilt", "pebble-release"), ("iphone", "iphone")):
+            self.assertEqual(self.state(dict(three, **{app: "1.0.0"}), failed, with_red(job)), "failure (u)", app)
+        # what the released apps and their watches need still counts
+        for job in ("android", "android-lint", "mac", "windows-logic", "garmin", "rules", "website"):
+            self.assertEqual(self.state(three, failed, with_red("iphone", job)), "failure (u)", job)
 
 
 class DraftTest(unittest.TestCase):

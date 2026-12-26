@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -113,14 +114,14 @@ class SetLoggedDaysAgoTest {
         graph.widgets.updater.start()
         val given =
             withTimeout(20_000) {
+                // each entry comes to them on its own: on a slow machine they are asked before the last one is there
+                val widgets = graph.widgets.updater
+                while (widgets.current().treatments.size < month.size) delay(20)
                 mapOf(
-                    "the widgets" to
-                        graph.widgets.updater
-                            .current()
-                            .treatments,
+                    "the widgets" to widgets.current().treatments,
                     "the notification" to
                         graph.monitor.notificationInputs
-                            .first { it.treatments.isNotEmpty() }
+                            .first { it.treatments.size >= month.size }
                             .treatments,
                 )
             }
