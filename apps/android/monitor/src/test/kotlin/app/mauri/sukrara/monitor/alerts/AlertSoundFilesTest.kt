@@ -241,7 +241,8 @@ class AlertSoundFilesTest {
 
     /** #431: a chosen sound counts as heard by its length. Unknown, a short one would ring twice; in another unit, a beep pass for it. */
     @Config(shadows = [Lengths::class])
-    @Test fun theLengthOfASoundChosenInAndroidsSettingsIsRead() {
+    @Test
+    fun theLengthOfASoundChosenInAndroidsSettingsIsRead() {
         val phone = AndroidRingPhone(ctx)
 
         fun length(sound: Uri) =

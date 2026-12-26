@@ -703,7 +703,10 @@ class RingProof(
         val at = clock()
         seen.before = seen.before intersect now
         seen.since = now.filter { it !in seen.before }.associateWith { seen.since[it] ?: at }
-        seen.began = seen.since.values.minOrNull()?.takeIf { at - it >= enough }
+        seen.began =
+            seen.since.values
+                .minOrNull()
+                ?.takeIf { at - it >= enough }
         return seen.began != null
     }
 

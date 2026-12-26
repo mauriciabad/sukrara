@@ -30,6 +30,7 @@ import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -48,6 +49,7 @@ import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.util.DataSource
+import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
@@ -160,6 +162,25 @@ class AndroidRingPhoneTest {
         assertEquals(emptySet<Any>(), phone.playing(facts(alarm = false)))
         shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(beep, AlertChannels.audioAttributes(alarm = false)))
         assertEquals(1, phone.playing(facts(alarm = false)).size)
+    }
+
+    /** Taken for another one, a short sound would never go on for long enough, and ring twice. */
+    @Test
+    @Config(sdk = [33])
+    fun `a sound stays the same one as Android 13 tells where it plays`() {
+        fun playing(
+            number: Int,
+            device: Int,
+        ): Set<Any> {
+            shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(AlertChannels.audioAttributes(alarm = false)))
+            val player = audio.activePlaybackConfigurations.single()
+            ReflectionHelpers.setField(player, "mPlayerIId", number)
+            ReflectionHelpers.setField(player, "mDeviceId", device)
+            return phone.playing(facts(alarm = false))
+        }
+        assertEquals(1, playing(number = 7, device = 0).size)
+        assertEquals(playing(number = 7, device = 0), playing(number = 7, device = 2))
+        assertNotEquals(playing(number = 7, device = 2), playing(number = 8, device = 2))
     }
 
     /** Whatever a phone refuses to say, the rest of the choices holds. */

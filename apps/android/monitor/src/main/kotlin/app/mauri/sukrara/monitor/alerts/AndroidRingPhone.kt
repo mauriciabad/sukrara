@@ -130,12 +130,13 @@ class AndroidRingPhone(
 
     /**
      * Android plays a channel's sound with the channel's own attributes (AOSP `NotificationPlayer`). It keeps from an app whose players
-     * these are, but not which is which: they are equal by a number each has for life (on Android 13 also by where it plays).
+     * these are, but not which is which: they are equal by a number each has for life. On Android 13 also by where it plays, which is known
+     * only some 0.1 s after the start, so there it is the number alone, which only its words tell.
      */
     override fun playing(ring: RingFacts): Set<Any> =
         audio.activePlaybackConfigurations
             .filter { it.audioAttributes.usage == ring.usage && it.audioAttributes.contentType == ring.content }
-            .toSet()
+            .mapTo(HashSet<Any>()) { if (Build.VERSION.SDK_INT > Build.VERSION_CODES.TIRAMISU) it else PLAYER.find("$it")?.value ?: it }
 
     override fun length(ring: RingFacts): Long? =
         MediaMetadataRetriever().use { reader ->
@@ -617,6 +618,9 @@ class AndroidRingPhone(
         /** In a call the sound may come out at the ear: as quiet as Android's own Clock then (`AsyncRingtonePlayer`), and short. */
         const val IN_CALL_VOLUME = 0.125f
         const val IN_CALL_MS = 2_500L
+
+        /** A player's number, as Android 13 writes it (AOSP `AudioPlaybackConfiguration.toString`). */
+        private val PLAYER = Regex("""piid:\d+""")
 
         private const val CAR = "content://androidx.car.app.connection"
         private const val CAR_STATE = "CarConnectionState"

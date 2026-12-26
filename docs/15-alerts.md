@@ -381,18 +381,19 @@ normal notification and says a Focus can hold it back.
       (what would teach it is a sound that nobody asked for, which is just what a beep beside a withheld alert is).
     - *A sound chosen in Android's settings:* Android tells an app neither whose a playback is nor when a notification sounded. It tells
       usage and content type, which are the channel's for Android's player (the recogniser's content type is music, the channel's
-      sonification); which playback is the same one as before (`AudioPlaybackConfiguration.equals`), and so how long it goes on. One counts
+      sonification); which playback is the same one as before (`AudioPlaybackConfiguration.equals`; on Android 13, where that also
+      compares the device, by its number in `toString`), and so how long it goes on. One counts
       once it has gone on as long as the chosen sound lasts, or 1.4 s of a longer one; 0.9 s where Sukrara can't read the file. Sukrara goes
       on listening while it asks Android Auto about a car, which takes up to 0.5 s just as Android's sound begins: not listened to, a sound
-      shorter than 1.7 s could ring twice. Guessed: that every app's beep is over by then; known are Google's. What still passes, and leaves
+      shorter than 1.9 s could ring twice. Guessed: that every app's beep is over by then; known are Google's. What still passes, and leaves
       the alert silent: another app's sound with the same usage and content type that lasts as long, such as a clock's alarm beside a *Very
       low*, or, where the chosen sound lasts only 0.3 to 0.7 s, a beep as long that says it is a notification's (Google's says music). What it
       costs: a file of the person's own that is shorter than 0.9 s and that Sukrara can't read rings twice, by Android and 3 s later by
-      Sukrara; so can a short one on a phone so busy that Sukrara looks only every 0.1 s or less often, and any whose first 1.4 s the
+      Sukrara; so can a short one on a phone so busy that Sukrara looks only about every 0.1 s, and any whose first 1.4 s the
       person ends by opening the shade. The runtime waits up to 1.4 s longer for such a sound, and an answer in that time counts as given
       before it sounded: another alert of the same moment then rings by itself within a minute.
     - *Sukrara's own sound for an earlier alert*, which a slow phone lets out only now, is a new alarm sound as well and no sign either (#377). On
-      such a phone a chosen alarm sound that Android does play in that moment isn't seen, and rings twice.
+      such a phone a chosen alarm sound that Android does play in that moment may not be seen, and then rings twice.
   - **The asking counts only with the sound in hand (#433, 26 December 2026).** For *System sound* `AlertSoundProvider` opened
     `content://settings/system/notification_sound`, which Android opens for no app
     ([`SettingsProvider.openFile`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java)),
