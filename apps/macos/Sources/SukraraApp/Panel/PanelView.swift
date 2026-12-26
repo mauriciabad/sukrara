@@ -33,6 +33,7 @@ struct PanelView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
+            let now = context.date.addingTimeInterval(HeardClock.shared.put)
             VStack(alignment: .leading, spacing: 10) {
                 #if DEBUG
                     if model.plan.mode == .fixture {
@@ -48,7 +49,7 @@ struct PanelView: View {
                     ReasonView(
                         reason: reason,
                         text: NoDataText.of(
-                            reason, now: context.date.timeIntervalSince1970, lastData: retrying, wearer: model.linkName),
+                            reason, now: now.timeIntervalSince1970, lastData: retrying, wearer: model.linkName),
                         act: links.flatMap { reasonAction(reason.action, $0) },
                         retrying: retrying)
                 }
@@ -59,7 +60,7 @@ struct PanelView: View {
                 // why there's no value and what to do: in the card's place, or under a card whose value is hidden
                 if !retrying, let block { block }
                 // a LibreView maintenance window ahead for LibreLinkUp's region: one quiet line, under the glucose
-                if let ahead = model.maintenanceAhead(at: context.date) { MaintenanceAheadRow(text: ahead) }
+                if let ahead = model.maintenanceAhead(at: now) { MaintenanceAheadRow(text: ahead) }
                 if let links {
                     // a reason about the link offers its own way out (Follow Someone…, Following Settings…)
                     let linkAction = reason?.action == .follow || reason?.action == .following
@@ -74,7 +75,7 @@ struct PanelView: View {
                 if let alerts = model.alerts {
                     NightRow(alerts: alerts, open: links.map { l in { l.openSettingsPane(.alerts) } })
                     AlertBlocks(
-                        alerts: alerts, now: context.date, custom: $customMute,
+                        alerts: alerts, now: now, custom: $customMute,
                         path: model.linkPath.map {
                             PathBadge(path: $0, open: links.map { l in { l.openSettingsPane(.source) } })
                         }
@@ -463,7 +464,7 @@ struct PanelCard: View {
                 case .quiet(let side):
                     if let alerts = model.alerts {
                         Menu {
-                            QuietMenu(alerts: alerts, side: side, now: Date())
+                            QuietMenu(alerts: alerts, side: side, now: HeardClock.shared.now)
                         } label: {
                             spot
                         }
@@ -476,7 +477,9 @@ struct PanelCard: View {
                     if let alerts = model.alerts {
                         Menu {
                             Button(L10n.t("Unmute")) { alerts.perform(.unmuteAll) }
-                            MuteAllLengths(alerts: alerts, now: Date(), custom: .constant(false), offerCustom: false)
+                            MuteAllLengths(
+                                alerts: alerts, now: HeardClock.shared.now, custom: .constant(false),
+                                offerCustom: false)
                         } label: {
                             spot
                         }
@@ -1084,7 +1087,7 @@ private struct CustomMuteAll: View {
             invalid = true
             return
         }
-        alerts.perform(.muteAll(until: Date().addingTimeInterval(TimeInterval(m * 60))))
+        alerts.perform(.muteAll(until: HeardClock.shared.now.addingTimeInterval(TimeInterval(m * 60))))
         done()
     }
 }

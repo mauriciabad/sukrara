@@ -13,7 +13,7 @@ import java.time.Instant
  * what it is, and the alert rules see no jump. With the clock right (or ahead) it is the device's own, to the millisecond.
  *
  * Only a source that brings its own times says anything ([heard]): another Sukrara, an account, a site. What this phone stamps
- * itself (its sensor, an app on it) goes by its clock, whatever that says; a change of source forgets what was heard ([forget]).
+ * itself (its sensor, an app on it) goes by its clock, whatever that says ([stamps]); a change of source forgets what was heard ([forget]).
  */
 class HeardClock(
     private val device: Clock,
@@ -37,6 +37,9 @@ class HeardClock(
     /** The last answer of a server, by its own time. */
     @Volatile private var server: Mark? = null
 
+    /** The readings in use are stamped by this device: nobody else's word counts. */
+    @Volatile private var own = false
+
     override val zone get() = device.zone
 
     override fun now(): Instant = now(device.now())
@@ -56,10 +59,16 @@ class HeardClock(
         server = mark(at)
     }
 
+    override fun heard(answer: Collection<Instant>) {
+        val latest = server?.by(device.now())?.plus(TOLD) ?: Instant.MAX
+        answer.filter { it <= latest }.maxOrNull()?.let { heard(it) }
+    }
+
     override fun heard(
         at: Instant,
         live: Boolean,
     ) {
+        if (own) return
         val here = device.now()
         val now = now(here)
         val server = if (live) null else server?.by(here)
@@ -103,7 +112,7 @@ class HeardClock(
 
     override fun stored(newest: Instant) {
         val here = device.now()
-        if (mark == null && newest > here + TOLERANCE &&
+        if (!own && mark == null && newest > here + TOLERANCE &&
             newest < here + KEPT
         ) {
             mark = Mark(newest + UNKNOWN_AGE, here, elapsed(), guess = true)
@@ -113,6 +122,11 @@ class HeardClock(
     override fun forget() {
         mark = null
         doubt = null
+    }
+
+    override fun stamps(own: Boolean) {
+        this.own = own
+        if (own) forget()
     }
 
     private fun set(at: Instant) {

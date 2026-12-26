@@ -109,7 +109,7 @@ struct AccountPage: View {
                 Button("OK") {}
             }
         } message: {
-            Text(verbatim: Words.text($0, kind, now: .now))
+            Text(verbatim: Words.text($0, kind, now: PhoneClock().now))
         }
         .problemAlert($problem)
         // back here, the account just used is offered

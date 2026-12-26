@@ -139,6 +139,8 @@ final class PhoneCenter: NotificationPosting {
             /// The alarm's own title and sound.
             var sounds: [String]
             var alarm: Bool
+            /// How much later than iOS's clock it was as the alarm was given (`TimeSource.put`, s): another time there is another alarm.
+            var put: TimeInterval?
         }
         struct Rung: Codable, Equatable {
             var id: UUID
@@ -469,13 +471,17 @@ final class PhoneCenter: NotificationPosting {
             return .none
         }
         endAlarm()
+        let at = clock.now.addingTimeInterval(lead)
         let alarm = AlarmToSet(
-            id: UUID(), at: clock.now.addingTimeInterval(lead), title: Self.alarmTitle(content),
+            id: UUID(), at: byIOS(at), title: Self.alarmTitle(content),
             sound: content.userInfo[Notifier.soundKey] as? String)
         // without an answer it may still come: then it ends with its alert
-        book.alarm = .init(id: alarm.id, place: place, kind: kind, at: alarm.at)
+        book.alarm = .init(id: alarm.id, place: place, kind: kind, at: at)
         return .new(alarm)
     }
+
+    /// When an alarm of iOS's rings goes by iOS's clock alone, which may be behind (#396).
+    private func byIOS(_ at: Date) -> Date { at.addingTimeInterval(-clock.put) }
 
     private func endAlarm() {
         if let alarm = book.alarm { goes(alarms: [alarm.id]) }
@@ -602,6 +608,7 @@ final class PhoneCenter: NotificationPosting {
         var newAlarms: [PlannedNote] = []
         var lastAlarm = book.alarm.flatMap { isThere($0.id) ? $0.at : nil }
         byAlarm = []
+        let put = clock.put
         for note in notes where note.at > now {
             let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
             let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
@@ -614,9 +621,10 @@ final class PhoneCenter: NotificationPosting {
                 lastAlarm = note.at
                 byAlarm.insert(note.id)
                 // iOS keeps an alarm that it has: another one takes its place only once it is gone
-                if had?.sounds != sounds, there.contains(id) { end(id) }
+                let isAnother = had?.sounds != sounds || had.map { abs(($0.put ?? 0) - put) > 5 } == true
+                if isAnother, there.contains(id) { end(id) }
                 // one that iOS took late is there too
-                if had?.sounds != sounds || !isThere(id) { newAlarms.append(note) }
+                if isAnother || !isThere(id) { newAlarms.append(note) }
             } else if had?.alarm == true || there.contains(id) {
                 // its notification sounds: it did beside the alarm too
                 goes(alarms: [id])
@@ -625,7 +633,7 @@ final class PhoneCenter: NotificationPosting {
             if had?.look != look || had?.alarm != isAlarm { new.append(request(note, besideAlarm: isAlarm)) }
             book.planned[note.id] = .init(
                 at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, sounds: sounds,
-                alarm: isAlarm)
+                alarm: isAlarm, put: put == 0 ? nil : put)
         }
         let moved = new.isEmpty ? [:] : old.filter { moving.contains($0.value.place) && !isNear($0.value) }
         leaving.formUnion(moved.keys)
@@ -688,7 +696,7 @@ final class PhoneCenter: NotificationPosting {
     private func setAlarms(_ new: [PlannedNote], inPlaceOf moved: [String]) async {
         func ask(_ note: PlannedNote, _ lead: TimeInterval) -> Task<Taken, Never> {
             let alarm = AlarmToSet(
-                id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(lead)),
+                id: Self.alarmID(note.id), at: byIOS(max(note.at, clock.now.addingTimeInterval(lead))),
                 title: Self.alarmTitle(note.content), sound: note.content.userInfo[Notifier.soundKey] as? String)
             return Task.immediate { [self] in
                 await set(alarm) { [self] in byAlarm.contains(note.id) || book.alarm?.id == alarm.id }

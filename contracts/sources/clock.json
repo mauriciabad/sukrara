@@ -5,8 +5,9 @@
   "Android and Windows (core/model HeardClock.kt) and by the Mac and the iPhone (SukraraCore HeardClock.swift).",
   "All times in minutes. A step: m = the clock that never jumps, which is also the right time; clock = how far this device's clock is",
   "off from then on (-30 = half an hour behind; stays until the next one). What happens, in this order: forget (another source),",
-  "stored (the newest reading kept from before the start), served (a server's own time in its answer), heard (the newest reading",
-  "of an answer), live (the wearer's phone says its time).",
+  "own (whether this device's own clock stamps the readings of the source in use, a sensor of its own: then nobody else's word counts),",
+  "stored (the newest reading kept from before the start), served (a server's own time in its answer), heard (the reading, or",
+  "the readings, of an answer), live (the wearer's phone says its time).",
   "Expected: now = what time Sukrara takes it to be, behind = how many minutes the person is told that this clock is behind (absent = nothing)."
  ],
  "cases": [
@@ -33,6 +34,8 @@
    {"m": 5, "served": 5, "heard": 3, "now": 5, "behind": 30}, {"m": 6, "clock": 0, "served": 6, "heard": 3, "now": 6}]},
   {"name": "A site with an entry dated tomorrow: this clock is right, and stays so", "steps": [
    {"m": 0, "clock": 0, "served": 0, "heard": 1440, "now": 0}, {"m": 5, "served": 5, "heard": 1440, "now": 5}]},
+  {"name": "A site with an entry dated tomorrow, and this clock behind: the reading of now says so", "steps": [
+   {"m": 0, "clock": -30, "served": 0, "heard": [-2, 1440], "now": 0, "behind": 30}, {"m": 5, "served": 5, "heard": [3, 1440], "now": 5, "behind": 30}]},
   {"name": "A site whose own clock is 10 min fast: its readings say that this one is right", "steps": [
    {"m": 0, "clock": 0, "served": 10, "heard": 0, "now": 0}, {"m": 5, "served": 15, "heard": 5, "now": 5}]},
   {"name": "The wearer's clock is 30 min ahead: their readings keep their age here too, and nobody here is told to change a clock", "steps": [
@@ -44,6 +47,9 @@
   {"name": "Started again with the clock behind: how old the last reading is nobody knows, so it is never new", "steps": [
    {"m": 0, "clock": -30, "stored": -5, "now": 5}, {"m": 3, "now": 8}, {"m": 4, "live": 4, "now": 4, "behind": 30}]},
   {"name": "Another source: what the last one said counts no more", "steps": [
-   {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 1, "forget": true, "now": -29}]}
+   {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 1, "forget": true, "now": -29}]},
+  {"name": "This device's own sensor is read: its readings go by this clock, so nobody else's word counts, until another source is read", "steps": [
+   {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 1, "own": true, "now": -29}, {"m": 2, "live": 2, "now": -28},
+   {"m": 3, "served": 3, "heard": 2, "now": -27}, {"m": 4, "own": false, "now": -26}, {"m": 5, "live": 5, "now": 5, "behind": 30}]}
  ]
 }

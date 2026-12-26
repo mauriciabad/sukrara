@@ -245,9 +245,9 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
         directory: URL, kept: URL, secrets: any SecretStoring, http: any LibreLinkUpHTTP = URLSessionLibreLinkUpHTTP(),
-        status: (any LibreLinkUpHTTP)? = URLSessionLibreLinkUpHTTP()
+        status: (any LibreLinkUpHTTP)? = URLSessionLibreLinkUpHTTP(), clock: any TimeSource
     ) -> LibreLinkUpSource {
-        LibreLinkUpSource(http: http, directory: directory, kept: kept, secrets: secrets, status: status)
+        LibreLinkUpSource(http: http, directory: directory, kept: kept, secrets: secrets, clock: clock, status: status)
     }
 
     public func snapshots() async -> AsyncStream<LibreLinkUpSnapshot> {
@@ -700,7 +700,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         let known = current.readings.last?.t
         // the whole 12 hours at the first call and after a gap, else only what's new (old graph points don't change)
         let from = known.flatMap { now.timeIntervalSince($0) > Self.gap ? nil : $0.addingTimeInterval(-Self.overlap) }
-        if let newest = g.readings.map(\.reading.t).max() { clock.heard(newest, live: false) }
+        clock.heard(answer: g.readings.map(\.reading.t))
         let latest = max(now, clock.now).addingTimeInterval(Self.ahead)
         let batch = g.readings.filter { p in
             p.reading.t > (from ?? .distantPast) && p.reading.t <= latest

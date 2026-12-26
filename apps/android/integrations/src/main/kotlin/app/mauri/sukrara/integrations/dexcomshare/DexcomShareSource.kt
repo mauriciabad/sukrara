@@ -528,6 +528,8 @@ class DexcomShareSource(
                 else -> mine.odd
             }
         if (r.outcome != DexcomOutcome.Ok) return Cycle(r.outcome, retryAfterS = r.retryAfterS, round = r)
+        // with this phone's clock behind, they say what time it is: none is left out as one from the future (#396)
+        clock.heard(r.readings.map { it.t })
         val now = clock.now()
         val nowS = now.epochSecond
         if (ask.minutes == DexcomShare.MINUTES_MAX) mine.fullS = nowS

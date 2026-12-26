@@ -865,10 +865,12 @@ class LibreLinkUpSource(
             return Cycle(outcomeOf(r.outcome), retryAfterS = r.retryAfterS)
         }
         val g = r.body?.let { LibreLinkUp.graph(it) } ?: return Cycle(CallOutcome.Server)
+        // with this phone's clock behind, they say what time it is: none is left out as one from the future (#396)
+        clock.heard(g.readings.map { it.t })
         val known = live.value.newest
         // the whole 12 h at the first call and after a gap, else only what's new (the graph's old points don't change)
         val from = if (known == null || Duration.between(known, now) > GAP) Instant.EPOCH else known.minus(OVERLAP)
-        val batch = g.readings.filter { it.t.isAfter(from) && !it.t.isAfter(now.plus(AHEAD)) }
+        val batch = g.readings.filter { it.t.isAfter(from) && !it.t.isAfter(maxOf(now, clock.now()).plus(AHEAD)) }
         // another person picked while this call ran: the earlier person's answer is dropped, never stored as theirs
         if (config.data.first().patient != patient) return Cycle(null)
         if (batch.isNotEmpty()) out.send(patient to batch)

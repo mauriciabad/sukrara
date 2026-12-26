@@ -17,12 +17,18 @@ public protocol TimeSource: Sendable {
     var put: TimeInterval { get }
     /// A reading taken `at` came from elsewhere, the newest of its answer; `live` = its phone said so at that very moment.
     func heard(_ at: Date, live: Bool)
+    /// The times of all readings of one answer: the newest counts (`heard`), but not one dated later than its server's own time (one
+    /// entry with a wrong date).
+    func heard(answer times: [Date])
     /// A server answered, `at` by its own clock (its `Date`).
     func served(_ at: Date)
     /// The `newest` reading stored that came from elsewhere, before anything was heard.
     func stored(_ newest: Date)
     /// Another source: what the last one said counts no more.
     func forget()
+    /// This device's own clock stamps the readings of the source in use (`own`: an iPhone's sensor): they and the time go by that
+    /// one then, whatever anybody else says of it (somebody still followed, an account just signed in).
+    func stamps(own: Bool)
 }
 
 extension TimeSource {
@@ -31,9 +37,11 @@ extension TimeSource {
     public var behind: TimeInterval? { nil }
     public var put: TimeInterval { 0 }
     public func heard(_ at: Date, live: Bool) {}
+    public func heard(answer times: [Date]) { if let newest = times.max() { heard(newest, live: false) } }
     public func served(_ at: Date) {}
     public func stored(_ newest: Date) {}
     public func forget() {}
+    public func stamps(own: Bool) {}
 }
 
 /// Wall-clock time.

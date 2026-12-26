@@ -240,9 +240,10 @@ public actor DexcomShareSource: DexcomShareSourcing {
 
     /// The source with its own file under `directory` (`reads.json`), every account's folder under `kept`.
     public static func files(
-        directory: URL, kept: URL, secrets: any SecretStoring, http: any DexcomShareHTTP = URLSessionDexcomShareHTTP()
+        directory: URL, kept: URL, secrets: any SecretStoring, http: any DexcomShareHTTP = URLSessionDexcomShareHTTP(),
+        clock: any TimeSource
     ) -> DexcomShareSource {
-        DexcomShareSource(http: http, directory: directory, kept: kept, secrets: secrets)
+        DexcomShareSource(http: http, directory: directory, kept: kept, secrets: secrets, clock: clock)
     }
 
     public func snapshots() async -> AsyncStream<DexcomShareSnapshot> {
@@ -285,6 +286,9 @@ public actor DexcomShareSource: DexcomShareSourcing {
             (odd, renewed) = (0, nil)
             lastFull = nil
             timing = DexcomSharePoll.Timing()
+        } else {
+            // the sign-in's own answer said what time it is, before this account was the source (#396): it still counts
+            clock.heard(answer: current.readings.map(\.t))
         }
         // `restart`: the network may have come back while the history opened, and started a loop of its own
         if await open(config, fresh: fresh) { restart() }
@@ -956,7 +960,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
     /// New readings into `account`'s store, a reading sent again never twice (two uploads of one are seconds apart).
     private func add(_ readings: [Reading], to account: String) async {
         guard let store = histories[account]?.readings else { return }
-        if account == config?.account, let newest = readings.map(\.t).max() { clock.heard(newest, live: false) }
+        clock.heard(answer: readings.map(\.t))
         let latest = clock.now.addingTimeInterval(Self.ahead)
         let batch = readings.filter { $0.t <= latest }.map(GlucoseRange.normalised)
         guard let first = batch.first else { return }

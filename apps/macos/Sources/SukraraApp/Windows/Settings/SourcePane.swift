@@ -208,7 +208,7 @@ private struct SensorAndPumpSection: View {
         Section {
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 let now = model.sourceNow()
-                FlowLine(picture: FlowMap.of(now.flow(Int64(Date().timeIntervalSince1970))))
+                FlowLine(picture: FlowMap.of(now.flow(Int64(HeardClock.shared.now.timeIntervalSince1970))))
                     .frame(maxWidth: .infinity)
             }
             TimelineView(.periodic(from: .now, by: 30)) { _ in GlucoseRow(model: model, now: model.sourceNow()) }
@@ -230,7 +230,7 @@ private struct GlucoseRow: View {
 
     var body: some View {
         if let kind = now.kind {
-            let line = SourceWords.glucose(now, at: Date(), why: model.glucoseWhy(now))
+            let line = SourceWords.glucose(now, at: HeardClock.shared.now, why: model.glucoseWhy(now))
             ServiceRow(title: SourceWords.title(now, kind), line: line) {
                 model.open(.service(kind))
             } picture: {
@@ -247,7 +247,7 @@ private struct PumpRow: View {
     let pump: PumpSystem
 
     var body: some View {
-        ServiceRow(title: pump.title, line: SourceWords.pump(now, at: Date())) {
+        ServiceRow(title: pump.title, line: SourceWords.pump(now, at: HeardClock.shared.now)) {
             switch pump {
             case .medtrum: model.open(.medtrum)
             // read only as the glucose's source: there it is chosen

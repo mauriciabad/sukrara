@@ -15,10 +15,19 @@ struct HeardClockTests {
         let name: String
         let steps: [Step]
     }
+    /// One reading, or all of an answer.
+    private struct Answer: Decodable {
+        let times: [Double]
+        init(from decoder: any Decoder) throws {
+            let one = try decoder.singleValueContainer()
+            times = try (try? one.decode([Double].self)) ?? [one.decode(Double.self)]
+        }
+    }
     private struct Step: Decodable {
         let m: Double
-        let clock, stored, served, heard, live, behind: Double?
-        let forget: Bool?
+        let clock, stored, served, live, behind: Double?
+        let heard: Answer?
+        let forget, own: Bool?
         let now: Double
     }
 
@@ -43,9 +52,10 @@ struct HeardClockTests {
                     $0.off = s.clock ?? $0.off
                 }
                 if s.forget == true { clock.forget() }
+                if let own = s.own { clock.stamps(own: own) }
                 if let t = s.stored { clock.stored(Self.date(t)) }
                 if let t = s.served { clock.served(Self.date(t)) }
-                if let t = s.heard { clock.heard(Self.date(t), live: false) }
+                if let answer = s.heard { clock.heard(answer: answer.times.map(Self.date)) }
                 if let t = s.live { clock.heard(Self.date(t), live: true) }
                 let now = (clock.now.timeIntervalSince1970 - 1_798_286_400) / 60
                 #expect(abs(now - s.now) < 0.001, "\(c.name), minute \(s.m): now \(now), not \(s.now)")

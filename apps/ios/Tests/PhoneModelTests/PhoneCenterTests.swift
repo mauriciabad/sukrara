@@ -210,6 +210,8 @@ private final class KeptState: AlertStateStoring {
 /// `sleep`, as in a pocket.
 @MainActor private final class Pocket {
     let clock = FakeClock(steady: true)
+    /// What Sukrara takes for the time: iOS's clock put right by the readings (#396).
+    private(set) lazy var time = HeardClock(clock)
     let ios: MadeUpIOS
     private let book = MadeUpBook()
     private let state = KeptState()
@@ -232,7 +234,7 @@ private final class KeptState: AlertStateStoring {
 
     /// iOS starts the app, also after it ended it.
     func launch() async {
-        center = PhoneCenter(system: ios, clock: clock, store: book, patience: 0.05)
+        center = PhoneCenter(system: ios, clock: time, store: book, patience: 0.05)
         center.hold = { [self] in
             held += 1
             return { [self] in held -= 1 }
@@ -240,9 +242,9 @@ private final class KeptState: AlertStateStoring {
         weak var made: AlertController?
         let kept = settings
         let notifier = Notifier(
-            center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true }
+            center: center, sounds: nil, text: AlertText(language: .en), clock: time, throughFocus: { true }
         ) { made?.ringSettings(at: $0) ?? kept }
-        alerts = AlertController(settings: settings, clock: clock, store: state, notifier: notifier, wake: NoWake())
+        alerts = AlertController(settings: settings, clock: time, store: state, notifier: notifier, wake: NoWake())
         made = alerts
         alerts.plansAhead = true
         alerts.sourceStarted("sensor")
@@ -250,7 +252,7 @@ private final class KeptState: AlertStateStoring {
     }
 
     func read(_ mgdl: Int) async {
-        alerts.reading(Reading(t: clock.now, mgdl: mgdl, sensorRate: 0))
+        alerts.reading(Reading(t: time.now, mgdl: mgdl, sensorRate: 0))
         await center.settled()
     }
 
@@ -265,6 +267,12 @@ private final class KeptState: AlertStateStoring {
             clock.advance(by: 1)
             ios.pass()
         }
+    }
+
+    /// iOS says that its clock was set.
+    func timeMoved() async {
+        alerts.tick()
+        await center.settled()
     }
 
     /// *Forget This Sensor* on the No data that is up: Sukrara opens and asks.
@@ -685,6 +693,28 @@ private final class KeptState: AlertStateStoring {
         p.sleep(30)
         #expect(p.ios.sounded.count == 1)
         #expect(p.shown == ["No data"])
+    }
+
+    /// The clock set back while the readings come from elsewhere (#396): iOS rings an alarm by its own clock, so *No data* would come
+    /// as much later. It comes at its time, once, also when Sukrara doesn't run any more.
+    @Test func noDataComesInTimeWithTheClockSetBack() async {
+        var after: [Int] = []
+        for back in [0, 30] {
+            let p = await Pocket(likeAnAlarm)
+            p.time.heard(p.clock.now, live: true)
+            await p.read(110)
+            p.sleep(60)
+            p.clock.set(forward: TimeInterval(-back * 60))
+            await p.timeMoved()
+            var minutes = 1
+            while p.ios.sounded.isEmpty, minutes < 90 {
+                p.sleep(60)
+                minutes += 1
+            }
+            after.append(minutes)
+            #expect(p.ios.sounded == ["alarm No data"])
+        }
+        #expect(after[0] == after[1] && after[0] < 30, "\(after)")
     }
 
     /// Started again after an update, by the sensor or the person: the alarms iOS dropped are set again at once, before

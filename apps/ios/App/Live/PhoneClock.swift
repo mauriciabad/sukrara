@@ -14,9 +14,11 @@ nonisolated struct PhoneClock: TimeSource {
     var behind: TimeInterval? { system.behind }
     var put: TimeInterval { system.put }
     func heard(_ at: Date, live: Bool) { system.heard(at, live: live) }
+    func heard(answer times: [Date]) { system.heard(answer: times) }
     func served(_ at: Date) { system.served(at) }
     func stored(_ newest: Date) { system.stored(newest) }
     func forget() { system.forget() }
+    func stamps(own: Bool) { system.stamps(own: own) }
 }
 
 /// The time as the alert rules read it: the time in which nobody could hear the source counts as a Mac's asleep does
@@ -43,9 +45,11 @@ nonisolated final class ListeningClock: TimeSource {
     var behind: TimeInterval? { clock.behind }
     var put: TimeInterval { clock.put }
     func heard(_ at: Date, live: Bool) { clock.heard(at, live: live) }
+    func heard(answer times: [Date]) { clock.heard(answer: times) }
     func served(_ at: Date) { clock.served(at) }
     func stored(_ newest: Date) { clock.stored(newest) }
     func forget() { clock.forget() }
+    func stamps(own: Bool) { clock.stamps(own: own) }
     var asleep: TimeInterval? {
         let t = Self.steady(clock)
         return (clock.asleep ?? 0) + unheard.withLock { $0.before + ($0.since.map { max(0, t - $0) } ?? 0) }

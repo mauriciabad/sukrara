@@ -233,7 +233,7 @@ public actor JugglucoLanSource: LanSourcing {
 
     /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
-        directory: URL, kept: URL, http: any LanHTTP = URLSessionLanHTTP(), clock: any TimeSource = SystemClock(),
+        directory: URL, kept: URL, http: any LanHTTP = URLSessionLanHTTP(), clock: any TimeSource,
         interfaces: @escaping @Sendable () -> [LanInterface] = LanInterface.current
     ) -> JugglucoLanSource {
         JugglucoLanSource(
@@ -637,7 +637,8 @@ public actor JugglucoLanSource: LanSourcing {
                 let (status, body) = try await http.get(
                     JugglucoApi.entriesURL(base, count: await historyCount(mine)), headers: headers, timeout: 15)
                 try Self.check(status)
-                let entries = try JugglucoApi.entries(body, now: clock.now)
+                let now = heard(try JugglucoApi.entries(body, now: .distantFuture).last)
+                let entries = try JugglucoApi.entries(body, now: now)
                 var unsaid = false
                 switch try await whose(
                     body, base, headers: headers, who: who, mine, listsNothing: listsNothing)
@@ -691,7 +692,8 @@ public actor JugglucoLanSource: LanSourcing {
                 for try await line in lines {
                     attempt = 0
                     let read = parser.feed(line).flatMap { data in
-                        JugglucoApi.live(data, now: clock.now).map { (data, $0) }
+                        let now = heard(JugglucoApi.live(data, now: .distantFuture))
+                        return JugglucoApi.live(data, now: now).map { (data, $0) }
                     }
                     if let (data, r) = read {
                         if gen == generation { current.lastAnswer = clock.now }
@@ -923,6 +925,12 @@ public actor JugglucoLanSource: LanSourcing {
 
     private func counts(_ e: JugglucoEntry) -> Bool {
         tracker.turns.counts(e.serial, at: e.reading.t.timeIntervalSince1970)
+    }
+
+    /// What time it is once the phone's Juggluco gave `newest`: with this Mac's clock behind, it isn't from the future (#396).
+    private func heard(_ newest: Reading?) -> Date {
+        if let newest { clock.heard(newest.t, live: false) }
+        return clock.now
     }
 
     /// A connection's history (`readings`, from `body`): what the sensor whose turn it was gave. Juggluco answers with the one that

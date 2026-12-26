@@ -151,12 +151,16 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - **A clock that is behind changes neither the glucose nor the alerts of a followed person, an account or a site** (#396, every app; SPEC
   §1 "The clock behind", `contracts/sources/clock.json`, `HeardClock`). Set back by more than 5 minutes, every new reading was left out as
   one from the future, a low too, while the last one, dated after now, went on as new for as long as the clock had gone back. (*No data*
-  came at its time where Sukrara ran on: the rules move with the clock.) Now the readings say what time it is: they are taken in, keep their age on every surface, and ring. The card, the panel or
-  Home says that this device's clock is behind, by how much, and opens its date settings; the times shown are the right ones, not the
-  clock's. After a start with the clock behind, the last reading is struck through until the source is heard. Known limits: MiniMed's
-  CareLink still leaves its readings out and says so; a Garmin watch goes by its own clock; without a server's time (following over
-  Bluetooth alone) a wearer's clock that is ahead passes for this one behind. States and exits: the clock behind → the reason with *Date &
-  time settings* → set right, the reason goes at once.
+  came at its time where Sukrara ran on: the rules move with the clock.) Now the readings say what time it is: they are taken in, keep
+  their age on every surface, and ring. The card, the panel or Home says that this device's clock is behind, by how much, and opens its date
+  settings (the iPhone says where they are); the glucose's times are the right ones, not the clock's. After a start with the clock behind,
+  the last reading is struck through until the source is heard. For: Sukrara's own link, LibreLinkUp, Dexcom Share, Nightscout, CareLink,
+  and on the Mac and the iPhone Juggluco on the network. On the iPhone the alarms iOS rings by its own clock are set again as much earlier,
+  once Sukrara runs. Known limits: MiniMed on Android with MiniMed Mobile's notification read beside CareLink goes by the phone's clock, which
+  stamps it: CareLink's readings are left out then, and it says so; so are an account's on an iPhone that still reads its own sensor (it goes
+  over to the account once the clock is right); a Garmin watch goes by its own clock; without a server's time (Bluetooth alone, Juggluco) a
+  phone's clock that is ahead passes for this one behind. A treatment logged *now* gets this device's time, as before. States and exits: the
+  clock behind → the reason with *Date & time settings* → set right, the reason goes at once.
 - **A new reading counts at once after the phone's clock is set back** (#355, Android): by hand, or a wrong network time
   put right. A reading stored before would stay the newest until the clock caught up, and a new one, a low too, reached
   neither the alerts, the card, the widgets, the glucose notification nor the followers (only *No data* rang). Now the
@@ -7184,7 +7188,7 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   *Sent* takes its place. Something typed then is asked for again.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
   account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. With this
-  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
+  iPhone's clock behind it says the value, and then that. For somebody you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
 - **With the iPhone locked**: *Read Glucose Aloud* and logging work. *Undo* and *Add Treatment* ask for Face ID or the code. With

@@ -28,6 +28,12 @@ interface Clock {
         live: Boolean = false,
     ) = Unit
 
+    /**
+     * The times of all readings of one answer: the newest counts ([heard]), but not one dated later than its server's own time (one
+     * entry with a wrong date).
+     */
+    fun heard(answer: Collection<Instant>) = Unit
+
     /** A server answered, [at] by its own clock (its `Date`). */
     fun served(at: Instant) = Unit
 
@@ -36,6 +42,12 @@ interface Clock {
 
     /** Another source: what the last one said counts no more. */
     fun forget() = Unit
+
+    /**
+     * This device's own clock stamps the readings of the source in use ([own]: its sensor, an app on it): they and the time go by that
+     * one then, whatever anybody else says of it (somebody still followed, an account just signed in).
+     */
+    fun stamps(own: Boolean) = Unit
 }
 
 /** The device clock and its current time zone. */

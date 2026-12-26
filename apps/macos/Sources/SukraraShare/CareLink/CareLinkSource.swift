@@ -268,9 +268,10 @@ public actor CareLinkSource: CareLinkSourcing {
 
     /// The source with its own file under `directory` (`reads.json`), every person's folder under `kept`.
     public static func files(
-        directory: URL, kept: URL, secrets: any SecretStoring, http: any CareLinkHTTP = URLSessionCareLinkHTTP()
+        directory: URL, kept: URL, secrets: any SecretStoring, http: any CareLinkHTTP = URLSessionCareLinkHTTP(),
+        clock: any TimeSource
     ) -> CareLinkSource {
-        CareLinkSource(http: http, directory: directory, kept: kept, secrets: secrets)
+        CareLinkSource(http: http, directory: directory, kept: kept, secrets: secrets, clock: clock)
     }
 
     public func snapshots() async -> AsyncStream<CareLinkSnapshot> {
@@ -929,6 +930,8 @@ public actor CareLinkSource: CareLinkSourcing {
         let display = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
             .flatMap { CareLink.display($0, previous: s.sensor, clocks: s.clocks ?? CareLinkClocks()) }
         if let d = display {
+            // with this Mac's clock behind, they say what time it is (#396)
+            clock.heard(answer: d.readings.map(\.t))
             var batch = d.readings.map(GlucoseRange.normalised)
             if let first = batch.first {
                 // an answer placed another way than what is stored (the log lost, the pump's clock read anew) never
@@ -1139,6 +1142,9 @@ public actor CareLinkSource: CareLinkSourcing {
     private func send(_ request: URLRequest, refreshed: Bool = false) async -> (CareLinkCall, Data) {
         do {
             let a = try await http.send(request)
+            if let ahead = NightscoutApi.ahead(a.headers, now: clock.now) {
+                clock.served(clock.now.addingTimeInterval(ahead))
+            }
             let c = CareLink.call(code: a.status, body: a.body, refreshed: refreshed)
             if c == .rateLimited {
                 holdUntil = clock.now.addingTimeInterval(

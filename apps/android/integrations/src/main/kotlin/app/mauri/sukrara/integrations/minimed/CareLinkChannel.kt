@@ -557,6 +557,9 @@ class CareLinkChannel(
             return Cycle(null)
         }
         val d = CareLinkParse.display(body, st.sensor, st.clocks) ?: return Cycle(CareLinkPoll.Outcome.Ok)
+        // with this phone's clock behind, they say what time it is: none is left out as one from the future (#396). Not with MiniMed's
+        // notification beside it, which this phone's clock stamps ([Clock.stamps])
+        clock.heard(d.readings.map { it.t })
         val now = clock.now()
         aheadFlow.value = Instant.ofEpochSecond(d.lastUploadS).isAfter(now.plus(AHEAD))
         // the whole 24 h at the run's first answer, else what's new (a backfill after the blank is newer than the newest);

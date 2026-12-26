@@ -193,13 +193,14 @@ nonisolated extension NightscoutSnapshot {
 nonisolated extension FollowerSnapshot {
     /// What it says of the person followed; nil while nobody is. `known`: whom this iPhone followed when the Keychain
     /// can't be read: the readings it holds are still theirs.
-    func heard(known: String?, at now: Date, online: Bool) -> Heard? {
+    func heard(known: String?, at now: Date, online: Bool, behind: TimeInterval? = nil) -> Heard? {
         guard link.isFollowing || (keychainUnreadable && !readings.isEmpty), let identity = identity ?? known else {
             return nil
         }
         return Heard(
             history: KeptHistory.id(.sukrara, identity), name: Profile.shownName(wearer?.name), readings: readings,
-            answered: lastHeard(at: now), why: why(at: now, online: online), sensor: sensor.map { SensorInfo($0) },
+            answered: lastHeard(at: now), why: why(at: now, online: online, behind: behind),
+            sensor: sensor.map { SensorInfo($0) },
             log: LogFacts(
                 entries: treatments,
                 locks: Dictionary(
@@ -215,11 +216,17 @@ nonisolated extension FollowerSnapshot {
         ).map { Date(timeIntervalSince1970: TimeInterval($0)) }
     }
 
-    func why(at now: Date, online: Bool) -> WhyFacts {
+    func why(at now: Date, online: Bool, behind: TimeInterval? = nil) -> WhyFacts {
         let newest = readings.last?.t
         // said even while the last value shows: every new one is being dropped
         if let update { return WhyFacts(state: .otherVersion(thisApp: update == .thisApp), since: newest) }
-        if let newest, now.timeIntervalSince(newest) <= SourceHealth.silentAfter { return WhyFacts(since: newest) }
+        if let newest, now.timeIntervalSince(newest) <= SourceHealth.silentAfter {
+            // the value is right, this iPhone's clock isn't
+            guard case .trouble(let clock)? = Account.State.own(locked: false, behind: behind) else {
+                return WhyFacts(since: newest)
+            }
+            return WhyFacts(state: .account(clock), since: newest)
+        }
         let quiet = WearerQuiet.of(
             status: wearerStatus, heardAt: lastHeard(at: now).map { Int($0.timeIntervalSince1970) },
             now: Int(now.timeIntervalSince1970))

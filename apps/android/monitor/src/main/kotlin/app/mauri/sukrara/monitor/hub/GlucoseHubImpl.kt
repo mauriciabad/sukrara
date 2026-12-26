@@ -150,6 +150,7 @@ class GlucoseHubImpl(
                     val startedAt = rec.startedAtEpochMs?.let(Instant::ofEpochMilli)
                     // what the last source said of the time is no word of this one's
                     if (state.value.spec.let { it != null && it != r }) clock.forget()
+                    stamps(r, emptyList())
                     mutableState.update {
                         named(it.copy(spec = r, monitoringStartedAt = startedAt, startedAnew = startedAt != null && rec.anew))
                     }
@@ -447,15 +448,26 @@ class GlucoseHubImpl(
 
     /**
      * An account's or a site's newest reading says what time it is at least ([Clock.heard]); another Sukrara's messages say it
-     * themselves. Not where this phone's clock stamps readings of the same source too (MiniMed's notification beside CareLink).
+     * themselves. (The sources that leave out what is dated after now say it before they do.)
      */
     private fun hears(batch: List<Reading>) {
         val s = state.value
         val spec = s.spec ?: return
+        stamps(spec, batch + s.recent)
         val mine = spec.kind.readings(spec.person)
-        val of = batch.filter { it.source in mine }
-        if ((of + s.recent.filter { it.source in mine }).any { EarlierClock.stampedHere(it.source) }) return
-        of.filter { it.source in SourceId.Online }.maxOfOrNull { it.t }?.let { clock.heard(it) }
+        clock.heard(batch.filter { it.source in mine && it.source in SourceId.Online }.map { it.t })
+    }
+
+    /**
+     * Whether this phone's clock stamps what [spec] reads, the [near] readings too ([Clock.stamps]): its own sensor, an app on it,
+     * MiniMed's notification beside CareLink.
+     */
+    private fun stamps(spec: SourceSpec?, near: List<Reading>) {
+        val mine = spec?.let { it.kind.readings(it.person) }.orEmpty()
+        clock.stamps(
+            mine.isNotEmpty() && mine.all(EarlierClock::stampedHere) ||
+                near.any { it.source in mine && EarlierClock.stampedHere(it.source) },
+        )
     }
 
     /** [GlucoseState.clockBehind] is [clock]'s word: the readings are taken in all the same. */
@@ -524,8 +536,10 @@ class GlucoseHubImpl(
 
     private suspend fun applyWindow(stored: List<Reading>) {
         // after a start with the clock behind, nothing says how old the last reading is until the source is heard
-        val mine = (state.value.spec ?: spec.first())?.let { it.kind.readings(it.person) }.orEmpty()
-        stored.lastOrNull { it.source in mine }?.takeUnless { EarlierClock.stampedHere(it.source) }?.let { clock.stored(it.t) }
+        val read = state.value.spec ?: spec.first()
+        val mine = read?.let { it.kind.readings(it.person) }.orEmpty()
+        stamps(read, stored)
+        stored.lastOrNull { it.source in mine }?.let { clock.stored(it.t) }
         val now = clock.now()
         val from = now - WINDOW
         // a reading dated after now is never the newest: it would look fresh until its time comes

@@ -79,7 +79,7 @@ struct JugglucoPage: View {
                 Button("OK") { if trouble == .juggluco(.secret) { focus = .secret } }
             }
         } message: {
-            Text(verbatim: Words.text($0, .lanJuggluco, now: .now))
+            Text(verbatim: Words.text($0, .lanJuggluco, now: PhoneClock().now))
         }
         .alert(Text(.running("Juggluco has no reading yet")), isPresented: $hasNoGlucose) {
             Button("Use It Anyway", action: choose)
@@ -94,7 +94,7 @@ struct JugglucoPage: View {
             Button(action: choose) { Text(.running("Use This One")) }.keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) { focus = .address }
         } message: { found in
-            Text(verbatim: Words.found(found, model.look.unit, now: .now))
+            Text(verbatim: Words.found(found, model.look.unit, now: PhoneClock().now))
         }
         .confirmationDialog(
             "Stop following \(Words.person(model.followed))?", isPresented: $leaves, titleVisibility: .visible

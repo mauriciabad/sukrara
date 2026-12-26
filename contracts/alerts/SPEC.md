@@ -93,8 +93,10 @@ time: the wearer's phone, by when it sent something; an account or a site, by it
 (a server that says this clock is right, or an entry dated later than the server's own time, changes nothing). A wearer's clock that was
 ahead and is right again counts from the second reading in a row. Over 5 minutes behind the person is told, with the way to the setting,
 over the value too. Not known: how old a stored reading dated after now is when Sukrara starts; it counts as 10 minutes old until the
-source is heard, so it is never a value of now. A device's own sensor, or an app on the phone, goes by the device's clock as above, and
-so does CareLink (its readings are still left out while the clock is behind; it says so). A time zone or summer time changes no moment.
+source is heard, so it is never a value of now. While a device's own clock stamps the readings in use (its own sensor, an app on the
+phone, MiniMed Mobile's notification beside CareLink) it goes by that clock as above, and nobody else's word counts. What the system
+rings or draws by the device's clock (an alarm, a widget) is given that clock's time, and given again when the clock is moved.
+A time zone or summer time changes no moment.
 
 **An alert never names a glucose other than the one it rings for**, whatever a clock did (#385): this device's, or the phone's that
 stamps the readings, set back, ahead, or right again. It names the reading it was decided on, and a newer one only once one has

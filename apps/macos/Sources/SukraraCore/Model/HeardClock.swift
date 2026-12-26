@@ -10,7 +10,7 @@ import Synchronization
 /// as what it is, and the alert rules see no jump. With the clock right (or ahead) it is the device's own, to the millisecond.
 ///
 /// Only a source that brings its own times says anything (`heard`): another Sukrara, an account, a site. What this device stamps
-/// itself (an iPhone's sensor) goes by its clock, whatever that says; a change of source forgets what was heard (`forget`).
+/// itself (an iPhone's sensor) goes by its clock, whatever that says (`stamps`); a change of source forgets what was heard (`forget`).
 public final class HeardClock: TimeSource {
     /// Two right clocks differ by less (`ClockWatch.tolerance`).
     static let tolerance: TimeInterval = 60
@@ -44,6 +44,8 @@ public final class HeardClock: TimeSource {
         var doubt: Mark?
         /// The last answer of a server, by its own time.
         var server: Mark?
+        /// The readings in use are stamped by this device: nobody else's word counts.
+        var own = false
 
         func now(_ here: Date, _ steady: TimeInterval?) -> Date {
             guard let by = mark?.by(here, steady), by > here.addingTimeInterval(HeardClock.tolerance) else {
@@ -88,9 +90,16 @@ public final class HeardClock: TimeSource {
         known.withLock { $0.server = mark }
     }
 
+    public func heard(answer times: [Date]) {
+        let here = device.now, steady = device.monotonic
+        let latest = known.withLock { $0.server?.by(here, steady) }.map { $0.addingTimeInterval(Self.told) }
+        if let newest = times.filter({ $0 <= latest ?? .distantFuture }).max() { heard(newest, live: false) }
+    }
+
     public func heard(_ at: Date, live: Bool) {
         let here = device.now, steady = device.monotonic
         known.withLock { k in
+            guard !k.own else { return }
             let now = k.now(here, steady)
             let server = live ? nil : k.server?.by(here, steady)
             func set(_ at: Date) {
@@ -128,7 +137,7 @@ public final class HeardClock: TimeSource {
     public func stored(_ newest: Date) {
         let here = device.now, steady = device.monotonic
         known.withLock { k in
-            guard k.mark == nil, newest > here.addingTimeInterval(Self.tolerance),
+            guard !k.own, k.mark == nil, newest > here.addingTimeInterval(Self.tolerance),
                 newest < here.addingTimeInterval(Self.kept)
             else { return }
             k.mark = Mark(at: newest.addingTimeInterval(Self.unknownAge), here: here, steady: steady, guess: true)
@@ -137,6 +146,15 @@ public final class HeardClock: TimeSource {
 
     public func forget() {
         known.withLock {
+            $0.mark = nil
+            $0.doubt = nil
+        }
+    }
+
+    public func stamps(own: Bool) {
+        known.withLock {
+            $0.own = own
+            guard own else { return }
             $0.mark = nil
             $0.doubt = nil
         }

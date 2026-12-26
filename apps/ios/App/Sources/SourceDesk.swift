@@ -84,7 +84,10 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// The files can be read: not before the phone was unlocked once since it started.
     private(set) var isOpen = false
     private var opening: Task<Void, Never>?
-    private var current: Running?
+    private var current: Running? {
+        // its own sensor's readings are stamped by this iPhone, any other source brings its own times (#396)
+        didSet { clock.stamps(own: current?.read.kind == .sensor) }
+    }
     private var next: Running?
     private var nightscout: NightscoutSnapshot = .off
     private var nightscoutFeed: Task<Void, Never>?
@@ -118,15 +121,15 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         file = support.appending(path: "source.json", directoryHint: .notDirectory)
         libreLinkUp = .files(
             directory: support.appending(path: "librelinkup", directoryHint: .isDirectory), kept: places.paths.kept,
-            secrets: places.secrets, http: places.libreLinkUp, status: places.libreViewStatus)
+            secrets: places.secrets, http: places.libreLinkUp, status: places.libreViewStatus, clock: clock)
         dexcomShare = .files(
             directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory), kept: places.paths.kept,
-            secrets: places.secrets, http: places.dexcomShare)
+            secrets: places.secrets, http: places.dexcomShare, clock: clock)
         careLink = .files(
             directory: support.appending(path: "carelink", directoryHint: .isDirectory), kept: places.paths.kept,
-            secrets: places.secrets, http: places.careLink)
+            secrets: places.secrets, http: places.careLink, clock: clock)
         pumpDesk = PumpDesk(places: places, clock: clock)
-        juggluco = JugglucoLive(places, support: support)
+        juggluco = JugglucoLive(places, support: support, clock: clock)
         follower = FollowerRuntime(
             secrets: places.secrets, stores: .files(places.paths, clock: clock), crypto: NostrSDKCrypto(), clock: clock,
             me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays, makeNearby: places.nearby,
@@ -453,7 +456,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
                 follower, clock: clock, known: { [weak self] in self?.choice.follows },
                 isOnline: { [weak self] in self?.isOnline ?? true })
         case .nightscout:
-            let site = NightscoutSource.files(kept: places.paths.kept, http: places.nightscout)
+            let site = NightscoutSource.files(kept: places.paths.kept, http: places.nightscout, clock: clock)
             let secrets = places.secrets
             let root = read.of
             return NightscoutLive(site, root: root, clock: clock) { [weak self] in
@@ -586,8 +589,9 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         try? save()
         self.next = nil
         current = next
-        // what the last source said of the time is no word of this one's (#396)
+        // what the last source said of the time is no word of this one's, but its own first reading is (#396)
         clock.forget()
+        clock.heard(answer: next.newest.map { [$0] } ?? [])
         let leaves = old.read.kind == .sukrara
         if leaves { _ = change { $0.isLeaving = true } }
         tellSource()
@@ -1085,7 +1089,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         let token = (token.trimmingCharacters(in: .whitespacesAndNewlines).orNil ?? site.token) ?? ""
         let trial = FileManager.default.temporaryDirectory.appending(
             path: "nightscout-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let source = NightscoutSource.files(kept: trial, http: places.nightscout)
+        let source = NightscoutSource.files(kept: trial, http: places.nightscout, clock: clock)
         await source.network(online: isOnline)
         // treatments aren't sent by a try
         await source.set(NightscoutConfig(site: site.root, secret: token, treatments: false))

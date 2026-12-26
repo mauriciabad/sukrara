@@ -274,8 +274,10 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     /// The source with every site's folder under `kept`.
-    public static func files(kept: URL, http: any NightscoutHTTP = URLSessionNightscoutHTTP()) -> NightscoutSource {
-        NightscoutSource(http: http, kept: kept)
+    public static func files(
+        kept: URL, http: any NightscoutHTTP = URLSessionNightscoutHTTP(), clock: any TimeSource
+    ) -> NightscoutSource {
+        NightscoutSource(http: http, kept: kept, clock: clock)
     }
 
     public func snapshots() -> AsyncStream<NightscoutSnapshot> {
@@ -598,7 +600,7 @@ public actor NightscoutSource: NightscoutSourcing {
         guard let json = try? JSONSerialization.jsonObject(with: body),
             let entries = NightscoutEntries.parse(json, device: s.device)
         else { throw Failure(outcome: .server) }
-        if let newest = entries.map(\.t).max() { clock.heard(Date(timeIntervalSince1970: newest), live: false) }
+        clock.heard(answer: entries.map { Date(timeIntervalSince1970: $0.t) })
         let latest = max(now, clock.now).timeIntervalSince1970 + 60
         let readings = entries.compactMap { e -> Reading? in
             // a clock ahead of this Mac's: dropped (no reading from the future); LO / HI as the flags

@@ -198,21 +198,21 @@ final class AppServices: ServiceStarting {
         case .lan:
             lan = JugglucoLanSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "juggluco", directoryHint: .isDirectory),
-                kept: plan.data.paths.kept)
+                kept: plan.data.paths.kept, clock: HeardClock.shared)
         case .nightscout:
-            nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
+            nightscout = NightscoutSource.files(kept: plan.data.paths.kept, clock: HeardClock.shared)
         case .libreLinkUp:
             libreLinkUp = LibreLinkUpSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "librelinkup", directoryHint: .isDirectory),
-                kept: plan.data.paths.kept, secrets: secrets)
+                kept: plan.data.paths.kept, secrets: secrets, clock: HeardClock.shared)
         case .dexcomShare:
             dexcomShare = DexcomShareSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "dexcomshare", directoryHint: .isDirectory),
-                kept: plan.data.paths.kept, secrets: secrets)
+                kept: plan.data.paths.kept, secrets: secrets, clock: HeardClock.shared)
         case .careLink:
             careLink = CareLinkSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "carelink", directoryHint: .isDirectory),
-                kept: plan.data.paths.kept, secrets: secrets)
+                kept: plan.data.paths.kept, secrets: secrets, clock: HeardClock.shared)
         case .easyView:
             easyView = EasyViewPumpSource.files(
                 directory: plan.data.paths.appSupport.appending(path: "easyview", directoryHint: .isDirectory),
@@ -248,22 +248,25 @@ final class AppServices: ServiceStarting {
             if DevOnline.allowed(plan, env) {
                 let support = plan.data.paths.appSupport
                 if nightscout == nil, DevOnline.nightscout(env) {
-                    nightscout = NightscoutSource.files(kept: plan.data.paths.kept)
+                    nightscout = NightscoutSource.files(kept: plan.data.paths.kept, clock: HeardClock.shared)
                 }
                 if libreLinkUp == nil, let base = DevOnline.libreLinkUp(env) {
                     libreLinkUp = LibreLinkUpSource.files(
                         directory: support.appending(path: "librelinkup", directoryHint: .isDirectory),
-                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackLibreLinkUpHTTP(base: base))
+                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackLibreLinkUpHTTP(base: base),
+                        clock: clock)
                 }
                 if dexcomShare == nil, let base = DevOnline.dexcomShare(env) {
                     dexcomShare = DexcomShareSource.files(
                         directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory),
-                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackDexcomShareHTTP(base: base))
+                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackDexcomShareHTTP(base: base),
+                        clock: clock)
                 }
                 if careLink == nil, let base = DevOnline.careLink(env) {
                     careLink = CareLinkSource.files(
                         directory: support.appending(path: "carelink", directoryHint: .isDirectory),
-                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackCareLinkHTTP(base: base))
+                        kept: plan.data.paths.kept, secrets: secrets, http: LoopbackCareLinkHTTP(base: base),
+                        clock: clock)
                 }
             }
         #endif

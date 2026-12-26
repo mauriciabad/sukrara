@@ -89,7 +89,8 @@ final class FollowLive: LiveSource {
 
     private func take(_ snapshot: FollowerSnapshot) async {
         last = snapshot
-        guard let new = snapshot.heard(known: known(), at: clock.now, online: isOnline()) else { return }
+        guard let new = snapshot.heard(known: known(), at: clock.now, online: isOnline(), behind: clock.behind)
+        else { return }
         var kept: [Reading] = []
         if heard?.history != new.history {
             kept = await follower.readings(since: since ?? clock.now.addingTimeInterval(-90 * 86_400))

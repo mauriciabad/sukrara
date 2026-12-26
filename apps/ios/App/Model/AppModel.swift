@@ -113,7 +113,7 @@ final class AppModel {
     @ObservationIgnored let device: any Phone
     @ObservationIgnored private let clock: () -> Date
 
-    init(logic: any Logic, phone: any Phone, clock: @escaping () -> Date = { Date.now }) {
+    init(logic: any Logic, phone: any Phone, clock: @escaping () -> Date = { PhoneClock().now }) {
         self.logic = logic
         graph = GraphLook(
             stored: { await logic.readings(of: $0, from: $1, to: $2) },

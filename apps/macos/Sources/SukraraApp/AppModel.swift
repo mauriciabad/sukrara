@@ -2091,9 +2091,7 @@ public final class AppModel {
         let keptDay = continued.lastIndex { $0.t < cutoff }.map { Array(continued[($0 + 1)...]) } ?? continued
         // after a start with this Mac's clock behind, nothing says how old the last reading is until the source is heard
         if let newest = new.map(\.t).max() { clock.stored(newest) }
-        // one dated after now is never the newest: it would look fresh until its time comes
-        let latest = clock.now.addingTimeInterval(SourceClock.tolerance)
-        let sorted = LinkRules.continuing(kept: keptDay, current: new.filter { $0.t <= latest }.sorted { $0.t < $1.t })
+        let sorted = LinkRules.continuing(kept: keptDay, current: new.sorted { $0.t < $1.t })
         // readings leaving the last 24 hours join the history, so its span stays whole while the panel stays shut
         if historySource != .none, let first = sorted.first?.t {
             let after = history.last?.t ?? .distantPast

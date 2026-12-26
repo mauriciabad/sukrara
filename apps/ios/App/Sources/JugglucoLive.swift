@@ -16,6 +16,7 @@ final class JugglucoLive {
     let source: JugglucoLanSource
     private(set) var snapshot = LanSnapshot.off
     private let places: SourcePlaces
+    private let clock: any TimeSource
     /// The address as it was typed ("" = found by itself); nil = it isn't used.
     var address: String?
     /// The one that answered when the person looked for it last in this run, by its sensors.
@@ -23,14 +24,19 @@ final class JugglucoLive {
     /// Wi-Fi came or went: the iPhone may be home now.
     private var isOnWiFi: Bool?
 
-    init(_ places: SourcePlaces, support: URL) {
+    init(_ places: SourcePlaces, support: URL, clock: any TimeSource) {
         self.places = places
+        self.clock = clock
         source = Self.reader(
-            places, in: support.appending(path: "juggluco", directoryHint: .isDirectory), kept: places.paths.kept)
+            places, in: support.appending(path: "juggluco", directoryHint: .isDirectory), kept: places.paths.kept,
+            clock: clock)
     }
 
-    private static func reader(_ places: SourcePlaces, in folder: URL, kept: URL) -> JugglucoLanSource {
-        JugglucoLanSource.files(directory: folder, kept: kept, http: places.lan, interfaces: places.lanInterfaces)
+    private static func reader(
+        _ places: SourcePlaces, in folder: URL, kept: URL, clock: any TimeSource
+    ) -> JugglucoLanSource {
+        JugglucoLanSource.files(
+            directory: folder, kept: kept, http: places.lan, clock: clock, interfaces: places.lanInterfaces)
     }
 
     /// Reads on, and says whenever something changed; `isAnother`: it is another person's from here on.
@@ -88,7 +94,7 @@ final class JugglucoLive {
         let trial = FileManager.default.temporaryDirectory.appending(
             path: "juggluco-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: trial) }
-        let reader = Self.reader(places, in: trial, kept: trial)
+        let reader = Self.reader(places, in: trial, kept: trial, clock: clock)
         var config = Self.config(address, places.secrets)
         if !typed.isEmpty { config.secret = typed }
         await reader.set(config)

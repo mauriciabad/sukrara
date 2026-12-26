@@ -75,7 +75,8 @@ struct MuteLengths: View {
         Section(title) {
             ForEach(AlertLimits.muteAllPresets, id: \.self) { minutes in
                 Button {
-                    mute(minutes == 0 ? .untilTurnedOff : .until(.now.addingTimeInterval(TimeInterval(minutes * 60))))
+                    let end = PhoneClock().now.addingTimeInterval(TimeInterval(minutes * 60))
+                    mute(minutes == 0 ? .untilTurnedOff : .until(end))
                 } label: {
                     Text(verbatim: minutes == 0 ? MuteCopy.menuForever() : MuteCopy.choice(minutes))
                 }
@@ -132,6 +133,6 @@ struct MuteUntilView: View {
     private static var soonest: Date { .now.addingTimeInterval(5 * 60) }
 
     private var range: ClosedRange<Date> {
-        Self.soonest...Date.now.addingTimeInterval(AlertLimits.longestMuteAllMin * 60)
+        Self.soonest...PhoneClock().now.addingTimeInterval(AlertLimits.longestMuteAllMin * 60)
     }
 }
