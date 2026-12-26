@@ -2106,6 +2106,16 @@
         }
       }
     },
+    "The site's show here, and what you log goes there": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los del sitio se ven aquí, y lo que apuntas va allí"
+          }
+        }
+      }
+    },
     "The waits near an alert level and what the buttons do go back to the standard.": {
       "localizations": {
         "es": {
@@ -2192,6 +2202,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tratamientos"
+          }
+        }
+      }
+    },
+    "Treatments Both Ways": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tratamientos en ambos sentidos"
           }
         }
       }
@@ -2312,6 +2332,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Qué mejoraría Sukrara para ti"
+          }
+        }
+      }
+    },
+    "What you log stays on this iPhone, and the site's no longer come": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que apuntas se queda en este iPhone y los del sitio ya no llegan"
           }
         }
       }

@@ -385,6 +385,22 @@ import Testing
         #expect(try await sent() == [45])
         #expect(await told.until { $0.log.entries.filter(\.del).map(\.id) == [entry.id] })
 
+        // not both ways: it stays here, and goes up once they are again
+        #expect(told.accounts[.nightscout]?.bothWays == true)
+        #expect(await said(desk.set(nightscoutTreatments: false)) == .yes)
+        #expect(await told.until { $0.accounts[.nightscout]?.bothWays == false })
+        entry = treatment(30)
+        #expect(await said(desk.log([entry])) == .yes)
+        #expect(await told.until { $0.log.entries.contains { $0.id == entry.id } })
+        try await Task.sleep(for: .seconds(1))
+        #expect(try await servers.set(.nightscout, "")["log"].map { "\($0)".contains("30") } == false)
+        #expect(await said(desk.set(nightscoutTreatments: true)) == .yes)
+        #expect(try await sent() == [30, 45])
+        entry.del = true
+        entry.u += 1000
+        #expect(await said(desk.log([entry])) == .yes)
+        #expect(try await sent() == [45])
+
         // opened again
         let mine = told.history
         await desk.end()
