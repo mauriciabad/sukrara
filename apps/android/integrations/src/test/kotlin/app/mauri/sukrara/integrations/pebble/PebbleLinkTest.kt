@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
@@ -82,7 +83,7 @@ class PebbleLinkTest {
         override val open = flowOf(true)
 
         override suspend fun add(e: WatchEntry): WatchLogged {
-            val t = Treatment(e.id, e.at, e.kind, e.amount.toDouble())
+            val t = Treatment(e.id, e.kind, e.amount.toDouble(), e.at, modifiedAt = e.at, origin = TreatmentOrigin.Phone)
             if (stored.any { it.id == e.id }) return WatchLogged.Known(t)
             stored += e
             return WatchLogged.Stored(t)
