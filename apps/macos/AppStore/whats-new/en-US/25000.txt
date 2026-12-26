@@ -1,0 +1,3 @@
+• Add by voice: Add Treatment has a microphone (⌘D). Say "18 long-acting and 4 rapid 20 minutes ago", in English, Spanish or Catalan: the form fills in, and you press Save. Your voice is turned into words on your Mac and goes nowhere. Needs macOS 26.
+• Ask ChatGPT and Claude about the glucose, in their Mac apps: how it is now, how the night was, what was logged today. Connect them in Settings › Assistants. They only read, and it is off until you turn it on. What they read goes to OpenAI or Anthropic.
+• The same questions work in Shortcuts, and in Spotlight from macOS 26. There the answer stays on your Mac.

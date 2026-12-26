@@ -1,0 +1,2 @@
+• Los widgets muestran el equipo de infusión que llevas, como la app. Un día después de anotar un cambio, los widgets, la notificación, la pantalla de bloqueo y el coche volvían al equipo anterior, por ejemplo −5 d junto a los 5 d de la app, o no mostraban ninguno.
+• Si tu bomba no envía sus bolos, el tiempo que le queda al reservorio también es correcto ahí.
