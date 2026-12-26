@@ -1,0 +1,8 @@
+• Un historial guardado que no se puede leer por un momento ya no se pierde: lo que llega mientras tanto se guarda al lado, y luego se unen. Las alertas siguen todo el tiempo.
+• Un historial que elegiste conservar al dejar de seguir a alguien ya no se borra si el disco está lleno.
+• Las alertas de noche empiezan como copia de las de día. Actívalas por primera vez y cambia solo lo que deba ser distinto de noche. Lo que ya tenías puesto para la noche no cambia.
+• Si sigues a alguien con sus ajustes y nunca has configurado alertas de noche en este Mac, tu noche va ahora como tu día: una baja que de día suena como alarma, de noche también.
+• La página de cada alerta dice cómo llega de noche.
+• Desactivar, en la notificación de la lista para glucosa alta, se queda desactivado.
+• Seguir a un móvil cercano funciona sin internet: tu solicitud y tus tratamientos van por Bluetooth, y al emparejar la glucosa aparece enseguida.
+• Con Juggluco en tu red, Sukrara se queda con más seguridad en tu propio móvil.
