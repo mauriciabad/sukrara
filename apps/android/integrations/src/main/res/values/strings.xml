@@ -164,6 +164,7 @@
     <string name="in_pebble_watch_got">got your glucose at %1$s</string>
     <string name="in_pebble_watch_closed">Sukrara isn\'t open on it</string>
     <string name="in_pebble_watch_failed">doesn\'t answer, trying again</string>
+    <string name="in_pebble_keyless">Nothing you log or mute on it reaches this phone · open Sukrara on it again, or restart the phone</string>
     <string name="in_pebble_get_group">App for your watch</string>
     <string name="in_pebble_get_gravel">On F-Droid. Sukrara\'s app and watch face work with it</string>
     <string name="in_pebble_get_pebble">On Google Play. Only other makers\' watch faces can show your glucose with it, for now</string>

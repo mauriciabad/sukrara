@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.garmin
 
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.graph.GraphConfig
@@ -22,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /** A watch's own values (settings.json `apps.garmin.watch`): stored under the schema's keys, resolved in one place. */
 class WatchSettingsTest {
@@ -84,6 +86,25 @@ class WatchSettingsTest {
             store.forget(null)
             assertEquals(emptyList<NotLogged>(), store.notLogged.first())
             assertEquals(mapOf(7L to own), store.displays.first())
+        }
+
+    /** The notification opens the page of the make of watch an entry came from, also after a restart. */
+    @Test
+    fun anEntryIsKeptWithTheMakeOfItsWatch() =
+        runBlocking {
+            val sent = WatchEntry("a", TreatmentKind.Carbs, "30", Instant.ofEpochSecond(1_000), force = false, since = Instant.MAX)
+            val kept = mutableListOf<NotLogged>()
+            val phone =
+                object : WatchEntries by WatchEntries.None {
+                    override suspend fun notLogged(e: WatchEntry) {
+                        kept += NotLogged.of(e)
+                    }
+                }
+            phone.notLogged(sent)
+            phone.from(WatchKind.Pebble).notLogged(sent)
+            assertEquals(listOf(WatchKind.Garmin, WatchKind.Pebble), kept.map { it.watch })
+            val stored = Json.encodeToString(GarminWatches.serializer(), GarminWatches(notLogged = kept))
+            assertEquals(kept, Json.decodeFromString(GarminWatches.serializer(), stored).notLogged)
         }
 
     @Test

@@ -360,7 +360,7 @@ class GarminLink(
     /** The phone's own treatment entry, for the app's entries. */
     entries: WatchEntries = WatchEntries.None,
     /** The signing key; null = no writes (nothing is signed, nothing taken). */
-    private val key: WatchKey? = null,
+    key: WatchKey? = null,
     /** The alert runtime's actions, for the app's mutes; null = none taken. */
     alerts: app.mauri.sukrara.core.model.AlertControls? = null,
     /** Each watch's own display settings for the app ([WatchSettingsStore]); a watch not listed follows the app. */
@@ -412,8 +412,7 @@ class GarminLink(
             _state.update { it.copy(undatedMute = !dated) }
         }
 
-    /** What was last said of the key ([secret]): said once, not at every reading. */
-    @Volatile private var keyTrouble: String? = null
+    private val pushedKey = PushedKey(key, ::trace) { none -> _state.update { it.copy(keyless = none) } }
 
     private val server =
         LocalHttpServer(
@@ -541,7 +540,7 @@ class GarminLink(
     private suspend fun push(p: Payloads) {
         var wait = RETRY_FIRST_MS
         val done = HashSet<Pair<Long, String>>()
-        val secret = p[WatchProfile.App]?.let { secret() }
+        val secret = p[WatchProfile.App]?.let { pushedKey.hex() }
         while (true) {
             val devices = port.devices()
             recall()
@@ -623,22 +622,6 @@ class GarminLink(
             delay(listOfNotNull(wait.takeIf { retry }, untilProbe).minOrNull() ?: return)
             if (retry) wait = (wait * 2).coerceAtMost(RETRY_MAX_MS)
         }
-    }
-
-    /**
-     * The key for the app's push. Without one the push still goes (the glucose never waits for it), and the log and the Garmin
-     * page say what doesn't work meanwhile; each push asks again.
-     */
-    private suspend fun secret(): String? {
-        val k = key ?: return null
-        val made = k.get()
-        val trouble = k.error.takeIf { made == null }
-        if (trouble != keyTrouble) {
-            keyTrouble = trouble
-            trace(if (trouble == null) "the watch's key is there again" else "no key for the watch ($trouble): it can't log or mute here")
-        }
-        _state.update { it.copy(keyless = made == null) }
-        return made?.let(WatchKey::hex)
     }
 
     /**

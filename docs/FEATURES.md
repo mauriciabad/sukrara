@@ -5930,7 +5930,8 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   before this phone made it) or after a day, is never logged by itself: the person may
   have logged it again. The watch lets it go and says *Not logged*, and the phone keeps up to 24: one silent notification on
   *Unsaved treatments*' channel (*4.5u rapid insulin, 20:41 · 30g carbs, 19:10*; only the title on the lock screen) opens the
-  Garmin page, whose first group lists them with their times. A tap asks *Log 4.5u rapid insulin?* (*If you already logged it on
+  page of the watch that sent the last one, Garmin's or [Pebble's](#sukrara-on-a-pebble-the-phones-side) (`NotLogged.watch`, `watchPage`). The first group of both pages is
+  the same list, of any watch, with their times: logged or removed on one page, gone from the other. A tap asks *Log 4.5u rapid insulin?* (*If you already logged it on
   this phone, it would count twice*) and logs it at its own time, never twice, after *Already logged by your pen?* where a pen
   logged the same insulin near it; one of over a day ago can only be read. Not on a phone that takes no entries, and a change of
   whose glucose empties the list.
@@ -6132,13 +6133,18 @@ would do nothing. The page comes to everybody with the version in which `pebble.
   It gives the value, alone, with its time or with its trend; the trend as a sign, words, a number or an arrow's picture; the change in 5 minutes; the range as a word and a number; the person's limits; and 3 h for a graph
   ([PEBBLE-FACES.md](PEBBLE-FACES.md), for who makes faces). From the moment Sukrara would strike a value through it gives none, says so, and empties the arrow. The plugin's page says where to choose, once it is connected. It asks Sukrara on this phone alone, each question and answer signed with
   the key the person allowed, which is never sent: an app that takes Sukrara's place while it is closed gets no key, and what it says is not shown (docs/68).
+- **What you log and mute on the watch**, as [on Garmin](#sukrara-on-garmin-watches-the-app-and-the-data-field-the-phones-side): the same writes, checked and logged by the same code. *Not logged from your watch* is the Garmin page's list (`NotLoggedList`, one class for
+  both pages): somebody with only a Pebble finds it here, and its notification opens this page. While this phone can't make or read the key the watch signs with, the glucose still goes and the watch's row says, as a problem, *Nothing you log or mute on it reaches
+  this phone · open Sukrara on it again, or restart the phone*; the log says why. Each reading asks for the key again, and so does opening Sukrara on the watch.
 - **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
 
 **States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's
 own app* → the notice; a row says whether the alerts reach the watch and opens *Separate alert notifications* in Settings › Alerts; the plugin's row. *Two apps* → a choice, which stays there to change. *The app doesn't answer*, *no watch connected* → the app's button. *Not allowed* → the button opens
-Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (one that was open before the switch: leave it and come back); until then the alert rows are greyed with that. *Another version* → the update notice, as on the Garmin page. *The Pebble app can't
+Sukrara's page in the Pebble app. *Never opened on the watch* → open it once (one that was open before the switch: leave it and come back); until then the alert rows are greyed with that. *Another version* → the update notice, as on the Garmin page: *Update* opens Sukrara's update on the phone, or the page of the watch app or face that is old in the Pebble app. *The Pebble app can't
 read notifications* → *Allow* opens Android's page. *Plugin connected* → when it last read, or that another app has its port; *Disconnect* here (asks once) or in the plugin, and *Connect* there gives it again. *Asked* → *Allow*, *Not now*, or it goes after five minutes; before setup is
-done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed.
+done the link opens setup and nothing is asked. *Off* → the switch; everything below stays, greyed. *Not logged from your watch* (whatever the switch says) →
+a tap logs one, *Remove all* lets them go, each after its question, as on the Garmin page; its notification opens this page, or the Garmin page where Pebble was turned off since in a version without this page. *No key for the watch* (its row, as a problem) → Sukrara
+opened again on the watch, or the next reading, by itself; else restart the phone.
 
 ## Hills and Tilt: the watch faces for a Pebble
 

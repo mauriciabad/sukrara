@@ -47,6 +47,7 @@ import app.mauri.sukrara.integrations.garmin.GarminUi
 import app.mauri.sukrara.integrations.garmin.GarminWatch
 import app.mauri.sukrara.integrations.garmin.LinkReport
 import app.mauri.sukrara.integrations.garmin.NotLogged
+import app.mauri.sukrara.integrations.garmin.NotLoggedUi
 import app.mauri.sukrara.integrations.garmin.WatchPayload
 import app.mauri.sukrara.integrations.garmin.WatchProfile
 import app.mauri.sukrara.integrations.healthconnect.HcActions
@@ -170,11 +171,13 @@ class IntegrationsGallery {
                     GarminContent(
                         GarminUi(
                             sent,
-                            notLogged =
-                                listOf(
-                                    NotLogged("a", "rapid", "4.5", (now - Duration.ofMinutes(50)).epochSecond),
-                                    NotLogged("b", "carbs", "30", (now - Duration.ofHours(14)).epochSecond),
-                                    NotLogged("c", "long", "14", (now - Duration.ofDays(9)).epochSecond),
+                            late =
+                                NotLoggedUi(
+                                    listOf(
+                                        NotLogged("a", "rapid", "4.5", (now - Duration.ofMinutes(50)).epochSecond),
+                                        NotLogged("b", "carbs", "30", (now - Duration.ofHours(14)).epochSecond),
+                                        NotLogged("c", "long", "14", (now - Duration.ofDays(9)).epochSecond),
+                                    ),
                                 ),
                         ),
                         now,

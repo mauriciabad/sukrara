@@ -1408,7 +1408,7 @@ class AppGraph(
                     treatments = { treatments },
                     late = { e ->
                         val kept = integrations.watchSettings
-                        if (kept?.keep(e) == true) NotLoggedNotice.show(app, kept.notLogged.first(), clock.now())
+                        if (kept?.keep(e) == true) NotLoggedNotice.show(app, kept.notLogged.first(), clock.now(), last = e)
                     },
                     forget = { id -> integrations.watchSettings?.forget(id) },
                 ),
@@ -2574,7 +2574,7 @@ class AppGraph(
             step("integrations") {
                 integrations.start(scope)
                 pebbleNow.value = integrations.pebble
-                // nothing left on the Garmin page's list: its notification has nothing to open
+                // nothing left on the watch pages' list: its notification has nothing to open
                 scope.keep("not logged from the watch") {
                     integrations.watchSettings
                         ?.notLogged

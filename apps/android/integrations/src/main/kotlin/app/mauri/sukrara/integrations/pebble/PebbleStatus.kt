@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.pebble
 
 import app.mauri.sukrara.core.model.AppBuild
+import app.mauri.sukrara.integrations.garmin.NotLoggedUi
 import app.mauri.sukrara.integrations.garmin.UpdateSide
 import java.time.Instant
 
@@ -31,6 +32,8 @@ data class PebbleUi(
     val separateAlerts: Boolean = false,
     /** Sukrara's Pebble apps are in the store ([PebbleOffer.OUT]). */
     val out: Boolean = PebbleOffer.OUT,
+    /** *Not logged from your watch*. */
+    val late: NotLoggedUi = NotLoggedUi(),
 ) {
     /** The Pebble app this phone has, also while the switch is off: the one Sukrara can use first; null = none that is real. */
     val here: PebblePhoneApp?

@@ -57,18 +57,19 @@ private const val NOTICE_ENTRIES = 4
 private const val NOTICE_CLOCK_S = 12 * 3600L
 
 /**
- * *Not logged from your watch*, on the Garmin page while there is any: what the watch sent too late (from before this phone
- * could take it, or after a day), newest first. The watch has let it go, so this is where it is seen: a tap logs it, after a
- * question that shows it whole, as it may have been logged on the phone meanwhile; one of over a day ago can only be read.
- * *Remove all* lets them go, after a question too, as nothing brings them back. The notification of the same name opens this page.
+ * *Not logged from your watch*, on the page of each make of watch while there is any ([NotLoggedList]): what a watch sent too late
+ * (from before this phone could take it, or after a day), newest first. The watch has let it go, so this is where it is seen: a tap
+ * logs it, after a question that shows it whole, as it may have been logged on the phone meanwhile, and one more where a pen logged
+ * the same insulin near it ([NotLoggedUi.byPen]); one of over a day ago can only be read. *Remove all* lets them go, after a question
+ * too, as nothing brings them back. The notification of the same name opens the page of the watch it came from.
  */
 @Composable
 internal fun NotLoggedGroup(
-    all: List<NotLogged>,
+    ui: NotLoggedUi,
     now: Instant,
-    log: (NotLogged) -> Unit,
-    removeAll: () -> Unit,
+    actions: NotLoggedActions,
 ) {
+    val all = ui.all
     if (all.isEmpty()) return
     val context = LocalContext.current
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -93,7 +94,7 @@ internal fun NotLoggedGroup(
             stringResource(R.string.in_garmin_late_remove),
             {
                 removing = false
-                removeAll()
+                actions.removeAll()
             },
             { removing = false },
         )
@@ -105,16 +106,17 @@ internal fun NotLoggedGroup(
             stringResource(R.string.in_garmin_late_log),
             {
                 asked = null
-                log(e)
+                actions.log(e)
             },
             { asked = null },
         )
     }
+    ui.byPen?.let { PenQuestion(it, actions.logAnyway, actions.leaveToPen) }
 }
 
 /** *Already logged by your pen?*, as Add treatment asks it: the same insulin of a pen is in the log near the one to log. */
 @Composable
-internal fun PenQuestion(
+private fun PenQuestion(
     p: LoggedByPen,
     logAnyway: (NotLogged) -> Unit,
     cancel: () -> Unit,
