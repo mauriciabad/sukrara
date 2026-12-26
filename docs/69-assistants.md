@@ -185,27 +185,40 @@ What each part of the first step brought in, and what it left out.
 ### The list, and how a sentence is read (`contracts/assistants`)
 
 **In:** the [list of actions](../contracts/assistants/actions.json); the rules in three languages as data; one engine in Kotlin and one in Swift that
-give the same whole answer to 1,470 sentences (`cases/answers.txt`). How it works and what was decided: [README](../contracts/assistants/README.md).
+give the same whole answer to every case (`cases/answers.txt`) and to 18,000 random strings. How it works and what was decided: [README](../contracts/assistants/README.md).
+
+**Built twice.** The first construction called a sentence clear when no word was left over. Two independent reviews broke it, the second with 192
+sentences that came out clear and wrong, the worst with rapid and long-acting swapped (*"6 unidades lantus 18 unidades"*), and some cures opened new holes. Now *clear* is a list of whole
+shapes: every word keeps its place, each amount is paired with its kind, two readings as likely as each other ask, and what is left has to be one of the listed sentences.
+The grammar is written in words ([`common.json`](../contracts/assistants/sentences/common.json)); a new wording is data, not code.
 
 **New since the prototype:**
-- The sentence becomes a row of letters that tiles have to cover from end to end, instead of 400 lines of conditions. A new wording is data, not code.
 - What the form gets when a sentence isn't clear, why it isn't, and in the person's own words.
-- A clock time is used or asked about. An amount this person never takes is marked. *"10, no, perdón, 12"* is 12.
-- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting.
-- What Apple's recogniser writes, measured with synthetic voices: *"3.04"* is *tres i quatre* glued together, so nobody's dose.
+- An amount without a kind is rapid only in a clear sentence, and only when it is a rapid dose of theirs.
+- **A correction says what goes away**: *"no, 18 de lenta"* over 18 of rapid leaves only the long-acting. *"10, no, perdón, 12"* is 12.
+- One time for each amount: *"5 de rápida ahora y 18 de lenta hace una hora"*.
+- What a child took, said by who looks after them, but never two people in one form.
 
-**How well** (made-up sentences the rules had never seen, two sets, **M**): right 272 of 378, asked about the rest, wrong 0, and none of the 95 that mustn't be
-logged came out clear. In a form 335 of the 378 come out filled in right. The first reading of the second set filled in *rapid* for an amount of long-acting three
-times, marked as unclear: a rule was made of it. **An independent review then found ten sentences of its own that came out clear and wrong**, though these sets
-had none: *"no, eran 20 unidades"* over long-acting, *"I had my lantis, 18 units"*, *"Lantus 100, 18 unidades"*. After those were cured a second
-one found nine more: of its 2,090 sentences, many varied around a hole, 739 were right and clear and 192 clear and wrong. So 0 wrong here isn't 0 wrong. *Clear* is
-being built anew as a short list of allowed shapes, and until then it is no reason to log without the form. Real voices will be worse.
+**How well** (made-up sentences, **M**):
+
+| | First construction | Now |
+|---|---|---|
+| The second reviewer's 2,090, known by now: clear and wrong | 192 | 0 (47 by the letter of his file, below) |
+| … right and clear, of those that say something | 739 | 889 |
+| … something filled in that wasn't said, where the answer is known | 14 | 0 |
+| The exam's 378, which nobody tuned on: right and clear | 272 | 261 |
+| … all of it filled in right, clear or not | 335 | 317 |
+| … wrong, or clear when it must ask | 0 | 0 |
+
+The price is in the last rows: an amount without a kind is no longer filled in when a word isn't understood. Of the 889, 47 are sentences the reviewer's file says should ask; they come out with what
+the sentence says (`review.json`, second set). **0 wrong on known sentences proves little**: both earlier sets had 0 too. New sentences by a third reviewer decide. Real voices will be worse.
 
 **Left out, and why:**
 - The prototype's Python: a third engine to keep in step.
 - *"40 gramos de pan"* as carbs, which the prototype took: it is the bread's weight.
 - Brand names a recogniser turns into other words (*Tokio, Malón*): a guess at the kind of insulin.
-- *"5 y luego 3 más"*, a time alone as a correction, and free conversation: for the form, or a language model if it's turned on.
+- *"La lenta son 20"* as a dose: it is as likely the dose somebody always takes. *"La lenta eran 20"* corrects.
+- *"5 y luego 3 más"*, a time alone as a correction, *"al revés"*, and free conversation: for the form, or a language model if it's turned on.
 
 ## Discarded
 

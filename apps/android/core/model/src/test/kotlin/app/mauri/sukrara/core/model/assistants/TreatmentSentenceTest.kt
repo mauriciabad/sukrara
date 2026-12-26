@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.LocalDateTime
 
 /** [TreatmentSentence] over contracts/assistants/sentences/cases (the Mac runs the same: TreatmentSentenceTests). */
@@ -138,11 +139,58 @@ class TreatmentSentenceTest {
         assertTrue("$right, not $reads", reads.all { (l, n) -> right.getValue(l) >= n })
     }
 
+    /** What the form holds after a sentence: the review's cases say that, not what came back. */
+    @Test
+    fun `the review's sentences never leave another form than they say`() {
+        val doc = file("cases/review.json")
+        val right = mutableMapOf<String, Int>()
+        val wrong =
+            cases(doc).mapNotNull { c ->
+                val said = read(doc, c)
+                val before = c["before"]?.let { wanted(it.jsonArray) }.orEmpty()
+                val now = LocalDateTime.parse(c.text("now") ?: doc.text("now"))
+                val gone = (said.removes + said.treatments.map { it.kind }).map { kind -> kinds.entries.first { it.value == kind }.key }
+                val after = before.filter { it.substringBefore(' ') !in gone } + got(said, doc, c)
+                val want = (c["after"] as? JsonArray)?.let(::wanted)
+                val filled = said.treatments.map { written(it.copy(time = null), now) }
+                val isRight =
+                    if (said.unclear == null) {
+                        want != null && after.toSet() == want.toSet()
+                    } else {
+                        want == null || filled.all { f -> want.any { "$it ".startsWith("$f ") } }
+                    }
+                if (said.unclear == null && isRight) right.merge(c.text("l")!!, 1, Int::plus)
+                if (isRight) null else "$c: $said"
+            }
+        assertEquals("", wrong.joinToString("\n"))
+        val reads = doc.getValue("reads").jsonObject.mapValues { it.value.jsonPrimitive.int }
+        assertTrue("$right, not $reads", reads.all { (l, n) -> right.getValue(l) >= n })
+    }
+
+    /** Whatever is said, nothing in this code can save, show or send it: it can only return an answer. */
+    @Test
+    fun `the engine reaches nothing outside itself`() {
+        val folder = File(Contracts.file("assistants/README.md"), "../../../apps/android/core/model/src/main/kotlin/$PACKAGE").canonicalFile
+        val files = folder.listFiles().orEmpty()
+        assertEquals(setOf("SentenceRules.kt", "SentenceWords.kt", "TreatmentSentence.kt"), files.map { it.name }.toSet())
+        for (f in files) {
+            val text = f.readText()
+            val imports = Regex("(?m)^import (.+)$").findAll(text).map { it.groupValues[1] }.toSet()
+            assertEquals(f.name, emptySet<String>(), imports - PURE)
+            // nor by its full name
+            assertEquals(
+                f.name,
+                null,
+                Regex("\\b(?:java|javax|kotlin|kotlinx|android|androidx)\\.(?!text|time|util|math)\\w+").find(text)?.value,
+            )
+        }
+    }
+
     /** Every case's whole answer, as the Mac's engine gives it: cases/answers.txt, written by either test with ASSISTANTS_WRITE=1. */
     @Test
     fun `every answer is the Mac's`() {
         val lines =
-            listOf("sets", "traps", "exam").flatMap { name ->
+            listOf("sets", "traps", "exam", "review").flatMap { name ->
                 val doc = file("cases/$name.json")
                 cases(doc).map { c ->
                     val said = read(doc, c)
@@ -182,5 +230,20 @@ class TreatmentSentenceTest {
                 assertEquals(null, TreatmentSentence.read(t.jsonPrimitive.content, l, LocalDateTime.of(2026, 6, 15, 17, 0)).unclear)
             }
         }
+    }
+
+    private companion object {
+        const val PACKAGE = "app/mauri/sukrara/core/model/assistants"
+        val PURE =
+            setOf(
+                "app.mauri.sukrara.core.model.TreatmentKind",
+                "java.text.Normalizer",
+                "java.time.LocalDate",
+                "java.time.LocalDateTime",
+                "java.util.Locale",
+                "kotlin.math.abs",
+                "kotlin.math.floor",
+                "kotlin.math.max",
+            )
     }
 }

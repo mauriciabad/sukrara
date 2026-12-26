@@ -162,6 +162,7 @@
     "SukraraApp/Windows/WindowVisibility.swift": "Sukrara/Shell/Desk.cs",
     "SukraraAppStore/main.swift": {"none": "the App Store executable: on Windows the Store version is the same program (Distribution)"},
     "SukraraCore/Assistants/SentenceRules.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)"},
+    "SukraraCore/Assistants/SentenceWords.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/SentenceWords.kt (docs/67)"},
     "SukraraCore/Assistants/TreatmentSentence.swift": {"none": "Windows' logic is Android's Kotlin, which has it: :core:model assistants/TreatmentSentence.kt (docs/67)"},
     "SukraraCore/AppLanguage.swift": "Sukrara.Core/AppLanguage.cs",
     "SukraraCore/CareLink/CareLink.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},

@@ -107,11 +107,58 @@ import Testing
         }
     }
 
+    /// What the form holds after a sentence: the review's cases say that, not what came back.
+    @Test func theReviewsSentencesNeverLeaveAnotherFormThanTheySay() throws {
+        let doc = try Self.file("cases/review.json")
+        var right: [String: Int] = [:]
+        for c in Self.cases(doc) {
+            let said = Self.read(doc, c)
+            let gone = said.removes.union(said.treatments.map(\.kind)).map(\.rawValue)
+            let before = Self.wanted(c["before"] ?? [[Any]]())!.filter { b in !gone.contains { b.hasPrefix("\($0) ") } }
+            let want = Self.wanted(c["after"])
+            if said.unclear == nil {
+                let isRight = want.map { Set($0) == Set(before + Self.got(said, doc, c)) } ?? false
+                #expect(isRight, "\(c["t"]!): \(said)")
+                if isRight { right[c["l"] as! String, default: 0] += 1 }
+            } else if let want {
+                let filled = said.treatments.map { "\($0.kind.rawValue) \($0.amount) " }
+                #expect(filled.allSatisfy { f in want.contains { "\($0) ".hasPrefix(f) } }, "\(c["t"]!): \(said)")
+            }
+        }
+        for (l, n) in try #require(doc["reads"] as? [String: Int]) {
+            #expect(right[l, default: 0] >= n, "\(l): \(right)")
+        }
+    }
+
+    /// Whatever is said, nothing in this code can save, show or send it: it can only return an answer.
+    @Test func theEngineReachesNothingOutsideItself() throws {
+        let folder = Contracts.url("assistants/README.md").appending(
+            path: "../../../apps/macos/Sources/SukraraCore/Assistants"
+        ).standardizedFileURL
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        #expect(
+            Set(files.map(\.lastPathComponent)) == [
+                "SentenceRules.swift", "SentenceWords.swift", "TreatmentSentence.swift",
+            ])
+        for f in files {
+            let text = try String(contentsOf: f, encoding: .utf8)
+            let imports = text.split(separator: "\n").filter { $0.hasPrefix("import ") }
+            #expect(imports.allSatisfy { $0 == "import Foundation" }, "\(f.lastPathComponent): \(imports)")
+            // what of Foundation and of this app could keep or send something
+            for word in [
+                "FileManager", "FileHandle", "UserDefaults", "URLSession", "NotificationCenter", "Process", "write(",
+                "Store", "Task", "Bundle",
+            ] {
+                #expect(!text.contains(word), "\(f.lastPathComponent): \(word)")
+            }
+        }
+    }
+
     /// Every case's whole answer, as Android's engine gives it: cases/answers.txt, written by either test with
     /// ASSISTANTS_WRITE=1 after a change of the rules.
     @Test func everyAnswerIsAndroids() throws {
         var lines: [String] = []
-        for name in ["sets", "traps", "exam"] {
+        for name in ["sets", "traps", "exam", "review"] {
             let doc = try Self.file("cases/\(name).json")
             for c in Self.cases(doc) {
                 let said = Self.read(doc, c)

@@ -8,6 +8,7 @@
 """
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -25,34 +26,77 @@ def read(path):
         return f.read()
 
 
+def pattern(c, rule):
+    """A rule of common.json, written with names, as a pattern over the letters: {name} is the rule of that name."""
+    while m := re.search(r"\{([a-z]+)\}", rule):
+        rule = rule[:m.start()] + "(" + c["rules"][m.group(1)] + ")" + rule[m.end():]
+    names = {n: "\\?" if l == "?" else l for n, l in c["letters"].items()}
+    parts = re.findall(r"\(\?<[a-z]+>|\(\?<?[=!]|\(|[a-z]+|[^a-z( ]+", rule)
+    return "".join("(?:" if p == "(" else names[p] if p.isalpha() else p for p in parts)
+
+
+def pairs_of(c):
+    """[letter, kind, cost, pattern]: a rule with KIND is one for each insulin."""
+    for thing, cost, rule in c["pairs"]:
+        own = "carbs" if thing == "carb" else thing if thing in ("rapid", "long", "carbs") else ""
+        for kind in ("rapid", "long") if "KIND" in rule else (own,):
+            yield c["letters"][thing], kind, cost, pattern(c, rule.replace("KIND", kind))
+
+
+def classes_of(c, r):
+    """word -> class; the language's own over the common ones."""
+    return {w: name for words in (c["words"], r["words"]) for name, ws in words.items() for w in ws.split()}
+
+
+def expand(c, r, text):
+    """A pattern over words: {name} is a macro, or any word of that class."""
+    words = {}
+    for w, name in sorted(classes_of(c, r).items()):
+        words[name] = words[name] + "|" + w if name in words else w
+    # a class this language has no word of matches nothing
+    macros = {**{n: "(?!)" for n in c["letters"]}, **words, **c["macros"], "part": r["part"], "moving": r["moving"]}
+    while m := re.search(r"\{([a-z]+)\}", text):
+        text = text[:m.start()] + macros[m.group(1)] + text[m.end():]
+    return text
+
+
+def numbers_of(n, classes):
+    """0 to 99 in words; *9 U* is a unit, though *trenta-u* is 31."""
+    out = {w: i for i, w in enumerate(n["small"].split())}
+    out.update(n["also"])
+    small = {w: i for w, i in out.items() if 1 <= i <= 9}
+    for ten, v in n["tens"].items():
+        if " " not in ten:
+            out[ten] = v
+        out.update({" ".join(filter(None, (ten, n["tensJoin"], w))): v + i for w, i in small.items()})
+    return ",".join("%s=%d" % (w, i) for w, i in out.items() if w not in classes)
+
+
 def write(c, langs, quote, item, listing, mapping, language):
     """The parts in one order for both; [item], [listing], [mapping] and [language] write them in the platform's words."""
     def pairs(rows):
         return listing(item("Swap", quote(a), quote(b)) for a, b in rows)
 
-    def words(m):
-        return mapping((quote(k), quote(v)) for k, v in m.items())
-
-    def phrases(rows):
-        return listing(item("Phrase", quote(r[0]), quote(r[1]), str(r[2] if len(r) > 2 else 0)) for r in rows)
-
-    def amounts(m):
-        return mapping((quote(k), str(v)) for k, v in m.items())
-
-    out = [("marks", pairs(c["marks"])), ("number", quote(c["number"])), ("words", words(c["words"])),
-           ("phrases", phrases(c["phrases"])), ("letters", words(c["letters"])), ("article", quote(c["article"])),
-           ("edits", listing(map(quote, c["edits"]))),
-           ("correction", quote(c["correction"])), ("removes", quote(c["removes"])), ("renames", quote(c["renames"])),
-           ("tiles", listing(item("Tile", quote(k), quote(p)) for k, p in c["tiles"])),
-           ("vetoes", listing(item("Veto", *map(quote, v)) for v in c["vetoes"]))]
+    out = [("marks", pairs(c["marks"])), ("number", quote(c["number"])),
+           ("letters", mapping((quote(k), quote(v)) for k, v in c["letters"].items())),
+           ("pairs", listing(item("KindPair", quote(a), quote(k), str(n), quote(p)) for a, k, n, p in pairs_of(c))),
+           ("told", quote(pattern(c, c["told"]))),
+           ("fixes", listing(quote(pattern(c, r)) for r in c["fixes"].values())),
+           ("vetoes", listing(item("Veto", quote(why), quote(leaves), quote(pattern(c, r))) for why, leaves, r in c["vetoes"]))]
     for name in LANGUAGES:
         r = langs[name]
-        n = r["numbers"]
+        words = {}
+        for w, k in classes_of(c, r).items():
+            words.setdefault(k, []).append(w)
         out.append((name, language([
-            ("rewrite", pairs(r["rewrite"])), ("small", quote(n["small"])), ("also", amounts(n["also"])),
-            ("tens", amounts(n["tens"])), ("tensJoin", quote(n["tensJoin"])), ("hundreds", amounts(n["hundreds"])),
-            ("hundredsJoin", quote(n["hundredsJoin"])), ("one", listing(map(quote, n["one"]))), ("amounts", pairs(r["amounts"])),
-            ("words", words(r["words"])), ("phrases", phrases(r["phrases"])), ("part", quote(r["part"])), ("moving", quote(r["moving"]))])))
+            ("words", mapping((quote(k), quote(" ".join(v))) for k, v in words.items())),
+            ("rewrite", pairs((expand(c, r, a), b) for a, b in r["rewrite"])),
+            ("numbers", quote(numbers_of(r["numbers"], classes_of(c, r)))),
+            ("hundreds", mapping((quote(k), str(v)) for k, v in r["numbers"]["hundreds"].items())),
+            ("hundredsJoin", quote(r["numbers"]["hundredsJoin"])), ("one", listing(map(quote, r["numbers"]["one"]))),
+            ("amounts", pairs((expand(c, r, a), b) for a, b in r["amounts"])),
+            ("phrases", listing(item("Phrase", quote(p[0]), quote(expand(c, r, p[1])), str(p[2] if len(p) > 2 else 0))
+                                for p in r["phrases"] + c["phrases"]))])))
     return out
 
 
@@ -76,12 +120,9 @@ def kotlin(c, langs):
 
     out = [HEADER.rstrip(), NOTE.rstrip(), "package app.mauri.sukrara.core.model.assistants", "",
            "internal class Swap(val from: String, val to: String)", "", "internal class Phrase(val what: String, val pattern: String, val add: Int)", "",
-           "internal class Tile(val kind: String, val pattern: String)", "", "internal class Veto(val why: String, val pattern: String, val leaves: String)", "",
-           "internal class SentenceLanguage(", "    val rewrite: List<Swap>,", "    val small: String,", "    val also: Map<String, Int>,",
-           "    val tens: Map<String, Int>,", "    val tensJoin: String,", "    val hundreds: Map<String, Int>,", "    val hundredsJoin: String,",
-           "    val one: List<String>,", "    val amounts: List<Swap>,", "    val words: Map<String, String>,", "    val phrases: List<Phrase>,",
-           "    val part: String,", "    val moving: String,", ")", "",
-           "/** How a sentence is read (contracts/assistants/README.md): the words, the phrases and the tiles. [TreatmentSentence] runs them. */",
+           "internal class KindPair(val letter: String, val kind: String, val cost: Int, val pattern: String)", "",  "internal class Veto(val why: String, val leaves: String, val pattern: String)", "",
+           "internal class SentenceLanguage(", "    val words: Map<String, String>,", "    val rewrite: List<Swap>,", "    val numbers: String,", "    val hundreds: Map<String, Int>,", "    val hundredsJoin: String,", "    val one: List<String>,", "    val amounts: List<Swap>,", "    val phrases: List<Phrase>,", ")", "",
+           "/** How a sentence is read (contracts/assistants/README.md): the words, the phrases and the shapes. [TreatmentSentence] runs them. */",
            "internal object SentenceRules {"]
     out += ["    const val %s = %s" % (k, float(v)) for k, v in numbers(c).items()]
     rows = lambda open_, xs: open_ + "\n" + "".join("            %s,\n" % x for x in xs) + "        )"
@@ -100,17 +141,13 @@ def swift(c, langs):
     def item(kind, *a):
         return "(%s)" % ", ".join(a)
 
-    types = {"marks": "[Swap]", "words": "[String: String]", "phrases": "[Phrase]", "letters": "[String: String]", "edits": "[String]",
-             "tiles": "[Tile]", "vetoes": "[Veto]", "number": "String", "article": "String", "correction": "String",
-             "removes": "String", "renames": "String"}
+    types = {"marks": "[Swap]", "letters": "[String: String]", "pairs": "[KindPair]",
+             "told": "String", "fixes": "[String]", "vetoes": "[Veto]", "number": "String"}
     out = [HEADER.rstrip(), "// swift-format-ignore-file", NOTE.rstrip(), "",
-           "/// How a sentence is read (contracts/assistants/README.md): the words, the phrases and the tiles. `TreatmentSentence` runs them.",
+           "/// How a sentence is read (contracts/assistants/README.md): the words, the phrases and the shapes. `TreatmentSentence` runs them.",
            "enum SentenceRules {", "    typealias Swap = (from: String, to: String)", "    typealias Phrase = (what: String, pattern: String, add: Int)",
-           "    typealias Tile = (kind: String, pattern: String)", "    typealias Veto = (why: String, pattern: String, leaves: String)", "",
-           "    struct Language: Sendable {", "        let rewrite: [Swap]", "        let small: String", "        let also: [String: Int]",
-           "        let tens: [String: Int]", "        let tensJoin: String", "        let hundreds: [String: Int]", "        let hundredsJoin: String",
-           "        let one: [String]", "        let amounts: [Swap]", "        let words: [String: String]", "        let phrases: [Phrase]",
-           "        let part: String", "        let moving: String", "    }", ""]
+           "    typealias KindPair = (letter: String, kind: String, cost: Int, pattern: String)",  "    typealias Veto = (why: String, leaves: String, pattern: String)", "",
+           "    struct Language: Sendable {", "        let words: [String: String]", "        let rewrite: [Swap]", "        let numbers: String", "        let hundreds: [String: Int]", "        let hundredsJoin: String", "        let one: [String]", "        let amounts: [Swap]", "        let phrases: [Phrase]", "    }", ""]
     out += ["    static let %s = %s" % (k, float(v)) for k, v in numbers(c).items()]
     rows = lambda xs: "[\n" + "".join("        %s,\n" % x for x in xs) + "    ]"
     mapping = lambda xs: rows("%s: %s" % x for x in xs) if (xs := list(xs)) else "[:]"
