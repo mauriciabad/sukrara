@@ -25,6 +25,9 @@ let package = Package(
         .executable(name: "SukraraAppStore", targets: ["SukraraAppStore"]),
         .executable(name: "SukraraWidget", targets: ["SukraraWidget"]),
         .executable(name: "SukraraRestart", targets: ["SukraraRestart"]),
+        .executable(name: "SukraraMCP", targets: ["SukraraMCP"]),
+        // the actions for Spotlight and Shortcuts; the iPhone app's Siri phrases stand on them
+        .library(name: "SukraraIntents", targets: ["SukraraIntents"]),
         .executable(name: "sukrara-snap", targets: ["sukrara-snap"]),
         // What the iPhone and Apple Watch apps (apps/ios) link.
         .library(name: "SukraraCore", targets: ["SukraraCore"]),
@@ -63,10 +66,23 @@ let package = Package(
         // The helper that starts the app again after a crash (#321): Contents/Helpers/SukraraRestart in both versions.
         .executableTarget(
             name: "SukraraRestart", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault),
+        // What ChatGPT and Claude start to ask Sukrara (docs/69): Contents/Helpers/SukraraMCP in both versions, sandboxed.
+        .executableTarget(
+            name: "SukraraMCP", dependencies: ["SukraraCore"], swiftSettings: mainActorByDefault,
+            linkerSettings: [
+                .unsafeFlags([
+                    "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker",
+                    "\(Context.packageDirectory)/Bundle/MCP-Info.plist",
+                ])
+            ]),
+        // The questions of contracts/assistants as App Intents. bundle.sh writes their metadata (Xcode does it for the iPhone).
+        .target(name: "SukraraIntents", dependencies: ["SukraraCore"]),
         // The menu bar app: AppDelegate, AppModel, windows, launch plan.
         .target(
             name: "SukraraApp",
-            dependencies: ["SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare"],
+            dependencies: [
+                "SukraraCore", "SukraraCrash", "SukraraGraph", "SukraraAlerts", "SukraraShare", "SukraraIntents",
+            ],
             // the String Catalog; other apps' and services' icons (ServiceIcon; docs/10 "Service and app icons"); the
             // infusion sets' and the sensors' drawings (SetTypeLook.picture, SensorLook.image)
             resources: [

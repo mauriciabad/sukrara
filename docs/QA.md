@@ -340,6 +340,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       over a bright and a dark wallpaper, *Show menu bar background*, Increase Contrast, Reduce Transparency, a second
       display; VoiceOver reads the same sentence in every style. Synthetic: `sukrara-snap shell <dir>` →
       `menubar-style-*.png`.
+- [ ] Assistants (docs/69), on an installed build: Settings › Assistants names whose glucose it is; off, *Connect…* is greyed and says why. On:
+      Claude › *Connect…* → *Install* in Claude → "how is my glucose?" gives the menu bar's value, its age and whose it is; ChatGPT › *Connect…* → *Allow* → quit and open
+      it → the same in a Work or Codex task on this Mac (note whether a plain chat has it too), and "how was my night?" matches the Glucose Report's kind of numbers. The row says *Last asked*. *Disconnect* → the next question fails, without a glucose. Quit Sukrara and ask: it
+      says Sukrara isn't open. ⌘ Space, "Glucose now", also in Spanish ("Glucosa ahora"); the Shortcuts app lists the three. The App Store version the same (TestFlight).
 - [ ] Read Glucose Aloud (#159): ⌃⇧⌘G in another app says the menu bar value's sentence in the Mac's language (also
       in Spanish); again while it speaks stops it; with VoiceOver on, VoiceOver says it in its own voice; the status
       item's right-click menu has *Read Glucose Aloud ⌃⇧⌘G* first; VoiceOver on the value → VO-Command-Space → *Read

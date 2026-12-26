@@ -142,6 +142,12 @@ your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It al
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent.
 
+**AI apps** on that Mac, such as ChatGPT and Claude, can ask Sukrara only after you turn it on (Settings › Assistants) and connect each one. What
+one asks for then goes to the company behind it: the glucose now, summaries of up to 90 days, the insulin and carbs logged, and the name of
+the person you follow. Never a note. The company keeps it under its own privacy policy: in the chat, and maybe in its memory, which other chats can use. Your settings there say whether it
+may be used to train their AI. *Disconnect*, or the switch, ends it at once; what they already have you delete there, the chat and its memories. The same questions in Spotlight and Shortcuts are answered on the
+Mac, and go nowhere unless you ask through Siri, which Apple may then process, or a shortcut of yours sends them on.
+
 ## Sukrara for Windows
 
 The Windows app follows a wearer: it connects to the same relays and to the wearer's phone over Bluetooth, and sends your
