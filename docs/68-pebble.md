@@ -128,7 +128,7 @@ All **C**, from the firmware and the phone app. On Garmin a background or a face
 ### One ring, one way
 
 What the link does with each ring of the phone (Android `PebbleLink.takes`; every line is a test of the same name in `PebbleLinkTest`,
-against a stand-in for the Pebble app written from its source). The phone always rings as it would without a watch. "The notification"
+against a stand-in for the Pebble app written from its source; `AlertsOverThePebbleLinkTest` has the notification's side real too). The phone always rings as it would without a watch. "The notification"
 is the phone's own, which the Pebble app mirrors: until Sukrara's face or app has answered, it is marked for this phone only, and if
 the answer doesn't come it is posted again without that mark and without a sound.
 
@@ -152,6 +152,12 @@ the answer doesn't come it is posted again without that mark and without a sound
 | 16 | Unlocked while the ring is on its way | nothing more |
 | 17 | The notification fails and its plain stand-in is posted | the same way, one buzz |
 | 18 | The watch comes and goes while a ring waits for it | as 8, once it stays |
+| 19 | It gives the ring back before Android has the notification up | the notification, once it is up |
+| 20 | The next ring comes by the notification while an older one waits for a watch | the notification, once for both |
+| 21 | It rang very low without a watch, which comes back to a low | as 8, for what stands now |
+| 22 | A worse level rings while the first is on its way | the worse one by its own line; the first is told with it |
+| 23 | *Sukrara opens on the watch*: two alerts of one moment, or two watches | our app, opened once on each; each alert said there |
+| 24 | Muted with the ring on its way | nothing: the note that takes the alert's place never goes to the watch |
 
 - **The answer proves the buzz** **C**: the firmware confirms a message only after the app's callback has run (`app_message_inbox_receive`), and our
   watch code buzzes in that callback. So the buzz is asked for in the message itself (`RING`), never worked out from a new kind in the payload:

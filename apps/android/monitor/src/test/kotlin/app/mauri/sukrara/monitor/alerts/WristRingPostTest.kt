@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.WristRings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,6 +78,45 @@ class WristRingPostTest {
         nm.cancelAll()
         assertFalse(notifier.toWatch(AlertKind.LOW))
         assertEquals(0, nm.activeNotifications.size)
+    }
+
+    /** Android's list is behind for a moment (#427): what is over or muted may still be on it. */
+    @Test
+    fun whatWasMutedOrClearedStaysSoWhateverAndroidStillLists() {
+        ring()
+        val before = up
+        val id = AlertNotifier.idOf(low.kind.group)
+        notifier.showMuted(low.kind.group, Side.LOW, low.kind, now + 1800, AlertSettings(), now)
+        val note = up.extras.getCharSequence(Notification.EXTRA_TITLE)
+        assertFalse(notifier.toWatch(AlertKind.LOW))
+        assertEquals("the note stays", note, up.extras.getCharSequence(Notification.EXTRA_TITLE))
+        notifier.clear(low.kind.group)
+        nm.notify(id, before)
+        assertFalse(notifier.toWatch(AlertKind.LOW))
+        assertTrue("never told anew", phoneOnly)
+    }
+
+    /** A watch can give a ring back before its notification is up: the last ring's is no stand-in for it. */
+    @Test
+    fun aRingGivenBackBeforeItIsUpIsStillForTheWatchAfterwards() {
+        ring()
+        var early: Boolean? = null
+        lateinit var n: AlertNotifier
+        n =
+            AlertNotifier(
+                ctx,
+                locked = { true },
+                wrist =
+                    WristRings { _, _ ->
+                        early = n.toWatch(AlertKind.LOW)
+                        true
+                    },
+            )
+        n.show(low, AlertSettings(), false, null, 0, now)
+        assertEquals(false, early)
+        assertTrue(phoneOnly)
+        assertTrue("a moment later", n.toWatch(AlertKind.LOW))
+        assertFalse(phoneOnly)
     }
 
     @Test

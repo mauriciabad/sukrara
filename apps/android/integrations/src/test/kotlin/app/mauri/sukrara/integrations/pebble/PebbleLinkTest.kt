@@ -73,6 +73,9 @@ class PebbleLinkTest {
 
     /** The notifications given to the watch after all. */
     private val posted = mutableListOf<String>()
+
+    /** How often the notification is looked for before Android has it up. */
+    private var notYet = 0
     private val glucose =
         MutableStateFlow(
             GlucoseState(
@@ -138,7 +141,7 @@ class PebbleLinkTest {
             memory = memory,
             locked = { locked },
             otherWatch = { otherWatch },
-            post = { kind -> posted.add(kind) },
+            post = { kind -> if (notYet > 0) false.also { notYet-- } else posted.add(kind) },
         ).also {
             it.start(backgroundScope)
             wait(5)
@@ -713,6 +716,103 @@ class PebbleLinkTest {
             }
             wait(10)
             assertEquals(listOf("low"), posted)
+        }
+
+    @Test
+    fun ring19_givenBackBeforeTheNotificationIsUp_itGoesOnceItIs() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Face.id)
+            pebble.onTheWay = { pebble.screens["w1"] = null }
+            notYet = 2
+            assertTrue(link.ring("low"))
+            wait(30)
+            assertEquals(listOf("low"), posted)
+        }
+
+    @Test
+    fun ring20_theNextRingComesWhileOneWaits_theNotificationTellsBoth() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Face.id)
+            pebble.screens.clear()
+            pebble.tell()
+            wait(5)
+            assertTrue(link.ring("low"))
+            wait(300)
+            pebble.screens["w1"] = null
+            pebble.tell()
+            wait(1)
+            assertFalse("something else is open: the notification", link.ring("low"))
+            wait(30)
+            assertEquals("and not a second time", 0, rung.size + posted.size)
+        }
+
+    @Test
+    fun ring21_aVeryLowIsALowWhenTheWatchIsBack_itSaysTheLow() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Face.id)
+            pebble.screens.clear()
+            pebble.tell()
+            wait(5)
+            assertTrue(link.ring("very_low"))
+            wait(60)
+            glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf("low")))
+            wait(60)
+            pebble.screens["w1"] = PebbleApp.Face.id
+            pebble.tell()
+            wait(10)
+            assertEquals(listOf("w1" to "low"), rung)
+        }
+
+    @Test
+    fun ring22_aWorseOneRingsWhileTheFirstIsOnItsWay_onlyTheWorseIsLeftToTell() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Face.id)
+            pebble.takesMs = 10_000
+            assertTrue(link.ring("low"))
+            wait(3)
+            assertTrue(link.ring("very_low"))
+            wait(40)
+            assertEquals("one notification has both", listOf("very_low"), posted)
+        }
+
+    @Test
+    fun ring23_sukraraOpensForTwoAlertsOrOnTwoWatches_eachIsSaidThere() =
+        runTest {
+            settings.set(PebbleSettings.Opens, true)
+            val link = link()
+            for (w in listOf("w1", "w2")) opens(link, PebbleApp.App.id, w)
+
+            fun away() {
+                for (w in listOf("w1", "w2")) pebble.screens[w] = null
+                pebble.tell()
+                wait(5)
+                pebble.got.clear()
+            }
+            away()
+            pebble.onOpen = { w, uuid ->
+                backgroundScope.launch {
+                    delay(if (w == "w1") 1_000 else 3_000)
+                    pebble.screens[w] = uuid
+                    link.asks(uuid, w)
+                }
+            }
+            assertTrue(link.ring("low"))
+            wait(15)
+            assertEquals(listOf("w1" to "low", "w2" to "low"), rung.sortedBy { it.first })
+            assertEquals(0, posted.size)
+            away()
+            pebble.screens.remove("w2")
+            pebble.tell()
+            wait(5)
+            assertTrue(link.takes("low", true) && link.takes("falling_fast", true))
+            glucose.value = glucose.value.copy(alerts = glucose.value.alerts.copy(wristKinds = setOf("low", "falling_fast")))
+            wait(15)
+            assertEquals(listOf("falling_fast", "low"), rung.map { it.second }.sorted())
+            assertEquals(0, posted.size)
         }
 
     @Test

@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
@@ -169,7 +170,7 @@ class PebbleLink(
     private val writes = WatchWrites({ key?.get() }, entries, alerts, clock, ::trace)
 
     /**
-     * The rings no watch is known to have, each kind's newest by its number: on their way ([saying]), or waiting for a watch
+     * The rings no watch is known to have, each [place]'s newest by its number: on their way ([saying]), or waiting for a watch
      * (none was there, or a restart cut the way): decided again when one is.
      */
     private val owed = MutableStateFlow(emptyMap<String, Long>())
@@ -183,6 +184,8 @@ class PebbleLink(
     /** How many it has taken: an app that opens is both told of and asks, and one answer is enough. */
     private val given = ConcurrentHashMap<String, Int>()
     private val order = ConcurrentHashMap<String, Mutex>()
+
+    /** The apps being opened for a ring, by watch and app ([at]), until they ask for their data. */
     private val asked = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     private val again = MutableStateFlow(0)
 
@@ -388,7 +391,7 @@ class PebbleLink(
         // another version's question: the watch reads the head of any answer
         if (ask is PebbleAsk.Payload || (b[0].toInt() != PebblePlan.VERSION && ask == null)) {
             // opened for a ring: the ring brings the payload
-            val forRing = asked.remove(uuid.lowercase())?.complete(Unit) ?: false
+            val forRing = openedForRing(to, uuid)?.complete(Unit) ?: false
             // what is on its way to it at this moment, because Android said it opened, is its answer too
             val had = given[at(to, uuid)] ?: 0
             if (!forRing) scope?.launch(io) { payloadNow()?.let { deliver(app, to, uuid, it, unlessHas = had) } }
@@ -429,6 +432,16 @@ class PebbleLink(
         return here.singleOrNull { it.open.equals(uuid, ignoreCase = true) }?.id ?: watch
     }
 
+    /** The ring that opened [uuid] on [watch], if one did; under a name the link doesn't know ([named]), any that opened [uuid]. */
+    private fun openedForRing(
+        watch: String,
+        uuid: String,
+    ): CompletableDeferred<Unit>? {
+        asked.remove(at(watch, uuid))?.let { return it }
+        if (_state.value.watches.any { it.device.id == watch }) return null
+        return asked.keys.firstOrNull { it.endsWith(at("", uuid)) }?.let(asked::remove)
+    }
+
     /** One of Sukrara's apps opened or closed on a watch. */
     internal suspend fun moved() {
         if (refresh()) sendNow()
@@ -466,16 +479,17 @@ class PebbleLink(
         val s = _state.value
         val app = s.phoneApp
         // without the link, and with a watch that only the notification reaches, a ring is what it always was
-        if (!s.alerts || app == null || kind !in KINDS || otherWatch()) return false
+        if (!s.alerts || app == null || kind !in KINDS) return false
+        if (otherWatch()) return byNotification(kind)
         // contracts/alerts "On the wrist": what rings in the person's hand stays on the phone
         if (!locked) return true
-        if (s.answering != true) return false
+        if (s.answering != true) return byNotification(kind)
         val scope = scope ?: return false
         if (s.watches.isEmpty()) {
             owe(scope, kind)
             return true
         }
-        val ways = s.watches.map { way(s, it) ?: return false }
+        val ways = s.watches.map { way(s, it) ?: return byNotification(kind) }
         // the notification couldn't be built and its plain stand-in asks again (AlertNotifier.showPlain): the same ring
         val now = clock.now()
         if (owed.value[kind]?.let { it in saying } == true && takenAt[kind]?.let { now < it + SAME_RING } == true) return true
@@ -495,6 +509,15 @@ class PebbleLink(
         }
         return true
     }
+
+    /** The notification has [kind]'s ring for the watch: an older one of its [place] that no watch had is told with it. */
+    private fun byNotification(kind: String): Boolean {
+        val before = owed.getAndUpdate { it.without(kind) }
+        if (before != before.without(kind)) scope?.launch(io) { remember() }
+        return false
+    }
+
+    private fun Map<String, Long>.without(kind: String) = filterKeys { place(it) != place(kind) }
 
     private fun way(
         s: PebbleLinkState,
@@ -533,25 +556,36 @@ class PebbleLink(
         app: PebblePhoneApp,
         w: Way,
     ): String? {
-        val here = CompletableDeferred<Unit>()
-        val uuid = w.uuid.lowercase()
-        asked[uuid] = here
+        // two alerts of one moment open it once
+        val new = CompletableDeferred<Unit>()
+        val at = at(w.watch, w.uuid)
+        val here = asked.putIfAbsent(at, new) ?: new
         try {
-            if (!port.open(app, w.uuid, w.watch)) return null
+            if (here === new && !port.open(app, w.uuid, w.watch)) return null
             return withTimeoutOrNull(OPEN_MS) { here.await() }?.let { w.watch }
         } finally {
             // opened by the person later, it gets its payload as ever
-            asked.remove(uuid, here)
+            asked.remove(at, here)
         }
     }
 
-    private fun rings(p: Payloads): List<Any?> =
-        (p[WatchProfile.App]?.get("ring") as? List<*>).orEmpty().map { (it as? Map<*, *>)?.get("k") }
+    private fun rings(p: Payloads): List<String> =
+        (p[WatchProfile.App]?.get("ring") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("k") as? String }
 
-    /** The phone's notification, which was for the phone only, reaches the watch: seen meanwhile (unlocked, swiped), it doesn't. */
+    /**
+     * The phone's notification, which was for the phone only, reaches the watch: seen meanwhile (unlocked, swiped), it doesn't. A watch
+     * can give a ring back before Android has its notification up (#427), so it is looked for again for a moment; a newer ring of its
+     * [place] has a way of its own.
+     */
     private fun giveToNotification(kind: String) {
-        if (!locked()) return
-        trace("ring to the notification: ${if (runCatching { post.toWatch(kind) }.getOrDefault(false)) "up" else "over"}")
+        scope?.launch(io) {
+            for (wait in UP_MS) {
+                delay(wait)
+                if (!locked() || owed.value.keys.any { place(it) == place(kind) }) return@launch
+                if (runCatching { post.toWatch(kind) }.getOrDefault(false)) return@launch trace("ring to the notification: up")
+            }
+            trace("ring to the notification: over")
+        }
     }
 
     private fun owe(
@@ -561,7 +595,7 @@ class PebbleLink(
     ): Long {
         val ring = number.incrementAndGet()
         if (onItsWay) saying += ring
-        owed.update { it + (kind to ring) }
+        owed.update { it.without(kind) + (kind to ring) }
         scope.launch(io) { remember() }
         return ring
     }
@@ -588,8 +622,10 @@ class PebbleLink(
         val p = payloadNow() ?: return
         // nothing here suspends: a ring is owed or on its way at every moment
         for ((kind, ring) in owed.value) {
-            if (ring in saying || !paid(kind, ring) || kind !in rings(p) || !locked()) continue
-            if (!takes(kind, locked = true)) giveToNotification(kind)
+            if (ring in saying || !paid(kind, ring) || !locked()) continue
+            // what stands there now: a very low may have become a low since, which rings no more by itself
+            val now = rings(p).firstOrNull { place(it) == place(kind) } ?: continue
+            if (!takes(now, locked = true)) giveToNotification(now)
         }
     }
 
@@ -610,6 +646,14 @@ class PebbleLink(
                 .of
                 .map { it as String }
 
+        /** Which of the phone's alert notifications a kind is in (`:core:alerts` AlertGroup): one at a time in each. */
+        private fun place(kind: String) =
+            when (kind) {
+                "no_data" -> "no_data"
+                "falling_fast", "rising_fast" -> "rate"
+                else -> "level"
+            }
+
         private const val CHECK_MS = 60_000L
         private const val SETTLE_MS = 3_000L
         private const val RETRY_FIRST_MS = 15_000L
@@ -626,5 +670,8 @@ class PebbleLink(
         internal val RING_MS = Duration.ofSeconds(20).toMillis()
         private const val BACK_MS = 3_000L
         private val SAME_RING: Duration = Duration.ofSeconds(2)
+
+        /** The waits before each look for a ring's notification. */
+        private val UP_MS = longArrayOf(0, 500, 1_500, 3_000)
     }
 }
