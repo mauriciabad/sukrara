@@ -70,16 +70,25 @@ private final class LockedPhone {
         await slowly(turns)
     }
 
-    func slowly(_ turns: Int) async {
+    func tells(_ news: SourceNews...) { news.forEach(desk.tell) }
+
+    func slowly(_ turns: Int, each seconds: TimeInterval = turn) async {
         for _ in 0..<turns {
             await Task.yield()
-            clock.advance(by: Self.turn)
+            clock.advance(by: seconds)
             ios.pass()
         }
     }
 
     /// Sukrara's own timer, if it is due: iOS lets an app that was just woken run what it slept through.
     func timer() { if let at = wake.at, at <= clock.now { wake.ring() } }
+
+    /// *Stop* on the alarm: iOS silences it and tells Sukrara.
+    func stopAlarm() {
+        ios.ringing = [:]
+        center.alarmAnswered()
+        logic.alerts.tick()
+    }
 
     /// Nothing of Sukrara's runs; iOS goes on.
     func still(minutes: Double) {
@@ -96,6 +105,7 @@ private final class LockedPhone {
         }
     }
 
+    var alarms: [Date] { ios.alarmsToCome.values.map(\.at).sorted() }
     var shown: [String] { ios.delivered.values.map(\.title).sorted() }
 }
 
@@ -170,6 +180,54 @@ private final class LockedPhone {
         p.logic.alerts.perform(.mute(.low, minutes: 30))
         p.still(minutes: 15)
         #expect(p.sounded(since: then).isEmpty && p.ios.ringing.isEmpty)
+    }
+
+    /// The person answers the repeat that iOS rang with Sukrara asleep. What the answer changes stays on the Lock Screen: what is heard
+    /// later about that ring neither takes it away nor puts the older words in its place.
+    @Test(arguments: [20, 40]) func anAnswerToARingThatWasPlannedStays(_ secondsAfter: Int) async {
+        let p = await LockedPhone(byAlarm: false)
+        await p.reads(65)
+        p.still(minutes: 5 + Double(secondsAfter) / 60)
+        p.logic.alerts.perform(.remindLess(.low))
+        await p.slowly(6)
+        #expect(p.shown == ["Low"])
+        #expect(p.ios.delivered.values.map(\.categoryIdentifier) == [AlertNotificationIDs.alertRelaxedCategory])
+    }
+
+    /// Hours of made-up readings and answers, on an iPhone that does everything it wants to and on one that stands still after a turn or
+    /// two each time: the same rings at the same times, and in the end the same on the Lock Screen.
+    @Test(arguments: 0..<10) func aSlowPhoneRingsAsAFastOne(_ seed: Int) async {
+        var numbers = SeededNumbers(Date(timeIntervalSince1970: Double(seed)))
+        let (fast, slow) = (await LockedPhone(byAlarm: seed % 2 == 0), await LockedPhone(byAlarm: seed % 2 == 0))
+        for step in 0..<30 {
+            let minutes =
+                Double(
+                    [20, 40, 60, 60, 60, 60, 120, 290, 299, 301, 320, 340, 910, 1230].randomElement(using: &numbers)!)
+                / 60
+            let mgdl = [110, 110, 65, 64, 50, 50, 48, 200, 260].randomElement(using: &numbers)!
+            let what = Int.random(in: 0..<10, using: &numbers)
+            let turns = Int.random(in: 1...3, using: &numbers)
+            for p in [fast, slow] {
+                p.still(minutes: minutes)
+                switch what {
+                case 0: p.logic.alerts.perform(.mute(.low, minutes: 30))
+                case 1: p.logic.alerts.perform(.remindLess(.low))
+                case 2: p.logic.alerts.perform(.unmute(.low))
+                case 3: p.timer()
+                case 4: p.stopAlarm()
+                default: p.tells(.answered(p.clock.now), .readings([p.reading(mgdl)]))
+                }
+                if p === fast { await p.awake() } else { await p.slowly(turns, each: 0) }
+            }
+            #expect(
+                slow.sounded(since: .distantPast) == fast.sounded(since: .distantPast), "step \(step): \(what) \(mgdl)")
+            guard slow.ios.sounded == fast.ios.sounded else { return }
+        }
+        await slow.awake()
+        await fast.awake()
+        #expect(slow.shown == fast.shown)
+        #expect(Set(slow.ios.toCome.keys) == Set(fast.ios.toCome.keys))
+        #expect(slow.alarms == fast.alarms)
     }
 
     /// Each thing given to iOS takes its time too: a reading gives it the plan once, not once for each thing the rules hear with it.

@@ -87,6 +87,8 @@ final class PhoneCenter: NotificationPosting {
     private var newestPlan = 0
     /// The number of each place's newest ring. An older one, or one whose alert went, does nothing more.
     private var rings: [String: Int] = [:]
+    /// The number of what was last posted there, with a sound or without.
+    private var posts: [String: Int] = [:]
     /// The places whose alert went: a notification still on its way there goes too.
     private var gone: Set<String> = []
     /// The alarms iOS hasn't answered for yet.
@@ -216,6 +218,8 @@ final class PhoneCenter: NotificationPosting {
     private func post(_ request: UNNotificationRequest) async -> (any Error)? {
         let content = request.content
         let place = request.identifier
+        posts[place, default: 0] += 1
+        let post = posts[place]
         // the same alert's value, or shown again
         guard content.interruptionLevel != .passive else { return await show(request) }
         rings[place, default: 0] += 1
@@ -237,6 +241,8 @@ final class PhoneCenter: NotificationPosting {
             book.planned[id] = nil
             return await ring(request)
         }
+        // what came meanwhile shows it already, with newer words
+        guard posts[place] == post else { return nil }
         if planned.alarm {
             book.alarm = .init(id: Self.alarmID(id), place: place, kind: planned.kind, at: planned.at)
         }
@@ -415,7 +421,8 @@ final class PhoneCenter: NotificationPosting {
         newestPlan += 1
         let mine = newestPlan
         let now = clock.now
-        let alarms = system.alarmsAllowed ? system.alarms() ?? [:] : [:]
+        let isAllowed = system.alarmsAllowed
+        let alarms = isAllowed ? system.alarms() ?? [:] : [:]
         let wanted = Set(notes.map(\.id))
         let moving = Set(notes.map { Self.place(of: $0.content) }).intersection(Self.movesOn)
         let old = book.planned.filter { $0.value.at > now && !wanted.contains($0.key) && !leaving.contains($0.key) }
@@ -427,7 +434,7 @@ final class PhoneCenter: NotificationPosting {
         for note in notes where note.at > now {
             let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
             let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
-            let isAlarm = kind != nil && system.alarmsAllowed && far
+            let isAlarm = kind != nil && isAllowed && far
             let id = Self.alarmID(note.id)
             // the alarm shows no value and no reason: a new one in the notification doesn't touch it
             let sounds = [Self.alarmTitle(note.content), note.content.userInfo[Notifier.soundKey] as? String ?? ""]

@@ -1167,7 +1167,8 @@ final class Line {
     private func go() {
         guard let idle, !isGoing, !work.isEmpty else { return }
         isGoing = true
-        Task {
+        // whoever added it: a reading isn't handled in passing
+        Task(priority: .userInitiated) {
             while !work.isEmpty {
                 await work.removeFirst()()
                 waiting -= 1
