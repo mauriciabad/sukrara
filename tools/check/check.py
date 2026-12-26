@@ -1532,6 +1532,8 @@ def check_settings(ch, rep):
         # the iPhone has what a person can set there: whether it must have it is its feature's word (parity-features)
         places = on + (["iphone"] if s.get("iphone") else [])
         on = on or places
+        if "iphoneNo" in s and (s.get("iphone") or len(str(s["iphoneNo"]).strip()) < 10):
+            rep.add("FAIL", "settings", "setting %s: 'iphoneNo' says why the iPhone has none of it, and then it has no 'iphone' place." % sid)
         only = s.get("only") or {}
         if not on:
             rep.add("FAIL", "settings", "setting %s is on no platform." % sid)

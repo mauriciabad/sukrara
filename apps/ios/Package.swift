@@ -29,7 +29,7 @@ let package = Package(
             ] + (kotlin ? ["SukraraKotlin"] : []),
             path: "App",
             // the app puts the parts together with what only iOS has
-            exclude: ["Live/Live.swift", "Mac/FlowLine.swift"],
+            exclude: ["Live/Live.swift", "Mac/FlowLine.swift", "Texts"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
                 "Outside/LookNotice.swift", "Outside/LockedStart.swift",

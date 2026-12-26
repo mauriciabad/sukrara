@@ -317,14 +317,14 @@ private enum PenNumber {
 
     var spec: NumberSpec {
         switch self {
-        case .penPrimeBelow: SettingsSpec.Numbers.penPrimeBelow
-        case .penCluster: SettingsSpec.Numbers.penCluster
-        case .penPrimeBefore: SettingsSpec.Numbers.penPrimeBefore
-        case .penPending: SettingsSpec.Numbers.penPending
-        case .penMatch: SettingsSpec.Numbers.penMatch
-        case .penMatchUnits: SettingsSpec.Numbers.penMatchUnits
-        case .penMatchShare: SettingsSpec.Numbers.penMatchShare
-        case .penOffer: SettingsSpec.Numbers.penOffer
+        case .penPrimeBelow: SettingsSpec.penPrimeBelow
+        case .penCluster: SettingsSpec.penCluster
+        case .penPrimeBefore: SettingsSpec.penPrimeBefore
+        case .penPending: SettingsSpec.penPending
+        case .penMatch: SettingsSpec.penMatch
+        case .penMatchUnits: SettingsSpec.penMatchUnits
+        case .penMatchShare: SettingsSpec.penMatchShare
+        case .penOffer: SettingsSpec.penOffer
         }
     }
 }
