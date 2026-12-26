@@ -38,7 +38,8 @@
         func stop() { fill.stop() }
         func network(isOnline: Bool) { fill.network(isOnline: isOnline) }
         func removed() async {
-            await withCheckedContinuation { done in fill.removed { done.resume() } }
+            // from a thread of Kotlin's
+            await withCheckedContinuation { done in fill.removed { @Sendable in done.resume() } }
         }
     }
 

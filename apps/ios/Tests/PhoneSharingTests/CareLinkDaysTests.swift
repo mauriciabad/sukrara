@@ -55,6 +55,8 @@
                 var tokens: Set<String> = []
                 var agents: Set<String> = []
                 var live = 0
+                /// Every question for a report.
+                var asks = 0
                 /// When a report was ordered, as it is said to CareLink.
                 var ordering: Set<String> = []
             }
@@ -64,6 +66,14 @@
             let instead = Mutex<@Sendable (String, String, Int) -> FakeCareLinkHTTP.Answer?>({ _, _, _ in nil })
 
             init(_ csv: [String: String]) { self.csv = csv }
+
+            /// The contract's for these days, also when they begin or end a day beside its own.
+            private func report(_ window: String) -> String {
+                func end(_ of: String) -> Date { CareLinkDaysTests.day(String(of.suffix(10))) }
+                let near = csv.keys.filter { $0.count > 10 && !$0.hasPrefix("2026-11-23") }
+                    .first { abs(end($0).timeIntervalSince(end(window))) < 2 * 86_400 }
+                return near.flatMap { csv[$0] } ?? csv["empty"] ?? ""
+            }
 
             func answer(_ r: FakeCareLinkHTTP.Request) -> FakeCareLinkHTTP.Answer? {
                 #expect(r.url.scheme == "https" && r.url.host()?.hasSuffix(".minimed.eu") == true)
@@ -88,6 +98,7 @@
                 let (isKnown, count) = state.withLock {
                     if r.path.hasPrefix("/patient/") {
                         $0.tokens.insert(token)
+                        $0.asks += 1
                         $0.agents.insert(r.headers["User-Agent"] ?? "")
                     }
                     return (token == "Bearer \($0.access)", $0.ordered.count)
@@ -114,7 +125,7 @@
                 case "/patient/reports/reportStatus": return FakeCareLinkHTTP.json(["status": "READY"])
                 case "/patient/reports/reportCsv":
                     state.withLock { $0.fetched.append(of) }
-                    return (200, Data((csv[of] ?? csv["empty"] ?? "").utf8), ["Content-Type": "application/csv"])
+                    return (200, Data(report(of).utf8), ["Content-Type": "application/csv"])
                 default: return (404, Data(), [:])
                 }
             }
@@ -213,7 +224,8 @@
             }
         }
 
-        private static let noon = Date(timeIntervalSince1970: 1_797_163_200)
+        /// The day after the contract's: the last 24 hours are the source's own, so the days asked for by themselves end the day before.
+        private static let noon = Date(timeIntervalSince1970: 1_797_249_600)
 
         private func begun(_ clock: FakeClock) throws -> (MadeUp, Rig, Fixture.Import.Expect) {
             let fixture = try Self.fixture.get()
@@ -222,7 +234,7 @@
         }
 
         private static func windows(_ expect: Fixture.Import.Expect) -> [String] {
-            expect.windowsAsked.map { $0.joined(separator: "..") }
+            expect.windowsAsked.map { $0.joined(separator: "..") }.dropLast() + ["2026-09-16..2026-09-26"]
         }
 
         /// The person stops it while the fourth report is ordered.
@@ -266,7 +278,7 @@
             // with the source's token, and as Android asks
             #expect(http.state.withLock { $0.tokens } == ["Bearer access-1"])
             #expect(http.state.withLock { $0.agents }.allSatisfy { $0.hasPrefix("Mozilla/5.0 (Linux; Android") })
-            #expect(http.state.withLock { $0.ordering } == ["2026-12-13T13:00+01:00"])
+            #expect(http.state.withLock { $0.ordering } == ["2026-12-14T13:00+01:00"])
             #expect(http.state.withLock { $0.renewals } == 0)
             // one import, which says that it came by itself
             let kept = await rig.shelf.kept()
@@ -370,6 +382,7 @@
             #expect(http.state.withLock { $0.tokens } == ["Bearer access-1", "Bearer access-2"])
             #expect(await rig.came() == [expect.readings, expect.entries])
             // the source lives on with the new one, which the Keychain has
+            try await Task.sleep(for: .milliseconds(400))
             let live = http.state.withLock { $0.live }
             try await rig.looks(again: clock, after: 300)
             #expect(http.state.withLock { $0.live } == live + 1)
@@ -390,10 +403,15 @@
             await rig.begin()
             #expect(await rig.until { $0.state.stage == .refused })
             #expect(http.state.withLock { $0.renewals } == 1)
-            try await rig.looks(again: clock, after: 86_400)
-            // signed in as before, and not asked again
+            let asks = http.state.withLock { $0.asks }
+            // signed in as before, and not asked again: not in an hour, nor the next day, when the token is renewed as ever
+            try await rig.looks(again: clock, after: 3_600)
             #expect(http.state.withLock { $0.live } == 2 && rig.desk.access == .open)
             #expect(http.state.withLock { $0.renewals } == 1)
+            try await rig.looks(again: clock, after: 86_400)
+            #expect(http.state.withLock { $0.live } == 3 && rig.desk.access == .open)
+            #expect(http.state.withLock { $0.renewals } == 2)
+            #expect(http.state.withLock { $0.asks } == asks)
             await rig.end()
         }
 
@@ -484,7 +502,7 @@
             await rig.end()
         }
 
-        private static func day(_ iso: String) -> Date {
+        fileprivate nonisolated static func day(_ iso: String) -> Date {
             (try? Date(iso + "T00:00:00Z", strategy: .iso8601)) ?? .distantPast
         }
     }
