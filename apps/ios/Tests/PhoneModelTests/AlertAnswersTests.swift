@@ -205,6 +205,24 @@ import Testing
         #expect(!p.ios.ringing.isEmpty)
     }
 
+    /// The same by *Stop* on the newest, and by *Forget This Sensor*.
+    @Test(arguments: [true, false]) func allThatIOSRangEndWithStop(isForget: Bool) async throws {
+        var settings = AlertSettings()
+        settings[.noData].alarm = true
+        let p = await Pocket(settings)
+        await p.read(120)
+        p.sleep(2 * 60 * 60)
+        #expect(p.ios.ringing.count > 1)
+        if isForget {
+            await p.forgets()
+        } else {
+            let newest = try #require(p.ios.ringing.values.max { $0.at < $1.at }?.id)
+            p.ios.ringing[newest] = nil
+            await p.stopped(newest)
+        }
+        rings(p, [])
+    }
+
     /// The low's notification is under a finger, or its field is typed in, when a very low comes: its alarm is with iOS and hasn't sounded.
     @Test(arguments: [open, treatment, less, "typed"]) func anAnswerToTheLowEndsNoVeryLowNobodyHeard(_ action: String)
         async
