@@ -167,6 +167,8 @@ but SDK 4.44 has no call that reads them. Text size: `preferred_content_size()`,
 | **Tilt**: clock / value (Barlow Condensed) | 47 / 78 | 47 / 78 | 38 / 55 | 38 / 55 |
 | **Dial**: value (Atkinson) | 24 | 33 | 19 | 19 |
 
+In mm the value is 6.2 (Hills) and 9.8 (Tilt) on the Time 2, 6.2 and 9.9 on the Round 2, 5.3 and 7.9 on the 2 Duo, 4.7 and 7.8 on the Time Round. Sukrara Aura's is 4.6.
+
 - **Hills**: the land is the last 3 h and ends at the last reading. The sun, at night the moon, stands at the last reading; what lies beyond it is pale and leans with the trend, and is there only while the
   value is current. Over 180 there is snow, under 70 water. Treatments are flags. The ground in front is the field of the ranges.
 - **Tilt**: the seam between clock and value leans with the trend, as far as it can without touching a digit. Clock and value stand on the side where the lean leaves room; they change sides only once the trend
