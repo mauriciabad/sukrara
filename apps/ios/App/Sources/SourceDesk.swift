@@ -447,6 +447,11 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     private static let ownSensor = "sensor-own"
 
+    func stored(of history: String) async -> (any ReadingsStoring)? {
+        guard let current, self.history(current.read) == history else { return nil }
+        return await (current.source as? NightscoutLive)?.source.store
+    }
+
     /// The history a source reads, known before it says so; nil = it says so itself.
     private func history(_ read: SourceChoice.Read) -> String? {
         switch read.kind {

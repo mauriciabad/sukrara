@@ -6329,7 +6329,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
   Glucose*). The last 24 h fill by themselves (LibreLinkUp's last 12). A Nightscout site's older days come after its newest
-  reading and reach the card's metrics too.
+  reading, the first time everything it has: the last 90 days reach the card's metrics too, and the years before stay in the source's own
+  files, where home's graph, the report and an export look (`WithOlder`). No alert rule hears of them.
 
 **States and exits**: *In use* → *Change Source*, *Sign Out* / *Disconnect* (asked first; the readings stay). *Next, waiting* →
 *Don't Change*, or *Cancel Request* for an invite. *In trouble* → its button here, *Go to Source* on home. *Kept of someone no
@@ -6623,18 +6624,29 @@ way back to another phone. Written and tested; Sensor End and its notifications 
   account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
   readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
-- **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
-  and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
-  2 or 4 h or *Never*, not in the night, for 3 days. The night is the alerts' (*Starts* and *Ends* of
-  [Night Alerts](#night-alerts-automatic-mute-and-sounds-iphone), also while those are off).
+- **Sensor End** (`sensor.reminders`, Android's defaults): when this sensor ends; up to 6 reminders, days before at a time or hours
+  before (3 days, 1 day and the end day at 9:00), each written with *Next: Tue 29 Dec, 09:00* for the sensor that is on, or that it is
+  past for this one, or that it is there already (`SensorEndPlan.fate`, the same rule as what iOS is given); *Remind the Evening Before* an
+  end in the night; *Sensor ended* when its readings stop, then every 1 to 12 h or *Never*, not in the night, for 3 days. The night is the
+  alerts' (*Your Night* opens [Night Alerts](#night-alerts-automatic-mute-and-sounds-iphone); its hours hold also while those are off).
+  Android's *Remind at first unlock* isn't there: iOS tells no app that the iPhone was unlocked, so a reminder comes at its time.
+- **Countdown Starts** (`sensor.countdownHours`, 1 to 24 h before the end, 8 as standard): when the card's days left turn into a ring that
+  runs out; a followed person's while theirs show.
 - They wait in iOS, so they come with Sukrara closed: ordinary notifications, which silent mode and a Focus hold back. An iPhone
   that hadn't read the sensor for 12 h before its end says nothing: No Readings has rung by then.
 - With any other source the scan is greyed and there are no reminders; *Sensor ended* follows the alert rules ([Sensor reminders
-  and countdowns](#sensor-reminders-and-countdowns)). No countdown, no *Sensor ready* notice, no calendar.
+  and countdowns](#sensor-reminders-and-countdowns)). No countdown, no *Sensor ready* notice.
+- **Calendar** (`SensorCalendar`, `sensorCalendar.on`, off by default): *Add Sensor End to Calendar* puts one event of 30 minutes, free, at the end of
+  each sensor of one's own, whatever source tells of it, into the calendar iPhone uses for new events. iOS's **write-only access**: Sukrara can
+  add, and neither see the calendar nor change or delete what it added. So unlike [Android's](#sensor-end-in-calendar) there is no calendar of its own, no
+  choice of one, and an event stays when the sensor is changed before its time or this is turned off; the page and the event say so, and
+  *Show in Calendar* leads to it. A sensor told again, or with its start corrected by minutes, gets no second one.
 
-**States and exits**: *A reminder set* → tap it to change it, *Delete Reminder* or a swipe. *Six of them* → *Add Reminder* is
-greyed. *Notifications off* → all greyed, *Open Settings*. *Sensor ended, coming back* → a new sensor, *Never*, or 3 days; the
-first one has no switch. *Forgotten* → *Scan Your Sensor*, here and on home.
+**States and exits**: *A reminder set* → tap it to change it, *Delete Reminder* or a swipe, each with *Undo* for some seconds. *The same one twice* → a
+line says so and ✓ keeps nothing. *Six of them* → *Add Reminder* is
+greyed. *Notifications off* → all but the calendar greyed, *Open Settings*. *Sensor ended, coming back* → a new sensor, *Never*, or 3 days; the
+first one has no switch. *Calendar on* → the same switch; its event → *Show in Calendar*, deleted there. *Calendar refused*, or taken away later → off
+and greyed with *Open Settings*. *The calendar takes no event* → it says so, and the switch is off. *Somebody else is followed* → greyed, *Only for a sensor of your own*. *Forgotten* → *Scan Your Sensor*, here and on home.
 
 ## Settings (iPhone)
 
@@ -6648,7 +6660,11 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   bounce that is no new alert (theirs while *Settings From* is the followed person), how long *Mute* lasts, how often *Repeat Less*
   repeats, and when both end; *Reset Fine-Tuning* asks first. A longer wait before a low asks first too (*Alert later for a low?*, with whether a very low waits as well), here and when the
   followed person's settings bring it. A settings file changes none of them. *Where Alerts Ring* and *High That Won't Come Down*
-  ([below](#insulin-pump-iphone)) are for who wears a pump.
+  ([below](#insulin-pump-iphone)) are for who wears a pump. Last on the page is **Last 24 Hours** (`PastAlerts`, Android's
+  [Lately](#alerts), `AlertNotes`), with how many alerts there were: each alert's first ring and each other level inside it with its glucose and time, its end,
+  what was muted, unmuted or set to repeat less, a Mute that ended by itself, and a very low that nobody answered, here or on the followed person's phone. What iOS
+  rang while Sukrara was closed is listed at its own time. Repeats aren't lines. A line leaves after 24 hours, and all of them once somebody else's
+  glucose is read. The list is written after an alert has rung, and no rule reads it.
 - **The card's pages** (`CardPages`, `App/Look`) have the card on top, drawn by the renderer: an *Example* with the person's
   settings, or *Your Data*, one tap apart from page to page. They change it at once; a change that couldn't be kept goes back with the
   reason. **Readings**: the unit, **Trend Arrow** and where each of the six ranges begins, from round numbers that keep them in order.

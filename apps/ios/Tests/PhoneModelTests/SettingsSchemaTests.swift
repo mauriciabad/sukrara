@@ -40,9 +40,9 @@ struct SettingsSchemaTests {
         // iOS keeps a widget's own choices with it (`WidgetChoices`)
         #expect(
             stores.isSuperset(of: [
-                "alerts", "look", "activity", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens",
-                "sending",
-                "sendingNightscout", "sendingTidepool", "widget",
+                "alerts", "look", "activity", "sensorEnd", "sensorCalendar", "settings", "source", "pump", "keychain",
+                "health",
+                "pens", "sending", "sendingNightscout", "sendingTidepool", "widget",
             ]))
     }
 
@@ -147,6 +147,11 @@ struct SettingsSchemaTests {
         for row in try places("pump") where row.preset != nil && row.id != "pump.sets" {
             #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
         }
+    }
+
+    @Test func sensorCalendar() throws {
+        let stored = try object(try JSONEncoder().encode(SensorCalendar.Kept()))
+        for row in try places("sensorCalendar") { #expect(stored[row.key] as? Bool == false, "\(row.id)") }
     }
 
     @Test func source() throws {

@@ -116,6 +116,7 @@ final class Told {
     var alerts: [AlertPayload] = []
     var wearer: FollowerSnapshot?
     var forgotten: [String] = []
+    var olderStored = 0
     /// Whose readings were open at each scan.
     var scans: [String?] = []
 
@@ -144,6 +145,7 @@ final class Told {
         case .stored(let done): done()
         case .forgotten(let id): forgotten.append(id)
         case .scanned: scans.append(history)
+        case .olderStored: olderStored += 1
         case .answered, .worn, .resent: break
         case .said(_, let done): done()
         }

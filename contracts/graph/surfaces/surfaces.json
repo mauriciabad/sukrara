@@ -519,6 +519,10 @@
     "api": "mac",
     "value_text_ok": [
       {
+        "path": "apps/ios/App/Model/PastAlertWords.swift",
+        "why": "the glucose an alert of the last day rang for, with its time beside it: long past and never struck, as in Android's Lately; written by Freshness.valueText"
+      },
+      {
         "path": "apps/ios/App/Parts/KindMark.swift",
         "why": "the glucose at a logged entry's time (GlucoseThen), long past and never struck, as in the Mac's log: written by Freshness.valueText and spoken by GlucoseCard.spokenReading"
       },

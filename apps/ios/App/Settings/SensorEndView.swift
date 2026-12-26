@@ -6,8 +6,8 @@ import SukraraCore
 import SwiftUI
 import UIKit
 
-/// Settings › Sensor › Sensor End: when this iPhone reminds of the end of the sensor it reads, and how often of one that
-/// has ended.
+/// Settings › Sensor › Sensor End: when this iPhone reminds of the end of the sensor it reads, how often of one that has ended, and
+/// when the card counts its last hours.
 struct SensorEndView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -15,6 +15,8 @@ struct SensorEndView: View {
     @State private var draft: SensorEndSettings?
     @State private var problem: Problem?
     @State private var editing: Edited?
+    /// Just deleted: offered back for some seconds.
+    @State private var deleted: SensorEndSettings.Reminder?
 
     private struct Edited: Identifiable {
         /// nil = a new one.
@@ -32,22 +34,33 @@ struct SensorEndView: View {
             now.reminders.count < SensorEndSettings.most, "\(SensorEndSettings.most) reminders at most")
         List {
             Section {
+                LabeledContent {
+                    Text(verbatim: ends)
+                } label: {
+                    Text(.history("This Sensor"))
+                }
+            }
+            Section {
                 if now.reminders.isEmpty { Text("No reminders").foregroundStyle(.secondary) }
                 ForEach(now.reminders, id: \.self) { reminder in
                     Button {
                         editing = Edited(before: reminder)
                     } label: {
                         LabeledContent {
-                            if reminder.hours == nil { Text(verbatim: Self.time(reminder.minute)) }
+                            if reminder.hours == nil {
+                                Text(verbatim: Self.time(reminder.minute))
+                            } else if case .comes(let at) = SensorEndPlan.fate(
+                                of: reminder, model.sensor, now: model.now)
+                            {
+                                Text(verbatim: Self.moment(at))
+                            }
                         } label: {
                             Text(Self.day(reminder)).foregroundStyle(Color.primary)
                         }
                     }
                     .greyed(quiet)
                 }
-                .onDelete { gone in
-                    set { $0.set(now.reminders.enumerated().filter { !gone.contains($0.offset) }.map(\.element)) }
-                }
+                .onDelete { gone in if let i = gone.first { delete(now.reminders[i]) } }
                 Button("Add Reminder", systemImage: "plus") { editing = Edited() }.greyed(quiet ?? isFull)
             } header: {
                 Text("Reminders")
@@ -66,9 +79,22 @@ struct SensorEndView: View {
                     Text("For an end during the night, at \(Self.time(evening))")
                 }
                 .greyed(quiet)
+                NavigationLink {
+                    YourNight(model: model)
+                } label: {
+                    LabeledContent {
+                        let night = model.alerts.rules.night
+                        Text(verbatim: "\(Self.time(night.from)) – \(Self.time(night.to))")
+                    } label: {
+                        Text(.history("Your Night"))
+                    }
+                }
             } header: {
                 Text("Night")
+            } footer: {
+                Text(.history("The hours of Night Alerts, also while those are off."))
             }
+            CountdownSection()
             Section {
                 Picker(
                     "Remind Again",
@@ -92,13 +118,30 @@ struct SensorEndView: View {
             } footer: {
                 Text("“Sensor ended” comes back until you start a new one, never in your night.")
             }
+            SensorCalendarSection()
         }
         .navigationTitle("Sensor End")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { edited in
-            ReminderEditor(before: edited.before) { new in
-                set { $0.set(now.reminders.filter { $0 != edited.before } + [new].compactMap(\.self)) }
+            ReminderEditor(before: edited.before, others: now.reminders.filter { $0 != edited.before }) { new in
+                if let new {
+                    set { $0.set(now.reminders.filter { $0 != edited.before } + [new]) }
+                } else if let before = edited.before {
+                    delete(before)
+                }
             }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if let deleted {
+                UndoneBar(text: Text(.history("Reminder Deleted"))) {
+                    set { $0.set(now.reminders + [deleted]) }
+                    withAnimation { self.deleted = nil }
+                }
+            }
+        }
+        .task(id: deleted) {
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { withAnimation { deleted = nil } }
         }
         .problemAlert($problem)
     }
@@ -120,10 +163,28 @@ struct SensorEndView: View {
     /// Two hours before the night begins (`SensorEndPlan`).
     private var evening: Int { (model.alerts.rules.night.from + 1440 - 120) % 1440 }
 
-    /// The presets, and the one in force when it is another.
-    private var repeats: [Int] {
-        let presets = SettingsSpec.endedRepeatHours.presets.map { Int($0) }
-        return presets.contains(now.endedRepeatHours) ? presets : (presets + [now.endedRepeatHours]).sorted()
+    /// 0 = never, and every number of hours it can be.
+    private var repeats: [Int] { [0] + Array(1...Int(SettingsSpec.endedRepeatHours.max)) }
+
+    /// When the sensor that is on ends, or why nobody can say.
+    private var ends: String {
+        guard model.followed.whose == .yours, let sensor = model.sensor, sensor.end.isFinite else {
+            return String(localized: .history("No sensor yet"))
+        }
+        let at = Date(timeIntervalSince1970: sensor.endedAt ?? sensor.end)
+        return sensor.endedAt == nil && at > model.now
+            ? String(localized: .history("Ends \(Self.moment(at))"))
+            : String(localized: .history("Ended \(Self.moment(at))"))
+    }
+
+    private func delete(_ reminder: SensorEndSettings.Reminder) {
+        set { $0.set(now.reminders.filter { $0 != reminder }) }
+        withAnimation { deleted = reminder }
+    }
+
+    /// "Wed 30 Dec, 14:30".
+    static func moment(_ at: Date) -> String {
+        at.formatted(.dateTime.weekday().day().month()) + ", " + Clock.time(at)
     }
 
     static func day(_ reminder: SensorEndSettings.Reminder) -> LocalizedStringKey {
@@ -136,20 +197,68 @@ struct SensorEndView: View {
     }
 }
 
-/// One reminder: a day and its time, or so many hours before the end.
+/// Night Alerts, whose hours are the night here too.
+private struct YourNight: View {
+    @State private var draft: AlertsDraft
+
+    init(model: AppModel) { draft = AlertsDraft(model) }
+
+    var body: some View { NightAlertsView(draft: draft).alertsPages(draft).changesAlerts(draft) }
+}
+
+/// *Countdown Starts* (`sensor.countdownHours`): from when on the card's sensor mark is a ring that runs out.
+private struct CountdownSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var draft: LookDraft?
+
+    var body: some View {
+        let theirs = Greyed.unless(!model.alerts.mirroring, "Comes from their phone")
+        Section {
+            if let draft {
+                @Bindable var draft = draft
+                Picker(selection: $draft.look.config.countdownHours) {
+                    ForEach(1...Int(SettingsSpec.countdownHours.max), id: \.self) { hours in
+                        Text("\(hours) hours before the end").tag(hours)
+                    }
+                } label: {
+                    Text(.history("Countdown Starts"))
+                }
+                .greyed(theirs)
+            }
+        } header: {
+            Text(.history("On the Card"))
+        } footer: {
+            if let theirs {
+                Text(theirs.reason)
+            } else {
+                Text(.history("The sensor's days left turn into a ring that runs out, wherever the card shows them."))
+            }
+        }
+        .onAppear { if draft == nil { draft = LookDraft(model) } }
+        .problemAlert(Binding(get: { draft?.problem }, set: { draft?.problem = $0 }))
+    }
+}
+
+/// One reminder: a day and its time, or so many hours before the end, and when that is for the sensor that is on.
 private struct ReminderEditor: View {
     let before: SensorEndSettings.Reminder?
+    let others: [SensorEndSettings.Reminder]
     /// nil = it goes.
     let keep: (SensorEndSettings.Reminder?) -> Void
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var isByHours: Bool
     @State private var days: Int
     @State private var time: Date
     @State private var hours: Int
+    /// Pressed ✓ with one that is there already.
+    @State private var refusals = 0
 
-    init(before: SensorEndSettings.Reminder?, keep: @escaping (SensorEndSettings.Reminder?) -> Void) {
-        self.before = before
-        self.keep = keep
+    init(
+        before: SensorEndSettings.Reminder?, others: [SensorEndSettings.Reminder],
+        keep: @escaping (SensorEndSettings.Reminder?) -> Void
+    ) {
+        (self.before, self.others, self.keep) = (before, others, keep)
         let minute = before.flatMap { $0.hours == nil ? $0.minute : nil } ?? SensorEndSettings.Reminder.nine
         isByHours = before?.hours != nil
         days = before?.days ?? Int(SettingsSpec.reminderDays.default)
@@ -167,14 +276,27 @@ private struct ReminderEditor: View {
                     }
                     .pickerStyle(.segmented)
                     if isByHours {
-                        Stepper(value: $hours, in: 1...Int(SettingsSpec.reminderHours.max)) {
-                            Text("\(hours) hours before the end")
+                        Picker("Hours Before", selection: $hours) {
+                            ForEach(1...Int(SettingsSpec.reminderHours.max), id: \.self) { hours in
+                                Text("\(hours) hours before the end").tag(hours)
+                            }
                         }
+                        .pickerStyle(.wheel)
                     } else {
                         Stepper(value: $days, in: 0...Int(SettingsSpec.reminderDays.max)) {
                             Text(SensorEndView.day(.init(days: days)))
                         }
                         DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                    }
+                } footer: {
+                    if isTwice {
+                        Text(.history("You have this reminder already.")).foregroundStyle(.low)
+                    } else {
+                        switch SensorEndPlan.fate(of: reminder, model.sensor, now: model.now) {
+                        case .comes(let at): Text(.history("Next: \(SensorEndView.moment(at))"))
+                        case .passed: Text(.history("Past for this sensor: it comes from the next one on."))
+                        case nil: EmptyView()
+                        }
                     }
                 }
                 if before != nil {
@@ -191,16 +313,23 @@ private struct ReminderEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
+                    // never dimmed: the line under it says what is wrong
                     Button(role: .confirm) {
+                        if isTwice { return refusals += 1 }
                         keep(reminder)
                         dismiss()
                     }
+                    .tint(.prominent)
                 }
             }
         }
+        .sensoryFeedback(.error, trigger: refusals)
+        .sensoryFeedback(.selection, trigger: isByHours)
         .presentationDetents([.medium, .large])
         .takesFiles()
     }
+
+    private var isTwice: Bool { others.contains(reminder) }
 
     private var reminder: SensorEndSettings.Reminder {
         if isByHours { return .init(hours: hours) }
