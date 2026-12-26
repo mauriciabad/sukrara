@@ -398,7 +398,7 @@ nonisolated enum Words {
     }
 
     /// "Low at Night", "Mute Lows After Carbs", "Sensor End".
-    static func name(_ way: QuieterWay) -> String {
+    @MainActor static func name(_ way: QuieterWay) -> String {
         switch way.what {
         case .alert(let kind, .always): alert(kind)
         case .alert(let kind, .day): String(localized: "\(alert(kind)) by Day")
@@ -414,13 +414,13 @@ nonisolated enum Words {
         case .bounces: String(localized: .settings("Ignore Bounces Within"))
         case .sensorEnded: String(localized: .history("Sensor Ended"))
         case .pumpAlarms(let gone):
-            gone.sorted { $0.rawValue < $1.rawValue }.map(AlertText.preferred().pumpHeadline).formatted(
+            gone.sorted { $0.rawValue < $1.rawValue }.map { AlertText.preferred().pumpHeadline($0) }.formatted(
                 .list(type: .and))
         }
     }
 
     /// How it comes then, and how it does now where that is something else than "more".
-    static func change(_ way: QuieterWay, _ unit: GlucoseUnit) -> (then: String, now: String?) {
+    @MainActor static func change(_ way: QuieterWay, _ unit: GlucoseUnit) -> (then: String, now: String?) {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
@@ -430,7 +430,8 @@ nonisolated enum Words {
     }
 
     /// How it is, or will be: "Below 60 mg/dL · every 30 min".
-    private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String {
+    @MainActor private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String
+    {
         parts.map { part in
             switch (part, way.what) {
             case (.instead(let kind), _): alert(kind)

@@ -79,7 +79,7 @@ nonisolated struct SetUpFacts: Equatable, Sendable {
         switch sharing.state {
         case .never: true
         case .sharing: sharing.followers.isEmpty && sharing.invites.isEmpty && sharing.requests.isEmpty
-        case .starting, .notYours, .unreadable, .elsewhere: false
+        case .starting, .notYours, .unreadable, .older, .elsewhere: false
         }
     }
 

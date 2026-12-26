@@ -74,7 +74,7 @@ final class Live {
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
             isMadeUp: isMadeUp, shares: shares, cloud: isMadeUp ? NoCloud() : IdentityInCloud(), uploads: uploads,
-            hold: { ThisApp.time.take($0) }, pumpRules: PumpPart.rules)
+            hold: { ThisApp.time.take($0) }, pumpRules: PumpHubPart.rules)
         made = logic
         return logic
     }

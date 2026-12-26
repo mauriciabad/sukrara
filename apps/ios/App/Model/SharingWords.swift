@@ -215,7 +215,7 @@ extension Words {
         guard rules.on, rules.escalation.on else { return String(localized: "Off") }
         return noAnswer(after: rules.escalation.min)
     }
-    static func noAnswer(after minutes: Int) -> String {
+    nonisolated static func noAnswer(after minutes: Int) -> String {
         String(localized: .sharing("After \(Durations.text(minutes))"))
     }
 

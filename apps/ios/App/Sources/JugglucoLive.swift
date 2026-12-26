@@ -4,6 +4,7 @@
 import Foundation
 import Network
 import SukraraCore
+import SukraraGraph
 import SukraraShare
 
 /// Juggluco on this network for `SourceDesk`: the Mac's reader (`JugglucoLanSource`: finds it, reads it, tells one person's from

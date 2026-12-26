@@ -7,7 +7,7 @@ import SukraraCore
 /// The log as LibreView gets it: of the history that is open and no other, while it is one's own (#402). Its glucose comes from the
 /// sensor's own words (`LiveLibreView.said`), so no reading is ever asked for here.
 @MainActor final class LibreViewLog: UploadHistories {
-    private weak var hub: LiveLogic?
+    private weak let hub: LiveLogic?
     init(_ hub: LiveLogic) { self.hub = hub }
 
     @MainActor func readings(in history: String, from: Date, to: Date) async -> [Reading] { [] }

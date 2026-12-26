@@ -51,7 +51,7 @@ private struct QuickSheet: View {
         reservoir = logged == nil ? care.refill : nil
         amounts = AmountsEditor.Typed(job)
         set = SetChangeForm.Typed(logged, at: logged == nil ? care.refill : nil)
-        let isLow = model.readings.last.map { Double($0.mgdl) < model.alerts.rules[.low].threshold } ?? false
+        let isLow = model.readings.last.map { $0.v < model.alerts.rules[.low].threshold } ?? false
         var isForTreatment: Bool { if case .add(let focus) = job { focus != nil } else { true } }
         side = PumpSets.opens(
             refill: care.refill != nil, correcting: logged != nil, low: isLow, ringing: !model.ringing.isEmpty,

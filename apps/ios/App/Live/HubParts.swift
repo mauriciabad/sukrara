@@ -35,7 +35,7 @@ extension HubPart {
 /// All of them, for the hub.
 final class HubParts {
     let careLink: CareLinkPart
-    let pump: PumpPart
+    let pump: PumpHubPart
     let look: LookPart
     let widgets: WidgetsPart
     let siri: SiriPart
@@ -55,7 +55,7 @@ final class HubParts {
 
     init(_ hub: LiveLogic, _ doors: Doors) {
         careLink = CareLinkPart(hub, doors.careLink)
-        pump = PumpPart(hub, doors.pump)
+        pump = PumpHubPart(hub, doors.pump)
         look = LookPart(hub, doors.look)
         widgets = WidgetsPart(hub, doors.widgets)
         siri = SiriPart(hub, doors.siri)

@@ -157,7 +157,7 @@ nonisolated enum ReportLines {
             from.map { from in lines.firstIndex { time($0).map { $0 >= from } ?? false } ?? lines.endIndex } ?? 0
         let clock = Date.VerbatimFormatStyle(
             format:
-                "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits(.zeroPadded))",
+                "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
             timeZone: zone, calendar: Calendar(identifier: .gregorian))
         return lines[start...].filter { !$0.allSatisfy(\.isWhitespace) }.map { line in
             guard let at = time(line) else { return line }

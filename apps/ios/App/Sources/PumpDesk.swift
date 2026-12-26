@@ -329,7 +329,7 @@ final class PumpDesk: Pumps, TakesPumpPasts {
     // MARK: Nightscout
 
     /// `site`: the root of the one that is read; nil = none is.
-    func hears(nightscout snapshot: NightscoutSnapshot, of site: String?, _ source: NightscoutSource?) {
+    func hears(nightscout snapshot: NightscoutSnapshot, of site: String?, _ source: (any NightscoutSourcing)?) {
         self.site = site
         let info = site == nil ? nil : snapshot.pump
         defer { publish() }

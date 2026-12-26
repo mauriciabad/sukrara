@@ -9,7 +9,7 @@ import SukraraCore
 // alerts, files, clock). For the screens it changes `door`; what they ask is a function of `PumpAsks` (Model/Logic+Pump.swift).
 
 /// The pump's pages and alerts: in the hub.
-final class PumpPart: HubPart, PumpAsks {
+final class PumpHubPart: HubPart, PumpAsks {
     private unowned let hub: LiveLogic
     private let door: PumpDoor
     /// The infusion set, its reminders, the pump's clock, and what the rules know of the pump.

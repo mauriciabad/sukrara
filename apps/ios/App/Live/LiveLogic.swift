@@ -1292,7 +1292,7 @@ final class LiveLogic: Logic {
     var ownSettings: OwnSettings {
         OwnSettings(
             look: ownLook, alerts: own, sensorEnd: sensorEnd, pens: doors.pens.settings,
-            pump: pumpCare?.kept ?? .init(),
+            pump: parts.pump.care.kept,
             uploadsEvery: share?.every, libreViewEvery: upload?.facts.minutes)
     }
 
@@ -1311,7 +1311,7 @@ final class LiveLogic: Logic {
             {
                 return false
             }
-            if let pumpCare, settings.pump.checked != pumpCare.kept, case .failure = await pumpCare.set(settings.pump) {
+            if settings.pump.checked != parts.pump.care.kept, case .failure = await parts.pump.care.set(settings.pump) {
                 return false
             }
             return settings.pens == doors.pens.settings ? true : await parts.pens.set(settings.pens) == nil

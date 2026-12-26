@@ -133,7 +133,7 @@ final class SendingPart: HubPart, SendingAsks {
 
     /// The files as the uploads read them.
     @MainActor private final class HubHistories: UploadHistories {
-        private weak var part: SendingPart?
+        private weak let part: SendingPart?
         init(_ part: SendingPart) { self.part = part }
 
         @MainActor func readings(in history: String, from: Date, to: Date) async -> [Reading] {

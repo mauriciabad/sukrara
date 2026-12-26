@@ -160,7 +160,8 @@ final class HealthWriter {
         guard state.isOn, let own = own(), !facts.allowed.isEmpty, mayTry else { return }
         // one that Health doesn't take holds up nothing of the other
         let refused = [
-            await refusal { try await self.writeGlucose(own) }, await refusal { try await self.writeLog(own) },
+            await refusal { () async throws(HealthRefusal) in try await self.writeGlucose(own) },
+            await refusal { () async throws(HealthRefusal) in try await self.writeLog(own) },
         ]
         .compactMap(\.self)
         isBlocked = refused.contains(.blocked)

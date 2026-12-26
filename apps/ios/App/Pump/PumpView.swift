@@ -61,7 +61,7 @@ private struct PumpNowSection: View {
                 } label: {
                     Text(.pump("Active Insulin"))
                     if let counts = model.pump.status?.iob?.counts {
-                        Text(verbatim: PumpText.sentence(PumpPageText.counts(counts)))
+                        Text(verbatim: SetWords.sentence(PumpPageText.counts(counts)))
                     }
                 }
             }

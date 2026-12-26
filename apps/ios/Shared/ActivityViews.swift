@@ -59,7 +59,7 @@ struct ActivityLook {
 
     var spoken: String { snapshot.spoken(data, .widgetCombined) }
 
-    /// `AboutLine` has something to say.
+    /// `ActivityAboutLine` has something to say.
     var hasLine: Bool { snapshot.name != nil || isOld }
 
     /// The round corner would cut the sensor's time left.
@@ -90,7 +90,7 @@ private struct LockScreenCard: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            AboutLine(shown: shown)
+            ActivityAboutLine(shown: shown)
             CardPicture(snapshot: shown.snapshot, data: shown.data, surface: .widgetCombined, dark: true)
         }
         .frame(height: 128)
@@ -101,7 +101,7 @@ private struct LockScreenCard: View {
 }
 
 /// Whose glucose it is, for who follows somebody, and how long ago an old value was.
-struct AboutLine: View {
+struct ActivityAboutLine: View {
     let shown: ActivityLook
 
     var body: some View {

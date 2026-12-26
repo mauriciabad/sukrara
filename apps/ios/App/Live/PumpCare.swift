@@ -108,7 +108,8 @@ final class PumpCare {
         let params = params(look)
         pump.parts = PumpSets.told(parts: pump.parts, entries: entries, now: seconds, config: params.sets)
         let then = pump.now(at, params: params)
-        (pump.status?.usual, pump.status?.peak) = (then?.usual, then?.peak)
+        pump.status?.usual = then?.usual
+        pump.status?.peak = then?.peak
         return pump
     }
 

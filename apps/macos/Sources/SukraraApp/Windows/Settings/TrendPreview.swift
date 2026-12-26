@@ -195,7 +195,8 @@ struct TrendMark: View {
         if look.trend == .arrow, let rate = look.rate, let band = look.band {
             ArrowMark(rate: rate, band: band, arrows: arrows, size: size)
         } else if look.trend != nil,
-            let cg = GlucoseCard.trendImage(rate: nil, band: nil, arrows: arrows, size: size, scale: 2, color: .black)
+            let cg = GlucoseCard.trendImage(
+                rate: nil, band: nil, arrows: arrows, size: size, scale: 2, color: CGColor(gray: 0, alpha: 1))
         {
             Image(decorative: cg, scale: 2).renderingMode(.template)
         }
@@ -216,14 +217,17 @@ struct ArrowMark: View {
         switch arrows {
         case .turning, .stepped:
             let deg = TrendAngle.markDeg(rate: rate, band: band, arrows)
-            if let cg = GlucoseCard.trendImage(rate: 0, band: band, arrows: .turning, size: size, color: .black) {
+            if let cg = GlucoseCard.trendImage(
+                rate: 0, band: band, arrows: .turning, size: size, color: CGColor(gray: 0, alpha: 1))
+            {
                 Image(decorative: cg, scale: 2).renderingMode(.template)
                     .rotationEffect(.degrees(deg))
                     .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: deg)
             }
         case .stacked:
             ZStack {
-                if let cg = GlucoseCard.trendImage(rate: rate, band: band, arrows: .stacked, size: size, color: .black)
+                if let cg = GlucoseCard.trendImage(
+                    rate: rate, band: band, arrows: .stacked, size: size, color: CGColor(gray: 0, alpha: 1))
                 {
                     Image(decorative: cg, scale: 2).renderingMode(.template)
                         .id(TrendAngle.stack(band: band))

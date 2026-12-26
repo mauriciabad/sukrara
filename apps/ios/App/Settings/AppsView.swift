@@ -18,7 +18,8 @@ struct AppsView: View {
                             row("LibreView", Words.uploadLine(facts, now: now)) { libreView }
                         }
                     } else {
-                        later("LibreView", .sending("For your clinic")) { libreView }
+                        row("LibreView", String(localized: .sending("For your clinic")), icon: { libreView })
+                            .opacity(0.45).greyed(.notYet)
                     }
                     place(.nightscout, facts.nightscout.map { .init($0, model.source) }, now) {
                         ServiceLogo(kind: .nightscout)
