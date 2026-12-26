@@ -6,8 +6,9 @@ import Testing
 
 @testable import PhoneModel
 
-/// The packages' tables of words (App/Texts), written by hand: whatever a page says is in its table, in Spanish too.
-struct TextTablesTests {
+/// The packages' tables of words (App/Texts), written by hand: whatever a page says is in its table, in Spanish too. Not on the main
+/// thread, where every other test waits: it reads the whole app.
+nonisolated struct TextTablesTests {
     private static let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appending(path: "App")
 
@@ -26,12 +27,23 @@ struct TextTablesTests {
         return ((node["stringUnit"] as? [String: Any])?["value"] as? String).map { [$0] } ?? node.values.flatMap(values)
     }
 
+    /// The app's code, without its comments: one may show how a word is written.
+    private static let sources: [String] = {
+        let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        return (files ?? []).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.map {
+            $0.split(separator: "\n").filter { !$0.drop(while: \.isWhitespace).hasPrefix("//") }.joined(separator: "\n")
+        }
+    }()
+
     private static func normal(_ key: String) -> String { key.replacing(/%(?:\d+\$)?(lld|lf|@|d)/, with: "%@") }
 
-    @Test func everyTableIsKnown() throws {
+    @Test func everyTableIsKnown() async throws {
         let files = try FileManager.default.contentsOfDirectory(atPath: Self.app.appending(path: "Texts").path)
             .filter { $0.hasSuffix(".xcstrings") }.map { String($0.dropLast(".xcstrings".count)) }
-        #expect(Set(files) == Set(L10n.tables))
+        let known = await L10n.tables
+        #expect(Set(files) == Set(known))
+        #expect(Self.sources.count > 100)
     }
 
     @Test(arguments: L10n.tables) func everyWordHasItsSpanish(_ table: String) throws {
@@ -44,16 +56,10 @@ struct TextTablesTests {
         let data = try Data(contentsOf: Self.app.appending(path: "Texts/\(table).xcstrings"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let keys = Set(try #require(root["strings"] as? [String: Any]).keys.map(Self.normal))
-        let files =
-            FileManager.default.enumerator(at: Self.app, includingPropertiesForKeys: nil)?
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
         let call = ".\(table.prefix(1).lowercased() + table.dropFirst())("
         var used: Set<String> = []
-        for file in files {
-            // a comment may show how it is written
-            let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
-                .filter { !$0.drop(while: \.isWhitespace).hasPrefix("//") }
-            used.formUnion(Self.literals(after: call, in: lines.joined(separator: "\n")))
+        for source in Self.sources where source.range(of: call, options: .literal) != nil {
+            used.formUnion(Self.literals(after: call, in: source))
         }
         #expect(used.subtracting(keys).isEmpty, "not in Texts/\(table).xcstrings: \(used.subtracting(keys).sorted())")
     }
