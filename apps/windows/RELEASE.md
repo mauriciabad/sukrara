@@ -221,12 +221,15 @@ Not in this list, so still before the release: the restart, last night beside th
 - [x] **The release's own job on GitHub**, tried for real: run 51841024616 (2026-12-25, 6 minutes) took a commit made like a release's, version 0.0.2, from
       `next`'s 7ccc44afe: Microsoft's Java fetched and checked, the logic built for a release and started once, the installers and updates of x64 and arm64 built
       and checked, 575 MB in all. Nothing was signed or published, and the branch is gone. *W.*
-- [ ] **The release session's look** at what was tested. *R.*
+      Once more on exactly 9e2d9af1d, what 0.1.0 is to be made of: run 51868874060 (2026-12-26, 7 minutes), version 0.0.4, every step green, 576 MB.
+- [x] **The release session's look** at what was tested. *R.*
       Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
       update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a
       real install here, by its link: with no `current`, an empty one, and a new version without its program, Sukrara was open again within 8 s each
       time, whole. Before `windows-app` goes on `next`, *R* wants the logic's green run and the release's trial with the logic in it (5: size,
       minutes, arm64). A second copy of the update key: the owner keeps one since 2026-12-25 (3).
+      2026-12-26, *R*: "the release session's look is done: yes". It read all of windows-before-release, windows-first-trial and windows-after-trial; two outside reviews,
+      their findings settled; the full check of 9e2d9af1d green in every job (run 51865884283), and the release job's trial on it (run 51868874060).
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
 - [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
 
