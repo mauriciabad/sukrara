@@ -77,6 +77,9 @@ final class LiveLogic: Logic {
     private let zone: () -> TimeZone
 
     private var toldAlerts: AlertFacts?
+    /// The time in the background for what is still to be told outside; nil = nothing is.
+    private var outsideDue: (() -> Void)?
+    private let hold: (String) -> @Sendable () -> Void
     private let line = Line()
     private var beat: Task<Void, Never>?
     /// Where iOS says that the clock or the time zone was changed.
@@ -92,7 +95,7 @@ final class LiveLogic: Logic {
         followersWake: @escaping () -> any WakeScheduling = { TaskWake() }
     ) {
         files.prepare()
-        (self.zone, makesWake) = (zone, followersWake)
+        (self.zone, self.hold, makesWake) = (zone, hold, followersWake)
         let clock = ListeningClock(clock)
         self.desk = desk
         self.files = files
@@ -137,7 +140,7 @@ final class LiveLogic: Logic {
 
     func start(telling tell: @escaping (Fact) -> Void) {
         self.tell = tell
-        line.start()
+        line.start { [weak self] in self?.tellOutsideIfDue() }
         line.add { [weak self] in await self?.resume() }
         if let share { tell(.sharing(share.facts)) }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
@@ -260,7 +263,7 @@ final class LiveLogic: Logic {
         case .wearerAlert(let theirs): alerts.wearerAlert(theirs)
         }
         tellAlerts()
-        tellOutside()
+        tellOutsideAfterAll()
     }
 
     private func take(_ now: SourceFacts) async {
@@ -492,7 +495,7 @@ final class LiveLogic: Logic {
             guard let self, isSensorDue else { return }
             applySensor()
             tellAlerts()
-            tellOutside()
+            tellOutsideAfterAll()
         }
     }
 
@@ -567,7 +570,7 @@ final class LiveLogic: Logic {
             guard let self else { return }
             await lookAtClock()
             tellAlerts()
-            tellOutside()
+            tellOutsideAfterAll()
         }
         alerts.tick()
         tellAlerts()
@@ -1087,7 +1090,19 @@ final class LiveLogic: Logic {
         tell(.alerts(facts))
     }
 
+    /// Once everything that has come by now is handled: news come several at once, the reading not always first, and a low doesn't
+    /// wait for the widgets.
+    private func tellOutsideAfterAll() {
+        if outside != nil, outsideDue == nil { outsideDue = hold("outside") }
+    }
+
+    private func tellOutsideIfDue() { if outsideDue != nil { tellOutside() } }
+
     private func tellOutside() {
+        defer {
+            outsideDue?()
+            outsideDue = nil
+        }
         guard isReady else { return }
         outside?.show(
             OutsideFacts(
@@ -1107,19 +1122,31 @@ final class Line {
     private let work: AsyncStream<@MainActor () async -> Void>
     private let into: AsyncStream<@MainActor () async -> Void>.Continuation
     private var task: Task<Void, Never>?
+    private var waiting = 0
 
     init() { (work, into) = AsyncStream.makeStream() }
 
-    func start() {
+    /// `idle`: each time nothing waits any more.
+    func start(idle: @escaping () -> Void) {
         guard task == nil else { return }
-        task = Task { [work] in for await one in work { await one() } }
+        task = Task { [work, weak self] in
+            for await one in work {
+                await one()
+                self?.waiting -= 1
+                if self?.waiting == 0 { idle() }
+            }
+        }
     }
 
-    func add(_ one: @escaping @MainActor () async -> Void) { into.yield(one) }
+    func add(_ one: @escaping @MainActor () async -> Void) {
+        waiting += 1
+        into.yield(one)
+    }
 
     /// Waits for its turn, does `one` and gives what it said; `stopped` when the line ended before.
     func answer<T: Sendable>(_ stopped: T, _ one: @escaping @MainActor () async -> T) async -> T {
         await withCheckedContinuation { said in
+            waiting += 1
             let done = into.yield { said.resume(returning: await one()) }
             if case .terminated = done { said.resume(returning: stopped) }
         }

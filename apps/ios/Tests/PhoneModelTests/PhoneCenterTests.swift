@@ -226,6 +226,28 @@ private final class KeptState: AlertStateStoring {
         #expect(!p.ios.ringing.isEmpty)
     }
 
+    /// Away from the screen every step Sukrara takes may wait for seconds (a very low came 14 seconds after its reading on a busy
+    /// Mac's simulator, and iOS may stop the app before): the alert is with iOS in the turn that decides it, also right after a plan
+    /// was asked for, as with every reading.
+    @Test(arguments: [true, false]) func iOSHasAnAlertBeforeAnythingElseIsDone(byAlarm: Bool) async {
+        let p = await Pocket()
+        p.ios.alarmsAllowed = byAlarm
+        await p.read(110)
+        p.sleep(60)
+        p.alerts.sourceAnswered()
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        if byAlarm {
+            #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        } else {
+            #expect(p.ios.sounded == ["notification Very low"])
+        }
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(p.ios.sounded == [byAlarm ? "alarm Very low" : "notification Very low"])
+        // and what rings if nothing new comes is planned as ever
+        #expect(p.ios.toCome.values.contains { $0.request.content.title == "Very low" })
+    }
+
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {
         let p = await Pocket()
         await p.read(200)
