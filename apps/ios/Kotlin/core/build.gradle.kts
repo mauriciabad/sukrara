@@ -33,9 +33,19 @@ val picked =
                 "history/CareLinkCsv", "history/CareLinkProgress", "history/CareLinkPumpRows", "history/FileClock", "history/FileDates", "history/HistoryCsv",
                 "history/HistoryImporter", "history/ImportText", "history/TandemHistory", "history/TandemSource", "history/TidepoolHistory",
             ).map { "app/mauri/sukrara/integrations/$it" },
+        // sensors of other brands: their drivers and the rules of a reading. Only what rests on MIT sources or a published standard
+        // (docs/62 › GPL-3): Aidex X and the G6 are ports of GPL code and stay out
+        "sensor" to
+            listOf(
+                "SensorLife", "SensorProfile", "SensorStart", "ble/SensorDriver", "brand/BrandDriver", "brand/Crc", "dexcom/Dexcom", "dexcom/G7Driver",
+                "dexcom/G7Messages", "pairing/Pairing", "pairing/PairingStore",
+            ).map { "app/mauri/sukrara/sensor/$it" },
         // when a set's reminders come, and what the pump's clock says
         "monitor" to listOf("PumpClock", "SetCarePlan").map { "app/mauri/sukrara/monitor/pumpcare/$it" },
     ).map { (module, files) -> file("$android/$module/src/main/kotlin") to files.map { "$it.kt" } }.toMap()
+
+/** Of Android's tests of `:sensor` those whose driver the iPhone runs. */
+val sensorTests = listOf("BrandFakes.kt", "CrcTest.kt", "G7DriverTest.kt")
 
 kotlin {
     iosArm64()
@@ -93,8 +103,14 @@ kotlin {
             }
         }
         // Android's own tests of an insulin pen's reading, over the recorded exchanges and contracts/pens
+        // and those of a sensor of another brand, over contracts/sensor/traces
         commonTest {
-            if (pens) kotlin.srcDirs("$android/pen/src/test/kotlin", "../testing") else kotlin.exclude("Pen*Names.kt")
+            kotlin.srcDir("../testing")
+            if (pens) kotlin.srcDir("$android/pen/src/test/kotlin") else kotlin.exclude("Pen*Names.kt")
+            val sensors = file("$android/sensor/src/test/kotlin")
+            val theirs = sensorTests
+            kotlin.srcDir(sensors)
+            kotlin.exclude { f -> !f.isDirectory && f.file.startsWith(sensors) && f.file.name !in theirs }
             kotlin.exclude(
                 "**/pen/FakePensPort.kt",
                 "**/pen/PenAlsoTookTest.kt",
@@ -120,5 +136,6 @@ kotlin {
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
     val contracts = rootDir.resolve("../../../contracts")
     inputs.dir(contracts.resolve("pens")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(contracts.resolve("sensor")).withPathSensitivity(PathSensitivity.RELATIVE)
     environment("SUKRARA_CONTRACTS", contracts.canonicalPath)
 }

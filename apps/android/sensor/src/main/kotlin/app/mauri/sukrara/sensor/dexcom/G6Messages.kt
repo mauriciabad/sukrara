@@ -9,6 +9,8 @@ import app.mauri.sukrara.sensor.brand.u16le
 import app.mauri.sukrara.sensor.brand.u8
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Dexcom G5 / G6 / ONE transmitter messages. Layouts from xDrip+'s `g5model` message classes (GPL-3), cross-checked
@@ -36,6 +38,16 @@ internal object G6Messages {
     fun key(transmitterId: String): ByteArray {
         require(transmitterId.length == 6) { "a G5/G6/ONE transmitter id is 6 characters" }
         return "00$transmitterId".repeat(2).toByteArray(Charsets.US_ASCII)
+    }
+
+    /** The challenge answer: AES-128-ECB over the 8 bytes twice, first 8 bytes out (xDrip+ calculateHash). */
+    fun challengeHash(
+        key: ByteArray,
+        data: ByteArray,
+    ): ByteArray {
+        require(key.size == 16 && data.size == 8)
+        val aes = Cipher.getInstance("AES/ECB/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES")) }
+        return aes.doFinal(data + data).copyOf(8)
     }
 
     /** 0x01 token(8) slot: start authentication. Slot 2 is the one phone apps use (xDrip+ "alt channel" off). */

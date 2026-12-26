@@ -91,10 +91,10 @@ internal class G6Driver(
         val link = link ?: return
         G6Messages.AuthChallenge.parse(value)?.let { challenge ->
             // the transmitter proves it holds the same key before we answer: its tokenHash must match our token
-            if (!Dexcom.challengeHash(key, token).contentEquals(challenge.tokenHash)) {
+            if (!G6Messages.challengeHash(key, token).contentEquals(challenge.tokenHash)) {
                 return refusedByDevice(FailReason.WrongId, "wrong transmitter id for this transmitter")
             }
-            link.write(Dexcom.AUTHENTICATION, G6Messages.challengeReply(Dexcom.challengeHash(key, challenge.challenge)))
+            link.write(Dexcom.AUTHENTICATION, G6Messages.challengeReply(G6Messages.challengeHash(key, challenge.challenge)))
             return
         }
         G6Messages.AuthStatus.parse(value)?.let { status ->

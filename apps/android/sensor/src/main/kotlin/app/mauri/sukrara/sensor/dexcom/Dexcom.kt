@@ -5,17 +5,19 @@ package app.mauri.sukrara.sensor.dexcom
 
 import app.mauri.sukrara.sensor.ble.NoValueReason
 import java.util.UUID
-import javax.crypto.Cipher
-import javax.crypto.spec.SecretKeySpec
 
 /**
- * What the G5, G6, ONE, G7, ONE+ and Stelo share: the CGM GATT service, the 8-byte AES challenge and the algorithm
- * states. Sources: Juggluco DexGattCallback.java (GPL-3), xDrip+ g5model/BluetoothServices.java (GPL-3), LoopKit
- * `AlgorithmState.swift` (MIT). Untested on a real sensor.
+ * What the G5, G6, ONE, G7, ONE+ and Stelo share: the CGM GATT service, the range and the algorithm states. All of it is in
+ * LoopKit's G7SensorKit (MIT: `BluetoothServices.swift`, `GlucoseLimits.swift`, `AlgorithmState.swift`, `G7GlucoseMessage.swift`)
+ * and was checked against it line by line; the iPhone links this file (apps/ios/Kotlin), so nothing of a GPL project may come
+ * into it (docs/62). Untested on a real sensor.
  */
 internal object Dexcom {
     /** Advertised by every Dexcom transmitter / G7 sensor. */
     val ADVERTISEMENT: UUID = UUID.fromString("0000febc-0000-1000-8000-00805f9b34fb")
+
+    /** The service of the three characteristics below. */
+    val SERVICE: UUID = UUID.fromString("f8083532-849e-531c-c594-30f1f86a4ea5")
 
     /** Commands and glucose (0x30/0x31 G6, 0x4E all). */
     val CONTROL: UUID = UUID.fromString("f8083534-849e-531c-c594-30f1f86a4ea5")
@@ -30,27 +32,16 @@ internal object Dexcom {
     val VALID_MGDL = 40..400
 
     /**
-     * 1–12 are the special codes older Dexcom transmitters put in the glucose field (xDrip+ `SpecialGlucoseValues`:
-     * sensor not active, no antenna, bad RF, …): no value, never a LO. 0xFFF is the 12-bit field all ones (an unset
-     * 0xFFFF): no value, never a HI.
+     * Nobody has a glucose under 13 mg/dL: older Dexcom transmitters put error codes there, so it is no value, never a LO.
+     * 0xFFF is the 12-bit field all ones (an unset 0xFFFF): no value, never a HI.
      */
     val PLAUSIBLE_MGDL = 13..0xFFE
-
-    /** The challenge answer: AES-128-ECB over the 8 bytes twice, first 8 bytes out (xDrip+ calculateHash). */
-    fun challengeHash(
-        key: ByteArray,
-        data: ByteArray,
-    ): ByteArray {
-        require(key.size == 16 && data.size == 8)
-        val aes = Cipher.getInstance("AES/ECB/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES")) }
-        return aes.doFinal(data + data).copyOf(8)
-    }
 
     /** What the algorithm-state byte of a glucose message means for the person. */
     enum class State { Stopped, WarmingUp, Ok, NoValue, Ended, Unknown }
 
     /**
-     * The algorithm-state byte (LoopKit / xDrip+ agree on the numbers). Only 6 ("ok") carries a value the person may act
+     * The algorithm-state byte. Only 6 ("ok") carries a value the person may act
      * on (LoopKit's rule; 7 "needs calibration" is not trusted here). "Stopped" (1) is not an end: a G7 reports it
      * before the vendor app starts the session.
      */

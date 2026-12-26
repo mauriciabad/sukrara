@@ -251,4 +251,51 @@ class G7DriverTest {
     fun fifteenDayProfile() {
         assertEquals(15 * 24 * 60, driver(profile = SensorProfile.DexcomG7Long).profile.wearMin)
     }
+
+    /** On an iPhone the Dexcom app may be done before Sukrara listens: of a sensor it knows it takes the value without having seen the session. */
+    @Test
+    fun aKnownSensorsValueNeedsNoSessionSeen() {
+        val events = BrandEvents()
+        val link = BrandLink()
+        val known = Pairing.scanned(SensorProfile.DexcomG7, "", 1L).copy(startEpoch = nowS - 2005)
+        val d = G7Driver(known, events, clockMs = { nowMs }, glucoseAtOnce = true)
+        d.onConnected(link, chars, 0)
+        assertEquals(listOf("sub 3534", "sub 3535 ind"), link.ops)
+        d.onNotification(Dexcom.CONTROL, trace["egv-97"])
+        assertEquals(97, events.readings.single().mgdl)
+        assertEquals(listOf("sub 3534", "sub 3535 ind", "sub 3536"), link.ops) // stored values from now on, nothing twice
+    }
+
+    /** One that it never read may be in the middle of its pairing with the Dexcom app: only after the session, or a link that missed it. */
+    @Test
+    fun aNewSensorIsAskedAfterTheSessionOrOnceItWasMissed() {
+        val events = BrandEvents()
+        val link = BrandLink()
+        val d = G7Driver(Pairing.scanned(SensorProfile.DexcomG7, "", 1L), events, clockMs = { nowMs }, glucoseAtOnce = true)
+        d.onConnected(link, chars, 0)
+        assertEquals(listOf("sub 3535 ind"), link.ops)
+        d.onNotification(Dexcom.CONTROL, trace["egv-97"])
+        assertTrue(events.readings.isEmpty())
+        d.onDisconnected()
+        d.onConnected(link, chars, 0)
+        assertEquals(listOf("sub 3535 ind", "sub 3534", "sub 3535 ind"), link.ops)
+        d.onNotification(Dexcom.CONTROL, trace["egv-97"])
+        assertEquals(97, events.readings.single().mgdl)
+    }
+
+    /** Refused before the session: the link stays, and the value is asked for once the session is seen. */
+    @Test
+    fun refusedBeforeTheSessionIsAskedAgainAfterIt() {
+        val link = BrandLink()
+        val events = BrandEvents()
+        val known = Pairing.scanned(SensorProfile.DexcomG7, "", 1L).copy(startEpoch = nowS - 2005)
+        val d = G7Driver(known, events, clockMs = { nowMs }, glucoseAtOnce = true)
+        d.onConnected(link, chars, 0)
+        d.onLinkFailed("insufficient authentication")
+        assertEquals(0, link.disconnects)
+        d.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x05, 0x01, 0x01))
+        d.onNotification(Dexcom.CONTROL, trace["egv-97"])
+        assertEquals(97, events.readings.single().mgdl)
+        assertEquals("sub 3534", link.ops[2])
+    }
 }

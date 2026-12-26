@@ -50,8 +50,8 @@ class G6DriverTest {
     @Test
     fun keyIsTheTransmitterIdTwice() {
         assertEquals("30303847414243443030384741424344", G6Messages.key("8GABCD").hex()) // ASCII "008GABCD008GABCD"
-        val hash = Dexcom.challengeHash(G6Messages.key("8GABCD"), unhex("0001020304050607"))
-        assertFalse(hash.hex() == Dexcom.challengeHash(G6Messages.key("8GABCE"), unhex("0001020304050607")).hex())
+        val hash = G6Messages.challengeHash(G6Messages.key("8GABCD"), unhex("0001020304050607"))
+        assertFalse(hash.hex() == G6Messages.challengeHash(G6Messages.key("8GABCE"), unhex("0001020304050607")).hex())
     }
 
     @Test
@@ -84,8 +84,8 @@ class G6DriverTest {
 
         val key = G6Messages.key("8GABCD")
         val challenge = unhex("0102030405060708")
-        d.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x03) + Dexcom.challengeHash(key, token) + challenge)
-        assertEquals("write 3535 04${Dexcom.challengeHash(key, challenge).hex()}", link.characteristicWrites.last())
+        d.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x03) + G6Messages.challengeHash(key, token) + challenge)
+        assertEquals("write 3535 04${G6Messages.challengeHash(key, challenge).hex()}", link.characteristicWrites.last())
 
         d.onNotification(Dexcom.AUTHENTICATION, byteArrayOf(0x05, 0x01, 0x01))
         assertEquals(

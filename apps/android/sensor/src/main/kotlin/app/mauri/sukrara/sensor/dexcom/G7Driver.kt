@@ -29,12 +29,24 @@ internal class G7Driver(
     clockMs: () -> Long = System::currentTimeMillis,
     elapsedMs: () -> Long = clockMs,
     log: (String) -> Unit = {},
+    /**
+     * Asks for the glucose of a sensor it knows as soon as it is connected, not only once it saw the Dexcom app's session: on an
+     * iPhone all apps share one link, and that app may be done before Sukrara listens (LoopKit's G7SensorKit). Never of one
+     * it hasn't read yet: while the Dexcom app is still pairing it, that would start a second pairing.
+     */
+    private val glucoseAtOnce: Boolean = false,
 ) : BrandDriver(pairing, events, clockMs, elapsedMs, log) {
     /** Where the reader is. The sensor and the Dexcom app drive it; Sukrara only listens. */
     enum class Phase { Idle, Watching, Streaming }
 
     var phase = Phase.Idle
         private set
+
+    /** [Dexcom.CONTROL] was subscribed to before the session was seen. */
+    private var asked = false
+
+    /** A connection to this sensor ended without a word of a session: that app was done before Sukrara listened. */
+    private var missed = false
 
     private var lastSequence = -1
     private val backfill = ArrayList<Triple<Long, Int, Double?>>()
@@ -62,8 +74,17 @@ internal class G7Driver(
             return retry("Dexcom services not found (status $status)")
         }
         phase = Phase.Watching
+        asked = glucoseAtOnce && (knownStart != null || missed)
+        if (asked) link.subscribe(Dexcom.CONTROL)
         events.onStatus(LinkStatus.WaitingForVendorApp)
         link.indicate(Dexcom.AUTHENTICATION)
+    }
+
+    /** The sensor refuses the glucose until the session is there: it is asked again once that was seen ([startStreaming]). */
+    override fun onLinkFailed(why: String) {
+        if (!asked || phase != Phase.Watching) return super.onLinkFailed(why)
+        log("sensor: $why, before the Dexcom app's session")
+        asked = false
     }
 
     override fun onNotification(
@@ -82,12 +103,14 @@ internal class G7Driver(
         if (phase == Phase.Streaming) return
         phase = Phase.Streaming
         events.onStatus(LinkStatus.Authorized)
-        link.subscribe(Dexcom.CONTROL)
+        if (!asked) link.subscribe(Dexcom.CONTROL)
         link.subscribe(Dexcom.BACKFILL)
         // no write: the Dexcom app asks for the values, and the sensor notifies every subscriber
     }
 
     private fun control(value: ByteArray) {
+        // it says something here only within a session, seen or not
+        if (asked && value.isNotEmpty()) startStreaming()
         if (phase != Phase.Streaming) return
         G7Messages.Egv.parse(value)?.let {
             onEgv(it)
@@ -179,6 +202,7 @@ internal class G7Driver(
 
     override fun onDisconnected() {
         flushBackfill()
+        if (phase == Phase.Watching) missed = true
         phase = Phase.Idle
     }
 
@@ -188,7 +212,7 @@ internal class G7Driver(
     }
 
     private companion object {
-        /** G7SensorKit: the G7 advertises "DXCMxx", the ONE+ "DX02xx"; Juggluco also accepts DX01 / DX04. */
+        /** G7SensorKit: the G7 advertises "DXCMxx", the ONE+ "DX02xx". Others of the family were reported as DX01 and DX04. */
         val PREFIXES = listOf("DXCM", "DX01", "DX02", "DX04")
 
         /** 24 h of 5-minute records: a bound on what one backfill can hold. */
