@@ -27,6 +27,17 @@
                 if address.hasPrefix("http://") { return .failure(.notSecure) }
                 if token == "wrong" { return .failure(.refused(again: false)) }
                 facts.known[.nightscout] = Account(login: address)
+            case .juggluco(let address, let secret):
+                if secret == "wrong" { return .failure(.juggluco(.secret)) }
+                if address == "nowhere" { return .failure(.juggluco(.notHere)) }
+                // `other`: another one answers; `two`: it reads two sensors
+                facts.known[.lanJuggluco] = Account(
+                    login: "", state: address == "other" ? .trouble(.juggluco(.another("192.168.1.77"))) : .works,
+                    newest: .now,
+                    juggluco: address == "other"
+                        ? JugglucoFacts()
+                        : JugglucoFacts(
+                            host: "192.168.1.23", counts: "3MH00MADE1", other: address == "two" ? "3MH00MADE2" : nil))
             }
             tell(.accounts(facts))
             return .success(login.kind == .libreLinkUp ? .choose(people) : .ready)

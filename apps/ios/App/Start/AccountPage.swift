@@ -15,6 +15,7 @@ struct AccountRows<Value: Hashable>: View {
         ChoiceLabel(title: "MiniMed CareLink", line: "From an insulin pump") { ServiceLogo(kind: .careLink) }
             .greyedRow(.notYet, says: Greyed.notYet.reason)
         row(.nightscout, "A personal site, about 2\u{00A0}min late")
+        row(.lanJuggluco, "\(String(localized: "From an Android phone on this Wi-Fi", table: "Running"))")
     }
 
     private func row(_ kind: SourceKind, _ line: LocalizedStringKey) -> some View {
@@ -37,6 +38,7 @@ struct ServiceLogo: View {
         case .dexcomShare: logo("dexcom")
         case .careLink: logo("carelink")
         case .nightscout: logo("nightscout")
+        case .lanJuggluco: logo("juggluco")
         }
     }
 

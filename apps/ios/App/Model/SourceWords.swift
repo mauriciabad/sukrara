@@ -13,6 +13,7 @@ nonisolated extension Words {
         case .dexcomShare: "Dexcom Share"
         case .careLink: "MiniMed CareLink"
         case .nightscout: "Nightscout"
+        case .lanJuggluco: "Juggluco"
         case .sukrara, nil: "Sukrara"
         }
     }
@@ -59,6 +60,7 @@ nonisolated extension Words {
         case .stopped: String(localized: "\(name) no longer answers Sukrara")
         case .locked: String(localized: "This iPhone can't read the account now")
         case .clockBehind: String(localized: "This iPhone's clock is behind")
+        case .juggluco(let trouble): title(trouble)
         }
     }
 
@@ -69,6 +71,7 @@ nonisolated extension Words {
         case (.silent(never: true), .dexcomShare):
             String(localized: "In the Dexcom app, check that Share is on and has a follower.")
         case (.silent, .libreLinkUp): String(localized: "Open the Libre app: it may have stopped uploading.")
+        case (.silent, .lanJuggluco): String(localized: "Check Juggluco and its sensor.", table: "Running")
         case (.silent, .dexcomShare):
             String(localized: "Open the Dexcom app: its phone may be off, offline or away from the sensor.")
         case (.silent, _): String(localized: "Check the app that uploads to it.")
@@ -88,6 +91,7 @@ nonisolated extension Words {
                 localized:
                     "Readings come \(Durations.text(minutes)) ahead of its time, so Sukrara can't show them. In Settings › General › Date & Time, turn on Set Automatically."
             )
+        case (.juggluco(let trouble), _): line(trouble)
         }
     }
 
@@ -98,6 +102,7 @@ nonisolated extension Words {
         case .notSecure: String(localized: "The Address Isn't Secure")
         case .nobodyShares: String(localized: "Nobody Shares With It Yet")
         case .terms: String(localized: "LibreLinkUp Has New Terms")
+        case .juggluco(let trouble): title(trouble)
         default: String(localized: "Not Signed In")
         }
     }
@@ -135,6 +140,7 @@ nonisolated extension Words {
         case .notSecure:
             return String(localized: "Only addresses with https:// work: the token would travel unprotected.")
         case .notNightscout: return String(localized: "There is no Nightscout at this address.")
+        case .juggluco(let trouble): return line(trouble)
         case .notStored: return String(localized: "This iPhone couldn't keep it. Try again.")
         case .cancelled, .noLogic: return String(localized: "Something went wrong. Try again.")
         }

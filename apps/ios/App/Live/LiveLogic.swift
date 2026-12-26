@@ -1219,6 +1219,7 @@ extension SourceKind {
             case .dexcomShare: .dexcomShare
             case .careLink: .miniMed
             case .nightscout: .nightscout
+            case .lanJuggluco: .lanJuggluco
             case .sukrara: .sukrara
             }
         return TimeInterval(theirs?.delaySeconds ?? 60)

@@ -415,6 +415,7 @@ final class AppModel {
         problem(.choose, await logic.accounts.read(person, from: kind))
     }
     func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
+    func tellJuggluco(_ ask: JugglucoAsk) async { await logic.accounts.tellJuggluco(ask) }
     func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
     func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }

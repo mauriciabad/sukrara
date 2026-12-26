@@ -78,6 +78,7 @@ struct SettingsSchemaTests {
         var choice = SourceChoice()
         choice.current = .init(person: .yours, kind: .nightscout)
         choice.site = "https://example.com"
+        choice.jugglucoAddress = ""
         choice.picks = [
             PhoneModel.SourceKind.libreLinkUp.rawValue: "a", PhoneModel.SourceKind.dexcomShare.rawValue: "b",
         ]
@@ -91,7 +92,7 @@ struct SettingsSchemaTests {
         #expect(
             names == [
                 MacSettings.nightscoutSecretAccount, MacSettings.libreLinkUpSecretAccount,
-                MacSettings.dexcomShareSecretAccount,
+                MacSettings.dexcomShareSecretAccount, MacSettings.jugglucoSecretAccount,
             ])
     }
 }

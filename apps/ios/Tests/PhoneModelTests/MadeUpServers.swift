@@ -39,6 +39,7 @@ final class MadeUpServers {
         case libreLinkUp = "librelinkup-probe/fake.py"
         case dexcomShare = "dexcom-share-fake/fake.py"
         case nightscout = "nightscout-fake/fake.py"
+        case juggluco = "juggluco-fake/fake.py"
         case relay = "relay/relay.py"
         case wearer = "relay/wearer.py"
     }
@@ -88,7 +89,8 @@ final class MadeUpServers {
         SourceDesk(
             places: .fake(
                 host: "127.0.0.1", home: home, secrets: secrets, libreLinkUp: port(.libreLinkUp),
-                dexcomShare: port(.dexcomShare), relay: port(.relay))!, sensor: sensor, clock: clock)
+                dexcomShare: port(.dexcomShare), relay: port(.relay), juggluco: port(.juggluco))!, sensor: sensor,
+            clock: clock)
     }
 }
 

@@ -27,6 +27,7 @@ struct StartView: View {
                         case .scanCode(let whose): ScanCodePage(whose: whose, path: $way.path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
                         case .openedInvite: OpenedInvitePage()
+                        case .account(.lanJuggluco, let whose): JugglucoPage(whose: whose, chosen: goOn)
                         case .account(let kind, let whose): AccountPage(kind: kind, whose: whose, chosen: goOn)
                         case .silentLow: SilentLowPage { way.path.append(.permissions) }
                         case .permissions: PermissionsPage(refused: { way.path.append(.permissionsOff) }, goOn: settled)

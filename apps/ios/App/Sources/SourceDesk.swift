@@ -23,6 +23,8 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
     var picks: [String: String] = [:]
     /// Nightscout's address, while one is signed in to.
     var site: String?
+    /// Juggluco's as it was typed ("" = found by itself), while it is known.
+    var jugglucoAddress: String?
     /// The wearer whose history the follower holds (`KeptHistory`'s key), for when the Keychain can't be read.
     var follows: String?
     /// Following is over, and the wearer may not have been told yet: the app ended in between.
@@ -62,6 +64,7 @@ final class SourceDesk: Desk, Accounts {
     private let file: URL
     private let libreLinkUp: LibreLinkUpSource
     private let dexcomShare: DexcomShareSource
+    private let juggluco: JugglucoLive
     private let follower: FollowerRuntime
 
     private var tell: ((SourceNews) -> Void)?
@@ -105,6 +108,7 @@ final class SourceDesk: Desk, Accounts {
         dexcomShare = .files(
             directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory), kept: places.paths.kept,
             secrets: places.secrets, http: places.dexcomShare)
+        juggluco = JugglucoLive(places, support: support)
         follower = FollowerRuntime(
             secrets: places.secrets, stores: .files(places.paths, clock: clock), crypto: NostrSDKCrypto(), clock: clock,
             me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays)
@@ -133,7 +137,7 @@ final class SourceDesk: Desk, Accounts {
             // a first start: the Keychain outlives a deleted app, and what it still has is nobody's any more
             for account in [
                 MacSettings.libreLinkUpSecretAccount, MacSettings.dexcomShareSecretAccount,
-                MacSettings.nightscoutSecretAccount,
+                MacSettings.nightscoutSecretAccount, MacSettings.jugglucoSecretAccount,
             ] + LiveShare.accounts {
                 try? places.secrets.delete(account: account)
             }
@@ -144,6 +148,8 @@ final class SourceDesk: Desk, Accounts {
         isOpen = true
         // the app ended between the scan and the choice's file
         if sensor?.isPaired == true { choice.pairing = .paired }
+        juggluco.address = choice.jugglucoAddress
+        if choice.jugglucoAddress != nil { await juggluco.open() }
         listen()
         await follower.start()
         // before anything is told: a follow that isn't known yet looked like nobody's, and the alerts about them started anew
@@ -196,7 +202,12 @@ final class SourceDesk: Desk, Accounts {
     private func listen() {
         monitor.pathUpdateHandler = { [weak self] path in
             let isOnline = path.status == .satisfied
-            Task { @MainActor in self?.network(isOnline) }
+            let isOnWiFi = path.usesInterfaceType(.wifi)
+            Task { @MainActor in
+                self?.network(isOnline)
+                // home again: with the phone company's network in between, being online changes nothing
+                if self?.juggluco.moved(isOnWiFi: isOnWiFi) == true { self?.askJuggluco() }
+            }
         }
         monitor.start(queue: DispatchQueue(label: "app.mauri.sukrara.network"))
         feeds = [
@@ -211,6 +222,9 @@ final class SourceDesk: Desk, Accounts {
                     self?.dexcom = snapshot
                     self?.tellAccounts()
                 }
+            },
+            juggluco.listen { [weak self] isAnother in
+                if isAnother { self?.listKept() } else { self?.tellAccounts() }
             },
             Task { [weak self, follower] in
                 for await snapshot in await follower.snapshots() { self?.take(snapshot) }
@@ -329,6 +343,8 @@ final class SourceDesk: Desk, Accounts {
         case .sukrara: if !isLinked { return .failure(.notAllowed) }
         case .libreLinkUp, .dexcomShare: read.of = choice.picks[kind.rawValue] ?? ""
         case .nightscout: read.of = choice.site ?? ""
+        // whose it is it says itself
+        case .lanJuggluco: if choice.jugglucoAddress == nil { return .failure(.notAllowed) }
         }
         if [.libreLinkUp, .dexcomShare, .nightscout].contains(kind), read.of.isEmpty { return .failure(.notAllowed) }
         return await pick(read)
@@ -405,6 +421,7 @@ final class SourceDesk: Desk, Accounts {
             let secrets = places.secrets
             let root = read.of
             return NightscoutLive(site, root: root, clock: clock) { SourceDesk.config(root, secrets) }
+        case .lanJuggluco: return juggluco.live(clock: clock)
         }
     }
 
@@ -426,6 +443,7 @@ final class SourceDesk: Desk, Accounts {
         case .libreLinkUp: KeptHistory.id(.libreLinkUp, read.of)
         case .dexcomShare: KeptHistory.id(.dexcomShare, read.of)
         case .nightscout: KeptHistory.id(.nightscout, read.of)
+        case .lanJuggluco: juggluco.history
         // before their yes it is nobody's
         case .sukrara:
             follow.link.isFollowing || follow.keychainUnreadable
@@ -775,14 +793,38 @@ final class SourceDesk: Desk, Accounts {
         case .dexcomShare(let region, let name, let password):
             return signedIn(await dexcomShare.connect(region: region, name: name, password: password))
         case .nightscout(let address, let token): return await signIn(site: address, token: token)
+        case .juggluco(let address, let secret): return await connectJuggluco(at: address, secret: secret)
         }
     }
+
+    /// Keeps where it is and its secret once it has answered there.
+    private func connectJuggluco(at typed: String, secret: String) async -> Result<SignedIn, SignInTrouble> {
+        let address = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let answer = await juggluco.tryOut(address: address, secret: secret)
+        guard case .success = answer else { return answer }
+        do { try juggluco.keep(secret: secret) } catch { return .failure(.notStored) }
+        guard change({ $0.jugglucoAddress = address }) else { return .failure(.notStored) }
+        juggluco.address = address
+        // read already: at that address from now on
+        askJuggluco()
+        tellAccounts()
+        return answer
+    }
+
+    private func askJuggluco() {
+        for running in [current, next] where running?.read.kind == .lanJuggluco {
+            (running?.source as? AccountSource<LanSnapshot>)?.ask()
+        }
+    }
+
+    func tellJuggluco(_ ask: JugglucoAsk) async { await juggluco.does(ask) }
 
     func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> {
         switch kind {
         case .libreLinkUp: signedIn(await libreLinkUp.recheck(saved: choice.picks[kind.rawValue]))
         case .dexcomShare: signedIn(await dexcomShare.check())
-        case .sensor, .careLink, .nightscout, .sukrara: .failure(.noLogic)
+        case .sensor, .careLink, .nightscout, .lanJuggluco, .sukrara: .failure(.noLogic)
         }
     }
 
@@ -881,9 +923,10 @@ final class SourceDesk: Desk, Accounts {
             case .libreLinkUp: await libreLinkUp.retry(byPerson: true)
             case .dexcomShare: await dexcomShare.retry(byPerson: true)
             case .sukrara: await follower.reconnect()
-            case .nightscout, .sensor, .careLink: break
+            case .nightscout, .lanJuggluco, .sensor, .careLink: break
             }
         }
+        if kind == .lanJuggluco { askJuggluco() }
         for running in [current, next] where running?.read.kind == kind {
             if kind == .sensor { running?.source.look() }
             (running?.source as? NightscoutLive)?.ask()
@@ -901,6 +944,7 @@ final class SourceDesk: Desk, Accounts {
         _ = change {
             $0.picks[kind.rawValue] = nil
             if kind == .nightscout { $0.site = nil }
+            if kind == .lanJuggluco { $0.jugglucoAddress = nil }
         }
         switch kind {
         case .libreLinkUp:
@@ -919,6 +963,7 @@ final class SourceDesk: Desk, Accounts {
             try? places.secrets.delete(account: MacSettings.nightscoutSecretAccount)
             nightscoutFeed?.cancel()
             nightscout = .off
+        case .lanJuggluco: juggluco.forget()
         case .sensor, .careLink, .sukrara: break
         }
         listKept()
@@ -947,7 +992,8 @@ final class SourceDesk: Desk, Accounts {
                 case .dexcomShare: .dexcomShare
                 case .nightscout: .nightscout
                 case .sukrara: .sukrara
-                case .miniMed, .lanJuggluco, nil: nil
+                case .lanJuggluco: .lanJuggluco
+                case .miniMed, nil: nil
                 }
             return kind.map {
                 KeptPerson(
@@ -975,6 +1021,7 @@ final class SourceDesk: Desk, Accounts {
         KeptHistory.delete(kept.id, in: places.paths.kept)
         await libreLinkUp.deleted(kept.id)
         await dexcomShare.deleted(kept.id)
+        await juggluco.source.deleted(kept.id)
         tell?(.forgotten(kept.id))
         if kept.id == Self.ownSensor { ownNewest = nil }
         // the hub is only now told: what it said would be from before
@@ -1002,6 +1049,10 @@ final class SourceDesk: Desk, Accounts {
         known[.libreLinkUp] = llu.account(at: now)
         known[.dexcomShare] = dexcom.account(at: now)
         if let site = choice.site { known[.nightscout] = nightscout.account(site: site, at: now) }
+        if let address = choice.jugglucoAddress {
+            let isRead = [choice.current, choice.next].contains { $0?.kind == .lanJuggluco }
+            known[.lanJuggluco] = juggluco.snapshot.account(address: address, isRead: isRead, at: now)
+        }
         let accounts = AccountFacts(known: known, kept: kept)
         guard told.accounts != accounts else { return }
         told.accounts = accounts

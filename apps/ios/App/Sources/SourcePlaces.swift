@@ -14,6 +14,9 @@ struct SourcePlaces {
     var libreViewStatus: (any LibreLinkUpHTTP)?
     var dexcomShare: any DexcomShareHTTP
     var nightscout: any NightscoutHTTP
+    /// Juggluco on the network this iPhone is on.
+    var lan: any LanHTTP = URLSessionLanHTTP()
+    var lanInterfaces: @Sendable () -> [LanInterface] = LanInterface.current
     var relays: FollowerRuntime.RelayFactory
     /// Whether the glucose is made up: the screens then say so.
     var isMadeUp = false
@@ -32,7 +35,7 @@ struct SourcePlaces {
     }
 
     /// `real`, or in a debug build the made-up servers in tools/ on this computer, asked for at the start:
-    /// `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, relay 7447; a Nightscout site is typed). It has files
+    /// `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, Juggluco 8768, relay 7447; a Nightscout site is typed). It has files
     /// and secrets of its own, so nothing made up ever meets a real person's.
     static var atLaunch: SourcePlaces {
         #if DEBUG
@@ -46,7 +49,8 @@ struct SourcePlaces {
     #if DEBUG
         static func fake(
             host: String, home: URL = .homeDirectory.appending(path: "tmp/fake-servers", directoryHint: .isDirectory),
-            secrets: (any SecretStoring)? = nil, libreLinkUp: Int = 8766, dexcomShare: Int = 8772, relay: Int = 7447
+            secrets: (any SecretStoring)? = nil, libreLinkUp: Int = 8766, dexcomShare: Int = 8772, relay: Int = 7447,
+            juggluco: Int = 8768
         ) -> SourcePlaces? {
             guard let llu = loopbackServer("http://\(host):\(libreLinkUp)"),
                 let dexcom = loopbackServer("http://\(host):\(dexcomShare)")
@@ -58,10 +62,41 @@ struct SourcePlaces {
                 secrets: secrets ?? KeychainStore(service: "\(SukraraIDs.keychainService).fake-servers"),
                 libreLinkUp: LoopbackLibreLinkUpHTTP(base: llu), libreViewStatus: nil,
                 dexcomShare: LoopbackDexcomShareHTTP(base: dexcom), nightscout: URLSessionNightscoutHTTP(),
+                lan: LoopbackLanHTTP(port: juggluco), lanInterfaces: LoopbackLanHTTP.interfaces,
                 relays: { relays, key in
                     // one socket is enough: every relay is the same made-up one
                     RelayPool(relays: Array(relays.prefix(2)), authKey: key, crypto: crypto, factory: socket)
                 }, isMadeUp: true, madeUpRelay: socket.url, allowsLoopback: true)
+        }
+
+        /// The made-up phones of tools/juggluco-fake at addresses of a made-up home network, its first at 192.168.1.23.
+        nonisolated struct LoopbackLanHTTP: LanHTTP {
+            static let addresses = ["192.168.1.23", "192.168.1.77", "192.168.1.50"]
+            let port: Int
+            private let http = URLSessionLanHTTP()
+
+            init(port: Int) { self.port = port }
+
+            @Sendable static func interfaces() -> [LanInterface] {
+                [LanInterface(address: LanAddress("192.168.1.10")!, netmask: LanAddress("255.255.255.0")!)]
+            }
+
+            private func here(_ url: URL) throws -> URL {
+                guard let phone = Self.addresses.firstIndex(of: url.host() ?? ""),
+                    var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                else { throw URLError(.cannotConnectToHost) }
+                (parts.host, parts.port) = ("127.0.0.1", port + phone)
+                guard let here = parts.url else { throw URLError(.badURL) }
+                return here
+            }
+
+            func get(_ url: URL, headers: [String: String], timeout: TimeInterval) async throws -> (
+                status: Int, body: Data
+            ) { try await http.get(here(url), headers: headers, timeout: timeout) }
+
+            func lines(_ url: URL, headers: [String: String]) async throws -> (
+                status: Int, lines: AsyncThrowingStream<String, any Error>
+            ) { try await http.lines(here(url), headers: headers) }
         }
 
         /// Every relay is the one on this computer.

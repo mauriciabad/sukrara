@@ -47,8 +47,15 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>The alerts you set to ring like an alarm sound in silent mode and Focus too.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Sukrara reads the glucose from Juggluco on another phone on this Wi-Fi.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Your sensor sends its readings over Bluetooth, also while Sukrara is closed.</string>
 	<key>UIBackgroundModes</key>

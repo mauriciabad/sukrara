@@ -243,7 +243,7 @@ object SettingsSpec {
         SettingInfo("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", null, null, null, listOf()),
         SettingInfo("source.pump", "string", null, false, null, "graph:sourcePump", "defaults:sourcePump", null, null, null, listOf()),
         SettingInfo("source.pumpWhose", "string", null, false, null, "state:pumpWhose", "defaults:pumpWhose", null, null, null, listOf()),
-        SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac reads Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
+        SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac and the iPhone read Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
         SettingInfo("source.jugglucoSecret", "secret", null, false, null, "secure:juggluco", "keychain:jugglucoSecret", null, null, null, listOf()),
         SettingInfo("source.nightscoutUrl", "string", null, false, null, "state:nightscoutUrl", "defaults:nightscoutURL", null, null, null, listOf()),
         SettingInfo("source.nightscoutTreatments", "bool", null, false, null, "state:nightscoutTreatments", "defaults:nightscoutTreatments", null, null, null, listOf()),
