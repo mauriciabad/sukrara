@@ -15,6 +15,8 @@ import Testing
     private struct Asked {
         let world = LiveWorld()
         let model: AppModel
+        /// What is still to come isn't waited for, but where the test says so.
+        var patience: TimeInterval = 0
 
         init() {
             let world = world
@@ -28,8 +30,14 @@ import Testing
             // whom it follows says at once how their alerts are; before that no reading of theirs counts
             if source.isLinked { await world.tell([.link(LinkFacts(state: .following)), .wearer(.empty)]) }
         }
+        /// Their Sukrara's log has come to its end, or a connection began and it hasn't yet.
+        func theirLog(isRead: Bool) async {
+            var snapshot = FollowerSnapshot.empty
+            snapshot.treatmentsRead = isRead
+            await world.tell(.wearer(snapshot))
+        }
         func asked(_ sees: AskedGlucose.InSight, _ language: Language = .en) -> AskedGlucose {
-            AskedGlucose(logic: world.logic, model: model, sees: { sees }, words: language.words)
+            AskedGlucose(logic: world.logic, model: model, sees: { sees }, patience: patience, words: language.words)
         }
         func ask(_ question: AssistantQuestion, _ language: Language = .en) async -> AssistantReply {
             await asked(.all, language).answer(question)
@@ -105,6 +113,7 @@ import Testing
             await it.world.tell(.name(source.person == .theirs ? "Ana" : nil))
             await it.world.reading(112)
             await it.accountsAreRead()
+            if source.isLinked { await it.theirLog(isRead: true) }
             let new = await it.ask(.day, language)
             it.world.clock.advance(by: 3 * 3600)
             let old = await it.ask(.day, language), hour = await it.ask(.treatments(hours: 1, kind: nil), language)
@@ -123,6 +132,53 @@ import Testing
                 if source.person == .theirs { #expect(old.text.hasPrefix(since), "\(what)") }
             }
         }
+    }
+
+    /// Following a Sukrara, iOS woke this iPhone just now: the glucose is here and the treatments may still be on their way. What is known
+    /// is told, never as if it were all; with nothing known it isn't *none*. Once the log was read to its end it is.
+    @Test(arguments: Language.allCases) func whatIsStillOnItsWayIsNotNone(_ language: Language) async {
+        let missing = language("the newest may be missing", "puede faltar lo más reciente")
+        let none = language("none, or", "ninguno, o")
+        for source in SourceFacts.every where source.isLinked {
+            let it = Asked()
+            await it.start(source)
+            await it.world.reading(112)
+            let empty = await it.ask(.day, language)
+            #expect(empty.error && empty.text.contains(missing) && !empty.text.contains(none), "\(empty.text)")
+            #expect(it.model.isLogOnItsWay)
+            await it.world.tell(.treatments(LogFacts(entries: [it.world.entry(.rapid, 4, minutesAgo: 300)])))
+            let older = await it.ask(.day, language), hour = await it.ask(.treatments(hours: 1, kind: nil), language)
+            #expect(!older.error && older.text.hasPrefix(language("What was logged", "Puede que")), "\(older.text)")
+            #expect(older.text.contains(missing), "\(older.text)")
+            #expect(older.text.contains(language("In total of these", "En total de estos")), "\(older.text)")
+            #expect(hour.error && hour.text.contains(missing), "\(hour.text)")
+            await it.theirLog(isRead: true)
+            let all = await it.ask(.day, language), quiet = await it.ask(.treatments(hours: 1, kind: nil), language)
+            #expect(!all.error && !all.text.contains(missing), "\(all.text)")
+            #expect(all.text.contains(language("In total:", "En total:")), "\(all.text)")
+            #expect(!quiet.error && quiet.text.contains(none), "\(quiet.text)")
+            // the connection was lost, or iOS let it sleep
+            await it.theirLog(isRead: false)
+            #expect(await it.ask(.treatments(hours: 1, kind: nil), language).error)
+        }
+    }
+
+    /// The newest dose comes a moment after the glucose: the answer waits for it.
+    @Test func theAnswerWaitsForTheirLog() async {
+        var it = Asked()
+        it.patience = 4
+        await it.start(.theirs(.sukrara))
+        await it.world.reading(112)
+        let world = it.world, dose = it.world.entry(.rapid, 6, minutesAgo: 20)
+        let coming = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            var snapshot = FollowerSnapshot.empty
+            snapshot.treatmentsRead = true
+            await world.tell([.treatments(LogFacts(entries: [dose])), .wearer(snapshot)])
+        }
+        let reply = await it.ask(.day)
+        await coming.value
+        #expect(!reply.error && reply.text.contains("In total: rapid insulin 6 units"), "\(reply.text)")
     }
 
     /// The site's glucose comes and its treatments don't (that part of the read failed, or not yet): nobody knows what was logged.

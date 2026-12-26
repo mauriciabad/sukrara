@@ -16,12 +16,12 @@ struct RootView: View {
             case .message(let m):
                 if let card = m.card {
                     TabView(selection: $model.page) {
-                        OverviewPage(card: card).tag(WatchPage.overview)
-                        ReportPage(report: m.report, card: card).tag(WatchPage.report)
-                        TreatmentsPage(card: card).tag(WatchPage.treatments)
+                        OverviewPage(card: card).asPictured().tag(WatchPage.overview)
+                        ReportPage(report: m.report, card: card).asPictured().tag(WatchPage.report)
+                        TreatmentsPage(card: card).asPictured().tag(WatchPage.treatments)
                     }
                     .tabViewStyle(.verticalPage)
-                    .navigationDestination(isPresented: $model.looksBack) { GraphPage(card: card) }
+                    .navigationDestination(isPresented: $model.looksBack) { GraphPage(card: card).asPictured() }
                 } else {
                     NothingYet(
                         symbol: "drop", title: "No glucose yet",
@@ -61,7 +61,7 @@ private struct NothingYet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(.tint).accessibilityHidden(true)
+                Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(.bright).accessibilityHidden(true)
                     .padding(.bottom, 4)
                 Text(title).font(.headline)
                 Text(text).font(.footnote).foregroundStyle(.secondary)
@@ -72,5 +72,26 @@ private struct NothingYet: View {
             .accessibilityElement(children: .combine)
         }
         .defaultScrollAnchor(.center, for: .alignment)
+        .asPictured()
     }
 }
+
+extension View {
+    /// How a debug build's picture is asked for (`-dim`, `-text`); in a release build nothing.
+    func asPictured() -> some View {
+        #if DEBUG
+            modifier(DebugLook())
+        #else
+            self
+        #endif
+    }
+
+    /// The page's name in white: the accent colour, which is made for buttons, is too dark to read on black.
+    func pageName(_ name: Text) -> some View {
+        navigationTitle { name.foregroundStyle(.white) }.navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// When the pages' clocks began. The same each time they are drawn: a schedule that begins anew at each drawing is a new one,
+/// which asks for the next drawing.
+enum PageClock { static let began = Date.now }

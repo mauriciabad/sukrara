@@ -84,6 +84,19 @@
         }
     }
 
+    /// `-dim 1`: as with the wrist down. `-text ax`: the largest text. Set on each page: a stack of pages doesn't hand them on.
+    struct DebugLook: ViewModifier {
+        func body(content: Content) -> some View {
+            if UserDefaults.standard.bool(forKey: "dim") {
+                content.environment(\.isLuminanceReduced, true)
+            } else if UserDefaults.standard.string(forKey: "text") == "ax" {
+                content.dynamicTypeSize(.accessibility3)
+            } else {
+                content
+            }
+        }
+    }
+
     /// `-page …`: one page, or the complications in boxes of their real sizes.
     struct DebugPage: View {
         let name: String
@@ -91,26 +104,32 @@
 
         static var atLaunch: DebugPage? { UserDefaults.standard.string(forKey: "page").map(DebugPage.init) }
 
-        private var isDimmed: Bool { UserDefaults.standard.bool(forKey: "dim") }
         private var isTinted: Bool { UserDefaults.standard.bool(forKey: "tinted") }
 
         var body: some View {
             Group {
                 switch name {
                 case "large": faces { large }
+                case "value": faces { value }
                 case "small": faces { small }
+                // without the push, to tell the page's own faults from it
+                case "graph-alone":
+                    if case .message(let m) = model.read, let card = m.card {
+                        NavigationStack { GraphPage(card: card).asPictured() }
+                    }
                 default:
-                    RootView().onAppear {
-                        model.looksBack = name == "graph"
-                        model.page = WatchPage(rawValue: name) ?? .overview
+                    RootView().onAppear { model.page = WatchPage(rawValue: name) ?? .overview }.task {
+                        guard name == "graph" else { return }
+                        // as a tap would, once the first page stands
+                        try? await Task.sleep(for: .seconds(1))
+                        model.looksBack = true
                     }
                 }
             }
             .overlay(alignment: .bottom) {
                 Text(verbatim: "Example data").font(.system(size: 9, weight: .bold)).foregroundStyle(.yellow)
-                    .ignoresSafeArea()
+                    .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 3).ignoresSafeArea()
             }
-            .environment(\.isLuminanceReduced, isDimmed)
             .redacted(reason: UserDefaults.standard.bool(forKey: "hidden") ? .privacy : [])
         }
 
@@ -119,11 +138,13 @@
         }
 
         @ViewBuilder private var large: some View {
-            ForEach([FaceView.Look.both, .graph, .value], id: \.self) {
-                face($0, .accessoryRectangular).frame(
-                    width: WKInterfaceDevice.current().screenBounds.width - 26, height: 72)
+            ForEach([FaceView.Look.both, .graph], id: \.self) {
+                face($0, .accessoryRectangular).frame(width: Self.width, height: 72)
             }
         }
+
+        private var value: some View { face(.value, .accessoryRectangular).frame(width: Self.width, height: 72) }
+        private static var width: CGFloat { WKInterfaceDevice.current().screenBounds.width - 26 }
 
         @ViewBuilder private var small: some View {
             HStack(spacing: 12) {
@@ -132,7 +153,7 @@
                 face(.both, .accessoryCorner).frame(width: 60, height: 40)
             }
             face(.both, .accessoryInline).font(.system(size: 15))
-            face(.both, .accessoryCircular).frame(width: 130, height: 130)
+            face(.both, .accessoryCircular).frame(width: 104, height: 104)
         }
 
         private func face(_ look: FaceView.Look, _ family: WidgetFamily) -> some View {

@@ -14,7 +14,7 @@ struct OverviewPage: View {
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: isDimmed ? 60 : 5)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: isDimmed ? 60 : 5)) { time in
             // the watch draws a lowered wrist about once a minute: the value has its time then
             let data = isDimmed ? card.said(at: time.date) : card.data(at: time.date)
             VStack(alignment: .leading, spacing: 4) {
@@ -41,8 +41,9 @@ struct OverviewPage: View {
                     isDimmed: isDimmed || redaction.contains(.privacy))
             }
         }
-        .navigationTitle(card.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        // without a name the title's line is free
+        .padding(.top, card.name == nil ? -18 : 0)
+        .pageName(Text(verbatim: card.name ?? ""))
     }
 
     /// Why an old value isn't newer, when that is known.
