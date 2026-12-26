@@ -31,9 +31,11 @@ MANIFEST_VERSION = re.compile(r'(<iq:(?:application|barrel)\b[^>]*?\sversion=")(
 # an Xcode project's: the version and, beside it, the build number that goes with it (version_code)
 XCODE_VERSION = re.compile(r"(?m)^(MARKETING_VERSION = )(\S*)()$")
 XCODE_BUILD = re.compile(r"(?m)^(CURRENT_PROJECT_VERSION = )(\S*)$")
+# a Pebble app's package.json: its own version, at the top level
+PACKAGE_VERSION = re.compile(r'(?m)^(  "version": ")([^"]*)(")')
 
 # where the version stands inside a file; any other file holds it alone
-VERSION_INSIDE = {".xml": MANIFEST_VERSION, ".xcconfig": XCODE_VERSION}
+VERSION_INSIDE = {".xml": MANIFEST_VERSION, ".xcconfig": XCODE_VERSION, ".json": PACKAGE_VERSION}
 
 
 def parse_version(v):
@@ -86,7 +88,8 @@ def tag_version(app, tag_name):
 
 
 def read_version(app, text):
-    """The app's version from its version source's text: a VERSION file, a Connect IQ manifest or an Xcode configuration."""
+    """The app's version from its version source's text: a VERSION file, a Connect IQ manifest, an Xcode
+    configuration or a Pebble package.json."""
     inside = VERSION_INSIDE.get(posixpath.splitext(app["version"])[1])
     if inside:
         m = inside.search(text)

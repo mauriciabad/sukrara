@@ -170,14 +170,26 @@
       "name": "watchface-link",
       "level": "fail",
       "trigger": ["fixtures"],
-      "why": "The Garmin apps' payload (contracts/watchface/payload, a versioned wire format): the phone that builds it (Android :integrations garmin, WatchPayloadFixtureTest) and the watch side that reads it (apps/garmin/shared/link, LinkTest; the SukraraFace barrel every face reads it with, apps/garmin/sdk; the face's seam, AuraSeamTest) change together",
+      "why": "The Garmin apps' payload (contracts/watchface/payload, a versioned wire format): the phone that builds it (Android :integrations garmin, WatchPayloadFixtureTest) and the watch side that reads it (apps/garmin/shared/link, LinkTest; the SukraraFace barrel every face reads it with, apps/garmin/sdk; the face's seam, AuraSeamTest; the Pebble apps, whose decoder and cases are generated from it, apps/pebble/tools/gen.py) change together",
       "sides": {
-        "fixtures": ["contracts/watchface/payload/*"],
+        "fixtures": ["contracts/watchface/payload/README.md", "contracts/watchface/payload/schema.json", "contracts/watchface/payload/cases.json", "contracts/watchface/payload/entries.json", "contracts/watchface/payload/undos.json", "contracts/watchface/payload/mutes.json", "contracts/watchface/payload/rings.json", "contracts/watchface/payload/apps.json"],
         "android": [
           "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/garmin/*",
           "apps/android/integrations/src/test/kotlin/app/mauri/sukrara/integrations/garmin/*"
         ],
-        "garmin": ["apps/garmin/shared/link/*", "apps/garmin/shared/test/link/*", "apps/garmin/aura/test/*", "apps/garmin/sdk/*"]
+        "garmin": ["apps/garmin/shared/link/*", "apps/garmin/shared/test/link/*", "apps/garmin/aura/test/*", "apps/garmin/sdk/*"],
+        "pebble": ["apps/pebble/gen/*", "apps/pebble/shared/*", "apps/pebble/plugin/*", "apps/pebble/test/*"]
+      }
+    },
+    {
+      "name": "watch-packed",
+      "level": "fail",
+      "trigger": ["contract"],
+      "why": "The same payload and writes as bytes, for Pebble (contracts/watchface/payload README 'The packed form', a versioned wire format): the phone that packs them (Android :integrations pebble, PebblePackerTest, PebbleWritesTest) and the watch that reads them (apps/pebble) change together; apps/pebble/tools/gen.py writes most of both",
+      "sides": {
+        "contract": ["contracts/watchface/payload/packed.json", "contracts/watchface/payload/packed-cases.json", "contracts/watchface/payload/pebble.json"],
+        "android": ["apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/pebble/*", "apps/android/integrations/src/test/kotlin/app/mauri/sukrara/integrations/pebble/*"],
+        "pebble": ["apps/pebble/*"]
       }
     },
     {

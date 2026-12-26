@@ -13,6 +13,9 @@ and the glucose notification decide it (SPEC ground rule 1). Why it travels the 
 | `entries.json` | entries from the watch: request → the phone's answer → what it stores |
 | `undos.json` | *Undo* of an entry the watch logged: request → the phone's answer → the entry its delete removes |
 | `mutes.json` | mutes from the watch: request → the phone's answer → the alert runtime's action |
+| `rings.json` | which of the payload's `ring` kinds a watch rings at an age, and which of them are new |
+| `packed.json` | the same payload and writes as bytes (*The packed form*, Pebble): what `schema.json` can't say of them, its version, its limits, the requests and answers |
+| `packed-cases.json` | the bytes of every case above, generated |
 | `schema.json` | the payload's JSON Schema (2020-12), one branch per profile; published at its `$id`, [sukrara.mauri.app/schemas/watch-payload.json](https://sukrara.mauri.app/schemas/watch-payload.json) (the website mounts this file) |
 
 Run by `WatchPayloadFixtureTest` (Android `:integrations`: phone → payload for every profile, through the wire format
@@ -185,7 +188,7 @@ other faces use as the barrel:
   two decimals under 1, one from 1, `"2.4"`; the watch's minus is `-`), amounts exactly as dosed
   (`SukraraFace.amount`).
 - `ring` counts only while `g` is fresh or `ring` says `no_data`: a payload that has aged past fresh rings nothing
-  (the phone's next message says what rings).
+  (the phone's next message says what rings; `rings.json`).
 - **A ring tried again** (#377): the phone couldn't sound an alert and rings it again within a minute. Its kind is in `ring` all the
   while, and an app announces only a kind that wasn't in the payload before it. So at each try the phone pushes the payload
   **without that kind** (its `sent` one second older) and, once Garmin Connect says that it has arrived, the whole one. An app that finds
@@ -194,6 +197,80 @@ other faces use as the barrel:
 - **Order**: keep the stored payload when an incoming one has an older `sent`, unless the stored one is more than
   5 minutes ahead of the watch clock (the phone's clock was wrong, then fixed). The app keeps the newest `key` and `w` it
   was pushed (a fetch has neither and leaves them).
+
+## The packed form
+
+For a watch whose messages are flat (Pebble: numbered keys, no dictionary in a dictionary, docs/68). Everything above holds;
+only the writing differs: one byte array instead of a dictionary, about 610 bytes for a full day where JSON takes 2,006. The phone's
+packer walks `schema.json` (Android `PebblePacker`, its plan generated), the watch's decoder is generated from it
+(`apps/pebble/gen`), and `packed-cases.json` has the bytes both must make and read. What the schema can't say is in
+`packed.json`. `apps/pebble/tools/gen.py` writes all of it.
+
+**The head**, 26 bytes, never moves and is read whatever the version; numbers little-endian:
+
+| At | Bytes | What |
+|---|---|---|
+| 0 | 1 | the packed form's version |
+| 1 | 1 | the profile: 0 `face`, 1 `app`, 2 `field` |
+| 2 | 4 | `sent` |
+| 6 | 1 | `unit`: 0 mg/dL, 1 mmol/L |
+| 7 | 12 | `bands`, six of 2 bytes |
+| 19 | 1 | 1 = there is a glucose, 0 = `g` is null (then its time and value are 0) |
+| 20 | 4 | `g.t` |
+| 24 | 2 | `g.v` |
+
+**Then the profile's other keys**, in the order `schema.json` first names them (the face's branch, what the app adds, what
+the field adds), an object's in its own order, without their names:
+
+| In the schema | As bytes |
+|---|---|
+| a whole number | a *number*: `(n << 1) ^ (n >> 31)`, 7 bits a byte, lowest first, the top bit = more follow |
+| a decimal | the same, of its thousandths, half away from zero (no float on the watch: 1.725 u is 1725) |
+| a time | the same, of its seconds after `sent` |
+| an `until` | a byte 0 = no end (−1), or 1 and the time |
+| true / false; a word of a list | a byte; its place in the list |
+| `^[0-9a-f]{2n}$` | n bytes |
+| another fixed text | its characters |
+| a text | its length in UTF-8 bytes, as an unsigned number, 7 bits a byte; the bytes |
+| a list | its length in a byte (none when it has one length only); the items |
+| one of several objects (`st`, `sensor`, a metric) | a byte: which, from 1, in the schema's order (0 = null); the keys that one has |
+| `last` with its `next` | how many follow each other, in a byte; each without `next` |
+| may be null, **or may be missing** | a byte before it: 0 = it isn't there, 1 = it follows. A missing key and a null one are the same to a watch |
+
+The message ends with the last key: a byte more or less, a place past its list, a number out of the schema's range or a time
+outside 32 bits is a damaged message, and the watch keeps the payload it has.
+
+- **Its version is its own** (`contracts/apps/formats.json` `watch-packed`), because a new key moves every byte after it, while
+  a JSON reader ignores it. THE VERSION RULE below holds with it: another version → the head's glucose alone, and which side to
+  update. `gen.py` keeps the bytes' fingerprint (`layout`) and refuses other bytes under a version that is out (`released`).
+- **`ring` goes to the face too** (`also`): a Pebble face can vibrate. The phone adds it to the face's payload before packing.
+- **A key that may be missing** stays one here, by the rule above; one that must be there has no byte before it. When a
+  glucose turns old (`g.old`) has none: whoever packs is a phone that knows. A payload of another version gives only the head,
+  so its glucose is struck at 5 minutes.
+- **Limits**: `packed.json` `limits` for what the schema leaves open. The phone cuts a longer pump word at a whole character;
+  anything else too long isn't sent. No message is over 2,048 bytes; a full day with 64 treatments takes about 1,500.
+
+### The watch's requests
+
+Under their own key each (`packed.json` `keys`: payload 1, request 2, answer 3). Byte 0 is the version, byte 1 what it asks:
+
+| | Bytes after them |
+|---|---|
+| 0 `ask`: send me the payload | the profile |
+| 1 `entry` | `id` (16), `s` (4), `k`, `t` (4), `f`, `a` (its length, its characters), `mac` (32) |
+| 2 `undo` | `id` (16), `s` (4), `mac` (32) |
+| 3 `mute` | `id` (16), `s` (4), `do`, `side`, `min` (1), `mac` (32) |
+
+**Every write keeps its signature**, over the same text as in JSON (`id|k|a|t|s|f` …). Pebble's link says which app on the
+phone and which app on the watch is speaking, and the phone checks both; the signature is what still holds if that check is
+ever wrong, for the one thing that changes a dose or silences an alert. And it is one rule for every watch: the phone turns the
+bytes into the request Garmin's app makes and gives it to the same code (`WatchWrites`), so `entries.json`, `undos.json` and
+`mutes.json` hold for both. It costs the watch about 1.5 KB. The amount travels as its characters because they are signed.
+
+**The answer**: the phone's version, `r` by its place in `packed.json` `answers.r` (0 = `v`, another version: never moves), the
+`id` (16), then for `clock` the phone's `now` (4); for `stored` and `known` a byte whether the entry follows, its `t` (4), `k`,
+`a` (4, thousandths); for `pen` its `t` (4) and `a` (4). A message that the watch delivered isn't an answer: a write leaves
+the outbox only on the phone's own.
 
 ## Versions
 

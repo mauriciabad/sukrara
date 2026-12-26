@@ -62,7 +62,7 @@
       "name": "Watch payload and the watch's writes",
       "version": 7,
       "spec": "contracts/watchface/payload/README.md",
-      "apps": ["android", "aura", "garmin-app", "garmin-field", "face-sdk"],
+      "apps": ["android", "aura", "garmin-app", "garmin-field", "face-sdk", "pebble-plugin"],
       "first": ["aura", "garmin-app", "garmin-field", "face-sdk"],
       "reads": "current",
       "carries": "the payload every profile gets (push and fetch; the pump's active insulin and state, 7, docs/54 P3), the fetch's report, the entries, undo and mute writes and their answers",
@@ -83,6 +83,23 @@
         "write": "v",
         "answer": {"r": "v", "v": "integer"},
         "unversioned": 5
+      }
+    },
+    {
+      "format": "watch-packed",
+      "name": "The watch payload and the watch's writes as bytes",
+      "version": 1,
+      "spec": "contracts/watchface/payload/README.md",
+      "apps": ["android", "pebble-app", "pebble-face"],
+      "first": ["pebble-app", "pebble-face"],
+      "reads": "current",
+      "carries": "the watch payload for a watch whose messages can't nest (Pebble), and the entries, undo and mute writes with their answers: contracts/watchface/payload/packed.json. Its version is its own: a key added to the payload changes its bytes, though not the payload's version",
+      "frozen": {
+        "head": 26,
+        "at": {"v": 0, "p": 1, "sent": 2, "unit": 6, "bands": 7, "g.t": 20, "g.v": 24},
+        "glucose": 19,
+        "write": {"v": 0, "what": 1, "id": 2},
+        "answer": {"v": 0, "r": 1, "id": 2, "other": 0}
       }
     }
   ]

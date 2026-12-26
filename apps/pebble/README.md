@@ -1,0 +1,60 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+# Sukrara on a Pebble
+
+In development ([docs/68](../../docs/68-pebble.md), [#423](https://github.com/mauriciabad/sukrara/issues/423)): nobody can
+download it yet, its look is a placeholder, and Sukrara for Android doesn't send to it yet.
+
+| Folder | What |
+|---|---|
+| `app/` | the watch app: `package.json`, `wscript`, `src/c/main.c` |
+| `face/` | the watch face, the same |
+| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), the manifest in `package.json` |
+| `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
+| `shared/pb_*` | what needs a Pebble: `pb_link` (messages), `pb_store` (its storage), `pb_plain` (the placeholder look) |
+| `gen/` | written by `tools/gen.py`, never by hand |
+| `test/` | the contracts' cases over the rules, on a computer |
+| `tools/` | the generator, the check of a built file, one round in the emulator |
+
+## What keeps it equal to Garmin and the phone
+
+`tools/gen.py` reads the contracts Garmin's apps have (`contracts/watchface/payload`, the freshness steps, the units, the
+amounts) and writes the decoder, the phone's packing plan, the cases as C data and what the plugin needs. After a change to one
+of them: `python3 apps/pebble/tools/gen.py`, then `apps/pebble/test/run.sh`. An expectation of `cases.json` that the C tests don't
+know stops the generator. How the payload travels as bytes: *The packed form* in the
+[payload's README](../../contracts/watchface/payload/README.md).
+
+`test/run.sh` needs a C compiler and Node, no Pebble: it checks the generated files, runs every case, cuts every message at
+every byte, damages 660,000 of them under the address and undefined-behaviour checks, and runs the plugin's script.
+
+## One seam
+
+As on Garmin ([its README](../garmin/README.md#one-seam)): the **input** from the payload and the watch's clock, nothing else; the
+**layout**, a pure function of the screen; the **drawing**. `pb_plain` is the placeholder for all three; the approved design
+replaces its layout and drawing, one for rectangles and one for circles, and nothing before them. Never test the watch's name in
+the code: ask for the size, the shape and the colours.
+
+## Building
+
+`apps/pebble/build.sh app | face | plugin [--test]` (the SDK: [DEVELOPMENT.md](../../docs/DEVELOPMENT.md#pebble)) builds for all seven
+watches into `dist/` and checks the file (`tools/verify_pbw.py`): its id, every watch inside, no JavaScript in the app and the
+face, only the permissions expected, no test code, and on each watch the memory that [`budget.json`](budget.json) wants left.
+`--test` gives it the test id of [`pebble.json`](../../contracts/watchface/payload/pebble.json), for a file handed to somebody
+beside the store's.
+
+The first Pebble (24 KB) gets the face's payload in the app too: `SK_PROFILES` in `app/wscript` says which payloads a build reads.
+
+## The plugin is an app of its own
+
+Not inside the app's file, though that would be one install less:
+- **Permissions**: it has to read Sukrara's local server, so it asks for the local network. Inside the app's file the app would ask
+  for it too; alone, the app asks for one thing, to talk to Sukrara, and has no JavaScript at all.
+- **Who wants it**: someone with another maker's face, who may not want our app; and the other way round.
+- **Gravel** has no plugins: there the app's file would carry a dead part.
+- **Its pace**: the names in it follow the other makers', the app's releases don't.
+
+What it costs: two entries in the store, which the page in Sukrara links.
+
+It never serves a value that Sukrara would strike through, only its time and that it is old, and no answer is valid past that
+moment: most faces show what they were given for as long as they like.
