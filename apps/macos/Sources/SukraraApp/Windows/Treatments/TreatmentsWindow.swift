@@ -554,7 +554,7 @@ public struct AddTreatmentView: View {
             times.isEmpty || text.wrappedValue.isEmpty
             ? nil : WhenButton.inside(times[k] ?? when.pick, now: now())
         // a warning isn't shown before the listening is over
-        let odd = voice?.isOn == false && voice?.form?.odd[k] != nil
+        let odd = voice?.isOn == false && (voice?.form?.odd[k] != nil || voice?.form?.cut.contains(k) == true)
         return VStack(alignment: .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {

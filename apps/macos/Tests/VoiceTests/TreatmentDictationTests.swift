@@ -140,6 +140,101 @@ import Testing
         try #require(done())
     }
 
+    /// *Lenta 22* of which only 20 was read when the listening ended: the amount stays, marked, and no press that didn't see the mark
+    /// saves it.
+    private func marked(_ d: TreatmentDictation) async -> Bool {
+        guard d.form?.fields.long == "20", d.form?.cut == [.long], d.form?.odd.isEmpty == true else { return false }
+        let shown = d.form ?? SaidForm()
+        guard await !d.maySave(shown) else { return false }
+        try? await Task.sleep(for: .milliseconds(80))
+        return await d.maySave(shown)
+    }
+
+    private func slow(_ listener: SyntheticListener, most: Duration = .seconds(60)) -> TreatmentDictation {
+        TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(
+                first: .seconds(60), last: .milliseconds(200), voice: .milliseconds(900), most: most,
+                reading: .milliseconds(60)))
+    }
+
+    /// The words are slower than the voice: while it is heard it isn't over, and what came in time is whole.
+    @Test func wordsSlowerThanTheVoice() async throws {
+        let listener = SyntheticListener([["lenta 20"]]), d = slow(listener)
+        listener.hearsVoice = true
+        d.start(SaidForm())
+        try await until { d.form?.fields.long == "20" }
+        try await Task.sleep(for: .milliseconds(500))
+        try #require(d.state == .listening)
+        listener.hear(["lenta 22"])
+        listener.hearsVoice = false
+        try await settled(d)
+        #expect(d.form?.fields.long == "22" && d.form?.cut.isEmpty == true)
+    }
+
+    /// The voice never ended: somebody still speaks, or somebody else does.
+    @Test(arguments: [true, nil]) func endedWhileAVoiceIsHeard(voice: Bool?) async throws {
+        let listener = SyntheticListener([["4 de rápida y lenta 20"]]), d = slow(listener)
+        listener.hearsVoice = voice
+        d.start(SaidForm())
+        try await settled(d)
+        #expect(d.form?.fields.rapid == "4")
+        #expect(await marked(d))
+        // the mark goes with the amount typed over, and stays through what is said of another
+        var shown = try #require(d.form)
+        d.start(shown)
+        try await settled(d)
+        #expect(d.form?.cut == [.long])
+        shown.fields.long = "22"
+        d.typed(.long, shown: shown)
+        #expect(d.form?.cut.isEmpty == true)
+    }
+
+    /// The recogniser never gives its last words.
+    @Test func theLastWordsNeverCame() async throws {
+        let listener = SyntheticListener([["lenta 20"]]), d = slow(listener)
+        listener.hangs = true
+        d.start(SaidForm())
+        try await settled(d)
+        #expect(await marked(d))
+    }
+
+    /// The longest listening ends in the middle of a word.
+    @Test func theLongestListening() async throws {
+        let listener = SyntheticListener([["lenta 20"]]), d = slow(listener, most: .milliseconds(400))
+        listener.hearsVoice = true
+        d.start(SaidForm())
+        try await settled(d)
+        #expect(await marked(d))
+    }
+
+    /// Quiet, and all the words are there: nothing to look at. Nor when the person ends it.
+    @Test func aWholeSentenceIsntMarked() async throws {
+        for voice in [false, true] {
+            let listener = SyntheticListener([["lenta 20"]]), d = slow(listener)
+            listener.hearsVoice = voice
+            d.start(SaidForm())
+            try await until { d.form?.fields.long == "20" }
+            if voice { await d.finish() } else { try await settled(d) }
+            #expect(d.form?.fields.long == "20" && d.form?.cut.isEmpty == true)
+        }
+    }
+
+    /// A voice is what stands out of the same room, loud or quiet.
+    @Test func whatAVoiceIs() {
+        let ears = Loudness(), t = ContinuousClock.now
+        #expect(ears.hearsVoice(at: t) == nil)
+        for i in 0..<20 { ears.heard(i % 2 == 0 ? -34 : -31, at: t + .milliseconds(20 * i)) }
+        #expect(ears.hearsVoice(at: t + .milliseconds(400)) == nil)
+        ears.heard(-14, at: t + .milliseconds(500))
+        #expect(ears.hearsVoice(at: t + .milliseconds(900)) == true)
+        for i in 0..<80 { ears.heard(-32, at: t + .milliseconds(520 + 20 * i)) }
+        #expect(ears.hearsVoice(at: t + .milliseconds(2100)) == false)
+        ears.heard(nil, at: t + .seconds(3))
+        ears.begin()
+        #expect(ears.hearsVoice(at: t + .seconds(3)) == nil)
+    }
+
     /// However it ends in the middle of a sentence, nothing of half a sentence stays without a word about it.
     @Test func cutOffInTheMiddle() async throws {
         func half() async throws -> TreatmentDictation {

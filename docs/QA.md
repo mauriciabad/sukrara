@@ -363,6 +363,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       while it listens. AirPods connected and chosen as the microphone: music goes on in full quality while it listens (the Mac's own microphone hears), and a test alert (Settings › Alerts) that
       begins meanwhile sounds as loud as without it and ends the listening; the same with the lid closed, where the AirPods' microphone is used. VoiceOver is silent while it listens and then reads the amounts. macOS 15: the button is dimmed and says
       why. Synthetic: `sukrara-snap windows` → `treatment-voice-*.png`.
+- [ ] Say *lenta veintidós* slowly, with the radio on and without: with the radio it may take 6 s to end, and the amount is marked (*… may have been cut off*); in a quiet room it ends 3 s after the
+      last word, without a mark.
 - [ ] QR scanner (#172; only a build installed with `tools/install.sh mac` may open the camera, a dev run shows the
       made-up feed): the Follow step's *Scan QR Code…* and Settings › Source › *Scan QR Code…*. First time →
       *Allow Camera* → macOS asks (in Spanish with the Mac in Spanish) → the live picture, mirrored; the phone's Share ›

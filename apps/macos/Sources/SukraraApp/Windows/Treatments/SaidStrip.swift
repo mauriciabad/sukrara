@@ -213,9 +213,12 @@ struct SaidStrip: View {
 
     private static func odd(_ voice: TreatmentDictation, spoken: Bool) -> [String] {
         guard let form = voice.form else { return [] }
-        return form.fields.amounts.compactMap { kind, amount in
-            guard let odd = form.odd[kind], case .value(let value) = amount else { return nil }
-            return SaidText.odd(odd, kind, value, spoken: spoken)
+        return form.fields.amounts.flatMap { kind, amount -> [String] in
+            guard case .value(let value) = amount else { return [] }
+            return [
+                form.odd[kind].map { SaidText.odd($0, kind, value, spoken: spoken) },
+                form.cut.contains(kind) ? SaidText.cut(kind, value, spoken: spoken) : nil,
+            ].compactMap { $0 }
         }
     }
 
@@ -276,6 +279,12 @@ enum SaidText {
         case .time: L10n.t("Not clear when it was. Say only what it was, “\(sentence)”, and set the time by hand")
         case .odd: L10n.t("Check the amount")
         }
+    }
+
+    /// The amount said last, when the sentence may have ended before it did.
+    static func cut(_ kind: Treatment.Kind, _ value: Double, spoken: Bool = false) -> String {
+        let this = kind == .carbs ? L10n.t("carbs") : kind == .long ? L10n.t("long-acting") : L10n.t("rapid")
+        return L10n.t("\(amount(kind, value, spoken: spoken)) of \(this)? The sentence may have been cut off")
     }
 
     static func odd(_ odd: OddAmount, _ kind: Treatment.Kind, _ value: Double, spoken: Bool = false) -> String {

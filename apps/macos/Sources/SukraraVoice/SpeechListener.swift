@@ -32,6 +32,8 @@ public protocol SpeechListener: AnyObject {
     /// Everything said since it began, cut at its pauses, each time it changes: the last part may still change. It ends
     /// after `stop`, once the last words are in. `began`: the microphone is open, so nothing said from now on is lost.
     func listen(_ language: String, began: @escaping @MainActor () -> Void) -> AsyncThrowingStream<[String], Error>
+    /// A voice was heard in the last second, though its words may still be on their way; nil = can't be told.
+    var hearsVoice: Bool? { get }
     /// The microphone closes at once.
     func stop()
     /// The same from any thread, for an alert that begins: `done` once the microphone is closed and the sound of the device is

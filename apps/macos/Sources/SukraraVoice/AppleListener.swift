@@ -20,6 +20,10 @@
 
         private let source: Source
         private let open = Mutex<MicrophoneOpening?>(nil)
+        private let loudness = Loudness()
+
+        // a file has no more to say than what is in it
+        public var hearsVoice: Bool? { if case .file = source { false } else { loudness.hearsVoice() } }
 
         public init(_ source: Source = .microphone) { self.source = source }
 
@@ -66,7 +70,8 @@
         ) -> AsyncThrowingStream<[String], Error> {
             let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
             let source = source
-            let microphone = Microphone(feed)
+            loudness.begin()
+            let microphone = Microphone(feed, loudness)
             let opening = MicrophoneOpening(microphone) { feed.finish() }
             microphone.lost = { [weak opening] in opening?.close(interrupted: $0) }
             if case .microphone = source { open.withLock { $0 = opening } }

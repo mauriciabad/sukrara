@@ -97,6 +97,22 @@
         }
       }
     },
+    "%@ of %@? The sentence may have been cut off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@? The sentence may have been cut off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%@ de %@? Puede que la frase se haya cortado"
+          }
+        }
+      }
+    },
     "%@ wasn't downloaded. Try again" : {
       "localizations" : {
         "en" : {

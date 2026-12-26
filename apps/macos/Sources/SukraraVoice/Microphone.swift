@@ -103,6 +103,7 @@ nonisolated final class MicrophoneOpening: @unchecked Sendable {
         @unchecked Sendable
     {
         private let feed: AsyncStream<AnalyzerInput>.Continuation
+        private let loudness: Loudness
         // set before `start`, then only read
         var format: AVAudioFormat?
         /// It went away (earphones taken out), or (true) the system took it.
@@ -112,7 +113,9 @@ nonisolated final class MicrophoneOpening: @unchecked Sendable {
         private var converter: AVAudioConverter?
         private var watched: [any NSObjectProtocol] = []
 
-        init(_ feed: AsyncStream<AnalyzerInput>.Continuation) { self.feed = feed }
+        init(_ feed: AsyncStream<AnalyzerInput>.Continuation, _ loudness: Loudness) {
+            (self.feed, self.loudness) = (feed, loudness)
+        }
 
         deinit { watched.forEach(NotificationCenter.default.removeObserver) }
 
@@ -207,7 +210,27 @@ nonisolated final class MicrophoneOpening: @unchecked Sendable {
                 defer { given = true }
                 return given ? nil : sound
             }
-            if out.frameLength > 0 { feed.yield(AnalyzerInput(buffer: out)) }
+            if out.frameLength > 0 {
+                loudness.heard(Self.level(out))
+                feed.yield(AnalyzerInput(buffer: out))
+            }
+        }
+
+        /// In decibels, 0 = as loud as it can be; nil = a format of another kind.
+        private static func level(_ sound: AVAudioPCMBuffer) -> Float? {
+            let n = Int(sound.frameLength)
+            let squares: Float
+            if let samples = sound.floatChannelData?[0] {
+                squares = (0..<n).reduce(0) { $0 + samples[$1 * sound.stride] * samples[$1 * sound.stride] }
+            } else if let samples = sound.int16ChannelData?[0] {
+                squares = (0..<n).reduce(0) {
+                    let one = Float(samples[$1 * sound.stride]) / 32768
+                    return $0 + one * one
+                }
+            } else {
+                return nil
+            }
+            return 10 * log10(max(squares / Float(n), 1e-9))
         }
 
         private static func sound(_ sample: CMSampleBuffer) -> AVAudioPCMBuffer? {

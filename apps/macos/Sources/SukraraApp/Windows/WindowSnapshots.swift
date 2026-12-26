@@ -744,13 +744,13 @@
                 times: [Treatment.Kind: TreatmentForm.When.Pick] = [:],
                 state: TreatmentDictation.State = .off, problem: TreatmentDictation.Problem? = nil,
                 language: String = "es", usual: UsualAmounts = .init(),
-                quick: QuickActions? = nil, timeOpen: Bool = false
+                quick: QuickActions? = nil, timeOpen: Bool = false, isCut: Bool = false
             ) -> (String, AnyView) {
                 let voice = TreatmentDictation(
                     listener: SyntheticListener(), language: language, numbers: L10n.numbers, usual: { usual })
                 var before = SaidForm(fields: fields)
                 before.times = times
-                voice.show(state, saying: said, into: before, problem: problem)
+                voice.show(state, saying: said, into: before, problem: problem, isCut: isCut)
                 let form = voice.form ?? SaidForm(fields: fields)
                 return (
                     "treatment-voice-\(name)",
@@ -790,6 +790,7 @@
                             + "de la esquina, que estaba lleno, y me he puesto 6 de rápida"
                     ]),
                 scene("save", ["18 de lenta y 4 de rápida, guárdalo"]),
+                scene("cut", ["4 de rápida y lenta 20"], isCut: true),
                 scene("unclear", ["6 de rápida y 18 de Tokio"]), scene("kind", ["y 18"], into: .init(carbs: "45")),
                 scene("same", ["6 de lenta"], into: .init(rapid: "6")),
                 scene("odd", ["22 de rápida"], usual: .init(rapid: ten, long: Array(repeating: 22, count: 10))),

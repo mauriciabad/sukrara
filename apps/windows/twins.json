@@ -387,6 +387,7 @@
     "SukraraShare/Relay/WebSocket.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraUpdater/SparkleUpdater.swift": "Sukrara/Updater/FeedUpdater.cs",
     "SukraraVoice/AppleListener.swift": {"none": "docs/69: Windows takes a sentence with its own dictation, later (#200)"},
+    "SukraraVoice/Loudness.swift": {"none": "docs/69: Windows takes a sentence with its own dictation, later (#200)"},
     "SukraraVoice/Microphone.swift": {"none": "docs/69: Windows takes a sentence with its own dictation, later (#200)"},
     "SukraraVoice/SpeechListener.swift": {"none": "docs/69: Windows takes a sentence with its own dictation, later (#200)"},
     "SukraraVoice/SpokenLanguage.swift": {"none": "docs/69: Windows takes a sentence with its own dictation, later (#200)"},

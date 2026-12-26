@@ -17,6 +17,10 @@ public struct SaidForm: Equatable, Sendable {
     public var removed: Set<Treatment.Kind> = []
     /// Amounts this person doesn't usually log, to be marked at their field.
     public var odd: [Treatment.Kind: OddAmount] = [:]
+    /// The amount said last, which is what a sentence cut off in the middle has only half of (*lenta 20* of 22).
+    public private(set) var last: Treatment.Kind?
+    /// Amounts that may not be whole (`cutOff`), to be marked like `odd`.
+    public private(set) var cut: Set<Treatment.Kind> = []
     /// Why nothing was filled in; nil = it was understood, `.odd` = it was, and is to be looked at (`odd`).
     public var unclear: Unclear?
     /// Amounts with a time of their own (*5 de rápida ahora y 18 de lenta hace una hora*), said at their field; all others have the
@@ -47,6 +51,7 @@ public struct SaidForm: Equatable, Sendable {
             for kind in self.filled.subtracting(form.filled) where form.amount(kind) == amount(kind) {
                 form.filled.insert(kind)
                 form.odd[kind] = self.odd[kind]
+                if cut.contains(kind) { form.cut.insert(kind) }
             }
             form.filledTime = form.filledTime || filledTime && form.when == when
             return form
@@ -76,6 +81,11 @@ public struct SaidForm: Equatable, Sendable {
         return marked(form)
     }
 
+    /// The sentence just read was ended while somebody may still have been speaking, or without its last words.
+    public mutating func cutOff() {
+        if isUnderstood, let last, filled.contains(last) { cut.insert(last) }
+    }
+
     /// The form as it is on screen (`shown`) after `kind` (nil: the time or the note) was typed in by hand: only its mark goes.
     public func typed(_ kind: Treatment.Kind?, shown: SaidForm) -> SaidForm {
         var form = self
@@ -87,6 +97,7 @@ public struct SaidForm: Equatable, Sendable {
         form.filled.remove(kind)
         form.removed.remove(kind)
         form.odd[kind] = nil
+        form.cut.remove(kind)
         return form
     }
 
@@ -117,6 +128,7 @@ public struct SaidForm: Equatable, Sendable {
         for kind in said.removes { form.set(kind, "") }
         form.removed = said.removes.subtracting(said.treatments.map(\.kind))
         var treatments = said.treatments
+        form.last = treatments.last?.kind
         for (i, treatment) in treatments.enumerated() {
             form.set(treatment.kind, AmountText.of(treatment.amount, locale: numbers))
             form.filled.insert(treatment.kind)

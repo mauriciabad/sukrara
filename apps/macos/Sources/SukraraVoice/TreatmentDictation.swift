@@ -36,13 +36,16 @@ public final class TreatmentDictation {
     }
 
     public struct Patience: Sendable {
-        var first: Duration, last: Duration, most: Duration, reading: Duration, typing: Duration
+        /// `last`: without a new word it is over, unless a voice is still heard, and then after `voice`.
+        var first: Duration, last: Duration, voice: Duration, most: Duration, reading: Duration, typing: Duration
         public init(
-            first: Duration = .seconds(8), last: Duration = .seconds(3), most: Duration = .seconds(60),
+            first: Duration = .seconds(8), last: Duration = .seconds(3), voice: Duration = .seconds(6),
+            most: Duration = .seconds(60),
             reading: Duration = .milliseconds(700), typing: Duration = .seconds(1)
         ) {
             self.first = first
             self.last = last
+            self.voice = voice
             self.most = most
             self.reading = reading
             self.typing = typing
@@ -78,6 +81,9 @@ public final class TreatmentDictation {
     @ObservationIgnored private let picked: (String) -> Void
     /// How long it waits for the first words, after the last ones, and at most (a television never pauses); how long an amount has
     /// to have been on screen before *Save* takes it; and after how long without a key a sentence typed by hand is one.
+    /// The sentence is being ended while somebody may still be speaking, or without its last words: *lenta 20* may be half of a 22.
+    /// Said together with the end (`settle`), so that no press comes between.
+    @ObservationIgnored private var isCut = false
     @ObservationIgnored private let patience: Patience
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var silence: Task<Void, Never>?
@@ -119,6 +125,7 @@ public final class TreatmentDictation {
         sentence = ""
         isShown = true
         byHand = false
+        isCut = false
         state = .starting
         work = Task { await listen() }
     }
@@ -139,7 +146,9 @@ public final class TreatmentDictation {
         // *Save* waits for the last words, but not for a recogniser that hangs
         let limit = Task {
             try? await Task.sleep(for: patience.last)
-            if !Task.isCancelled, state == .finishing { cancel() }
+            guard !Task.isCancelled, state == .finishing else { return }
+            isCut = true
+            cancel()
         }
         await work?.value
         limit.cancel()
@@ -176,8 +185,16 @@ public final class TreatmentDictation {
             self.pending = nil
             form = pending
         }
+        if isCut, !sentence.isEmpty { form?.cutOff() }
+        isCut = false
         // a warning isn't shown while they speak: it has to be read from now on
         if form?.asks == true { changed = .now }
+    }
+
+    /// Ended by this clock, not by the person: somebody may still be speaking.
+    private func runOut() async {
+        isCut = listener.hearsVoice != false
+        await finish()
     }
 
     /// An alert begins: the microphone closes at once, so that its sound comes as it always does. What was heard stays, and
@@ -313,7 +330,7 @@ public final class TreatmentDictation {
             try? await Task.sleep(for: patience.most)
             guard !Task.isCancelled else { return }
             let started = state != .starting
-            await finish()
+            await runOut()
             if !started { problem = .failed }
         }
         defer { most.cancel() }
@@ -360,7 +377,12 @@ public final class TreatmentDictation {
         silence?.cancel()
         silence = Task {
             try? await Task.sleep(for: time)
-            if !Task.isCancelled { await finish() }
+            // while a voice is heard only its words are slow; one that never ends may be somebody else's
+            let latest = ContinuousClock.now + max(patience.voice - time, .zero)
+            while !Task.isCancelled, listener.hearsVoice == true, .now < latest {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            if !Task.isCancelled { await runOut() }
         }
     }
 
@@ -377,7 +399,7 @@ public final class TreatmentDictation {
         /// Snapshots and previews: as if this had been said, or this had gone wrong.
         public func show(
             _ state: State = .off, saying parts: [String] = [], into form: SaidForm = SaidForm(),
-            problem: Problem? = nil
+            problem: Problem? = nil, isCut: Bool = false
         ) {
             before = form
             sentence = parts.joined(separator: " ")
@@ -387,6 +409,7 @@ public final class TreatmentDictation {
                 let words = sentence.split(separator: " ")
                 for n in words.indices { read([words[...n].joined(separator: " ")]) }
             } else {
+                self.isCut = isCut
                 settle()
             }
             self.state = state
@@ -398,5 +421,5 @@ public final class TreatmentDictation {
 
 extension SaidForm {
     /// Something is to be read: why the sentence isn't understood, or a mark, also one of an earlier sentence.
-    fileprivate var asks: Bool { unclear != nil || !odd.isEmpty }
+    fileprivate var asks: Bool { unclear != nil || !odd.isEmpty || !cut.isEmpty }
 }

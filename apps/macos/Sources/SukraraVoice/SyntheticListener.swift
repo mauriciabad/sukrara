@@ -15,6 +15,7 @@
         public var pace: Duration
         /// What comes only once it is stopped.
         public var lastWords: [String]?
+        public var hearsVoice: Bool? = false
         /// Stopped, it never ends by itself.
         public var hangs = false
         public private(set) var isListening = false
