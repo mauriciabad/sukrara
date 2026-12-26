@@ -46,10 +46,20 @@ extension View {
     func greyedRow(_ why: Greyed, says needs: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             opacity(0.45)
-            Text(needs).font(.subheadline).padding(.leading, 46).accessibilityHidden(true)
+            NeedsLine(needs: needs)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .greyed(why)
+    }
+}
+
+/// Under the row's own words, beside its picture (`PumpLabel`).
+private struct NeedsLine: View {
+    let needs: LocalizedStringResource
+    @ScaledMetric(relativeTo: .body) private var picture: CGFloat = 36
+
+    var body: some View {
+        Text(needs).font(.subheadline).padding(.leading, picture + 14).accessibilityHidden(true)
     }
 }
 
