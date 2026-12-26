@@ -79,7 +79,7 @@ import UserNotifications
         #expect(ahead.map(\.at) == before.map(\.at) && ahead.map(\.id) == before.map(\.id))
         for note in ahead {
             #expect(note.content.title == Self.maybe)
-            #expect(note.content.body.hasSuffix("If not, keep this iPhone near it."))
+            #expect(note.content.body.hasSuffix("If not, open Sukrara near the sensor."))
             #expect(note.content.categoryIdentifier.hasSuffix(AlertNotificationIDs.forgetSuffix))
         }
         // it lets this iPhone in again: a glitch
@@ -140,6 +140,9 @@ import UserNotifications
             let isLong = note.at.timeIntervalSince(last) >= 3600
             #expect(note.content.title == "No data" && note.content.categoryIdentifier.hasSuffix(forget) == isLong)
             #expect(note.content.body.contains("If another phone reads it now, forget it here.") == isLong)
+            // swiped away nothing else tells the person what to do, from the first ring on
+            #expect(note.content.body.hasSuffix("pen Sukrara near the sensor."))
+            #expect(note.content.body.contains("Nothing here warns you of a low now.") != isLong)
         }
         #expect(w.notes.ahead.contains { $0.at.timeIntervalSince(last) >= 3600 })
         // Bluetooth is off: that is why

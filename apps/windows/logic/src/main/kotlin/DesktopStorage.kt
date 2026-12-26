@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.SukraraDatabase
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.reflect.KClass
 
 /**
@@ -70,8 +71,19 @@ class DesktopStorage(
         val file = database(name)
         file.parentFile.mkdirs()
         val noted = noted(name)
-        if (file.exists() && (noted.exists() || !whole(file))) damaged.opener()(file)
+        if (file.exists() && (noted.exists() || !whole(file) || strange(file))) {
+            val moved = damaged.opener()(file)
+            // opened as another version's, it would be put aside with nothing of it coming back
+            check(moved || !strange(file)) { "$name can't be set aside" }
+        }
         noted.delete()
+        val own = if (type == PumpDatabase::class) PumpDatabase.VERSION else SukraraDatabase.VERSION
+        versionOf(file)?.takeIf { it != own }?.let { other ->
+            // another program may have it open for a moment
+            val parted = (1..TRIES).any { n -> damaged.exchange(file, other, own).also { if (!it && n < TRIES) Thread.sleep(AGAIN_MS) } }
+            // Room would empty it. Started again it may go; and if it never does, that is said, and nothing of theirs is gone
+            check(parted) { "$name of version $other can't be put aside" }
+        }
         val builder =
             when (type) {
                 SukraraDatabase::class -> Room.databaseBuilder<SukraraDatabase>(file.path)
@@ -102,6 +114,15 @@ class DesktopStorage(
             !e.damage
         }
 
+    /** The version of Sukrara's that [file] is of; null = there is none, or nothing is in it yet. */
+    private fun versionOf(file: File): Int? {
+        if (!file.exists()) return null
+        return sqlite.open(file.path).use { c -> c.prepare("PRAGMA user_version").use { if (it.step()) it.getLong(0).toInt() else 0 } }.takeIf { it != 0 }
+    }
+
+    /** Its version is a number that no Sukrara has: those four bytes are damaged, which SQLite's own look doesn't see. */
+    private fun strange(file: File) = versionOf(file)?.let { it !in VERSIONS } == true
+
     private fun read(file: File) {
         val buffer = ByteArray(1 shl 20)
         runCatching {
@@ -122,8 +143,9 @@ class DesktopStorage(
         tables: List<String>,
         without: () -> Set<String>?,
     ): Int {
-        val old = runCatching { sqlite.open(damaged.path) }.getOrNull() ?: return 0
-        return old.use { tables.sumOf { table -> copy(it, into, table, without) } }
+        // the person's data was deleted meanwhile; opened, it would be there again, and empty
+        if (!damaged.exists()) return 0
+        return sqlite.open(damaged.path).use { old -> tables.sumOf { table -> copy(old, into, table, without) } }
     }
 
     /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on a page's rows later. */
@@ -199,7 +221,21 @@ class DesktopStorage(
             else -> bindText(i, v.toString())
         }
 
-    private fun <T> readable(block: () -> T): T? = try { block() } catch (_: SQLiteException) { null }
+    /**
+     * null = damaged there. A file that can't be opened just now says nothing of its rows: the whole of it is tried again ([DamagedDatabase]).
+     * So is one that can't be read: another program may have a part of it locked, which Windows tells like a disk that is broken there. A disk
+     * is still broken after [MOST_UNREAD] times, about a minute, and is stepped over.
+     */
+    private fun <T> readable(block: () -> T): T? =
+        try {
+            block()
+        } catch (e: SQLiteException) {
+            if (e.passing || e.code == UNREAD && unread.getAndIncrement() < MOST_UNREAD) throw e
+            null
+        }
+
+    /** How often a salvage of this run ended because a part of the file couldn't be read. */
+    private val unread = AtomicInteger()
 
     /** Windows' performance counter goes on through sleep. */
     override fun elapsedMs() = System.nanoTime() / 1_000_000
@@ -207,14 +243,30 @@ class DesktopStorage(
     companion object {
         const val FIRST = "1"
         private const val ROWID = "salvage_rowid"
+
+        /** SQLITE_IOERR. */
+        private const val UNREAD = 10
+        private const val MOST_UNREAD = 5
+
+        /** The versions a database of Sukrara's may be of, later ones too. */
+        private val VERSIONS = 1..999
         private const val BATCH = 200
+
+        /** Two seconds for a program that has a database open. */
+        private const val TRIES = 20
+        private const val AGAIN_MS = 100L
         private const val STEP = 32L
         private const val MOST_STEP = 1L shl 24
     }
 }
 
 /** SQLITE_CORRUPT or SQLITE_NOTADB, by the bundled SQLite's message. */
-private val SQLiteException.damage get() = message.orEmpty().let { m -> m.startsWith("Error code: 11,") || m.startsWith("Error code: 26,") }
+private val SQLiteException.damage get() = code in setOf(11, 26)
+
+/** SQLITE_BUSY, SQLITE_LOCKED or SQLITE_CANTOPEN: somebody has the file for a moment, as a virus scanner does. */
+private val SQLiteException.passing get() = code in setOf(5, 6, 14)
+
+private val SQLiteException.code get() = Regex("Error code: (\\d+),").matchAt(message.orEmpty(), 0)?.groupValues?.get(1)?.toInt()
 
 /** [driver], telling [damaged] when any statement runs into a damaged page. */
 internal class Noticing(private val driver: SQLiteDriver, private val damaged: () -> Unit) : SQLiteDriver {

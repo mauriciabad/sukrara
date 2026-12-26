@@ -23,7 +23,8 @@ import java.util.TreeSet
  * value is corrected under its time; hour chunks for
  * every hour that changed — earlier hours at once, the current hour at most every [chunkEvery] (the upload interval,
  * [CHUNK_EVERY] by default) — with `created_at`
- * strictly increasing per hour. Keeps the last [BACKFILL_HOURS] in memory (what a new follower or a rotation gets).
+ * strictly increasing per hour, and the later the newer the hour ([flush]). Keeps the last [BACKFILL_HOURS] in memory (what
+ * a new follower or a rotation gets).
  * An **imported** reading newer than the source's own last one waits ([held]): on a follower's device it would end or put
  * off *No data* while the source is silent (contracts/alerts/SPEC.md §1 "Imported readings", #324).
  * The wearer's sensor (PROTOCOL-v2 "Sensor life") rides on every live event; a **reading-less live event** carries it
@@ -176,20 +177,29 @@ class PublishReadings(private val ctx: OwnerContext) {
     fun publishAlert(s: OwnerState, alert: AlertPayload, now: Long): SignedEvent =
         ctx.events.alert(s.device(ctx.crypto), s.readKey(ctx.crypto).public, alert, now)
 
+    /**
+     * The hours that changed, the newest first, each with an earlier `created_at` than the hour after it. A relay hands out the latest
+     * `created_at` first and, of one second, what came last (PROTOCOL-v2 "Relay rules"): with one time for all, somebody just let in
+     * got the oldest hour first, and *No data* rang until the newest one came. Only an hour that went out while the clock was ahead
+     * keeps its own late time, which the relays refuse until it comes: it takes none of the hours after it along.
+     */
     private fun flush(s: OwnerState, now: Long, force: Boolean): List<SignedEvent> {
         val current = Wire.hourOf(now)
-        val out = mutableListOf<SignedEvent>()
-        for (h in dirty.descendingSet().toList()) {
+        val out = ArrayDeque<SignedEvent>()
+        var older = 0L
+        for (h in dirty.toList()) {
             // one sent later than now was sent before the clock went back: long ago
             if (!force && h >= current && now - (chunkSentAt[h] ?: 0) in 0 until chunkEvery) continue
             dirty -= h
             val rows = readings.subMap(h, h + Wire.HOUR).values
             val pump = if (pumpOn) pumpRows[h] ?: PumpRows() else null
             if (rows.isEmpty() && (pump == null || pump.isEmpty())) continue
-            val createdAt = maxOf(now, (chunkCreatedAt[h] ?: 0) + 1)
-            out += ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump)
+            val own = maxOf(now - (current - h) / Wire.HOUR, (chunkCreatedAt[h] ?: 0) + 1)
+            val createdAt = maxOf(own, older + 1)
+            out.addFirst(ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump))
             chunkSentAt[h] = now
             chunkCreatedAt[h] = createdAt
+            if (own <= now + FUTURE_SLACK) older = createdAt
         }
         return out
     }

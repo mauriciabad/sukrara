@@ -306,7 +306,8 @@ extension WhyFacts.State {
     nonisolated var contract: String {
         switch self {
         case .live, .wearerQuiet, .theirSource, .otherVersion, .noLogic: "live"
-        case .connecting: "connecting"
+        // a first reading that is late doesn't pass for fine with whoever follows
+        case .connecting(let link): link.isLate ? "noReadings" : "connecting"
         // another phone may have it: that isn't certain, and only this one's person can find out
         case .sensorQuiet, .sensorSilent, .sensorElsewhere: "noReadings"
         case .sensorTaken: "scanNeeded"

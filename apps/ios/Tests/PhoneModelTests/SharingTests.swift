@@ -40,6 +40,16 @@ struct SharingTests {
 
     // MARK: Which page, and what stops a change
 
+    /// The question before *Forget This Sensor* names them only when they get this iPhone's readings.
+    @Test func whoIsToldBeforeTheSensorIsForgotten() {
+        let anna = Follower(id: "a", name: "Anna", since: .now, canAdd: false)
+        #expect(SharingFacts(state: .sharing, followers: [anna]).reachesSomebody)
+        #expect(!SharingFacts(state: .sharing).reachesSomebody)
+        #expect(!SharingFacts(state: .sharing, isOn: false, followers: [anna]).reachesSomebody)
+        #expect(!SharingFacts(state: .notYours, followers: [anna]).reachesSomebody)
+        #expect(!SharingFacts().reachesSomebody)
+    }
+
     @Test func everyStateHasItsPage() {
         #expect(SharingFacts().page == .starting)
         #expect(facts(.nobody).page == .nobody(isYours: true))
@@ -380,5 +390,18 @@ struct SharingTests {
         #expect(phone.ios.sounded.count == count)
         await phone.look(facts(.followers))
         #expect(phone.shown.isEmpty)
+    }
+
+    /// Followers hear that no glucose comes, also where only this iPhone knows why; *connecting* passes for fine with them, so only a
+    /// first reading that isn't late is that.
+    @Test func whatFollowersHearOfTheSensor() {
+        func told(_ state: WhyFacts.State) -> String { state.contract }
+        #expect(told(.connecting(FirstLink())) == "connecting")
+        #expect(told(.connecting(FirstLink(isLate: true))) == "noReadings")
+        #expect(told(.connecting(FirstLink(isConnected: true, isLate: true))) == "noReadings")
+        for state in [WhyFacts.State.sensorQuiet, .sensorSilent, .sensorElsewhere] {
+            #expect(told(state) == "noReadings")
+        }
+        #expect(told(.sensorTaken) == "scanNeeded")
     }
 }

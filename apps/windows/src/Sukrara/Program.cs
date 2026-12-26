@@ -16,7 +16,7 @@ static class Program
     static int Main(string[] args)
     {
         // installed, updated, removed: no launch, and nothing of one may begin
-        if (LaunchPlan.FromInstaller(args)) return InstallHooks.Run(args);
+        if (LaunchPlan.FromInstaller(args)) return InstallHooks.Run(args, NotificationActivator.Forget);
         LaunchPlan plan;
         SingleInstance? only;
         FileSettingsStore settings;

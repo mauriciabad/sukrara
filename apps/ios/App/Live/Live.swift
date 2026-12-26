@@ -40,11 +40,13 @@ final class Live {
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
         }
-        BackgroundLook.start { [logic] in
-            await logic.wake()
-            // asleep again in a moment, unless the person opened it meanwhile
-            if UIApplication.shared.applicationState == .background { await logic.wentAway() }
-        }
+        BackgroundLook.start(
+            { [logic] isIdle in
+                let came = await isIdle ? logic.wakeWhileIdle() : logic.wake()
+                // asleep again in a moment, unless the person opened it meanwhile
+                if UIApplication.shared.applicationState == .background { await logic.wentAway() }
+                return came
+            }, log: Libre3Source.log.add)
     }
 
     /// The hub whose alerts ring on this iPhone.
@@ -137,14 +139,31 @@ final class Live {
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
         logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
+        PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
+            guard let model, await logic?.canForgetSensor() == true else { return }
+            if model.asksToForgetSensor {
+                // another sheet kept the question from coming up the last time: only a change asks again
+                model.asksToForgetSensor = false
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            model.asksToForgetSensor = true
+        }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         model.tellsOpened = { [weak logic] in logic?.opened() }
-        PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
-            if await logic?.canForgetSensor() == true { model?.asksToForgetSensor = true }
-        }
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
+        let closed = ClosedNotice(system: IPhoneRings())
+        logic.readsAgain = { closed.readsAgain() }
+        // `queue` nil: at once, for iOS ends the app when this comes back
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willTerminateNotification, object: nil, queue: nil
+        ) { [weak logic] _ in
+            MainActor.assumeIsolated {
+                Libre3Source.log.add("Sukrara is closed: iOS said goodbye")
+                if logic?.isCountedOn == true { closed.closing() }
+            }
+        }
     }
 
     #if DEBUG

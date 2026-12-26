@@ -11,6 +11,9 @@ nonisolated enum Fact: Sendable {
     case glucose(GlucoseFacts)
     case why(WhyFacts)
     case readings([GraphReading])
+    /// Files brought older readings than those told, or took them away: `readings(of:from:to:)` and `oldestReading(of:)`
+    /// answer something else now.
+    case olderReadings
     case sensor(SensorInfo?)
     /// The pump as the shared code keeps it; `.none` = no pump.
     case pump(PumpState)
@@ -105,10 +108,13 @@ protocol Logic: AnyObject {
     var sharing: any Sharing { get }
     /// Your sensor's glucose, for your doctor.
     var libreView: any LibreViewUpload { get }
+    /// The history and the settings as files; nil = this logic has none.
+    var fileDesk: FileDesk? { get }
 }
 
 extension Logic {
     var libreView: any LibreViewUpload { NoLibreView() }
+    var fileDesk: FileDesk? { nil }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }

@@ -31,7 +31,9 @@ abstract partial record FromLogic
     public sealed record Ready : FromLogic;
 
     /// <summary>A file it keeps couldn't be read and was set aside: what is in it (<c>treatments</c>…).</summary>
-    public sealed record Damaged(string What) : FromLogic;
+    /// <param name="By">Not damaged but of another version of Sukrara's: <c>anew</c> = this version begins a new one,
+    /// <c>back</c> = the one it had left is here again.</param>
+    public sealed record Damaged(string What, string? By = null) : FromLogic;
 
     // MARK: answers
 

@@ -50,6 +50,8 @@ public struct SensorFacts: Equatable, Sendable {
 #endif
 
 public enum ReaderNews: Sendable {
+    /// A sensor was scanned and is this iPhone's from now on, the one of before or another. Before anything is told of it.
+    case scanned
     case state(ReaderState)
     case facts(SensorFacts?)
     /// It answered; a value may not have come with it.
@@ -246,6 +248,8 @@ public final class Libre3Reader {
         // someone else's by all signs, but the person opened the app: one more try now and then
         if state == .taken, clock.now() - takenAt > 600 {
             log.add("trying once more")
+            // not again with every glance: it would drop the link in the middle of its handshake
+            takenAt = clock.now()
             disconnect()
             connect()
         }
@@ -467,7 +471,10 @@ public final class Libre3Reader {
         isBlind = false
         let isKept = store()
         state = .none
-        if isStarted { tell(.facts(facts)) }
+        if isStarted {
+            tell(.scanned)
+            tell(.facts(facts))
+        }
         connect()
         return isKept
     }

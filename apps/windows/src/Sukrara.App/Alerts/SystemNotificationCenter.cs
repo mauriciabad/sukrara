@@ -22,7 +22,7 @@ interface NotificationActivation
 }
 
 /// <summary>Windows' notifications behind <see cref="NotificationPosting"/>. Created only by <c>AppServices</c> (a launch
-/// whose plan allows notifications), never by tests or offline runs.
+/// whose plan allows notifications), never by an offline run; its own test has a name of its own and shows nothing.
 /// <para>It posts through <c>Windows.UI.Notifications</c> under Sukrara's id and not through the Windows App SDK's
 /// <c>AppNotificationManager</c>: only here does Windows say that the person closed a notification (its × has to stop an
 /// alarm's sound, and keeps the alert away, #195), that it refused one, and only here can one be scheduled.</para></summary>
@@ -37,6 +37,8 @@ sealed class SystemNotificationCenter : NotificationPosting
     readonly AlertText text;
     readonly Dictionary<string, NotificationCategory> categories;
     readonly AlertPictureFiles pictures;
+    /// <summary>What Windows knows Sukrara by.</summary>
+    readonly string app;
     readonly ToastNotifier notifier;
     /// <summary>What is up of this run: an object nobody holds stops telling what happens to it.</summary>
     readonly Dictionary<string, ToastNotification> shown = [];
@@ -45,9 +47,10 @@ sealed class SystemNotificationCenter : NotificationPosting
     /// <param name="paths">Where the values' pictures are kept while they show.</param>
     /// <param name="respond">Gets each answer, on the UI thread.</param>
     /// <param name="text">The words; null = the person's language.</param>
+    /// <param name="app">The name Windows knows it by; null = this Sukrara's (a test has one of its own).</param>
     public SystemNotificationCenter(
         NotificationActivation activation, SukraraPaths paths, Action<NotificationResponse> respond,
-        AlertText? text = null)
+        AlertText? text = null, string? app = null)
     {
         this.respond = respond;
         this.text = text ?? AlertText.Preferred();
@@ -58,8 +61,24 @@ sealed class SystemNotificationCenter : NotificationPosting
             if (NotificationResponse.Of(argument, inputs) is { } answer) Tell(answer);
             else log.Error("an answer nobody asked for");
         });
-        notifier = ToastNotificationManager.CreateToastNotifier(SukraraIDs.AppID);
+        this.app = app ?? SukraraIDs.AppID;
+        notifier = Apart(() => ToastNotificationManager.CreateToastNotifier(this.app));
     }
+
+    /// <summary>Every call of Windows' notifications goes through here: from a thread of its own, while the caller waits. The UI
+    /// thread may be answering a message that another program sent and waits for: the clock or a setting changed, an installer closes
+    /// Sukrara. Windows lets a thread with windows call no other program then
+    /// (<see href="https://learn.microsoft.com/windows/win32/com/com-error-codes-3">0x8001010D</see>), and the notice that nobody is
+    /// watching would be lost just when it is needed. A thread without windows may always, and what one of them made the next
+    /// may use. (Both tried on Windows 11 build 26300, 2026-12-26.)</summary>
+    static T Apart<T>(Func<T> call) => Task.Factory.StartNew(
+        call, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).GetAwaiter().GetResult();
+
+    static void Apart(Action call) => Apart(() =>
+    {
+        call();
+        return true;
+    });
 
     void Tell(NotificationResponse answer) => ui.Post(_ =>
     {
@@ -71,11 +90,10 @@ sealed class SystemNotificationCenter : NotificationPosting
     {
         try
         {
-            var content = new XmlDocument();
             var category = categories.GetValueOrDefault(request.Content.Category);
-            content.LoadXml(ToastXml.Of(request, category, text, pictures.Save(request.Id, request.Content.Picture)));
-            if (request.At is { } at) Schedule(request.Id, content, at);
-            else Show(request, category, content, done);
+            var xml = ToastXml.Of(request, category, text, pictures.Save(request.Id, request.Content.Picture));
+            if (request.At is { } at) Schedule(request.Id, xml, at);
+            else Show(request, category, xml, done);
         }
         // whatever Windows has against it, the caller has another way to tell the person
         catch (Exception e)
@@ -87,48 +105,57 @@ sealed class SystemNotificationCenter : NotificationPosting
         done(null);
     }
 
-    void Show(
-        NotificationRequest request, NotificationCategory? category, XmlDocument content, Action<NotificationError?> done)
+    static XmlDocument Content(string xml)
     {
-        var toast = new ToastNotification(content)
-        {
-            Tag = request.Id,
-            Group = Group,
-            SuppressPopup = request.Content.Level == InterruptionLevel.Passive,
-            Priority = request.Content.Level == InterruptionLevel.Passive
-                ? ToastNotificationPriority.Default : ToastNotificationPriority.High,
-        };
-        toast.Failed += (_, e) =>
-        {
-            var error = new NotificationError(e.ErrorCode?.GetType().Name ?? "Windows", e.ErrorCode?.HResult ?? 0);
-            ui.Post(_ => { if (Is(toast, request.Id)) done(error); }, null);
-        };
-        toast.Dismissed += (_, e) =>
-        {
-            // after some seconds it only moves to the notification center, and Sukrara's own Hide is no answer
-            if (e.Reason != ToastDismissalReason.UserCanceled) return;
-            ui.Post(_ =>
-            {
-                // one that a newer took the place of: closing it says nothing about the new one
-                if (!Is(toast, request.Id)) return;
-                shown.Remove(request.Id);
-                if (category?.Dismissal != false)
-                    respond(new(request.Id, NotificationResponse.Dismiss, request.Content.UserInfo));
-            }, null);
-        };
-        shown[request.Id] = toast;
-        notifier.Show(toast);
+        var content = new XmlDocument();
+        content.LoadXml(xml);
+        return content;
     }
+
+    void Show(
+        NotificationRequest request, NotificationCategory? category, string xml, Action<NotificationError?> done) =>
+        shown[request.Id] = Apart(() =>
+        {
+            var toast = new ToastNotification(Content(xml))
+            {
+                Tag = request.Id,
+                Group = Group,
+                SuppressPopup = request.Content.Level == InterruptionLevel.Passive,
+                Priority = request.Content.Level == InterruptionLevel.Passive
+                    ? ToastNotificationPriority.Default : ToastNotificationPriority.High,
+            };
+            // both on threads of Windows': by their turn on the UI thread it is among the shown
+            toast.Failed += (_, e) =>
+            {
+                var error = new NotificationError(e.ErrorCode?.GetType().Name ?? "Windows", e.ErrorCode?.HResult ?? 0);
+                ui.Post(_ => { if (Is(toast, request.Id)) done(error); }, null);
+            };
+            toast.Dismissed += (_, e) =>
+            {
+                // after some seconds it only moves to the notification center, and Sukrara's own Hide is no answer
+                if (e.Reason != ToastDismissalReason.UserCanceled) return;
+                ui.Post(_ =>
+                {
+                    // one that a newer took the place of: closing it says nothing about the new one
+                    if (!Is(toast, request.Id)) return;
+                    shown.Remove(request.Id);
+                    if (category?.Dismissal != false)
+                        respond(new(request.Id, NotificationResponse.Dismiss, request.Content.UserInfo));
+                }, null);
+            };
+            notifier.Show(toast);
+            return toast;
+        });
 
     bool Is(ToastNotification toast, string id) => shown.TryGetValue(id, out var now) && ReferenceEquals(now, toast);
 
     /// <summary>The new one first: ended in between, Sukrara leaves two and not none.</summary>
-    void Schedule(string id, XmlDocument content, DateTimeOffset at)
+    void Schedule(string id, string xml, DateTimeOffset at) => Apart(() =>
     {
         var old = Scheduled(id);
-        notifier.AddToSchedule(new ScheduledToastNotification(content, at) { Tag = id, Group = Group });
+        notifier.AddToSchedule(new ScheduledToastNotification(Content(xml), at) { Tag = id, Group = Group });
         foreach (var s in old) notifier.RemoveFromSchedule(s);
-    }
+    });
 
     List<ScheduledToastNotification> Scheduled(string id) =>
         [.. notifier.GetScheduledToastNotifications().Where(s => s.Tag == id && s.Group == Group)];
@@ -146,7 +173,7 @@ sealed class SystemNotificationCenter : NotificationPosting
             // off the screen, then out of the list
             if (shown.Remove(id, out var toast)) Try("a notification stays on screen", () => notifier.Hide(toast));
             Try("a notification stays in the list", () =>
-                ToastNotificationManager.History.Remove(id, Group, SukraraIDs.AppID));
+                ToastNotificationManager.History.Remove(id, Group, app));
             pictures.Remove(id);
         }
     }
@@ -154,29 +181,26 @@ sealed class SystemNotificationCenter : NotificationPosting
     /// <summary>For what isn't worth an alert's failure: a notification too many.</summary>
     static void Try(string what, Action body)
     {
-        try { body(); }
+        try { Apart(body); }
         catch (Exception e) { log.Error(what, e); }
     }
 
     // MARK: what Windows says
 
     /// <summary>What it doesn't say counts as let through.</summary>
-    public NotificationState State
+    public NotificationState State => Apart(() =>
     {
-        get
-        {
-            bool? Switch(string name) => PersonsSettings(name) is int on ? on != 0 : null;
-            var off = Ask(() => notifier.Setting != NotificationSetting.Enabled, otherwise: false);
-            var permission = off ? NotificationPermission.Denied : NotificationPermission.Of(
-                banners: Switch("ShowBanner") ?? true,
-                // the switch *Play a sound when a notification arrives* leaves an empty sound behind
-                sound: PersonsSettings("SoundFile") is not "");
-            return new(
-                permission,
-                TimeSensitive.Of(Environment.OSVersion.Version.Build, Switch("AllowUrgentNotifications")),
-                DoNotDisturb: Ask(IsQuiet, otherwise: false));
-        }
-    }
+        bool? Switch(string name) => PersonsSettings(name) is int on ? on != 0 : null;
+        var off = Ask(() => notifier.Setting != NotificationSetting.Enabled, otherwise: false);
+        var permission = off ? NotificationPermission.Denied : NotificationPermission.Of(
+            banners: Switch("ShowBanner") ?? true,
+            // the switch *Play a sound when a notification arrives* leaves an empty sound behind
+            sound: PersonsSettings("SoundFile") is not "");
+        return new NotificationState(
+            permission,
+            TimeSensitive.Of(Environment.OSVersion.Version.Build, Switch("AllowUrgentNotifications")),
+            DoNotDisturb: Ask(IsQuiet, otherwise: false));
+    });
 
     /// <summary><i>Do not disturb</i>, which Windows tells since build 23504.</summary>
     static bool IsQuiet() =>
@@ -185,10 +209,10 @@ sealed class SystemNotificationCenter : NotificationPosting
 
     /// <summary>A value of Sukrara's row in Windows' notification settings; null = never touched. Windows documents no other
     /// way to read those switches.</summary>
-    static object? PersonsSettings(string name) => Ask<object?>(() =>
+    object? PersonsSettings(string name) => Ask<object?>(() =>
     {
         using var row = Registry.CurrentUser.OpenSubKey(
-            $@"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\{SukraraIDs.AppID}");
+            $@"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\{app}");
         return row?.GetValue(name);
     }, otherwise: null);
 

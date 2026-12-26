@@ -52,7 +52,8 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 - Before `ready` the window says *Starting…*, never *No data*, and draws nothing of the last run as if it were now's.
 - **A slow start isn't a hang, and a hang isn't a slow start.** `hello` comes within 10 s of `start`, before any file is read. From
   then on a `beat` every 5 s, from the start's own work, says what it does (`files`, `readings`, `alerts`); it stops when that work
-  stops. 15 s without a line is a hang, as later. **`ready` never waits for a network**, a sign-in or a first reading: only for what is
+  stops. 15 s without a line is a hang, as later. (The longest piece of a start, measured on 2026-12-25 on a laptop of 8 GB: 0.4 s with 90 days of
+  readings, 0.7 s with three years, 1.6 million; the test leaves the 15 s a third.) **`ready` never waits for a network**, a sign-in or a first reading: only for what is
   on the disk. Not ready after 2 min, however it beats: ended and started again, counted as a failure. From 20 s on the panel says
   that nobody is alerting yet. The notice left with Windows by the last run stays until `ready` and the first `plan`. Each state is
   said once, so the window keeps what a slow start has said, and forgets it only when the run ends, ready or not.
@@ -71,7 +72,8 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | Three times in 10 min | The window rings itself: *Sukrara stopped monitoring*, and goes on trying. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once this rang, the notice left with Windows is taken away until the logic is `ready` again. Only shown, because every alert is muted for a while, the notice stays, for its moment is after the mute. Whether something was read, and until when everything is muted, the window keeps on its disk (`LogicLast`): the PC may be started again with a logic that can't start |
 | The window dies | The job object ends the logic; `Sukrara.Restart` opens Sukrara again |
 | Both, or the PC's files are broken | The notice left with Windows shows: *Sukrara may have stopped* |
-| A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
+| A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person. Of a history (`readings`, `pump`) every row that can still be read comes back behind the start, a page's rows at a time. Another program that has the file open, or a part of it locked, says nothing of its rows: it is tried again after 2 s, then more slowly, and at each start until it is done. A part that can't be read five times in a run is stepped over, as the disk may be broken there. A version outside 1 to 999 is damage too. A damaged inner page costs what is below it, and with the first one SQLite reads nothing; the file stays |
+| A database is of another version of Sukrara | Each version keeps its own file: the other's is put aside under its version (`sukrara.db.seen-v4`), and the one this version had left comes back. `damaged` with `by`: `anew` (there was none: a new history begins) or `back`. The window says it. Nothing is converted |
 
 **A ring counts as rung only once it was heard**, and only then goes to the disk. Saved before, a crash in between would lose the
 alarm. So after a start of either side a `ring` with a sound may come again, **only when the logic never got `rang` for it**: nobody can
@@ -120,16 +122,19 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
   `rang` overtakes everything: it never waits behind an answer, and the logic takes it at once, for a `mute` may wait for the ring.
   `heard` = `sukrara` (its own sound), `windows` (Windows' instead), or `nobody`,
   which alone has a `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
-  they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered like the
-  others, but the logic doesn't wait for it or try it again. Heard by nobody because of how the PC is set (`notifications_off`, `no_device`,
-  `muted`), its tries end 15 min after the first, however long the alert lasts: each is one more banner.
+  after an `error` they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered
+  like the others, but the logic doesn't wait for it or try it again.
+- **A PC that is silent as it is set** (`notifications_off`, `no_device`, `muted`): a try would be one more banner and nothing else, so there
+  is none. The alert shows once and stays in the panel and on the taskbar; its own repeats come as everywhere else, each with its banner.
+  The window looks every 10 s whether the PC sounds again and says `{"m":"audible"}`: what still holds rings then, once, also hours
+  later. (Measured before, 2026-12-25, with a high on a muted PC: a try with each minute and each reading, 27 banners in 13 minutes.)
 - **Heard after all**: a sound that starts later than the answer may wait (speakers over Bluetooth, a PC that just woke) is told by a second
   `rang` with the same `q` and `id`, `heard: sukrara` or `windows`, and the alert isn't due again.
 - **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm before one that
   sounds once, then low, *No data* (and what takes its place), the rest. One that waits behind a sound that is heard is answered
   `sukrara` at once, for its turn is certain. **Should it not come after all** (the speakers go, it can't be played, and Windows
   isn't heard instead), `rang` goes out again with the same `q` and `id`, `heard: nobody` and why: the alert is due again, within
-  a minute. Answered or muted before its turn: nothing more is
+  a minute, or once there are speakers. Answered or muted before its turn: nothing more is
   sent, that is no failure.
 - A ring the person answers before it sounds is `heard: windows`: they have seen it.
 - A ring that crosses a `mute` or `muteAll` sounds until its `ok`, and is silent then.
@@ -457,7 +462,8 @@ counts as asleep, for this process stood still too.
 
 **Tested** (`tests/Sukrara.App.Tests/Logic*Tests.cs`, the logic a real program at the other end of a real pipe, `tests/Sukrara.LogicStandIn`): every message; the
 guard's cases; all the timelines the C# rules know once, a sample with the rules started anew after each instant, and three with the process
-killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
+killed after each. The timelines in which somebody scans a sensor (`sensor scanned`, #416) are a phone's and aren't played here: a PC reads
+none, and no message tells its rules of a scan. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
 logic for it: a program, or the folder that has `logic\` in it.
 
 **Once beside the app on a real PC** (2026-12-25; x64, 8 GB, Windows 11; the Kotlin's build of 8a0cea97a, no source, no server but this PC): it is

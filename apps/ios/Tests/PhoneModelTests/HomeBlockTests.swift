@@ -187,6 +187,26 @@ struct HomeBlockTests {
         #expect(home(9000, .bluetoothOff) == [.noReadings(.bluetoothOff, canMute: true)])
     }
 
+    /// Sukrara was closed, or Bluetooth off, for hours: nobody listened, and the sensor calls once a minute. So home doesn't ask
+    /// whether another phone has it, with the button that ends all alerts, before it had time to answer.
+    @Test func silentCountsOnlyOnceItWasListenedFor() {
+        func home(_ last: TimeInterval, listened: TimeInterval) -> [HomeBlock] {
+            blocks(
+                .noReadings,
+                change: {
+                    $0.why = WhyFacts(
+                        state: .sensorQuiet, since: self.now.addingTimeInterval(-last),
+                        listensSince: self.now.addingTimeInterval(-listened))
+                })
+        }
+        let quiet = [HomeBlock.noReadings(.sensorQuiet, canMute: true)]
+        #expect(home(9000, listened: 20) == quiet && home(9000, listened: 149) == quiet)
+        #expect(home(9000, listened: 150) == [.noReadings(.sensorSilent, canMute: true)])
+        // listened for all the time, only the hour counts
+        #expect(home(3599, listened: 3599) == quiet)
+        #expect(home(3600, listened: 3600) == [.noReadings(.sensorSilent, canMute: true)])
+    }
+
     @Test func offInIOSIsSaidUntilItIsOn() {
         #expect(blocks(.notificationsOff) == [.cantRing(notifications: true, alarms: false, asks: false)])
         #expect(blocks(.notificationsOff, change: { $0.alerts.rules.on = false }) == [.alertsOff])

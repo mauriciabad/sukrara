@@ -354,6 +354,7 @@
     "apps/macos/Sources/SukraraCore/Model/Reading.swift": "the model: the stored field (Codable key rate) and LO / HI normalising",
     "apps/macos/Sources/SukraraCore/Stores/ReadingsFileStore.swift": "storage: readings.csv keeps the sensor's own rate",
     "apps/macos/Sources/SukraraCore/Export/GlucoseCsv.swift": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
+    "apps/macos/Sources/SukraraCore/Import/HistoryFile.swift": "reads a Sukrara export's rate column back: the sensor's own, stored as it came",
     "apps/windows/src/Sukrara.Core/Export/GlucoseCsv.cs": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
     "apps/macos/Sources/SukraraShare/Lan/JugglucoApi.swift": "an input: Juggluco's rate is the sensor's own",
     "apps/macos/Sources/SukraraCore/Nightscout/NightscoutEntries.swift": "an input: a Nightscout entry's 5-minute delta / 5 is its uploader's rate (contracts/sources/nightscout/entries.json)",

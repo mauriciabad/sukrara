@@ -757,6 +757,9 @@ over nothing:
       `adb logcat -s Sukrara.nfc Sukrara.direct` shows the patch info and the pairing. A Libre 1 / 2 / 2 Plus (or any
       other NfcV tag) shows *Libre 2 sensors aren't supported* / *Not supported*, and logcat shows
       `Libre 1/2 chip: not supported, nothing sent` with no command lines.
+- [ ] The sensor scanned again after *No data* rang (#416; by hand only if it happens, the rule itself is `NoDataAfterChangeTest`): it goes from
+      the shade at the scan without a sound, and comes 20 min after the scan if the sensor stays silent, not at its hour. Muted before
+      the scan it stays muted.
 - [ ] A new Libre 3 without a known LibreView receiver ID: *Sign in to LibreView*, nothing sent; after the
       sign-in the next tap starts it (logcat `patch info … state=1`, then the pairing).
 - [ ] Issue #177, one LibreView account (emulator, a throwaway LibreView account, never the owner's): sign in once
@@ -2623,15 +2626,31 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
   other's Bluetooth off → the first reading by itself, and the page goes. The iPhone doesn't lock itself meanwhile. Locked by hand
   before it is found: the Lock Screen says to open Sukrara; opened, it is found. The Sensor Log then says what the locked iPhone
   did: *asking the sensor without a name for it*, then *found it* or *it is ours*, and a value within three or four minutes. *its
-  certificate names the scanned sensor: yes* there tells whose a sensor is before any key.
+  certificate names the scanned sensor: yes* there tells whose a sensor is before any key. *CBErrorDomain 1* there: iOS refused a pause.
+- [ ] A sensor forgotten here and scanned again an hour later, its other phone still holding it: nothing rings in the second of the
+  scan, and No Readings 20 min after it, also with Sukrara asleep.
+- [ ] The same without *Forget*: No Readings has rung, then *Scan Again*. It goes from the Lock Screen at the scan, and the next one comes
+  20 min after the scan, not at its hour. Muted for 2 hours before the scan it stays muted.
+- [ ] Sukrara used and then swiped away in the app switcher: within some seconds a banner without a sound, *Sukrara is closed*; opened again
+  it is gone. Swiped away after an hour in a pocket: nothing at once, No Readings 20 min after the last reading, which says to open it.
+- [ ] Swiped away in the evening and the iPhone left on its charger: does the Sensor Log say in the morning *the iPhone lies idle: iOS gives
+  Sukrara a moment*, and *a reading came in it*? Did readings go on afterwards?
 - [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
   too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
-  the yes a silent note says that nothing here warns of a low; it goes with the next scan.
+  the yes a silent note says that nothing here warns of a low; it goes with the next scan. Bluetooth off and on instead: the sensor is
+  tried again within two minutes, not at the end of the hour.
 - [ ] The same with Bluetooth off on this iPhone while the other phone scans: after an hour home and the next No Readings ask whether
-  another phone reads it now.
+  another phone reads it now. Closed for hours and opened again, home asks that only after 2½ min.
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.
+- [ ] LibreView's own file, saved from Safari and opened with Sukrara from Files, Mail and AirDrop, with Sukrara closed and with a treatment
+      half typed: what is new, *Add*, the graph days back, *Undo*. The same file again: nothing new. A low on its way meanwhile rings on time.
+- [ ] A file opened while a low rings: the alert stays in sight, *A file is waiting* under it; *Show* and *Don't Import*.
+- [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
+- [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
+      alerts by them; what was imported before never shows on their phone.
+- [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
       and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one
       and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the
@@ -2792,6 +2811,10 @@ English, light and dark.
 
 **The window and the panel**
 
+- [ ] Sukrara's own icon (the cube) in the Start menu, on the taskbar and in Alt+Tab with each window open, in the Task Manager, in *Installed apps* and
+      on the downloaded installer; 100 and 200 %, light and dark.
+- [ ] Many apps on the taskbar: open and close some with the glucose there → it stands beside the clock or before Start, never over a button, and doesn't
+      jump back and forth; with the apps at the left; with the widgets' button and its weather on and off.
 - [ ] Icon and glucose: open, close by Esc, a second click (also a slow one) and a click elsewhere, also right after signing in.
 - [ ] Every page once, wide and narrow; a settings page keeps its place and what is typed while a reading comes in (a minute).
 - [ ] The overview: wheel, Ctrl+wheel, drag, double-click, *Now*; touch and touchpad; with *Animation effects* off.
@@ -2860,6 +2883,9 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 **Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
 
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
+- [ ] A high with the PC muted for 20 minutes → one banner, and one more only at its own repeat. The sound on again with the high still up → it rings
+      once within some seconds; back in range by then → nothing. The same without speakers, and with Sukrara's notifications off.
+- [ ] The icon's menu and *Choose picture…* left open for three minutes: Sukrara goes on (nothing on its error output, no restart).
 - [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
 - [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
       restart of Windows, and on Windows 10.
@@ -2868,3 +2894,7 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
       range; awake again after the Mute's end: nothing rings and no low is on screen. The same with the low still on: it rings within a
       minute or so of the first reading. With alerts turned off here before the Mute ends: nothing rings; turned on again, it does.
 - [ ] Sign out with Sukrara open, sign in: no word of a crash.
+- [ ] A feed with `<sparkle:criticalUpdate/>` on a newer version: one notification, *This version of Sukrara may not alert you*, once; a click opens the
+      panel with the update's row; gone two minutes after the new version runs.
+- [ ] Installed, a notification shown, uninstalled → `HKCU\Software\Classes\AppUserModelId` has no `app.mauri.sukrara`, and nothing starts with Windows.
+      Installed again over the data that stayed → the setup asks for *Start with Windows* again.

@@ -72,14 +72,21 @@ sealed partial class TaskbarButtons : IDisposable
             {
                 await asked.WaitAsync(anyway, stop.Token).ConfigureAwait(false);
                 if (!Wanted) continue;
-                last = Read();
+                last = Seen(last, Read, Hidden);
                 await Task.Delay(settling, stop.Token).ConfigureAwait(false);
-                last = Read();
+                last = Seen(last, Read, Hidden);
                 await Task.Delay(pause, stop.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { }
     });
+
+    /// <summary>What is known after another look. Of a taskbar that has slid away Windows no longer says where its widgets' button is, and
+    /// taken for gone, the glucose would stand on it as the taskbar comes back: what was known holds until it can be seen
+    /// again. (It may slide away during the look, so that is asked after it.)</summary>
+    internal static Found? Seen(Found? known, Func<Found?> look, Func<bool> hidden) => look() is { } now && !hidden() ? now : known;
+
+    static bool Hidden() => Taskbar.Read(null) is { Hidden: true };
 
     static unsafe Found? Read()
     {

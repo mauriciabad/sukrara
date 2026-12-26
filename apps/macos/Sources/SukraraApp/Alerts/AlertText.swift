@@ -92,10 +92,17 @@ struct AlertText: Equatable {
                         : "Olvídalo aquí, o escanéalo para volver a leerlo aquí: el otro dejará de leerlo."
                 } else {
                     en
-                        ? "If another phone reads it now, forget it here. If not, keep this iPhone near it."
-                        : "Si ahora lo lee otro móvil, olvídalo aquí. Si no, ten este iPhone cerca."
+                        ? "If another phone reads it now, forget it here. If not, open Sukrara near the sensor."
+                        : "Si ahora lo lee otro móvil, olvídalo aquí. Si no, abre Sukrara junto al sensor."
                 }
             return body(f, now: now) + "\n" + ends
+        }
+        if f.kind == .noData, why == .silent {
+            // swiped away, or after a restart, only opening it helps, and near the sensor it is no wrong advice in any other case
+            return body(f, now: now) + "\n"
+                + (language == .en
+                    ? "Nothing here warns you of a low now. Open Sukrara near the sensor."
+                    : "Ahora aquí nada te avisa de una baja. Abre Sukrara junto al sensor.")
         }
         guard f.kind == .noData, case .maintenance(let ends?) = why, let r = f.reading else {
             return body(f, now: now)

@@ -26,6 +26,9 @@ abstract partial record ToLogic
     /// <param name="Why">For <c>nobody</c>.</param>
     public sealed record Rang(int Q, string Id, HeardBy Heard, Unheard? Why) : ToLogic;
 
+    /// <summary>The PC sounds again: nothing in its settings keeps a ring silent any more, and what nobody heard is due.</summary>
+    public sealed record Audible : ToLogic;
+
     /// <summary>The Bluetooth way to a phone: <c>open</c> and <c>closed</c>, with <paramref name="Phone"/>, or why there is
     /// none (<see cref="NearbyState"/>).</summary>
     /// <param name="Phone">Its address of now: it names a connection, nobody.</param>

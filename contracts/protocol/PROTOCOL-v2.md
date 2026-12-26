@@ -82,6 +82,24 @@ whose `sid` differs from the one the follower already has is rejected: a stream'
   ("spam" after ~47 events).
 - **Addressable events need strictly increasing `created_at`** per (author, kind, `d`) — two versions in the same
   second are rejected ("replaced: have newer event"), which can leave a stale owner backup.
+- **Several hours sent at once: the newest first, and each older one a second earlier** (`created_at` = now − how many
+  hours ago it is). With one time for the whole day a follower let in got the oldest hour first, and since *No data*
+  counts from the first glucose of a new source ([alerts SPEC](../alerts/SPEC.md) "The source's start") it rang until the
+  newest hour came (25 Dec 2026). The order is the sender's to keep: a follower takes the hours as they come
+  ([sync/first-hours.json](sync/first-hours.json)). An hour that went out while the phone's clock was ahead keeps its
+  late `created_at` until the time gets there or the app starts again (strfry refuses anything over 15 minutes ahead); no
+  other hour is stamped after it.
+- **In which order a relay hands out what it stores is its own choice.**
+  [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) has the latest `created_at` first, one second's events
+  by id, only for a filter with a `limit`, and the followers' filter for the hours has none. The default relays give the
+  latest first all the same (their code, read 25 Dec 2026):
+  [strfry](https://github.com/hoytech/strfry/blob/master/src/DBQuery.h) (nos.lol, relay.primal.net, nostr.mom), of one
+  second the last that came first; [memlay](https://github.com/v0l/memlay/blob/HEAD/src/store/index.rs)
+  (relay.snort.social), of one second by id. Without a `limit`
+  [nostr-rs-relay](https://github.com/scsibug/nostr-rs-relay/blob/master/src/repo/sqlite.rs) and
+  [nostream](https://github.com/cameri/nostream/blob/main/src/repositories/event-repository.ts) give the **oldest** first:
+  there a follower let in would hear a false *No data*. So before a relay becomes a default one, ask it for stored events
+  without a `limit` and see that the latest comes first (`relay_probe.py` doesn't look at that).
 - Gift wraps' outer `created_at` is randomised up to 2 days into the past (NIP-59): subscribe with `since` ≥ 3 days.
 - The owner's inbox (wraps to `I`) is subscribed **without `since`**, so a phone that was off still gets every request
   the relays keep; the relays send them all again at each connect. The owner handles each wrap once: it remembers the
@@ -166,7 +184,8 @@ entries, deletes.
   signed it and names the link (Settings → Share with people → Nearby devices). Unnamed links aren't listed. No old
   `HELLO` without `id` is supported.
 - BLE: every treatment event is pushed to subscribed centrals like any publish; the `HELLO` backlog also carries the
-  treatment events of the last 30 days (newest 200), after the chunks and before live.
+  treatment events of the last 30 days (newest 200), before the glucose ("The backlog" in
+  [Bluetooth link](#bluetooth-link)).
 - Sukrara for Mac follows over v2 like any follower; while it is a writer, its entries go over v2 only (not the
   legacy Mac link), so "Can add treatments" governs the Mac too. The legacy link (SPEC §2) refuses entries unless the
   wearer explicitly allows that unauthenticated path on the phone.
@@ -216,6 +235,11 @@ plain and long write).
   (same limits as a plain write; out of order or over 512 bytes = refused and the central dropped). Each central has
   at most one such queue (≤ 512 bytes); it is dropped by an Execute Write that cancels, by the central disconnecting,
   and **30 s after its last part** without an Execute Write, like a reassembly buffer.
+- **The backlog** (after each `HELLO`), in this order: the roster; the settings, the source status, the pump and the last
+  alert; the treatments; the newest live event; the hours, the latest `created_at` first; the gift wraps. What an alert
+  depends on comes before the glucose, so a follower with its own rules knows of the carbs when it hears of the low, and
+  the glucose of now before older glucose, also when the live event has no reading ("Sensor life"), as over the relays
+  (*Relay rules*).
 - **Which owner**: a follower writes nothing but `HELLO` until the phone's `INFO` proves it is its wearer's. Once the
   follower knows `sid`, `m` is checked first: only `m` over one of its **last 4** `HELLO` nonces makes the phone its
   wearer's (a recorded `INFO` answers an older nonce; a pairing `i` is public, so a copied `i` never proves anything),
@@ -241,7 +265,7 @@ settings: [`spikes/alerts/SPEC.md`](../alerts/SPEC.md); report: [docs/15](../../
   what the rules decide without them, so followers keep alerting while the wearer has muted its phone (SPEC §2,
   2026-10-21).
 - Sent at once on relays (LIVE lane, also when the upload interval batches readings) and over BLE (backlog key
-  `alert`, next to `live`).
+  `alert`, before the treatments and `live`).
 - Followers subscribe with `kinds: [21078, 21079]` in the live REQ, apply the live acceptance rules, dedupe by event
   id, drop `type ≠ "alert"` and anything with `at` older than 10 min.
 - **`show`** (#195, [alerts SPEC §1 "Showing an alert"](../alerts/SPEC.md)): the episode's alert is on screen again
@@ -691,8 +715,11 @@ profile = {"name": "Alex", "avatar": {"v": 1, "c": 0, "s": "cube", "a": 45, "n":
 3. Owner app sees the request at once (its inbox subscription is open while sharing runs), shows "Mom's phone wants
    to see your glucose — Allow / Deny" with the owner's label for the invite and no code; the follower's match code is
    typed only when `others` > 0 (see [Invite link / QR](#invite-link--qr)).
-4. Allow → owner sends a *key delivery* for the current epoch, records `F` in the follower list and the owner backup,
-   and republishes the last 24 h of chunks (paced, newest hour first) so the new follower gets a complete, fresh copy.
+4. Allow → owner sends the newest hour's chunk again and then a *key delivery* for the current epoch, records `F` in the
+   follower list and the owner backup, and republishes the last 24 h of chunks (newest hour first, in time too: *Relay
+   rules*) so the new follower gets a complete, fresh copy. The hour goes before the key because a follower asks for the
+   hours the moment it has the key, and what the relays keep of this hour is as old as the wearer's *Upload interval*. To a
+   follower without the key it is one more event it can't open yet: ignored, not remembered, no rekey request.
 5. Follower decrypts the delivery, then: fetch roster → backfill chunks (`#c` + `authors = roster.devices`) → follow live.
 
 **Missing history** (Sukrara, 2026-10-16): after a full backfill the follower checks the last 12 h. Hours without a

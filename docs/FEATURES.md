@@ -54,6 +54,14 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *No glucose data · No reading yet* 20 min later (after a new sensor's warm-up and its 15 min grace). A new source
   never rings at once because of an older one's last reading. Removing the sensor, changing the role or stopping
   following ends it.
+- **After every scan *No data* counts from the scan** (#416, Android and iPhone; SPEC §1 "The same source started anew by hand",
+  scenarios `other.txt`): a scan that paired, of the same sensor again or of another in its place, is a new start, also while
+  the sensor was the source already. Until then on Android it went on in the rhythm of before, up to an hour after its last ring, and
+  a sensor that ran already, scanned in the place of one that had ended, rang at the scan. A *No data* that is up goes at the scan
+  without a sound, and comes again after the person's own minutes (20) if the sensor has brought no reading taken since: what it hands over
+  from before the scan doesn't count. *Mute*, *Mute all* and *Remind less* stay, a low that is up goes on until *No data* takes its place, and
+  one that *No data* had replaced doesn't come back. A scan that fails changes nothing. Android: `GlucoseHubImpl.sensorScanned`, noted before the
+  sensor starts over with its new pairing, also for a sensor whose code is scanned or typed; kept over a restart, also with the clock set back since. A Mac and a PC read no sensor.
 - **Whatever order the steps come in** (#354, Android): once something is set up to read and it runs, no data counts, also
   when what started over came after the source had started (whose glucose changed, another person's site or account in
   the same source, a sign-in into a source chosen before it, *Keep following*). The start, a sign-in and the 15-minute
@@ -617,6 +625,30 @@ Sparkle's alert → *OK*; a scheduled check that fails stays quiet and tries aga
 reachable without a notification (the right-click menu, the panel, Settings › General) and read by VoiceOver (Sparkle's
 windows are standard AppKit; the row's *Install…* has the hint *Shows what's new and installs it*).
 
+## Updates (Windows, GitHub version)
+
+- **Why**: as on the Mac, a PC is often somebody's alarm on a desk. The installer from the website keeps itself current; how it is
+  packed, signed and put in place, and what happens when one goes wrong, is in [docs/66](66-windows-distribution.md).
+- **The feed**: `https://sukrara.mauri.app/appcast-windows.xml`, once a day while *Check for updates automatically* is on, and on every *Check
+  for updates…* (the icon's menu, Settings › General › Updates). A package that isn't signed with Sukrara's key, or isn't the version it
+  should be, installs nothing.
+- **Never over what the person is doing**: what a check by itself finds is a row in the panel, *Sukrara 0.2.0 is available* (*… is ready to
+  install*), with **Install…** and **Later**. *Download updates automatically* (off by default) only downloads: Sukrara never restarts by itself.
+- **The restart is the person's**: *Restart now*, not while an alert is up (the window says so, and when it can). A few seconds without
+  alerts; if the new version doesn't watch again within five minutes, Windows says so with **Go back** (docs/66 "The notice").
+- **One that matters** (a version cures something that keeps the ones before from alerting; the feed marks it): one Windows notification besides,
+  *This version of Sukrara may not alert you* · *Sukrara 0.2.0 cures it. Update it now.* Once a version, with Windows' ordinary sound, held back by *Do not
+  disturb*, also for a version that was skipped, which the panel offers again. A PC whose Sukrara can't alert anyway isn't told.
+- **Each version keeps its own history**: one that stores it another way begins a new one and leaves the other's in its place, and *Go back* finds the
+  history as it was before the update. The panel says which: *This version begins a new history* or *Your history is as it was before the update*.
+
+**States and exits**: *Turned off* (automatic checks off): nothing by itself; *Check for updates…* still works. *Checking*, *Downloading*: progress →
+*Cancel*. *Up to date* → *OK*. *Available* → *Install update*, *Later*, *Skip this version* (only *Check for updates…* offers it again, unless it
+matters). *Ready* → *Restart now* or *Later* (it stays ready). *Ready, with an alert up* → it waits, or *Later*. *Failed* (no answer, a cut
+download, a wrong signature, a full disk) → what went wrong, that this version goes on alerting, *Try again* or *Close*. *Not in place* after the
+restart → *OK*. *An update matters* (the notification) → a click opens the panel with its row, or its ×; it goes by itself once the new version
+runs. *A history of its own* → *OK*. Everything but Windows' own notifications is in the panel or Settings too, and read by Narrator.
+
 ## Updates (Android, GitHub version)
 
 - **Why** (#188): the phone is the wearer's alarm and the followers' source, and with no backwards compatibility on the
@@ -750,7 +782,9 @@ were watching.
   `MenubarPicture`: the same value, colours, pill, arrow, sparkline and bell).
 - **On the taskbar** it is a small window of ours over it, left of the notification area (and of the widgets' button when that
   stands there), as tall as the bar, lit under the mouse as the bar's own buttons. It never covers an app's button: with
-  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. It follows a
+  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. Windows 11 has the
+  apps in the middle: when many of them leave too little beside the clock, it stands before Start, after the widgets' button, if
+  more of it fits there, and stays there while it does, so it doesn't jump as apps open and close. It follows a
   taskbar at the top or a side (the arrow under the number) and one that hides by itself.
 - **Floating** it is a small card in three sizes (`taskbar.floatingSize`), always whole on a screen; on a screen that is gone
   it comes back above the clock. Dragging it off the taskbar makes it float; letting go of it over the taskbar puts it back.
@@ -861,7 +895,8 @@ version can't read glucose yet*, and doesn't open the setup by itself.
 - **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
   is followed, and another source takes its place once it has connected, never by a sign-in that was cancelled. A step whose answer isn't true any
   more (going back and choosing another way) is open again. An invite that opens Sukrara for the first time shows after the
-  first page, which says what Sukrara isn't.
+  first page, which says what Sukrara isn't. Its last page says that the PC gives no alerts while it sleeps, with *Power settings…*. Removed
+  and installed again over the data that stayed, it asks for *Start with Windows* anew: that entry goes with the installation.
 - **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
   *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
 
@@ -928,6 +963,10 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **By day and at night each rings by its own rules**, *like an alarm* included.
 - **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
+- **A silent PC says an alert once**: muted, without speakers, or with Sukrara's notifications or their sound off, each new try would be one
+  more banner, so there is none; the alert stays in the panel and on the taskbar, and its own repeats come as set. Once the PC sounds again (looked at
+  every 10 s) what still holds rings, once, also hours later; an alert of someone followed only while it is news (15 minutes). A sound that failed for
+  another reason is tried again every minute.
 - **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
   ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
   alarm's sound, once, or until it is answered where *No data* rings like an alarm, and *Open Sukrara*. Taken away on *Quit*, before the
@@ -944,6 +983,9 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
   once, the notification stays away, and *Mute*, *Repeat less*, *Unmute*, *Mute all* or its × hold as soon as it monitors, a *Mute* for
   the time from the click.
+- **A window that takes no work any more** (`MainThreadWatch`, Windows only; reported by others after a PC's standby): Sukrara would look alive and alert
+  nobody. A look from outside every 15 s; after two minutes without an answer it ends as a crash does, and is open again within seconds. What rang then is
+  there again without a sound and repeats as set. A PC that slept is no hang: looks are counted, not time.
 - **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
   hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted, also after the PC
   was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once it rang,
@@ -951,7 +993,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
-range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
+range. *Up on a silent PC* → the same, or the PC's sound on again. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
 itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
 back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
 alert is there again, as it was.
@@ -4078,8 +4120,8 @@ stall, from a later time, shows again); *Undo* and Settings › *Show closed tip
 ## Earlier-glucose banner
 
 Android, wearer only ([docs/45](45-libreview-two-uploaders.md) "One sensor, two phones"): home's banner place
-(`BannerKind.EarlierGlucoseWaits`, a tip: below everything that is wrong, above the other tips; it waits while an alert is under
-way; no sound, no notification). *LibreView isn't getting your glucose* goes away with the first value that is sent, also when
+(`BannerKind.EarlierGlucoseWaits`, a tip: below everything that is wrong and below what asks about setup, alerts and the watch; it
+waits while an alert is under way; no sound, no notification). *LibreView isn't getting your glucose* goes away with the first value that is sent, also when
 hours before it stay out; so while this phone uploads and holds glucose that goes only when asked for (after a *Take over*, or from
 before the switch-on; `LibreViewUploader.glucoseWaits`, the same rule as the page's row), a card says once *Earlier glucose not sent
 to LibreView* · "Another app or phone may have sent it already. You decide." with *Review* (opens Settings › Share with apps ›
@@ -6269,6 +6311,9 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   new one gives glucose, or until it has been silent for 15 min itself; *Next* names the one that waits. Another person of the
   same LibreLinkUp account replaces the first at once; a new sensor takes over with its first reading. From following to an
   account it asks *Stop following Ana?*.
+- **No Readings after a change** counts from the choice until the new one answers, then from its last reading: if that is old it rings
+  at once, also when this iPhone had kept it from the last time (SPEC §1 "The source's start", #354). Another Sukrara's first word may come
+  before its readings, so there it waits two minutes more. Nothing else rings about it.
 - **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an
   account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
@@ -6444,7 +6489,9 @@ made-up sensor on the simulator**.
     told. **One refusal is a glitch.** Three refused full pairings, or minutes that don't fit, make it another person's by all signs: it
     is left alone for an hour, then asked again, for ours may have had a bad quarter of an hour, or a start by a clock that was wrong.
     **Only another name writes a sensor off for good**; nothing else may, for with the iPhone locked nobody would notice. A try that
-    breaks says nothing: after three it rests 10 min, and Sukrara asks anew whenever it runs, should iOS forget that wish. A key that
+    breaks says nothing: after three it rests 10 min, and Sukrara asks anew whenever it runs, should iOS forget that wish. iOS is told
+    each rest in whole seconds: [any other it refuses](https://github.com/LoopKit/G7SensorKit/pull/103), and should it refuse those
+    too, the sensor's next call is the pause, so no rest is without an end and no try without a pause. A key that
     got no answer is kept with the sensor it was made with, so another person's never costs ours its key; **all of ours that may be
     right are kept** and take turns with the full pairing until it says yes to one, for a Libre 3 Plus may pair fully only once. A key
     goes once the sensor itself refused it three times. 15 s at most for the handshake, one sensor after the other; nothing is shown of one before it is ours,
@@ -6457,7 +6504,11 @@ made-up sensor on the simulator**.
   - *Connected to the sensor*: it let Sukrara in and only the value is missing; *The sensor gives no reading yet* after 3 min.
   - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
   - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
-    min as ever. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
+    min as ever, **counted from every scan** (SPEC §1 "The source's start"): of a sensor scanned the first time, after *Forget*, by *Scan
+    Again*, and of one that runs already in the place of one that ended, whatever the iPhone has of before or the sensor hands over from
+    before, and when iOS ended Sukrara in between. One that is up goes at the scan, and its hourly rhythm with it; mutes and *Repeat Less*
+    stay. A low that rings goes on until No Readings takes its place. After *Forget* a low of the last 15 min rings at the scan, unless
+    No Readings would have rung about it by then. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.
@@ -6465,13 +6516,16 @@ made-up sensor on the simulator**.
   phone scans it** → it turns this iPhone away, most often once or twice, and is silent from then on: linked there, it calls nobody.
   So one refusal is enough for *Another phone or app **may** have the sensor*, once readings are missing for 3 min, for out of reach
   just after a glitch looks the same: it says what to do in either case; six in a row make it certain (*reads the sensor*). From then on Sukrara asks
-  it once an hour, for six goodbyes may be a bad quarter of an hour too, and opened later it tries again, every 10 min at most. **No Readings says it too** (*No data · another phone may have the sensor*), the one that is up
+  it once an hour, for six goodbyes may be a bad quarter of an hour too; opened later it tries again, every 10 min at most, and
+  Bluetooth turned off and on ends the hour at once. **No Readings says it too** (*No data · another phone may have the sensor*), the one that is up
   and those iOS was given for the hours to come, from the first refusal on: nothing wakes Sukrara afterwards. One that just rang
   changes its words 10 s later, so that its sound isn't cut; an alarm says only *No data*, so it is never set anew for a reason.
   Its buttons: *Mute* first, *Forget This Sensor* last, which opens Sukrara and asks as everywhere: it ends every alert. When it
   rings is as ever (SPEC §1). A yes, or a new scan, takes all of that back. **A sensor taken over without a refusal says nothing**, as
   one out of reach: *No readings from the sensor*, *it reconnects by itself*; from an hour after the last reading on, home and No
-  Readings ask whether another phone reads it now, with *Forget This Sensor*. **The end** is the
+  Readings ask whether another phone reads it now, with *Forget This Sensor*. Home only once Sukrara has listened for 2½ min: after
+  hours closed or without Bluetooth the sensor is most often about to answer. The notification says to **open Sukrara near the
+  sensor** otherwise: swiped away, or after a restart, only that helps. **The end** is the
   sensor's own word, or its silence 12 h past its life. **Sensor Log** (scan pages, Settings › Sensor) has each step and error to
   share, without values, account or keys.
 
@@ -6492,8 +6546,8 @@ Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the s
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
-  account, then forget it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source
-  chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
+  account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
+  readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
 - **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
   and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
@@ -6527,8 +6581,8 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Share with Apps**: [LibreView](#libreview-upload-iphone), and greyed what a later version brings: Apple Health, Nightscout, Tidepool.
-- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Backup, Import and
-  Export, Advanced, Guides, Help and Feedback; Sharing and Share with Apps in a build that can't send. A Nightscout site's or a followed person's pump shows
+- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Backup, Advanced,
+  Guides, Help and Feedback; Sharing and Share with Apps in a build that can't send. A Nightscout site's or a followed person's pump shows
   on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
@@ -6541,6 +6595,57 @@ Readings* stays this iPhone's own. *Settings From* shows only for another Sukrar
 answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
 Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
 one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
+
+## Import, export and report (iPhone)
+
+Settings › *Import and Export* and Settings › *Glucose Report* (`App/Files`, `App/Live/FileDesk`; the rules in `SukraraCore/Import`,
+Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file leaves the iPhone but where the person sends it.
+
+- **Import History**, or a CSV opened with Sukrara (Files, Mail, AirDrop): LibreView's *Download glucose data* or what a Sukrara
+  exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
+  (fingersticks, ketones, servings, what is from the last 15 minutes or later). Nothing is added before *Add*. Only for one's own glucose, read here;
+  with somebody else's, or before a source is chosen, the row is grey and says so.
+- **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
+  readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
+  (`FilesTests.neverChangesAnAlert`: an hour and a half of alerts with and without six such files, the app ended in between). The source goes on while
+  a file is read. On the card imported readings show only before the source's newest one, never as the current value.
+- **Followers get nothing of an import**, neither when it is added nor when one of its entries is changed: the sharing format can't say that
+  it is from a file (`FilesTests.followersGetNothingOfIt`).
+- **Never twice**: a reading within 2 minutes of one that is here, or between two at most 5:30 apart, is that one; an entry of the same
+  kind and amount within 2 minutes too, one to one. What comes from the source later wins. The same file again adds nothing.
+- A file that is none says why and adds nothing. Of one that was cut short, what can be read is offered, with its days. More than 3,000,000 readings or 100,000 treatments aren't read: the
+  memory for them could end the app, and its alerts with it; nor is a file over 400 MB. A reading before the year 2000 or an amount of 10,000 and more is left out.
+- **Imported** lists each one with its days and numbers; its page (*Delete Import*) or a swipe takes out all it brought, asked first, today
+  or a year later. The graph goes back to an import's first day at once, and no longer once it is taken out.
+- **A file that comes while something else is up** (`FileDesk.incoming`, `TakesFiles`) shows over it: a half-typed treatment is there again
+  afterwards. iOS's own sheets are closed first. **An alert is never covered**: while one rings the file waits as *A file is waiting* under the
+  alert, and an open one makes room the moment an alert starts, or once something is tapped outside the app: *Treatment* or *Forget This
+  Sensor* on a notification, who asks to follow, an invite's link.
+- **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
+  The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
+- **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
+  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and
+  lists every alert's level, with how it is now where that differs.
+- **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
+  low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
+  by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
+  mutes and fewer reminders of the sensor's end. It compares what would be in force, so it holds on a **follower's** iPhone too: with *Settings From*
+  the followed person their levels, repeats and night go on and the file's wait (*Quieter Later*), but how an alert rings, whether any does and
+  all of *No Readings* are this iPhone's, and the file's from *Use* on. *Put Back* names what gets quieter by it too.
+- **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
+  ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`).
+- **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
+  for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
+- **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
+- **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
+  (PDF) to send, save or print, without a name. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
+  grey, *No readings yet*.
+
+**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
+*Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
+rings) → *Show* or *Don't Import*, on home and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
+the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed* →
+what was imported doesn't show, and is there again with one's own glucose.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
@@ -6596,9 +6701,22 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   has the alert's name, *Stop* and *Open*, and it rings with the alert's own sound; the value, *Mute* and *Treatment* are on the
   silent notification beside it. One alarm
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
+- **An alert goes first**: iOS has it in the moment the rules decide it. The widgets, the Live Activity and the reminders of the
+  sensor's end come after it, once for all that a reading brought. Away from the screen iOS gives Sukrara some seconds and little
+  of the processor: last in the line, a very low could come many seconds late, or only with the next reading.
 - **With this iPhone's own sensor** iOS gets ahead, at every reading, what would ring in the next 12 h if nothing new came: No
   Readings after 20 min, repeats, what a mute held back. It rings with Sukrara ended or swiped away. **A new low can't**: it needs
-  a reading.
+  a reading. So No Readings says what to do: *Nothing here warns you of a low now. Open Sukrara near the sensor.*
+- **Swiped away in the app switcher** Sukrara reads nothing any more, whatever the source, and iOS doesn't start it again for a sensor.
+  - **A banner without a sound says so at once** (`ClosedNotice`): *Sukrara is closed · No readings come, and nothing here warns you of
+    a low, until you open it*. It goes when Sukrara is opened, or with the next reading. Not without a source or a sensor, after the
+    sensor's end or once another app has it, or with the alerts turned off. **Only if Sukrara wasn't asleep yet**: iOS says goodbye to no other app, so swiped away
+    hours after it was used nothing comes until No Readings does.
+  - **While the iPhone lies idle iOS may give it some minutes** (`BackgroundLook`, a processing task: the only one that also comes after a
+    swipe). Then it reads and alerts as ever. When, and whether at all, iOS alone decides, so no page counts on it; the Sensor Log says when
+    one came and whether a reading did. Two and a half minutes for the iPhone's own sensor, which calls once a minute; 20 seconds, as by any
+    other look, for a source that must be asked: longer it would count as asked, and No Readings would ring in the night for an iPhone
+    without a network. **Not seen yet**: the simulator has none.
 - **With an account, a site or another Sukrara** nothing wakes the app: iOS lets it look some 20 min apart at best, never in Low
   Power Mode or without Background App Refresh. No Readings isn't planned ahead then and rings only with Sukrara open.
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed**
@@ -6617,8 +6735,9 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 **States and exits**: *An alarm ringing* → *Stop* (the alert goes on and rings again at its repeat), *Open*, an answer on the
 notification, or the end of the alert. *A notification up* → its answers, or swipe it away: it stays away until its next ring.
 *Muted from it* → *Unmute* on the note, home, or its end. *Test alarm* → *Cancel*, or *Stop* once it rings. *Something iOS holds
-back* → Alert Reliability › *Open Settings*. *Sukrara closed, with an account* → open it; **no notification says that it stopped
-looking**, only an old value on the Live Activity or a widget.
+back* → Alert Reliability › *Open Settings*. *Sukrara swiped away* → open it, from the banner, No Readings, the Live Activity or its icon.
+*Sukrara asleep or ended by iOS, with an account* → open it; **no notification says that it stopped looking**, only an old value on the
+Live Activity or a widget.
 
 ## Live Activity and widgets (iPhone)
 
@@ -6891,7 +7010,9 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   says why in a dialog over the app (*Couldn't give access*: the invite expired or was used — send a new one; or
   sharing is paused while another app shares as you).
 - **Readings**: live event per new reading (< 10 min old), hour chunks of the last 25 h (current hour at most every
-  5 min), all of the last 24 h again on start, approval and rotation. **Alerts** go out at once.
+  5 min), all of the last 24 h again on start, approval and rotation: the newest hour first, also from the relays and over
+  Bluetooth, so somebody just let in sees the glucose of now first and no *No data* rings for an old hour. An hour sent
+  while the phone's clock was wrong delays no other. **Alerts** go out at once.
 - **How readings travel** (Settings › Sharing, a group with *Over the internet*, *Upload interval* and *Over Bluetooth
   nearby*; `RelayPolicy`): **Over the internet** (globe icon, on by default, schema `sharing.nostr`; *Encrypted,
   through Nostr relays*). Off: the relays close and nothing more is published to them (readings, alerts, roster,
@@ -7055,7 +7176,9 @@ past the other app's event; blocks again if it's still running) or *Help*.
 - The wearer's phone (`AndroidNearbyServer`, protocol in `NearbyServerCore`) advertises the Sukrara service connectable
   with **no name** (no scan response), opens a new GATT server after Bluetooth comes back, and stops with a visible state
   when the permission is revoked (never a crash). It pushes every event it publishes except the owner backup and the
-  invite wrap, which stay on the relays; live and alert pushes go ahead of a long backlog. Events a follower device writes
+  invite wrap, which stay on the relays; live and alert pushes go ahead of a long backlog. A backlog brings the settings and
+  the treatments first, then the newest reading, then the hours, the newest first: a follower with its own rules knows of the
+  carbs before it hears of the low. Events a follower device writes
   are trusted only by their signatures: gift wraps to the identity are verified before they count as seen (requests,
   rekeys, history requests), a writer's treatment goes through the writer rules and is forwarded to the other devices.
 - **Follower** (Android, `AndroidNearbyCentral` + `NearbyLink`; Mac `NearbyCentral`): while following, Bluetooth runs

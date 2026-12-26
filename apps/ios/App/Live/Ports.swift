@@ -19,6 +19,8 @@ nonisolated enum SourceNews: Sendable {
     /// nobody's: no source, a sensor not paired yet, a follow not accepted yet. *No data* counts from it. It is of the person in
     /// the last `source`, and comes again when that one is said to be somebody else.
     case history(String?)
+    /// The person scanned this iPhone's own sensor, the one of before or another: it starts anew, and *No data* counts from now.
+    case scanned
     /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
     case readings([Reading])
     /// Run once all told before is on this iPhone's disk, and not at all if the disk refuses it: a source that asks for a

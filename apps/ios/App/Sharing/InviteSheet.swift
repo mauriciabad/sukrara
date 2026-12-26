@@ -70,6 +70,7 @@ struct InviteSheet: View {
         }
         .onDisappear { model.asksInFront = AsksInFront() }
         .ends(work)
+        .takesFiles()
     }
 
     @ViewBuilder private func page(_ step: InviteStep, _ now: Date) -> some View {

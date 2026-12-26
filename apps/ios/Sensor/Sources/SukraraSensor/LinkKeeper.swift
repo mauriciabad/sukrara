@@ -104,6 +104,8 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     static let rest: TimeInterval = 600
     /// For one that is another person's by all signs. Not for good: nobody is there to notice if it was ours after all.
     static let longRest: TimeInterval = 3600
+    /// A connect that fails so soon after it was asked for wasn't tried: iOS refused it (as LoopKit/G7SensorKit #103 tells).
+    static let refusedWithin: TimeInterval = 2
 
     private let radio: any SensorRadio
     private let clock: SensorClock
@@ -124,6 +126,10 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     private var failures = 0
     /// Ours is another phone's by all signs: no connect before (on the clock that only runs).
     private var restsUntil: TimeInterval = 0
+    /// When iOS was asked to connect only after a while; nil = whenever the sensor is near.
+    private var askedForLater: TimeInterval?
+    /// iOS has never refused to wait: it takes whole seconds, by all accounts (`left`).
+    private var canWait = true
     /// Sensors whose name may follow by itself.
     private var following: [UUID: () -> Void] = [:]
     /// Those that are asked for it.
@@ -193,8 +199,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         self.isDoubted = isDoubted
         self.changed = changed
         isWanted = true
-        failures = 0
-        restsUntil = 0
+        (failures, restsUntil, canWait) = (0, 0, true)
         trials = doubted.mapValues { until in
             // the clock may have been set meanwhile
             let rest = min(max(0, until - clock.now()), Self.longRest)
@@ -235,10 +240,19 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
             return
         case .on: break
         }
-        if let id, radio.connect(id, delay: isHere ? 0 : delay) {
-            waitsSince = clock.now()
+        if id != nil, trial == nil, !isHere, !canWait, failures >= Self.failuresToSlowDown {
+            // iOS takes neither the connect nor a pause before it: the sensor's own next call is the pause
+            (waitsSince, askedForLater) = (clock.now(), nil)
             phase = .waiting
-            log("link: iOS connects when the sensor is near")
+            log("link: waiting for the sensor to call")
+            return radio.search(for: name)
+        }
+        let pause = isHere ? 0 : delay
+        if let id, radio.connect(id, delay: pause) {
+            waitsSince = clock.now()
+            askedForLater = pause > 0 ? clock.running() : nil
+            phase = .waiting
+            log("link: iOS connects when the sensor is near" + (pause > 0 ? ", not before \(Int(pause)) s" : ""))
         } else {
             if trial != nil { (id, trial) = (nil, nil) }
             log("link: looking for the sensor")
@@ -255,8 +269,13 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         radio.search(for: name)
     }
 
+    /// What is left until `end`, in whole seconds upwards: iOS refuses any other delay at once, with `CBErrorDomain 1`
+    /// (LoopKit/G7SensorKit #103), and there is always a fraction left.
+    private func left(until end: TimeInterval) -> TimeInterval { max(0, end - clock.running()).rounded(.up) }
+
     private var delay: TimeInterval {
-        let rest = restsUntil - clock.running()
+        guard canWait else { return 0 }
+        let rest = left(until: restsUntil)
         if rest > 0 { return rest }
         if failures < Self.failuresToSlowDown { return 0 }
         return isAwaited ? Self.slowWhileAwaited : Self.slow
@@ -281,6 +300,9 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         switch radio.state {
         case .on:
             log("Bluetooth is on")
+            // off and on is what a person tries first: the hour's rest is over. If another phone does have the sensor, one
+            // refusal starts it again
+            restsUntil = 0
             go()
         case .unknown, .off, .refused:
             log("Bluetooth: \(radio.state)")
@@ -346,7 +368,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     private func ask(_ id: UUID) {
         following.removeValue(forKey: id)?()
         asked[id] = {}
-        let rest = max(0, (trials[id]?.restsUntil ?? 0) - clock.running())
+        let rest = left(until: trials[id]?.restsUntil ?? 0)
         if rest > 0 { resting.insert(id) }
         log("link: asking the sensor without a name for it" + (rest > 0 ? ", \(Int(rest)) s from now" : ""))
         radio.ask(id, delay: rest)
@@ -391,9 +413,9 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     func parted(_ id: UUID) {
         guard let cancel = asked.removeValue(forKey: id) else { return }
         cancel()
-        resting.remove(id)
         log("link: it left before it said its name")
-        broke(id)
+        // one that rests wasn't tried: iOS refused to wait, or gave it up. Its rest goes on, and must not begin anew each time
+        if resting.remove(id) == nil { broke(id) }
         // the search tells of each once
         if phase == .searching { searchAnew() }
     }
@@ -548,6 +570,11 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         }
         end()
         failures += 1
+        // a goodbye of the sensor may still come for the link that was let go of: that is no word of iOS's
+        if was == .waiting, why != nil, !bySensor, let at = askedForLater, clock.running() - at < Self.refusedWithin {
+            log("link: iOS doesn't take a pause: from now on without one")
+            (canWait, restsUntil, failures) = (false, 0, 0)
+        }
         phase = .off
         if was == .open { driver?.disconnected(bySensor: bySensor) }
         go()
@@ -610,7 +637,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     }
 
     func retreat() {
-        restsUntil = clock.running() + Self.longRest
+        if canWait { restsUntil = clock.running() + Self.longRest }
         reconnect()
     }
 

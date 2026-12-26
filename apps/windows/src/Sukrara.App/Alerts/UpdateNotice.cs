@@ -16,6 +16,7 @@ namespace Sukrara.App;
 sealed class UpdateNotice(NotificationPosting center, TimeSource clock, AlertText? text = null)
 {
     public const string Id = "app.mauri.sukrara.update-notice";
+    public const string MattersId = "app.mauri.sukrara.update-matters";
     /// <summary>With the button that puts the version before back, and without it: this PC has no copy of it.</summary>
     public const string Category = "app.mauri.sukrara.update-notice";
     public const string PageCategory = "app.mauri.sukrara.update-notice.page";
@@ -43,6 +44,19 @@ sealed class UpdateNotice(NotificationPosting center, TimeSource clock, AlertTex
             },
             At: clock.Now.AddingTimeInterval(Ahead)),
         error => { if (error != null) log.Error($"the notice for an update that doesn't watch isn't scheduled: {error}"); });
+
+    /// <summary>There is a version that cures something that keeps this one from alerting: an ordinary notification, once. A click
+    /// opens the panel, where the update waits.</summary>
+    public void Matters(string version) => center.Add(
+        new NotificationRequest(
+            MattersId, new(text.UpdateMattersTitle, text.UpdateMattersBody(version), InterruptionLevel.Active)
+            {
+                Sound = AlertSound.System,
+            }),
+        error => { if (error != null) log.Error($"that an update matters isn't shown: {error}"); });
+
+    /// <summary>The version that runs is the one <see cref="Matters"/> spoke of, however it got here.</summary>
+    public void Cured() => center.RemoveDelivered(MattersId);
 
     /// <summary>The new version watches: nothing to tell, also when it was told already.</summary>
     public void Take()

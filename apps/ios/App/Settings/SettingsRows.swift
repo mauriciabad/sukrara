@@ -6,7 +6,8 @@ import SwiftUI
 
 /// A page of Settings.
 enum SettingsPage: String, Hashable, CaseIterable {
-    case profile, alerts, reliability, source, readings, graph, metrics, liveActivity, widgets, sensor, pens, pump, set
+    case profile, alerts, reliability, source, readings, graph, metrics, report, liveActivity, widgets, sensor, pens,
+        pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
 
     /// Its page is written. `shares`: this version can share your glucose; `uploads`: it can send it to LibreView.
@@ -14,8 +15,10 @@ enum SettingsPage: String, Hashable, CaseIterable {
         switch self {
         case .sharing: shares
         case .apps: uploads
-        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about: true
-        case .profile, .pens, .pump, .set, .backup, .files, .advanced, .guides, .help: false
+        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
+            .report, .files:
+            true
+        case .profile, .pens, .pump, .set, .backup, .advanced, .guides, .help: false
         }
     }
 }
@@ -77,6 +80,9 @@ struct SettingsRow: Identifiable, Equatable {
                 SettingsRow(
                     page: .metrics, title: "Metrics", line: "How many, last treatment, rewards",
                     mark: .own("metric-main"), colour: .tileNavy),
+                SettingsRow(
+                    page: .report, title: "Glucose Report", line: "1 to 90 days, to share or print",
+                    mark: .symbol("doc.text.fill"), colour: .tileBlue),
             ],
             [
                 SettingsRow(

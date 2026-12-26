@@ -79,6 +79,7 @@ public sealed partial class UpdateWindow : Window
         (frame.IsMaximizable, frame.IsMinimizable) = (false, false);
         AppWindow.SetPresenter(frame);
         ExtendsContentIntoTitleBar = false;
+        Captions.Icon(this);
         Root.KeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) Close(); };
         updater.Changed += Update;
         Closed += (_, _) =>

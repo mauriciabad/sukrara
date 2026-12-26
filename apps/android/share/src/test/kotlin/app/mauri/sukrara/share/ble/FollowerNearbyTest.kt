@@ -3,16 +3,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share.ble
 
+import app.mauri.sukrara.alerts.AlertEffect
+import app.mauri.sukrara.alerts.AlertInput
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertMachine
+import app.mauri.sukrara.alerts.AlertReading
+import app.mauri.sukrara.alerts.AlertRole
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.Rumor
+import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.follow.FollowUpdate
 import app.mauri.sukrara.protocol.follow.FollowerState
@@ -39,7 +53,9 @@ import app.mauri.sukrara.share.owner.usecase.CreateInvite
 import app.mauri.sukrara.share.owner.usecase.HandleInbox
 import app.mauri.sukrara.share.owner.usecase.OpenNearbyPairing
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
+import app.mauri.sukrara.share.owner.usecase.SyncTreatments
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -60,6 +76,7 @@ class FollowerNearbyTest {
     private val ctx = OwnerFixtures.context()
     private val clock = FakeClock(Instant.ofEpochSecond(NOW))
     private val readings = InMemoryReadingsRepository()
+    private val treatments = InMemoryTreatmentsRepository()
     private val lookup = FakeRelayTransport()
     private val relay = FakeRelayTransport()
     private var lookupFirst = true
@@ -74,7 +91,7 @@ class FollowerNearbyTest {
             FollowerStore(InMemorySecureStore(), crypto),
             { _, _ -> if (lookupFirst) lookup.also { lookupFirst = false } else relay },
             readings,
-            InMemoryTreatmentsRepository(),
+            treatments,
             clock,
             StandardTestDispatcher(testScheduler),
             nearbyTransports = { id -> FakeNearbyTransport(id).also { nearbys += it } },
@@ -137,6 +154,104 @@ class FollowerNearbyTest {
             live.filter { it.kind == Wire.KIND_LIVE }.forEach { relay.deliver(FollowerEngine.LIVE, it) }
             runCurrent()
             assertEquals(1, received.flatten().size)
+        }
+
+    /** The wearer's phone, running for three hours: the day's glucose sent at its start and as it went on, [mgdl] now. */
+    private fun wearersPhone(mgdl: Int = 120): Pair<NearbyServerCore, PublishReadings> {
+        val host =
+            object : NearbyServerCore.Host {
+                override fun sid() = wearer.sid
+
+                override fun followers() = emptyList<PublicKeyHex>()
+
+                override fun pairing(): BleMessages.Pairing? = null
+            }
+        val core = NearbyServerCore(crypto, host) { NOW * 1000 }
+        val publisher = PublishReadings(ctx)
+        val day =
+            (NOW - 30 * Wire.HOUR..NOW step 300).map {
+                Reading(Instant.ofEpochSecond(it), if (it == NOW) mgdl else 120, 0.0, SourceId.Libre3)
+            }
+        for (at in NOW - 3 * Wire.HOUR..NOW step 300) {
+            publisher.onReadings(wearer, day.filter { it.t.epochSecond <= at }, at).forEach(core::publish)
+        }
+        return core to publisher
+    }
+
+    /** What [core] keeps comes one by one; what this phone's own rules ring meanwhile, told of the log and the glucose as they change. */
+    private suspend fun TestScope.ringsWhileItComes(core: NearbyServerCore, nb: FakeNearbyTransport): List<AlertKind> {
+        val rules = AlertMachine(AlertRole.FOLLOWER_OWN, AlertSettings())
+        val rang = mutableListOf<AlertKind>()
+
+        fun tell(input: AlertInput) {
+            rang += rules.handle(input, NOW).filterIsInstance<AlertEffect.Fire>().map { it.firing.kind }
+        }
+        tell(AlertInput.Source(NOW))
+        var carbs = emptyList<Long>()
+        var newest: Reading? = null
+        for (event in core.kept()) {
+            nb.deliver(event)
+            runCurrent()
+            val log = treatments.since(Instant.EPOCH).first().map { it.at.epochSecond }
+            if (log != carbs) tell(AlertInput.Treatments(Doses(carbs = log)))
+            carbs = log
+            val latest = received.flatten().maxByOrNull { it.t }
+            if (latest != null && latest != newest) tell(AlertInput.Reading(AlertReading(latest.t.epochSecond, latest.mgdl)))
+            newest = latest
+        }
+        return rang
+    }
+
+    /**
+     * Let in while the phones were apart, near each other hours later and without internet: their phone sends what it keeps, and the
+     * first glucose of it is what *No data* counts from (contracts/alerts/SPEC.md "The source's start").
+     */
+    @Test fun theGlucoseOfNowComesBeforeTheHoursThatWereMissed() =
+        runTest {
+            val (nb, _) = following(engine())
+            val (core, _) = wearersPhone()
+            assertEquals(emptyList<AlertKind>(), ringsWhileItComes(core, nb))
+            assertEquals(NOW, received.first().maxOf { it.t.epochSecond })
+            assertTrue(
+                "the hours too",
+                received
+                    .flatten()
+                    .map { Wire.hourOf(it.t.epochSecond) }
+                    .toSet()
+                    .size >= 25,
+            )
+        }
+
+    /** The sensor's dates changed after the last reading: what is live has no glucose, so the first is an hour's, and that is now's. */
+    @Test fun theHourOfNowComesFirstWhenWhatIsLiveHasNoGlucose() =
+        runTest {
+            val (nb, _) = following(engine())
+            val (core, publisher) = wearersPhone()
+            val sensor = SensorLife(NOW - 3 * Wire.DAY, NOW + 12 * Wire.DAY, NOW - 3 * Wire.DAY + 3600)
+            publisher.onSensor(wearer, sensor, NOW).forEach(core::publish)
+            assertEquals(emptyList<AlertKind>(), ringsWhileItComes(core, nb))
+            assertEquals(NOW, received.first().maxOf { it.t.epochSecond })
+        }
+
+    /** Back near them with rules of one's own: they are low and have just eaten, which is known by the time the low is. */
+    @Test fun aLowComesAfterTheCarbsThatQuietIt() =
+        runTest {
+            val (nb, _) = following(engine())
+            val (core, _) = wearersPhone(mgdl = 62)
+            val at = Instant.ofEpochSecond(NOW - 240)
+            val carbs =
+                Treatment(
+                    "c0000000-0000-4000-8000-00000000000c",
+                    TreatmentKind.Carbs,
+                    15.0,
+                    at,
+                    modifiedAt = at,
+                    origin = TreatmentOrigin.Phone,
+                )
+            core.publish(SyncTreatments(ctx, InMemoryTreatmentsRepository()).publish(wearer, TreatmentRecord(carbs), NOW - 240))
+            assertEquals(emptyList<AlertKind>(), ringsWhileItComes(core, nb))
+            assertEquals(62, received.flatten().maxBy { it.t }.mgdl)
+            assertEquals("the carbs are in the log", listOf(at), treatments.since(Instant.EPOCH).first().map { it.at })
         }
 
     @Test fun anotherWearersPhoneIsLeftAndStatusFollowsTheLink() =

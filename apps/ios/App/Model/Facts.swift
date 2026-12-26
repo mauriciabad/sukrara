@@ -63,6 +63,9 @@ nonisolated struct WhyFacts: Equatable, Sendable {
 
     var state = State.live
     var since: Date?
+    /// Since when this iPhone has listened for the sensor without a break; nil = all the time. Closed, or without Bluetooth, it
+    /// didn't.
+    var listensSince: Date?
     /// The end of the warm-up or of the maintenance.
     var until: Date?
     /// The sensor was scanned and has given no reading since: whatever `state` says, nothing here can warn of a low yet.
@@ -74,11 +77,15 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     /// iOS finds a sensor it never met surest while Sukrara is on the screen (`BluetoothRadio.search`).
     var needsOpenApp: Bool { if case .connecting(let link) = state { !link.isConnected } else { false } }
 
-    /// As home says it: a sensor that is only silent might be back by itself, but not for ever.
+    /// A sensor calls once a minute: listened for so long, one that is near and free has answered.
+    static let answers: TimeInterval = 150
+
+    /// As home says it: a sensor that is only silent might be back by itself, but not for ever. One that nobody listened to isn't
+    /// silent.
     func state(at now: Date) -> State {
-        guard state == .sensorQuiet, let since, now.timeIntervalSince(since) >= AlertText.silentTakes else {
-            return state
-        }
+        guard state == .sensorQuiet, let since, now.timeIntervalSince(since) >= AlertText.silentTakes,
+            listensSince.map({ now.timeIntervalSince($0) >= Self.answers }) ?? true
+        else { return state }
         return .sensorSilent
     }
 }

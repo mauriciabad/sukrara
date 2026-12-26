@@ -50,7 +50,7 @@ emulator's Wi-Fi and mobile data **off** for the whole app↔app run. Transport 
    ─ scan for service UUID ─────────────────────────►
    ─ connect, MTU 517, notify on TX, write HELLO {nonce} ►
    ◄──────────── INFO {nonce, m, (i, relays, pair)} ─  m proves sid; i/relays/pair only while "Pair nearby" is open
-   ◄── EVENT roster, EVENT chunk ×24, EVENT live, EVENT recent gift wraps (backlog cache)
+   ◄── EVENT roster, settings, treatments, live, chunk ×24, recent gift wraps (backlog cache, in this order)
    ── EVENT gift wrap "request" (to I) ─────────────►  onEvent(json, "ble:<addr>") → same rules → Allow dialog
    ◄──────────────── EVENT gift wrap "key" (to F) ───  every publish() also goes to BLE peers
    ── HELLO (again, now the backlog is readable) ───►

@@ -5,6 +5,8 @@ import Foundation
 
 /// What `ask` answers, or nil after `seconds`: iOS may leave a question without an answer for minutes (right after a
 /// restart) or for good, and neither the next ring nor the first page may wait for it. `ask` goes on by itself.
+///
+/// The question goes out in the turn that asks it: away from the screen the next one may be seconds later.
 func atMost<T>(_ seconds: Double, _ ask: @escaping () async -> T) async -> T? {
     var answer: T?
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -13,7 +15,7 @@ func atMost<T>(_ seconds: Double, _ ask: @escaping () async -> T) async -> T? {
             waiting?.resume()
             waiting = nil
         }
-        Task {
+        Task.immediate {
             answer = await ask()
             goOn()
         }

@@ -68,6 +68,10 @@ nonisolated struct LiveFiles: Sendable {
     private var histories: URL { folder.appending(path: "histories", directoryHint: .isDirectory) }
     private var sourceFile: URL { file("source.json") }
     var alertSettings: URL { file("alerts.json") }
+    /// What came from files (`ImportShelf`).
+    var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
+    /// The settings before those of a file (`FileDesk`).
+    var settingsBefore: URL { file("settings-before.json") }
     /// The followers' messages that were handled.
     var sharingHandled: URL { file("sharing-handled.json") }
     /// The rules' state for the followers (`FollowersAlerts`).

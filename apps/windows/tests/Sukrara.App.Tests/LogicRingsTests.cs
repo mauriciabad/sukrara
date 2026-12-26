@@ -26,6 +26,8 @@ public sealed class LogicRingsTests
         public readonly Speakers Speakers = new();
         /// <summary>What the logic was told.</summary>
         public readonly List<ToLogic.Rang> Rang = [];
+        /// <summary>How often it was told that the PC sounds again.</summary>
+        public int Audible;
         public PcSoundState Sound = PcSoundState.On;
         public AlertSettings Rules = new();
         /// <summary>The words <i>No data</i>'s maintenance ends with.</summary>
@@ -41,7 +43,11 @@ public sealed class LogicRingsTests
                 new InMemorySettingsStore());
             Rings = new LogicRings(
                 new(Center, player, () => Sound, new AlertText(AppLanguage.En)), model, () => Rules,
-                m => Rang.Add(Assert.IsType<ToLogic.Rang>(m)), Time.Clock, Time.Sleep,
+                m =>
+                {
+                    if (m is ToLogic.Audible) Audible++;
+                    else Rang.Add(Assert.IsType<ToLogic.Rang>(m));
+                }, Time.Clock, Time.Sleep,
                 () => TimeZoneInfo.Utc, _ => { });
         }
 
@@ -152,6 +158,50 @@ public sealed class LogicRingsTests
         // and never a second one
         rig.Time.Pass(10);
         Assert.Single(rig.Rang);
+    });
+
+    /// <summary>A PC that is muted, has no speakers or no notifications is no fault that passes: the logic waits until it hears that it
+    /// sounds, once, also hours later.</summary>
+    [Theory]
+    [InlineData("muted")]
+    [InlineData("off")]
+    [InlineData("speakers")]
+    public Task ThePCSoundsAgain(string how) => On(async rig =>
+    {
+        async Task Looks()
+        {
+            await MainThread.Until(() => rig.Time.Pending.Contains(LogicRings.Look));
+            rig.Time.Pass(LogicRings.Look);
+        }
+        if (how == "off") rig.Center.State = new(NotificationPermission.Denied, TimeSensitive.On);
+        else rig.Sound = how == "muted" ? PcSoundState.Off : PcSoundState.NoOutput;
+        if (how == "speakers") rig.Player.Fails = "nothing plays";
+        rig.Rings.Ring(rig.Low(7));
+        await WaitForTheAnswer(rig);
+        for (var i = 0; i < 3; i++) await Looks();
+        Assert.Equal(0, rig.Audible);
+        (rig.Center.State, rig.Sound, rig.Player.Fails) = (new(NotificationPermission.Allowed, TimeSensitive.On), PcSoundState.On, null);
+        await Looks();
+        await MainThread.Until(() => rig.Audible == 1);
+        rig.Time.Pass(60);
+        Assert.Equal((1, 1), (rig.Audible, rig.Rang.Count));
+    });
+
+    /// <summary>What the person answered, or is over, waits for no sound.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ThePCSoundsAgainForNothing(bool closes) => On(async rig =>
+    {
+        rig.Sound = PcSoundState.Off;
+        rig.Rings.Ring(rig.Low(7));
+        await WaitForTheAnswer(rig);
+        if (closes) Assert.True(rig.Rings.Seen("level", "a"));
+        else rig.Rings.Clear("level");
+        rig.Sound = PcSoundState.On;
+        await MainThread.Until(() => rig.Time.Pending.Contains(LogicRings.Look));
+        rig.Time.Pass(60);
+        Assert.Equal(0, rig.Audible);
     });
 
     /// <summary>Nobody heard it, so the logic says it again a minute later; the logic started anew, so it says it once more:

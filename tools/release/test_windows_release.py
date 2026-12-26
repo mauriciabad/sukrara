@@ -56,6 +56,11 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.problems(a_build()), [])
         # a .NET library for no processor in particular
         self.assertEqual(self.problems(a_build(**{"Lib.dll": program(0x14C)})), [])
+        # with the icon it should have, where anybody sees one
+        a_build_of = a_build(**{"Sukrara.exe": program(more=b"icon"), "Sukrara.Restart.exe": program()})
+        self.assertEqual(wr.file_problems(a_build_of, "x64", "0.2.0", set(), icon=b"icon"),
+                         ["Sukrara.Restart.exe has Windows' general icon, not Sukrara's"])
+        self.assertTrue(wr.icon_picture(wr.ROOT).startswith(b"\x89PNG"))
         # and what isn't a program
         self.assertEqual(self.problems(a_build(**{"A.winmd": program(0x14C), "es-ES/A.dll.mui": program(0x14C)})), [])
 
@@ -240,10 +245,25 @@ class Logic(unittest.TestCase):
         jdk = {"url": pathlib.Path(there).as_uri(), "sha256": wr.sha256(there)}
         wr.fetch_jdk(out, jdk)
         self.assertEqual(wr.read("", out), "a JDK")
-        wr.write(there, "another")
-        with self.assertRaisesRegex(wr.Refused, "another checksum"):
-            wr.fetch_jdk(out, jdk)
+        waited = []
+        wr.write(there, "<html>try later</html>")
+        with self.assertRaisesRegex(wr.Refused, "another checksum(.|\n)*no zip, an error page(.|\n)*22 bytes(.|\n)*<html>try later"):
+            wr.fetch_jdk(out, jdk, waited.append)
+        self.assertEqual(waited, list(wr.JDK_AGAIN))
         self.assertFalse(os.path.exists(out))
+        with zipfile.ZipFile(there, "w") as z:
+            z.writestr("bin/java.exe", "somebody else's")
+        with self.assertRaisesRegex(wr.Refused, "A WHOLE ZIP, BUT ANOTHER ONE"):
+            wr.fetch_jdk(out, jdk, waited.append)
+        self.assertFalse(os.path.exists(out))
+        os.remove(there)
+        with self.assertRaisesRegex(wr.Refused, "no file: "):
+            wr.fetch_jdk(out, jdk, waited.append)
+        # it comes right at the third try
+        waited.clear()
+        wr.write(there, "<html>try later</html>")
+        wr.fetch_jdk(out, jdk, lambda s: (waited.append(s), len(waited) == 2 and wr.write(there, "a JDK")))
+        self.assertEqual((wr.read("", out), waited), ("a JDK", list(wr.JDK_AGAIN[:2])))
         self.assertTrue(wr.JDK["url"].startswith("https://") and re.fullmatch("[0-9a-f]{64}", wr.JDK["sha256"]))
 
     def test_a_name_that_only_sounds_made_up_is_the_logics_own(self):
@@ -405,6 +425,16 @@ class Feed(unittest.TestCase):
                                       "Sukrara-0.2.0-x64.nupkg")
         self.assertEqual((file[SPARKLE + "os"], file["length"]), ("windows-x64", "5"))
         self.assertEqual(items[0].find(SPARKLE + "minimumSystemVersion").text, "10.0.17763")
+
+    def test_a_version_that_matters_says_so(self):
+        self.add("0.1.0")
+        self.add("0.2.0")
+        for _ in range(2):  # again: once is enough
+            wr.matters(self.feed, "0.2.0")
+        items = [i for i in ET.parse(self.feed).getroot().iter("item")]
+        self.assertEqual([len(i.findall(SPARKLE + "criticalUpdate")) for i in items], [1, 1, 0, 0])
+        with self.assertRaisesRegex(wr.Refused, "no 0.3.0"):
+            wr.matters(self.feed, "0.3.0")
 
     def test_a_release_made_again_takes_its_own_place(self):
         self.add("0.1.0")

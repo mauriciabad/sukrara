@@ -5,6 +5,7 @@ package app.mauri.sukrara.share
 
 import app.mauri.sukrara.protocol.RelayOk
 import app.mauri.sukrara.protocol.SignedEvent
+import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.share.transport.FetchResult
 import app.mauri.sukrara.share.transport.RelayFilter
 import app.mauri.sukrara.share.transport.RelayInbound
@@ -17,11 +18,15 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * One in-memory relay shared by several engines (the wearer's and followers'): what any connection publishes is stored
- * and delivered at once to every open subscription it matches, on every connection, as a real relay does. Never opens
- * a socket. Each [link] is one engine's connection.
+ * and delivered at once to every open subscription it matches, on every connection, as a real relay does. It hands out what it
+ * stores as the relays do (PROTOCOL-v2 "Relay rules"): the latest `created_at` first and, of one second, the last that came first;
+ * a replaceable event takes the place of an older one. Never opens a socket. Each [link] is one engine's connection.
  */
 class RelayBus {
     val stored = mutableListOf<SignedEvent>()
+
+    /** Called once an event is stored and handed out: what somebody quick does then. */
+    var onPublished: (SignedEvent) -> Unit = {}
     private val links = mutableListOf<Link>()
 
     fun link(): Link = Link().also { links += it }
@@ -45,7 +50,7 @@ class RelayBus {
 
         override fun subscribe(id: String, filters: List<RelayFilter>) {
             subscriptions[id] = filters
-            stored.filter { e -> filters.any { it.matches(e) } }.forEach { _inbound.tryEmit(RelayInbound.Event(it, id, HOST)) }
+            handedOut(filters).forEach { _inbound.tryEmit(RelayInbound.Event(it, id, HOST)) }
             _inbound.tryEmit(RelayInbound.EndOfStored(id, HOST))
         }
 
@@ -54,9 +59,10 @@ class RelayBus {
         }
 
         override fun publish(event: SignedEvent) {
-            if (stored.none { it.id == event.id }) stored += event
+            store(event)
             _inbound.tryEmit(RelayInbound.Ok(RelayOk(event.id, true), HOST, "wss://$HOST"))
             links.filter { it.started }.forEach { it.deliver(event) }
+            onPublished(event)
         }
 
         override fun reconnectNow() = Unit
@@ -64,13 +70,27 @@ class RelayBus {
         override fun check(id: String) = Unit
 
         override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult =
-            FetchResult(stored.filter { e -> filters.any { it.matches(e) } }, 1)
+            FetchResult(handedOut(filters), 1)
 
         private fun deliver(event: SignedEvent) {
             for ((id, filters) in subscriptions.toMap()) {
                 if (filters.any { it.matches(event) }) _inbound.tryEmit(RelayInbound.Event(event, id, HOST))
             }
         }
+    }
+
+    fun handedOut(filters: List<RelayFilter>): List<SignedEvent> =
+        stored.filter { e -> filters.any { it.matches(e) } }.asReversed().sortedByDescending { it.createdAt }
+
+    private fun store(event: SignedEvent) {
+        if (stored.any { it.id == event.id }) return
+        val slot = event.tag("d")
+        if (event.kind == Wire.KIND_DATA && slot != null) {
+            val before = stored.find { it.kind == event.kind && it.pubkey == event.pubkey && it.tag("d") == slot }
+            if (before != null && before.createdAt >= event.createdAt) return
+            stored -= listOfNotNull(before).toSet()
+        }
+        stored += event
     }
 
     private companion object {

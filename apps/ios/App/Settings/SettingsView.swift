@@ -40,10 +40,13 @@ struct SettingsView: View {
 private struct SettingsRows: View {
     let rows: [SettingsRow]
     let areHere: Bool
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ForEach(rows) { row in
-            if areHere {
+            if row.page == .report, let why = Greyed.noReadings(model) {
+                SettingsRowLabel(row: row).opacity(0.45).greyed(why)
+            } else if areHere {
                 NavigationLink(value: row.page) { SettingsRowLabel(row: row) }
             } else {
                 SettingsRowLabel(row: row).opacity(0.45).greyed(.notYet)
@@ -86,8 +89,10 @@ private struct SettingsDestination: View {
         case .sharing: SharingView()
         case .apps: AppsView()
         case .about: AboutView()
+        case .files: FilesView()
+        case .report: ReportPage()
         // greyed in the list
-        case .profile, .pens, .pump, .set, .backup, .files, .advanced, .guides, .help: EmptyView()
+        case .profile, .pens, .pump, .set, .backup, .advanced, .guides, .help: EmptyView()
         }
     }
 }

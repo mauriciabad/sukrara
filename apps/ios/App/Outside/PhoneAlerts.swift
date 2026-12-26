@@ -21,12 +21,12 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// The person logged a set change from the unexplained-high question, or turned that question off.
     var logSetChange: (() -> Void)?
     var turnHighCheckOff: (() -> Void)?
+    /// *Forget This Sensor* on a No data that says another phone may have it: it opened Sukrara, which asks.
+    var forgetSensor: (() async -> Void)?
     /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
     var openRequest: (() -> Void)?
     /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
     var opened: (() -> Void)?
-    /// *Forget This Sensor* on a No data that says another phone may have it: it opened Sukrara, which asks.
-    var forgetSensor: (() async -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
     func start(
@@ -161,7 +161,14 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             typed: (response as? UNTextInputNotificationResponse)?.userText)
         nonisolated(unsafe) let done = done
         Task { @MainActor in
-            if answer.action == AlertNotificationIDs.forgetAction { await forgetSensor?() } else { answered(answer) }
+            if answer.isOpening { opened?() }
+            if answer.action == AlertNotificationIDs.forgetAction {
+                // its alarm doesn't ring on behind the question
+                tell { [self] in self.center?.heard(.noData, by: $0) }
+                await forgetSensor?()
+            } else {
+                answered(answer)
+            }
             // iOS may put the app back to sleep as soon as it is told
             await settled()
             done()
@@ -180,7 +187,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         /// It brings Sukrara to the front.
         var isOpening: Bool {
             action == UNNotificationDefaultActionIdentifier
-                || action == AlertNotificationIDs.treatmentAction
+                || action == AlertNotificationIDs.treatmentAction || action == AlertNotificationIDs.forgetAction
         }
 
         /// Opened or swiped away: it was seen.
@@ -191,7 +198,6 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
 
     /// The Mac's rules for each answer (`AppServices`).
     private func answered(_ a: Answered) {
-        if a.isOpening { opened?() }
         if a.isHighCheck {
             switch a.action {
             case AlertNotificationIDs.highCheckChangedAction: logSetChange?()

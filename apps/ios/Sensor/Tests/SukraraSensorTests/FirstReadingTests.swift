@@ -592,6 +592,22 @@ import Testing
         #expect(stage(p)?.hasPrefix("connected") == true)
     }
 
+    /// Should iOS take no delay at all: the rest is asked for at each of the sensor's calls, doesn't begin anew each time, and ends.
+    @Test func aRestThatIOSRefuses() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        (p.sensor.isWeak, p.sensor.dropsAt, p.sensor.refusesDelays) = (true, 0x09, true)
+        scan(p)
+        while p.sensor.connects < LinkKeeper.breaksToRest { p.time.pass(1) }
+        p.sensor.dropsAt = nil
+        p.time.pass(LinkKeeper.rest / 2)
+        #expect(p.sensor.connects == LinkKeeper.breaksToRest && p.sensor.refusedByIOS < 8)
+        p.time.pass(LinkKeeper.rest / 2 + 180)
+        #expect(stage(p)?.hasPrefix("connected") == true && p.reader.pairing?.peripheral == p.sensor.id)
+    }
+
     /// The same of the sensor that was read for days: the pause after links that broke. iOS tells of it without its name, and its
     /// id is enough.
     @Test func aPauseThatIOSForgot() {

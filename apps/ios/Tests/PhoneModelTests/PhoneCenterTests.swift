@@ -89,6 +89,10 @@ final class MadeUpIOS: SystemRings {
         }
         return nil
     }
+    func addAtTheEnd(_ request: UNNotificationRequest) {
+        let seconds = (request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval ?? 0
+        toCome[request.identifier] = Waiting(request: request, at: clock.now.addingTimeInterval(seconds))
+    }
     func waiting() async -> [UNNotificationRequest] {
         await hang(.waiting)
         return toCome.values.map(\.request)
@@ -190,6 +194,12 @@ private final class KeptState: AlertStateStoring {
         }
     }
 
+    /// *Forget This Sensor* on the No data that is up: Sukrara opens and asks.
+    func forgets() async {
+        center.heard(.noData, by: alerts)
+        await center.settled()
+    }
+
     func stopAlarm() async {
         ios.ringing = [:]
         center.alarmAnswered()
@@ -204,6 +214,45 @@ private final class KeptState: AlertStateStoring {
         var s = AlertSettings()
         s[.noData].alarm = true
         return s
+    }
+
+    /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on
+    /// behind the question. The alert itself stays until the yes.
+    @Test func anAlarmDoesntRingOnBehindTheQuestion() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        #expect(!p.ios.ringing.isEmpty)
+        await p.forgets()
+        #expect(p.ios.ringing.isEmpty && p.shown.contains("No data"))
+        // the next one is planned as ever
+        p.sleep(60 * 60)
+        #expect(!p.ios.ringing.isEmpty)
+    }
+
+    /// Away from the screen every step Sukrara takes may wait for seconds (a very low came 15 seconds after its reading on a busy
+    /// Mac's simulator, or not at all before iOS stopped the app): the alert is with iOS in the turn that decides it. Also right after
+    /// a plan was asked for, and when a low is up, which goes for it.
+    @Test(arguments: [110, 65], [true, false])
+    func iOSHasAnAlertBeforeAnythingElseIsDone(before: Int, byAlarm: Bool) async {
+        let p = await Pocket()
+        p.ios.alarmsAllowed = byAlarm
+        await p.read(before)
+        p.sleep(60)
+        p.ios.sounded = []
+        p.alerts.tick()
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        if byAlarm {
+            #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        } else {
+            #expect(p.ios.sounded == ["notification Very low"] && p.shown == ["Very low"])
+        }
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(p.ios.sounded == [byAlarm ? "alarm Very low" : "notification Very low"])
+        #expect(p.shown == ["Very low"])
+        // and what rings if nothing new comes is planned as ever
+        #expect(p.ios.toCome.values.contains { $0.request.content.title == "Very low" })
     }
 
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {

@@ -51,6 +51,22 @@ import Testing
         await desk.end()
     }
 
+    /// *Scan Again*, or another sensor in its place: the desk has had it as paired all the time, and says so all the same. The first
+    /// scan says first whose readings they are.
+    @Test func everyScanIsTold() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let (desk, told) = await chosen(servers, sensor)
+        sensor.during = {
+            sensor.isPaired = true
+            sensor.tell?(.scanned)
+        }
+        for scans in 1...2 {
+            #expect(await desk.scanSensor() == .success(.paired))
+            #expect(told.scans == Array(repeating: "sensor-own", count: scans))
+        }
+        await desk.end()
+    }
+
     /// The app ended between the sensor's keys and the desk's file.
     @Test func itsKeysCountAtTheStart() async {
         let (servers, sensor) = (MadeUpServers(), HandSensor())

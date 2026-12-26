@@ -23,6 +23,8 @@ import Testing
         /// The sensor's own words, and from where on it was said that all of them came again.
         var said: [(live: MinuteValue?, fives: [MinuteValue])] = []
         var resent: [Int] = []
+        /// What was told since the last scan, in short.
+        var sinceTheScan: [String] = []
         /// Whoever hears the reader has it on the disk at once.
         var keeps = true
         var waiting: [() -> Void] = []
@@ -45,8 +47,13 @@ import Testing
                 makeRadio: { [sensor] _ in sensor }, attach: { [sensor] in sensor.delegate = $1 })
             reader.start { [unowned self] in
                 switch $0 {
-                case .state(let s): states.append(s)
-                case .facts(let f): facts = f
+                case .scanned: sinceTheScan = ["scanned"]
+                case .state(let s):
+                    states.append(s)
+                    sinceTheScan.append("state")
+                case .facts(let f):
+                    facts = f
+                    sinceTheScan.append("facts")
                 case .readings(let r): readings += r
                 case .kept(let done): if keeps { done() } else { waiting.append(done) }
                 case .said(let live, let fives): said.append((live, fives))
@@ -104,6 +111,21 @@ import Testing
         // the same minute again is no second reading
         p.sensor.glucose(1000, 121)
         #expect(p.readings.count == 1)
+    }
+
+    /// Also of the sensor that is read already, and before anything else of it: No Readings counts from it.
+    @Test func everyScanIsTold() {
+        let p = Phone()
+        p.scan()
+        #expect(p.sinceTheScan.starts(with: ["scanned", "facts", "state"]))
+        p.live(1000...1001)
+        p.sinceTheScan = []
+        p.sensor.leave()
+        p.sensor.run()
+        p.live(1002...1002)
+        #expect(!p.sinceTheScan.contains("scanned"))
+        p.scan()
+        #expect(p.sinceTheScan.starts(with: ["scanned", "facts"]))
     }
 
     @Test func laterConnectionsUseTheKeptKey() {
@@ -213,6 +235,125 @@ import Testing
         let minute = Int((p.time.now - p.facts!.start.timeIntervalSince1970) / 60)
         p.live(minute...minute)
         #expect(p.states.last == .live)
+    }
+
+    /// Six goodbyes of one's own sensor, and the person turns Bluetooth off and on, the first thing people try: it doesn't wait
+    /// for the end of the hour. If another phone does have it, one refusal starts the hour again.
+    @Test(arguments: [false, true]) func bluetoothOffAndOnEndsTheRest(isStillTaken: Bool) {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        let tries = p.sensor.connects
+        p.sensor.isTaken = isStillTaken
+        p.sensor.bluetooth(.off)
+        p.time.pass(10)
+        #expect(p.states.last == .bluetoothOff)
+        p.sensor.bluetooth(.on)
+        p.time.pass(60)
+        #expect(p.sensor.connects == tries + 1)
+        #expect(p.states.last == (isStillTaken ? .taken : .connecting(isFirst: false)))
+        p.time.pass(LinkKeeper.longRest / 2)
+        if isStillTaken { #expect(p.sensor.connects == tries + 1) }
+    }
+
+    /// Opened again and again while another phone has the sensor: one more try every ten minutes, and no glance drops the link
+    /// of the one that goes on.
+    @Test func everyGlanceIsNoNewTry() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        // the other phone lets it go, and it is slow to answer
+        (p.sensor.isTaken, p.sensor.isMute) = (false, true)
+        p.time.pass(601)
+        p.reader.look()
+        p.time.pass(61)
+        let (tries, drops) = (p.sensor.connects, p.sensor.drops)
+        #expect(p.sensor.isConnected)
+        p.reader.look()
+        p.sensor.run()
+        #expect(p.sensor.isConnected && p.sensor.connects == tries && p.sensor.drops == drops)
+    }
+
+    /// Should iOS take no delay at all: every pause is as long as the sensor needs for its next call, and none of them lasts.
+    @Test func iOSTakesNoDelay() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.sensor.refusesDelays = true
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(3600)
+        #expect(p.states.last == .taken)
+        #expect(p.sensor.refusedByIOS == 1 && p.sensor.connects <= 62)
+        p.sensor.isTaken = false
+        p.time.pass(120)
+        #expect(p.states.last == .connecting(isFirst: false))
+    }
+
+    /// The sensor hangs up in the second in which its link is let go of and iOS is asked to wait: its goodbye comes for the connect that
+    /// waits. That isn't iOS refusing the pause: the hour goes on.
+    @Test func aGoodbyeIsNoRefusedPause() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        // an hour later it is tried once more, turned away again, and that goodbye comes twice
+        let tries = p.sensor.connects
+        while p.sensor.connects == tries { p.time.pass(1) }
+        p.sensor.delegate?.lost("CBErrorDomain 7", bySensor: true)
+        p.sensor.run()
+        let after = p.sensor.connects
+        p.time.pass(1800)
+        #expect(p.sensor.connects == after && !p.reader.log.text.contains("iOS doesn't take a pause"))
+    }
+
+    /// Nor any connect: it isn't asked over and over, only when the sensor calls, and reads on once iOS takes one again.
+    @Test(arguments: [false, true]) func iOSTakesNoConnect(isDark: Bool) {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        (p.sensor.isDark, p.sensor.refusesConnects) = (isDark, true)
+        p.sensor.leave(itself: false)
+        p.sensor.run()
+        p.time.pass(3600)
+        #expect(p.states.last == .searching(isFirst: false) && p.sensor.refusedByIOS < 80)
+        p.sensor.refusesConnects = false
+        p.time.pass(180)
+        #expect(p.states.last == .connecting(isFirst: false))
+    }
+
+    /// What iOS gets is a whole number, and a number without a fraction in it: *30.0* may be one too many.
+    @Test func whatIOSIsAskedToWait() throws {
+        #expect(BluetoothRadio.after(0) == nil)
+        for (delay, whole) in [(539.27, 540), (3599.99998, 3600), (30, 30), (0.001, 1)] as [(TimeInterval, Int)] {
+            let said = try #require(BluetoothRadio.after(delay)?.values.first as? NSNumber)
+            #expect(said == NSNumber(value: whole) && !CFNumberIsFloatType(said))
+        }
     }
 
     /// The evening of 2026-12-25: the owner scanned the sensor back with their Android phone. It called twice more, turned the

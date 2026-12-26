@@ -70,6 +70,8 @@ public sealed class LogicModelTests
         on awake
         on opened
         say {"m":"damaged","what":"alerts"}
+        say {"m":"damaged","what":"readings","by":"anew"}
+        say {"m":"damaged","what":"readings","by":"back"}
         """, async rig =>
     {
         rig.Settings.Set("mmol", WindowsSettings.Unit);
@@ -85,6 +87,12 @@ public sealed class LogicModelTests
         rig.Model.Opened();
         await MainThread.Until(() => rig.Model.Damaged != null);
         Assert.Equal("What the alerts remembered was damaged", rig.Model.Damaged?.Title);
+        // a history of another version isn't damaged: it is kept, and said, each after the one before was read
+        foreach (var title in new[] { "This version begins a new history", "Your history is as it was before the update" })
+        {
+            rig.Model.CloseDamaged();
+            await MainThread.Until(() => rig.Model.Damaged?.Title == title);
+        }
     });
 
     /// <summary>What isn't saved is said while it lasts, above everything but the glucose's own reason; it can't be

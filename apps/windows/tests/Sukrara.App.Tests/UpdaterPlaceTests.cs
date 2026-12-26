@@ -210,18 +210,45 @@ public sealed class UpdaterPlaceTests : IDisposable
     {
         var login = new FakeLogin(LoginItem.Status.On);
         link.Set("back");
-        var (links, notices, taskbar) = (0, 0, 0);
-        InstallHooks.Removed(login, link, () => links++, () => notices++, () => taskbar++);
-        Assert.Equal((LoginItem.Status.Off, null, 1, 1, 1), (login.Status, link.Command, links, notices, taskbar));
+        var (links, notices, clicks, taskbar, again) = (0, 0, 0, 0, 0);
+        InstallHooks.Removed(login, link, () => links++, () => notices++, () => clicks++, () => taskbar++, () => again++);
+        Assert.Equal((LoginItem.Status.Off, null, 1, 1, 1, 1, 1), (login.Status, link.Command, links, notices, clicks, taskbar, again));
         // switched off in Windows' own list it is still there
         login = new FakeLogin(LoginItem.Status.NeedsApproval);
-        InstallHooks.Removed(login, link, () => { }, () => { }, () => { });
-        Assert.Equal(LoginItem.Status.Off, login.Status);
+        InstallHooks.Removed(login, link, () => { }, () => { }, () => { }, () => { }, () => again++);
+        Assert.Equal((LoginItem.Status.Off, 2), (login.Status, again));
+        // it never started with Windows, or somebody turned it off: that was their answer
+        InstallHooks.Removed(login, link, () => { }, () => { }, () => { }, () => { }, () => again++);
+        Assert.Equal(2, again);
         // and what fails keeps nothing else from going
         InstallHooks.Removed(
             new FakeLogin(LoginItem.Status.On, fails: true), link, () => throw new UnauthorizedAccessException(),
-            () => notices++, () => taskbar++);
-        Assert.Equal((2, 2), (notices, taskbar));
+            () => notices++, () => clicks++, () => taskbar++, () => again++);
+        Assert.Equal((2, 2, 2, 2), (notices, clicks, taskbar, again));
+    }
+
+    /// <summary>Installed again over the settings that stayed, the setup asks for <i>Start with Windows</i>: its entry went with the
+    /// installation before, and the settings said it was done.</summary>
+    [Fact]
+    public void InstalledAgainItAsksForTheStartWithWindows()
+    {
+        var root = Directory.CreateTempSubdirectory("sukrara-again-");
+        try
+        {
+            var paths = new SukraraPaths(root.FullName);
+            InstallHooks.AskAgain(paths);
+            Assert.False(File.Exists(paths.Settings));
+            var done = new SetupFlow(SetupPages.Steps.Aggregate(
+                ValueMap<SetupFlow.Step, SetupFlow.StepState>.Empty, (all, s) => all.With(s, SetupFlow.StepState.Done)));
+            Assert.True(done.IsComplete);
+            done.Save(new FileSettingsStore(paths.Settings));
+            InstallHooks.AskAgain(paths);
+            var next = SetupFlow.Load(new FileSettingsStore(paths.Settings));
+            Assert.True(next.NeedsFinishing);
+            Assert.Equal([SetupFlow.Step.OpenAtLogin], next.Unfinished);
+            Assert.Equal(SetupFlow.Step.OpenAtLogin, next.Current);
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     /// <summary>The data goes only with the person's yes, whole, also when Windows still holds a file for a moment.</summary>
@@ -271,7 +298,7 @@ public sealed class UpdaterPlaceTests : IDisposable
     {
         string[] args = [hook, "0.2.0"];
         Assert.True(LaunchPlan.FromInstaller(args));
-        Assert.Equal(0, InstallHooks.Run(args));
+        Assert.Equal(0, InstallHooks.Run(args, () => Assert.Fail("only a removal")));
     }
 
     // MARK: the programs that end first

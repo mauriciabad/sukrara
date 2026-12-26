@@ -37,8 +37,20 @@ static class LogicText
             $"{L10n.T("The PC's storage isn't taking new readings. Alerts still work, but what isn't saved is lost if Sukrara closes.")} {L10n.T("Sukrara keeps trying.")}",
             NoticeTone.Error);
 
-    /// <summary>The logic set a damaged file aside and goes on without what was in it.</summary>
-    public static NoticeContent Damaged(string what) => new(
+    /// <summary>The logic set a damaged file aside and goes on without what was in it; or a history of another version, which that
+    /// version shows again.</summary>
+    public static NoticeContent Damaged(string what, string? by = null) => by switch
+    {
+        "anew" => new(
+            L10n.T("This version begins a new history"),
+            L10n.T("It can't read the one until now. It is kept on this PC: the version before shows it again.")),
+        "back" => new(
+            L10n.T("Your history is as it was before the update"),
+            L10n.T("What came since is kept on this PC: the newer version shows it again.")),
+        _ => SetAside(what),
+    };
+
+    static NoticeContent SetAside(string what) => new(
         what switch
         {
             "readings" => L10n.T("Some of your readings were damaged"),
@@ -46,7 +58,12 @@ static class LogicText
             "alerts" => L10n.T("What the alerts remembered was damaged"),
             _ => L10n.T("A file of Sukrara's was damaged"),
         },
-        what == "alerts"
-            ? L10n.T("Mutes are gone, and an alert may ring again. A copy was kept on this PC.")
-            : L10n.T("Sukrara goes on without what was in it. A copy was kept on this PC."));
+        what switch
+        {
+            "alerts" => L10n.T("Mutes are gone, and an alert may ring again. A copy was kept on this PC."),
+            // the histories: their rows come back behind the start, and again and again while another program has the file open
+            "readings" or "pump" => L10n.T(
+                "What can still be read comes back by itself, at times only after some minutes. A copy was kept on this PC."),
+            _ => L10n.T("Sukrara goes on without what was in it. A copy was kept on this PC."),
+        });
 }

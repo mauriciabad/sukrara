@@ -30,6 +30,7 @@ struct DayPicker: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .takesFiles()
     }
 }
 

@@ -106,6 +106,9 @@ sealed class Glance : IDisposable
         if (window.Visible) window.StayOnTop();
     }
 
+    /// <summary>It stands before Start, not beside the clock.</summary>
+    bool first;
+
     /// <summary>What to draw and where.</summary>
     readonly record struct Picture(
         MenubarTitle Title, GlanceSpot Spot, double Height, double Scale, bool Floating, bool Dark, bool Lit);
@@ -120,9 +123,13 @@ sealed class Glance : IDisposable
             if (bar.Hidden) return null;
             var height = GlancePicture.OnTaskbar((bar.Vertical ? bar.Bar.Width : bar.Bar.Height) / bar.Scale);
             var spot = GlancePlace.OnTaskbar(
-                bar, (room, vertical) => GlancePicture.SizeOf(title, height, bar.Scale, room, vertical, floating: false));
+                bar, (room, vertical) => GlancePicture.SizeOf(title, height, bar.Scale, room, vertical, floating: false), first);
             // a taskbar full of apps: the number doesn't go, it floats over the clock
-            if (spot is { } s) return new Picture(title, s, height, bar.Scale, Floating: false, dark, lit);
+            if (spot is { } s)
+            {
+                first = GlancePlace.IsFirst(s, bar);
+                return new Picture(title, s, height, bar.Scale, Floating: false, dark, lit);
+            }
         }
         var scale = Native.GetDpiForWindow(window.Handle) / 96.0;
         var tall = GlancePicture.Height(Settings.Size);

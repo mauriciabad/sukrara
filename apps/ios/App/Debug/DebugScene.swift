@@ -225,7 +225,9 @@
         }
 
         mutating func follow(as state: LinkFacts.State, whose: Whose = .theirs, _ now: Date) {
-            glucose = GlucoseFacts(whose: whose, name: whose == .theirs ? "Ana" : nil, history: "example")
+            // nothing of theirs is here before the yes, nor after the end
+            let history = state == .following ? "example" : nil
+            glucose = GlucoseFacts(whose: whose, name: whose == .theirs ? "Ana" : nil, history: history)
             sensor = nil
             source = SourceFacts(person: whose, kind: .sukrara)
             link = LinkFacts(

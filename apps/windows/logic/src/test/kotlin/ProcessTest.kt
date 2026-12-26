@@ -55,7 +55,7 @@ class ProcessTest {
                 assertTrue("no $state before ready: $before", before.any { state.isInstance(it) })
             }
             assertTrue(before.any { it is Beat && it.starting != null })
-            println("START: ready after ${p.ms(ready)} ms, nothing set up; longest silence ${p.longestSilence(ready)} ms")
+            println("START: ready after ${p.ms(ready)} ms, nothing set up; longest silence ${p.longestSilence(ready)}")
             var last = p.await("beat") { it is Beat && it.ran != null }
             repeat(3) {
                 val next = p.await("beat", 7) { it is Beat && it.ran != null }
@@ -463,7 +463,7 @@ class ProcessTest {
             staysQuiet(server)
         }
 
-    /** Told as heard while it waited behind another's sound, and then the speakers went: within a minute it rings again, not at its repeat. */
+    /** Told as heard while it waited behind another's sound, and then the speakers went: it rings once there are some, not at its repeat. */
     @Test fun itsTurnNeverCame() =
         FakeLibreLinkUp().use { server ->
             server.mgdl = 60
@@ -472,8 +472,10 @@ class ProcessTest {
                 p.signIn()
                 val first = p.await("ring", 90) { it is Ring && it.isLow() }
                 Thread.sleep(2_000)
-                p.heard(first.m as Ring, Heard.NOBODY)
-                val again = p.await("the ring again", 80) { it is Ring && it.isLow() }
+                p.heard(first.m as Ring, Heard.NOBODY, "no_device")
+                assertNull("no speakers, and it is tried", p.awaitOrNull(12) { it is Ring && it.isLow() })
+                p.send(Audible)
+                val again = p.await("the ring again", 5) { it is Ring && it.isLow() }
                 assertEquals(first.m.id, (again.m as Ring).id)
             }
         }
@@ -498,6 +500,21 @@ class ProcessTest {
                 assertNull(p.awaitOrNull(70) { it is Ring && it.isLow() })
             }
             staysQuiet(server)
+        }
+
+    /** For the tests themselves: a sign-in is at times answered after their low has rung, and that ring is still there for who waits for it. */
+    @Test fun aQuestionNeverReadsPastARing() =
+        FakeLibreLinkUp().use { server ->
+            server.mgdl = 60
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                val end = System.nanoTime() + 90_000_000_000
+                while (p.got.none { g -> (g.m as? Ring)?.isLow() == true } && System.nanoTime() < end) Thread.sleep(20)
+                assertNull(p.ask { Opened(it) })
+                p.await("the ring from before the question", 1) { it is Ring && it.isLow() }
+                assertNull("and only once", p.awaitOrNull(1) { it is Ring && it.isLow() })
+            }
         }
 
     /** The PC was said to sleep and never did, or nobody says that it woke: a low rings all the same. */
@@ -533,13 +550,19 @@ class ProcessTest {
         return n
     }
 
+    /** Of the numbering that goes out now. While a damaged history comes back it is sent anew again and again, each time from none. */
     private fun LogicProcess.rows() = got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.sumOf { it.list.size } }
 
     /** Waits until there are so many readings: ms since the start. */
     private fun LogicProcess.all(least: Int): Long {
         val end = System.nanoTime() + PATIENCE_S * 1_000_000_000
-        while (rows() < least && System.nanoTime() < end) Thread.sleep(100)
-        return (System.nanoTime() - began) / 1_000_000
+        while (true) {
+            // once: asked again it may be none, as they go out anew
+            val now = rows()
+            if (now >= least) return (System.nanoTime() - began) / 1_000_000
+            check(System.nanoTime() < end) { "$now readings, not $least, after $PATIENCE_S s; ${files()}; its log: ${log()}" }
+            Thread.sleep(100)
+        }
     }
 
     @Test fun ninetyDaysThenDamaged() {
@@ -549,9 +572,9 @@ class ProcessTest {
         println("FILLED: $n readings in ${Duration.ofNanos(System.nanoTime() - t).toMillis()} ms, ${db.length() / 1024} KB")
         LogicProcess(dir).use { p ->
             val ready = p.ready(120)
-            println("90 DAYS: ready with 14 after ${p.ms(ready)} ms, ${p.rows()} rows; longest silence ${p.longestSilence(ready)} ms")
+            println("90 DAYS: ready with 14 after ${p.ms(ready)} ms, ${p.rows()} rows; longest silence ${p.longestSilence(ready)}")
+            assertTrue("90 days: ${p.longestSilence(ready)}", p.longestSilence(ready).ms < LogicProcess.WITHOUT_A_LINE_MS)
             println("90 DAYS: all ${p.all(n - 1_500)} ms after the start, ${p.rows()} rows")
-            assertTrue("${p.rows()} of $n", p.rows() > n - 1_500)
             println("MEMORY, 90 days sent: ${p.memory()}")
             Thread.sleep(12_000)
             println("MEMORY, 12 s later: ${p.memory()}")
@@ -577,13 +600,15 @@ class ProcessTest {
         n: Int,
     ) = LogicProcess(dir).use { p ->
         val ready = p.ready()
-        println("$what: ready after ${p.ms(ready)} ms; longest silence ${p.longestSilence(ready)} ms")
-        assertTrue(p.longestSilence(ready) < 5_000)
+        println("$what: ready after ${p.ms(ready)} ms; longest silence ${p.longestSilence(ready)}")
+        assertTrue("$what: ${p.longestSilence(ready)}", p.longestSilence(ready).ms < LogicProcess.WITHOUT_A_LINE_MS)
         val all = p.all(n - 3_000)
         println("$what: ${p.rows()} of $n rows back $all ms after the start; ${File(dir, "histories/1").list()?.sorted()}")
         assertEquals(listOf(Damaged("readings")), p.got.map { it.m }.filterIsInstance<Damaged>())
-        assertTrue("${p.rows()} of $n", p.rows() > n - 3_000)
         Thread.sleep(11_000) // noted as done, and some beats
+        p.all(n - 3_000) // sent for the last time, and all there
+        val noted = p.files().orEmpty().filter { it.endsWith("-owed") }.map { File(dir, "histories/1/$it-done").takeIf(File::exists)?.readText()?.toInt() }
+        assertTrue("noted as done: $noted, ${p.files()}", noted.all { it != null && it > n - 3_000 })
         val beats = p.got.filter { it.at > ready.at && it.m is Beat }.map { it.at }
         println("$what, BEATS: at most ${beats.zipWithNext { a, b -> b - a }.maxOrNull()?.div(1_000_000)} ms apart meanwhile")
         assertNull(p.ask { Quit(it) })

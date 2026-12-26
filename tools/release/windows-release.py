@@ -40,6 +40,7 @@ import argparse
 import base64
 import email.utils
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -48,6 +49,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -68,6 +70,7 @@ FEED = "website/public/appcast-windows.xml"
 ACCOUNT = "sukrara-windows"  # the key's name in the Mac's keychain
 MIN_WINDOWS = "10.0.17763"  # Sukrara.csproj's TargetPlatformMinVersion
 MAIN_EXE = "Sukrara.exe"
+ICON = "assets/brand/sukrara/windows/Sukrara.ico"
 PROGRAMS = (MAIN_EXE, "Sukrara.Restart.exe")
 # what vpk calls a processor, .NET, and a program's own header
 ARCHS = {"x64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
@@ -199,8 +202,18 @@ def file_version(data):
     return "%d.%d.%d" % (high >> 16, high & 0xFFFF, low >> 16)
 
 
-def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAMS):
-    """What is wrong in a build's files ({path in it: bytes}). `logic_arch`: the processor of what is in logic/."""
+def icon_picture(root):
+    """Sukrara's icon at its largest, as it stands in every program that has it (assets/brand/…/Sukrara.ico, tools/brand/windows_icon.py)."""
+    with open(os.path.join(root, ICON), "rb") as f:
+        data = f.read()
+    count = struct.unpack_from("<H", data, 4)[0]
+    size, at = max(struct.unpack_from("<II", data, 6 + 16 * i + 8) for i in range(count))
+    return data[at:at + size]
+
+
+def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAMS, icon=b""):
+    """What is wrong in a build's files ({path in it: bytes}). `logic_arch`: the processor of what is in logic/. `icon`: what
+    `icon_picture` says."""
     out = []
     if programs == PROGRAMS:  # the website's version: nothing of the package's
         out += ["%s is the package's" % n for n in sorted(files) if "Widget" in n]
@@ -209,6 +222,8 @@ def file_problems(files, arch, version, debug, logic_arch=None, programs=PROGRAM
             out.append("%s is missing" % name)
         elif file_version(files[name]) != version:
             out.append("%s is version %s, not %s" % (name, file_version(files[name]), version))
+        if icon not in files.get(name, icon):
+            out.append("%s has Windows' general icon, not Sukrara's" % name)
     if NOTICES not in files:
         out.append("%s is missing: others' licences" % NOTICES)
     for name, data in sorted(files.items()):
@@ -318,15 +333,47 @@ DISTRUSTED = {
 }
 
 
-def fetch_jdk(out, jdk=None):
-    """Leaves JDK's zip at `out`; one with another checksum is refused, and not kept."""
+# the pauses between the tries (s): the makers' servers hand out an error page at times
+JDK_AGAIN = (5, 15, 40, 90)
+
+
+def fetch_jdk(out, jdk=None, sleep=time.sleep):
+    """Leaves JDK's zip at `out`. Anything else is refused and not kept, however often it is asked for: `what_came` says what it was,
+    for an error page is nothing to worry about, and a whole zip that is another one is."""
     jdk = jdk or JDK
-    with urllib.request.urlopen(jdk["url"], timeout=120) as answer, open(out, "wb") as f:
-        shutil.copyfileobj(answer, f)
-    if sha256(out) != jdk["sha256"]:
-        os.remove(out)
-        raise Refused("%s isn't the one it was: another checksum" % jdk["url"])
-    print("%s, %d MB, as its makers published it" % (jdk["url"], os.path.getsize(out) >> 20))
+    came = []
+    for pause in (0,) + JDK_AGAIN:
+        if pause:
+            print("%s; again in %d s" % (came[-1], pause), flush=True)
+            sleep(pause)
+        try:
+            with urllib.request.urlopen(jdk["url"], timeout=120) as answer:
+                with open(out, "wb") as f:
+                    shutil.copyfileobj(answer, f)
+                if sha256(out) == jdk["sha256"]:
+                    print("%s, %d MB, as its makers published it" % (jdk["url"], os.path.getsize(out) >> 20))
+                    return
+                came.append(what_came(out, answer))
+        except (OSError, http.client.HTTPException) as e:  # no answer, or one cut short; urllib's own errors are OSErrors
+            came.append("no file: %s" % e)
+        if os.path.exists(out):
+            os.remove(out)
+    raise Refused("%s isn't the one it was: another checksum, or none, %d times\n  %s" % (jdk["url"], len(came), "\n  ".join(came)))
+
+
+def what_came(path, answer):
+    """What was fetched in place of the file that was asked for."""
+    size, told = os.path.getsize(path), answer.headers.get("Content-Length")
+    with open(path, "rb") as f:
+        first = f.read(60)
+    if told and told.isdigit() and int(told) != size:
+        kind = "CUT SHORT, of %s bytes" % told
+    elif first[:4] == b"PK\x03\x04" and zipfile.is_zipfile(path):
+        kind = "A WHOLE ZIP, BUT ANOTHER ONE: compare it with what its makers publish before anything else"
+    else:
+        kind = "no zip, an error page by the look of it"
+    return "%s: %d bytes, HTTP %s, %s, from %s, checksum %s, begins with %r" % (
+        kind, size, getattr(answer, "status", None), answer.headers.get("Content-Type"), answer.geturl().split("?")[0], sha256(path), first)
 
 
 def distrusted(folder):
@@ -625,7 +672,7 @@ def build(root, out, dry_run, logic=()):
     env = dict(os.environ, DOTNET_ROOT=os.path.dirname(os.path.realpath(net)), DOTNET_NOLOGO="1",
                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_ROLL_FORWARD="Major")
     run([net, "tool", "restore"], windows, env)
-    commit = git(root, "rev-parse", "HEAD")[1]
+    commit, icon = git(root, "rev-parse", "HEAD")[1], icon_picture(root)
     halves = logics(logic, os.path.join(out, "work", "logic"), commit, page_version(root), dry_run)
     files = []
     for arch, (platform, _) in ARCHS.items():
@@ -640,16 +687,18 @@ def build(root, out, dry_run, logic=()):
         if half:
             shutil.copytree(half[0], os.path.join(publish, LOGIC))
         built = folder_files(publish)
-        stop("the %s build" % arch, file_problems(built, arch, version, debug, half and half[1].get("processor")))
+        stop("the %s build" % arch, file_problems(built, arch, version, debug, half and half[1].get("processor"), icon=icon))
         packed = os.path.join(work, "packed")
         # Sukrara has no code of Velopack's in Main, which vpk looks for: Velopack runs a version with a hook's argument, and
         # LaunchPlan.FromInstaller and InstallHooks answer it, tested. No desktop icon: the Start menu is enough.
         run([net, "vpk", "--yes", "--skip-updates", "pack", "--skipVeloAppCheck", "--packId", pid, "--packVersion", version,
              "--packDir", publish, "--outputDir", packed, "--runtime", "win-" + arch, "--channel", "win-" + arch,
-             "--mainExe", MAIN_EXE, "--packTitle", "Sukrara", "--packAuthors", "Maurici Abad", "--aumid",
+             "--icon", os.path.join(root, ICON), "--mainExe", MAIN_EXE, "--packTitle", "Sukrara", "--packAuthors", "Maurici Abad", "--aumid",
              constant(read(root, IDS_SOURCE), "AppID"), "--shortcuts", "StartMenuRoot", "--noPortable", "--delta", "None"],
             windows, env)
         package = one(packed, "-full.nupkg")
+        with open(one(packed, "-Setup.exe"), "rb") as f:
+            stop("the %s installer" % arch, [] if icon in f.read() else ["it has Windows' general icon, not Sukrara's"])
         stop("the %s package" % arch, package_problems(package, built, pid, version, arch))
         for kind, source in (("nupkg", package), ("Setup.exe", one(packed, "-Setup.exe"))):
             name = "Sukrara-%s-%s%s" % (version, arch, ".nupkg" if kind == "nupkg" else "-Setup.exe")
@@ -768,7 +817,8 @@ def package(root, out, dry_run, logic=()):
         if half:
             shutil.copytree(half[0], os.path.join(layout, LOGIC))
         built = folder_files(layout)
-        bad = file_problems(built, arch, version, debug_types(root), half and half[1].get("processor"), STORE_PROGRAMS)
+        bad = file_problems(built, arch, version, debug_types(root), half and half[1].get("processor"), STORE_PROGRAMS,
+                            icon_picture(root))
         named = manifest_problems(built["AppxManifest.xml"].decode("utf-8-sig"), version, arch)
         for p in named if dry_run else ():
             print("a release would be refused: %s" % p, flush=True)
@@ -1015,6 +1065,21 @@ def write_items(root, feed, release, signatures, date=None):
     write(feed, text[:at] + items + text[at:])
 
 
+def matters(feed, version):
+    """Marks `version`'s items in the feed: it cures something that keeps the ones before from alerting, and Windows says so on every PC
+    that has one of them (docs/66 "An update that matters"). Not signed, nor is anything else in the feed: it installs nothing."""
+    text = read(os.path.dirname(feed), os.path.basename(feed))
+    mark = "      <sparkle:criticalUpdate/>\n"
+    items = re.findall(r"    <item>\n      <title>Sukrara %s \(\w+\)</title>\n.*?    </item>\n" % re.escape(version), text, re.S)
+    if not items:
+        raise Refused("%s has no %s" % (feed, version))
+    for item in items:
+        if mark not in item:
+            text = text.replace(item, item.replace("      <enclosure", mark + "      <enclosure", 1))
+    write(feed, text)
+    print("%s matters now, in %d items" % (version, len(items)))
+
+
 def main(argv):
     p = argparse.ArgumentParser(description="Makes a release of Sukrara for Windows; publishes nothing.")
     steps = p.add_subparsers(dest="step", required=True)
@@ -1037,6 +1102,9 @@ def main(argv):
     i = steps.add_parser("signed", help="does the feed have these very files, signed with the app's key? (exit 1: it doesn't)")
     i.add_argument("folder", help="what `build` left")
     i.add_argument("--feed", default=FEED)
+    c = steps.add_parser("matters", help="this version cures something that keeps the ones before from alerting: Windows tells everybody")
+    c.add_argument("version")
+    c.add_argument("--feed", default=FEED)
     steps.add_parser("ready", help="on GitHub: is this commit a release's? The step's output `release` says it")
     f = steps.add_parser("fetch-jdk", help="fetches the JDK whose Java ships (JDK)")
     f.add_argument("out", help="where its zip goes")
@@ -1062,6 +1130,8 @@ def main(argv):
             fetch_jdk(a.out)
         elif a.step == "jdk":
             print(tree_sha256(a.folder))
+        elif a.step == "matters":
+            matters(a.feed, a.version)
         elif a.step == "ready":
             print("this commit is a release's" if ready(ROOT) else "nothing to build here")
         elif a.step == "signed":

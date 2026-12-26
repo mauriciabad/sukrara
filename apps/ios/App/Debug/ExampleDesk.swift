@@ -13,7 +13,7 @@
     ///
     /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
     /// libreLinkUp`: as if from there, so asked and not heard; `-kind sukrara`: as if from Ana's phone, with `-theirNight 1` her
-    /// night alerts on. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
+    /// night alerts on, with `-asks 1` still waiting for her yes. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
     /// (`ExampleWake`), also with the app asleep, as a sensor would. It says its own 5-minute values too, for LibreView: only a
     /// made-up one on this computer gets them (`LibreViewPlace`).
     final class ExampleDesk: Desk {
@@ -48,6 +48,10 @@
         private func begin(since: Date?) {
             sending?.cancel()
             guard source.kind != nil, source.kind != .sensor || source.pairing == .paired else {
+                return tell(.history(nil))
+            }
+            if source.kind == .sukrara, UserDefaults.standard.bool(forKey: "asks") {
+                tell(.link(LinkFacts(state: .requested(code: "4821"), name: "Ana")))
                 return tell(.history(nil))
             }
             tell(.history("example"))
@@ -163,9 +167,12 @@
         func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.noLogic) }
         func stopFollowing() async -> Answer { .failure(.noLogic) }
         func scanSensor() async -> Result<ScanOutcome, Refusal> {
+            // scanned again it is the same one: what came goes on as it was (`-values 120,-`: nothing does)
+            let isAgain = source.pairing == .paired
             source.pairing = .paired
             tell(.source(source))
-            begin(since: nil)
+            if !isAgain { begin(since: nil) }
+            tell(.scanned)
             return .success(.paired)
         }
         func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }

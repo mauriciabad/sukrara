@@ -6,11 +6,17 @@ package app.mauri.sukrara.desktop
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertNull
 import java.io.File
 import java.io.RandomAccessFile
+import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -37,7 +43,7 @@ class LogicProcess(
 
     val process: Process
     val began: Long
-    private val queue = LinkedBlockingQueue<Got>()
+    private val queue = LinkedBlockingDeque<Got>()
     private val input
         get() = process.outputStream
     private var q = 0
@@ -79,14 +85,20 @@ class LogicProcess(
     fun heard(
         ring: Ring,
         how: Heard = Heard.SUKRARA,
-    ) = send(RangSo(ring.q!!, ring.id, how, why = if (how == Heard.NOBODY) "no_device" else null))
+        why: String = "error",
+    ) = send(RangSo(ring.q!!, ring.id, how, why = if (how == Heard.NOBODY) why else null))
 
     /** The next message that is [which], [s] s at most; those before it are gone. */
     fun await(
         what: String,
         s: Long = PATIENCE_S,
         which: (ToWindow) -> Boolean,
-    ): Got = awaitOrNull(s, which) ?: error("no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}")
+    ): Got = awaitOrNull(s, which) ?: error(missing(what, s))
+
+    private fun missing(
+        what: String,
+        s: Long,
+    ) = "no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}"
 
     /** The end of what it wrote down: no value, name or key is in it. */
     fun log() = File(dir, "files/diag").walk().filter { it.isFile }.sortedBy { it.lastModified() }.flatMap { it.readLines() }.toList().takeLast(40)
@@ -108,12 +120,17 @@ class LogicProcess(
     fun awaitOrNull(
         s: Long,
         which: (ToWindow) -> Boolean,
+    ): Got? = next(s) { which(it.m) }
+
+    private fun next(
+        s: Long,
+        which: (Got) -> Boolean,
     ): Got? {
         val end = System.nanoTime() + s * 1_000_000_000
         while (true) {
             val left = end - System.nanoTime()
             val g = (if (left > 0) queue.poll(left, TimeUnit.NANOSECONDS) else null) ?: return null
-            if (which(g.m)) return g
+            if (which(g)) return g
         }
     }
 
@@ -147,19 +164,75 @@ class LogicProcess(
 
     fun ready(s: Long = PATIENCE_S) = await("ready", s) { it == Ready }
 
-    /** A question, and its answer: null = ok, else why not. */
+    /**
+     * A question, and its answer: null = ok, else why not. What comes while it waits stays for the next [await]: a sign-in is answered
+     * once their history is the one here, and their low may have rung by then. A ring from before it stays too: read past, one could be
+     * missed that never came, and one too many wouldn't be seen.
+     */
     fun ask(
         s: Long = PATIENCE_S,
         question: (Int) -> Question,
     ): String? {
         val asked = ++q
+        val stays = ArrayList<Got>()
+        queue.drainTo(stays)
+        stays.removeAll { (it.m as? Ring)?.q == null }
         send(question(asked))
-        return (await("answer", s) { it is Ok && it.q == asked || it is Failed && it.q == asked }.m as? Failed)?.why
+        val answer = next(s) { g -> (g.m is Ok && g.m.q == asked || g.m is Failed && g.m.q == asked).also { if (!it) stays += g } } ?: error(missing("answer", s))
+        stays.asReversed().forEach(queue::addFirst)
+        return (answer.m as? Failed)?.why
     }
 
-    /** The longest time without a line until [until], from the start on (ms). */
-    fun longestSilence(until: Got): Long =
-        got.filter { it.at <= until.at }.let { g -> (listOf(began) + g.map { it.at }).zipWithNext { a, b -> b - a }.max() / 1_000_000 }
+    /** An entry of carbs by hand, now; its id. */
+    fun logs(grams: Int): String {
+        val id = UUID.randomUUID().toString()
+        val entry =
+            buildJsonObject {
+                put("id", id)
+                put("k", "carbs")
+                put("a", grams)
+                put("t", Instant.now().epochSecond)
+                put("n", "")
+                put("u", Instant.now().toEpochMilli())
+                put("del", false)
+                put("o", "mac")
+            }
+        assertNull(ask { LogTreatment(it, entry, history) })
+        return id
+    }
+
+    /** The ids of the entries the window has. */
+    fun logged() = got.mapNotNull { it.m as? Treatments }.last().entries.map { it.getValue("id").jsonPrimitive.content }
+
+    /** The window has the entries [ids] and no others, now or within [s] s. */
+    fun awaitLogged(
+        ids: List<String>,
+        s: Long = 60,
+    ) {
+        val end = System.nanoTime() + s * 1_000_000_000
+        while (logged() != ids) {
+            check(System.nanoTime() < end) { "${logged()} are here, not $ids, after $s s; ${files()}; its log: ${log()}" }
+            Thread.sleep(50)
+        }
+    }
+
+    /** What stands in the history's folder. */
+    fun files() = File(dir, "histories/1").list()?.sorted()
+
+    /** A time without a line, and between which two it was. */
+    data class Silence(val ms: Long, val from: String, val to: String) {
+        override fun toString() = "$ms ms between $from and $to"
+    }
+
+    /**
+     * The longest one until [until], from the start on. The window calls 15 s awake without a line a hang (LogicGuard's `BeatWithin`) and
+     * ends the logic: [WITHOUT_A_LINE_MS] leaves it a third.
+     */
+    fun longestSilence(until: Got): Silence {
+        fun Got.name() = (m as? Beat)?.let { "beat ${it.starting ?: "of the rules"}" } ?: m.javaClass.simpleName
+        val lines = listOf(began to "the start") + got.filter { it.at <= until.at }.map { it.at to it.name() }
+        return lines.zipWithNext { a, b -> Silence((b.first - a.first) / 1_000_000, a.second, b.second) }.maxBy { it.ms }
+    }
 
     fun ms(g: Got) = (g.at - began) / 1_000_000
 
@@ -184,6 +257,7 @@ class LogicProcess(
 
     companion object {
         val KIT = File(System.getProperty("sukrara.kit"))
+        const val WITHOUT_A_LINE_MS = 10_000L
 
         /** The next start over [dir] opens history [id] with no source chosen: what stands in it, whoever was read last. */
         fun opensNext(

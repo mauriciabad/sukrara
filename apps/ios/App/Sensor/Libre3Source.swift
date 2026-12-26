@@ -90,6 +90,7 @@ final class Libre3Source: SensorSource {
 
     private func take(_ news: ReaderNews) {
         switch news {
+        case .scanned: tell?(.scanned)
         case .readings(let readings):
             // no reading is of a time to come: that one is from before the clock was set back
             newest = max(min(newest ?? .distantPast, .now), readings.map(\.t).max() ?? .distantPast)
@@ -214,7 +215,10 @@ final class Libre3Source: SensorSource {
         quiet = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, time.timeIntervalSinceNow)))
             guard !Task.isCancelled, let self else { return }
-            say(WhyFacts(state: reader.refusedSince == nil ? .sensorQuiet : .sensorElsewhere, since: newest))
+            say(
+                WhyFacts(
+                    state: reader.refusedSince == nil ? .sensorQuiet : .sensorElsewhere, since: newest,
+                    listensSince: unheardSince))
         }
     }
 
