@@ -28,15 +28,31 @@ final class MadeUpIOS: SystemRings {
     /// Every change asked for, in order.
     var asked: [String] = []
     var timeSensitiveAllowed = true
-    var alarmsAllowed = true
+    private var isAlarmAllowed = true
+    var alarmsAllowed: Bool {
+        get {
+            wait()
+            return isAlarmAllowed
+        }
+        set { isAlarmAllowed = newValue }
+    }
     var refusesAlarms = false
     var refusesNotifications = false
     var mostAlarms = 100
     /// How long iOS takes for each thing it is given: its own clock goes on meanwhile.
     var takes: TimeInterval = 0
-    /// Questions of these kinds never get an answer; what was asked isn't done.
+    /// How long it keeps the main thread waiting where the real one does: a removal of what waits, and everything about alarms but
+    /// setting one. Everybody's clock goes on meanwhile.
+    var waits: TimeInterval = 0
+    /// Each alert, with when it was given: a notification with a sound, or an alarm.
+    private(set) var given: [(what: String, at: Date)] = []
+    /// How often it was asked to set an alarm, and how many that were there it was asked to end.
+    private(set) var alarmsAsked = 0
+    private(set) var alarmsEnded = 0
+    /// Questions of these kinds never get an answer; what was asked isn't done (before `answers`).
     var silent: Set<Question> = []
-    nonisolated enum Question: CaseIterable { case add, waiting, alarm }
+    /// `said`: it sets the alarm, and doesn't say so.
+    nonisolated enum Question: CaseIterable { case add, waiting, alarm, said }
     /// What it answers is heard a turn of the main thread later, as the real one's is. It has done by then what it was asked.
     var answersLater = false
     let clock: FakeClock
@@ -49,6 +65,20 @@ final class MadeUpIOS: SystemRings {
     private func hang(_ question: Question) async {
         guard silent.contains(question) else { return }
         await withCheckedContinuation { hanging.append($0) }
+    }
+
+    /// It does now what it was asked for long ago, and says so, or not.
+    func answers(saying: Bool = true) async {
+        silent = saying ? [] : [.said]
+        hanging.forEach { $0.resume() }
+        hanging = []
+        for _ in 0..<20 { await Task.yield() }
+    }
+
+    private func wait() {
+        guard waits > 0 else { return }
+        clock.advance(by: waits)
+        pass()
     }
 
     /// The time goes to now: what was due happens.
@@ -102,6 +132,7 @@ final class MadeUpIOS: SystemRings {
             toCome[request.identifier] = Waiting(
                 request: request, at: clock.now.addingTimeInterval(trigger.timeInterval))
         } else {
+            if request.content.sound != nil { given.append((request.content.title, clock.now)) }
             show(request)
         }
         return nil
@@ -115,10 +146,12 @@ final class MadeUpIOS: SystemRings {
     func removeWaiting(_ ids: [String]) {
         asked.append("remove")
         for id in ids { toCome[id] = nil }
+        wait()
     }
     func removeDelivered(_ ids: [String]) { for id in ids { delivered[id] = nil } }
     func alarms() -> [UUID: Bool]? {
-        alarmsToCome.mapValues { _ in false }.merging(ringing.mapValues { _ in true }) { $1 }
+        wait()
+        return alarmsToCome.mapValues { _ in false }.merging(ringing.mapValues { _ in true }) { $1 }
     }
     struct Refused: Error {}
     func setAlarm(_ alarm: AlarmToSet) async throws {
@@ -127,19 +160,26 @@ final class MadeUpIOS: SystemRings {
             await later()
             throw error
         }
+        await hang(.said)
         await later()
     }
     private func take(_ alarm: AlarmToSet) throws {
-        guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
+        alarmsAsked += 1
+        guard isAlarmAllowed, !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
+        // AlarmKit keeps the one it has
+        guard alarmsToCome[alarm.id] == nil, ringing[alarm.id] == nil else { throw Refused() }
         work()
         // AlarmKit: "Cannot schedule an alarm with a fixed date in the past"; as good as past, it may never ring
         guard alarm.at > clock.now else { throw Refused() }
         guard alarm.at.timeIntervalSince(clock.now) >= 1 else { return }
         alarmsToCome[alarm.id] = alarm
+        given.append((alarm.title, clock.now))
     }
     func endAlarm(_ id: UUID) {
+        if alarmsToCome[id] != nil || ringing[id] != nil { alarmsEnded += 1 }
         alarmsToCome[id] = nil
         ringing[id] = nil
+        wait()
     }
 }
 
@@ -596,6 +636,86 @@ private final class KeptState: AlertStateStoring {
         // and what is to come: iOS rings it from the notification alone
         p.sleep(6 * 60)
         #expect(p.ios.sounded.filter { $0.hasPrefix("notification") }.count >= 2, "\(p.ios.sounded)")
+    }
+
+    /// iOS takes the alarm of a very low's repeat, but says so too late, or Sukrara had no turn since: it is there all the same. It
+    /// isn't asked for again, and once the low is over it goes in that very turn: an alarm rings through silent mode.
+    @Test(arguments: [true, false]) func anAlarmTakenLateGoesWithItsLow(_ isHeard: Bool) async {
+        let p = await Pocket()
+        p.ios.silent = [.alarm]
+        await p.read(50)
+        p.sleep(60)
+        await p.read(50)
+        await p.ios.answers(saying: isHeard)
+        #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+        p.sleep(60)
+        if isHeard {
+            let asked = p.ios.alarmsAsked
+            await p.read(50)
+            #expect(p.ios.alarmsAsked == asked)
+            #expect(p.ios.alarmsToCome.values.map(\.title) == ["Very low"])
+            p.sleep(60)
+        }
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 110, sensorRate: 0))
+        #expect(p.ios.alarmsToCome.isEmpty && p.ios.ringing.isEmpty)
+        await p.wake { _ in }
+        let before = p.ios.sounded.count
+        p.sleep(18 * 60)
+        #expect(p.ios.sounded.count == before, "\(p.ios.sounded)")
+    }
+
+    /// The same one rings, and the person mutes the notification beside it: it is silent in that turn.
+    @Test func anAlarmTakenLateIsMutedAtOnce() async {
+        let p = await Pocket()
+        p.ios.silent = [.alarm]
+        await p.read(50)
+        p.sleep(60)
+        await p.read(50)
+        await p.ios.answers(saying: false)
+        p.sleep(4 * 60 + 5)
+        #expect(p.ios.ringing.values.map(\.title) == ["Very low"], "\(p.ios.sounded)")
+        p.alerts.perform(.mute(.low, minutes: 60))
+        #expect(p.ios.ringing.isEmpty)
+        await p.wake { _ in }
+    }
+
+    /// iOS didn't say whether it has the plan, and it hasn't: the next plan gives it again in its own turn, also when it says the same.
+    @Test func aPlanWithoutAnAnswerIsGivenAgain() async {
+        let p = await Pocket()
+        p.ios.silent = [.add, .waiting]
+        await p.read(50)
+        p.ios.silent = []
+        p.sleep(60)
+        p.alerts.tick()
+        #expect(p.ios.toCome.values.filter { $0.request.content.title == "Very low" }.count == 3)
+        #expect(p.ios.toCome.values.contains { $0.request.content.title == "No data" })
+        await p.wake { _ in }
+    }
+
+    /// Notifications not allowed, alarms yes: the alarm of a repeat that Sukrara rings itself isn't taken for that of an earlier one
+    /// that iOS rang. It rings until somebody stops it.
+    @Test func withoutPermissionForNotificationsARepeatRingsOn() async {
+        let p = await Pocket()
+        p.ios.refusesNotifications = true
+        await p.read(50)
+        p.sleep(10)
+        await p.stopAlarm()
+        p.sleep(50)
+        for _ in 1..<10 {
+            await p.read(50)
+            p.sleep(60)
+        }
+        // iOS rang the alarm of the first repeat, nobody stopped it, and now the second is due
+        #expect(p.ios.sounded.count == 2 && p.ios.ringing.count == 1, "\(p.ios.sounded)")
+        await p.read(50)
+        p.sleep(5)
+        #expect(p.ios.sounded.count == 3 && p.ios.ringing.count == 1, "\(p.ios.sounded)")
+        p.sleep(55)
+        await p.read(50)
+        #expect(p.ios.ringing.count == 1)
+        p.sleep(60)
+        await p.read(110)
+        #expect(p.ios.ringing.isEmpty)
     }
 
     /// Whatever hangs, it comes to an end and everything is given back; answers again, all is well again.

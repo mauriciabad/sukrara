@@ -83,6 +83,10 @@ final class LiveLogic: Logic {
     private let line = Line()
     /// Something in the log isn't on the disk yet (`keepLogAfterwards`).
     private var isLogDue = false
+    /// Readings that have come and wait in the line.
+    private var readingsToCome = 0
+    /// What rings later isn't planned again yet (`holdPlan`).
+    private var isPlanHeld = false
     private var beat: Task<Void, Never>?
     /// Where iOS says that the clock or the time zone was changed.
     private let changes: NotificationCenter
@@ -189,7 +193,9 @@ final class LiveLogic: Logic {
         // the page and its glucose wait neither for the desk nor for iOS
         if state.source.kind != nil { ready() }
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
-            self?.line.add { await self?.take(news) }
+            guard let self else { return }
+            if case .readings = news { readingsToCome += 1 }
+            line.add { [weak self] in await self?.take(news) }
         }
     }
 
@@ -199,7 +205,10 @@ final class LiveLogic: Logic {
         switch news {
         case .source(let now): await take(now)
         case .history(let id): await read(id)
-        case .readings(let new): await add(new)
+        case .readings(let new):
+            readingsToCome -= 1
+            await add(new)
+            planNow()
         case .stored(let done):
             if history != nil, !isBehind { done() }
             return
@@ -222,17 +231,19 @@ final class LiveLogic: Logic {
             sensorAfterwards()
             if now != nil { alerts.sourceAnswered() }
         case .name(let now):
-            await keepLog { $0.name = now }
+            keepLogAfterwards { $0.name = now }
             tellGlucose()
         case .treatments(let now):
             let before = Set(log.entries)
-            await keepLog {
+            keepLogAfterwards {
                 $0.given = now.entries
                 $0.locks = now.locks
             }
             if let id = history?.id {
                 share?.stored(shared(in: id).filter { $0.author == nil && !before.contains($0.treatment) })
             }
+            // carbs may take back a low's repeats, and the reading that came with them be a very low
+            if readingsToCome > 0 { holdPlan() }
             tellLog()
         case .pump(let now):
             pump = now
@@ -382,6 +393,8 @@ final class LiveLogic: Logic {
         // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
         // (one past its end before that: No data would show for a moment. Not once another sensor has disproved that end, SPEC
         // §1: a No data that rings stays)
+        // What rings later is planned once, by all of it: a low that is up has its repeats only from its reading on
+        holdPlan()
         if let sensor, sensor.isOver(at: now), !isDisproved(sensor) { tellSensor() }
         let goesOn = alerts.sourceStarted(id, kept: readings.newest)
         applyPerson()
@@ -395,6 +408,21 @@ final class LiveLogic: Logic {
             let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
             if goesOn || isNow { alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow) }
         }
+        planNow()
+    }
+
+    /// The rules hear more in this turn, an alert maybe: what rings later is planned after it (`planNow`), once. What a plan takes back
+    /// iOS lets the app wait for.
+    private func holdPlan() {
+        guard alerts.plansAhead else { return }
+        alerts.plansAhead = false
+        isPlanHeld = true
+    }
+
+    private func planNow() {
+        guard isPlanHeld else { return }
+        isPlanHeld = false
+        alerts.plansAhead = true
     }
 
     /// From when on the readings get their 15 min to come before *Sensor ended* (SPEC §10): anew with each start of the app
@@ -419,6 +447,7 @@ final class LiveLogic: Logic {
             alerts.reading(newest, stale: readings.graph.last?.stale)
             applySensorEnd()
         }
+        planNow()
         tellReadings()
         // the rules have rung by now: nobody's alert waits for the relays
         share?.add(changed)
