@@ -162,7 +162,7 @@ def run(app, watch, folder, only):
             prints[s.name] = hashlib.sha256(b"".join(rows)).hexdigest()[:16]
             save(rows, os.path.join(folder, s.name + ".png"), watch in ("chalk", "gabbro"))
         names = {n: s.name for n, s in enumerate(scenes, 1)}
-        most = (0, "")
+        most, memory = (0, ""), (0, "")
         for l in w.lines:
             q = re.match(r"scene (\d+) (.*)", l)
             if not q or int(q[1]) not in names:
@@ -173,8 +173,12 @@ def run(app, watch, folder, only):
             k = re.search(r"stack (\d+) of (\d+)", q[2])
             if k:
                 most = max(most, (int(k[1]), name + (" (its message)" if "message" in q[2] else "")))
+            k = re.search(r"memory (\d+)", q[2])
+            if k:
+                memory = max(memory, (int(k[1]), name))
         w.say("the most of the stack:", *most)
-        print("%s %s: %d screens; stack %d at the most (%s)" % (app, watch, len(prints), *most), flush=True)
+        w.say("the most of the memory:", *memory)
+        print("%s %s: %d screens; stack %d at the most (%s); memory %d (%s)" % (app, watch, len(prints), *most, *memory), flush=True)
         if watch in SMALL and 2016 - most[0] < FREE:
             wrong.append("%s: %d bytes of stack, less than %d free" % (most[1], most[0], FREE))
     finally:

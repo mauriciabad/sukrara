@@ -11,6 +11,7 @@
 #undef tick_timer_service_subscribe
 #undef graphics_draw_text
 #undef app_timer_register
+#undef malloc
 
 #define SETUP 100 // the message's key: a byte of SCREENS_…, the scene's number (2), the clock (4), the ms of the motion (2)
 enum { NIGHT = 1, SPANISH = 2, TWELVE = 4 };
@@ -53,12 +54,12 @@ bool screens_quiet(void) { return s.flags & NIGHT; }
 // ---- the stack: it is filled before, and what stays filled was never used ----
 
 // It ends where the app's own memory begins, but on the first Pebble, whose software keeps it elsewhere. There it is counted from
-// the app's main: ABOVE it stands what Pebble takes to start an app, as much as on the other watches ("main" in their logs). It is
+// the app's main: ABOVE it stands what Pebble takes to start an app, 72 or 88 bytes on the others ("main" in their logs). It is
 // filled only as far down as the test allows it to be used
 extern const uint8_t __pbl_app_info[];
 #define STACK ((PBL_DISPLAY_WIDTH >= 200 ? 4096 : 2048) - 32)
 #define FILL 0xA5C35A3Cu
-#define ABOVE 120
+#define ABOVE 88
 #define DEEP 1800
 static uintptr_t s_main;
 #ifdef PBL_PLATFORM_APLITE
@@ -80,64 +81,55 @@ static __attribute__((noinline)) int used(void) {
   return TOP - (uintptr_t)p;
 }
 
-// ---- the texts: which one leaves the screen, the circle, or runs under a timeline event ----
+// ---- the memory: the most that was taken, counted after each drawing (its fonts stay) and where the app takes some: a payload that
+// arrives while the one before is kept ----
 
-static struct {
-  char t[32];
-  GFont font;
-  GRect box;
-  GTextOverflowMode overflow;
-  GTextAlignment at;
-} s_text[24];
-static int s_texts;
-
-// after the text was drawn, from where the app draws it: nothing of the test is on the stack then
-void screens_text(GContext *g, const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a) {
-  if (s_texts < (int)ARRAY_LENGTH(s_text) && t[0]) {
-    memset(s_text[s_texts].t, 0, sizeof s_text->t);
-    strncpy(s_text[s_texts].t, t, sizeof s_text->t - 1);
-    s_text[s_texts].font = font;
-    s_text[s_texts].box = box;
-    s_text[s_texts].overflow = overflow;
-    s_text[s_texts++].at = at;
-  }
+static int s_taken;
+static void took(void) {
+  int now = heap_bytes_used();
+  if (now > s_taken) s_taken = now;
+}
+void *screens_malloc(size_t n) {
+  void *p = malloc(n);
+  took();
+  return p;
 }
 
-static int half_at(int y, int h) {
-  int r = h / 2, d = y - r, q = r * r - d * d, x = 0;
+// ---- the texts: which one leaves the screen, the circle, or runs under a timeline event ----
+
+static GSize s_screen;
+static int s_free;
+
+static int half_at(int y) {
+  int r = s_screen.h / 2, d = y - r, q = r * r - d * d, x = 0;
   while (q > 0 && (x + 1) * (x + 1) <= q) x++;
   return x;
 }
 
-static __attribute__((noinline)) void cut(GRect screen, int free) {
+// Called when the text has been drawn, from where the app drew it: nothing of the test is on the stack below the drawing, and nothing
+// is kept, as the first Pebble has no memory for it
+void screens_text(GContext *g, const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a) {
   static const char *const own[] = {FONT_KEY_GOTHIC_14, FONT_KEY_GOTHIC_14_BOLD, FONT_KEY_GOTHIC_18, FONT_KEY_GOTHIC_18_BOLD,
                                     FONT_KEY_GOTHIC_24, FONT_KEY_GOTHIC_24_BOLD, FONT_KEY_GOTHIC_28, FONT_KEY_GOTHIC_28_BOLD};
   static const int8_t middle[] = {10, 10, 12, 12, 17, 17, 19, 19}, third[] = {4, 4, 6, 6, 8, 8, 9, 9};
-  for (int i = 0; i < s_texts; i++) {
-    int k = 0;
-    while (k < 8 && fonts_get_system_font(own[k]) != s_text[i].font) k++;
-    GRect b = s_text[i].box;
-    // the text itself, not its box: longer texts than kept here are wrapped ones, whose width is the box's
-    int w = s_text[i].overflow == GTextOverflowModeFill && strlen(s_text[i].t) < sizeof s_text->t - 1
-                ? graphics_text_layout_get_content_size(s_text[i].t, s_text[i].font, GRect(0, 0, 600, 200), GTextOverflowModeFill, GTextAlignmentLeft).w
-                : b.size.w;
-    int x = b.origin.x + (s_text[i].at == GTextAlignmentLeft ? 0 : s_text[i].at == GTextAlignmentCenter ? (b.size.w - w) / 2 : b.size.w - w);
-    int from = 0, y1 = 0;
-    if (k < 8) {
-      int y0 = b.origin.y + middle[k] - third[k];
-      y1 = b.origin.y + middle[k] + third[k];
+  if (!t[0]) return;
+  int k = 0, from = 0, y1 = 0;
+  while (k < 8 && fonts_get_system_font(own[k]) != font) k++;
+  // the text itself, not its box; a wrapped one is as wide as the box
+  int w = overflow == GTextOverflowModeFill ? graphics_text_layout_get_content_size(t, font, GRect(0, 0, 600, 200), GTextOverflowModeFill, GTextAlignmentLeft).w : box.size.w;
+  int x = box.origin.x + (at == GTextAlignmentLeft ? 0 : (box.size.w - w) / (at == GTextAlignmentCenter ? 2 : 1));
+  if (k < 8) {
+    int y0 = box.origin.y + middle[k] - third[k];
+    y1 = box.origin.y + middle[k] + third[k];
 #ifdef PBL_ROUND
-      int a = half_at(y0, screen.size.h), c = half_at(y1, screen.size.h);
-      from = screen.size.w / 2 - (a < c ? a : c);
+    int above = half_at(y0), below = half_at(y1);
+    from = s_screen.w / 2 - (above < below ? above : below);
 #else
-      (void)y0;
-      (void)half_at;
+    (void)y0;
+    (void)half_at;
 #endif
-    }
-    if (x < from || x + w > screen.size.w - from || y1 > free) {
-      APP_LOG(APP_LOG_LEVEL_INFO, "scene %d CUT %s: %d to %d, down to %d", s.scene, s_text[i].t, x, x + w, y1);
-    }
   }
+  if (x < from || x + w > s_screen.w - from || y1 > s_free) APP_LOG(APP_LOG_LEVEL_INFO, "scene %d CUT %s: %d to %d, down to %d", s.scene, t, x, x + w, y1);
 }
 
 // ---- around the app's own ----
@@ -149,23 +141,24 @@ static struct {
 static int s_layers;
 
 static __attribute__((noinline)) LayerUpdateProc begins(Layer *layer) {
-  s_texts = 0;
+  s_screen = layer_get_bounds(layer).size;
+  s_free = layer_get_unobstructed_bounds(layer).size.h;
   int i = 0;
   while (s_layer[i].layer != layer) i++;
   fill();
   return s_layer[i].f;
 }
 
-static __attribute__((noinline)) void ends(Layer *layer) {
+static __attribute__((noinline)) void ends(void) {
   int u = used();
-  cut(layer_get_bounds(layer), layer_get_unobstructed_bounds(layer).size.h);
-  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d drawn, stack %d of %d, heap %d, main %d", s.scene, u, STACK, (int)heap_bytes_free(), (int)((uintptr_t)__pbl_app_info - s_main));
+  took();
+  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d drawn, stack %d of %d, memory %d, free %d, main %d", s.scene, u, STACK, s_taken, (int)heap_bytes_free(), (int)((uintptr_t)__pbl_app_info - s_main));
 }
 
 // all that the test has on the stack while the app draws: 16 bytes
 static void update(Layer *layer, GContext *g) {
   begins(layer)(layer, g);
-  ends(layer);
+  ends();
 }
 
 void screens_update_proc(Layer *layer, LayerUpdateProc f) {
