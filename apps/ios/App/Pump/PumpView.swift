@@ -42,14 +42,7 @@ private struct PumpNowSection: View {
         let seconds = Int64(now.timeIntervalSince1970)
         let card = model.card(at: now).pump
         let use = model.pumpUse
-        // the same words as Settings › Source's: which pump, and why nothing of it is here
-        var chosen: SourceNow {
-            var chosen = SourceNow(
-                kind: care.now.glucose.map(PumpDesk.shared), pumpState: model.pump, account: use.account)
-            chosen.pump = use.pump
-            return chosen
-        }
-        let says = PumpSays.of(model.pump, card: card, user: care.usesPump, chosen: chosen, now: seconds)
+        let says = PumpSays.of(model.pump, card: card, user: care.usesPump, chosen: chosen(use), now: seconds)
         Section {
             HStack(spacing: 14) {
                 PumpPictureView(pump: use.pump, model: care.model)
@@ -103,6 +96,14 @@ private struct PumpNowSection: View {
                 Text(.pump("From \(PumpPageText.source(source.id)). Sukrara only reads the pump, it never changes it."))
             }
         }
+    }
+
+    /// The same as Settings › Source's: which pump, and why nothing of it is here.
+    private func chosen(_ use: PumpFacts) -> SourceNow {
+        var chosen = SourceNow(
+            kind: care.now.glucose.map(PumpDesk.shared), pumpState: model.pump, account: use.account)
+        chosen.pump = use.pump
+        return chosen
     }
 
     private func name(_ says: PumpSays, _ use: PumpFacts) -> String {

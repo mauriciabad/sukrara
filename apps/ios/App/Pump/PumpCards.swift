@@ -21,7 +21,7 @@ struct PumpPageView: View {
 enum PumpCards {
     static func all(_ model: AppModel, now: Date) -> [HomeCard] {
         guard let care = model.pumpCare else { return [] }
-        let open = { (page: PumpPage) in { model.doors.pump.opens = page } }
+        func open(_ page: PumpPage) -> () -> Void { { model.doors.pump.opens = page } }
         var cards: [HomeCard] = []
         if care.asksWhichPump(model.pumpUse, at: now) {
             cards.append(HomeCard("pump.which") { WhichPumpCard(choose: open(.choose)) })

@@ -8,7 +8,7 @@ import SukraraGraph
 /// The words of the pump's pages and notifications, from their own table (App/Texts/Pump.xcstrings).
 nonisolated enum PumpText {
     /// What **+** calls the set's side: *Set*, or a pod or a patch by the pump's model.
-    static func set(_ care: PumpCare?) -> String {
+    @MainActor static func set(_ care: PumpCare?) -> String {
         switch PumpSets.word(model: care?.model, look: care?.worn?.look) {
         case .set: t("Set")
         case .pod: t("Pod")
@@ -60,12 +60,5 @@ nonisolated enum PumpText {
         let at = Date(timeIntervalSince1970: TimeInterval(t))
         if Calendar.current.isDate(at, inSameDayAs: now) { return self.t("today, \(time(t))") }
         return "\(day(at)), \(time(t))"
-    }
-}
-
-extension LocalizedStringResource {
-    /// A text of the pump's pages.
-    nonisolated static func pump(_ key: String.LocalizationValue) -> LocalizedStringResource {
-        LocalizedStringResource(key, table: PumpText.table)
     }
 }
