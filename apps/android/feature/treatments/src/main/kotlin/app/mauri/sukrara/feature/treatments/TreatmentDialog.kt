@@ -545,7 +545,7 @@ fun TreatmentDialogContent(
     val bringing = rememberCoroutineScope()
     val bring = remember { TreatmentKind.entries.associateWith { BringIntoViewRequester() } }
     val greyed = greyedUnless(speaks?.listening != true, stringResource(R.string.voice_save_waits)) ?: active.greyed(clock, zone)
-    val save = {
+    val save: () -> Unit = {
         val at = now()
         val list = active.entries?.map { e -> if (e.kind in active.own) e.copy(at = active.at(e.kind, at, zone)) else e }
         val hidden = if (greyed == null && speaks?.unseen() == false) speaks.hidden() else null
