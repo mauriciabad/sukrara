@@ -9,7 +9,8 @@ import Testing
 @testable import PhoneModel
 
 /// This iPhone's own sensor at the desk: its keys decide whether it is paired, whatever became of the scan's sheet.
-@Suite(.timeLimit(.minutes(1))) struct OwnSensorDeskTests {
+// the limit is for one that hangs: all tests share the main thread, and in the whole set each waits minutes for the others
+@Suite(.timeLimit(.minutes(15))) struct OwnSensorDeskTests {
     private let life = SensorInfo(start: 1_000_000, end: 2_200_000, warmupEnd: 1_003_600)
 
     /// Signed in nowhere, *Sukrara reads your sensor* chosen.

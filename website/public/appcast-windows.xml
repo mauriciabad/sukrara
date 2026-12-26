@@ -11,5 +11,27 @@
     <link>https://sukrara.mauri.app/windows/</link>
     <description>Updates of Sukrara for Windows (the GitHub version).</description>
     <language>en</language>
+    <item>
+      <title>Sukrara 0.1.0 (x64)</title>
+      <pubDate>Sat, 26 Dec 2026 04:21:13 GMT</pubDate>
+      <sparkle:version>1000</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>10.0.17763</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/mauriciabad/sukrara/releases/tag/windows-v0.1.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Sukrara for Windows</b>: your glucose, or that of someone you follow, on the taskbar of a PC or floating over the other windows, with its arrow and its colour. A click opens the graph with the treatments. Windows 10 (1809) and 11, Intel, AMD and ARM, in English and Spanish.</li><li><b>The alerts of the phone and the Mac</b>: the same rules, sounds and settings, <i>Mute</i> and <i>No data</i> included, and a notice when Sukrara may have stopped.</li><li><b>The glucose comes from</b> a phone with Sukrara, by invite over the internet or nearby over Bluetooth, from LibreLinkUp, Dexcom Share, Nightscout, MiniMed CareLink, or Juggluco on your home network. Medtrum EasyView brings the pump beside them.</li><li><b>Treatments, reminders and statistics</b>, as on the Mac: what you log on one device shows on the others.</li><li><b>It installs without an administrator and updates itself.</b></li></ul>]]></description>
+      <enclosure url="https://github.com/mauriciabad/sukrara/releases/download/windows-v0.1.0/Sukrara-0.1.0-x64.nupkg" length="144462034" type="application/octet-stream"
+        sparkle:os="windows-x64" sparkle:edSignature="oskAgT6peIlyU/YO0wtP1vFhzdK3meA3TaKMr4LtSNBjCFG897ZRMS5a0w/OkQ6tWd6ENjPOwqzbhez1zdvVDw=="/>
+    </item>
+    <item>
+      <title>Sukrara 0.1.0 (arm64)</title>
+      <pubDate>Sat, 26 Dec 2026 04:21:13 GMT</pubDate>
+      <sparkle:version>1000</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>10.0.17763</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/mauriciabad/sukrara/releases/tag/windows-v0.1.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Sukrara for Windows</b>: your glucose, or that of someone you follow, on the taskbar of a PC or floating over the other windows, with its arrow and its colour. A click opens the graph with the treatments. Windows 10 (1809) and 11, Intel, AMD and ARM, in English and Spanish.</li><li><b>The alerts of the phone and the Mac</b>: the same rules, sounds and settings, <i>Mute</i> and <i>No data</i> included, and a notice when Sukrara may have stopped.</li><li><b>The glucose comes from</b> a phone with Sukrara, by invite over the internet or nearby over Bluetooth, from LibreLinkUp, Dexcom Share, Nightscout, MiniMed CareLink, or Juggluco on your home network. Medtrum EasyView brings the pump beside them.</li><li><b>Treatments, reminders and statistics</b>, as on the Mac: what you log on one device shows on the others.</li><li><b>It installs without an administrator and updates itself.</b></li></ul>]]></description>
+      <enclosure url="https://github.com/mauriciabad/sukrara/releases/download/windows-v0.1.0/Sukrara-0.1.0-arm64.nupkg" length="142154559" type="application/octet-stream"
+        sparkle:os="windows-arm64" sparkle:edSignature="a2FOGrxJA/hfWYxKHTDmUAnLvpoyzX3vkRaFhxdx4p2fvCwrEpG7zZfaYqaoOiM0W2f5kIUU0Xkw/c0huHw9DA=="/>
+    </item>
   </channel>
 </rss>

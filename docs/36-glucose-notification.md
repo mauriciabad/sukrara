@@ -626,7 +626,8 @@ of *No data*, then 45 mg/dL (Android slowed on purpose, so that it came; one try
 | As the app comes | The screen stayed dark and the alarm's page didn't open. Sukrara's own player rang once, 3 s after the post, for 4.5 s. The glucose notification had the alert, with *Mute* and *Treatment*; the next reading brought nothing. The reminder 5 min later came with page and sound | The page at once, Android's sound after 1 s. The same at the reminder |
 | *Separate alert notifications* on | The same dark screen and short ring, and no alert left anywhere: the glucose notification showed 45 → without the alert's buttons, until the reminder | The page at once, and the alert stayed up |
 
-On a locked phone Android asks for the PIN before *Mute* on a notification; the alarm's page doesn't, so the fault took that away too.
+*Mute* on the glucose notification worked (*Lows muted · 30m left*, and *Unmute* rang again), but on a locked phone Android asks for the PIN first. The
+alarm's page doesn't, so the fault took that away too.
 
 **Why.** Sukrara's alerts share a group, whose summary goes with the last of them. Android takes posts and removals in one after the other on its
 own main thread and lists a post only then (`NotificationManagerService`: `enqueueNotificationInternal`, `EnqueueNotificationRunnable`,
@@ -649,16 +650,19 @@ is none).
 |---|---|---|
 | Without the cure, nothing slowed | 250 | 23: 9 of 100 (a very low that ends *No data*), 7 of 100 (a very low with falling fast), 7 of 50 (a low that ends *No data*, separate notifications) |
 | With it, nothing slowed | 479 (191, 188, 100) | 0 |
-| With it, Android's main thread slowed on purpose | 90 | 0 |
+| Without it, Android's main thread slowed on purpose | 75 | 53 |
+| With it, slowed the same way | 75 | 0 |
 
-Android's log names the reason itself (`notification_cancel`, 12: the group's summary was removed): 23 times without the cure, never with it. In all 23
-Sukrara's own player rang. Two alerts that ended in one moment left no empty group in 25 tries with the cure, in 2 of 3 without it (all slowed).
+Android's log names the reason itself (`notification_cancel`, 12: the group's summary was removed): for each alert that was gone without the cure,
+never with it. In all of them Sukrara's own player rang. Two alerts that ended in one moment left the empty group behind in 25 of 25 tries without the
+cure, in 0 of 25 with it (slowed). That row never makes a sound; with the cure it can stay alone for 10 s at most, where an alert was swiped, tapped or
+dropped by Android right after it came and the last other one ended then.
 Android needed about 10 ms to list a post, 0.3 s at most, and 1.7 s when slowed; slowed until it restarted itself, it put an alert up after 44 s. At 9 in
 100, about 30 clean pairs would do for 95 % and 150 for one in a million, were each pair by itself; a slow moment catches neighbours, so the log's count is
 the better proof. Left out: 21 pairs with the cure while two sets ran at once by a mistake of the script and took away each other's alerts (10 were gone,
 none with the summary).
 
-**Not proven:** a real phone, or one asleep for hours at night; that anybody hears it (the sound was read from the players' logs); a post that Android lists only
+**Not proven:** Android 13 (not measured; its source is the same); a real phone, or one asleep for hours at night; that anybody hears it (the sound was read from the players' logs); *Mute* in the app during the fault; a post that Android lists only
 after more than 10 s. A follower's phone shows alerts through the same presenter (read, not tried).
 
 ## 10. Round 3 feedback

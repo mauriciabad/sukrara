@@ -188,6 +188,7 @@ class AlertsModule(
             clock = android.os.SystemClock::elapsedRealtime,
             questions = TimedCalls(QUESTION_MS),
             others = TimedCalls(QUESTION_MS),
+            files = TimedCalls(QUESTION_MS),
             later = { ring, how -> scope.launch { runtime.heardLate(ring, how) } },
         )
 
@@ -441,7 +442,8 @@ class AlertsModule(
         /**
          * How long Android may take to show an alert and to set the alarm (ms). A post draws the graph and takes some 0.1 s, a second on
          * a busy phone. With the questions and the wait for Sukrara's own sound ([RingProof.COMES_OUT_MS]) all of them end within a
-         * check's broadcast (9 s). The sound itself may take longer and goes on by itself.
+         * check's broadcast (9 s), but for a sound chosen in Android's settings that Android withholds on a slow phone. The sound itself
+         * may take longer and goes on by itself.
          */
         private const val POST_MS = 3_000L
         private const val ALARM_MS = 1_000L
