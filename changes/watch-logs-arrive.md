@@ -11,5 +11,5 @@ not-windows: a watch pairs with a phone, not with a PC
   what you muted there, stayed on it as *Waiting for the phone*. After this update they arrive within seconds. **What was already waiting isn't
   logged by itself**, as you may have logged it again on the phone, and an old mute never silences an alert. The phone tells you once, without a
   sound, *Not logged from your watch*, and in Settings › Share with apps › Garmin you can log each of the last day with a tap. Muting from the watch
-  also needs the watch app's next version; until then it says *Not sent*
+  also needs the watch app's next version; until then nothing you mute there is muted, also where the watch says it is
   ([#429](https://github.com/mauriciabad/sukrara/issues/429)).

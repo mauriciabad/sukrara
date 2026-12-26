@@ -445,15 +445,7 @@ class LogView extends WatchUi.View {
         var it = Outbox.find(Outbox.items(), id);
         if (it != null) {
             if ("pen".equals(it.get("st"))) {
-                var pn = it.get("pen");
-                var pa = pn instanceof Dictionary ? pn.get("a") : null;
-                var pt = pn instanceof Dictionary ? pn.get("t") : null;
-                penText = Lang.format(AppWords.s(Rez.Strings.PenAt), [
-                    pa != null ? AppMath.amt(k, pa as Numeric) : "",
-                    pt instanceof Number ? AppInput.hm(pt - Outbox.lead()) : ""]);
-                sel = 0;
-                state = "pen";
-                stopTimer();
+                ask(it);
             } else if (state.equals("sending")) {
                 state = "queued";
                 _t0 = System.getTimer();
@@ -480,6 +472,22 @@ class LogView extends WatchUi.View {
         }
         startTimer(100);
         WatchUi.requestUpdate();
+    }
+
+    // the phone's pen question about [it], an entry of this kind in the outbox: just sent, or sent while nobody looked (AppNav.ask)
+    function ask(it as Dictionary) as Void {
+        id = it.get("id") as String;
+        a = (it.get("a") as String).toFloat() as Float;
+        at = (Outbox.taken(it).toNumber() as Number) - Outbox.lead();
+        var pn = it.get("pen");
+        var pa = pn instanceof Dictionary ? pn.get("a") : null;
+        var pt = pn instanceof Dictionary ? pn.get("t") : null;
+        penText = Lang.format(AppWords.s(Rez.Strings.PenAt), [
+            pa != null ? AppMath.amt(k, pa as Numeric) : "",
+            pt instanceof Number ? AppInput.hm(pt - Outbox.lead()) : ""]);
+        sel = 0;
+        state = "pen";
+        stopTimer();
     }
 
     // Undo (10 s after Logged): the entry's delete into the outbox, sent at once

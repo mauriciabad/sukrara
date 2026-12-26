@@ -50,6 +50,7 @@ class SukraraApp extends Application.AppBase {
             AppNav.fetch();
         }
         Outbox.flush(null);
+        var acted = _note != null;
         // the notification's action it was opened with, then the ones Garmin queued (the same one once more: skipped)
         if (_note != null) {
             take(_note as Dictionary);
@@ -64,6 +65,7 @@ class SukraraApp extends Application.AppBase {
             var v = new AppView("list");
             return [v, new ListDelegate(v)];
         }
+        AppNav.asks = !acted;
         return AppNav.pages();
     }
 
@@ -172,6 +174,7 @@ module AppNav {
     var _later as Timer.Timer? = null;
     var current as AppView? = null; // the view on screen (a new payload rebuilds it)
     var alert as AlertView? = null; // the alert screen while it's open
+    var asks as Boolean = false; // opened on page 1, by nothing else to do: the phone's question comes up (ask)
 
     // the app opened: the beat (the open flag, a new alert) every 10 s; what rings now shown once the first view is up
     function begin() as Void {
@@ -192,6 +195,20 @@ module AppNav {
 
     function opened() as Void {
         check(false);
+        if (asks && alert == null) {
+            ask();
+        }
+    }
+
+    // The phone's question about an entry it got while nobody looked at the app (Already logged by your pen?), or one left with
+    // BACK: the glance says The phone has a question, so opening the app asks it, each time until it is answered.
+    function ask() as Void {
+        var it = Outbox.asked();
+        if (it != null) {
+            var v = new LogView(it.get("k") as String, 1);
+            v.ask(it);
+            WatchUi.pushView(v, new LogDelegate(v), WatchUi.SLIDE_UP);
+        }
     }
 
     function beat() as Void {

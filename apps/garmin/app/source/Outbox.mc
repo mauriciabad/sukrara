@@ -107,8 +107,16 @@ module Outbox {
 
     // An entry the person confirmed: [k] rapid / long / carbs, [a] the amount, [at] when it was taken (watch clock).
     function entry(k as String, a as Float, at as Number) as Dictionary {
-        return {"w" => "e", "id" => uuid(), "k" => k, "a" => amount(k, a), "t" => (at + lead()).toString(), "f" => "0",
-            "st" => "new", "c" => Time.now().value()};
+        return {"w" => "e", "id" => uuid(), "k" => k, "a" => amount(k, a), "at" => at, "f" => "0", "st" => "new",
+            "c" => Time.now().value()};
+    }
+
+    // when the entry [it] was taken, on the phone's clock (`t`): with the lead of now, not of when it was confirmed. A push that
+    // Garmin held back for hours says a wrong one until the phone's clock answer or its next message mends it, and the dose
+    // would be logged those hours too early. The builds before 26 December 2026 kept the time itself.
+    function taken(it as Dictionary) as String {
+        var at = it.get("at");
+        return at instanceof Number ? (at + lead()).toString() : it.get("t") as String;
     }
 
     // A mute action: [act] mute / unmute / less / usual, [side] all / low / high, [min] 15 / 30 / 60 / 120 / 0.
@@ -134,6 +142,17 @@ module Outbox {
     function find(list as Array<Dictionary>, id) as Dictionary? {
         for (var i = 0; i < list.size(); i++) {
             if (list[i].get("id").equals(id)) {
+                return list[i];
+            }
+        }
+        return null;
+    }
+
+    // The entry the phone has a question about (Already logged by your pen?) that nobody has answered yet; null = none.
+    function asked() as Dictionary? {
+        var list = items();
+        for (var i = 0; i < list.size(); i++) {
+            if ("pen".equals(list[i].get("st"))) {
                 return list[i];
             }
         }
@@ -172,7 +191,7 @@ module Outbox {
         if ("m".equals(it.get("w"))) {
             return it.get("id") + "|" + it.get("do") + "|" + it.get("side") + "|" + it.get("min") + "|" + s + "|" + pressed(it);
         }
-        return it.get("id") + "|" + it.get("k") + "|" + it.get("a") + "|" + it.get("t") + "|" + s + "|" + it.get("f");
+        return it.get("id") + "|" + it.get("k") + "|" + it.get("a") + "|" + taken(it) + "|" + s + "|" + it.get("f");
     }
 
     // The request's fields, every value a string, signed with [keyHex] at the phone's time [s]; `v` the payload version
@@ -182,7 +201,7 @@ module Outbox {
         var w = it.get("w");
         var fields = "m".equals(w) ? ["do", "side", "min"] : "u".equals(w) ? [] : ["k", "a", "t", "f"];
         for (var i = 0; i < fields.size(); i++) {
-            out.put(fields[i], it.get(fields[i]));
+            out.put(fields[i], "t".equals(fields[i]) ? taken(it) : it.get(fields[i]));
         }
         if ("m".equals(w)) {
             out.put("c", pressed(it));

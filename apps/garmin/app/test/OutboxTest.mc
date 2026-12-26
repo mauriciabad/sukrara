@@ -264,7 +264,7 @@ function outboxIds(logger as Logger) as Boolean {
     Test.assertEqual(a.substring(8, 9) + a.substring(13, 14) + a.substring(18, 19) + a.substring(23, 24), "----");
     Outbox.received({"sent" => 1000 + 90}, 1000);
     var e = Outbox.entry("carbs", 45.0, 900);
-    Test.assertEqual(e.get("t"), "990");
+    Test.assertEqual(Outbox.taken(e), "990");
     Test.assertEqual(e.get("a"), "45");
     Outbox.reset();
     return true;
@@ -351,6 +351,48 @@ function muteSaysWhatBecameOfIt(logger as Logger) as Boolean {
         Outbox.answer(id, 200, c.get("answer"), now);
         Test.assertMessage(AppMute.failed(id) == said.get(rs[i]), rs[i] + ": said after it");
     }
+    Outbox.reset();
+    return true;
+}
+
+// a dose is logged when it was taken, also when it was confirmed while the watch had the phone's clock wrong: a message that
+// Garmin held back for 8 h had said it, until the phone's clock answer
+(:test)
+function outboxTimeByTheLeadOfNow(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    Outbox.reset();
+    Outbox.received({"sent" => now - 28800}, now);
+    var it = Outbox.entry("rapid", 4.5, now - 60);
+    Outbox.add(it);
+    Test.assertMessage(Outbox.answer(it.get("id"), 200, {"id" => it.get("id"), "r" => "clock", "now" => now}, now), "clock: again");
+    var sent = Outbox.params(Outbox.next(now) as Dictionary, now, WriteCases.KEY);
+    Test.assertEqualMessage(sent.get("t"), (now - 60).toString(), "a minute ago, not 8 h");
+    Test.assertMessage(Outbox.signed(it, "1").find("|" + (now - 60) + "|1|") != null, "and signed so");
+    // one that a build from before kept has its time already
+    Test.assertEqualMessage(Outbox.taken({"t" => "990"}), "990", "kept by the build before");
+    Outbox.reset();
+    return true;
+}
+
+// the phone asked about an entry while nobody looked (Already logged by your pen?): the app asks it when it opens
+(:test)
+function logAsksWhatThePhoneAsked(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var c = OutboxCases.answered(WriteCases.entries(), "pen");
+    var it = OutboxCases.item(c.get("body") as Dictionary, false);
+    OutboxCases.start(it);
+    Test.assertMessage(Outbox.asked() == null, "nothing asked yet");
+    Outbox.answer(it.get("id"), 200, c.get("answer"), now);
+    var asked = Outbox.asked() as Dictionary;
+    var v = new LogView(asked.get("k") as String, 1);
+    v.ask(asked);
+    Test.assertEqualMessage(v.state, "pen", "the question's screen");
+    Test.assertEqualMessage(v.id, it.get("id"), "about that entry");
+    Test.assertEqualMessage(v.at, ((c.get("body") as Dictionary).get("t") as String).toNumber(), "when it was taken");
+    Test.assertMessage(v.penText.length() > 0, "what the pen logged");
+    Test.assertEqualMessage(v.sel, 0, "Cancel first");
+    Outbox.pen(v.id as String, false);
+    Test.assertMessage(Outbox.asked() == null, "answered: not asked again");
     Outbox.reset();
     return true;
 }

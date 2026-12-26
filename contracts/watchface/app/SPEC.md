@@ -162,6 +162,9 @@ watch never decides it (payload `log.order`).
 - **Sending** (`S.logSending`) until the phone has it → **Logged** (`S.logDone`): check, "Logged 4.5u rapid", the quiet
   line, *Undo* for 10 s (START; a ring counts down).
 - **Phone out of reach** (`S.logQueued`): OPEN (§11.1).
+- **The phone's question** (*Already logged by your pen?*) about an entry it got while nobody looked, or one left with BACK: the
+  glance says *The phone has a question*, and the app asks it when it opens on page 1, until it is answered (after an alert that
+  rings; never over what a notification's action or the Log complication opened it for).
 
 ## 7. Mute, alerts
 
@@ -195,7 +198,7 @@ watch never decides it (payload `log.order`).
   ring in the colour. Treatment opens the amount on that kind with the usual amounts.
 - **An old press never silences** (#429; payload README *Mute from the watch*): *Mute* and *Remind less* wait 10 minutes at most for
   a phone out of reach (*Waiting for the phone*), then they leave the outbox and the alerts go on; *Unmute* and *Remind as usual*
-  wait on, as entries do. The phone holds the watch to it.
+  wait on, as entries do, unless the person muted on the phone since. The phone holds the watch to it.
 - **Remind less** (`S.remindDone`): "Lows: remind less · Reminders every 30 min", *Undo* 10 s.
 - Copy is informational (Garmin's store rule): it says what is happening, never promises more.
 
