@@ -19,6 +19,11 @@ nonisolated enum L10n {
         Locale.current.language.languageCode == locale.language.languageCode ? .current : locale
     }
 
+    /// "3 minutes ago", "yesterday": in the words' own language, also where the Mac has another one first.
+    static func ago(_ date: Date) -> String {
+        date.formatted(Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide, locale: regionLocale))
+    }
+
     /// The locale the windows write numbers in: `AppLanguage`'s, as the card's.
     static var numbers: Locale { AppLanguage.current.locale }
 

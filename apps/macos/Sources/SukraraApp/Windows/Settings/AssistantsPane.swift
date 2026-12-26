@@ -208,7 +208,7 @@ struct AssistantsPane: View {
     private func status(_ program: AssistantProgram) -> String {
         if !model.assistantsAsk { return L10n.t("Connected, can't ask while this is off") }
         if let asked = program.asked {
-            return L10n.t("Last asked \(asked.formatted(.relative(presentation: .named, unitsStyle: .wide)))")
+            return L10n.t("Last asked \(L10n.ago(asked))")
         }
         return switch program.kind {
         case .claude:
