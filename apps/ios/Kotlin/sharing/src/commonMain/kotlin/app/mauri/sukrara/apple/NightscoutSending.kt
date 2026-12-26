@@ -21,9 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.time.Instant
 
 /** The upload to one's own Nightscout site now, whole. Times are epoch seconds, 0 = none. */
@@ -54,7 +52,7 @@ class NightscoutSending internal constructor(
     secrets: Secrets,
     histories: Histories,
     failed: (String) -> Unit,
-    private val tell: (NightscoutNow) -> Unit,
+    tell: (NightscoutNow) -> Unit,
     clock: Clock,
 ) {
     constructor(web: Web, files: Files, secrets: Secrets, histories: Histories, failed: (String) -> Unit, tell: (NightscoutNow) -> Unit) :
@@ -95,8 +93,9 @@ class NightscoutSending internal constructor(
 
     init {
         turns.next { uploader.load() }
-        turns.scope.launch { combine(uploader.page, state.data, newest, ::now).distinctUntilChanged().collect(tell) }
     }
+
+    private val told = Told(turns.scope, combine(uploader.page, state.data, newest, ::now), tell)
 
     /** Whose glucose is open from here on ([Whose.opens]); null = nobody's. [site]: the Nightscout site it comes from, if it does. */
     fun history(id: String?, isYours: Boolean, kind: String, reader: String, site: String?, before: List<Earlier> = emptyList()) =
@@ -165,7 +164,7 @@ class NightscoutSending internal constructor(
             UploadAnswer.Done
         }
 
-    private fun asks(answer: (UploadAnswer) -> Unit, what: suspend () -> UploadAnswer) = turns.asks(answer, { uploader.upload() }, what)
+    private fun asks(answer: (UploadAnswer) -> Unit, what: suspend () -> UploadAnswer) = turns.asks(answer, told::now, { uploader.upload() }, what)
 
     private fun outcome(r: NsTestResult) =
         when (r) {

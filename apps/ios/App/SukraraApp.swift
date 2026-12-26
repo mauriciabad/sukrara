@@ -104,7 +104,10 @@ private struct Life: ViewModifier {
         var body: some View {
             Group {
                 if let page = DebugPage.atLaunch {
-                    DebugPageView(page: page).task { await stage.model.readPhone() }
+                    DebugPageView(page: page)
+                        // `-lower YES`: a page's lower end, for pictures
+                        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "lower") ? .bottom : nil)
+                        .task { await stage.model.readPhone() }
                 } else if let name = PlacePicture.atLaunch {
                     PlacePicture(name: name).task { await stage.model.readPhone() }
                 } else {

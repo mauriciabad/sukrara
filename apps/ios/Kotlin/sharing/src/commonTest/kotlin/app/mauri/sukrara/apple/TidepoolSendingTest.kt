@@ -54,6 +54,21 @@ class TidepoolSendingTest {
             assertFalse(phone.disk.values.any { "example.org" in it })
         }
 
+    /** Whoever hears *done* sees it too: no page asks again to sign in. */
+    @Test
+    fun theStateIsThereBeforeTheAnswer() =
+        run {
+            own()
+            repeat(20) {
+                val seen = mutableListOf<Boolean?>()
+                asked { a -> sending.signIn("alex@example.org", "secret") { seen += now?.isSignedIn; a(it) } }
+                asked { a -> sending.turn(true) { seen += now?.isOn; a(it) } }
+                asked { a -> sending.turn(false) { seen += now?.isOn; a(it) } }
+                asked { a -> sending.signOut { seen += now?.isSignedIn; a(it) } }
+                assertEquals(listOf<Boolean?>(true, true, false, false), seen)
+            }
+        }
+
     @Test
     fun entriesAndNotesFollowTheirChanges() =
         run {

@@ -16,8 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 /** The upload to a Tidepool account now, whole. Times are epoch seconds, 0 = none. */
 data class TidepoolNow internal constructor(
@@ -60,7 +58,7 @@ class TidepoolSending internal constructor(
     server: String?,
     version: String,
     failed: (String) -> Unit,
-    private val tell: (TidepoolNow) -> Unit,
+    tell: (TidepoolNow) -> Unit,
     clock: Clock,
 ) {
     constructor(
@@ -99,8 +97,9 @@ class TidepoolSending internal constructor(
 
     init {
         turns.next { uploader.load() }
-        turns.scope.launch { combine(uploader.page, state.data, newest, ::now).distinctUntilChanged().collect(tell) }
     }
+
+    private val told = Told(turns.scope, combine(uploader.page, state.data, newest, ::now), tell)
 
     /** Whose glucose is open from here on ([Whose.opens]); null = nobody's. */
     fun history(id: String?, isYours: Boolean, kind: String, reader: String, before: List<Earlier> = emptyList()) =
@@ -159,7 +158,7 @@ class TidepoolSending internal constructor(
             UploadAnswer.Done
         }
 
-    private fun asks(answer: (UploadAnswer) -> Unit, what: suspend () -> UploadAnswer) = turns.asks(answer, { uploader.upload() }, what)
+    private fun asks(answer: (UploadAnswer) -> Unit, what: suspend () -> UploadAnswer) = turns.asks(answer, told::now, { uploader.upload() }, what)
 
     private fun answer(why: Trouble) =
         when (trouble(why)) {

@@ -186,6 +186,7 @@ extension OverARelayTests {
         #expect(await back.sharing.invite(label: "", canAdd: false).failure == .notAllowed)
         try await Task.sleep(for: .seconds(2))
         #expect(spy.events.isEmpty && back.facts.state == .older)
+        spy.identity = try await back.identity()
         #expect(await back.sharing.goOnWithOlderList().isDone)
         #expect(back.facts.state == .sharing && back.facts.followers.map(\.name) == ["Berta"])
         try await until("it goes out") { spy.glucose > 0 }
