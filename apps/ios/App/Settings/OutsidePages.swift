@@ -166,15 +166,30 @@ private struct ActivityChoices: View {
         } header: {
             Text(.widgets("What It Shows"))
         } footer: {
-            if look.place.hours == nil, look.config.hours > ActivityCard.mostHours {
-                Text(
-                    .widgets(
-                        "The app shows \(Durations.text(look.config.hours * 60)). A Live Activity has room for \(Durations.text(ActivityCard.mostHours * 60)) at most."
-                    ))
-            } else if let why = model.pumpNeeds {
-                Text(why.reason)
+            VStack(alignment: .leading, spacing: 6) {
+                if look.place.hours == nil, look.config.hours > ActivityCard.mostHours {
+                    Text(
+                        .widgets(
+                            "The app shows \(Durations.text(look.config.hours * 60)). A Live Activity has room for \(Durations.text(ActivityCard.mostHours * 60)) at most."
+                        ))
+                }
+                if let why = model.pumpNeeds {
+                    Text(why.reason)
+                } else if isCrowded {
+                    Text(.look("Its bottom left has no room for all of these: what needs you soonest stays."))
+                }
             }
         }
+    }
+
+    /// More times left than its graph has rows for: two, the sensor's first (`PumpDent`).
+    private var isCrowded: Bool {
+        let (app, here) = (look.config, look.place)
+        let shown = [
+            here.sensor ?? app.sensorTime, here.set ?? app.setTime, here.reservoir ?? app.reservoir,
+            here.battery ?? app.battery,
+        ]
+        return shown.count { $0 } > 2
     }
 
     /// One of the pump's times left beside the graph: the app's, or on or off here.
