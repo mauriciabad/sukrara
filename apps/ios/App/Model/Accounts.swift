@@ -38,6 +38,9 @@ nonisolated struct Account: Equatable, Sendable {
     var isReadOnly = false
     /// Nightscout's: its treatments come, and what is logged goes there; nil = not a site's.
     var bothWays: Bool?
+    /// Nightscout's and CareLink's: from when to when its treatments were read, without a hole (`treatmentsRead` of their
+    /// snapshots); nil = not yet.
+    var treatmentsRead: ClosedRange<Date>?
     /// CareLink's: where it was made, and that it follows somebody.
     var careLink: CareLink?
 

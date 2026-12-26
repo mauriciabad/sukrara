@@ -387,6 +387,8 @@ import Testing
 
         // not both ways: it stays here, and goes up once they are again
         #expect(told.accounts[.nightscout]?.bothWays == true)
+        // Siri says *none* only of the time in which the site's were read
+        #expect(await told.until { $0.accounts[.nightscout]?.treatmentsRead != nil })
         #expect(await said(desk.set(nightscoutTreatments: false)) == .yes)
         #expect(await told.until { $0.accounts[.nightscout]?.bothWays == false })
         entry = treatment(30)
