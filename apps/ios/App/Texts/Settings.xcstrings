@@ -2246,6 +2246,16 @@
         }
       }
     },
+    "Waits near an alert level, and an alert's buttons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperas cerca de un nivel de alerta y los botones de una alerta"
+          }
+        }
+      }
+    },
     "What alerts need to ring on this iPhone": {
       "localizations": {
         "es": {

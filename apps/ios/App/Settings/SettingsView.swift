@@ -24,8 +24,10 @@ struct SettingsView: View {
                 ForEach(groups.here, id: \.first?.id) { rows in
                     Section { SettingsRows(found: rows.map { .init(row: $0) }, areHere: true) }
                 }
-                Section("Not in This Version Yet") {
-                    SettingsRows(found: groups.later.map { .init(row: $0) }, areHere: false)
+                if !groups.later.isEmpty {
+                    Section("Not in This Version Yet") {
+                        SettingsRows(found: groups.later.map { .init(row: $0) }, areHere: false)
+                    }
                 }
                 #if DEBUG
                     DebugSection()

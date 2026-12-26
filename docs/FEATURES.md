@@ -6805,7 +6805,7 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Share with Apps**: [LibreView](#libreview-upload-iphone), and greyed what a later version brings: Nightscout, Tidepool.
-- **Not in This Version Yet**, the last group, greyed: How You Appear and Backup; Sharing and Share with Apps in a build that can't send.
+- **Not in This Version Yet**, the last group, greyed, only in a build that can't send: Sharing and Share with Apps.
 - **Search** (iOS's own, at the bottom) finds the pages by title, line and other words for them (*hypo*, *A1c*, *mmol/L*), and the rows
   inside them by their titles, each leading to its page. Before anything is typed it shows *Recent Searches*: the last five that led
   somewhere, with *Clear*. Greyed things say why at a tap, with the way to the fix where there is one.
