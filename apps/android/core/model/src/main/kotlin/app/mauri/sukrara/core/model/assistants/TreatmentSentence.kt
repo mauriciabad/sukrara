@@ -223,7 +223,6 @@ private class SentenceReader(
             val few = OddAmount.Few.takeIf { kind == TreatmentKind.Carbs && dose.what == "bare" }
             var said = treatment(kind, amount, if (isKindOnly) OddAmount.Amount else dose.odd ?: few) ?: return not(Why.Limit)
             if (named == null && kind != TreatmentKind.Carbs) said = sure(said, form, corrects) ?: return not(Why.Kind)
-            if (rapid != null && count > 1 && said.odd == null) said = said.copy(odd = OddAmount.Kind)
 
             val isThere = form.any { it.kind == kind }
             if (out.any { it.kind == kind } || (isThere && !corrects)) return not(Why.Twice)

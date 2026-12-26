@@ -57,8 +57,8 @@ enum class OddAmount(val id: String) {
     OtherInsulin("other_insulin"),
 
     /**
-     * *9 unidades*, beside carbs or while it isn't known what they usually take of both insulins: the kind may be a word that wasn't
-     * heard. Or *it was 3*, which may have been a time.
+     * *9 unidades*, while it isn't known what they usually take of both insulins: the kind may be a word that wasn't heard. Or *it was
+     * 3*, which may have been a time.
      */
     Kind("kind"),
 

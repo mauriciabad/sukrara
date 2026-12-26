@@ -47,7 +47,7 @@ unit:       unidades | uds | ud | u
 
 - **One to three treatments**, each kind once, in any order: *"18 de lenta y 4 de rápida"*, *"lenta 18, rápida 4"*, *"he comido 45 gramos y me he puesto 5 de Humalog"*. Carbs in grams or raciones (10 g).
 - ***"9 unidades"*, alone or beside carbs, is rapid insulin.** The kind may be a word that wasn't heard (recognisers lose nearly every brand name), so it asks when the amount is near a long-acting dose
-  of theirs or of the form, when it isn't a rapid dose of theirs, and over 15 while nothing is known of them. It is marked beside carbs, and until both their rapid and their long-acting are known (of somebody on a pump, their rapid).
+  of theirs or of the form, when it isn't a rapid dose of theirs, and over 15 while nothing is known of them. It is marked until both their rapid and their long-acting are known (of somebody on a pump, their rapid).
   Beside another insulin it asks. *"Una corrección de 2"* is read the same way.
 - **A number alone is never an amount**: *"20"*, *"me he puesto 20"* ask. Only *"no, 9"*, over a form with one thing in it, is of that thing.
 - **A kind alone has no amount**, whatever number comes next: *"me he puesto la lenta, treinta y cinco gramos"* asks how much. Only in a correction (*"no, de lenta"*) is it the amount that was there, marked.
@@ -61,7 +61,7 @@ unit:       unidades | uds | ud | u
 - **More of what the form has** asks: a second dose is added by hand, or its total said with a *no*.
 
 Left out on purpose, so they ask: *me pongo* (a habit or a plan), *la lenta son 20* (what they always take), another person's, food by its weight or its name, *15 de acción rápida* and *he corregido con 15* (sugar, more likely than insulin; with *unidades* they are insulin),
-*antes de comer* (a time, but which?), a glucose value, a reason (*porque estaba alto*), a range, *".5"* (a point is easily lost), a half as *4.30*.
+*antes de comer* (a time, but which?), a glucose value, a reason (*porque estaba alto*), a range, *".5"* (a point is easily lost), a half as *4.30*, a basal of a rapid insulin or a bolus of a long-acting one (*una basal de 10 de humalog*).
 
 ## What comes back
 
