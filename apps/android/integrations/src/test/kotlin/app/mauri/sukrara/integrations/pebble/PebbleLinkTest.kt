@@ -978,6 +978,30 @@ class PebbleLinkTest {
         }
 
     @Test
+    fun ring25_aWatchBelievedAwayIsThere_itIsAskedAndHasTheRing() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Hills.id)
+            for ((open, says) in listOf(
+                PebbleApp.Hills.id to (listOf("w1" to "low") to 0),
+                null to (emptyList<Pair<String, String>>() to 1),
+            )) {
+                pebble.screens.clear()
+                pebble.tell()
+                wait(5)
+                pebble.got.clear()
+                posted.clear()
+                // back, and nobody says so: a night on one face
+                pebble.screens["w1"] = open
+                assertTrue(link.ring("low"))
+                wait(10)
+                assertEquals("with $open", says, rung to posted.size)
+                wait(300)
+                assertEquals("once", says, rung to posted.size)
+            }
+        }
+
+    @Test
     fun theChoicesTravelWithTheRingAndAreOffByThemselves() =
         runTest {
             val link = link()

@@ -513,6 +513,11 @@ class PebbleLink(
         val scope = scope ?: return false
         if (s.watches.isEmpty()) {
             owe(scope, kind)
+            // that is only what was last heard: one that is there after all has it a moment later, not when it next says something
+            scope.launch(io) {
+                moved()
+                settleOwed()
+            }
             return true
         }
         val ways = s.watches.map { way(s, it) ?: return byNotification(kind) }

@@ -162,6 +162,7 @@ the answer doesn't come it is posted again without that mark and without a sound
 | 22 | A worse level rings while the first is on its way | the worse one by its own line; the first is told with it |
 | 23 | *Sukrara opens on the watch*: two alerts of one moment, or two watches | our app, opened once on each; each alert said there |
 | 24 | Muted with the ring on its way | nothing: the note that takes the alert's place never goes to the watch |
+| 25 | No watch in reach as far as the link knows, and one is there | the link asks again at each such ring, and then as 8: about 3 s later |
 
 - **The answer proves the buzz** **C**: the firmware confirms a message only after the app's callback has run (`app_message_inbox_receive`), and our
   watch code buzzes in that callback. So the buzz is asked for in the message itself (`RING`), never worked out from a new kind in the payload:
