@@ -266,7 +266,8 @@ from before 26 December 2026: their *Waiting for the phone* just goes, and only 
 **The outbox** (the watch): an entry goes into storage when the person confirms it, with its id; it leaves only on
 `stored` / `known` or a drop above, **or when a payload's `tx.i` has its id's first 8 characters** (an answer lost after the phone stored it).
 The watch sends from the foreground at once and from the background every 5 minutes (callbacks there aren't
-guaranteed: the outbox, not the callback, is the truth), and shows *Waiting for the phone* while it's there. `lead` =
+guaranteed: the outbox, not the callback, is the truth), and says that it waits while it's there (`../app/SPEC.md` §6.1), where the person can take it
+back (below, *Taking back what waits*). `lead` =
 the phone's clock minus the watch's, from the last payload's `sent` at receipt (signed: a watch clock ahead gives a
 negative one), or from a `clock` answer's `now`.
 
@@ -336,7 +337,7 @@ entry's `stored` or `known`.
 | `r` | When | Changes | The watch |
 |---|---|---|---|
 | `sig`, `clock`, `id` | as for entries (`clock` has `now`) | nothing | as for entries |
-| `unknown` | no entry with this id in the log (it never reached the phone) | nothing | drops it |
+| `unknown` | no entry with this id in the log (it never reached the phone, or waits in its *Not logged from your watch*) | the phone's list lets it go, and an entry with this id that comes later is answered `known` (`e` null), never logged | as `done` |
 | `foreign` | the entry wasn't logged from the watch (the phone's own, a pen's, a follower's): the watch only takes back its own | nothing | drops it (a bug) |
 | `gone` | it is deleted already (on the phone, or a retry whose answer was lost) | nothing | as `done` |
 | `off` | this phone may not change it now (as `log` null, or it is no longer this phone's to change) | nothing | drops it, says *Not undone* |
@@ -346,6 +347,19 @@ An entry logged from the watch is one the phone stored from `POST /sukrara/entri
 Android `TreatmentRecord.fromWatch`); an edit on another device (a follower's) makes it that device's, and it is
 `foreign` from then on. A deleted id stays known: the same entry sent again is `known` with `e` null, never logged
 again. The next payload no longer has it in `tx`, `last` or `log`.
+
+### Taking back what waits
+
+*Undo* on something the phone hasn't answered yet (`../app/SPEC.md` §6.1). What the person took back never takes effect afterwards:
+
+- **Never sent**: it leaves the outbox and nothing goes to the phone. The watch marks an item before each first try and takes the mark off when Garmin
+  says that it wasn't sent (no phone, a full queue) or the phone answers that it didn't take it (`sig`, `clock`, `v`, `pen`).
+- **Sent without an answer**: the phone may have it. An entry's place in the outbox is taken by its *Undo*: `done` deletes it, `unknown` says that it never came, and the
+  phone then remembers the id, so the entry itself, still on its way, is never logged. A mute's place is taken by *Unmute* (*Remind less*: by *Remind as usual*),
+  and **the phone does no mute that was pressed before an *Unmute* of the same side that it did** (`when`; the same for *Remind less* and *Remind as usual*).
+- **The watch sends from two processes** (the app and its background) that share the storage. The one that sends marks the item first and then looks among what was taken back; *Undo*
+  writes there first and then looks for the mark. So whatever comes first, one sees the other. An answer about the entry that comes after *Undo* changes nothing. An undo that
+  leaves the outbox without an answer of its own (the other process had just written it as it was) goes again.
 
 ## Mute from the watch
 
@@ -374,6 +388,8 @@ it and says *Not sent*):
   also when the phone was away meanwhile. But not over a later word: when that side (or all) was muted on the phone more than 300 s
   after the press (for `usual`: asked to remind less), nothing they muted since rings for it.
 - None from before this phone made its key (*What waited for a key*), and none more than 300 s after the phone's clock.
+- `mute` pressed before an `unmute` of the same side that came from the watch and is done, and `less` before such a `usual`: never (*Taking back what
+  waits*).
 - One without `c` is answered `when` always: it was pressed now or a month ago, and nothing in it says which. **Muting from the
   watch needs the watch app that says it**. An older one (0.20.0) shows *Not sent* on its own screens; its actions on Garmin's
   notification say *Lows muted for 30 min* before any answer, whatever it is, and the alerts go on: no answer can change that,

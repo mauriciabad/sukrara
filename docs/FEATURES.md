@@ -6136,10 +6136,18 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   for a push with a new key; a clock answer takes the phone's time and goes again, and the entry's own time with it; *Already
   logged by your pen?* waits for the person (*Log anyway* sends it with the override, *Cancel* drops it), and the app asks it when it
   opens if nobody was looking; not logged (it waited for the key, is over a day old, or the phone takes no entries):
-  dropped and said (below); no phone: kept (*Waiting for the phone*). An entry the next push lists by id leaves the outbox
+  dropped and said (below); no phone: kept, and seen (below). An entry the next push lists by id leaves the outbox
   even if its answer was lost. Kept while the phone is away and sent when it is back (the owner's call; one switch in
   code, `Outbox.SEND_LATE`), except what silences: *Mute* and *Remind less* say when they were pressed and leave the outbox 10
   minutes later (`MUTE_LATE_S`, #429), so no alert is silenced by an old press.
+- **What waits for the phone is seen, and can be sent or taken back** (`AppWait`, SPEC §6.1, #429): page 1 says *5g not logged yet* in the clock's place (*Not muted yet*,
+  *2 not logged yet*, *3 not sent yet*), the one list in its title's place; a tap, or UP from the first row and START, opens it: *Not logged yet*, *5g carbs · 11:02*,
+  *Waiting for 12 min* (a mute: *Waits 11:02 to 11:12*), **Send now** and **Undo**, and what makes it go: *Goes by itself when your phone is near*, *Lows still ring until your
+  phone is near*, *No answer: open Sukrara on your phone*, or, before the phone gave its key, *Log it on your phone: can't be sent yet* with *Send now* greyed. Opening it tries at
+  once. Several: a list, four rows at a time. **Undo**: what was never sent is dropped there and then; what the phone may have is undone on the phone (*Not undone yet* until it
+  answers), and an entry still on its way when its undo comes is never logged, nor left in *Not logged from your watch*; a mute on its way is followed by *Unmute*. *Not logged yet* also comes by itself
+  after 8 s without an answer, and gives way to page 1 after 10 s. The phone coming near while the app is open sends what waits at once. The same kind in the last 15
+  min, said before you hold to log, counts one that waits.
 - **Not logged** (`Outbox.LOST`, SPEC §6, #429): an entry that leaves the outbox without getting into the log is said on the watch
   until the person has seen it, never only on the phone. The glance says *Not logged* in the high colour (the pill and the reading's time
   give way where it doesn't fit beside them), and the app shows it over page 1 when it opens: *Not logged* (*Not logged: 3*), the newest one with its time (*4.5u rapid · 20:41*,
@@ -6173,7 +6181,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   runs through the values in one go, the value following the finger; the three usual amounts, MENU earlier), hold START (or
   a touch) about 1 s to log (the rim fills; the same kind in the last 15 min said first; what it quiets as the phone's
   Add treatment says it, *Highs quiet for 1 h*, from the payload's `log.<kind>.q`), *Sending*, *Logged* with
-  *Undo* for 10 s (and the quiet line), or *Saved on the watch* while the phone is away; the phone's pen question.
+  *Undo* for 10 s (and the quiet line), or *Not logged yet* while the phone is away; the phone's pen question.
 - **Waiting for your phone** (SPEC §4.3): until the phone's first message reaches the app (a fresh install, Sukrara
   for Android missing, its Garmin switch off), the glance says *Waiting for your phone* and the app shows one page:
   Sukrara for Android's own icon (the app that needs to be open), *Waiting for your phone*, *Sukrara for Android sends
@@ -6186,8 +6194,8 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   alerts, very low and no data too, on the phone and the watch) → *Sending* → *Alerts muted · for 30 min · until 21:11*
   with *Undo* for 10 s (sends *Unmute*) and a short buzz → back to page 1, whose pill counts the mute down. *Muted*
   (or a side's *Lows muted*) in the list → *Unmute* (filled, selected) / *Change time* (the lengths again). The phone
-  runs every action (its alert runtime's own), so a mute shows only once the phone has answered; no answer: *Waiting
-  for the phone*, and the outbox sends it within 10 minutes or lets it go.
+  runs every action (its alert runtime's own), so a mute shows only once the phone has answered; no answer: *Not muted
+  yet*, and the outbox sends it within 10 minutes or lets it go.
 - **The app's alert** (SPEC §7): while the app is open, a kind that starts to ring opens the alert screen with the
   backlight and a vibration (longer for very low and extremely high), and the background leaves Garmin's notification
   out (one buzz); opened while one rings, the app shows it first; tapping Garmin's notification opens it too. The
@@ -6215,7 +6223,9 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
 select → the app. *Waiting for your phone* → *Open on phone* (→ *Look at your phone* 5 s → the button again) / the
 first message (→ page 1) / BACK (leaves the app). Page 1 ↔ page 2 (UP / DOWN, swipe); page 2's period: a chip or MENU
 (back to the phone's period on the next open); BACK leaves the app. START → the one list → a kind → the amount →
-hold to log (let go: back to the amount; BACK: the list) → *Logged* (*Undo* 10 s) or *Saved on the watch* (phone away);
+hold to log (let go: back to the amount; BACK: the list) → *Logged* (*Undo* 10 s) or *Not logged yet* (phone away: *Send now* / *Undo* / BACK, it waits on; untouched: page 1);
+page 1's line or the list's first row → what waits, one or the list of them → *Send now* (→ *Logged*, *Alerts muted*, or it still waits) / *Undo* (→ *Undone*, or *Not undone yet*
+with *Send now*) / BACK;
 the pen question → *Log anyway* / *Cancel*. The list's *Mute alerts* → a length → *Alerts muted* (*Undo* 10 s, else back
 to page 1; BACK: dismiss, kept); BACK on the lengths: the list. *Muted* → *Unmute* (→ *Alerts unmuted*) / *Change time*
 (the lengths; BACK: back to *Muted*) / BACK (the list). The app's alert → *Treatment* (the amount; done or BACK: back
@@ -6228,7 +6238,7 @@ it is, and close; the body: the app's alert), or dismiss it (Garmin's button); a
 activity's data screens; each of its states (setup, value, late, old, no reading, low block) ends by itself with the
 next message from the phone or the reading's age. The field's alert dismisses as Garmin's alerts do (it also times
 out); it is off until turned on in the activity's Alerts › Connect IQ; the field's *Record glucose* is switched in the
-Connect IQ app. An outbox entry leaves on the phone's answer, a mute also 10 minutes after the press; one the
+Connect IQ app. An outbox entry leaves on the phone's answer or with *Undo*, a mute also 10 minutes after the press; one the
 phone asks about stays until the person answers *Log anyway* or *Cancel* (BACK leaves it; the glance says *The phone has a question*,
 and opening the app asks it again). *Not logged*, on the glance and over page 1 as the app opens: START, BACK or a tap on that screen, and
 both are gone; by themselves once it is logged from the phone's list (*Not logged from your watch*), where the entry stays until it is logged or removed. The pump's places have no input: they come

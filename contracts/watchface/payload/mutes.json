@@ -212,6 +212,30 @@
       "calls": null
     },
     {
+      "name": "the low side muted 20 s ago, on its way when it was taken back on the watch: its Unmute of 2 s ago came first (above), so it isn't done",
+      "encoding": "json",
+      "body": {"v": "7", "id": "0a94b378-3d9d-4cb5-9abb-e657f8b1b2c3", "do": "mute", "side": "low", "min": "30", "s": "1794823776", "c": "1794823756", "mac": "b5d215f0b4ac133a07af91d01daec80c257453e64f7c8704a43de9993410ef5c"},
+      "signed": "0a94b378-3d9d-4cb5-9abb-e657f8b1b2c3|mute|low|30|1794823776|1794823756",
+      "answer": {"id": "0a94b378-3d9d-4cb5-9abb-e657f8b1b2c3", "r": "when"},
+      "calls": null
+    },
+    {
+      "name": "Remind less on the high side, pressed 20 s ago, after the Remind as usual of 2 s ago (above): not done",
+      "encoding": "json",
+      "body": {"v": "7", "id": "1ba5c489-4eae-4dc6-8bcc-f768a9c2c3d4", "do": "less", "side": "high", "min": "0", "s": "1794823776", "c": "1794823756", "mac": "b3f3e49f22f5f2536855301a7a3d05061445297e12d06c4e1fbe22cfd2bc2225"},
+      "signed": "1ba5c489-4eae-4dc6-8bcc-f768a9c2c3d4|less|high|0|1794823776|1794823756",
+      "answer": {"id": "1ba5c489-4eae-4dc6-8bcc-f768a9c2c3d4", "r": "when"},
+      "calls": null
+    },
+    {
+      "name": "the low side muted again, pressed after that Unmute: done",
+      "encoding": "json",
+      "body": {"v": "7", "id": "2cb6d59a-5fbf-4ed7-9cdd-0879bad3d4e5", "do": "mute", "side": "low", "min": "15", "s": "1794823776", "c": "1794823775", "mac": "9aa75913f117e66f1a11b4fa7c4ba503d81e147f584517dfb2968d89473c8b30"},
+      "signed": "2cb6d59a-5fbf-4ed7-9cdd-0879bad3d4e5|mute|low|15|1794823776|1794823775",
+      "answer": {"id": "2cb6d59a-5fbf-4ed7-9cdd-0879bad3d4e5", "r": "done"},
+      "calls": "mute(low,15)"
+    },
+    {
       "name": "Mute all from a watch app of version 4: nothing done, the phone answers with its own version (the watch app is the one to update)",
       "encoding": "json",
       "body": {"v": "4", "id": "1a4b8c7d-5e6f-4a71-8c8d-9e0f1a2b3c4d", "do": "mute", "side": "all", "min": "30", "s": "1794823776", "mac": "954e2bf86c567bab7a77d46e202538bf57f947fb560716c86afe4fdf4495acc1"},

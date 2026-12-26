@@ -224,9 +224,12 @@ module AppNav {
         }
     }
 
-    // what waited went out as the app opened, and page 1 is still up: what the phone said to it, now (before the first view
-    // is up, opened says it: never twice, one screen over the other)
+    // what waited went out (the app opened, or the phone came near), and page 1 is still up: what the phone said to it, now (before
+    // the first view is up, opened says it: never twice, one screen over the other); the views say what still waits
     function flushed() as Void {
+        if (_later == null && current != null) {
+            (current as AppView).refresh();
+        }
         if (_later == null && asks && alert == null && current != null && (current as AppView).kind.equals("pages")) {
             lost();
         }
@@ -320,6 +323,10 @@ module AppNav {
             Outbox.received(p as Dictionary, now);
             Expiry.schedule(now, Slots.readAt(Link.payload()));
             Slots.publish(now);
+            // a message came, so the phone is near: what waits goes now, not with the background's next run
+            if (!Outbox.busy() && Outbox.next(now) != null) {
+                Outbox.flush(new Lang.Method(AppNav, :flushed));
+            }
             // still starting (the messages left waiting): the first view shows it, and what rings (opened)
             if (_beat == null) {
                 return;
@@ -349,6 +356,47 @@ module AppNav {
     function list(how as WatchUi.SlideType) as Void {
         var v = new AppView("list");
         WatchUi.pushView(v, new ListDelegate(v), how);
+    }
+
+    // what waits for the phone (SPEC §6.1): the one there is, else the list of them. [depth]: the views to pop when it is done with
+    function waits(depth as Number) as Void {
+        var l = AppWait.items(Time.now().value());
+        if (l.size() == 1) {
+            wait(l[0], depth, depth);
+        } else if (l.size() > 1) {
+            var v = new AppView("waits");
+            v.under = depth;
+            WatchUi.pushView(v, new WaitListDelegate(v), WatchUi.SLIDE_LEFT);
+            Outbox.flush(v.method(:refresh));
+        }
+    }
+
+    // the page of one of them, [it] (the phone's question where it has one), tried again at once: with the phone near it goes while
+    // the person looks. [depth]: the views to pop when it is done with; [all]: when nothing waits any more
+    function wait(it as Dictionary, depth as Number, all as Number) as Void {
+        if ("m".equals(it.get("w"))) {
+            var m = new MuteView(it.get("side") as String, "waits", it.get("do") as String, depth);
+            m.all = all;
+            m.wait(it, false);
+            WatchUi.pushView(m, new MuteDelegate(m), WatchUi.SLIDE_LEFT);
+            Outbox.flush(m.method(:answered));
+            return;
+        }
+        var k = it.get("k");
+        var v = new LogView(k instanceof String ? k : "carbs", depth);
+        v.all = all;
+        if ("pen".equals(it.get("st"))) {
+            v.ask(it);
+        } else {
+            v.wait(it, false);
+        }
+        WatchUi.pushView(v, new LogDelegate(v), WatchUi.SLIDE_LEFT);
+        Outbox.flush(v.method(:answered));
+    }
+
+    // the views a flow pops as it ends: the list of what waits too once it is empty
+    function pops(depth as Number, all as Number) as Number {
+        return all > depth && AppWait.items(Time.now().value()).size() == 0 ? all : depth;
     }
 
     // an alert's Treatment: the amount on that side's kind (SPEC §7), over the pages; without one, the one list

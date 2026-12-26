@@ -220,7 +220,8 @@ class WatchWritesTest {
             assertEquals(name, c.getValue("signed").jsonPrimitive.content, signed)
             val port = Port()
             WatchUndone.entries.firstOrNull { it.r == r }?.let { port.undone = it }
-            val a = WatchWrites(key(made), port, null, clock, log = { SentLog.line(it) }).answer(request(WatchWrites.UNDO, c))
+            val writes = WatchWrites(key(made), port, null, clock, log = { SentLog.line(it) })
+            val a = writes.answer(request(WatchWrites.UNDO, c))
             assertEquals(name, "200 OK", a.status)
             assertJson(name, answer, Json.parseToJsonElement(a.body))
             if (r in setOf("sig", "clock", "id")) {
@@ -229,6 +230,12 @@ class WatchWritesTest {
                 assertEquals(name, listOf(id), port.undos)
             }
             assertTrue("$name: nothing logged", port.got.isEmpty())
+            // what the same phone gets after it: the entry itself, which was on its way
+            val then = c["then"]?.jsonObject ?: continue
+            port.outcome = WatchLogged.Off
+            val b = writes.answer(request(WatchWrites.ENTRIES, then))
+            assertJson("$name, then", then.getValue("answer"), Json.parseToJsonElement(b.body))
+            assertTrue("$name, then: never reaches the phone's log", port.got.isEmpty() && port.late.isEmpty())
         }
     }
 

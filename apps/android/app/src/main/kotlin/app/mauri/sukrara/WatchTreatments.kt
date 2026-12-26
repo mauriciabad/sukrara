@@ -32,11 +32,13 @@ import app.mauri.sukrara.integrations.R as IntegrationsR
 
 /**
  * Sukrara on the watch logs through the phone's own Add treatment (the treatments module is built later: [treatments]).
- * [late]: an entry that this phone answered *too old*, which the watch lets go.
+ * [late]: an entry that this phone answered *too old*, which the watch lets go; [forget]: the person took one back on the watch, and it
+ * isn't in the log, so it isn't offered here any more either.
  */
 class WatchTreatments(
     private val treatments: () -> TreatmentsModule,
     private val late: suspend (NotLogged) -> Unit,
+    private val forget: suspend (id: String) -> Unit = {},
 ) : WatchEntries {
     override val open: Flow<Boolean> = flow { emitAll(treatments().canAddFlow) }
 
@@ -60,7 +62,7 @@ class WatchTreatments(
         when (treatments().undoFromWatch(id)) {
             UndoFromWatch.Done -> WatchUndone.Done
             UndoFromWatch.Gone -> WatchUndone.Gone
-            UndoFromWatch.Unknown -> WatchUndone.Unknown
+            UndoFromWatch.Unknown -> WatchUndone.Unknown.also { forget(id) }
             UndoFromWatch.Foreign -> WatchUndone.Foreign
             UndoFromWatch.Off -> WatchUndone.Off
         }

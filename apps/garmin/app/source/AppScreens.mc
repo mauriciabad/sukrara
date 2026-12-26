@@ -125,13 +125,16 @@ module AppScreens {
     }
 
     // ---- page 1: the widget (S.appA) ---------------------------------------------------------------------------
-    function appA(g as AppG, d as AppData) as Void {
+    // [wait]: what waits for the phone (AppWait.line), in the clock's place: with a pill too, as a low still asks for the carbs that wait
+    function appA(g as AppG, d as AppData, wait as Array?) as Void {
         if (AppFontTable.RECT) {
-            rectA(g, d);
+            rectA(g, d, wait);
             return;
         }
         var dr = drops();
-        if (!dr[3]) {
+        if (wait != null) {
+            AppWait.top(g, wait, -138, waitRoom());
+        } else if (!dr[3]) {
             g.w(0, -148, d.clock, AppDraw.TI, AppMath.SOFT, MIDDLE);
         }
         if (!d.sent || d.g == null && !d.sensorState.equals("warmup")) {
@@ -165,12 +168,21 @@ module AppScreens {
         pageDots(g, 2, 0);
     }
 
+    // how wide what waits for the phone may be in the clock's place
+    function waitRoom() as Numeric {
+        return AppFontTable.RECT ? 2 * (hw() - 68) - 12 : 2 * edgeX(-138 - AppDraw.capOf(AppDraw.XT) / 2) - 10;
+    }
+
     // the rectangles' page 1 (app.js R.appA): the two places in the top corners beside the clock, the value the whole
     // width, the chart edge to edge with its % column, the pill or the sensor at the bottom
-    function rectA(g as AppG, d as AppData) as Void {
+    function rectA(g as AppG, d as AppData, wait as Array?) as Void {
         var w = hw();
         var h = hh();
-        g.w(0, -h + 12 + AppDraw.capOf(AppDraw.TI), d.clock, AppDraw.TI, AppMath.SOFT, MIDDLE);
+        if (wait != null) {
+            AppWait.top(g, wait, -h + 34, waitRoom());
+        } else {
+            g.w(0, -h + 12 + AppDraw.capOf(AppDraw.TI), d.clock, AppDraw.TI, AppMath.SOFT, MIDDLE);
+        }
         if (!d.sent || d.g == null && !d.sensorState.equals("warmup")) {
             fitW(g, -h + 116, AppWords.s(Rez.Strings.NoReadings), AppDraw.SM, AppMath.SOFT);
             pageDots(g, 2, 0);

@@ -10,7 +10,7 @@ import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// Logging (SPEC §6), ported from app.js S.logAmount, S.logConfirm, S.logSending, S.logDone, S.logQueued, plus the
+// Logging (SPEC §6), ported from app.js S.logAmount, S.logConfirm, S.logSending, S.logDone, S.logLost, plus the
 // phone's pen question: each screen pushes its display list from the flow's state (LogView).
 module AppLog {
     const START = -1;
@@ -220,20 +220,6 @@ module AppLog {
         }
     }
 
-    // ---- the phone out of reach (S.logQueued): [at] the entry's time ("20:41") --------------------------------
-    function queued(g as AppG, k as String, a as Float, at as String) as Void {
-        var hi = AppMath.pal("high");
-        g.icon("phone", 0, -60, 46, hi);
-        g.line(-24, -84, 24, -36, hi, 4);
-        var TI = AppDraw.TI;
-        var cT = AppDraw.capOf(TI);
-        AppScreens.fitW(g, 10, AppWords.s(Rez.Strings.SavedWatch), AppDraw.ME, AppMath.INK);
-        AppScreens.fitW(g, 18 + cT + 8, what(k, a) + " · " + at, TI, AppMath.pal(k));
-        var y2 = 18 + cT + 8 + 14 + cT;
-        AppScreens.fitW(g, y2, AppWords.s(Rez.Strings.GoesPhone), TI, AppMath.SOFT);
-        AppScreens.fitW(g, y2 + AppDraw.lh(TI), AppWords.s(Rez.Strings.WhenNear), TI, AppMath.SOFT);
-    }
-
     // ---- the pen question (the phone's "Already logged by your pen?"): [pen] "4.5u at 20:31"; [sel] 0 Cancel, 1 Log anyway
     function pen(g as AppG, k as String, pen as String, sel as Number) as Void {
         var col = AppMath.pal(k);
@@ -288,8 +274,9 @@ module AppLog {
     }
 }
 
-// The logging flow on one view (SPEC §6, §12): amount → hold to log → sending → logged (Undo 10 s) / Waiting for the
-// phone / the pen question / Not logged. BACK on the hold screen goes back to the amount; elsewhere it leaves.
+// The logging flow on one view (SPEC §6, §12): amount → hold to log → sending → logged (Undo 10 s) / Not logged yet (§6.1: Send now,
+// Undo) / the pen question / Not logged. BACK on the hold screen goes back to the amount; elsewhere it leaves. An entry or an
+// undo that waits opens on it too (AppNav.wait).
 class LogView extends WatchUi.View {
     const HOLD_MS = 1000;
     const UNDO_MS = 10000;
@@ -300,7 +287,7 @@ class LogView extends WatchUi.View {
     var a as Float = 0.0;
     var usual as Array = [] as Array;
     var ago as Number = 0; // minutes before now (MENU steps it back)
-    var state as String = "amount"; // amount, confirm, sending, done, queued, pen, undoing, said, lost
+    var state as String = "amount"; // amount, confirm, sending, done, waits, pen, undoing, said, lost
     var dup as String? = null;
     var progress as Float = 0.0;
     var id as String? = null;
@@ -310,6 +297,11 @@ class LogView extends WatchUi.View {
     var saidText as String = "";
     var gone as Array = [] as Array; // what wasn't logged (Outbox.lost), on the lost screen
     var depth as Number = 1; // the views to pop when the flow ends (the list under it too)
+    var all as Number = 0; // when nothing waits any more: the list of what waits too (AppNav.pops)
+    var item as Dictionary? = null; // the outbox's item that waits
+    var silent as Boolean = false; // the phone is there and didn't answer
+    var closed as Boolean = false; // popped: an answer that comes after it isn't for it any more
+    var brief as Boolean = false; // the waiting page closes by itself: it came after logging, and nobody has touched it
     var _t0 as Number = 0;
     var _timer as Timer.Timer? = null;
     var _spin as Number = 0;
@@ -357,7 +349,16 @@ class LogView extends WatchUi.View {
 
     // the same kind logged in the last 15 min (from the payload's treatments), as the hold screen says it
     function same() as String? {
-        var d = AppInput.build(Time.now().value(), false);
+        var now = Time.now().value();
+        // one that waits for the phone counts: the phone's messages don't have it yet
+        var w = AppWait.items(now);
+        for (var i = w.size() - 1; i >= 0; i--) {
+            var t = AppWait.at(w[i]);
+            if ("e".equals(w[i].get("w")) && k.equals(w[i].get("k")) && t != null && now - t <= (15 + ago) * 60) {
+                return Lang.format(AppWords.s(Rez.Strings.SameKind), [AppWait.amt(w[i]), (now - t) / 60 + " min"]);
+            }
+        }
+        var d = AppInput.build(now, false);
         for (var i = d.trk.size() - 1; i >= 0; i--) {
             var m = (d.trm[i] as Float).toNumber();
             if (k.equals(d.trk[i]) && m >= 0 && m <= 15 + ago) {
@@ -365,6 +366,15 @@ class LogView extends WatchUi.View {
             }
         }
         return null;
+    }
+
+    // UP / DOWN between two buttons (the phone's question, the waiting page)
+    function turn() as Void {
+        if (state.equals("pen") || state.equals("waits") && AppWait.undoes(item as Dictionary)) {
+            sel = 1 - sel;
+            brief = false;
+            WatchUi.requestUpdate();
+        }
     }
 
     function toConfirm() as Void {
@@ -383,6 +393,12 @@ class LogView extends WatchUi.View {
         }
         if (state.equals("lost")) {
             seen();
+            return true;
+        }
+        if (state.equals("waits") && !brief) {
+            stopTimer();
+            closed = true;
+            WatchUi.popView(WatchUi.SLIDE_RIGHT); // to where it was opened from; it waits on
             return true;
         }
         close();
@@ -422,11 +438,17 @@ class LogView extends WatchUi.View {
         } else if (state.equals("sending")) {
             _spin = (_spin + 30) % 360;
             if (System.getTimer() - _t0 > WAIT_MS) {
-                // no answer: it waits in the outbox
-                state = "queued";
-                _t0 = System.getTimer();
+                answered(); // no answer: it waits in the outbox
             }
-        } else if (state.equals("done") || state.equals("queued") || state.equals("said")) {
+        } else if (state.equals("waits")) {
+            // the background sends it too: once it has gone, what became of it
+            if (brief && System.getTimer() - _t0 > UNDO_MS) {
+                stopTimer();
+                close();
+                return;
+            }
+            look();
+        } else if (state.equals("done") || state.equals("said")) {
             if (System.getTimer() - _t0 > UNDO_MS) {
                 stopTimer();
                 close();
@@ -468,22 +490,31 @@ class LogView extends WatchUi.View {
 
     // the outbox went as far as it could: what became of this entry
     function answered() as Void {
-        if (id == null || !(state.equals("sending") || state.equals("queued"))) {
+        if (closed || id == null || !(state.equals("sending") || state.equals("waits"))) {
             return;
         }
+        silent = AppWait.silent();
+        look();
+    }
+
+    // where this one is now: still in the outbox (Not logged yet, or the phone's question), or what became of it
+    function look() as Void {
         var it = Outbox.find(Outbox.items(), id);
         if (it != null) {
             if ("pen".equals(it.get("st"))) {
                 ask(it);
-            } else if (state.equals("sending")) {
-                state = "queued";
-                _t0 = System.getTimer();
+            } else if (state.equals("waits")) {
+                item = it;
+            } else {
+                wait(it, item == null);
             }
             WatchUi.requestUpdate();
             return;
         }
-        // it left the outbox: not logged (Outbox.LOST), or in the log
-        if (Outbox.wasLost(id as String)) {
+        // it left the outbox: undone, not logged (Outbox.LOST), or in the log
+        if (item != null && "u".equals((item as Dictionary).get("w"))) {
+            undone();
+        } else if (Outbox.wasLost(id as String)) {
             notLogged();
         } else {
             state = "done";
@@ -492,6 +523,59 @@ class LogView extends WatchUi.View {
             startTimer(100);
         }
         WatchUi.requestUpdate();
+    }
+
+    // it waits for the phone (SPEC §6.1): [it] after no answer ([just]: as the flow's end, it closes by itself after 10 s), or opened
+    // from page 1 or the one list
+    function wait(it as Dictionary, just as Boolean) as Void {
+        id = it.get("id") as String;
+        item = it;
+        var t = AppWait.at(it);
+        if (it.get("k") != null && t != null) {
+            k = it.get("k") as String;
+            a = (it.get("a") as String).toFloat() as Float;
+            at = t;
+        }
+        if (!state.equals("waits")) {
+            sel = 0;
+        }
+        brief = just;
+        state = "waits";
+        _t0 = System.getTimer();
+        startTimer(1000);
+    }
+
+    // a button of the waiting page: 0 Send now, 1 Undo
+    function act(i as Number) as Void {
+        var it = item;
+        if (it == null || i < 0) {
+            return;
+        }
+        sel = i;
+        brief = false;
+        if (i == 1) {
+            takeBack();
+        } else if (AppWait.can(it)) {
+            if ("u".equals(it.get("w"))) {
+                undoing();
+            } else {
+                send();
+            }
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // Undo while it waits: gone for good when the phone can't have it yet; one that was on its way goes on as an undo; one that has
+    // just arrived is Logged, with its own Undo
+    function takeBack() as Void {
+        var r = Outbox.back(id as String);
+        if (r[0] == Outbox.LEFT) {
+            look();
+        } else if (r[0] == Outbox.GOES) {
+            undoing();
+        } else {
+            say(Rez.Strings.Undone);
+        }
     }
 
     // Not logged (SPEC §6): this entry just now, or what the phone refused while nobody looked (AppNav.lost). It stays until a
@@ -532,7 +616,13 @@ class LogView extends WatchUi.View {
         if (!state.equals("done") || id == null) {
             return;
         }
-        Outbox.add(Outbox.undo(id as String));
+        Outbox.add(Outbox.undo(id as String, k, Outbox.amount(k, a), at));
+        undoing();
+    }
+
+    // the outbox's undo of this entry goes now
+    function undoing() as Void {
+        item = Outbox.find(Outbox.items(), id);
         state = "undoing";
         _t0 = System.getTimer();
         startTimer(100);
@@ -540,16 +630,34 @@ class LogView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // what the phone said about the undo: Undone, Not undone, or it waits in the outbox (Waiting for the phone)
+    // what the phone said about the undo: Undone, Not undone, or it waits in the outbox (Not undone yet)
     function undone() as Void {
-        if (!state.equals("undoing")) {
+        if (closed || !state.equals("undoing") && !state.equals("waits")) {
             return;
         }
-        var note = Application.Storage.getValue(Outbox.NOTE);
-        var r = note instanceof Dictionary && "u".equals(note.get("w")) && (id as String).equals(note.get("id")) ? note.get("r") : null;
-        saidText = AppWords.s("done".equals(r) ? Rez.Strings.Undone : "off".equals(r) ? Rez.Strings.NotUndone : Rez.Strings.SendWait);
+        var it = Outbox.find(Outbox.items(), id);
+        if (it != null) {
+            silent = AppWait.silent();
+            wait(it, false);
+            WatchUi.requestUpdate();
+            return;
+        }
+        var r = Outbox.said(id as String);
+        if (item != null && !"done".equals(r) && !"off".equals(r) && !"foreign".equals(r)) {
+            // no answer to it, and gone: the background wrote the outbox as it was just before. It goes again
+            Outbox.add(item as Dictionary);
+            undoing();
+            return;
+        }
+        say("off".equals(r) || "foreign".equals(r) ? Rez.Strings.NotUndone : Rez.Strings.Undone);
+    }
+
+    // a short word for 3 s, then the flow ends
+    function say(text as ResourceId) as Void {
+        saidText = AppWords.s(text);
         state = "said";
         _t0 = System.getTimer() - UNDO_MS + 3000;
+        startTimer(100);
         WatchUi.requestUpdate();
     }
 
@@ -568,7 +676,9 @@ class LogView extends WatchUi.View {
 
     function close() as Void {
         stopTimer();
-        for (var i = 0; i < depth; i++) {
+        closed = true;
+        var n = AppNav.pops(depth, all);
+        for (var i = 0; i < n; i++) {
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         }
     }
@@ -595,8 +705,8 @@ class LogView extends WatchUi.View {
         } else if (state.equals("done")) {
             var left = 1.0 - (System.getTimer() - _t0).toFloat() / UNDO_MS;
             AppLog.done(g, k, a, left < 0 ? 0.0 : left, AppLog.quiet(k, (Time.now().value() - at) / 60));
-        } else if (state.equals("queued")) {
-            AppLog.queued(g, k, a, AppInput.hm(at));
+        } else if (state.equals("waits")) {
+            AppWait.page(g, item as Dictionary, Time.now().value(), sel, silent);
         } else if (state.equals("pen")) {
             AppLog.pen(g, k, penText, sel);
         } else if (state.equals("lost")) {
@@ -657,9 +767,8 @@ class LogDelegate extends TapDelegate {
             if (!swiped()) {
                 view.change(1);
             }
-        } else if (view.state.equals("pen")) {
-            view.sel = 1 - view.sel;
-            WatchUi.requestUpdate();
+        } else {
+            view.turn();
         }
         return true;
     }
@@ -669,9 +778,8 @@ class LogDelegate extends TapDelegate {
             if (!swiped()) {
                 view.change(-1);
             }
-        } else if (view.state.equals("pen")) {
-            view.sel = 1 - view.sel;
-            WatchUi.requestUpdate();
+        } else {
+            view.turn();
         }
         return true;
     }
@@ -696,7 +804,9 @@ class LogDelegate extends TapDelegate {
             view.undo();
         } else if (st.equals("pen")) {
             view.penAnswer(view.sel == 1);
-        } else if (st.equals("queued") || st.equals("said")) {
+        } else if (st.equals("waits")) {
+            view.act(view.sel);
+        } else if (st.equals("said")) {
             view.close();
         } else if (st.equals("lost")) {
             view.seen();
@@ -740,7 +850,7 @@ class LogDelegate extends TapDelegate {
     }
 
     // touch on the amount: above the number +, under it −, a usual amount's chip, the time below it earlier;
-    // the pen question: its rows; the logged screen: Undo; Not logged: anywhere, seen
+    // the pen question and the waiting page: their rows; the logged screen: Undo; Not logged: anywhere, seen
     function onTap(e as WatchUi.ClickEvent) as Boolean {
         var c = e.getCoordinates();
         var x = (c[0] - AppDraw.ox) / AppDraw.s;
@@ -780,6 +890,10 @@ class LogDelegate extends TapDelegate {
         }
         if (st.equals("done") && y > 90) {
             view.undo();
+            return true;
+        }
+        if (st.equals("waits")) {
+            view.act(AppWait.button(view.item as Dictionary, y));
             return true;
         }
         if (st.equals("lost")) {
