@@ -76,6 +76,8 @@ final class HubDevice: ScenarioDevice {
 
     // MARK: the app
 
+    /// `SUKRARA_NO_WATCH=1 swift test`: in a world without one. With and without, every timeline rings the same.
+    static let hasWatch = ProcessInfo.processInfo.environment["SUKRARA_NO_WATCH"] == nil
     private var wrist: WristNotes?
 
     private func open() async -> LiveLogic {
@@ -96,7 +98,7 @@ final class HubDevice: ScenarioDevice {
         self.logic = logic
         logic.partsPatience = 60
         // what an alert carries for the watch changes nothing of when and how it rings
-        wrist = WristNotes { [weak logic] in
+        wrist = WristNotes(isThere: { Self.hasWatch }) { [weak logic] in
             logic?.wristAlert(GlucoseFacts(history: "person"), inOneTap: true)
         }
         post.real.carries = wrist?.info
