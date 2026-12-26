@@ -35,7 +35,7 @@ Sugar Sense ([docs/46](46-sugar-sense.md)) has Siri, Alexa, AI chats and Home As
 | **Pebble** | by dictation in our watch app | a press saves | our watch app's first release | after it |
 | **ChatGPT, Claude on the phone, by voice** | Spanish; Claude lists Catalan too, and people report it asks for a tap even to read | a tap on the screen each time | an https address | Q4 |
 | **Home Assistant** | Spanish and Catalan, offline too | if the wearer allows it | an integration of ours: a follower like any other | later |
-| **Alexa** | Spanish, not Catalan | possible; Amazon decides on health in Europe | a server of ours that can read the glucose. Without one: a private skill on the person's own Nightscout site, about 15 steps, asking only | Q4 |
+| **Alexa** | Spanish, not Catalan | possible; Amazon decides on health in Europe | a small service of ours. One that can't read the glucose [may be possible](#a-way-in-from-the-internet). Without any: a private skill on the person's own Nightscout site, about 15 steps, asking only | Q4 |
 | **Google's speakers** | no way in found since 2023 | no | | no |
 | **Garmin** | apps get the microphone since October: sound, not words | same | the phone's recogniser | later |
 | **Windows** | a key combination says it | a box that takes a sentence, with Windows' own dictation | | with the Windows app |
@@ -98,13 +98,63 @@ next Android replaces it with *prefer offline*. A phone without Google, such as 
 | **Sukrara calls the model**, not the other way round | nobody | nothing | **prototype** |
 | **Home Assistant** as a follower; for people who have it, it also opens Claude and ChatGPT | nobody | nothing | later |
 | **A blind box** that passes encrypted bytes to the phone, which answers | nobody. It sees who asks and when | a small machine, for years | Q4 |
-| **A bridge that keeps nothing**: the follower's key travels in the chat's token | our code, while it answers | a small service | Q4, the only one for a public Alexa skill |
+| **A bridge that keeps nothing**: the follower's key travels in the chat's token | our code, while it answers | a small service | Q4. For Alexa there may be a [better one](#a-way-in-from-the-internet) |
 | The person's **Nightscout site** with other people's connectors | their host | nothing | works today |
 
 - The blind box was tried on this Mac (**M**): a very small program, 0.34 s with pretended distances. It saw neither the glucose nor the key. A real phone, asleep, wasn't tried.
 - The privacy page says *"No account, no server"*. The bridge, and probably the box too, would make the project responsible for health data under the GDPR
   ([evidence](evidence/69-assistants/ai-chats-no-server.md)).
 - The phone already answers followers' requests over Nostr. One more kind, *ask* → a finished sentence, would serve what doesn't run our code: Home Assistant, or a bridge.
+
+## A way in from the internet
+
+For Q4. Researched and tried on this Mac on 2026-12-26 with made-up data. **No real Echo, chat or sleeping phone was tried.** Details, sources and drawings: [evidence](evidence/69-assistants/proxy.md).
+
+**A proxy that takes *encrypted* requests can't exist here**: Alexa, ChatGPT and Claude encrypt nothing beyond the connection itself. Services that offer Nostr over plain web requests do exist, and all want an
+event the caller has already encrypted (**C**). So what counts is where that connection ends, or whether the answer can take another road. **The elegant way is one idea for both: the phone answers, and what stands on the internet only carries.**
+
+**Alexa: the phone answers Amazon itself.** While a skill thinks, Amazon lets it send speech to *Amazon's* address (**C**). Our small service, a **messenger**, passes the question on sealed; the phone says the answer straight to Amazon.
+
+```
+Echo ► Amazon ──question──► messenger ──sealed, over Nostr──► phone
+          ▲                     ▲────────── "done" ────────────┤
+          └───────── "123, steady, 1 minute ago" ──────────────┘
+```
+
+- The messenger never has the glucose or a key, so nobody has to believe a promise. It knows which link asked, when and what. 0.25 to 0.55 s here, with a pretend Amazon (**M**).
+- The phone answers only what Amazon signed, from the Amazon account it knows.
+- **Unproven, and it decides everything**: that an Echo speaks what another machine sent, also on Alexa+. Nobody was found doing it.
+- Logging would show the messenger the amounts, since they are in the question. Asking first.
+
+**ChatGPT and Claude: the connection ends on the phone**, behind a **blind box** that passes on bytes it can't read.
+
+- Others do it by now: an Android phone answers both chats through Tailscale ([DroidPod](https://github.com/HyunSeob/droidpod)), and [SNIF](https://github.com/vesvault/snif) is an open protocol with a public box and one to host oneself (**C**).
+- The bytes can travel in Nostr events: then the box keeps no list, and any box serves any phone. 0.54 s the first time, then 0.21 s; a connection of its own is 0.1 s faster (**M**). For many people the box would need a relay of its own.
+- Whoever owns the box's domain could get a second certificate and listen. That shows in public logs, which the phone can watch; with ChatGPT the phone can also demand OpenAI's own certificate.
+- Boxes can be chosen like relays, but the address belongs to the box: if it closes, the person pastes a new one.
+
+| | Messenger (Alexa) | Blind box (chats) | A bridge that keeps nothing |
+|---|---|---|---|
+| Reads the glucose, besides the assistant's company | nobody | nobody, unless it cheats, which shows | we and our host, while it answers |
+| If everything it has leaks | who asked, when and what | which address, when | everybody's glucose |
+| Phone off · a wearer's iPhone | says so · not yet | *can't reach* · not yet | last value with its age · **yes** |
+| Steps for a person | turn the skill on, *Allow*, *Was it you?* | 4 to 6, the first time on the web | 4 to 5 |
+| For us | about 350 lines, on the push relay's plan | about 400 lines and a machine for years, €5 to 6 a month | 900 to 1,300 lines, a fourth reader of our protocol |
+
+**The law**: each of them handles personal data, and that someone asks a glucose app probably counts as health data. The messenger and the box keep nothing and see no value, so a line in the privacy policy and a contract with the host cover most of it (our reading, no advice).
+*No server* ends anyway with the push relay already decided for iPhones ([docs/59](59-ios-plan.md)).
+
+**Q4, for the owner: may something of ours stand on the internet, if it can't read the glucose?**
+
+| | Option | |
+|---|---|---|
+| **A** | **Yes, only what can't read, only for asking, each half after its proof: Alexa's messenger first, then the box** | **Recommended**: it keeps the promise by how it is built, not by our word, and the first proof takes an evening. If P1 fails, the box alone remains |
+| B | Only other people's boxes: Tailscale inside Sukrara, or SNIF's public one. Chats only, no Alexa | Nothing for us to run. Tailscale: an account, about 8 steps and 40 MB more app. SNIF's box is for experiments |
+| C | The bridge that keeps nothing | Works with the phone off and for iPhone wearers, but it can read, and people must believe that it doesn't |
+| D | Nothing until 2027, when Google must open Android to other assistants | No work; no Alexa, and no date from the chats |
+
+**Before building** (needs accounts, so the owner's word first): **P1** an Echo and a Mac that plays the phone, 20 questions in Spanish, also on Alexa+ · **P2** a phone asleep all night answers within 5 s · **P3** ask Amazon whether a glucose skill that only
+asks may be published in Spain · **P4** ChatGPT and Claude reach a phone with DroidPod or SNIF as they are.
 
 ## One list, one door
 
@@ -162,7 +212,7 @@ By the owner, 2026-12-26. The work and its state: #200.
 | **Q1** | What comes first? | The list, asking on the Mac (Claude, ChatGPT, Spotlight), **and the microphone, in the treatment form too, on Android, the Mac and the iPhone**. Not the whole thing now |
 | **Q2** | When does a spoken treatment quiet alerts? | **An option. By default as any other treatment: at once.** (Recommended was: only what began with a press on one's own phone or watch.) It is needed from the first assistant that logs without a press on *Save*, and needs an alert scenario. The other choice: only once the person has tapped the notice |
 | **Q3** | An outside language model for free wording? | Yes: an option, off, on the person's own account, after a prototype |
-| **Q4** | Anything of ours on the internet? | **Open, to be researched further**: a proxy that takes encrypted requests, passes them on over Nostr and brings the answer back; or services that already offer Nostr over plain web requests; with a way to host it oneself, or decentralised |
+| **Q4** | Anything of ours on the internet? | **Open, to be researched further**: a proxy that takes encrypted requests, passes them on over Nostr and brings the answer back; or services that already offer Nostr over plain web requests; with a way to host it oneself, or decentralised. **Researched, waiting for the owner**: [A way in from the internet](#a-way-in-from-the-internet) |
 | **Q5** | Apply for Google's preview? | Yes |
 | **Q6** | Alerts on a home speaker? | Not ready-made, it would annoy. **What people need to automate it themselves**, as an option |
 
