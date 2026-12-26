@@ -78,7 +78,7 @@ struct FaceView: View {
 }
 
 /// The value and its time as text, by the card's own decision.
-private struct FaceText {
+struct FaceText {
     let value: String
     var arrow: String?
     /// Struck through, without a direction.

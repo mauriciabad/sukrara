@@ -36,6 +36,7 @@ struct OverviewPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .scenePadding(.horizontal)
+        .foot(card, isShown: !isDimmed && !redaction.contains(.privacy))
         .navigationTitle(card.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(.black, for: .tabView)

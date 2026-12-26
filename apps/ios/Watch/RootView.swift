@@ -22,6 +22,7 @@ struct RootView: View {
                     }
                     .tabViewStyle(.verticalPage)
                     .navigationDestination(isPresented: $model.looksBack) { GraphPage(card: card) }
+                    .navigationDestination(isPresented: $model.showsBell) { BellPage(name: card.name) }
                 } else {
                     NothingYet(
                         symbol: "drop", title: "No glucose yet",
@@ -46,7 +47,14 @@ struct RootView: View {
                 }
             }
         }
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .lengths(let side): MuteLengths(side: side)
+            case .answer(let id, let what): AnswerPage(id: id, what: what)
+            }
+        }
         .onOpenURL { url in
+            model.showsBell = false
             model.looksBack = false
             model.page = url.absoluteString == WatchPage.treatmentsLink ? .treatments : .overview
         }
