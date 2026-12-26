@@ -103,6 +103,10 @@
                     }
                 }
             }
+            .overlay(alignment: .bottom) {
+                Text(verbatim: "Example data").font(.system(size: 9, weight: .bold)).foregroundStyle(.yellow)
+                    .ignoresSafeArea()
+            }
             .environment(\.isLuminanceReduced, isDimmed)
             .redacted(reason: UserDefaults.standard.bool(forKey: "hidden") ? .privacy : [])
         }
