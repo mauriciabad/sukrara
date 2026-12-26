@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -37,6 +38,9 @@ data class VoiceResult(
     val said: Said? = null,
     val fail: VoiceFail? = null,
 ) {
+    /** The form isn't as it was. */
+    val changed: Boolean get() = said != null && (said.treatments.isNotEmpty() || said.removes.isNotEmpty())
+
     /** The form has one time, and this sentence said more than one ([VoiceInput] takes the first). */
     val times: Boolean get() = said != null && said.treatments.map { it.time }.distinct().size > 1
 }
@@ -128,6 +132,11 @@ class VoiceInput(
     /** What the last sentence gave, until the next one. */
     var result by mutableStateOf<VoiceResult?>(null)
         private set
+
+    private var filledAt: Instant? = null
+
+    /** What was said is in the form since less than [SEEN_MS]: nobody has seen it yet, so *Save* does nothing. */
+    fun unseen(): Boolean = filledAt?.let { Duration.between(it, now()).toMillis() in 0 until SEEN_MS } == true
 
     private var job: Job? = null
     private var asking: Job? = null
@@ -283,7 +292,8 @@ class VoiceInput(
                 val read = read(last.readings)
                 result = read
                 form().take(read.said, app)
-                stopped(filled = read.said?.treatments?.isNotEmpty() == true)
+                if (read.changed) filledAt = now()
+                stopped(filled = read.changed)
             }
 
             is Heard.Failed -> {
@@ -321,6 +331,9 @@ class VoiceInput(
     private companion object {
         val MISHEARD = setOf(Why.Unknown, Why.Kind, Why.NoAmount, Why.Nothing)
 
+        /** As *Log anyway* on a question asked again: a finger already on its way to *Save* doesn't save what just came. */
+        const val SEEN_MS = 500L
+
         const val LOOK_MS = 2_000L
 
         /** Nothing heard in this time: it stops. */
@@ -338,21 +351,25 @@ class VoiceInput(
 internal fun TreatmentFormState.said(): List<SaidTreatment> =
     TreatmentForm.entries(rapid, long, carbs, "").orEmpty().map { SaidTreatment(it.kind, it.amount) }
 
-/** Fills in what was understood ([Said.treatments]): each amount in its field, and the time if one was said. */
+/**
+ * What was understood goes in: what a correction takes away first ([Said.removes]: *no, 18 de lenta* over 18 of rapid), then each
+ * amount in its field, and the time if one was said. The rest stays.
+ */
 internal fun TreatmentFormState.take(
     said: Said?,
     locale: Locale,
 ) {
-    val all = said?.treatments.orEmpty()
-    for (t in all) {
-        val text = TreatmentForm.amountText(t.amount, locale)
-        when (t.kind) {
+    val put = { kind: TreatmentKind, text: String ->
+        when (kind) {
             TreatmentKind.RapidInsulin -> rapid = text
             TreatmentKind.LongInsulin -> long = text
             TreatmentKind.Carbs -> carbs = text
             else -> Unit
         }
     }
+    val all = said?.treatments.orEmpty()
+    said?.removes.orEmpty().forEach { put(it, "") }
+    all.forEach { put(it.kind, TreatmentForm.amountText(it.amount, locale)) }
     all.firstNotNullOfOrNull { it.time }?.let {
         moment =
             when (it) {

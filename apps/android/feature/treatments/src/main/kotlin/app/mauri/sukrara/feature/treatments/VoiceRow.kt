@@ -97,7 +97,7 @@ private fun VoiceButton(
     LaunchedEffect(voice.ready) { if (voice.ready) haptics.toggle(true) }
     LaunchedEffect(voice.result) {
         val r = voice.result ?: return@LaunchedEffect
-        if (r.said?.treatments?.isNotEmpty() == true) haptics.confirm() else haptics.reject()
+        if (r.changed) haptics.confirm() else haptics.reject()
     }
     val box by animateColorAsState(if (on) colors.primary else colors.surfaceBright, Motion.defaultEffects(reduced), "box")
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface, Motion.defaultEffects(reduced), "ink")
@@ -250,6 +250,7 @@ internal fun whyText(why: Why): Int =
         Why.Twice -> R.string.voice_why_twice
         Why.Limit -> R.string.voice_why_limit
         Why.Time -> R.string.voice_why_time
+        Why.SameAmount -> R.string.voice_why_same_amount
         Why.Unknown -> R.string.voice_why_unknown
         Why.Odd -> R.string.voice_why_odd
     }

@@ -303,6 +303,7 @@ class VoiceInputTest {
             val v = voice()
             v.tap()
             runCurrent()
+            // it heard the beginning, and then nothing more ever comes
             ears.hear(Heard.Ready, Heard.Words("6 de"))
             advanceTimeBy(20_100)
             assertEquals(1, ears.stops)

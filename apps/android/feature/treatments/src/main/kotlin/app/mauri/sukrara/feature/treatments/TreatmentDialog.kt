@@ -500,7 +500,9 @@ fun TreatmentDialogContent(
     val save = {
         val at = now()
         val list = active.entries
-        if (greyed != null || list.isNullOrEmpty() || !active.canSave(at, zone)) {
+        if (speaks?.unseen() == true) {
+            haptics.tick()
+        } else if (greyed != null || list.isNullOrEmpty() || !active.canSave(at, zone)) {
             haptics.reject()
         } else {
             haptics.confirm()
@@ -528,7 +530,8 @@ fun TreatmentDialogContent(
     DialogSurface(sheet, if (quick == null) modifier else modifier.semantics { paneTitle = title }) {
         DialogFrame(
             padding = if (sheet) 0.dp else 24.dp,
-            top = open,
+            // what was just said is in sight, whatever was scrolled away
+            top = open || options || speaks?.result?.changed == true,
             header = {
                 val label = whenLabel(active, zone, clock, CardWords.of(LocalContext.current.resources))
                 val later = !open && active.later(clock, zone)

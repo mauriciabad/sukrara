@@ -146,18 +146,19 @@
     <string name="voice_silence">No se ha oído nada. Toca el micrófono y vuelve a decirlo.</string>
     <string name="voice_no_connection">Sin conexión con %1$s, que es quien te oye.</string>
     <string name="voice_no_microphone">Ahora no se puede usar el micrófono. Quizá lo tiene otra app.</string>
-    <string name="voice_again">No se ha podido escuchar. Toca el micrófono para volver a intentarlo.</string>
+    <string name="voice_again">No se ha podido escuchar. Toca el micrófono otra vez.</string>
     <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest) -->
     <string name="voice_why_nothing">No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos</string>
     <string name="voice_why_question">Eso parece una pregunta. Di qué te has puesto o qué has comido</string>
     <string name="voice_why_denied">Había un «no» en la frase. Di solo lo que te has puesto o has comido</string>
     <string name="voice_why_plan">Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas</string>
-    <string name="voice_why_correction">No está claro qué corregir. Di el tipo y la cantidad</string>
+    <string name="voice_why_correction">No está claro qué corregir. Dilo todo otra vez o cámbialo a mano</string>
     <string name="voice_why_kind">«%1$s»: ¿rápida, lenta o hidratos?</string>
     <string name="voice_why_no_amount">«%1$s»: ¿cuánto?</string>
     <string name="voice_why_food_weight">«%1$s» es lo que pesa la comida. ¿Cuántos gramos de hidratos?</string>
     <string name="voice_why_each">«%1$s»: ¿es cada uno o todo junto?</string>
     <string name="voice_why_twice">Dos cantidades del mismo tipo. Di una</string>
+    <string name="voice_why_same_amount">La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?</string>
     <string name="voice_why_limit">«%1$s» es más de lo que se puede guardar</string>
     <string name="voice_why_time">No está claro cuándo fue. Comprueba la hora</string>
     <string name="voice_why_unknown">No se ha entendido: «%1$s». Comprueba las cantidades</string>

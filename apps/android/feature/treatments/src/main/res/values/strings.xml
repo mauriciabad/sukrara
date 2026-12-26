@@ -150,18 +150,19 @@
     <string name="voice_silence">Nothing was heard. Tap the microphone and say it again.</string>
     <string name="voice_no_connection">No connection to %1$s, which hears you.</string>
     <string name="voice_no_microphone">The microphone can\'t be used now. Another app may have it.</string>
-    <string name="voice_again">Couldn\'t listen. Tap the microphone to try again.</string>
+    <string name="voice_again">Couldn\'t listen. Tap the microphone again.</string>
     <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest) -->
     <string name="voice_why_nothing">No treatment heard. Say, for example: 4 rapid and 45 grams of carbs</string>
     <string name="voice_why_question">That sounds like a question. Say what you took</string>
     <string name="voice_why_denied">There was a “no” in it. Say only what you took</string>
     <string name="voice_why_plan">That sounds like something you haven\'t taken yet. Save it once you have</string>
-    <string name="voice_why_correction">Not clear what to correct. Say the kind and the amount</string>
+    <string name="voice_why_correction">Not clear what to correct. Say all of it again, or change it by hand</string>
     <string name="voice_why_kind">“%1$s”: rapid, long-acting or carbs?</string>
     <string name="voice_why_no_amount">“%1$s”: how much?</string>
     <string name="voice_why_food_weight">“%1$s” is what the food weighs. How many grams of carbs?</string>
     <string name="voice_why_each">“%1$s”: is that each, or all of it?</string>
     <string name="voice_why_twice">Two amounts of the same kind. Say one</string>
+    <string name="voice_why_same_amount">The other insulin has that same amount. Is it one of them, or both?</string>
     <string name="voice_why_limit">“%1$s” is more than can be saved</string>
     <string name="voice_why_time">Not clear when it was. Check the time</string>
     <string name="voice_why_unknown">Not understood: “%1$s”. Check the amounts</string>
