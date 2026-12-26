@@ -6928,7 +6928,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   alarms) comes with it and fills the pump's past (`ImportShelf.pumps`, `PumpDesk.imported`): it never says what the pump does now. A pump whose
   clock can't be told is left out and counted. Tandem's sign-in is Tandem's own page (`TandemSignInView`): Sukrara never sees the password and
   keeps no session.
-- **CareLink's last 90 days come by themselves** (written, not built or tested yet) while your own CareLink account is the
+- **CareLink's last 90 days come by themselves** (tested against a made-up CareLink; no real account yet) while your own CareLink account is the
   source, by [Android's rules](#import-history): after a look at CareLink that worked, the days that miss readings are asked for, 14 at a time, the newest
   first, one report after the other, with the same pauses, and nothing twice (`HistoryFill`, `CareLinkOnline`, `HistoryImporter`, through
   `CareLinkFill` in Kotlin and `CareLinkFillDesk`). The source's session is the only one: it puts its own token on every report
