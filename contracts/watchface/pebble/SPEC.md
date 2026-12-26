@@ -149,6 +149,7 @@ The watch never names a screen or a setting of the phone.
 - **No setting on the watch.** What the phone's page offers is designed with that page.
 - **A new reading moves in**: Hills' sun climbs from the reading before it, Tilt's seam swings from its lean, a little past the place and back, in 420 ms. By day only: at night nobody looks, and every frame costs battery.
 - **An old value is struck at its second**, not at the next minute: the face sets a timer for it.
+- **A watch clock that goes back** (more than 90 s) takes the glucose away within a minute, on the faces and in the app: nobody knows its age. *Waiting for your phone* stands there until the phone's next message.
 - **Night look**: §6. Times follow the watch's 12 / 24 h.
 
 ## 6. Light and dark

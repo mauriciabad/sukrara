@@ -38,6 +38,7 @@ typedef void *GFont;
 #define graphics_draw_text(...) (void)0
 
 #include "../shared/pb_line.c"
+#include "../faces/face.c"
 #include "sk_words.h"
 #include "watch.h"
 
@@ -193,6 +194,13 @@ static void expect(unsigned i, SkPayload p, const char *want) {
   printf("  %s: \"%s\", expected \"%s\"\n", place[i].name, got, want);
 }
 
+static void is(const char *what, int32_t got, int32_t want) {
+  s_checks++;
+  if (got == want) return;
+  s_wrong++;
+  printf("%s: %d, wanted %d\n", what, (int)got, (int)want);
+}
+
 int main(void) {
   static const int values[] = {48, 62, 112, 214, 265, 330}, ages[] = {0, 2, 5}, until[] = {-1, 5, 25, 60, 178, 1438};
   Part parts[PARTS];
@@ -245,6 +253,21 @@ int main(void) {
   watch_language = "en_US";
   p = of(330, 4, 0, 25, SK_RING_K_EXTREMELY_HIGH);
   expect(1, p, "[bell]Extremely high");
+
+  // a value is struck at its very second: the face's own timer is set for it, not for the next minute
+  static PbData d;
+  static Face f;
+  d.any = true;
+  d.version = d.payload.v = SK_VERSION;
+  d.payload = p;
+  d.payload.g.old = SK_NIL;
+  int32_t at = face_turns_old(&d, d.payload.g.t), now = at - 1;
+  is("there is such a second", at > d.payload.g.t, true);
+  face_now(&f, &d, now, false);
+  is("a second before", f.value.old, false);
+  face_now(&f, &d, at, false);
+  is("at it", f.value.old, true);
+  is("and no other follows", face_turns_old(&d, at), 0);
 
   printf("the line on the faces: %d checks, %d wrong\n", s_checks, s_wrong);
   return s_wrong != 0;

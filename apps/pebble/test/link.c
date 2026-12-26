@@ -164,7 +164,9 @@ static void repeats(uint8_t *p, uint16_t n, int32_t t0) {
   watch_runs(20100);
   is("and every five seconds", watch_buzzes, 5);
   is("the screen with it", s_flashes, 4);
+  watch_stills = 0;
   is("a button ends it", pb_ring_stop(), true);
+  is("in the middle of a vibration too", watch_stills, 1);
   watch_runs(20000);
   is("for good", watch_buzzes, 5);
   is("the next button has nothing to end", pb_ring_stop(), false);
@@ -269,6 +271,36 @@ int main(void) {
   pb_link_open(SK_PROFILE_FACE, changed);
   is("a clock set right by half a minute changes nothing", pb_data()->any, true);
   pb_link_close();
+
+  // the clock goes back while a face or the app is open: by an hour, and by less than the payload's age
+  static const int32_t old[] = {600, 3000}, back[] = {3600, 2700};
+  for (int i = 0; i < 2; i++) {
+    fresh_watch();
+    watch_clock = t0;
+    pb_link_open(SK_PROFILE_FACE, changed);
+    phone(p, c->n, NULL);
+    for (int32_t s = 0; s < old[i]; s += 60) {
+      watch_runs(60000);
+      pb_link_tick(watch_clock);
+    }
+    is("an old glucose, ageing", pb_data()->any, true);
+    watch_clock -= 30;
+    pb_link_tick(watch_clock);
+    is("the clock back by half a minute changes nothing", pb_data()->any, true);
+    watch_asked = 0;
+    pb_link_tick(watch_clock -= back[i]);
+    is("set back it isn't shown as new", pb_data()->any, false);
+    watch_runs(50);
+    is("the phone is asked", watch_asked, 1);
+    pb_link_close();
+    watch_clock = t0 + 60;
+    pb_link_open(SK_PROFILE_FACE, changed);
+    is("nor when the clock comes there again", pb_data()->any, false);
+    phone(p, c->n, NULL);
+    pb_link_tick(watch_clock);
+    is("what the phone says next stays", pb_data()->any, true);
+    pb_link_close();
+  }
 
   // the app: a payload with the key; the face: one that rings
   uint16_t keyed = sk_keyed(p);

@@ -108,7 +108,8 @@ int persist_delete(uint32_t key) {
   return 0;
 }
 void vibes_enqueue_custom_pattern(VibePattern p) { watch_buzzes += p.num_segments > 0; }
-void vibes_cancel(void) {}
+int watch_stills;
+void vibes_cancel(void) { watch_stills++; }
 bool quiet_time_is_active(void) { return watch_quiet; }
 
 struct AppTimer {
