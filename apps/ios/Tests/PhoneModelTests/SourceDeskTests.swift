@@ -393,7 +393,8 @@ import Testing
         #expect(await said(desk.log([entry])) == .yes)
         #expect(await told.until { $0.log.entries.contains { $0.id == entry.id } })
         try await Task.sleep(for: .seconds(1))
-        #expect(try await servers.set(.nightscout, "")["log"].map { "\($0)".contains("30") } == false)
+        let there = try #require(try await servers.set(.nightscout, "")["log"] as? [[String: Any]])
+        #expect(!there.contains { $0["carbs"] as? Double == 30 })
         #expect(await said(desk.set(nightscoutTreatments: true)) == .yes)
         #expect(try await sent() == [30, 45])
         entry.del = true
