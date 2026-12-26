@@ -24,25 +24,6 @@ import Testing
         }
     }
 
-    @Test func whyASentenceIsntClearIsSaidInTheContractsWords() throws {
-        let table = try Self.table("apps/ios/App/Texts/Siri.xcstrings")
-        let texts = try Self.json("contracts/assistants/sentences/texts.json")
-        let whys = try #require(texts["why"] as? [String: [String: String]])
-        for why in Why.allCases {
-            let text = try #require(whys[why.rawValue])
-            let en = try #require(text["en"])
-            #expect(QuickWords.why(why, "x y") == en.replacing("{words}", with: "x y"))
-            #expect(table[en.replacing("{words}", with: "%@")] == text["es"]?.replacing("{words}", with: "%@"))
-        }
-        let odds = try #require(texts["odd"] as? [String: [String: String]])
-        for odd in OddAmount.allCases {
-            let text = try #require(odds[odd.rawValue])
-            let dose = Dose(kind: .rapid, amount: 4, at: 0, odd: odd.rawValue)
-            #expect(QuickWords.odd(dose) == text["en"])
-            #expect(table[try #require(text["en"])] == text["es"])
-        }
-    }
-
     @Test func theActionsHaveTheListsNames() throws {
         let table = try Self.table("apps/ios/App/Texts/Siri.xcstrings")
         let list = try Self.json("contracts/assistants/actions.json")

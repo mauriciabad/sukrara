@@ -5,7 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 
-/// The words of what is logged without the form (`QuickLog`, Siri), in App/Texts/Siri.xcstrings. Why a sentence isn't clear and what
+/// The words of what is logged without the form (`QuickLog`, Siri), in App/Texts/Siri.xcstrings. Why a sentence isn't clear (`SaidWords`) and what
 /// an assistant answers are contracts/assistants' own words, which a test holds them to.
 nonisolated enum QuickWords {
     private static func t(_ text: LocalizedStringResource) -> String { String(localized: text) }
@@ -74,33 +74,16 @@ nonisolated enum QuickWords {
             separator: "\n")
     }
 
+    /// Said aloud, as the question.
     static func odd(_ dose: Dose) -> String? {
-        switch dose.odd.flatMap(OddAmount.init(rawValue:)) {
-        case .far?: t(.siri("Not your usual amount"))
-        case .otherInsulin?: t(.siri("You usually take this amount of the other insulin"))
-        case nil: nil
+        dose.odd.flatMap(OddAmount.init(rawValue:)).map {
+            SaidWords.odd($0, dose.kind, Words.units(dose.amount), aloud: true)
         }
     }
 
     /// Why nothing was understood, about the person's own words.
     static func why(_ why: Why, _ words: String = "") -> String {
-        switch why {
-        case .nothing: t(.siri("No treatment heard. Say, for example: 4 rapid and 45 grams of carbs"))
-        case .question: t(.siri("That sounds like a question. Say what you took"))
-        case .denied: t(.siri("There was a “no” in it. Say only what you took"))
-        case .plan: t(.siri("That sounds like something you haven't taken yet. Save it once you have"))
-        case .correction: t(.siri("Not clear what to correct. Say all of it again, or change it by hand"))
-        case .kind: t(.siri("“\(words)”: rapid, long-acting or carbs?"))
-        case .noAmount: t(.siri("“\(words)”: how much?"))
-        case .foodWeight: t(.siri("“\(words)” is what the food weighs. How many grams of carbs?"))
-        case .each: t(.siri("“\(words)”: is that each, or all of it?"))
-        case .twice: t(.siri("Two amounts of the same kind. Say one"))
-        case .sameAmount: t(.siri("The other insulin has that same amount. Is it one of them, or both?"))
-        case .limit: t(.siri("“\(words)” is more than can be saved"))
-        case .time: t(.siri("Not clear when it was. Check the time"))
-        case .unknown: t(.siri("Not understood: “\(words)”. Check the amounts"))
-        case .odd: t(.siri("Check the amount"))
-        }
+        SaidWords.why(why, words, in: AppLanguage.current.rawValue)
     }
 
     // MARK: said aloud

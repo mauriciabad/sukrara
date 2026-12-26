@@ -11,6 +11,7 @@ enum VoicePlaces: Places {
         /// The states of the form's microphone, with made-up words: no picture opens one.
         static func pictures(_ model: AppModel) -> [String: AnyView] {
             [
+                // a tap listens to the made-up sentence
                 "voice": picture { _ in },
                 "voiceListening": picture { $0.show(.listening, saying: ["Registra 18 de insulina lenta"]) },
                 "voiceFilled": picture { $0.show(saying: ["Registra 18 de insulina lenta y 4 de rápida"]) },
@@ -23,12 +24,7 @@ enum VoicePlaces: Places {
                 "voiceDownloaded": picture { $0.show(problem: .downloaded) },
                 "voiceInterrupted": picture { $0.show(saying: ["18 de lenta y"], problem: .interrupted) },
                 "voiceCheck": picture(then: { $0.showCheck() }) { $0.show(saying: ["18 de lenta y 4 de rápida"]) },
-                "voiceAlert": picture(then: { $0.alerts([.init(kind: .low, firedAt: .now.addingTimeInterval(3600))]) })
-                {
-                    _ in
-                },
-                // a tap listens to the made-up sentence
-                "voiceTry": picture { _ in },
+                "voiceAlert": picture(then: { $0.alarms([.init(rings: true, at: nil)]) }) { _ in },
             ]
         }
 

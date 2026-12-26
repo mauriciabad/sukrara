@@ -19,8 +19,8 @@ struct OpenMicrophoneTests {
         _ microphone: OpenMicrophone, _ close: @escaping OpenMicrophone.Close,
         ended: @escaping @Sendable () -> Void = {}
     ) -> OpenMicrophone.Turn {
-        let turn = microphone.asks(ended: ended)
-        #expect(microphone.opens(turn, close))
+        let turn = microphone.asks(close, ended: ended)
+        #expect(microphone.opens(turn))
         return turn
     }
 
@@ -157,46 +157,69 @@ struct OpenMicrophoneTests {
         #expect(microphone.isOpen == !closes)
     }
 
-    @Test("an alert between the tap and the microphone: iOS is answered in the same turn, and it never opens")
+    @Test("an alert between the tap and the microphone: it never opens")
     func beforeItOpens() {
         let microphone = OpenMicrophone(), ended = Count()
-        let turn = microphone.asks { ended.add() }
+        let turn = microphone.asks({ $0() }) { ended.add() }
         #expect(microphone.isOpen)
         #expect(!microphone.isListening)
         var told: [UNNotificationPresentationOptions] = []
         microphone.closes(before: Self.shown, rings: true) { told.append($0) }
         #expect(told == [Self.shown])
         #expect(ended.value == 1)
-        #expect(!microphone.opens(turn) { _ in Issue.record("it never opened") })
+        #expect(!microphone.opens(turn))
         #expect(!microphone.isOpen)
         // the next tap is another one
-        let next = microphone.asks {}
-        #expect(!microphone.opens(turn) { _ in })
-        #expect(microphone.opens(next) { $0() })
+        let next = microphone.asks({ $0() }) {}
+        #expect(!microphone.opens(turn))
+        #expect(microphone.opens(next))
         #expect(microphone.isListening)
+    }
+
+    @Test("tapped again while the last one still closes: an alert waits for that one too")
+    func twoTurns() async throws {
+        let microphone = OpenMicrophone(patience: 5), told = Told(), queue = DispatchQueue(label: "microphone")
+        let close: OpenMicrophone.Close = { closed in queue.async(execute: closed) }
+        let first = Self.open(microphone, close)
+        queue.async { Thread.sleep(forTimeInterval: 0.3) }
+        close { microphone.isClosed(first) }
+        _ = microphone.asks(close) {}
+        microphone.closes(before: Self.shown, rings: true) { told.take($0) }
+        try await told.wait()
+        #expect(told.all == [Self.shown])
+        #expect(try #require(told.first) >= .milliseconds(250))
     }
 
     @Test("an alert at the very moment of opening: either it is closed for it, or it never opens")
     func whileItOpens() async throws {
         for _ in 0..<300 {
-            let microphone = OpenMicrophone(patience: 5), closed = Count(), opened = Count(), told = Told()
-            let turn = microphone.asks {}
+            let microphone = OpenMicrophone(patience: 5), hears = Mutex(false), told = Told()
+            let turn = microphone.asks(
+                { done in
+                    hears.withLock { $0 = false }
+                    done()
+                }, ended: {})
             async let opening: Void = Task.detached {
-                if microphone.opens(
-                    turn,
-                    { done in
-                        closed.add(); done()
-                    })
-                {
-                    opened.add()
-                }
+                // what opens it is asked under the same lock as what closes it, as on the microphone's own queue
+                hears.withLock { if microphone.opens(turn) { $0 = true } }
             }.value
             async let alert: Void = Task.detached { microphone.close { told.add() } }.value
             _ = await (opening, alert)
             #expect(told.added == 1)
-            #expect(opened.value == closed.value, "never open behind the alert")
+            #expect(!hears.withLock { $0 }, "never open behind the alert")
             #expect(!microphone.isOpen)
         }
+    }
+
+    @Test("whoever shows the microphone hears of an alert's sound, open or not")
+    func tells() {
+        let microphone = OpenMicrophone(), sounds = Count()
+        microphone.tells { sounds.add() }
+        microphone.closes(before: [.list], rings: false) { _ in }
+        #expect(sounds.value == 0)
+        microphone.closes(before: Self.shown, rings: true) { _ in }
+        #expect(sounds.value == 1)
+        #expect(microphone.soundsUntil > .now)
     }
 
     @Test("what makes no sound doesn't end what somebody is saying")

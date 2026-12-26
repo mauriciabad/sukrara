@@ -12,7 +12,7 @@ nonisolated extension LocalizedStringResource {
 }
 
 /// What the form says about dictation, in App/Texts/Voice.xcstrings.
-enum SaidWords {
+nonisolated enum SaidWords {
     private static func t(_ text: LocalizedStringResource) -> String { String(localized: text) }
 
     static func problem(_ problem: TreatmentDictation.Problem, language: String) -> String {
@@ -55,23 +55,22 @@ enum SaidWords {
         }
     }
 
-    /// At an amount that isn't what this person usually logs.
-    static func odd(_ odd: OddAmount, _ kind: Treatment.Kind, _ amount: String) -> String {
-        let (rapid, long) = (t(.voice("rapid")), t(.voice("long-acting")))
+    /// At an amount that isn't what this person usually logs. `aloud`: a voice reads "18u" as letters.
+    static func odd(_ odd: OddAmount, _ kind: Treatment.Kind, _ number: String, aloud: Bool = false) -> String {
+        let kinds = [t(.voice("rapid")), t(.voice("long-acting"))]
+        let (own, other) = kind == .long ? (kinds[1], kinds[0]) : (kinds[0], kinds[1])
+        let units = number == "1" ? t(.voice("1 unit")) : t(.voice("\(number) units"))
+        let amount = aloud ? units : "\(number)u"
         return switch odd {
         case .far: t(.voice("Not your usual amount"))
-        case .otherInsulin:
-            t(
-                .voice(
-                    "\("\(amount)u") of \(kind == .long ? long : rapid)? That's what you usually take of \(kind == .long ? rapid : long)"
-                ))
+        case .otherInsulin: t(.voice("\(amount) of \(own)? That's what you usually take of \(other)"))
         }
     }
 
     static var checkFirst: String { t(.voice("Check what was filled in, then save")) }
 
     /// VoiceOver, once the microphone is closed: what the form holds now, or what went wrong.
-    static func spoken(_ voice: PhoneVoice) -> String {
+    @MainActor static func spoken(_ voice: PhoneVoice) -> String {
         let dictation = voice.dictation
         let problem = dictation.problem.map { problem($0, language: SpokenLanguage.name(dictation.language)) }
         guard let form = dictation.form else { return problem ?? "" }
@@ -82,7 +81,7 @@ enum SaidWords {
         let time =
             form.when.pick == .now ? nil : Words.time(form.when.shown(now: Int64(Date.now.timeIntervalSince1970)))
         let why = form.unclear.flatMap { $0.why == .odd ? nil : self.why($0.why, $0.words, in: dictation.language) }
-        let odd = form.odd.map { kind, odd in self.odd(odd, kind, text(kind, form.fields)) }
+        let odd = form.odd.map { kind, odd in self.odd(odd, kind, text(kind, form.fields), aloud: true) }
         return ([problem] + amounts + [time] + odd + form.otherTime.map(otherTime) + [why])
             .compactMap(\.self).joined(separator: ". ")
     }

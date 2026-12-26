@@ -69,12 +69,19 @@ struct PhoneVoiceTests {
             voice = PhoneVoice(
                 listener: self.listener, microphone: microphone, language: "es", numbers: Locale(identifier: "es_ES"),
                 usual: { UsualAmounts() },
-                patience: .init(first: silence, last: silence, most: .seconds(25), reading: reading))
+                patience: .init(first: silence, last: silence, most: .seconds(25), reading: reading), reading: reading)
         }
+
+        /// iOS is about to sound an alert.
+        func alert() { microphone.closes(before: [.banner, .sound], rings: true) { _ in } }
 
         /// What was said shows, as `onChange` puts it there a moment later.
         func look() {
-            if let form = voice.dictation.form { shown = SaidForm(fields: form.fields, when: form.when) }
+            guard let form = voice.dictation.form, form.fields != shown.fields || form.when != shown.when else {
+                return
+            }
+            shown = SaidForm(fields: form.fields, when: form.when)
+            voice.shows()
         }
 
         func press() { voice.press(shown) }
@@ -151,11 +158,49 @@ struct PhoneVoiceTests {
         try await page.heard("", "18")
         page.save()
         #expect(page.voice.isSaving)
-        page.voice.dictation.cancel()
+        page.voice.drop()
         page.voice.left()
-        try await page.until("✓ is answered") { !page.voice.isSaving }
         try await Task.sleep(for: .milliseconds(100))
         #expect(page.stored.isEmpty)
+    }
+
+    @Test("✓ and ✕ before anything else had its turn: nothing is saved")
+    func droppedAtOnce() async throws {
+        let page = Page(SyntheticListener([[Self.sentence]]))
+        page.press()
+        try await page.heard("4", "18")
+        await page.voice.dictation.finish()
+        try await Task.sleep(for: .milliseconds(80))
+        page.save()
+        page.voice.drop()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(page.stored.isEmpty)
+    }
+
+    @Test("understood long ago, but only just on the screen: not saved yet")
+    func shownLate() async throws {
+        let page = Page(SyntheticListener([[Self.sentence]]))
+        page.press()
+        try await page.until("understood") { page.voice.dictation.form?.fields.rapid == "4" }
+        await page.voice.dictation.finish()
+        // the screen had no turn for a while
+        try await Task.sleep(for: .milliseconds(120))
+        page.look()
+        page.save()
+        try await page.until("✓ is answered") { !page.voice.isSaving }
+        #expect(page.stored.isEmpty)
+        #expect(page.voice.checksFirst)
+    }
+
+    @Test("the form goes while a language is being downloaded: that ends too")
+    func downloadEnds() async throws {
+        let words = SyntheticListener(ready: ["es": .needsDownload], pace: .seconds(5))
+        let page = Page(words)
+        page.press()
+        try await page.until("it asks") { page.voice.dictation.problem == .needsDownload }
+        page.voice.dictation.download()
+        page.voice.left()
+        #expect(page.voice.dictation.state == .off)
     }
 
     @Test("an alert while ✓ waits: nothing is saved, and what was heard stays to be looked at")
@@ -166,7 +211,7 @@ struct PhoneVoiceTests {
         page.press()
         try await page.heard("", "18")
         page.save()
-        page.voice.alerts([.init(kind: .low, firedAt: .now)])
+        page.alert()
         try await page.until("✓ is answered") { !page.voice.isSaving }
         #expect(page.stored.isEmpty)
         #expect(page.shown.fields.long == "18")
@@ -209,21 +254,17 @@ struct PhoneVoiceTests {
     @Test("an alert that begins closes the microphone at once; what was heard stays, and it says so")
     func alertBegins() async throws {
         let page = Page(SyntheticListener([["18 de lenta y"]]))
-        page.voice.alerts([.init(kind: .high, firedAt: .now.addingTimeInterval(-600))])
-        #expect(!page.voice.isAlertSounding, "one that has been up for a while makes no sound now")
         page.press()
         try await page.heard("", "18")
         #expect(page.microphone.isOpen)
-        page.voice.alerts([
-            .init(kind: .high, firedAt: .now.addingTimeInterval(-600)), .init(kind: .low, firedAt: .now),
-        ])
+        page.alert()
         #expect(!page.microphone.isOpen)
         #expect(!page.listener.isOpen)
         try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
         #expect(page.voice.dictation.sentence == "18 de lenta y")
         #expect(page.shown.fields.long == "18")
         // not over its sound
-        #expect(page.voice.isAlertSounding)
+        try await page.until("the button says so") { page.voice.isAlertSounding }
         page.press()
         #expect(!page.voice.dictation.isOn)
         #expect(!page.microphone.isOpen)
@@ -263,14 +304,6 @@ struct PhoneVoiceTests {
         page.voice.left()
     }
 
-    @Test("an alert's sound is over after some seconds: the microphone can be pressed again")
-    func soundIsOver() async throws {
-        let page = Page(SyntheticListener())
-        page.voice.alerts([.init(kind: .low, firedAt: .now.addingTimeInterval(0.3 - OpenMicrophone.sounding))])
-        #expect(page.voice.isAlertSounding)
-        try await page.until("over") { !page.voice.isAlertSounding }
-    }
-
     @Test("an alert while iOS still asks about the microphone: it doesn't open afterwards", arguments: [true, false])
     func alertWhileAsking(isNotification: Bool) async throws {
         let words = SyntheticListener([["18 de lenta"]], microphone: .notAsked)
@@ -285,7 +318,7 @@ struct PhoneVoiceTests {
             page.microphone.closes(before: [.banner, .sound], rings: true) { _ in isAnswered = true }
             #expect(isAnswered, "there was nothing to close: in the same turn")
         } else {
-            page.voice.alerts([.init(kind: .low, firedAt: .now)])
+            page.voice.alarms([.init(rings: false, at: .now.addingTimeInterval(2))])
         }
         page.listener.allow()
         try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
@@ -301,14 +334,19 @@ struct PhoneVoiceTests {
     func left() async throws {
         let page = Page(SyntheticListener([["18 de lenta"]]))
         page.press()
-        page.voice.covered()
+        page.voice.covered(true)
         #expect(page.voice.dictation.isOn, "nothing is open yet")
+        page.voice.covered(false)
         try await page.heard("", "18")
-        page.voice.covered()
+        page.voice.covered(true)
         #expect(!page.microphone.isOpen)
         try await page.until("the page is told") { !page.voice.dictation.isOn }
         page.press()
-        try await page.until("open again") { page.microphone.isOpen }
+        try await page.until("it doesn't open behind what covers it") { page.voice.dictation.problem == .interrupted }
+        #expect(!page.listener.isOpen)
+        page.voice.covered(false)
+        page.press()
+        try await page.until("open again") { page.listener.isOpen }
         page.voice.left()
         #expect(!page.microphone.isOpen)
         #expect(!page.voice.dictation.isOn)

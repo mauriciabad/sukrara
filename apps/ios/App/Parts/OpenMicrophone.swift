@@ -27,15 +27,16 @@ nonisolated final class OpenMicrophone: Sendable {
 
     private struct State {
         var turn: Turn = 0
-        /// Somebody tapped the microphone: it counts as open from then on.
-        var isOpen = false
-        /// Set once it may really open.
+        /// Set from the tap on: it counts as open from then on.
         var close: Close?
+        /// It was let open.
+        var isListening = false
         /// Told once, when it is closed from here.
         var ended: (@Sendable () -> Void)?
         /// It was closed from here: this opening never comes to an end.
         var isOvertaken = false
         var soundsUntil = Date.distantPast
+        var sounds: (@Sendable () -> Void)?
     }
 
     private let state = Mutex(State())
@@ -56,36 +57,40 @@ nonisolated final class OpenMicrophone: Sendable {
     }
 
     /// From the tap on.
-    var isOpen: Bool { state.withLock { $0.isOpen } }
+    var isOpen: Bool { state.withLock { $0.close != nil } }
 
     /// It opens or has opened: iOS's own question about the microphone was answered before.
-    var isListening: Bool { state.withLock { $0.isOpen && $0.close != nil } }
+    var isListening: Bool { state.withLock { $0.close != nil && $0.isListening } }
 
     /// Until when the alert that iOS was last told to sound is sounding.
     var soundsUntil: Date { state.withLock { $0.soundsUntil } }
 
-    /// The microphone was tapped. `ended`: it was closed from here, not by whoever opened it.
-    func asks(ended: @escaping @Sendable () -> Void) -> Turn {
+    /// `sounds`: iOS was told to sound an alert, whether a microphone is open or not.
+    func tells(_ sounds: @escaping @Sendable () -> Void) { state.withLock { $0.sounds = sounds } }
+
+    /// The microphone was tapped. `close` closes it, and waits for the one before it if that is still closing. `ended`: it was
+    /// closed from here, not by whoever opened it.
+    func asks(_ close: @escaping Close, ended: @escaping @Sendable () -> Void) -> Turn {
         state.withLock {
             $0.turn += 1
-            $0.isOpen = true
-            $0.close = nil
+            $0.close = close
+            $0.isListening = false
             $0.ended = ended
             $0.isOvertaken = false
             return $0.turn
         }
     }
 
-    /// Whether `turn`'s microphone may open now, to be closed by `close`. false: an alert was faster, and it mustn't.
-    func opens(_ turn: Turn, _ close: @escaping Close) -> Bool {
+    /// Whether `turn`'s microphone may open now. false: an alert was faster, and it mustn't.
+    func opens(_ turn: Turn) -> Bool {
         let mayOpen = state.withLock {
-            guard $0.turn == turn, $0.isOpen, !$0.isOvertaken else { return false }
-            $0.close = close
+            guard $0.turn == turn, $0.close != nil, !$0.isOvertaken else { return false }
+            $0.isListening = true
             return true
         }
         guard mayOpen else { return false }
         Self.later(longest) { [weak self] in
-            guard let self, state.withLock({ $0.turn == turn && $0.isOpen }) else { return }
+            guard let self, state.withLock({ $0.turn == turn && $0.close != nil }) else { return }
             self.close()
         }
         return true
@@ -95,7 +100,6 @@ nonisolated final class OpenMicrophone: Sendable {
     func isClosed(_ turn: Turn) {
         state.withLock {
             guard $0.turn == turn else { return }
-            $0.isOpen = false
             $0.close = nil
             $0.ended = nil
         }
@@ -104,19 +108,18 @@ nonisolated final class OpenMicrophone: Sendable {
     /// An alert, or the page left the front: it closes now, and one that is only about to open never does. `then` once it is
     /// closed, at once when none is open.
     func close(then: @escaping @Sendable () -> Void = {}) {
-        let (turn, isOpen, close, ended) = state.withLock { state in
+        let (turn, close, ended) = state.withLock { state in
             defer {
                 state.ended = nil
                 state.isOvertaken = true
             }
-            return (state.turn, state.isOpen, state.close, state.ended)
+            return (state.turn, state.close, state.ended)
         }
-        guard isOpen else { return then() }
-        let closed: @Sendable () -> Void = { [weak self] in
+        guard let close else { return then() }
+        close { [weak self] in
             self?.isClosed(turn)
             then()
         }
-        if let close { close(closed) } else { closed() }
         ended?()
     }
 
@@ -130,10 +133,22 @@ nonisolated final class OpenMicrophone: Sendable {
         _ answer: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         guard rings else { return answer(options) }
-        state.withLock { $0.soundsUntil = max($0.soundsUntil, .now.addingTimeInterval(Self.sounding)) }
+        let sounds = state.withLock {
+            $0.soundsUntil = max($0.soundsUntil, .now.addingTimeInterval(Self.sounding))
+            return $0.sounds
+        }
+        defer { sounds?() }
         guard isOpen else { return answer(options) }
         nonisolated(unsafe) let answer = answer
-        let once = Once { [onMain] in onMain { answer(options) } }
+        let asked = ContinuousClock.now
+        let once = Once { [onMain] in
+            #if DEBUG
+                // for the check on a real iPhone (docs/QA.md Q41): how long does a microphone take to close?
+                AppLog.alerts.debug(
+                    "an alert waited \(ContinuousClock.now - asked, privacy: .public) for the microphone")
+            #endif
+            onMain { answer(options) }
+        }
         Self.later(patience) { once() }
         close { once() }
     }

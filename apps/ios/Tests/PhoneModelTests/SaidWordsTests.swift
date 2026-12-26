@@ -39,6 +39,15 @@ struct SaidWordsTests {
         for reason in OddAmount.allCases { try check(SaidWords.odd(reason, .rapid, "18"), odd[reason.rawValue]) }
     }
 
+    /// Siri and the alerts' fields say the same words: there is one copy.
+    @Test func everywhereTheSame() {
+        #expect(QuickWords.why(.unknown, "x y") == SaidWords.why(.unknown, "x y", in: "en"))
+        #expect(
+            QuickWords.odd(Dose(kind: .long, amount: 4, at: 0, odd: OddAmount.otherInsulin.rawValue))
+                == "4 units of long-acting? That's what you usually take of rapid")
+        #expect(QuickWords.odd(Dose(kind: .long, amount: 4, at: 0)) == nil)
+    }
+
     private static func key(_ text: String) -> String { text.replacing(/\{\w+\}/, with: "%@") }
 
     private func json(_ url: URL) throws -> [String: Any] {

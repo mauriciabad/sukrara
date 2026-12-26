@@ -51,29 +51,26 @@ extension View {
 
 private struct GivesWay: ViewModifier {
     let voice: PhoneVoice?
-    @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: model.alerts.active, initial: true) { voice?.alerts(model.alerts.active) }
             .task(id: voice == nil) {
                 guard let voice else { return }
-                voice.alerts(model.alerts.active)
                 voice.alarms(((try? AlarmManager.shared.alarms) ?? []).map(\.asKnown))
                 for await alarms in AlarmManager.shared.alarmUpdates { voice.alarms(alarms.map(\.asKnown)) }
             }
             .onChange(of: phase) {
-                switch phase {
-                case .inactive: voice?.covered()
-                case .background: voice?.left()
-                default: break
-                }
+                voice?.covered(phase != .active)
             }
-            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { note in
+            // told on a thread of its own
+            .onReceive(
+                NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+                    .receive(on: DispatchQueue.main)
+            ) { note in
                 let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                     .flatMap(AVAudioSession.RouteChangeReason.init)
-                if reason == .newDeviceAvailable || reason == .oldDeviceUnavailable { voice?.covered() }
+                if reason == .newDeviceAvailable || reason == .oldDeviceUnavailable { OpenMicrophone.shared.close() }
             }
             .onDisappear { voice?.left() }
             // begun and ended: felt, for the eyes may be elsewhere
@@ -93,9 +90,7 @@ extension Alarm {
 
 /// The row of an amount that was said: tinted, to be looked at before ✓.
 struct SaidBackground: View {
-    let isOn: Bool
-
     var body: some View {
-        Color(uiColor: .secondarySystemGroupedBackground).overlay(isOn ? Color.accentColor.opacity(0.16) : .clear)
+        Color(uiColor: .secondarySystemGroupedBackground).overlay(Color.accentColor.opacity(0.16))
     }
 }

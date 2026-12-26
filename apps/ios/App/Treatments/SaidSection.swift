@@ -134,7 +134,10 @@ struct SaidRow: View {
                     "From Apple, once: a few minutes and up to 1 GB. After that this iPhone understands it by itself."))
             Button(.voice("Download")) { dictation.download() }.buttonStyle(.borderless)
         case .some(let problem): Said(problem, dictation.language)
-        case nil:
+        case nil: EmptyView()
+        }
+        // while somebody speaks the rest of the sentence may still answer it
+        if !dictation.isOn {
             if let unclear = dictation.form?.unclear, unclear.why != .odd {
                 SaidLine(text: SaidWords.why(unclear.why, unclear.words, in: dictation.language))
             }

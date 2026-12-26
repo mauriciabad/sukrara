@@ -36,6 +36,8 @@ struct AmountsEditor: View {
         var date: Date
         /// The fields as the form opened with them.
         let opened: TreatmentForm.Fields
+        /// Saying a new treatment; nil = it isn't offered.
+        var voice: PhoneVoice?
 
         init(_ job: TreatmentJob) {
             switch job {
@@ -69,8 +71,6 @@ struct AmountsEditor: View {
     @State private var readsPen = false
     /// What a pen logged near the insulin that was typed: asked about before any of it is saved.
     @State private var pens: PenDoubles?
-    /// Saying a new treatment; nil = it isn't offered.
-    @State private var voice: PhoneVoice?
     /// How high the sentence and what is said about it are.
     @State private var saidHeight: CGFloat = 0
     @FocusState private var focus: Treatment.Kind?
@@ -82,6 +82,7 @@ struct AmountsEditor: View {
     private var opened: TreatmentForm.Fields { typed.opened }
     private var moment: Moment { typed.moment }
     private var date: Date { typed.date }
+    private var voice: PhoneVoice? { typed.voice }
 
     var body: some View {
         NavigationStack {
@@ -96,7 +97,7 @@ struct AmountsEditor: View {
                     Section {
                         ForEach(amounts, id: \.self) { kind in
                             AmountRow(kind: kind, text: amount(kind), focus: $focus, odd: said?.odd[kind])
-                                .listRowBackground(SaidBackground(isOn: said?.filled.contains(kind) == true))
+                                .listRowBackground(said?.filled.contains(kind) == true ? SaidBackground() : nil)
                         }
                     } footer: {
                         if let missing {
@@ -130,7 +131,7 @@ struct AmountsEditor: View {
             .contentMargins(.top, 8, for: .scrollContent)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaBar(edge: .bottom, alignment: .trailing) {
+            .safeAreaInset(edge: .bottom, alignment: .trailing) {
                 if let voice {
                     MicrophoneButton(voice: voice) {
                         // the keyboard leaves: there is nothing to type while one speaks
@@ -144,7 +145,7 @@ struct AmountsEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .cancel) {
-                        voice?.dictation.cancel()
+                        voice?.drop()
                         dismiss()
                     }
                 }
@@ -165,6 +166,7 @@ struct AmountsEditor: View {
         .problemAlert($problem)
         .readsPen($readsPen, carbs: fields.carbs) {
             // the page of the pen has logged the carbs too
+            voice?.typed()
             fields.carbs = ""
             if fields == TreatmentForm.Fields() { close() }
         }
@@ -173,7 +175,7 @@ struct AmountsEditor: View {
         .onAppear { focus = first }
         .onChange(of: fields) { wantsMore = false }
         .listens(voice)
-        .onAppear { if !isEditing, voice == nil { voice = makesVoice(model) } }
+        .onAppear { if !isEditing, voice == nil { typed.voice = makesVoice(model) } }
         .onChange(of: said) { _, said in if let said { take(said) } }
         .animation(reduceMotion ? nil : .snappy, value: said)
         .animation(reduceMotion ? nil : .snappy, value: voice?.dictation.isShown)
@@ -189,6 +191,7 @@ struct AmountsEditor: View {
 
     private func take(_ said: SaidForm) {
         fields = said.fields
+        voice?.shows()
         switch said.when.pick {
         case .now: typed.moment = .now
         case .ago(let minutes): typed.moment = .ago(minutes)
@@ -205,8 +208,7 @@ struct AmountsEditor: View {
         Binding {
             value.wrappedValue
         } set: {
-            guard $0 != value.wrappedValue else { return }
-            voice?.typed()
+            if $0 != value.wrappedValue { voice?.typed() }
             value.wrappedValue = $0
         }
     }
