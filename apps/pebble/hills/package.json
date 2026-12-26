@@ -30,7 +30,99 @@
       "ANSWER": 3
     },
     "resources": {
-      "media": []
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "MENU_ICON",
+          "file": "images/menu_bw.png",
+          "menuIcon": true,
+          "memoryFormat": "1Bit",
+          "targetPlatforms": [
+            "aplite",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "MENU_ICON",
+          "file": "images/menu_color.png",
+          "targetPlatforms": [
+            "basalt",
+            "chalk",
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "F_70",
+          "file": "fonts/fredoka.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "F_54",
+          "file": "fonts/fredoka.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_72",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_60",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_54",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_48",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI-]",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint"
+          ]
+        }
+      ]
     },
     "companionApp": {
       "android": {

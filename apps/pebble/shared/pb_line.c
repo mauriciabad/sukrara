@@ -47,7 +47,7 @@ void parts_at(const Part *p, int n, int x, int y, int at, int font, GColor c, GC
   for (int i = 0; i < n; i++, p++) {
     if (i) x += gap(p, font);
     if (p->icon >= 0) {
-      icon(p->icon, x + s / 2, y, s, own && p->icon == I_DROP ? kcol(RAPID) : own && p->icon == I_STATE ? SOFT : c, ground);
+      line_icon(p->icon, x + s / 2, y, s, own && p->icon == I_DROP ? kcol(RAPID) : own && p->icon == I_STATE ? SOFT : c, ground);
     } else if (p->mark >= 0) {
       markc(p->mark, x + s / 2, y, s - 1, own ? kcol(p->mark) : c);
     }

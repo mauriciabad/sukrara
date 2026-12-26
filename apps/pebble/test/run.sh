@@ -7,6 +7,7 @@
 set -e
 here="$(cd "$(dirname "$0")/.." && pwd)"
 python3 "$here/tools/gen.py" --check
+python3 "$here/tools/verify_pbw.py" --icons
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 ${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-deprecated-declarations -fsanitize=address,undefined -fno-sanitize-recover=all \

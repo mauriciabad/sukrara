@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.data.libreview.LibreViewLogin
 import app.mauri.sukrara.core.data.libreview.LibreViewStatus
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.medtrum.EasyView
+import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -630,9 +631,6 @@ class IntegrationsModule(
             if (open) pump.onStart { emit(none) } else flowOf(none)
         }
 
-    /** What Sukrara on a watch signs with: one instance for every link, or two would each make a key of their own the first time. */
-    private val watchKey = WatchKey(secure, clock)
-
     /** Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback (docs/43, docs/47). */
     val aura =
         GarminLink(
@@ -646,7 +644,9 @@ class IntegrationsModule(
             log,
             sensor = sensor,
             entries = watchEntries,
-            key = watchKey,
+            // no key yet, as in every version so far: a Garmin watch logs and mutes once Connect IQ has the watch app that says what
+            // waited for the key (#429). Opened in a commit of its own then: WatchKey(secure, clock)
+            key = null,
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
@@ -688,7 +688,7 @@ class IntegrationsModule(
             dispatchers.io,
             log,
             entries = watchEntries,
-            key = watchKey,
+            key = WatchKey(secure, clock, SecretName.PEBBLE_WATCH),
             alerts = alertControls,
             memory = pebbleMemory,
             locked = phoneLocked,

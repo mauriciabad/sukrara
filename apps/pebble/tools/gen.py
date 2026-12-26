@@ -12,7 +12,7 @@ decoder together.
 
   apps/pebble/gen/sk_payload.{h,c}   the payload as C structs and the decoder
   apps/pebble/gen/sk_contract.h      the freshness steps, the message keys, the watch's requests and the phone's answers
-  apps/pebble/gen/sk_words.h, .c     apps/pebble/words.json, English and Spanish
+  apps/pebble/gen/sk_words.[hc]      apps/pebble/words.json, English and Spanish
   apps/pebble/gen/sk_cases.{h,c}     the contracts' cases as C data (test/check.c runs them)
   apps/pebble/plugin/gen/contract.js what the plugin's rules need
   …/integrations/pebble/PebblePlan.kt   what the phone's packer walks
@@ -375,8 +375,9 @@ def pack(m, p, also=None):
             if k in m["packed"]["also"].get(p["p"], []) and k not in whole:
                 raise Stop("%s needs %s here (packed.json 'also')" % (p["p"], k))
             put(o, n, whole.get(k), p["sent"], k)
-    if len(o.b) > m["packed"]["message"]:
-        raise Stop("%d bytes: over packed.json 'message'" % len(o.b))
+    most = "faceMessage" if p["p"] == "face" else "message"
+    if len(o.b) > m["packed"][most]:
+        raise Stop("%d bytes: over packed.json '%s'" % (len(o.b), most))
     return bytes(o.b)
 
 
@@ -563,7 +564,7 @@ class C:
         if t == "list":
             of = n["of"]
             if of["t"] == "ascii":
-                return "char %s[%d][%d];\n  uint8_t %s_n;" % (c, n["max"], of["n"], c)
+                return "char %s[SK_IDS(%d)][%d];\n  uint8_t %s_n;" % (c, n["max"], of["n"], c)
             return "%s %s[%d];\n  uint8_t %s_n;" % (self.ctype(of), c, n["max"], c)
         if t == "hex":
             return "uint8_t %s[%d];\n  uint8_t %s_on;" % (c, n["n"], c)
@@ -677,7 +678,8 @@ class C:
             i = "i%d" % (to.count("[") + 1)
             of = n["of"]
             fixed = t == "list" and n["fixed"]
-            out = ["%s_n = %s;" % (to, n["max"] if fixed else "rd_most(r, %d)" % n["max"]),
+            most = "SK_IDS(%d)" % n["max"] if of["t"] == "ascii" else n["max"]
+            out = ["%s_n = %s;" % (to, most if fixed else "rd_most(r, %s)" % most),
                    "for (int %s = 0; %s < %s_n; %s++) {" % (i, i, to, i)]
             each = self.read("%s[%s]" % (to, i), of)
             out += ["  " + l for l in each] + ["}"]
@@ -766,10 +768,12 @@ def c_payload(m):
         "#define SK_NEVER (-1) // an `until` without an end",
         "#define SK_HEAD %d // the bytes that never move: version, profile, sent, unit, bands, the glucose's time and value" % HEAD,
         "#define SK_MESSAGE %d // the longest message" % m["packed"]["message"],
+        "#define SK_FACE_MESSAGE %d // a face's" % m["packed"]["faceMessage"],
         "enum { " + ", ".join("SK_PROFILE_%s = %d" % (p.upper(), i) for i, p in enumerate(PROFILES)) + " };",
         "#ifndef SK_PROFILES",
         "#define SK_PROFILES 7 // which profiles this build reads, a bit each",
         "#endif",
+        "#define SK_IDS(n) (SK_PROFILES == 1 ? 1 : n) // a face writes nothing: its treatments come without their ids",
         "typedef struct {",
         "  const char *s; // not ended by a 0",
         "  uint16_t n;",
@@ -1258,7 +1262,7 @@ def kotlin(m):
     out += "internal object PebblePlan {\n"
     out += "    /** The packed form's version, and the payload's it carries. */\n"
     out += "    const val VERSION = %d\n    const val PAYLOAD = %d\n" % (m["version"], m["payload"])
-    out += "    const val HEAD = %d\n    const val MESSAGE = %d\n" % (HEAD, p["message"])
+    out += "    const val HEAD = %d\n    const val MESSAGE = %d\n    const val FACE_MESSAGE = %d\n" % (HEAD, p["message"], p["faceMessage"])
     out += "\n    /** The messages' keys. */\n" + "".join("    const val KEY_%s = %d\n" % kv for kv in p["keys"].items())
     out += "\n    val profiles = listOf(%s)\n" % ", ".join(map(json.dumps, PROFILES))
     out += "\n    /** Keys a profile has here beside its own: they must be given. */\n"
@@ -1289,20 +1293,36 @@ def c_words(read):
     of it in Spanish; what stands in brackets is in the name only"""
     w = load(read, WORDS)
     names = ["SK_W_" + re.sub(r"[^A-Z0-9]+", "_", k.upper()).strip("_") for k in w]
-    h = c_header([
-        "// words.json, in the watch's language: Spanish when it is set to it, else English",
-        "#include <pebble.h>",
-        "enum { " + ", ".join(names) + " };",
-        "extern const char *const sk_words_en[], *const sk_words_es[];",
-        "static inline bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), \"es\", 2); }",
-        "static inline const char *sk_word(int w) { return (sk_spanish() ? sk_words_es : sk_words_en)[w]; }",
-    ])
-    app = list(w).index(APP_WORDS)
-    c = "".join("// %s\n" % l for l in HEADER) + "// " + NOTE + "\n#include \"sk_payload.h\"\n" + "".join(
-        "extern const char *const %s[];\nconst char *const %s[] = {\n    %s,\n#if SK_PROFILES & 2\n    %s,\n#endif\n};\n"
-        % (n, n, ", ".join(map(cstr, v[:app])), ", ".join(map(cstr, v[app:])))
-        for n, v in (("sk_words_en", [re.sub(r" \([^()]*\)$", "", k) for k in w]), ("sk_words_es", list(w.values()))))
-    return h, c
+    twice = {n for n in names if names.count(n) > 1}
+    if twice:
+        raise SystemExit("words.json: %s twice, once letters and digits alone are left" % ", ".join(sorted(twice)))
+    app = list(w).index(APP_WORDS)  # not there for who doesn't have them, so that using one is an error of the compiler
+    row = lambda k, v: "    {%s, %s}," % (cstr(re.sub(r" \([^()]*\)$", "", k)), cstr(v))
+    rows = [row(k, v) for k, v in w.items()]
+    only = lambda lines: ["#if SK_PROFILES & 2", *lines, "#endif"]
+    return c_header(["// words.json, in the watch's language: Spanish when it is set to it, else English"]
+                    + wrap("enum { ", names[:app], ",") + only(wrap("  ", names[app:], ",")) + ["};"]
+                    + ["const char *sk_word(int w);", "// whether that is Spanish", "bool sk_spanish(void);"]) \
+        .replace("#pragma once\n", "#pragma once\n#include <stdbool.h>\n\n#include \"sk_payload.h\"\n"), \
+        "".join("// %s\n" % h for h in HEADER) + "// " + NOTE + "\n" + "\n".join([
+            '#include "sk_words.h"', "", "#include <pebble.h>", "",
+            "static const char *const s_words[][2] = {",
+            *rows[:app], *only(rows[app:]),
+            "};",
+            'bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), "es", 2); }',
+            "const char *sk_word(int w) { return s_words[w][sk_spanish()]; }", ""])
+
+
+def wrap(start, words, end):
+    """[words] between commas, in lines of at most 140 characters"""
+    out, line = [], start
+    for i, w in enumerate(words):
+        w += "," if i < len(words) - 1 else end
+        if len(line) + len(w) > 138:
+            out.append(line.rstrip())
+            line = "  "
+        line += w + " "
+    return out + [line.rstrip()]
 
 
 def plugin(read, m):

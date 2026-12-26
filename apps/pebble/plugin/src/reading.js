@@ -23,8 +23,22 @@ var Reading = (function () {
   function mmol(v) { return Math.floor(v / CONTRACT.factor * 10 + 0.5) / 10; }
   function text(v, unit) { return v < 40 ? 'LO' : v > 400 ? 'HI' : unit === 'mmol' ? mmol(v).toFixed(1) : String(v); }
 
-  function level(b, v) {
-    return v <= b[0] ? 'very_low' : v < b[1] ? 'low' : v < b[3] ? 'in_range' : v < b[4] ? 'high' : v < b[5] ? 'very_high' : 'extremely_high';
+  // sk_level's numbers: under zero is low, over it high
+  var LEVELS = ['very_low', 'low', 'in_range', 'high', 'very_high', 'extremely_high'];
+  function level(b, v) { return v <= b[0] ? -2 : v < b[1] ? -1 : v < b[3] ? 0 : v < b[4] ? 1 : v < b[5] ? 2 : 3; }
+  function levelName(n) { return LEVELS[n + 2]; }
+
+  // THE trend's band, -3 to 3, as the other glucose plugins write it: signs that every font has, and words
+  var SIGNS = ['vv', 'v', '\\', '->', '/', '^', '^^'];
+  var WORDS = ['Falling fast', 'Falling', 'Falling slowly', 'Steady', 'Rising slowly', 'Rising', 'Rising fast'];
+  function sign(band) { return SIGNS[band + 3]; }
+  function words(band) { return WORDS[band + 3]; }
+
+  // the change in 5 minutes that the trend makes, as Sukrara gives it to every other app
+  function delta(rate) { return Math.round(rate * 50) / 10; }
+  function deltaText(rate, unit) {
+    var d = unit === 'mmol' ? rate * 5 / CONTRACT.factor : rate * 5, s = Math.abs(d).toFixed(unit === 'mmol' ? 1 : 0);
+    return (+s === 0 ? '' : d < 0 ? '-' : '+') + s;
   }
 
   // The payload [p] at the phone's clock [now] (s); null when it isn't one of the face's. Another version's is read for its
@@ -36,10 +50,12 @@ var Reading = (function () {
     return {
       unit: p.unit, bands: p.bands, mgdl: g ? g.v : null, time: g ? g.t : null, age: age, oldAt: oldAt,
       look: age === null || age > CONTRACT.gone ? 'gone' : now >= oldAt ? 'struck' : age > CONTRACT.late ? 'late' : 'fresh',
-      rate: g && own ? g.rate : null, deg: g && own ? g.deg : null, double: !!(g && own && Math.abs(g.band) === 3),
+      rate: g && own ? g.rate : null, deg: g && own ? g.deg : null, band: g && own ? g.band : null,
+      double: !!(g && own && Math.abs(g.band) === 3),
       history: g && own ? history(p.hist) : [],
       update: own ? null : p.v > CONTRACT.version ? 'app' : 'phone'
     };
   }
-  return { read: read, text: text, history: history, level: level };
+  return { read: read, text: text, history: history, level: level, levelName: levelName, sign: sign, words: words, delta: delta,
+           deltaText: deltaText };
 })();

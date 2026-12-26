@@ -5915,7 +5915,8 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   whole grams, never rounded), a time the dialog could pick, *Already logged by your pen?* (the watch asks, then *Log
   anyway*), then the log, sync, uploads and the alert runtime's quiet rules like any entry. The next push shows it. A phone
   that couldn't store it (full, failing) gives no answer, so the dose stays on the watch and comes again.
-- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429): made once by the phone, kept with
+- **The key the watch signs with** (`WatchKey`, the secure store's `garmin-watch-key`; #429). **Not given yet**: `IntegrationsModule` opens it once
+  Connect IQ has the watch app that says what waited for it; a Pebble has a key of its own, `pebble-watch-key`. Made once by the phone, kept with
   the time it was made, in every push to the watch app. While it can't be made or read the push still goes (the glucose never
   waits for it), what the watch sends gets no answer and stays on it to come again, the log says why, and the app's row on the Garmin page says *Nothing you log or mute on it reaches this phone ·
   tap Send to try again, or restart the phone*, as a problem; each push asks again by itself. A key damaged for good is made
@@ -6125,6 +6126,8 @@ would do nothing. The page comes to everybody with the version in which `pebble.
   them, *Separate alert notifications* (and Status bar's *Alerts in the notification*) is on by itself, greyed with why; the person's own choice comes back after it.
 - **Other makers' watch faces**: Sukrara's plugin in the Pebble app. It is connected from the plugin's own settings: *Connect* there opens Sukrara, which asks with a number of four digits that both show; *Not now* is the easy answer, Back and a tap
   outside are the same. Only a link that the Pebble app opened is asked about, once, for five minutes. The page ends with what a face can't promise: look at the time, and which faces ask first.
+  It gives the value, alone, with its time or with its trend; the trend as a sign, words, a number or an arrow's picture; the change in 5 minutes; the range as a word and a number; the person's limits; and 3 h for a graph
+  ([PEBBLE-FACES.md](PEBBLE-FACES.md), for who makes faces). From the moment Sukrara would strike a value through it gives none, says so, and empties the arrow. The plugin's page says where to choose, once it is connected.
 - **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
 
 **States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's
@@ -6165,6 +6168,22 @@ out of reach*, *No readings*, *Warming up*, *Sensor ended* → by themselves; lo
 ### Sukrara on the first Pebble
 
 One page (24 KB): the glucose, its trend and the graph. Up and Down: 1, 2 or 3 hours. Select asks the phone again. An alert vibrates and its bell stands beside the range. No logging, no mute.
+
+## Hills and Tilt: the watch faces for a Pebble
+
+Two faces for all seven Pebbles, `apps/pebble/hills` and `tilt`, not in the store yet (#423, [68](68-pebble.md); drawn as [SPEC](../contracts/watchface/pebble/SPEC.md) §4, §5 and §8 say; `test/say.c`, `test/screens`).
+
+- *The person*: looks at the wrist for the time, many times a day, and wants the glucose in the same look, without glasses and without a thought. So the number is as tall as the clock on Hills and taller on Tilt, on its range's colour, with
+  the range as a word and as a shape too (peaks over it, waves under it), and the picture says where it goes before any digit is read.
+- **Hills**: the last 3 hours are the land, with treatments as flags; the sun, at night the moon, stands at the newest reading, and what lies beyond leans with the trend. **Tilt**: the line between clock and glucose leans with the trend.
+- **The line under the number**: the range's word or *Falling fast*, a bell while an alert rings, a mute that covers this side with its time left, the reading's age from 2 minutes; when none of these is there, the pump's active insulin and state, else the last treatment.
+- **An alert**: the watch vibrates and the face changes with it; it has no buttons, so the phone or the watch app answers.
+- **By itself**: dark while Quiet Time is on, the watch's language (English, Spanish), its 12 or 24 hours, the phone's unit. A new reading moves in, in under half a second, by day.
+- **No settings and no permissions**, and nothing of it can go online: it talks to Sukrara on the phone and to nobody else.
+
+**States and exits**: *nothing yet* → *Waiting for your phone*, until the first message. *No sensor* → *Set up Sukrara on your phone*. *Current* → each minute older by itself, also after a restart and without the phone. *Late*, from 2 min → its age. *Old* (the phone says from when, else 5 min) →
+struck through, grey, no range, a hollow ring for the arrow, its age. *20 min without one* → no value: *No readings since…*, *Sensor ended* or *Warming up, ready at…*; back at the first reading. *An alert rings* → over when it ends, is muted or answered on the phone. *Another version of Sukrara* → the
+glucose alone and which one to update. *A timeline event over it* → the date and the land make room, and come back after it.
 
 ## Sukrara on Garmin watches: the app and the data field (the watch)
 

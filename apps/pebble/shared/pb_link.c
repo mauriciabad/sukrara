@@ -167,7 +167,7 @@ void pb_link_open(uint8_t profile, void (*changed)(void)) {
   app_message_register_inbox_received(received);
   app_message_register_outbox_sent(went);
   app_message_register_outbox_failed(failed);
-  app_message_open(dict_calc_buffer_size(2, SK_MESSAGE, RING_BYTES), OUTBOX_BYTES);
+  app_message_open(dict_calc_buffer_size(2, profile == SK_PROFILE_FACE ? SK_FACE_MESSAGE : SK_MESSAGE, RING_BYTES), OUTBOX_BYTES);
   connection_service_subscribe((ConnectionHandlers){.pebble_app_connection_handler = reach});
   pb_link_ask();
 }

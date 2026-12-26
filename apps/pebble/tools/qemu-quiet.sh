@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Pebble emulator without a window, without sound and only on this machine: stands in for qemu-pebble (PEBBLE_QEMU_PATH).
 Q="$HOME/Library/Application Support/Pebble SDK/SDKs/current/toolchain/bin/qemu-pebble"
+[ -x "$Q" ] || Q="$HOME/.local/share/pebble-sdk/SDKs/current/toolchain/bin/qemu-pebble" # Linux
+[ -x "$Q" ] || Q="$(find "$HOME/.local/share/pebble-sdk/SDKs/" -name qemu-pebble -type f 2>/dev/null | head -1)"
 [ -x "$Q" ] || Q=qemu-pebble
 a=()
 for x in "$@"; do

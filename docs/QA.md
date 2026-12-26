@@ -2976,6 +2976,9 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
 - [ ] A question left alone goes away after five minutes; leaving it with Back is a no.
 - [ ] Another maker's face shows the glucose; one with internet access is asked about first. Sukrara stopped: when the value turns old the face
       loses it at its next refresh, or keeps it (many do): the time says so.
+- [ ] The Pebble app's settings, *Complications*: the list of readings under *Health: glucose* with their values beside them, *Glucose with time* chosen first.
+      On Core's *Complication Face* and one of Modern, BlockFace or Tangent: each of the first four readings; is the text cut, does an empty box show
+      anywhere? *Trend* as a picture in Complication Face: it turns with the trend, and it goes when the value is old or Sukrara is closed.
 - [ ] *Disconnect* in Sukrara: the page says "Disconnected in Sukrara". *Disconnect* in the page: Sukrara says it isn't connected.
 - [ ] From another app on the phone, `http://127.0.0.1:17583/sukrara/plugin` answers 401 while connected, and nothing at all while not.
 - [ ] TalkBack through the plugin's page: the state is read when it changes, once, not every three seconds.
