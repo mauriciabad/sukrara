@@ -30,6 +30,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var openRequest: (() -> Void)?
     /// What is typed at an alert, and the answers to what became of it.
     var quick: QuickLog?
+    /// What an alert carries for the watch (`WristNotes`).
+    var carries: ((AlertFiring) -> [String: Any])?
     /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
     var opened: (() -> Void)?
 
@@ -48,6 +50,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         let notifier = Notifier(
             center: center, sounds: sounds, clock: clock, unit: unit, throughFocus: { true }, settings: settings)
         notifier.eventLog = RotatingFileLog(directory: paths.logs)
+        notifier.carries = { [weak self] in self?.carries?($0) ?? [:] }
         let system = UNUserNotificationCenter.current()
         system.delegate = self
         system.setNotificationCategories(
@@ -134,6 +137,11 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     func alarmAnswered(_ id: UUID?) async {
         tell { [self] in center?.alarmAnswered(id, by: $0) }
         await settled()
+    }
+
+    /// The alert of `side` was answered on the watch.
+    func answeredOnWatch(_ side: AlertSide) {
+        tell { [self] in center?.answeredOnWatch(side, by: $0) }
     }
 
     private func tell(_ answer: @escaping (AlertController) -> Void) {

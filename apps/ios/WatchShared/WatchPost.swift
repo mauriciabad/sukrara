@@ -22,6 +22,8 @@ final class WatchPost {
     private(set) var said: [String: WatchSaid.Outcome] = [:]
     /// The iPhone's Sukrara speaks another version.
     private(set) var other: Int?
+    /// How the alerts stand, by the iPhone's newest word: its message or the answer to a *Mute*, whichever is newer.
+    private(set) var bell: WatchBell?
 
     @ObservationIgnored private let file: WatchOutboxFile
     @ObservationIgnored private let line: (any WatchCarrying)?
@@ -43,9 +45,9 @@ final class WatchPost {
 
     #if DEBUG
         /// For a picture: nothing is kept and nothing goes out.
-        init(example box: WatchOutbox, said: [String: WatchSaid.Outcome] = [:]) {
+        init(example box: WatchOutbox, said: [String: WatchSaid.Outcome] = [:], bell: WatchBell? = nil) {
             (file, line, now) = (WatchOutboxFile(folder: nil), nil, { .now })
-            (self.box, self.said) = (box, said)
+            (self.box, self.said, self.bell) = (box, said, bell)
             isReadable = true
         }
     #endif
@@ -115,7 +117,9 @@ final class WatchPost {
             isAgain = false
             var new = box
             // as tried on the disk before it leaves: an act that may have gone out is never only forgotten here
-            guard let parcel = new.send(now: now()), keep(new), let bytes = try? parcel.packed() else { break }
+            let parcel = new.send(now: now())
+            // also when nothing goes: what is too late by now is known as that
+            guard keep(new), let parcel, let bytes = try? parcel.packed() else { break }
             if parcel.acts != left {
                 line.leave(bytes)
                 left = parcel.acts
@@ -151,11 +155,17 @@ final class WatchPost {
             for word in answer.words {
                 // an older answer says nothing of what was taken back since
                 if new[word.id] != nil { said[word.id] = word.outcome }
+                if case .alerts(let stands) = word.outcome { hear(stands) }
                 new.hear(word)
             }
             _ = keep(new)
             return atOnce && answer.isOtherTime
         }
+    }
+
+    func hear(_ stands: WatchBell?) {
+        guard let stands, bell.map({ stands.at >= $0.at || $0.whose != stands.whose }) ?? true else { return }
+        bell = stands
     }
 
     /// The iPhone's message: its clock when it came at once, and the ids of its log.

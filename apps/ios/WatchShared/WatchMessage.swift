@@ -25,6 +25,8 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
     var report: [GlucoseReport.Counted] = []
     /// What can be logged from the watch, and whose log it is; nil = nobody's.
     var log: WatchLogging?
+    /// How the alerts stand, for the bell.
+    var bell: WatchBell?
 
     /// The report's periods on the wrist.
     static let periods = [1, 7, 14, 90]

@@ -174,6 +174,13 @@ final class Live {
         #if PENS_YES
             PenControlDoor.read = { [weak model] in model?.doors.pens.readIfPossible() }
         #endif
+        #if WATCH
+            let wrist = WristNotes { [weak logic, weak model] in
+                guard let logic, let model else { return nil }
+                return logic.wristAlert(model.glucose, inOneTap: model.logsInOneTap)
+            }
+            PhoneAlerts.shared.carries = wrist.info
+        #endif
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
         QuickDoor.connect(logic, model)
         PumpAnswers.connect(logic, model)
@@ -182,9 +189,11 @@ final class Live {
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         WatchLink.shared.counts = { [weak logic] in await logic?.fileDesk?.counted(days: WatchMessage.periods) ?? [] }
         WatchLink.shared.offers = { [weak model] in model.map(WatchOffer.of) }
+        WatchLink.shared.bells = { [weak model] in model.map { WatchBell($0) } }
         WatchLink.shared.connect(
             WatchDesk(
-                app: WatchDesk.App(logic, model), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths,
+                app: WatchDesk.App(logic, model, heard: PhoneAlerts.shared.answeredOnWatch), clock: PhoneClock(),
+                paths: SourcePlaces.atLaunch.paths,
                 hold: { ThisApp.time.take("watch acts") }
             ) { id, content in
                 guard let content else { return IPhoneRings.shared.removeDelivered([id]) }

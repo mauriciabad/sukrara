@@ -17,6 +17,7 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         var trouble: Trouble?
 
         var id: String { act.id }
+        func isOver(at now: TimeInterval) -> Bool { act.lasts.map { now - act.at > $0 } ?? false }
     }
 
     enum Trouble: Codable, Equatable, Sendable {
@@ -40,7 +41,27 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
 
     mutating func add(_ act: WatchAct) {
         guard self[act.id] == nil else { return }
+        // an answer to the same alerts that never went out, or came to nothing, is out of date. One that may have arrived goes first
+        items.removeAll { act.what.replaces($0.act.what) && (!$0.isTried || $0.trouble != nil) }
         items.append(Item(act: act))
+    }
+
+    /// An answer that comes too late changes nothing on the iPhone: it isn't sent any more, and the person hears of it.
+    mutating func expire(now: Date) {
+        let now = theirs(now)
+        items.removeAll {
+            if case .heard = $0.act.what { $0.isOver(at: now) } else { false }
+        }
+        for i in items.indices where items[i].trouble == nil && items[i].isOver(at: now) {
+            items[i].trouble = .refused(.tooLate)
+        }
+    }
+
+    /// The answers to alerts that the iPhone hasn't confirmed, or that came to nothing.
+    var answers: [Item] {
+        items.filter {
+            if case .heard = $0.act.what { false } else { $0.act.what.side != nil }
+        }
     }
 
     /// Takes back the act `id`, done or not. One that never went out is only forgotten; of any other the iPhone hears that it isn't
@@ -89,6 +110,7 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
 
     /// What goes to the iPhone now, as tried from here on; nil = nothing waits.
     mutating func send(now: Date) -> WatchParcel? {
+        expire(now: now)
         for i in items.indices where items[i].trouble == nil { items[i].isTried = true }
         let acts = waiting.map(\.act)
         return acts.isEmpty ? nil : WatchParcel(sent: theirs(now), acts: acts)
@@ -117,14 +139,15 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
     mutating func hear(_ word: WatchSaid.Word) {
         guard let i = items.firstIndex(where: { $0.id == word.id }) else { return }
         switch word.outcome {
-        case .saved, .done, .gone: items.remove(at: i)
+        case .saved, .done, .gone, .alerts: items.remove(at: i)
         case .pens(let doses):
             // of an older try, which didn't know them yet
             if case .log(_, let known) = items[i].act.what, !known.isEmpty, Set(doses).isSubset(of: Set(known)) {
                 return
             }
             items[i].trouble = .pens(doses)
-        case .refused(let why): items[i].trouble = .refused(why)
+        case .refused(let why):
+            if case .heard = items[i].act.what { items.remove(at: i) } else { items[i].trouble = .refused(why) }
         case .later: break
         }
     }
@@ -153,6 +176,7 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
             case .edit(let id, _, let to):
                 for i in all.indices where all[i].id == id { (all[i].t, all[i].a) = (TimeInterval(to.t), to.a) }
             case .delete(let id, _), .undo(let id): all.removeAll { $0.id == id }
+            case .mute, .unmute, .repeatLess, .repeatAsUsual, .heard: break
             }
         }
         return all.sorted { $0.t < $1.t }
@@ -165,7 +189,7 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
                 switch $0.act.what {
                 case .log: $0.id
                 case .edit(let id, _, _): id
-                case .delete, .undo: nil
+                case .delete, .undo, .mute, .unmute, .repeatLess, .repeatAsUsual, .heard: nil
                 }
             })
     }

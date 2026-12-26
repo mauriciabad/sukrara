@@ -19,6 +19,8 @@ final class WatchLink {
     var counts: () async -> [GlucoseReport.Counted] = { [] }
     /// What can be logged from the watch now.
     var offers: () -> WatchLogging? = { nil }
+    /// How the alerts stand.
+    var bells: () -> WatchBell? = { nil }
     /// They are counted again after this long, for an open app or with the next message.
     static let countsEvery: TimeInterval = 30 * 60
 
@@ -50,8 +52,12 @@ final class WatchLink {
             let whose = facts.glucose.history ?? ""
             let log = offers()
             stand.log = "\(log?.whose ?? "") \(log?.no.map { "\($0)" } ?? "")"
+            let bell = bells()
+            stand.bell = bell?.stand
             await line.take(
-                .init(card: card, report: counted?.whose == whose ? counted?.report ?? [] : [], log: log, stand: stand),
+                .init(
+                    card: card, report: counted?.whose == whose ? counted?.report ?? [] : [], log: log, bell: bell,
+                    stand: stand),
                 night: night)
             // a month and more of readings: after the message, and seldom
             guard counted?.whose != whose || Date.now.timeIntervalSince(counted?.at ?? .distantPast) > Self.countsEvery
@@ -59,7 +65,7 @@ final class WatchLink {
             let report = card == nil ? [] : await counts()
             counted = (.now, whose, report)
             guard mine == newest else { return }
-            await line.take(.init(card: card, report: report, log: log, stand: stand), night: night)
+            await line.take(.init(card: card, report: report, log: log, bell: bells(), stand: stand), night: night)
         }
     }
 }
@@ -73,6 +79,7 @@ actor WatchLine {
         var card: WidgetSnapshot?
         var report: [GlucoseReport.Counted]
         var log: WatchLogging?
+        var bell: WatchBell?
         var stand: WatchFeed.Stand
     }
 
@@ -219,7 +226,7 @@ actor WatchLine {
         defaults.set(count, forKey: Self.countKey)
         let m = WatchMessage(
             count: count, sent: Date.now.timeIntervalSince1970, card: told.card, report: told.report,
-            log: told.log)
+            log: told.log, bell: told.bell)
         do { return try m.packed() } catch {
             Self.log.error("no message: \(error, privacy: .public)")
             return nil

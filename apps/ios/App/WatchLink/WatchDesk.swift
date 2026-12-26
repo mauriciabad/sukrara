@@ -32,6 +32,13 @@ final class WatchDesk {
         var edit: (Treatment, Treatment) async -> Problem?
         var delete: (Treatment) async -> Problem?
         var undo: (LogChange) async -> Problem?
+        /// The iPhone's own function for each answer to an alert, and how the alerts stand after it.
+        var answer: (WristAnswer) async -> Problem?
+        var bell: () -> WatchBell
+        /// When the alerts of that side (nil = all) were last answered.
+        var answered: (AlertSide?) -> Date?
+        /// Its alarm on this iPhone falls silent.
+        var heard: (AlertSide) -> Void
     }
 
     /// An act that is over, for the ones that come again and for *Undo*.
@@ -44,6 +51,8 @@ final class WatchDesk {
         /// The entry as it was, and as the act left it.
         var before: Treatment?
         var after: Treatment?
+        /// An answer to an alert: what it was.
+        var what: WatchAct.What?
     }
 
     /// The watch keeps an act no longer than it takes to hear of it: then it is forgotten here.
@@ -64,6 +73,8 @@ final class WatchDesk {
     private let note: (String, UNMutableNotificationContent?) async -> Void
     private var done: [String: Done]
     private var turn: Task<Void, Never>?
+    /// When the watch's own answers were done here: they are no news to the ones that follow in the same parcel.
+    private var own: [ClosedRange<Date>] = []
 
     init(
         app: App, clock: any TimeSource, paths: SukraraPaths, hold: @escaping () -> () -> Void = { {} },
@@ -131,6 +142,10 @@ final class WatchDesk {
         case .edit(let id, let was, let to): await edit(id, was, to, act)
         case .delete(let id, let was): await delete(id, was, act)
         case .undo(let id): await undo(id, act)
+        case .mute, .unmute, .repeatLess, .repeatAsUsual: await answer(act)
+        case .heard(let side):
+            if isTheirs(act), let side = AlertSide(rawValue: side.rawValue) { app.heard(side) }
+            over(act, .done)
         }
     }
 
@@ -187,6 +202,58 @@ final class WatchDesk {
         return over(act, .done, before: there, after: gone)
     }
 
+    /// An answer to an alert, by the iPhone's own function for it. The alerts of another person, or ones that were answered on the iPhone
+    /// after this was pressed, stay as they are.
+    private func answer(_ act: WatchAct) async -> WatchSaid.Outcome {
+        guard isTheirs(act) else { return .refused(.otherLog) }
+        if case .mute(_, let minutes) = act.what, minutes > 0,
+            act.at + TimeInterval(minutes) * 60 <= clock.now.timeIntervalSince1970
+        {
+            return .refused(.tooLate)
+        }
+        guard let answer = WristAnswer(act.what, at: act.at, now: clock.now.timeIntervalSince1970) else {
+            return .refused(.notPossible)
+        }
+        if let since = app.answered(answer.side), since.timeIntervalSince1970 > act.at + Self.sameMoment,
+            !own.contains(where: { $0.contains(since) })
+        {
+            return .refused(.changed)
+        }
+        if let problem = await done(answer) { return Self.said(problem) }
+        let bell = app.bell()
+        done[act.id] = Done(id: act.id, at: clock.now, outcome: .alerts(bell), whose: app.whose(), what: act.what)
+        _ = keep()
+        return .alerts(bell)
+    }
+    /// The two clocks agree to some seconds.
+    static let sameMoment: TimeInterval = 5
+
+    private func done(_ answer: WristAnswer) async -> Problem? {
+        let from = clock.now
+        switch answer {
+        // whoever answers an alert has heard it: before it is done, for *Unmute* may ring at once, and that one nobody has heard
+        case .mute(let side, _), .repeatLess(let side): app.heard(side)
+        case .muteAll, .unmute, .unmuteAll, .repeatAsUsual: break
+        }
+        if let problem = await app.answer(answer) { return problem }
+        own = own.suffix(7) + [from...max(from, clock.now)]
+        return nil
+    }
+
+    /// Takes an answer back while it still holds; nil = it can't be, and another *Mute* since stays.
+    private func undo(_ old: Done, _ what: WatchAct.What, _ act: WatchAct) async -> WatchSaid.Outcome {
+        guard old.whose == app.whose() else { return .refused(.otherLog) }
+        let before: WatchBell? = if case .alerts(let bell) = old.outcome { bell } else { nil }
+        if WristAnswer.holds(what, app.bell(), before: before), let back = WristAnswer.opposite(what),
+            let answer = WristAnswer(back, at: act.at, now: clock.now.timeIntervalSince1970),
+            let problem = await done(answer)
+        {
+            return Self.said(problem)
+        }
+        forget(old)
+        return over(act, .alerts(app.bell()))
+    }
+
     /// Takes the act `id` back, and nothing that is another one by now.
     private func undo(_ id: String, _ act: WatchAct) async -> WatchSaid.Outcome {
         guard
@@ -203,6 +270,7 @@ final class WatchDesk {
             }
             return over(act, .done)
         }
+        if let what = old.what { return await undo(old, what, act) }
         guard let after = old.after else { return over(act, .done) }
         let there = app.log().first { $0.id == after.id }
         if old.before == nil, there?.del ?? false {
@@ -330,7 +398,7 @@ final class WatchDesk {
             content.interruptionLevel = .active
             content.threadIdentifier = Self.id
             await note(id, content)
-        case .saved, .done, .gone: await note(id, nil)
+        case .saved, .done, .gone, .alerts: await note(id, nil)
         case .later: break
         }
     }
@@ -338,7 +406,7 @@ final class WatchDesk {
 
 extension WatchDesk.App {
     /// The real app's.
-    init(_ logic: LiveLogic, _ model: AppModel) {
+    init(_ logic: LiveLogic, _ model: AppModel, heard: @escaping (AlertSide) -> Void = { _ in }) {
         self.init(
             ready: { [weak logic] in await logic?.begun() },
             whose: { [weak model] in WatchOffer.whose(model?.glucose.history) },
@@ -369,6 +437,13 @@ extension WatchDesk.App {
             undo: { [weak model] in
                 guard let model else { return Problem(doing: .undo, why: .notStored) }
                 return await model.undo($0)
-            })
+            },
+            answer: { [weak model] in
+                guard let model else { return Problem(doing: .mute, why: .notStored) }
+                return await model.take($0)
+            },
+            bell: { [weak model] in model.map { WatchBell($0) } ?? WatchBell(at: 0) },
+            answered: { [weak model] in model?.answered($0) },
+            heard: heard)
     }
 }

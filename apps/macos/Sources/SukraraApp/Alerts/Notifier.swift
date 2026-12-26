@@ -147,6 +147,8 @@ final class Notifier: AlertNotifying {
     /// Why no data comes now, when the source knows and it isn't an error (LibreView's maintenance): the no-data
     /// alert's words say it (contracts/alerts/copy.json `why`); its timing never changes. Set by the app model.
     var why: () -> AlertText.Why? = { nil }
+    /// What an alert's notification carries beside its words, for its look on an Apple Watch (the iPhone's).
+    var carries: ((AlertFiring) -> [String: Any])?
     /// The age the newest reading turns old at (`GraphReading.stale`, nil = 5 min): the body's value ages as the card's.
     /// Set by the alert controller with each reading.
     var stale: TimeInterval?
@@ -222,6 +224,7 @@ final class Notifier: AlertNotifying {
         // a post without sound (its value updated, shown again silently, after an action or a relaunch, #195) never
         // presents a banner again: passive, it only replaces what the list shows; the ring already broke through
         content.interruptionLevel = !sound ? .passive : alarm && timeSensitive() ? .timeSensitive : .active
+        if let carries { content.userInfo.merge(carries(f)) { own, _ in own } }
         if sound { ring(content, f.kind, s, plannedAt: planned ? now : nil) }
         return content
     }
