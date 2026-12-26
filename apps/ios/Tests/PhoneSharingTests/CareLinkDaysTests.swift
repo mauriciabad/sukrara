@@ -359,6 +359,22 @@
             await rig.end()
         }
 
+        @Test func stoppedWhileItWaitsForItsNextTryItStaysStopped() async throws {
+            let clock = FakeClock(Self.noon)
+            let (http, rig, _) = try begun(clock)
+            http.instead.withLock { $0 = { path, _, _ in path.hasPrefix("/patient/") ? (500, Data(), [:]) : nil } }
+            await rig.begin()
+            #expect(await rig.until { $0.state.stage == .retrying && $0.state.why != nil })
+            Self.asUsual(http)
+            rig.desk.stop()
+            #expect(await rig.until { $0.state.stage == .stopped })
+            let asks = http.state.withLock { $0.asks }
+            try await rig.looks(again: clock, after: 86_400)
+            #expect(http.state.withLock { $0.asks } == asks)
+            #expect(rig.desk.state.stage == .stopped)
+            await rig.end()
+        }
+
         /// Whoever hears first that the token is over has it renewed, and the other one goes on with the new one.
         @Test(arguments: [true, false]) func anExpiredTokenIsRenewedOnceByTheSource(reportIsFirst: Bool) async throws {
             let clock = FakeClock(Self.noon)
