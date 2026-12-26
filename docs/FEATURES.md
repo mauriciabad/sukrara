@@ -6418,7 +6418,7 @@ Person*, *Someone Else*, or *Cancel* (nothing of it is read). *Reads two sensors
 
 Someone else's Sukrara, or your own on another phone (`FollowLive`), over the internet, and over Bluetooth when near
 (*Sharing over Bluetooth*). Tested with a made-up phone and relay; scanning a code or its picture hasn't been seen, and what goes over
-Bluetooth here is written, not compiled or tested yet.
+Bluetooth here is tested with a made-up radio; no two real devices have tried it.
 
 - **To the invite**: a tap on its link (`sukrara.mauri.app/join`, `sukrara:join`) opens Sukrara and leads to *Follow Ana?* from
   wherever it is: the first start, home, a treatment form, which stays under it with what was typed; or *Scan Their QR Code* (iOS
@@ -6716,7 +6716,7 @@ of another account is scanned.
 ## Sensor and its end (iPhone)
 
 Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the sensor started and ends, the scan for the next, the
-way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
+way back to another phone. Tested; Sensor End was seen on the simulator with made-up data, its notifications **on no screen yet**.
 
 - **The sensor, drawn**, on top (`WornSensorSection`, `WornSensor`), by [whose word it is](#which-sensor-android): read here, a Libre
   3; followed, what their phone says; an account or a site doesn't say, so *Choose Sensor* has the 30, by brand and with a search
@@ -6726,7 +6726,7 @@ way back to another phone. Written and tested; Sensor End and its notifications 
   *Ends* under it. How long it lasts can be said for each source that doesn't say it (LibreLinkUp 14 or 15 days, Dexcom 10 or 15, any with
   Nightscout and CareLink), also of the person you follow; when it started only of one's own, with Dexcom Share, Nightscout and CareLink. The
   card, the reminders and *Sensor ended* go by it at once, and what your followers get. *A start set by hand* → *Change Start*, and there *Remove Start*; another account or person begins without
-  one. Not seen on a screen yet.
+  one. Its page was seen on the simulator; a real calendar has not been written yet.
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
   account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
   readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
@@ -6778,8 +6778,8 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   reason. **Readings**: the unit, **Trend Arrow** and where each of the six ranges begins, from round numbers that keep them in order.
   **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph* with its *Crown at 100%*, *Sensor Time Left*, *Lines Across the
   Graph* (up to 6, each typed in the unit in use and taken away with its −; one that can't be says why) and *Treatments* (mark, mute line, amount and
-  how long ago, for rapid insulin, long-acting insulin, carbs and notes; *Reset Treatments*), drawn with every kind of treatment on top. Not seen on a
-  screen yet. Your followers get both.
+  how long ago, for rapid insulin, long-acting insulin, carbs and notes; *Reset Treatments*), drawn with every kind of treatment on top. Seen on
+  the simulator. Your followers get both.
 - **Trend Arrow** (`TrendArrowPage`): *Same as your sensor's app* or *your pump*, over the three looks, each with the arrow of the
   preview, and the four ways the trend is calculated. The same rules and words as the Mac (`TrendPreview.swift`).
 - **Metrics** (`MetricsPages`; [Metrics beside the glucose](#metrics-beside-the-glucose)): the Mac's groups, rules and words
@@ -6911,7 +6911,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
   (fingersticks, ketones, servings, what is from the last 15 minutes or later). Nothing is added before *Add*. Only for one's own glucose, read here;
   with somebody else's, or before a source is chosen, the row is grey and says so.
-- **From CareLink, Tidepool and Tandem Source** (CareLink's file and Tandem: compiled, their iPhone tests without a result; none seen on a screen yet; rows under *Import History*): CareLink's *Data export
+- **From CareLink, Tidepool and Tandem Source** (tested against made-up accounts and files, their pages seen on the simulator; no real account tried; rows under *Import History*): CareLink's *Data export
   (CSV)*, all of the Tidepool account signed in under Share with Apps, and what a Tandem pump sent to Tandem Source. Android's own import reads
   them (`HistoryImporter`, `CareLinkCsv`, `TidepoolHistory`, `TandemHistory` and the rules of `HistoryImport`, through `apps/ios/Kotlin`:
   `HistoryImports`, `KotlinHistory`), into the same sheet and the same list of imports as a file. Unlike on Android it asks first and only adds:
@@ -7241,8 +7241,9 @@ stays, *Save* tries again. *Not saved yet* → it is saved by itself and says so
   mmol/L; the Island opened; the small and the medium widget as they were before, also with Sukrara ended.
 - **Seen only as pictures inside the app** (17e, Spanish, light; `App/Debug/WidgetGallery`): the three small widgets, also in one ink and as in StandBy and
   CarPlay, the Lock Screen's five, the Live Activity's forms for the Lock Screen, CarPlay and the watch, some of them old, without readings or
-  in a warm-up. **Never seen**: the medium, large and whole-page ones as they are now, all of them dark or with the largest text, what
-  *Edit Widget* offers, the closed Island as it is now, an ended Live Activity, and anything on a real iPhone, in StandBy, Always On or CarPlay.
+  in a warm-up; in English also the medium, large and whole-page ones, light and dark, and low, high, following
+  and an ended Live Activity. **Never seen**: what
+  *Edit Widget* offers, the closed Island as it is now, and anything on a real iPhone, in StandBy, Always On or CarPlay.
 
 **States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
 Activity opens it). *Swiped away* → Settings › Live Activity says until when it stays away, with *Show It Again*; after 8 h
@@ -7776,7 +7777,7 @@ past the other app's event; blocks again if it's still running) or *Help*.
   wakes it. A follow that has ended (removed, refused, the invite over) looks for no phone any more, only that page does. A phone that ends each link before its
   first word is left alone for 3, 6, 12 … 60 s. The *Following* page says whether it is connected. iOS asks for Bluetooth only on *Allow Bluetooth*.
 - **Without internet** (Mac, iPhone): the request, and entries nobody took yet, are written to the wearer's phone once it proved itself.
-- **Not compiled, tested or tried with two real devices yet** (iPhone, 26 December): its tests, with a made-up radio, are written.
+- **Not tried with two real devices yet** (iPhone, 26 December): its tests, with a made-up radio, are green, and its pages were seen on the simulator.
 
 **States and exits** (iPhone): *Share over Bluetooth* → the switch; greyed with *Needs sharing on*. *Not asked* → *Allow Bluetooth*. *Refused* → *Open
 Settings*. *Bluetooth off* → Control Center, goes on by itself. *Someone Beside You* → back; needs your name → *Continue*; off → *Turn

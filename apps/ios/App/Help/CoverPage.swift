@@ -52,6 +52,7 @@ struct CoverPage: View {
                         if let covered = ReportPicture.covered(picture, by: boxes.all) { done(covered) }
                         dismiss()
                     }
+                    .tint(.prominent)
                 }
             }
         }
