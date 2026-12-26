@@ -22,8 +22,11 @@ object PebbleOffer {
 data class PebbleUi(
     val link: PebbleLinkState = PebbleLinkState(),
     val plugin: PebblePluginState = PebblePluginState(),
-    /** The Pebble apps here that have *notification access*: without it none of this phone's notifications reaches the watch. */
-    val readers: Set<PebblePhoneApp> = emptySet(),
+    /**
+     * The Pebble apps here that have *notification access*: without it none of this phone's notifications reaches the watch.
+     * null = not looked yet: nothing is said of it.
+     */
+    val readers: Set<PebblePhoneApp>? = null,
     /** *Separate alert notifications* (Settings › Alerts), which Pebble's own app needs while the link can't use it. */
     val separateAlerts: Boolean = false,
     /** Sukrara's Pebble apps are in the store ([PebbleOffer.OUT]). */
@@ -48,7 +51,7 @@ data class PebbleUi(
     val deaf: Boolean
         get() {
             val app = here ?: return false
-            return app !in readers && if (unchecked) separateAlerts else link.alerts
+            return readers != null && app !in readers && if (unchecked) separateAlerts else link.alerts
         }
 }
 

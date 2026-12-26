@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -28,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.settings.Setting
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -46,7 +44,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
@@ -145,11 +142,9 @@ class PebblePageTest {
     @Composable
     private fun Page(
         dark: Boolean = false,
-        fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) {
-        val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale), LocalInspectionMode provides true) {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
             SukraraTheme(dark = dark, dynamic = false) {
                 Column(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState()),
@@ -163,18 +158,15 @@ class PebblePageTest {
     private fun gallery(
         name: String,
         dark: Boolean = false,
-        fontScale: Float = 1f,
     ) {
         var current by mutableStateOf<PebbleUi?>(works)
         var asks by mutableStateOf(false)
         compose.setContent {
-            Page(dark, fontScale) {
+            Page(dark) {
                 current?.let { PebbleContent(it, now, PebbleActions()) } ?: Rows()
                 if (asks) PebbleConnectDialog("8743") {}
             }
         }
-        // a dialog takes the size of its letters from the phone, not from the page under it
-        RuntimeEnvironment.setFontScale(fontScale)
         val repeats = mutableListOf<String>()
         for ((state, ui) in states) {
             current = ui
@@ -210,8 +202,8 @@ class PebblePageTest {
     fun spanish() = gallery("es")
 
     @Test
-    @Config(qualifiers = "+h3000dp")
-    fun largestFont() = gallery("font2x", fontScale = 2f)
+    @Config(qualifiers = "+h3000dp", fontScale = 2f)
+    fun largestFont() = gallery("font2x")
 
     /** Share with apps itself, with the Pebble row under Garmin's. */
     @Test
@@ -340,6 +332,18 @@ class PebblePageTest {
         compose.waitForIdle()
         // drawn once, under the group's title; the row has it for TalkBack only
         compose.onNode(hasText(text(R.string.in_pebble_needs_pebble)) and hasText(text(R.string.in_pebble_plugin))).assertExists()
+    }
+
+    /** On, and the Pebble app can't read notifications: the page doesn't say that alerts arrive. */
+    @Test
+    fun alertsAreNotSaidToArriveWhenTheyDoNot() {
+        var ui by mutableStateOf(states.first { it.first == "pebble-own-alerts-on" }.second)
+        compose.setContent { Page { PebbleContent(ui, now, PebbleActions()) } }
+        compose.onNodeWithText(text(R.string.in_pebble_separate_on)).assertExists()
+        ui = states.first { it.first == "pebble-own-cannot-read" }.second
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.in_pebble_access_none)).assertExists()
+        compose.onNodeWithText(text(R.string.in_pebble_separate_on)).assertDoesNotExist()
     }
 
     /** The question shows the number and nothing but *Allow* is a yes. */

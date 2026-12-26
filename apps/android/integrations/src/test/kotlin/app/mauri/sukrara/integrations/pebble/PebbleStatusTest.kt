@@ -38,6 +38,7 @@ class PebbleStatusTest {
                 watches = listOf(watch()),
                 heard = mapOf(PebbleApp.Face.id to PebblePlan.VERSION),
             ),
+            readers = emptySet(),
         )
 
     private fun PebbleUi.with(change: PebbleLinkState.() -> PebbleLinkState) = PebbleStatus.of(copy(link = link.change()))
@@ -101,10 +102,11 @@ class PebbleStatusTest {
     @Test
     fun notificationAccessMattersOnlyForAnAlert() {
         assertTrue(works.deaf)
+        assertFalse("not looked yet", works.copy(readers = null).deaf)
         assertFalse(works.copy(readers = setOf(gravel)).deaf)
         assertFalse(works.copy(link = works.link.copy(heard = emptyMap())).deaf)
         assertFalse(works.copy(link = works.link.copy(settings = works.link.settings.copy(alerts = false))).deaf)
-        val own = PebbleUi(PebbleLinkState(phoneApps = mapOf(pebble to PebbleTrust.Unchecked)))
+        val own = PebbleUi(PebbleLinkState(phoneApps = mapOf(pebble to PebbleTrust.Unchecked)), readers = emptySet())
         assertFalse(own.deaf)
         assertTrue(own.copy(separateAlerts = true).deaf)
         assertFalse(own.copy(separateAlerts = true, readers = setOf(pebble)).deaf)

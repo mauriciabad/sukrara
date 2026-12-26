@@ -61,6 +61,7 @@ import app.mauri.sukrara.designsystem.rows.SwitchRow
 import app.mauri.sukrara.designsystem.rows.UsableAnyway
 import app.mauri.sukrara.designsystem.rows.greyedBySwitch
 import app.mauri.sukrara.designsystem.rows.greyedUnless
+import app.mauri.sukrara.designsystem.rows.onOffText
 import app.mauri.sukrara.integrations.R
 import app.mauri.sukrara.integrations.garmin.UpdateSide
 import app.mauri.sukrara.integrations.garmin.ticking
@@ -84,7 +85,7 @@ class PebbleViewModel(
     private val io: CoroutineDispatcher,
 ) : ViewModel() {
     private val app = context.applicationContext
-    private val readers = MutableStateFlow<Set<PebblePhoneApp>>(emptySet())
+    private val readers = MutableStateFlow<Set<PebblePhoneApp>?>(null)
     val ui: StateFlow<PebbleUi> =
         combine(link.state, plugin.state, readers, settings.flow(SurfaceSettings.SeparateAlerts)) { l, p, r, s -> PebbleUi(l, p, r, s) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PebbleUi(link.state.value, plugin.state.value))
@@ -371,7 +372,15 @@ private fun AlertRows(
                 NavigationRow(
                     stringResource(R.string.in_pebble_separate),
                     actions.openAlerts,
-                    summary = stringResource(if (ui.separateAlerts) R.string.in_pebble_separate_on else R.string.in_pebble_separate_off),
+                    summary =
+                        when {
+                            // on, and still nothing arrives: the notice above says why
+                            ui.deaf -> onOffText(true)
+
+                            ui.separateAlerts -> stringResource(R.string.in_pebble_separate_on)
+
+                            else -> stringResource(R.string.in_pebble_separate_off)
+                        },
                     icon = DsR.drawable.ds_ic_notification_add,
                 )
             }

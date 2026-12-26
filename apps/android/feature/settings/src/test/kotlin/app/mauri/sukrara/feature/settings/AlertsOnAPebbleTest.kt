@@ -76,7 +76,8 @@ class AlertsOnAPebbleTest {
         show(AlertsUi(AlertSettings(), AlertUiState(), separate = true, onPebble = true))
         compose.onNodeWithText(title).performScrollTo().performClick()
         switch().assertIsOn()
-        compose.onNodeWithText(why).assertExists()
+        // drawn once, in the row
+        compose.onNode(hasText(title) and hasText(why)).assertExists()
         assertEquals(emptyList<Boolean>(), set)
     }
 
