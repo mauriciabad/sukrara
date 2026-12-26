@@ -8031,8 +8031,14 @@ Kotlin compiled for Apple (`apps/ios/Kotlin`: `PenBook`; Android's own tests of 
   place it takes, and what it was before when an injection only grew. *Also took* logs the meal's carbs at the injection's time. ✕ logs nothing and the pen
   keeps its doses, so the next read brings them again. ✓ writes the doses, the carbs and what is known of the pen in one write, all of it or nothing
   (`KeptLog.pens`, `PensPart.store`): if iPhone can't store it, or the log changed meanwhile, nothing is logged and the page says so.
-- **A pen never seen before**: its model and serial number, *Rapid* or *Long-acting*, and its last injection (under *Last injection of a new pen*, 24 h) with a
-  switch, on at first. *Add it only if it's yours*: ✕ keeps nothing of somebody else's pen. Doses from before are left out.
+- **A pen never seen before**: its model and serial number, its insulin, and its last injection (under *Last injection of a new pen*, 24 h) with a switch, on
+  at first. The insulin isn't chosen for anybody: until the person says *Rapid* or *Long-acting*, ✓ logs nothing and says *Choose the insulin first*. *Add it
+  only if it's yours*: ✕ keeps nothing of somebody else's pen. Doses from before are left out.
+- **One injection, once**, whatever the glucose comes from: the rules know the insulin that was typed also when an account's log has it (LibreLinkUp, Dexcom
+  Share, CareLink, Juggluco), but never take a pump's bolus for a typed dose. Insulin that comes into the log while the page is open stops ✓ (*read the pen
+  again*), for it may be the same.
+- **Another source is the same person with the same pens**: what is known of them, and the doses of the last 31 days, go along from the source before
+  (`SendingPart.earlier`), so the pen isn't new and its last injection isn't offered again. Somebody else's log knows nothing of them.
 - **Questions** are on the same page: *Priming or injected?* and *Same injection?* (each typed dose it may be, or *Another injection*). One that isn't answered
   isn't logged and waits on home's card and in Settings › Insulin Pens. Only small doses: each can be said to be the injection, or the pen is read again
   after injecting. There is no notification for them.
@@ -8044,8 +8050,10 @@ Kotlin compiled for Apple (`apps/ios/Kotlin`: `PenBook`; Android's own tests of 
   primed*.
 - **Already logged by your pen?** (*Add Treatment*, the Mac's rule `Treatment.penDuplicates`): insulin typed near a pen's of the same kind asks first and names
   every one; *Cancel* saves nothing, *Log anyway* looks once more.
-- **Where no pen can be read** the row is greyed with its reason: somebody else's glucose, the log on your other phone or on Nightscout, no source yet. The
-  pens belong to the log they are in: another source's log has its own.
+- **Where no pen can be read** the row is greyed with its reason: somebody else's glucose, the log on your other phone or on Nightscout, no source yet.
+- **Not in what is given away** (TestFlight, the App Store): the reader is a port of xDrip+'s, whose GPL-3 isn't the owner's alone to give there. One build
+  setting decides it, `SUKRARA_PENS` (`Config/Shared.xcconfig`), `YES` in debug builds and the owner's own: without it neither the Kotlin of the pens nor the
+  control and the shortcut are in the app, and Settings says *This build of Sukrara can't read pens*.
 
 **States and exits**: *Scan sheet* → a pen, iOS's *Cancel*, or a minute (*No pen found*, *Couldn't read the pen*, *Not a pen Sukrara can read* → *Scan again* / *OK*).
 *Read's page* → ✓ (logged), ✕ (nothing logged; a swipe down doesn't close it while something would be). *Nothing new*, *Clock changed*, *Not usable* → close.

@@ -308,6 +308,7 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `Config/App.entitlements` (NFC, the app group, …). **HealthKit** isn't among them yet: `SUKRARA_HEALTHKIT` in `Config/App.xcconfig` is `NO`
   on an iPhone (*Apple Health* is greyed there, *Not in this version yet*) and `YES` on a simulator; the day the app's id has it in the Apple
   account, set it to `YES`. A new capability makes the Mac's profiles of the same id invalid: renew them too. `tools/install.sh` doesn't know the iPhone yet.
+  **Insulin pens** are in a Release build only with `SUKRARA_PENS=YES` (the owner's own iPhone, never TestFlight or the store: `Config/Shared.xcconfig`).
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
   `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
   because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25

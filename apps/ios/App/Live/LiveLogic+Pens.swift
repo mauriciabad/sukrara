@@ -19,7 +19,7 @@ final class PensPart: HubPart, PensAsks {
     private unowned let hub: LiveLogic
     private let door: PensDoor
     private let file: JSONFileStore<PenSettings>
-    /// nil = this build is without Android's rules. A test's own.
+    /// nil = this build is without Android's rules, or without the pens (SUKRARA_PENS, Config/Shared.xcconfig). A test's own.
     var open: Open?
 
     /// The pens' record and the insulin of the open log, as a copy began with them: over nothing else is it written. What was typed meanwhile
@@ -56,7 +56,7 @@ final class PensPart: HubPart, PensAsks {
     init(_ hub: LiveLogic, _ door: PensDoor) {
         (self.hub, self.door) = (hub, door)
         file = hub.files.store("pens", hub.clock)
-        #if canImport(SukraraKotlin)
+        #if canImport(SukraraKotlin) && PENS_YES
             // never a dose or a serial number (Android's rules see to it)
             let log = Logger(subsystem: SukraraIDs.appBundleID, category: "pens")
             let clock = hub.clock

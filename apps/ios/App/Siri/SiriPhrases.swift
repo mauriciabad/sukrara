@@ -54,10 +54,12 @@ struct SiriPhrases: AppShortcutsProvider {
             ],
             shortTitle: LocalizedStringResource("Last treatments", table: "Assistants"),
             systemImageName: "list.bullet")
-        AppShortcut(
-            intent: ReadPenIntent(),
-            phrases: ["Read my insulin pen in \(.applicationName)", "Read my pen in \(.applicationName)"],
-            shortTitle: LocalizedStringResource("Read Insulin Pen", table: "PenControl"),
-            systemImageName: "syringe.fill")
+        #if PENS_YES
+            AppShortcut(
+                intent: ReadPenIntent(),
+                phrases: ["Read my insulin pen in \(.applicationName)", "Read my pen in \(.applicationName)"],
+                shortTitle: LocalizedStringResource("Read Insulin Pen", table: "PenControl"),
+                systemImageName: "syringe.fill")
+        #endif
     }
 }

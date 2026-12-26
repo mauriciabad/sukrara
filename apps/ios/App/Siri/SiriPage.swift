@@ -41,7 +41,9 @@ struct SiriPage: View {
             Section {
                 Control(LocalizedStringResource("Read Glucose Aloud", table: "Controls"), "speaker.wave.2.fill")
                 Control(LocalizedStringResource("Add Treatment", table: "Controls"), "plus")
-                Control(LocalizedStringResource("Read Insulin Pen", table: "PenControl"), "syringe.fill")
+                #if PENS_YES
+                    Control(LocalizedStringResource("Read Insulin Pen", table: "PenControl"), "syringe.fill")
+                #endif
                 Place(.siri("Control Center"), .siri("Open it, touch and hold an empty place, then tap Add a Control."))
                 Place(
                     .siri("Lock Screen"),

@@ -11,6 +11,12 @@ plugins {
 
 val android = "../../../android"
 
+/**
+ * An insulin pen's reading, `:pen`: its protocol is a port of xDrip+'s reader (GPL-3, docs/29), so a build that is given away has nothing of the pens
+ * (`-Psukrara.pens=NO`, from SUKRARA_PENS by for-xcode.sh).
+ */
+val pens = providers.gradleProperty("sukrara.pens").orNull != "NO"
+
 /** Of these modules only these files: the uploads and what they stand on (the rest is Android's screens, database and System UI). */
 val picked =
     mapOf(
@@ -41,8 +47,8 @@ kotlin {
                 "$android/core/model/src/main/kotlin",
                 "$android/core/protocol/src/main/kotlin",
                 "$android/share/src/main/kotlin",
-                "$android/pen/src/main/kotlin",
             )
+            if (pens) kotlin.srcDir("$android/pen/src/main/kotlin") else kotlin.exclude("Pen*Names.kt", "OpenNovNames.kt", "LinkLayerNames.kt")
             kotlin.srcDirs(picked.keys)
             // a value of its own: what Gradle keeps between builds may not hold the script
             val only = picked
@@ -88,7 +94,7 @@ kotlin {
         }
         // Android's own tests of an insulin pen's reading, over the recorded exchanges and contracts/pens
         commonTest {
-            kotlin.srcDirs("$android/pen/src/test/kotlin", "../testing")
+            if (pens) kotlin.srcDirs("$android/pen/src/test/kotlin", "../testing") else kotlin.exclude("Pen*Names.kt")
             kotlin.exclude(
                 "**/pen/FakePensPort.kt",
                 "**/pen/PenAlsoTookTest.kt",

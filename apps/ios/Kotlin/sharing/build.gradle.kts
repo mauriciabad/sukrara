@@ -11,6 +11,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+/** `:core` has an insulin pen's reading, or this is a build that is given away. */
+val pens = providers.gradleProperty("sukrara.pens").orNull != "NO"
+
 kotlin {
     val whole = XCFramework("SukraraKotlin")
     listOf(iosArm64(), iosSimulatorArm64(), macosArm64()).forEach { target ->
@@ -23,13 +26,20 @@ kotlin {
         }
     }
     sourceSets {
-        commonMain.dependencies {
-            implementation(project(":core"))
-            implementation(libs.kotlinx.serialization.json)
+        commonMain {
+            if (!pens) kotlin.exclude("**/apple/PenBook.kt", "**/apple/PenFacts.kt")
+            dependencies {
+                implementation(project(":core"))
+                implementation(libs.kotlinx.serialization.json)
+            }
         }
         commonTest {
             // the recorded exchanges with a pen, and the pen of Android's tests that plays them
-            kotlin.srcDirs("../../../android/pen/src/test/kotlin/app/mauri/sukrara/pen/opennov", "../testing")
+            if (pens) {
+                kotlin.srcDirs("../../../android/pen/src/test/kotlin/app/mauri/sukrara/pen/opennov", "../testing")
+            } else {
+                kotlin.exclude("**/apple/PenBookTest.kt")
+            }
             kotlin.exclude("**/MessageTest.kt", "**/LinkLayerTest.kt", "**/XdripPrimingTest.kt")
             dependencies { implementation(kotlin("test")) }
         }

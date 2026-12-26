@@ -47,7 +47,7 @@ let package = Package(
                 "Debug/ExampleDesk.swift", "Debug/ScriptedPumps.swift", "Debug/ScriptedNearby.swift",
             ],
             // what `canImport` said is compiled in: another flag has it asked again
-            swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN")] : [])),
+            swiftSettings: mainActorByDefault + (kotlin ? [.define("KOTLIN"), .define("PENS_YES")] : [])),
         .testTarget(
             name: "PhoneModelTests",
             dependencies: [
