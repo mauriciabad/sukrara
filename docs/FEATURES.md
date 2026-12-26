@@ -6895,7 +6895,9 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 - **An answer on a notification that couldn't be kept is said** (`PumpNotices.take`): *Not Saved: Set Change* with why and the same
   buttons, without a sound.
 - **+** (`TreatmentEditor`): for who has a pump, or had a set changed in the last month, *Treatment* | *Set* (*Pod*, *Patch*) stands
-  in the title's place. What was typed on one side stays while the other shows, and ✓ goes there next. *Set* starts at now, or at the
+  in the title's place. What was typed on one side stays while the other shows, and ✓ goes there next. **Nothing typed is ever logged twice** (`QuickForm`, for
+  every treatment form): a side is emptied the moment it is saved, ✓ does nothing while a save runs, for 0.8 s after the side changed (a
+  double tap) or once all is saved, and what couldn't be saved stays, is told, and goes again as the same entry. *Set* starts at now, or at the
   time of a new reservoir nobody answered about (then **+** opens on it, unless a low or an alert is there); a change logged under 6
   hours ago is corrected, not logged twice. A follower who may add treatments logs the followed person's.
 - **Choose your pump** (home): nobody said which, none shows, and this iPhone has signs of one (an EasyView account, a set of one's own,
@@ -6913,7 +6915,7 @@ either answer, a set change logged, or 12 h. *The clocks differ* → set the pum
 another source, and it is asked again. *Their pump's alarm* → its switch in *Their Pump*, a swipe, or it goes with the alarm. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
 their phone, greyed with that reason; *Log Change…* where they let you add treatments. *A build without Android's Kotlin* → reminders and clock greyed.
 
-Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `TheirPumpTests`, `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
+Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `TheirPumpTests`, `QuickFormTests` (no dose twice), `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
 follower's device), `TimelineTests` (prompts, sources, pump).
 
 ## Import, export and report (iPhone)

@@ -203,6 +203,8 @@ final class HandDesk: Desk {
     var looked = 0
     /// What it says of entries (nil = the hub's own log).
     var takes: Answer?
+    /// What it was asked to keep, each time.
+    private(set) var logged: [[Treatment]] = []
     func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
         self.tell = tell
         self.newest = newest
@@ -238,7 +240,10 @@ final class HandDesk: Desk {
     }
     var resends: [Int] = []
     func resend(from minute: Int) { resends.append(minute) }
-    func log(_ entries: [Treatment]) async -> Answer? { takes }
+    func log(_ entries: [Treatment]) async -> Answer? {
+        logged.append(entries)
+        return takes
+    }
 }
 
 final class HandWake: WakeScheduling {

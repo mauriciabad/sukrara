@@ -273,9 +273,13 @@ final class AppModel {
 
     /// New entries, all at `t` (epoch s).
     func add(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) async -> Problem? {
-        let new = entries.map { Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin) }
-        if case .failure(let failure) = await add(new) { return failure.problem }
+        if case .failure(let failure) = await add(made(entries, at: t)) { return failure.problem }
         return nil
+    }
+
+    /// The same, before anybody stores them: each has its id from here on.
+    func made(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) -> [Treatment] {
+        entries.map { Treatment(k: $0.kind, a: $0.amount, t: t, n: $0.note, u: stamp, o: origin) }
     }
 
     /// Those said to Siri or typed at an alert (`QuickLog`), each at its own time.

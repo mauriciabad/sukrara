@@ -14,71 +14,49 @@ struct TreatmentEditor: View {
         if case .edit(let entry) = job, entry.k == .site {
             SetChangeSheet(entry: entry)
         } else if case .add = job, let care = model.pumpCare, care.offersSet {
-            QuickSheet(job: job, care: care, model: model)
+            QuickSheet(QuickForm(job, care: care, model: model))
         } else {
-            AmountsSheet(job: job)
+            QuickSheet(QuickForm(job, model: model))
         }
     }
 }
 
-private struct AmountsSheet: View {
-    let job: TreatmentJob
-    @State private var typed: AmountsEditor.Typed
+/// *Log Change…* and *Last Change* on the set's page, and a set change of the log.
+struct SetChangeSheet: View {
+    let entry: Treatment?
+    @Environment(AppModel.self) private var model
 
-    init(job: TreatmentJob) {
-        self.job = job
-        typed = AmountsEditor.Typed(job)
-    }
+    init(entry: Treatment? = nil) { self.entry = entry }
 
-    var body: some View { AmountsEditor(job: job, typed: $typed, sides: nil) }
+    var body: some View { QuickSheet(QuickForm(set: entry, model: model)) }
 }
 
-/// Both sides, each with what was typed on it.
+/// The side that shows of a form, until all that was typed is saved.
 private struct QuickSheet: View {
-    let job: TreatmentJob
-    /// The change logged a moment ago, to correct it and never to log it twice; nil = a new one.
-    private let entry: Treatment?
-    /// A new reservoir nobody answered about: a new change starts at its time.
-    private let reservoir: Int64?
-    @State private var amounts: AmountsEditor.Typed
-    @State private var set: SetChangeForm.Typed
-    @State private var side: QuickSide
+    @State private var form: QuickForm
+    @Environment(\.dismiss) private var dismiss
 
-    init(job: TreatmentJob, care: PumpCare, model: AppModel) {
-        self.job = job
-        let logged = care.correcting.flatMap { model.lock($0) == nil ? $0 : nil }
-        entry = logged
-        reservoir = logged == nil ? care.refill : nil
-        amounts = AmountsEditor.Typed(job)
-        set = SetChangeForm.Typed(logged, at: logged == nil ? care.refill : nil)
-        let isLow = model.readings.last.map { $0.v < model.alerts.rules[.low].threshold } ?? false
-        var isForTreatment: Bool { if case .add(let focus) = job { focus != nil } else { true } }
-        side = PumpSets.opens(
-            refill: care.refill != nil, correcting: logged != nil, low: isLow, ringing: !model.ringing.isEmpty,
-            treatment: isForTreatment)
-    }
+    init(_ form: QuickForm) { self.form = form }
 
     var body: some View {
-        switch side {
-        case .treatment:
-            AmountsEditor(job: job, typed: $amounts, sides: QuickSides(side: $side, otherHolds: set.isTouched))
-        case .set:
-            SetChangeForm(
-                entry: entry, reservoir: reservoir, typed: $set,
-                sides: QuickSides(side: $side, otherHolds: amounts.isTouched))
+        Group {
+            switch form.side {
+            case .treatment: AmountsEditor(form: form)
+            case .set: SetChangeForm(form: form)
+            }
         }
+        .sensoryFeedback(.success, trigger: form.saved)
+        .onChange(of: form.isOver) { if form.isOver { dismiss() } }
     }
 }
 
 /// *Treatment* or *Set*, in the title's place.
 struct QuickSides: View {
-    @Binding var side: QuickSide
-    /// The other side still holds something that isn't saved.
-    let otherHolds: Bool
+    @Bindable var form: QuickForm
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Picker(selection: $side) {
+        Picker(selection: $form.side) {
             Text(.pump("Treatment")).tag(QuickSide.treatment)
             Text(verbatim: PumpText.set(model.pumpCare)).tag(QuickSide.set)
         } label: {
@@ -87,62 +65,25 @@ struct QuickSides: View {
         .pickerStyle(.segmented)
         .fixedSize()
     }
-
-    /// The side that shows is saved; false = nothing is left on the other one.
-    func next() -> Bool {
-        guard otherHolds else { return false }
-        side = side == .set ? .treatment : .set
-        return true
-    }
-}
-
-/// *Log Change…* and *Last Change* on the set's page, and a set change of the log.
-struct SetChangeSheet: View {
-    let entry: Treatment?
-    @State private var typed: SetChangeForm.Typed
-
-    init(entry: Treatment? = nil) {
-        self.entry = entry
-        typed = SetChangeForm.Typed(entry, at: nil)
-    }
-
-    var body: some View { SetChangeForm(entry: entry, reservoir: nil, typed: $typed, sides: nil) }
 }
 
 /// A set change, new or corrected: when, which set, where it went in.
 struct SetChangeForm: View {
-    struct Typed: Equatable {
-        /// nil = now, as of the tap on the check mark.
-        var at: Date?
-        var type: String?
-        var note: String
-        private let opened: [String?]
-
-        /// `reservoir`: the time of a new one, which a new change starts at; it is not theirs, so nothing was touched yet.
-        init(_ entry: Treatment?, at reservoir: Int64?) {
-            at = (entry?.t ?? reservoir).map { Date(timeIntervalSince1970: TimeInterval($0)) }
-            (type, note) = (entry?.st, entry?.n ?? "")
-            opened = [at.map { "\($0.timeIntervalSince1970)" }, type, note]
-        }
-
-        var isTouched: Bool { opened != [at.map { "\($0.timeIntervalSince1970)" }, type, note] }
-    }
-
-    let entry: Treatment?
-    let reservoir: Int64?
-    @Binding var typed: Typed
-    let sides: QuickSides?
+    @Bindable var form: QuickForm
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var isSaving = false
-    @State private var saved = 0
-    @State private var problem: Problem?
+
+    private var entry: Treatment? { form.start.entry }
+    private var typed: TypedSet {
+        get { form.set }
+        nonmutating set { form.set = newValue }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 if let care = model.pumpCare {
-                    let set = chosen(care)
+                    let set = form.chosen(care)
                     whenRows(care, set)
                     sets(care, set)
                     Section {
@@ -151,7 +92,7 @@ struct SetChangeForm: View {
                     if let entry {
                         Section {
                             Button(role: .destructive) {
-                                run { await model.delete(entry) }
+                                form.delete(entry)
                             } label: {
                                 Text(.pump("Delete Set Change"))
                             }
@@ -163,24 +104,15 @@ struct SetChangeForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                if let sides { ToolbarItem(placement: .principal) { sides } }
-                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm, action: save).tint(.prominent) }
+                if form.hasSides { ToolbarItem(placement: .principal) { QuickSides(form: form) } }
+                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) { form.yes() }.tint(.prominent) }
             }
         }
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
-        .interactiveDismissDisabled(typed.isTouched || sides?.otherHolds == true)
+        .interactiveDismissDisabled(typed.isTouched || form.otherHolds)
         .sensoryFeedback(.selection, trigger: typed.type)
-        .sensoryFeedback(.success, trigger: saved)
-        .problemAlert($problem)
+        .problemAlert($form.problem)
         .takesFiles()
-    }
-
-    /// The set picked, else the one that goes in next.
-    private func chosen(_ care: PumpCare) -> String? { typed.type ?? (entry == nil ? care.choice.next : nil) }
-
-    /// The same set keeps the days it was logged with.
-    private func days(_ care: PumpCare, _ set: String?) -> Int? {
-        set == entry?.st ? entry?.sd ?? care.choice.days(set) : care.choice.days(set)
     }
 
     private var note: Binding<String> {
@@ -207,13 +139,15 @@ struct SetChangeForm: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                if let reservoir, typed.at == Date(timeIntervalSince1970: TimeInterval(reservoir)) {
+                if let reservoir = form.start.reservoir,
+                    typed.at == Date(timeIntervalSince1970: TimeInterval(reservoir))
+                {
                     Text(.pump("With the new reservoir at \(PumpText.time(reservoir))"))
-                } else if let entry, sides != nil {
+                } else if let entry, form.hasSides {
                     // so that the same change isn't logged twice
                     Text(.pump("Logged at \(PumpText.time(entry.t)). Change it here, or delete it."))
                 }
-                if let days = days(care, set) {
+                if let days = form.days(care, set) {
                     let start = Int64((typed.at ?? .now).timeIntervalSince1970)
                     Text(.pump("Next change: \(PumpText.day(care.due(start, days: days)))"))
                 }
@@ -259,40 +193,10 @@ struct SetChangeForm: View {
     /// Their sets, and the logged change's own with its days, also once it left their list.
     private func options(_ care: PumpCare) -> [MySet] {
         let sets = care.choice.sets
-        guard let st = entry?.st, let days = days(care, st) else { return sets }
+        guard let st = entry?.st, let days = form.days(care, st) else { return sets }
         guard let i = sets.firstIndex(where: { $0.id == st }) else { return [MySet(id: st, days: days)] + sets }
         var own = sets
         own[i].days = days
         return own
     }
-
-    private func save() {
-        guard let care = model.pumpCare else { return }
-        // nothing changed: there is nothing to store
-        if entry != nil, !typed.isTouched { return close() }
-        let set = chosen(care)
-        var new = care.change(
-            at: typed.at.map { Int64($0.timeIntervalSince1970) }, set: set, days: days(care, set))
-        new.n = Treatment.truncated(typed.note.trimmingCharacters(in: .whitespacesAndNewlines))
-        if var same = entry {
-            (same.t, same.st, same.sd, same.n) = (new.t, set, new.sd, new.n)
-            new = same
-        }
-        run { await model.log(set: new, instead: entry) }
-    }
-
-    private func run(_ ask: @escaping () async -> Problem?) {
-        guard !isSaving else { return }
-        isSaving = true
-        Task {
-            problem = await ask()
-            isSaving = false
-            guard problem == nil else { return }
-            saved += 1
-            close()
-        }
-    }
-
-    /// This side is saved: the treatment's is next while it still holds something.
-    private func close() { if sides?.next() != true { dismiss() } }
 }
