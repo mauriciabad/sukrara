@@ -88,6 +88,9 @@ public enum AssistantAnswer {
         }
     }
 
+    /// Anything like the address of a site, a phone or a mailbox: whoever has a Nightscout site's may read it, so none is told.
+    public static func hasAddress(_ s: String) -> Bool { s.contains(/\w\.\p{L}{2,}|\d\.\d+\.\d|\/\/|@|:\d{4}/) }
+
     /// A low of the summary lasts at least this and ends with as long back in range (the international consensus of
     /// 2017 and 2019 on CGM metrics).
     static let lowLasts: TimeInterval = 15 * 60
@@ -185,7 +188,7 @@ private struct Answers {
 
     /// The app's reason goes to the company behind an assistant: with anything like an address in it, it stays here.
     private var reason: String? {
-        f.reason.flatMap { $0.contains(/\w\.\p{L}{2,}|\d\.\d+\.\d|\/\/|@|:\d{4}/) ? nil : $0 }
+        f.reason.flatMap { AssistantAnswer.hasAddress($0) ? nil : $0 }
     }
 
     func period(_ period: AssistantQuestion.Period) -> AssistantReply {
@@ -197,7 +200,11 @@ private struct Answers {
         let report = GlucoseReport.of(
             rs, from: from, to: to, days: period.days ?? 1, config: f.config, unit: f.unit, words: w)
         let when = "\(own.periods[period] ?? "") (\(own.fromTo(moment(from), moment(to))))"
-        guard !report.empty else { return failed(own.noReadings, when) }
+        // its last part has no readings because none has come since: *no lows* is of those before
+        let silence = !isCurrent && newest.map { $0 < to } ?? false ? "\(silent)." : nil
+        guard !report.empty else {
+            return failed([silence, own.noReadings].compactMap { $0 }.joined(separator: " "), when)
+        }
         func share(_ kind: GlucoseReport.Row.Kind) -> String { report.rows.first { $0.kind == kind }?.share ?? "" }
         let target = report.rows.first { $0.kind == .target }?.range ?? ""
         let low = rs.min { $0.sgv < $1.sgv }, high = rs.max { $0.sgv < $1.sgv }
@@ -213,7 +220,7 @@ private struct Answers {
             own.coverage(report.coverage),
         ]
         if report.lowCoverage { parts.append(own.little) }
-        return AssistantReply(parts.map { "\($0)." }.joined(separator: " "))
+        return AssistantReply(([silence].compactMap { $0 } + parts.map { "\($0)." }).joined(separator: " "))
     }
 
     func treatments(hours: Int, kind: Treatment.Kind?) -> AssistantReply {
@@ -275,13 +282,16 @@ private struct Answers {
     }
 
     /// "No reading has come from Anna since Dec 26 12:34, so …".
-    private var noReading: String {
+    private var noReading: String { silent + (newest == nil ? "" : own.soMissing) + "." }
+
+    /// "No reading has come from Anna since Dec 26 12:34".
+    private var silent: String {
         let who: String? =
             switch f.whose {
             case .person(let name), .source(let name): line(name).isEmpty ? nil : line(name)
             case nil: nil
             }
-        return own.noReading(who, newest.map { moment($0) })
+        return own.silent(who, newest.map { moment($0) })
     }
 
     /// An error: what is missing and why, and still whose it is; never a glucose.
@@ -355,7 +365,8 @@ struct AssistantWords: Sendable {
     let noValue, noReadings, notReady, askAgain, clock: String
     /// Whole sentences of what isn't known of the treatments. The list after one is `asFar`; with nothing in it, it speaks only
     /// of the time that is known (`from`, `upTo`).
-    let noReading: @Sendable (_ who: String?, _ moment: String?) -> String
+    let silent: @Sendable (_ who: String?, _ moment: String?) -> String
+    let soMissing: String
     let siteSince, before, from, upTo: @Sendable (_ moment: String) -> String
     let elsewhere, siteUnread, notKnown, asFar: String
     let measured: @Sendable (_ time: String) -> String
@@ -383,12 +394,11 @@ struct AssistantWords: Sendable {
         notReady: "Sukrara has read nothing yet.", askAgain: "Ask again in a moment",
         clock:
             "This device's clock is behind, so no time or age would be right. Set its date and time to automatic.",
-        noReading: { who, moment in
+        silent: { who, moment in
             let from = who.map { " from \($0)" } ?? ""
-            return moment.map {
-                "No reading has come\(from) since \($0), so what was logged since then may be missing."
-            } ?? "There is no reading\(from)."
+            return moment.map { "No reading has come\(from) since \($0)" } ?? "There is no reading\(from)"
         },
+        soMissing: ", so what was logged since then may be missing",
         siteSince: { "Nightscout's treatments were last read on \($0), so what was logged since then may be missing." },
         before: { "What was logged before \($0) may be missing." }, from: { "from \($0)" }, upTo: { "up to \($0)" },
         elsewhere: "What is logged in other apps or on other devices doesn't come here.",
@@ -426,12 +436,12 @@ struct AssistantWords: Sendable {
         notReady: "Sukrara aún no ha leído nada.", askAgain: "Pregunta otra vez en un momento",
         clock:
             "El reloj de este dispositivo va atrasado, así que ninguna hora ni antigüedad sería correcta. Pon su fecha y hora en automático.",
-        noReading: { who, moment in
+        silent: { who, moment in
             let from = who.map { " de \($0)" } ?? ""
-            return moment.map {
-                "No ha llegado ninguna lectura\(from) desde el \($0), así que puede faltar lo registrado desde entonces."
-            } ?? "No hay ninguna lectura\(from)."
+            return moment.map { "No ha llegado ninguna lectura\(from) desde el \($0)" }
+                ?? "No hay ninguna lectura\(from)"
         },
+        soMissing: ", así que puede faltar lo registrado desde entonces",
         siteSince: {
             "Los tratamientos de Nightscout se leyeron por última vez el \($0), así que puede faltar lo registrado desde entonces."
         },
