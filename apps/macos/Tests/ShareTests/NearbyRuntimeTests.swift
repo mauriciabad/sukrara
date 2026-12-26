@@ -321,7 +321,7 @@ final class FakeNearby: NearbyTransport {
                 made.withLock { $0.append(one) }
                 return one
             }, nearbyStays: true, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
-        func running() -> Int { made.withLock { $0.count { $0.stopped == 0 } } }
+        let running: @Sendable () -> Int = { made.withLock { $0.count { $0.stopped == 0 } } }
         let crypto = NostrSDKCrypto()
         await runtime.start()
         #expect(running() == 0)
