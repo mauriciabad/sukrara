@@ -6,6 +6,7 @@ name: Voice quick
 on:
   push:
     branches: [assist-voice-android]
+    paths-ignore: ['.github/voice-emulator/**', '.github/workflows/voice-emulator.yml', 'docs/**']
 permissions:
   contents: read
 jobs:
