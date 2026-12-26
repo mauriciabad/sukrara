@@ -84,8 +84,9 @@ class HeardClock(
         // without one only what is said at that very moment tells the time: a message kept somewhere may be dated by a clock that was
         // ahead then
         if (!live && said == null) return
-        // the wearer's phone was ahead and is right again: it says the same as this device's clock
-        if (said == null && near(at, here)) return set(here)
+        // the wearer's phone was well ahead and is right again: it says the same as this device's clock. (Not for a few minutes: a
+        // message that comes a little late would say the same with this clock behind)
+        if (said == null && near(at, here) && now > here + TOLD) return set(here)
         val server = if (live) null else said
         val was = mark
         when {
@@ -141,9 +142,12 @@ class HeardClock(
 
     /** It is [at] now. Earlier than it was taken to be: somebody's clock was ahead and believed. */
     private fun set(at: Instant) {
-        if (now() > at + TOLERANCE) takenBack++
+        val here = device.now()
+        val was = now(here)
         mark = mark(at)
         doubt = null
+        // (a late word with this clock right moves nothing)
+        if (was > now(here) + TOLERANCE) takenBack++
     }
 
     private fun mark(at: Instant) = Mark(at, device.now(), elapsed())
@@ -182,43 +186,64 @@ class HeardClock(
 }
 
 /**
- * What one keeper of readings took in although this device's own clock says that they are of later (#396; the Mac's `TakenAhead`). If
- * that clock was right after all ([Clock.takenBack]: the wearer's was ahead), they go again, as if they had been refused when they came:
- * else the last of them would stay the newest until its time comes, and a new low reach neither the card nor the alert rules.
+ * What one keeper of readings took in only because somebody else said that it is later than this device's clock says (#396; the Mac's
+ * `TakenAhead`): without that word they'd have been refused as from the future. Once the word proves wrong ([Clock.takenBack]: the
+ * wearer's clock was ahead, this one right) they are left [out] of what shows and of what the alert rules hear: else the last of them
+ * would be the newest until its time comes, and a new low reach neither. Nothing is deleted, and if the word was right after all they
+ * are back at once.
+ *
+ * **With this device's clock right no right reading is ever left out:** one is noted only if it is dated over 5 minutes after that clock
+ * as it comes. What was read from a history, an import or a sensor of its own never is.
  */
 class TakenAhead(
     private val clock: Clock,
+    /** The clock that never jumps, in ms; null = unknown, then nothing is left out. */
+    private val elapsed: () -> Long?,
 ) {
-    /** Those to leave out: these [times], and all dated after [after]. */
-    class Wrong(
-        val times: Set<Instant>,
-        val after: Instant,
+    /** When it came first, by [elapsed]: a clock moved by hand meanwhile changes nothing. */
+    private class Came(
+        val ms: Long,
+        val mgdl: Int,
     )
 
-    private var times: Set<Instant> = emptySet()
+    private val came = sortedMapOf<Instant, Came>()
     private var seen = clock.takenBack
 
-    /** Readings of [new] came. Ask [wrong] after it. */
-    fun took(new: Collection<Instant>) {
-        val latest = clock.here(clock.now()) + HeardClock.TOLERANCE
-        val (ahead, right) = new.partition { it > latest }
-        times = times - right.toSet() + ahead
-        if (times.size > MOST) times = times.sorted().takeLast(MOST - 60).toSet()
-    }
+    /** The times of those left out. */
+    var out: Set<Instant> = emptySet()
+        private set
 
-    /** Once, after this device's clock proved right: what is to go. */
-    fun wrong(): Wrong? {
-        val now = clock.takenBack
-        if (now == seen) {
-            // this device's clock was put right: they were
-            if (clock.now().let { clock.here(it) == it }) times = emptySet()
-            return null
+    /** [new] came (or nothing, and the time may have proved another). True: others are left out than before. */
+    fun took(new: List<Reading>): Boolean {
+        val ms = elapsed() ?: return false
+        val before = out
+        val now = clock.now()
+        val latest = clock.here(now) + LIMIT
+        // (the same one told again says nothing new: it is as wrong as it was)
+        for (r in new.filter { came[it.t]?.mgdl != it.mgdl }) {
+            if (r.t > latest) came[r.t] = Came(ms, r.mgdl) else came.remove(r.t)
+            out = out - r.t
         }
-        seen = now
-        return Wrong(times, clock.now() + HeardClock.TOLERANCE).also { times = emptySet() }
+        if (came.size > MOST) came.keys.take(came.size - MOST + 60).forEach { came.remove(it) }
+        val turned = clock.takenBack != seen
+        seen = clock.takenBack
+        if (!turned && out.isEmpty()) return out != before
+        // from the future still, by what is known now of the moment it came
+        val wrong = came.filter { (t, one) -> t > now.plusMillis(one.ms - ms) + LIMIT }.keys
+        out = if (turned) wrong.toSet() else out.intersect(wrong)
+        return out != before
     }
 
-    private companion object {
-        const val MOST = 1500
+    /** Another person's readings from here on. */
+    fun clear() {
+        came.clear()
+        out = emptySet()
+        seen = clock.takenBack
+    }
+
+    companion object {
+        /** How far ahead of now a reading is taken in anyway (`reading-in-future`, the hub's tolerance). */
+        val LIMIT: Duration = Duration.ofMinutes(5)
+        private const val MOST = 1500
     }
 }

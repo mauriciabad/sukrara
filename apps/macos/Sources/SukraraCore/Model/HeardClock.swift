@@ -116,8 +116,11 @@ public final class HeardClock: TimeSource {
             // without one only what is said at that very moment tells the time: a message kept somewhere may be dated by a clock that
             // was ahead then
             guard live || said != nil else { return }
-            // the wearer's phone was ahead and is right again: it says the same as this device's clock
-            if said == nil, Self.near(at, here) { return Self.set(here, &k, here, steady) }
+            // the wearer's phone was well ahead and is right again: it says the same as this device's clock. (Not for a few minutes: a
+            // message that comes a little late would say the same with this clock behind)
+            if said == nil, Self.near(at, here), now > here.addingTimeInterval(Self.told) {
+                return Self.set(here, &k, here, steady)
+            }
             let server = live ? nil : said
             func set(_ at: Date) { Self.set(at, &k, here, steady) }
             if let server, at > server.addingTimeInterval(Self.told) {
@@ -174,51 +177,67 @@ public final class HeardClock: TimeSource {
 
     /// It is `at` now. Earlier than it was taken to be: somebody's clock was ahead and believed.
     private static func set(_ at: Date, _ k: inout Known, _ here: Date, _ steady: TimeInterval?) {
-        if k.now(here, steady).timeIntervalSince(at) > tolerance { k.takenBack += 1 }
+        let was = k.now(here, steady)
         k.mark = Mark(at: at, here: here, steady: steady)
         k.doubt = nil
+        // (a late word with this clock right moves nothing)
+        if was.timeIntervalSince(k.now(here, steady)) > tolerance { k.takenBack += 1 }
     }
 
     private static func near(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) <= tolerance }
 }
 
-/// What one keeper of readings took in although this device's own clock says that they are of later (#396). If that clock was right
-/// after all (`TimeSource.takenBack`: the wearer's was ahead), they go again, as if they had been refused when they came: else the last
-/// of them would stay the newest until its time comes, and a new low reach neither the card nor the alert rules.
+/// What one keeper of readings took in only because somebody else said that it is later than this device's clock says (#396): without
+/// that word they'd have been refused as from the future. Once the word proves wrong (`TimeSource.takenBack`: the wearer's clock was
+/// ahead, this one right) they are left `out` of what shows and of what the alert rules hear: else the last of them would be the newest
+/// until its time comes, and a new low reach neither. Nothing is deleted, and if the word was right after all they are back at once.
+///
+/// **With this device's clock right no right reading is ever left out:** one is noted only if it is dated over 5 minutes after that
+/// clock as it comes. What was read from a history, an import or a sensor of its own never is.
 public struct TakenAhead: Sendable {
-    /// Those to forget: these times, and all dated `after` that.
-    public struct Wrong: Sendable, Equatable {
-        public let times: Set<Date>
-        public let after: Date
+    /// How far ahead of now a reading is taken in anyway (`reading-in-future`, Android's `EarlierClock.AHEAD`).
+    static let limit: TimeInterval = 300
+    private static let most = 1500
 
-        public init(times: Set<Date>, after: Date) { (self.times, self.after) = (times, after) }
-
-        public func has(_ t: Date) -> Bool { t > after || times.contains(t) }
+    private struct Came {
+        /// When it came first, on the clock that never jumps: a clock moved by hand meanwhile changes nothing.
+        let steady: TimeInterval
+        let mgdl: Int
     }
 
-    private static let most = 1500
-    private var times: Set<Date> = []
+    private var came: [Date: Came] = [:]
     private var seen: Int
+    /// The times of those left out.
+    public private(set) var out: Set<Date> = []
 
     public init(_ clock: any TimeSource) { seen = clock.takenBack }
 
-    /// Readings of `times` came. Ask `wrong` after it.
-    public mutating func took(_ times: some Sequence<Date>, _ clock: any TimeSource) {
-        let latest = clock.now.addingTimeInterval(HeardClock.tolerance - clock.put)
-        for t in times { if t > latest { self.times.insert(t) } else { self.times.remove(t) } }
-        if self.times.count > Self.most { self.times = Set(self.times.sorted().suffix(Self.most - 60)) }
+    /// `new` came (or nothing, and the time may have proved another). True: others are left out than before.
+    public mutating func took(_ new: [Reading], _ clock: any TimeSource) -> Bool {
+        guard let steady = clock.monotonic else { return false }
+        let before = out
+        let now = clock.now
+        let latest = now.addingTimeInterval(Self.limit - clock.put)
+        // (the same one told again says nothing new: it is as wrong as it was)
+        for r in new where came[r.t]?.mgdl != r.mgdl {
+            came[r.t] = r.t > latest ? Came(steady: steady, mgdl: r.mgdl) : nil
+            out.remove(r.t)
+        }
+        if came.count > Self.most {
+            for t in came.keys.sorted().prefix(came.count - Self.most + 60) { came[t] = nil }
+        }
+        let turned = clock.takenBack != seen
+        seen = clock.takenBack
+        guard turned || !out.isEmpty else { return out != before }
+        // from the future still, by what is known now of the moment it came
+        let wrong = came.filter { t, one in t > now.addingTimeInterval(one.steady - steady + Self.limit) }.keys
+        out = turned ? Set(wrong) : out.intersection(wrong)
+        return out != before
     }
 
-    /// Once, after this device's clock proved right: what is to go.
-    public mutating func wrong(_ clock: any TimeSource) -> Wrong? {
-        let now = clock.takenBack
-        guard now != seen else {
-            // this device's clock was put right: they were
-            if clock.put == 0 { times = [] }
-            return nil
-        }
-        defer { (seen, times) = (now, []) }
-        return Wrong(times: times, after: clock.now.addingTimeInterval(HeardClock.tolerance))
+    /// `readings` without those left out.
+    public func shown(_ readings: [Reading]) -> [Reading] {
+        out.isEmpty ? readings : readings.filter { !out.contains($0.t) }
     }
 }
 

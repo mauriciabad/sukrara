@@ -263,7 +263,7 @@ final class LiveLogic: Logic {
     // MARK: what comes
 
     private func take(_ news: SourceNews) async {
-        if case .readings = news {} else { await forgetWrong() }
+        if case .readings = news {} else { leaveOutWrong([]) }
         switch news {
         case .source(let now): await take(now)
         case .history(let id): await read(id)
@@ -482,6 +482,9 @@ final class LiveLogic: Logic {
         readings.delay = kind?.delay ?? 60
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         readings.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
+        // those of later than this iPhone's clock, kept from before the start, may be from a clock ahead too
+        ahead = TakenAhead(clock)
+        _ = ahead.took(stored.filter { $0.t > since.addingTimeInterval(Readings.span) }, clock)
         await keepEarlier()
         let begun = Self.begun(files.log.readsSince, newest: readings.newest?.t, now: now)
         readsSince = begun
@@ -542,9 +545,8 @@ final class LiveLogic: Logic {
     private func add(_ new: [Reading]) async {
         guard let history else { return }
         if state.source.isLinked, wearer == nil { return early += new }
-        ahead.took(new.map(\.t), clock)
         await lookAtClock()
-        await forgetWrong()
+        leaveOutWrong(new.map(\.asKept))
         if !new.isEmpty { unheard?.hasTold = true }
         let before = readings.newest
         let changed = readings.add(new.map(\.asKept), now: clock.now)
@@ -588,11 +590,10 @@ final class LiveLogic: Logic {
         await keepEarlier()
     }
 
-    /// This iPhone's clock was right, and the wearer's phone ahead of it: what that one had dated goes (#396).
-    private func forgetWrong() async {
-        guard let wrong = ahead.wrong(clock), !readings.stampedHere, let history, readings.remove(wrong) else { return }
+    /// This iPhone's clock was right, and the wearer's phone ahead of it: what that one had dated is left out (#396).
+    private func leaveOutWrong(_ new: [Reading]) {
+        guard !readings.stampedHere, ahead.took(new, clock), readings.leaveOut(ahead.out) else { return }
         tellReadings()
-        try? await history.files.readings.remove(wrong)
     }
 
     private func keepEarlier() async {

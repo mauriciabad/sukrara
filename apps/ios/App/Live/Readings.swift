@@ -34,6 +34,8 @@ nonisolated struct Readings: Sendable {
     /// This iPhone's clock stamps them: set back, it leaves out those from before.
     var stampedHere = false
     private(set) var earlier = EarlierClock()
+    /// The times of those that somebody's clock ahead of the right one had dated.
+    private var theirs: Set<Date> = []
     /// Those left out, oldest first.
     private var out: [Reading] = []
     private var watch = ClockWatch()
@@ -80,13 +82,15 @@ nonisolated struct Readings: Sendable {
         return sort()
     }
 
-    /// Puts each reading where `earlier` says it belongs.
+    private func leavesOut(_ t: Date) -> Bool { earlier.leavesOut(t) || theirs.contains(t) }
+
+    /// Puts each reading where it belongs.
     private mutating func sort() -> Bool {
-        let gone = all.filter { earlier.leavesOut($0.t) }
-        let back = out.filter { !earlier.leavesOut($0.t) }
+        let gone = all.filter { leavesOut($0.t) }
+        let back = out.filter { !leavesOut($0.t) }
         guard !gone.isEmpty || !back.isEmpty else { return false }
-        out = (out.filter { earlier.leavesOut($0.t) } + gone).sorted { $0.t < $1.t }
-        all = (all.filter { !earlier.leavesOut($0.t) } + back).sorted { $0.t < $1.t }
+        out = (out.filter { leavesOut($0.t) } + gone).sorted { $0.t < $1.t }
+        all = (all.filter { !leavesOut($0.t) } + back).sorted { $0.t < $1.t }
         graph = []
         workAll()
         return true
@@ -95,7 +99,10 @@ nonisolated struct Readings: Sendable {
     /// Adds `new` as the store keeps them: another value at a known time is a correction. Returns those that changed
     /// something.
     mutating func add(_ new: [Reading], now: Date) -> [Reading] {
-        guard stampedHere else { return put(new, now: now) }
+        guard stampedHere else {
+            // (one told again that is left out stays so)
+            return put(theirs.isEmpty ? new : new.filter { !theirs.contains($0.t) }, now: now)
+        }
         let counted = new.map(GlucoseRange.normalised).compactMap { one -> Reading? in
             var one = one
             // stamped before the clock was set back, and only now here
@@ -113,14 +120,10 @@ nonisolated struct Readings: Sendable {
         return changed
     }
 
-    /// Forgets those that a clock ahead of the right one had dated (#396). True: other readings show.
-    mutating func remove(_ wrong: TakenAhead.Wrong) -> Bool {
-        let right = all.filter { !wrong.has($0.t) }
-        guard right.count != all.count else { return false }
-        all = right
-        graph = []
-        workAll()
-        return true
+    /// Leaves out those that a clock ahead of the right one had dated (`TakenAhead`, #396). True: other readings show.
+    mutating func leaveOut(_ times: Set<Date>) -> Bool {
+        theirs = times
+        return sort()
     }
 
     private mutating func put(_ new: [Reading], now: Date) -> [Reading] {

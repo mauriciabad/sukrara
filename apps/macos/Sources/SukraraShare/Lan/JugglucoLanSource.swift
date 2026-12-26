@@ -165,8 +165,9 @@ public actor JugglucoLanSource: LanSourcing {
     /// This Juggluco has no list of both sensors (`stream`): its history has to tell.
     private var listless = false
     private let clock: any TimeSource
-    /// The readings that only the phone's word on the time let in.
+    /// Of the readings of `aheadOf` those that only the phone's word on the time let in.
     private var ahead: TakenAhead
+    private var aheadOf: String?
     private let interfaces: @Sendable () -> [LanInterface]
     private let sleep: @Sendable (Double) async throws -> Void
     private let backoff: Backoff
@@ -500,7 +501,8 @@ public actor JugglucoLanSource: LanSourcing {
 
     public func readings(since: Date) async -> [Reading] {
         await load()
-        return (try? await history(people.read).readings.load(since: since)) ?? []
+        let stored = (try? await history(people.read).readings.load(since: since)) ?? []
+        return people.read == aheadOf ? ahead.shown(stored) : stored
     }
 
     // `async`: a caller that holds this source itself, not `any LanSourcing`, would get the protocol's empty one else
@@ -560,6 +562,7 @@ public actor JugglucoLanSource: LanSourcing {
         let who = people.read
         let mine = history(who)
         tracker = JugglucoSensors(people.turns?[who] ?? JugglucoTurns())
+        if aheadOf != who { (ahead, aheadOf) = (TakenAhead(clock), who) }
         // the ones that answered and aren't theirs, and theirs with nothing recent, while the rest of the network is looked at
         var strangers: [(base: URL, sensors: Set<String>, newest: Date?)] = []
         var idle: [(base: URL, newest: Date?)] = []
@@ -938,11 +941,7 @@ public actor JugglucoLanSource: LanSourcing {
     private func heard(_ live: Reading?, _ link: Link) async {
         guard let live, link.gen == generation else { return }
         clock.heard(live.t, live: true)
-        ahead.took([live.t], clock)
-        guard let wrong = ahead.wrong(clock) else { return }
-        let history = history(link.who)
-        try? await history.readings.remove(wrong)
-        await refreshReadings(history, gen: link.gen)
+        if ahead.took([], clock) { await refreshReadings(history(link.who), gen: link.gen) }
     }
 
     /// A connection's history (`readings`, from `body`): what the sensor whose turn it was gave. Juggluco answers with the one that
@@ -1103,12 +1102,20 @@ public actor JugglucoLanSource: LanSourcing {
 
     private func merge(_ readings: [Reading], into history: LanHistory, gen: Int) async throws {
         guard !readings.isEmpty else { return }
+        if gen == generation {
+            let out = ahead.out
+            _ = ahead.took(readings, clock)
+            // another reading at the time of one that a clock ahead had dated takes its place
+            let instead = readings.filter { out.contains($0.t) && !ahead.out.contains($0.t) }
+            if !instead.isEmpty { try await history.readings.correct(instead) }
+        }
         try await history.readings.merge(readings)
         await refreshReadings(history, gen: gen)
     }
 
     private func refreshReadings(_ history: LanHistory, gen: Int) async {
-        let day = (try? await history.readings.load(since: clock.now.addingTimeInterval(-86_400))) ?? []
+        let stored = (try? await history.readings.load(since: clock.now.addingTimeInterval(-86_400))) ?? []
+        let day = ahead.shown(stored)
         guard gen == generation, day != current.readings else { return }
         var s = current
         s.readings = day

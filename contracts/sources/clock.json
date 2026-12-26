@@ -50,6 +50,8 @@
    {"m": 0, "clock": 0, "live": 30, "now": 30, "behind": 30}, {"m": 5, "live": 5, "now": 5}, {"m": 6, "live": 6, "now": 6}]},
   {"name": "The wearer's clock ahead, then right, and this one 10 min behind: two readings, and it is right here too", "steps": [
    {"m": 0, "clock": -10, "live": 30, "now": 30, "behind": 40}, {"m": 5, "live": 5, "now": 35, "behind": 40}, {"m": 6, "live": 6, "now": 6, "behind": 10}]},
+  {"name": "This clock is 3 min behind, and a word comes 3 min late: it says what this clock says, and changes nothing", "steps": [
+   {"m": 0, "clock": -3, "live": 0, "now": 0}, {"m": 5, "live": 2, "now": 5}, {"m": 6, "live": 6, "now": 6}]},
   {"name": "A late word of the wearer's phone changes nothing", "steps": [
    {"m": 0, "clock": -30, "live": 0, "now": 0, "behind": 30}, {"m": 9, "live": 2, "now": 9, "behind": 30}, {"m": 10, "live": 10, "now": 10, "behind": 30}]},
   {"name": "Started again with the clock behind: how old the last reading is nobody knows, so it is never new", "steps": [

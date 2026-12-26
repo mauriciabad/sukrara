@@ -278,9 +278,9 @@ public struct FollowerSession: Sendable {
         }
     }
 
-    /// What was said of these readings was dated by a clock ahead of the right one: what comes for those times is new.
-    public mutating func forget(_ wrong: TakenAhead.Wrong) {
-        said = said.filter { !wrong.has(Date(timeIntervalSince1970: TimeInterval($0.key))) }
+    /// What was said of the readings of `times` was dated by a clock ahead of the right one: what comes for those times is new.
+    public mutating func forget(_ times: Set<Date>) {
+        for t in times { said[Int(t.timeIntervalSince1970)] = nil }
     }
 
     private func heard(_ event: SignedEvent) -> Int? {

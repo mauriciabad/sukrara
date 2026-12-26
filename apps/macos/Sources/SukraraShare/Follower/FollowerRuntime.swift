@@ -275,6 +275,8 @@ public actor FollowerRuntime: FollowerService {
             session = try FollowerSession(state: state, crypto: crypto, clock: clock)
             persisted = state
             persistedAt = clock.now
+            // those of later than this Mac's clock, kept from before the start, may be from the wearer's clock ahead too
+            _ = ahead.took(await shown(since: clock.now), clock)
             // the newest pump event kept: the source (and the rows the hub stored for it) is back before the relays
             if let held = state.pump { send(pump: pumpFeed.pump(held.payload)) }
         } catch {
@@ -576,7 +578,12 @@ public actor FollowerRuntime: FollowerService {
 
     public func readings(since: Date) async -> [Reading] {
         guard session != nil || keychainUnreadable else { return [] }
-        return (try? await stores.readings.load(since: since)) ?? []
+        return await shown(since: since)
+    }
+
+    /// Those kept since then, without those that a clock ahead of the right one had dated (`TakenAhead`).
+    private func shown(since: Date) async -> [Reading] {
+        ahead.shown((try? await stores.readings.load(since: since)) ?? [])
     }
 
     // MARK: - profile
@@ -658,6 +665,7 @@ public actor FollowerRuntime: FollowerService {
     }
 
     private func wipeStores() async {
+        ahead = TakenAhead(clock)
         try? await stores.readings.removeAll()
         try? await stores.treatments.removeAll()
         try? await stores.sensor.save(nil)
@@ -776,7 +784,7 @@ public actor FollowerRuntime: FollowerService {
     private func resubscribe() async {
         guard let session, let relays else { return }
         let connection = disconnections
-        let newest = try? await stores.readings.load(since: clock.now.addingTimeInterval(-7 * 86_400)).last
+        let newest = await shown(since: clock.now.addingTimeInterval(-7 * 86_400)).last
         guard connection == disconnections else { return }
         let filters = session.filters(now: now, newestStored: newest.map { Int($0.t.timeIntervalSince1970) })
         let before = subscribed
@@ -939,13 +947,13 @@ public actor FollowerRuntime: FollowerService {
         let before = session.state
         let updateBefore = session.update
         let outcome = session.receive(event, now: now)
-        for case .readings(let new) in outcome.deltas { ahead.took(new.map { Self.reading($0).t }, clock) }
-        let wrong = ahead.wrong(clock)
-        if let wrong { session.forget(wrong) }
+        var came: [Reading] = []
+        for case .readings(let new) in outcome.deltas { came += new.map(Self.reading) }
+        let showsOthers = ahead.took(came, clock)
+        if showsOthers { session.forget(ahead.out) }
         self.session = session
         note(event, outcome.verdict, way)
         for event in outcome.publish { await publish(event) }
-        if let wrong { try? await stores.readings.remove(wrong) }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return }  // unfollowed or joined someone else meanwhile
         if session.state.relays != relayURLs {
@@ -957,7 +965,7 @@ public actor FollowerRuntime: FollowerService {
             await nearby?.update(identity: nearbyIdentity)
         }
         persist(force: false)
-        if wrong != nil || !outcome.deltas.isEmpty || session.update != updateBefore
+        if showsOthers || !outcome.deltas.isEmpty || session.update != updateBefore
             || hasReadTreatments != current.treatmentsRead
         {
             await publishSnapshot()
@@ -1109,7 +1117,7 @@ public actor FollowerRuntime: FollowerService {
 
     private func checkHistory() async {
         guard let session, session.state.status == .active else { return }
-        let stored = (try? await stores.readings.load(since: clock.now.addingTimeInterval(-13 * 3600))) ?? []
+        let stored = await shown(since: clock.now.addingTimeInterval(-13 * 3600))
         guard
             let missing = FollowerSession.missingHours(
                 stored: stored.map { Int($0.t.timeIntervalSince1970) }, now: now),
@@ -1175,7 +1183,7 @@ public actor FollowerRuntime: FollowerService {
             await stores.settings.issue,
         ].compactMap { $0 }
         var snapshot = FollowerSnapshot(
-            link: link, readings: (try? await stores.readings.load(since: since)) ?? [],
+            link: link, readings: await shown(since: since),
             sensor: await stores.sensor.load(), treatments: log.log.live.reversed(), unsentTreatments: log.unsentCount,
             deliveries: log.entries.compactMapValues(\.delivery), wearerSettings: await stores.settings.load(),
             storeIssues: issues, nearby: nearbyState, relaysConnected: connectedRelays?.count,
