@@ -26,11 +26,21 @@ struct FaceProvider: TimelineProvider {
     func placeholder(in context: Context) -> FaceEntry { FaceEntry(date: .now, read: nil) }
 
     func getSnapshot(in context: Context, completion: @escaping (FaceEntry) -> Void) {
-        completion(FaceEntry(date: .now, read: WatchBox.shared.read()))
+        completion(FaceEntry(date: .now, read: Self.read()))
+    }
+
+    /// With what was logged on the watch and the iPhone doesn't have yet: the last dose is never an older one.
+    private static func read() -> WatchMessage.Read? {
+        let read = WatchBox.shared.read()
+        guard case .message(var m)? = read, let box = WatchOutboxFile(folder: WatchBox.shared.folder).look() else {
+            return read
+        }
+        m.card = m.shown(box)
+        return .message(m)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FaceEntry>) -> Void) {
-        let read = WatchBox.shared.read()
+        let read = Self.read()
         var card: WidgetSnapshot?
         if case .message(let m) = read { card = m.card }
         AgeNote.face().add(.face, reading: card?.data.latest?.t)

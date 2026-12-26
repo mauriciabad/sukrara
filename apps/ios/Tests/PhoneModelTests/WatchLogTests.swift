@@ -93,6 +93,15 @@ private final class Air: WatchCarrying {
         await post.send()
         return id ?? ""
     }
+    /// The iPhone's message, with these entries on its card.
+    func message(_ ids: [String], whose: String? = nil) -> WatchMessage {
+        let now = world.clock.now.timeIntervalSince1970
+        let marks = ids.map { GraphMark(t: now, k: "rapid", a: 1, id: $0) }
+        let card = WidgetSnapshot(
+            writtenAt: now, data: CardData(readings: [], marks: marks, now: now), config: GraphConfig(), unit: .mgdl)
+        return WatchMessage(count: 1, sent: now, card: card, log: WatchLogging(whose: whose ?? self.whose))
+    }
+
     /// iOS brings what lies with it.
     func deliver(_ parcel: Data? = nil) async {
         guard let parcel = parcel ?? air.lies else { return }
@@ -148,10 +157,49 @@ private final class Air: WatchCarrying {
         await w.start()
         w.air.losesAnswer = true
         let id = await w.press(.long, 18)
-        w.post.hear(log: ["another"], clock: nil)
+        w.post.hear(w.message(["another"]), atOnce: false)
         #expect(w.post.box.waiting.count == 1)
-        w.post.hear(log: [id], clock: nil)
+        w.post.hear(w.message([id]), atOnce: false)
         #expect(w.post.box.items.isEmpty)
+    }
+
+    @Test func aSavedDoseStaysOnTheWatchUntilTheIPhoneShowsIt() async {
+        let w = WristWorld()
+        await w.start()
+        func shown() -> [String] { w.post.box.shown(on: [], whose: w.whose).map(\.id) }
+        let id = await w.press(.rapid, 4)
+        #expect(w.post.box.items.isEmpty)
+        #expect(shown() == [id])
+        // a card made before the dose, on its way for a while
+        w.post.hear(w.message([]), atOnce: false)
+        #expect(shown() == [id])
+        w.startWatch()
+        #expect(shown() == [id])
+        w.post.hear(w.message([id]), atOnce: false)
+        #expect(shown().isEmpty)
+        // one that was deleted there meanwhile goes with the next card
+        let other = await w.press(.rapid, 2)
+        #expect(shown() == [other])
+        w.world.clock.advance(by: 120)
+        w.post.hear(w.message([id]), atOnce: false)
+        #expect(shown().isEmpty)
+        // what was taken back is gone at once
+        let third = await w.press(.rapid, 3)
+        await w.undo(third)
+        #expect(w.post.box.shown(on: w.message([third]).card!.data.marks, whose: w.whose).isEmpty)
+    }
+
+    @Test func whatWaitsIsOnNobodyElsesCard() async {
+        let w = WristWorld()
+        await w.start()
+        w.air.isNear = false
+        await w.press(.rapid, 4)
+        #expect(w.post.box.shown(on: [], whose: "somebody else").isEmpty)
+        w.air.isNear = true
+        await w.post.send()
+        #expect(w.post.box.shown(on: [], whose: "somebody else").isEmpty)
+        w.post.hear(w.message([], whose: "somebody else"), atOnce: false)
+        #expect(w.post.box.settled.isEmpty)
     }
 
     @Test func undoneBeforeItWentOutNothingGoes() async {
@@ -213,7 +261,7 @@ private final class Air: WatchCarrying {
         w.air.isNear = false
         let at = Int64(w.world.clock.now.timeIntervalSince1970)
         await w.press(.rapid, 3.5)
-        #expect(w.post.box.shown(on: []).map(\.a) == [3.5])
+        #expect(w.post.box.shown(on: [], whose: w.whose).map(\.a) == [3.5])
         w.world.clock.advance(by: 5 * 3600)
         w.startWatch()
         #expect(w.post.box.waiting.count == 1)

@@ -25,6 +25,8 @@ final class WatchModel {
 
     @ObservationIgnored private let box: WatchBox
     @ObservationIgnored private let line: PhoneLine?
+    /// What is pressed here for the iPhone to do.
+    let post: WatchPost
 
     static let atLaunch: WatchModel = {
         #if DEBUG
@@ -38,8 +40,16 @@ final class WatchModel {
         read = box.read()
         let line = PhoneLine()
         self.line = line
-        line.start { [weak self] data, what in
-            Task { @MainActor [weak self] in self?.take(data, what) }
+        post = WatchPost(file: WatchOutboxFile(folder: box.folder), line: line)
+        post.changed = { WidgetCenter.shared.reloadAllTimelines() }
+        line.start { [weak self] news in
+            Task { @MainActor [weak self] in
+                switch news {
+                case .message(let data, let what): self?.take(data, what)
+                case .said(let data): self?.post.hear(data, atOnce: false)
+                case .near: await self?.look()
+                }
+            }
         }
     }
 
@@ -47,14 +57,20 @@ final class WatchModel {
         init(example: WatchScene) {
             box = WatchBox(folder: nil)
             line = nil
+            post = WatchPost(example: WatchOutbox())
             read = example.read
             phone = example == .away ? .away : .fine
         }
     #endif
 
-    private var reading: TimeInterval? {
-        if case .message(let m) = read { m.card?.data.latest?.t } else { nil }
+    var message: WatchMessage? {
+        if case .message(let m) = read { m } else { nil }
     }
+
+    /// The card with what was pressed here already on it.
+    var card: WidgetSnapshot? { message?.shown(post.box) }
+
+    private var reading: TimeInterval? { message?.card?.data.latest?.t }
 
     /// The person opened it: the iPhone is asked at once, whatever is here.
     func opened() {
@@ -62,15 +78,27 @@ final class WatchModel {
         Task { await look() }
     }
 
-    /// Asks the iPhone for what stands now.
+    /// Asks the iPhone for what stands now, and sends what waits.
     func look() async {
         guard let line else { return }
+        async let sent: Void = post.send()
         phone = await line.ask()
+        await sent
     }
+
+    /// While the app is open: what waits is sent again and again.
+    func tend() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.again)
+            if !Task.isCancelled, !post.box.waiting.isEmpty { await post.send() }
+        }
+    }
+    private static let again: Duration = .seconds(20)
 
     private func take(_ data: Data, _ what: AgeNote.What) {
         guard box.keep(data) else { return }
         read = box.read()
+        if let message { post.hear(message, atOnce: what != .queue) }
         phone = .fine
         AgeNote.app(box).add(what, reading: reading)
         WidgetCenter.shared.reloadAllTimelines()

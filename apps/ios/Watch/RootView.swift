@@ -14,7 +14,7 @@ struct RootView: View {
         NavigationStack {
             switch model.read {
             case .message(let m):
-                if let card = m.card {
+                if let card = model.card {
                     TabView(selection: $model.page) {
                         OverviewPage(card: card).tag(WatchPage.overview)
                         ReportPage(report: m.report, card: card).tag(WatchPage.report)

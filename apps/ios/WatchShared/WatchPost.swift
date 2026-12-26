@@ -151,19 +151,22 @@ final class WatchPost {
             for word in answer.words {
                 // an older answer says nothing of what was taken back since
                 if new[word.id] != nil { said[word.id] = word.outcome }
-                new.hear(word)
+                new.hear(word, at: answer.now)
             }
             _ = keep(new)
             return atOnce && answer.isOtherTime
         }
     }
 
-    /// The iPhone's message: its clock when it came at once, and the ids of its log.
-    func hear(log ids: Set<String>, clock: TimeInterval?) {
+    /// The iPhone's message. `atOnce`: not through iOS's queue, so its clock is right.
+    func hear(_ message: WatchMessage, atOnce: Bool) {
         open()
         var new = box
-        if let clock { new.hear(clock: clock, now: now()) }
-        for id in new.hear(log: ids) { said[id] = said[id] ?? .done }
+        if atOnce { new.hear(clock: message.sent, now: now()) }
+        let ids = Set((message.card?.data.marks ?? []).map(\.id))
+        for id in new.hear(log: ids, whose: message.log?.whose, written: message.card?.writtenAt ?? message.sent) {
+            said[id] = said[id] ?? .done
+        }
         _ = keep(new)
     }
 }
