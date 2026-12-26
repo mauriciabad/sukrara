@@ -229,7 +229,13 @@ class AlertsOnAWatchOrderTest {
                 assertEquals("$at: a Pebble buzzes once for each ring", steps.sumOf { it.rang.size }, pebble.buzzes.size)
                 assertEquals("$at: Gadgetbridge too", steps.sumOf { it.rang.size }, gadgetbridge.buzzes.size)
                 assertTrue("$at: never two of one", pebble.shown.values.all { it.size == 1 })
-                assertTrue("$at: nothing on the watch that isn't on the phone", steps.last().shown.keys.containsAll(pebble.shown.keys))
+                assertTrue(
+                    "$at: nothing on the watch that isn't on the phone",
+                    steps
+                        .last()
+                        .shown.keys
+                        .containsAll(pebble.shown.keys),
+                )
             }
         }
         return steps
