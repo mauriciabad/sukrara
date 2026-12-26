@@ -359,7 +359,7 @@ final class QuickLog {
     func shown(_ saved: [Treatment]) async -> Shown {
         await app.ready()
         let there = there(saved)
-        if there.count == saved.count, there.allSatisfy(\.isStill) { return .there(there.map(\.now)) }
+        if !saved.isEmpty, there.count == saved.count, there.allSatisfy(\.isStill) { return .there(there.map(\.now)) }
         return there.isEmpty && last?.isUndone == true && last?.entries.map(\.id) == saved.map(\.id)
             ? .undone : .changed
     }
