@@ -15,7 +15,7 @@ import Testing
             as? [String: Any] ?? [:])
     static let cases = (file["cases"] as? [[String: Any]] ?? []).map(JSON.init)
 
-    @Test func everyCaseIsHere() { #expect(Self.cases.count >= 17) }
+    @Test func everyCaseIsHere() { #expect(Self.cases.count >= 45) }
 
     private func time(_ s: String?) -> TimeInterval? {
         s.flatMap { try? Date($0, strategy: .iso8601) }?.timeIntervalSince1970
@@ -46,14 +46,42 @@ import Testing
             card: CardData(
                 readings: readings,
                 sensor: c.number("sensorEnded").map {
-                    SensorInfo(start: now - 15 * 86400, end: now - $0, warmupEnd: now - 15 * 86400 + 3600)
+                    SensorInfo(
+                        start: now - 15 * 86400, end: now - $0, warmupEnd: now - 15 * 86400 + 3600,
+                        renew: .libreApp)
                 }, alerts: CardAlerts(status: c.string("needed") == nil ? .none : .needed(.high)),
                 now: now),
             readings: readings.map { Reading(t: Date(timeIntervalSince1970: $0.t), mgdl: Int($0.v)) },
-            treatments: treatments, config: GraphConfig(),
+            treatments: treatments, log: log(c, now), config: GraphConfig(),
             unit: c.string("unit") == "mmol" ? .mmol : .mgdl, night: (22 * 60, 7 * 60),
             automaticInsulin: c.bool("automatic") ?? false, reason: c.string("reason"),
+            clockBehind: c.bool("clockBehind") ?? false,
             zone: TimeZone(identifier: Self.file.string("zone")!)!, words: words)
+    }
+
+    private func log(_ c: JSON, _ now: TimeInterval) -> AssistantFacts.Log {
+        if let log = c.string("log") { return log == "own" ? .own : .here }
+        guard c["log"] is [String: Any] else { return .arrives() }
+        if let from = c.child("log").number("arrives") { return .arrives(from: now - from) }
+        let read = c.child("log")["site"] as? [Double]
+        return .site(read.map { (now - $0[0])...(now - $0[1]) })
+    }
+
+    /// The errors have the list's words.
+    @Test func errorsAreTheLists() throws {
+        let list = JSON(
+            try #require(
+                try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("assistants/actions.json")))
+                    as? [String: Any]))
+        let errors = (list["errors"] as? [[String: Any]] ?? []).map(JSON.init)
+        for (language, own) in [("en", AssistantWords.en), ("es", .es)] {
+            for (id, said) in [
+                "no_value": own.noValue, "no_readings": own.noReadings, "not_ready": own.notReady,
+                "not_known": own.notKnown, "clock": own.clock,
+            ] {
+                #expect(errors.first { $0.string("id") == id }?.string(language) == said)
+            }
+        }
     }
 
     private func question(_ ask: JSON) -> AssistantQuestion? {
@@ -74,7 +102,7 @@ import Testing
         let ask = try #require(question(c.child("ask")))
         for words in [CardWords.en, .es] {
             let said = AssistantAnswer.of(ask, try facts(c, words)).text
-            for no in [words.takeInsulin, words.eatCarbs, "20 units"] {
+            for no in [words.takeInsulin, words.eatCarbs, "20 units", "replace", "cámbia", "cambiar", "example.org"] {
                 #expect(!said.localizedCaseInsensitiveContains(no))
             }
         }
