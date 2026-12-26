@@ -145,16 +145,16 @@ struct UploadsWholeWayTests {
         #expect(await p.nightscout.connect(site: address, secret: Self.token).isDone)
         #expect(p.site.isOn && p.site.hasToken && p.site.site == address)
         try await until("the readings", got: { "\(p.log.lines)" }) {
-            try await site.state(NightscoutState.self).sent.count == 20
+            (try? await site.state(NightscoutState.self))?.sent.count == 20
         }
         try await until("how it goes") { p.site.state == .sent && p.site.count > 0 }
         #expect(await p.nightscout.test().isDone)
-        try await until("the battery") { try await site.state(NightscoutState.self).battery == [64] }
+        try await until("the battery") { (try? await site.state(NightscoutState.self))?.battery == [64] }
 
         let carbs = p.world.entry(.carbs, 30, minutesAgo: 10)
         _ = await p.world.logic.log([carbs])
         try await until("the carbs") {
-            try await site.state(NightscoutState.self).log.contains { $0.identifier == carbs.id }
+            (try? await site.state(NightscoutState.self))?.log.contains { $0.identifier == carbs.id }
         }
 
         // what waits while another source is chosen, and iOS starts the app anew
@@ -165,7 +165,7 @@ struct UploadsWholeWayTests {
         await p.again(.init(person: .yours, kind: .libreLinkUp), "llu")
         #expect(await p.nightscout.set(on: true).isDone)
         try await until("what waited", got: { "\(p.log.lines) \(p.site)" }) {
-            try await site.state(NightscoutState.self).sent.count == 35
+            (try? await site.state(NightscoutState.self))?.sent.count == 35
         }
         await p.again(.init(person: .yours, kind: .libreLinkUp), "llu")
         try await until("a look after the start") { p.site.state == .sent && p.world.held.open == 0 }
