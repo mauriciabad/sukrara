@@ -756,7 +756,7 @@ final class SourceDesk: Desk, Accounts {
         case .inviterUpdates: .updateThere
         case .alreadyFollowing: .following
         case .cancelled: .cancelled
-        case .keychain, .keyFailed: .notStored
+        case .keychain, .keyFailed, .historyWaits: .notStored
         }
     }
 
