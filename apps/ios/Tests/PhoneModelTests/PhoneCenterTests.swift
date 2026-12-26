@@ -321,6 +321,26 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.toCome.values.contains { $0.request.content.title == "Very low" })
     }
 
+    /// Alarms were forbidden in iOS's settings since the last reading, and iOS gives Sukrara no turn but this one: its refusal of the
+    /// alarm is never heard. The alert sounds all the same, by its notification, and once.
+    @Test(arguments: [110, 65]) func anAlarmForbiddenUnheardSoundsInTheSameTurn(before: Int) async {
+        let p = await Pocket()
+        p.ios.answersLater = true
+        await p.read(before)
+        p.sleep(60)
+        p.ios.sounded = []
+        p.ios.alarmsAllowed = false
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 50, sensorRate: 0))
+        #expect(p.ios.sounded == ["notification Very low"] && p.shown == ["Very low"])
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(p.ios.sounded == ["notification Very low"] && p.shown == ["Very low"])
+        // its repeats sound by their notifications too
+        #expect(p.ios.alarmsToCome.isEmpty)
+        let repeats = p.ios.toCome.values.map(\.request.content).filter { $0.title == "Very low" }
+        #expect(!repeats.isEmpty && repeats.allSatisfy { $0.sound != nil })
+    }
+
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {
         let p = await Pocket()
         await p.read(200)

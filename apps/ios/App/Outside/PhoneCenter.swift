@@ -110,6 +110,8 @@ final class PhoneCenter: NotificationPosting {
     /// (`check`).
     private lazy var isAllowed = system.alarmsAllowed
     private lazy var there: Set<UUID> = isAllowed ? Set((system.alarms() ?? [:]).keys) : []
+    /// An alert that was shown without a sound beside its alarm, and iOS hasn't said yet that it takes that one (`makeSureItSounds`).
+    private var silentYet: (request: UNNotificationRequest, alarm: UUID)?
     /// What is over and hasn't been taken back yet (`goes`).
     private var over = Over()
     private var isOverDue = false
@@ -367,6 +369,7 @@ final class PhoneCenter: NotificationPosting {
                 }
             }
         }
+        if !isRefused { silentYet = (request, alarm.id) }
         // its value and its answers beside it, in this same turn too
         let error = isRefused ? nil : await show(Self.quietBeside(request))
         guard let louder = await louder.value else { return error }
@@ -384,6 +387,19 @@ final class PhoneCenter: NotificationPosting {
             handOver()
         }
         return await shown.value
+    }
+
+    /// That iOS refuses an alarm is heard a turn later, and Sukrara may get none. Whether the person has forbidden alarms since the last
+    /// plan can be asked now that everything is with iOS: then the notification sounds, in this same turn.
+    private func makeSureItSounds() {
+        guard let (request, alarm) = silentYet else { return }
+        silentYet = nil
+        guard asked.contains(alarm), book.alarm?.id == alarm, !system.alarmsAllowed else { return }
+        isAllowed = false
+        there = []
+        // iOS's answer changes nothing any more
+        book.alarm = nil
+        begin { [self] in _ = await show(request) }
     }
 
     /// Whether `alarm` is still the one that is to ring now.
@@ -555,6 +571,7 @@ final class PhoneCenter: NotificationPosting {
             begin { [self] in await setAlarms(newAlarms, inPlaceOf: movedAlarms) }
         }
         leave(old.filter { !isNear($0.value) && moved[$0.key] == nil })
+        makeSureItSounds()
         takeBack()
         save()
     }
