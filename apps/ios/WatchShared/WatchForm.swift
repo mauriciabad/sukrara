@@ -16,6 +16,9 @@ nonisolated struct WatchForm: Equatable, Sendable {
     static let grams = (slow: 1.0, quick: 5.0)
     /// Two steps of the crown closer together than this are a quick turn (s).
     static let quick: TimeInterval = 0.09
+    /// A finger that taps twice presses what has come under it meanwhile: *Undo* where *Log* was, *Log Another* where *Log* was. Until
+    /// then (s) a tap there does nothing.
+    static let secondTap: TimeInterval = 0.8
 
     /// Begins at the last one; without one at 0, and 0 can't be logged: nothing is suggested that nobody ever took.
     init(_ kind: Treatment.Kind, last: Double?, usual: [Double] = []) {

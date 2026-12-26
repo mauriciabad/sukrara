@@ -58,9 +58,10 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
 
     /// The card with what was pressed on the watch and isn't in it yet.
     func shown(_ box: WatchOutbox) -> WidgetSnapshot? {
-        var card = card
-        card?.data.marks = box.shown(on: card?.data.marks ?? [], whose: log?.whose)
-        return card
+        guard var shown = card else { return nil }
+        let marks = box.shown(on: shown.data.marks, whose: log?.whose)
+        shown.data.marks = marks
+        return shown
     }
 
     enum Read: Equatable, Sendable {

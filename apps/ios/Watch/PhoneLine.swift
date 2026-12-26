@@ -63,7 +63,7 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
                 if s.iOSDeviceNeedsUnlockAfterRebootForReachability { return once.say(.locked) }
                 guard s.isReachable else { return once.say(.away) }
                 s.sendMessage(
-                    message, replyHandler: { @Sendable in once.say(.answer($0[key] as? Data)) },
+                    message, replyHandler: { @Sendable reply in once.say(.answer(reply[key] as? Data)) },
                     errorHandler: { @Sendable _ in once.say(.away) })
             }
         }

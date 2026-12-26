@@ -71,7 +71,7 @@ struct LogSheet: View {
         case .log(let kind?): FormPage(kind: kind) { step = $0 }
         case .sure(let grams):
             SurePage(new: .init(k: .carbs, a: grams, t: model.now)) {
-                model.tapped($0)
+                model.remember($0)
                 step = $0
             }
         default: KindsPage { step = $0 }
@@ -182,7 +182,12 @@ struct FormPage: View {
             SurePage(new: .init(k: kind, a: form.amount, t: when.time(now)), isNow: when.isNow, done: done)
         }
         .notKept($isNotKept)
-        .onAppear { self.form = self.form ?? first }
+        .onAppear {
+            self.form = self.form ?? first
+            #if DEBUG
+                if UserDefaults.standard.bool(forKey: "picking") { isPickingTime = true }
+            #endif
+        }
     }
 
     private var first: WatchForm {
@@ -228,6 +233,7 @@ struct SurePage: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var isNotKept = false
+    @State private var shown = Date.now
 
     var body: some View {
         ScrollView {
@@ -239,6 +245,7 @@ struct SurePage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 SaveButton(canSave: true) {
+                    guard Date.now.timeIntervalSince(shown) > WatchForm.secondTap else { return }
                     if let step = model.log(new, isNow: isNow) { done(step) } else { isNotKept = true }
                 } label: {
                     Text("Log Another \(WatchWords.amount(new.k, new.a))")

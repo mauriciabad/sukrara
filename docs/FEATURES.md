@@ -7319,6 +7319,7 @@ goes to the iPhone. **Nothing rings from the watch app**, and no alert waits for
 - **After the press** (`WatchAfter`): *Logged* only once the iPhone has said so, with what it mutes by the iPhone's rules; *Saved on your
   watch* while the iPhone is away or doesn't answer within 4 seconds. *Undo* for 10 seconds, begun again with each news, and with
   VoiceOver until the page is left. Then the page closes by itself; one that waits for an answer never does.
+  A finger that taps twice doesn't undo what it logged, or log it again: for most of a second what came under it does nothing.
 - **Carbs in one tap**: at your own low the first page has *15g* and *20g*. After the tap *Undo 15g* stands in their place for a quarter
   of an hour, or as long as your carbs mute lows, if that is less. Never while following somebody.
 - **Nothing is lost and nothing is saved twice** (`WatchPost`, `WatchOutbox`; on the iPhone `WatchDesk`): what is pressed is on the watch's disk

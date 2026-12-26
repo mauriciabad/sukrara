@@ -15,6 +15,7 @@ struct AfterPage: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @State private var pressed = Date.now
+    @State private var shown = Date.now
     @State private var isUndone = false
     @State private var isNotKept = false
     @State private var left = 1.0
@@ -85,6 +86,7 @@ struct AfterPage: View {
 
     private var undo: some View {
         Button {
+            guard Date.now.timeIntervalSince(shown) > WatchForm.secondTap else { return }
             guard model.post.takeBack(step.back, whose: model.whose) else { return isNotKept = true }
             isUndone = true
             WKInterfaceDevice.current().play(.click)

@@ -36,6 +36,7 @@ final class WatchModel {
         }
     }
     private static let tappedKey = "oneTap"
+    @ObservationIgnored private var tappedAt = Date.distantPast
 
     @ObservationIgnored private let box: WatchBox
     @ObservationIgnored private let line: PhoneLine?
@@ -124,14 +125,16 @@ final class WatchModel {
     func oneTap(_ grams: Double) {
         guard WatchForm.near(.carbs, at: TimeInterval(now), marks: marks) == nil else { return sheet = .sure(grams) }
         guard let step = log(.init(k: .carbs, a: grams, t: now), isNow: true) else { return sheet = .notKept }
-        tapped(step)
+        remember(step)
         WKInterfaceDevice.current().play(.success)
     }
-    func tapped(_ step: WatchStep) {
+    func remember(_ step: WatchStep) {
+        tappedAt = .now
         tapped = step.act.map { WatchOneTap(id: $0, a: step.entry.a, at: TimeInterval(step.entry.t)) }
     }
 
     func undoOneTap(_ last: WatchOneTap) {
+        guard Date.now.timeIntervalSince(tappedAt) > WatchForm.secondTap else { return }
         guard post.undo(last.id, whose: whose) else { return sheet = .notKept }
         tapped = nil
         WKInterfaceDevice.current().play(.click)
