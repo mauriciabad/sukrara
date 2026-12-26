@@ -135,7 +135,7 @@
     {"id": "wrist.fresh", "name": "Never an old value as current", "who": "both", "garmin": "part: old after 5 min whatever the source #296", "applewatch": "yes", "tiles": ["Never old as current"]},
     {"id": "wrist.sensor", "name": "The sensor's life", "who": "both", "garmin": "yes", "applewatch": "yes", "tiles": ["The sensor's life"]},
     {"id": "wrist.countdown", "name": "Waits and mutes, counting down", "who": "both", "garmin": "yes", "applewatch": "yes", "tiles": ["Waits and mutes, counting down"]},
-    {"id": "wrist.log", "name": "Log from the wrist, with Undo, kept while the phone is away", "who": "both", "garmin": "yes", "applewatch": "todo: as the crown for the amount and a double tap to confirm", "tiles": ["Log from your wrist"], "settings": ["garmin.app.logSlot"]},
+    {"id": "wrist.log", "name": "Log from the wrist, with Undo, kept while the phone is away", "who": "both", "garmin": "yes", "applewatch": "part: written, and seen on no watch yet", "tiles": ["Log from your wrist"], "settings": ["garmin.app.logSlot"]},
     {"id": "wrist.alerts", "name": "Alerts on the wrist while the phone is locked", "who": "both", "garmin": "yes", "tiles": ["Alerts on your wrist"], "settings": ["garmin.app.alertSpark"]},
     {"id": "wrist.mute", "name": "Mute from the watch", "who": "both", "garmin": "yes", "tiles": ["Mute from the watch"]},
     {"id": "wrist.workout", "name": "Glucose during a workout, with its own alert", "who": "both", "garmin": "yes", "applewatch": "todo: as a workout started in Sukrara; Apple's own takes no app's data field", "tiles": ["During a workout"], "surfaces": ["garmin-field"]},

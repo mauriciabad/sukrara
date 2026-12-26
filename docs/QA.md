@@ -2711,6 +2711,14 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       the complication on a real face, one line and corner struck through when old. iPhone switched off: the face turns old at 5 and loses
       its number at 20 minutes. The watch app opened with Sukrara swiped away on the iPhone: does a reading come? After a week, the two
       files `ages-app.txt` and `ages-face.txt` of the watch's App Group say how old the readings were.
+- [ ] ☐ Logging on the Apple Watch, beside the iPhone's log, with a made-up amount deleted afterwards: + → *Rapid*, the crown to an amount,
+      *Log*: *Logged* comes with what it mutes, the iPhone has it once. *Undo* there takes it out of both. The crown slowly and quickly
+      with carbs: 1g and 5g. Double tap on the form logs nothing.
+- [ ] ☐ The same with the iPhone switched off, then five entries, one undone, one changed; the watch restarted; the iPhone on again: each is
+      there once, with the time of its press, none that was undone. The *Log* complication never tells an older dose meanwhile.
+- [ ] ☐ At a low: *15g* in one tap, *Undo 15g* in its place for a quarter of an hour; with VoiceOver, with a wet finger, with the largest text.
+- [ ] ☐ A pen read on the iPhone, the same dose logged on the watch: the question comes, *Don't Log* leaves one. A follower who may not add:
+      + is grey and says why.
 
 ## Q29 Website
 

@@ -87,15 +87,17 @@
     },
     {
       "format": "apple-watch",
-      "name": "Apple Watch: the message from the iPhone",
+      "name": "Apple Watch: the message from the iPhone, and what is pressed on the watch",
       "version": 1,
       "spec": "docs/ARCHITECTURE.md",
       "apps": ["iphone"],
       "reads": "current",
-      "carries": "the card's whole input for the last day (one reading each 5 minutes), the report's numbers for 1, 7, 14 and 90 days, a running number, the time sent, and which of the two reads the sensor. The watch app comes inside the iPhone's, so both have one version but for the minutes of an update",
+      "carries": "the card's whole input for the last day (one reading each 5 minutes), the report's numbers for 1, 7, 14 and 90 days, a running number, the time sent, which of the two reads the sensor, and what can be logged from the watch, with whose log it is (hashed), last and usual amounts. Back from the watch: 'acts', what was pressed there, each with its id (log, edit, delete, undo); and the iPhone's answer to each, 'said'. The watch app comes inside the iPhone's, so both have one version but for the minutes of an update",
       "frozen": {
         "key": "watch",
-        "content": ["the first byte is the version; the rest, compressed JSON, belongs to that version"]
+        "acts": "acts",
+        "said": "said",
+        "content": ["the first byte is the version, in all three; the rest belongs to that version (JSON, the message's compressed). Of another version only that byte goes back, and the watch keeps what was pressed"]
       }
     }
   ]
