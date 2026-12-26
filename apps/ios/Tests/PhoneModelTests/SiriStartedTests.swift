@@ -33,7 +33,8 @@ import Testing
                 pumpRules: SimplePumpRules())
             model = AppModel(logic: logic, phone: UnconnectedPhone()) { .now }
             ios = MadeUpIOS(FakeClock(.now, steady: true))
-            quick = QuickLog(app: QuickLog.App(logic, model), system: ios, clock: SystemClock(), paths: paths)
+            quick = QuickLog(
+                app: QuickLog.App(logic, model), system: ios, clock: SystemClock(), paths: paths, patience: 120)
         }
 
         /// The log that this iPhone alone has.
@@ -148,7 +149,11 @@ import Testing
         private var hold = Hold()
         var isHeld: Bool {
             get { hold.isOn }
-            set { hold.isOn = newValue }
+            set {
+                hold.isOn = newValue
+                // only what is held runs out of time, never a step on a busy Mac
+                quick.patience = newValue ? 0.2 : 60
+            }
         }
 
         init() {
@@ -170,7 +175,7 @@ import Testing
                 model,
                 QuickLog(
                     app: app, system: ios, clock: world.clock, paths: SukraraPaths(home: world.home),
-                    languages: { ["en"] }, patience: 0.2)
+                    languages: { ["en"] }, patience: 60)
             )
         }
 

@@ -35,7 +35,7 @@ import Testing
         QuickLog(
             app: QuickLog.App(world.logic, model), system: ios, clock: world.clock,
             paths: SukraraPaths(home: world.home),
-            languages: { languages })
+            languages: { languages }, patience: 120)
     }
 
     func start(_ source: SourceFacts = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)) async {

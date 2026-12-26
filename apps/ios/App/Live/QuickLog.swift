@@ -169,7 +169,7 @@ final class QuickLog {
     private let languages: () -> [String]
     private let hold: () -> () -> Void
     /// iOS waits about half a minute for what an answer does, and what became of it must be said by then.
-    private let patience: TimeInterval
+    var patience: TimeInterval
 
     /// `languages`: those a sentence is tried in, the likeliest first.
     init(

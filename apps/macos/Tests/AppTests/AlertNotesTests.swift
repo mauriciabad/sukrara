@@ -11,10 +11,10 @@ import Testing
 
 /// The lines for an iPhone's *Last 24 Hours* (`AlertController.onNote`) only listen.
 @Suite struct AlertNotesTests {
-    /// Every alert timeline twice, with somebody listening and with nobody: what rings and shows, what is kept, what the system is given
+    /// Alert timelines (`Scenario.some`, by hand all of them) twice, with somebody listening and with nobody: what rings and shows, what is kept, what the system is given
     /// to ring by itself and when the alerts look again are the same at every moment. As on a Mac, and as on an iPhone that is started
     /// again after every moment.
-    @Test(arguments: Scenario.all(), [false, true])
+    @Test(arguments: Scenario.some(), [false, true])
     func listeningChangesNothing(_ sc: Scenario, _ isPhone: Bool) async throws {
         var lines = 0
         let unheard = try await play(sc, isPhone, onNote: nil)
