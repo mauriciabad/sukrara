@@ -2595,6 +2595,11 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 
 - [ ] Settings › Apple Watch, *Opens On* › *Number*, with a real watch: open, it changes at once; switched off meanwhile, once it is on again;
       it stays after a restart of either. *Last Update* moves.
+- [ ] An alert on a real watch, only with Settings › Alerts › Alert Reliability's own test (it says *Test* and has Apple's look), iPhone locked:
+      as an alarm and as a notification, iPhone near and in another room, in a Sleep Focus, and **with Sukrara open on the watch**: it taps
+      and shows each time. At the next real alert, nothing made up: our look with value and graph; *Mute* says *Lows muted* within
+      seconds and the iPhone's alarm is silent; *15g* turns into *Undo 15g*.
+- [ ] At the watch's bell: *Mute Alerts*, 30 min, then *Unmute*; again with the iPhone in airplane mode: *Not muted yet*, *Cancel*.
 - [ ] First start: each page can be left and come back to; refusing notifications, alarms or Bluetooth is said, with the way to iPhone's
       Settings.
 - [ ] A Libre 3 taken over from another phone: the other phone's app stops, the first value comes, the minutes before are filled.
