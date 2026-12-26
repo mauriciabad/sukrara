@@ -132,7 +132,7 @@ nonisolated extension Words {
             return String(
                 localized:
                     "Dexcom locked the account after too many wrong tries, in the Dexcom app too. Try again after \(Clock.time(until))."
-            )
+            ).oneStop
         case .nobodyShares: return line(.notShared, kind)
         case .unreachable: return String(localized: "No answer from \(name). Try again in a moment.")
         case .offline: return String(localized: "No internet. Connect and try again.")

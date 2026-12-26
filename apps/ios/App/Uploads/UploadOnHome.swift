@@ -19,7 +19,12 @@ struct UploadOnHome: View {
                 } label: {
                     WideLabel(verbatim: String(localized: .sending("Hide")))
                 }.blockButton()
-                NavigationLink(value: HomeRoute.upload(note.place)) { WideLabel("Show") }.blockButton()
+                // a button, not a link: inside a row a link brings its own chevron and loses its shape
+                Button {
+                    model.doors.sending.opens = note.place
+                } label: {
+                    WideLabel("Show")
+                }.blockButton()
             }
         }
     }

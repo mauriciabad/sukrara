@@ -23,6 +23,7 @@
             self.upload = upload
             facts = DebugFacts(scene, now: .now)
             facts.link.nearby = .atLaunch
+            if facts.link.nearby.state == .connected { facts.link.path = .nearby }
             doors.show(scene)
             doors.pump.care?.log = { [weak self] in await self?.log($0) ?? .failure(.notStored) }
         }

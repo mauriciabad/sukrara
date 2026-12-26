@@ -73,6 +73,11 @@ struct HomeView: View {
             model.doors.pump.opens = nil
             path.append(HomeRoute.pump(page))
         }
+        .onChange(of: model.doors.sending.opens, initial: true) {
+            guard let place = model.doors.sending.opens else { return }
+            model.doors.sending.opens = nil
+            path.append(HomeRoute.upload(place))
+        }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
             model.answersAlert = nil

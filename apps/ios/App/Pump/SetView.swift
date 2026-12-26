@@ -36,6 +36,7 @@ struct SetView: View {
     }
 
     @ViewBuilder private func worn(_ care: PumpCare, _ now: Date) -> some View {
+        let why = care.noPump ?? Greyed(model.logLock)
         Section {
             if let set = care.worn {
                 let left = care.left(set)
@@ -66,7 +67,7 @@ struct SetView: View {
             } label: {
                 Text(.pump("Log Change…"))
             }
-            .greyed(care.noPump ?? Greyed(model.logLock))
+            .greyed(why)
             if let set = care.worn {
                 if let last = care.last {
                     Button {
@@ -88,6 +89,8 @@ struct SetView: View {
                     }
                 }
             }
+        } footer: {
+            GreyedFooter(why)
         }
     }
 
@@ -120,8 +123,15 @@ struct SetView: View {
         } header: {
             Text(.pump("My Infusion Sets"))
         } footer: {
-            if care.sets.isEmpty {
-                Text(.pump("With the set you use, Sukrara counts its days on the card and reminds you to change it."))
+            // without a pump the page's first section says it, for all of them
+            GreyedFooter(care.noPump == nil ? why : nil) {
+                if care.sets.isEmpty {
+                    Text(
+                        .pump(
+                            "With the set you use, Sukrara counts its days beside the graph and reminds you to change it."
+                        )
+                    )
+                }
             }
         }
     }
@@ -478,7 +488,9 @@ private struct RemindersSection: View {
         } header: {
             Text(.pump("Reminders"))
         } footer: {
-            Text(.pump("“Every day” begins the day after the change is due, at the last reminder’s time."))
+            GreyedFooter(care.noPump == nil ? why : nil) {
+                Text(.pump("“Every day” begins the day after the change is due, at the last reminder’s time."))
+            }
         }
         .sheet(item: $editing) { edited in
             SetReminderEditor(before: edited.before, others: kept.reminders.filter { $0 != edited.before }) { new in

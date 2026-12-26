@@ -19,6 +19,8 @@ final class SendingDoor {
         didSet { UserDefaults.standard.set(hidden.rawValue, forKey: Self.hiddenKey) }
     }
     private static let hiddenKey = "homeUploadsHidden"
+    /// Home opens its page: its card's button.
+    var opens: UploadPlace?
 
     #if DEBUG
         @ObservationIgnored private var script: ScriptedUploads?

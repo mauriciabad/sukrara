@@ -411,13 +411,13 @@
         }
       }
     },
-    "A name of yours shows on the card in place of the pump’s. Empty: the pump’s own." : {
+    "A name of yours shows in place of the pump’s. Empty: the pump’s own." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu nombre sale en la tarjeta en lugar del de la bomba. Vacío: el de la bomba."
+            "value" : "Sukrara muestra tu nombre en lugar del de la bomba. Vacío: el de la bomba."
           }
         }
       }
@@ -522,7 +522,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También batería agotada, pod caducado o set suelto"
+            "value" : "También batería agotada, pod caducado o equipo suelto"
           }
         }
       }
@@ -2777,7 +2777,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Su bomba ya les avisa. Estas te avisan aquí, una vez cada una; las tres primeras significan que no entra insulina."
+            "value" : "Su bomba ya avisa a quien la lleva. Estas te avisan aquí, una vez cada una; las tres primeras significan que no entra insulina."
           }
         }
       }
@@ -3088,13 +3088,13 @@
         }
       }
     },
-    "With the set you use, Sukrara counts its days on the card and reminds you to change it." : {
+    "With the set you use, Sukrara counts its days beside the graph and reminds you to change it." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con el equipo que usas, Sukrara cuenta sus días en la tarjeta y te recuerda cambiarlo."
+            "value" : "Con el equipo que usas, Sukrara cuenta sus días junto a la gráfica y te recuerda cambiarlo."
           }
         }
       }

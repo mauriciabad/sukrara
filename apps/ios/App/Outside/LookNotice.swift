@@ -44,8 +44,8 @@ final class LookNotice {
         guard let newest else { return open }
         let at = Clock.time(newest)
         let last =
-            name.map { String(localized: .running("\($0)'s last glucose is from \(at).")) }
-            ?? String(localized: .running("The last glucose is from \(at)."))
+            name.map { String(localized: .running("\($0)'s last glucose is from \(at).")).oneStop }
+            ?? String(localized: .running("The last glucose is from \(at).")).oneStop
         return last + " " + open
     }
 }

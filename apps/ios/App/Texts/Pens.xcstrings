@@ -1409,19 +1409,19 @@
         }
       }
     },
-    "More of an Injection in Your Log" : {
+    "An Injection Already Logged, Now with More" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More of an Injection in Your Log"
+            "value" : "An Injection Already Logged, Now with More"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más de una inyección ya registrada"
+            "value" : "Una inyección ya registrada, ahora con más"
           }
         }
       }

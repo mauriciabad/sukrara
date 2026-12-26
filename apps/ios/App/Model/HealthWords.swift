@@ -57,7 +57,8 @@ extension Words {
         case .written(let at): String(localized: .health("Last written: \(moment(at, now: now))"))
         case .failing(let since):
             String(
-                localized: .health("Health didn’t take it: \(moment(since, now: now)). Sukrara tries again by itself."))
+                localized: .health("Health didn’t take it: \(moment(since, now: now)). Sukrara tries again by itself.")
+            ).oneStop
         }
     }
 

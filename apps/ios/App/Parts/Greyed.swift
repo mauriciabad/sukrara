@@ -53,6 +53,27 @@ extension View {
     }
 }
 
+/// A section's footer that says first why something above it is greyed: nobody has to tap to know.
+struct GreyedFooter<Rest: View>: View {
+    let why: Greyed?
+    @ViewBuilder let rest: Rest
+
+    init(_ why: Greyed?, @ViewBuilder rest: () -> Rest = { EmptyView() }) {
+        (self.why, self.rest) = (why, rest())
+    }
+
+    var body: some View {
+        if let why {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(why.reason)
+                rest
+            }
+        } else {
+            rest
+        }
+    }
+}
+
 /// Under the row's own words, beside its picture (`PumpLabel`).
 private struct NeedsLine: View {
     let needs: LocalizedStringResource

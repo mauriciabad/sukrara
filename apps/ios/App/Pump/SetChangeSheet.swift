@@ -158,7 +158,10 @@ struct SetChangeForm: View {
                     Text(.pump("With the new reservoir at \(PumpText.time(reservoir))"))
                 } else if let entry, form.hasSides {
                     // so that the same change isn't logged twice
-                    Text(.pump("Logged at \(PumpText.time(entry.t)). Change it here, or delete it."))
+                    Text(
+                        verbatim: String(
+                            localized: .pump("Logged at \(PumpText.time(entry.t)). Change it here, or delete it.")
+                        ).oneStop)
                 }
                 if let days = form.days(care, set) {
                     let start = Int64((typed.at ?? .now).timeIntervalSince1970)
@@ -178,7 +181,8 @@ struct SetChangeForm: View {
                         SetPicture(id: one.id, mine: care.sets)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: SetTypeLook.name(one.id, mine: care.sets)).foregroundStyle(Color.primary)
-                            Text(verbatim: SetTypeLook.days(one.days)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(verbatim: SetTypeLook.days(one.days)).font(.subheadline)
+                                .foregroundStyle(Color.secondary)
                         }
                         Spacer()
                         if one.id == set { Image(systemName: "checkmark").fontWeight(.semibold) }

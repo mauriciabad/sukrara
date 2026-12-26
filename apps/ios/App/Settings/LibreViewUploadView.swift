@@ -138,6 +138,7 @@ struct LibreViewUploadView: View {
                 await model.set(sends: .init(glucose: isOn, treatments: facts.sends.treatments))
             } label: {
                 Text("Glucose")
+                if !facts.readsSensor { Text(.sending("The Libre app sends it")) }
             }
             .greyed(facts.readsSensor ? nil : Greyed(reason: .sending("The Libre app sends it")))
             AskedToggle(isOn: facts.sends.treatments, problem: $problem) { isOn in
@@ -169,8 +170,10 @@ struct LibreViewUploadView: View {
             }
         } footer: {
             Text(
-                "From \(Words.dayAndTime(from, now: now)). Another phone or app may have sent it already, so it waits for you."
-            )
+                verbatim: String(
+                    localized:
+                        "From \(Words.dayAndTime(from, now: now)). Another phone or app may have sent it already, so it waits for you."
+                ).oneStop)
         }
     }
 

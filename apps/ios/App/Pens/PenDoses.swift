@@ -76,7 +76,8 @@ private struct SessionRow: View {
             Text(verbatim: Words.time(session.t)).monospacedDigit()
         } label: {
             Text(verbatim: PenWords.units(session.units > 0 ? session.units : session.primed)).monospacedDigit()
-            Text(PenWords.status(session))
+            // said here: in a button it has the title's own ink
+            Text(PenWords.status(session)).font(.subheadline).foregroundStyle(Color.secondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -210,9 +211,11 @@ struct PenEntryView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             if let units = entry.replacedUnits, let at = entry.replacedAt {
                                 Text(
-                                    .pens(
-                                        "It took the place of the \(PenWords.units(units)) you logged by hand at \(Words.time(at))."
-                                    ))
+                                    verbatim: String(
+                                        localized: .pens(
+                                            "It took the place of the \(PenWords.units(units)) you logged by hand at \(Words.time(at))."
+                                        )
+                                    ).oneStop)
                             }
                             if units == 0 {
                                 Text(.pens("With all of it priming, it leaves your log.")).foregroundStyle(.low)

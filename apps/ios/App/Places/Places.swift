@@ -48,7 +48,13 @@ enum AllPlaces {
         var known: Set<String> = []
         return all.flatMap { $0.finds[page] ?? [] }.filter { known.insert($0.key).inserted }
     }
-    static func home(_ model: AppModel, now: Date) -> [HomeCard] { ask("home", all) { $0.home(model, now: now) } }
+    /// A dose that isn't in the log and the alert levels before what was never chosen, an upload under them.
+    static func home(_ model: AppModel, now: Date) -> [HomeCard] {
+        let cards = ask("home", all) { $0.home(model, now: now) }
+        let (first, last) = (["penQuestion", "levels"], ["upload"])
+        return first.flatMap { id in cards.filter { $0.id == id } }
+            + cards.filter { !(first + last).contains($0.id) } + cards.filter { last.contains($0.id) }
+    }
     static func start(_ model: AppModel) -> [StartPlace] { ask("start", all) { $0.start(model) } }
 
     private static func ask<Answer>(

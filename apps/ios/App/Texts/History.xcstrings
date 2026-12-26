@@ -390,7 +390,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De vuelta en rango: %@ como siempre"
+            "value" : "De vuelta en rango: %@ avisan otra vez como siempre"
           }
         }
       }
@@ -1036,12 +1036,12 @@
         }
       }
     },
-    "On the Card" : {
+    "Beside the Graph" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En la tarjeta"
+            "value" : "Junto a la gráfica"
           }
         }
       }
@@ -1337,12 +1337,22 @@
         }
       }
     },
-    "Tandem's terms don't allow other apps to read Tandem Source, so Tandem could block your account. You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in." : {
+    "Tandem could block your account: its terms don't allow other apps to read Tandem Source." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las condiciones de Tandem no permiten que otras apps lean Tandem Source, así que Tandem podría bloquear tu cuenta. Inicias sesión en la página de Tandem: Sukrara nunca ve tu contraseña ni guarda la sesión."
+            "value" : "Tandem podría bloquear tu cuenta: sus condiciones no permiten que otras apps lean Tandem Source."
+          }
+        }
+      }
+    },
+    "You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicias sesión en la página de Tandem: Sukrara nunca ve tu contraseña ni guarda la sesión."
           }
         }
       }
@@ -1427,12 +1437,12 @@
         }
       }
     },
-    "The sensor's days left turn into a ring that runs out, wherever the card shows them." : {
+    "The sensor's days left turn into a ring that runs out, wherever they show." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los días que le quedan al sensor pasan a ser un anillo que se vacía, allí donde la tarjeta los muestra."
+            "value" : "Los días que le quedan al sensor pasan a ser un anillo que se vacía, allí donde se muestran."
           }
         }
       }

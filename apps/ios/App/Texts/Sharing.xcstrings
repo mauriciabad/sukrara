@@ -712,7 +712,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parar en una alarma no cuenta: solo para el sonido."
+            "value" : "Parar en una alarma no cuenta: solo detiene el sonido."
           }
         }
       }

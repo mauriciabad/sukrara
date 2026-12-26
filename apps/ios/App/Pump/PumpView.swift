@@ -49,7 +49,14 @@ private struct PumpNowSection: View {
                 PumpPictureView(pump: use.pump, model: care.model)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name(says, use)).font(.headline)
-                    if let state = state(says) { Text(verbatim: state) }
+                    if let state = state(says) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if case .doing(let state, _) = says, let kind = PumpPaneText.floor(state.kind) {
+                                StateIcon(kind: kind).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                            }
+                            Text(verbatim: state).font(.subheadline)
+                        }
+                    }
                     if let detail = detail(says) {
                         Text(verbatim: detail).font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -142,6 +149,20 @@ private struct PumpNowSection: View {
         case .held, .waiting: nil
         case .old(let age): PumpText.t("Last data \(PumpPaneText.age(age)) ago")
         case .doing(_, let age), .auto(let age), .arrives(let age): PumpPaneText.updated(age)
+        }
+    }
+}
+
+/// What the pump does now, in the graph's own icon and colour, as on the Mac's pump page.
+private struct StateIcon: View {
+    let kind: FloorKind
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 18
+
+    var body: some View {
+        if let icon = PumpPreview.icon(kind, side: side, scale: scale, dark: scheme == .dark) {
+            Image(decorative: icon, scale: scale)
         }
     }
 }
@@ -279,7 +300,7 @@ private struct ModeNamesSection: View {
         } header: {
             Text(.pump("Mode Names"))
         } footer: {
-            Text(.pump("A name of yours shows on the card in place of the pump’s. Empty: the pump’s own."))
+            Text(.pump("A name of yours shows in place of the pump’s. Empty: the pump’s own."))
         }
     }
 }

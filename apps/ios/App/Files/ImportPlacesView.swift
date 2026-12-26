@@ -13,20 +13,17 @@ struct ImportPlaceRows: View {
         NavigationLink {
             CareLinkFileView()
         } label: {
-            Text(.history("From CareLink"))
-            Text(.history("The last 90 days, from its file"))
+            TitleAndLine(.history("From CareLink"), .history("The last 90 days, from its file"))
         }
         NavigationLink {
             TidepoolImportView()
         } label: {
-            Text(.history("From Tidepool"))
-            Text(.history("Everything your account has"))
+            TitleAndLine(.history("From Tidepool"), .history("Everything your account has"))
         }
         NavigationLink {
             TandemImportView()
         } label: {
-            Text(.history("From Tandem Source"))
-            Text(.history("The history of a t:slim X2 or Mobi"))
+            TitleAndLine(.history("From Tandem Source"), .history("The history of a t:slim X2 or Mobi"))
         }
     }
 }
@@ -57,6 +54,7 @@ struct CareLinkFileView: View {
     }
 
     var body: some View {
+        let why = Greyed.accounts(model, model.fileDesk?.engine != nil)
         List {
             Section {
                 if model.source.kind == .careLink, model.source.person == .yours {
@@ -78,7 +76,9 @@ struct CareLinkFileView: View {
             Section {
                 Link(destination: URL(string: "https://carelink.minimed.eu")!) { Text(.history("Open CareLink")) }
                 Button(.history("Choose the File")) { isPicking = true }
-                    .greyedInList(.accounts(model, model.fileDesk?.engine != nil))
+                    .greyedInList(why)
+            } footer: {
+                GreyedFooter(why)
             }
         }
         .navigationTitle(Text(.history("From CareLink")))
@@ -150,6 +150,7 @@ struct TandemImportView: View {
     }
 
     var body: some View {
+        let why = Greyed.accounts(model, model.fileDesk?.engine?.tandem(isUnitedStates: true) != nil)
         List {
             Section {
                 Text(
@@ -157,6 +158,14 @@ struct TandemImportView: View {
                         "What your pump sent to Tandem Source: the sensor's readings, your boluses and carbs, basal, automatic boluses, Sleep and Exercise, cartridge and site changes, and alarms."
                     ))
                 Text(.history("Only the past, never live: the pump sends a few times a day."))
+                // it can cost somebody their account: not in the small print
+                Label {
+                    Text(
+                        .history(
+                            "Tandem could block your account: its terms don't allow other apps to read Tandem Source."))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.caution)
+                }
             }
             Section {
                 Picker(selection: $isUnitedStates) {
@@ -168,12 +177,13 @@ struct TandemImportView: View {
                 Button(.history("Sign In to Tandem")) {
                     door = model.fileDesk?.engine?.tandem(isUnitedStates: isUnitedStates).map { OpenDoor(door: $0) }
                 }
-                .greyedInList(.accounts(model, model.fileDesk?.engine?.tandem(isUnitedStates: true) != nil))
+                .greyedInList(why)
             } footer: {
-                Text(
-                    .history(
-                        "Tandem's terms don't allow other apps to read Tandem Source, so Tandem could block your account. You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in."
-                    ))
+                GreyedFooter(why) {
+                    Text(
+                        .history(
+                            "You sign in on Tandem's own page: Sukrara never sees your password and keeps no sign-in."))
+                }
             }
         }
         .navigationTitle(Text(.history("From Tandem Source")))

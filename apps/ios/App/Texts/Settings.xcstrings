@@ -2111,7 +2111,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los del sitio se ven aquí, y lo que apuntas va allí"
+            "value": "Los del sitio se ven aquí, y lo que registras va allí"
           }
         }
       }
@@ -2351,7 +2351,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que apuntas se queda en este iPhone y los del sitio ya no llegan"
+            "value": "Lo que registras se queda en este iPhone y los del sitio ya no llegan"
           }
         }
       }

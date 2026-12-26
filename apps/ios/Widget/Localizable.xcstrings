@@ -196,7 +196,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiempo que le queda al sensor"
+            "value" : "Tiempo restante del sensor"
           }
         }
       }

@@ -226,12 +226,12 @@ private struct CountdownSection: View {
                 .greyed(theirs)
             }
         } header: {
-            Text(.history("On the Card"))
+            Text(.history("Beside the Graph"))
         } footer: {
             if let theirs {
                 Text(theirs.reason)
             } else {
-                Text(.history("The sensor's days left turn into a ring that runs out, wherever the card shows them."))
+                Text(.history("The sensor's days left turn into a ring that runs out, wherever they show."))
             }
         }
         .onAppear { if draft == nil { draft = LookDraft(model) } }

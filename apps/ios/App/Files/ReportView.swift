@@ -179,7 +179,7 @@ private struct ReportNumbers: View {
         case .veryHigh: String(localized: "Very high")
         case .high: String(localized: "High")
         case .above: String(localized: "Above range")
-        case .target: String(localized: "Target")
+        case .target: String(localized: "In range")
         case .tight: String(localized: "Very good")
         case .low: String(localized: "Low")
         case .veryLow: String(localized: "Very low")

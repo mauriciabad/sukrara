@@ -14,17 +14,21 @@ struct HealthView: View {
     var body: some View {
         EveryMinute { now in
             List {
+                let lock = model.source.healthLock
+                let need = model.doors.health.facts.flatMap { Words.healthNeed($0, lock) }
                 if let facts = model.doors.health.facts {
-                    let lock = model.source.healthLock
-                    if let need = Words.healthNeed(facts, lock) { allow(need) }
+                    if let need { allow(need) }
                     theSwitch(facts, lock, now)
                     if facts.isOn, lock == nil, !facts.allowed.isEmpty { kinds(facts, now) }
                 }
                 Section {
-                    Button {
-                        openHealth()
-                    } label: {
-                        Text(.health("Open Health"))
+                    // what is needed has the button already, on top
+                    if need == nil {
+                        Button {
+                            openHealth()
+                        } label: {
+                            Text(.health("Open Health"))
+                        }
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
@@ -62,7 +66,9 @@ struct HealthView: View {
     }
 
     private func theSwitch(_ facts: HealthFacts, _ lock: HealthLock?, _ now: Date) -> some View {
-        Section {
+        // off it can always be turned
+        let why = facts.isOn ? nil : self.why(facts, lock)
+        return Section {
             AskedToggle(isOn: facts.isOn, problem: $problem) { isOn in
                 switch await model.doors.health.set(on: isOn) {
                 case .success, .failure(.notAllowed): nil  // the page says it
@@ -72,10 +78,13 @@ struct HealthView: View {
                 Text(.health("Write to Apple Health"))
                 if let line = Words.underHealthSwitch(facts, lock, now: now) { Text(verbatim: line) }
             }
-            // off it can always be turned
-            .greyed(facts.isOn ? nil : why(facts, lock))
+            .greyed(why)
         } footer: {
-            Text(.health("Your glucose, insulin and carbs, for the Health app and the apps you let read them there."))
+            GreyedFooter(why) {
+                Text(
+                    .health("Your glucose, insulin and carbs, for the Health app and the apps you let read them there.")
+                )
+            }
         }
     }
 

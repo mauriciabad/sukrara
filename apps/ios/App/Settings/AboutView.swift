@@ -19,15 +19,15 @@ struct AboutView: View {
                 NavigationLink {
                     WriteReportPage(kind: .problem)
                 } label: {
-                    Text(.settings("Report a Problem"))
-                    Text(.settings("Something doesn't work, or you have a question"))
+                    TitleAndLine(
+                        .settings("Report a Problem"), .settings("Something doesn't work, or you have a question"))
                 }
             }
             Section {
                 Link(destination: URL(string: "https://sukrara.mauri.app")!) { Text("Website") }
                 Link(destination: URL(string: "https://sukrara.mauri.app/privacy")!) {
-                    Text(.settings("Privacy Policy"))
-                    Text(.settings("What stays on this iPhone, and what is sent where"))
+                    TitleAndLine(
+                        .settings("Privacy Policy"), .settings("What stays on this iPhone, and what is sent where"))
                 }
                 Link(destination: URL(string: "https://github.com/mauriciabad/sukrara")!) { Text("Source Code") }
                 NavigationLink("Licenses") { LicencesPage() }

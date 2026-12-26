@@ -43,8 +43,10 @@ struct AlertView: View {
                     Text(why.reason)
                 } else if isNight, draft.rules.night.applies {
                     Text(
-                        "Only from \(Words.time(ofDay: draft.rules.night.from)) to \(Words.time(ofDay: draft.rules.night.to))."
-                    )
+                        verbatim: String(
+                            localized:
+                                "Only from \(Words.time(ofDay: draft.rules.night.from)) to \(Words.time(ofDay: draft.rules.night.to))."
+                        ).oneStop)
                 }
             }
             // in the evening somebody looks here for what rings tonight

@@ -17,12 +17,13 @@ extension Words {
     static func line(_ note: UploadNote, now: Date, calendar: Calendar = .current) -> String {
         switch note.what {
         case .behind(let since):
-            String(localized: .sending("Nothing since \(dayAndTime(since, now: now, calendar: calendar))."))
+            String(localized: .sending("Nothing since \(dayAndTime(since, now: now, calendar: calendar)).")).oneStop
         case .waits:
             String(localized: .sending("Another app or phone may have sent it already. You decide."))
         case .stopped(let since):
             String(
-                localized: .sending("Since \(dayAndTime(since, now: now, calendar: calendar)). Sign in to it again."))
+                localized: .sending("Since \(dayAndTime(since, now: now, calendar: calendar)). Sign in to it again.")
+            ).oneStop
         }
     }
 

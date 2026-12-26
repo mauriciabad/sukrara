@@ -43,8 +43,7 @@ struct AdvancedView: View {
                 NavigationLink {
                     RecentActivityPage()
                 } label: {
-                    Text(.settings("Recent Activity"))
-                    Text(.settings("What Sukrara did lately, without your data"))
+                    TitleAndLine(.settings("Recent Activity"), .settings("What Sukrara did lately, without your data"))
                 }
             }
             StatisticsSection()

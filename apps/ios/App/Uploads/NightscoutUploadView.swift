@@ -71,7 +71,9 @@ struct NightscoutUploadView: View {
     // MARK: On and off
 
     private func theSwitch(_ facts: NightscoutUploadFacts, _ shown: PlaceFacts, _ now: Date) -> some View {
-        Section {
+        // off it can always be turned
+        let why = facts.isOn ? nil : Greyed.upload(source.sendLock) { chooses = .whose }
+        return Section {
             AskedToggle(isOn: facts.isOn || connects, problem: $problem) { isOn in
                 if isOn, facts.site == nil {
                     connects = true
@@ -82,10 +84,11 @@ struct NightscoutUploadView: View {
                 Text(.sending("Upload to Nightscout"))
                 if facts.isOn { Text(verbatim: Words.underSwitch(shown, now: now)) }
             }
-            // off it can always be turned
-            .greyed(facts.isOn ? nil : Greyed.upload(source.sendLock) { chooses = .whose })
+            .greyed(why)
         } footer: {
-            if let note = Words.note(shown, source) { Text(verbatim: note) }
+            GreyedFooter(why) {
+                if let note = Words.note(shown, source) { Text(verbatim: note) }
+            }
         }
     }
 

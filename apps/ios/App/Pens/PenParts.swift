@@ -47,7 +47,8 @@ struct InjectionSection: View {
         } header: {
             Text(
                 injection.before != nil
-                    ? .pens("More of an Injection in Your Log") : isOnly ? .pens("New Injection") : .pens("Injection"))
+                    ? .pens("An Injection Already Logged, Now with More")
+                    : isOnly ? .pens("New Injection") : .pens("Injection"))
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if injection.injected.count > 1 { Text(PenWords.together(injection.injected)) }

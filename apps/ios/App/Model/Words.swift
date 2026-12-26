@@ -697,7 +697,7 @@ nonisolated enum Words {
         case (false, let isLate):
             let open = String(localized: "Keep Sukrara open and the iPhone near the sensor until it is found.")
             if let ready = link.ready {
-                return String(localized: "It warms up until \(Clock.time(ready)).") + " " + open
+                return String(localized: "It warms up until \(Clock.time(ready)).").oneStop + " " + open
             }
             // it calls once a minute, and the first call may be missed
             return isLate ? open : String(localized: "It can take two minutes.") + " " + open

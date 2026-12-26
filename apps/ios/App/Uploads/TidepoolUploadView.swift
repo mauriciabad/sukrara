@@ -52,7 +52,9 @@ struct TidepoolUploadView: View {
     // MARK: On and off
 
     private func theSwitch(_ facts: TidepoolFacts, _ shown: PlaceFacts, _ now: Date) -> some View {
-        Section {
+        // off it can always be turned
+        let why = facts.isOn || !shown.isLocked ? nil : Greyed.upload(source.sendLock) { chooses = .whose }
+        return Section {
             AskedToggle(isOn: facts.isOn || signsIn, problem: $problem) { isOn in
                 if isOn, !facts.isSignedIn {
                     signsIn = true
@@ -63,10 +65,11 @@ struct TidepoolUploadView: View {
                 Text(.sending("Upload to Tidepool"))
                 if facts.isOn { Text(verbatim: Words.underSwitch(shown, now: now)) }
             }
-            // off it can always be turned
-            .greyed(facts.isOn || !shown.isLocked ? nil : Greyed.upload(source.sendLock) { chooses = .whose })
+            .greyed(why)
         } footer: {
-            if let note = Words.note(shown, source) { Text(verbatim: note) }
+            GreyedFooter(why) {
+                if let note = Words.note(shown, source) { Text(verbatim: note) }
+            }
         }
     }
 

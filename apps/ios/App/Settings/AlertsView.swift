@@ -70,8 +70,8 @@ private struct AlertsList: View {
                 NavigationLink {
                     FineTuningView(draft: draft)
                 } label: {
-                    Text(.settings("Fine-Tuning"))
-                    Text(.settings("Waits near an alert level, and an alert's buttons"))
+                    TitleAndLine(
+                        .settings("Fine-Tuning"), .settings("Waits near an alert level, and an alert's buttons"))
                 }
             }
             PastAlertsRow()

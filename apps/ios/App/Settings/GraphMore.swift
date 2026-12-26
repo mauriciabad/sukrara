@@ -12,14 +12,12 @@ struct GraphMore: View {
             NavigationLink {
                 GraphLinesView()
             } label: {
-                Text(.settings("Lines Across the Graph"))
-                Text(.settings("At the values you choose"))
+                TitleAndLine(.settings("Lines Across the Graph"), .settings("At the values you choose"))
             }
             NavigationLink {
                 GraphTreatmentsView()
             } label: {
-                Text(.settings("Treatments"))
-                Text(.settings("Their mark, amount and time"))
+                TitleAndLine(.settings("Treatments"), .settings("Their mark, amount and time"))
             }
         }
     }
