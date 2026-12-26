@@ -6476,7 +6476,11 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
   follower's page says how to check it together (the time of the last reading).
-- **Not here**: upload interval.
+- **Upload Interval** (under the switch; `UploadIntervalView`, `KeptSharing.every`, Android's `RelayPolicy`): *Every reading*, 5, 15, 30 min, 1 h, or 1 to 240 min
+  typed. With an interval the relays get this hour's readings together; alerts go at once, and over Bluetooth every reading. The page says that what a
+  follower's phone alerts of by itself comes later then, and from 20 min on that it may warn that no readings come. The iPhone is awake for no longer
+  than it takes to know that nothing goes out yet. A settings file carries it (Android's too), and whether a very low without an answer is told, here and to
+  followers; that these get quieter is said before *Use*. The switches of sharing are in no file.
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,

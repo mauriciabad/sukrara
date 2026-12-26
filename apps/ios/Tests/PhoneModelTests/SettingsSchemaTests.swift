@@ -41,7 +41,7 @@ struct SettingsSchemaTests {
         #expect(
             stores.isSuperset(of: [
                 "alerts", "look", "activity", "sensorEnd", "settings", "source", "pump", "keychain", "health", "pens",
-                "sending",
+                "sending", "sharing",
                 "sendingNightscout", "sendingTidepool", "widget",
             ]))
     }
@@ -147,6 +147,14 @@ struct SettingsSchemaTests {
         for row in try places("pump") where row.preset != nil && row.id != "pump.sets" {
             #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
         }
+    }
+
+    @Test func sharing() throws {
+        let kept = KeptSharing(isOn: true, every: 5, nearby: true)
+        let stored = try object(try JSONEncoder().encode(kept))
+        let rows = try places("sharing")
+        #expect(rows.count == 3)
+        for row in rows { #expect(stored[row.key] != nil, "\(row.id)") }
     }
 
     @Test func source() throws {

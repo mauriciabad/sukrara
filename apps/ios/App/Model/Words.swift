@@ -401,6 +401,8 @@ nonisolated enum Words {
         case .alert(let kind, .hours(let from, let to)): "\(alert(kind)), \(time(ofDay: from))–\(time(ofDay: to))"
         case .mute(let mute): title(mute)
         case .fewerReminders, .remindersWait: String(localized: "Sensor End")
+        case .noAnswer(toFollowers: true): String(localized: .sharing("Tell My Followers"))
+        case .noAnswer(toFollowers: false): String(localized: .sharing("Tell Me When They Don't Answer"))
         }
     }
 
@@ -409,7 +411,7 @@ nonisolated enum Words {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
-        case .alert, .mute: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
+        case .alert, .mute, .noAnswer: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
         }
     }
 
@@ -424,6 +426,9 @@ nonisolated enum Words {
             case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
             // where the range begins that glucose must be back in
             case (.level(let it), .mute): String(localized: "Below \(levelValue(.high, it, unit))")
+            case (.told(after: nil), _): String(localized: "Off")
+            case (.told(let minutes?), .noAnswer(toFollowers: true)): noAnswer(after: minutes)
+            case (.told, _): String(localized: "On")
             case (.level, _), (.mute, _): ""
             }
         }

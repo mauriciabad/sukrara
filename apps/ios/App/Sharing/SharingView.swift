@@ -18,6 +18,7 @@ struct SharingView: View {
         case follower(Follower.ID)
         case name
         case source
+        case interval
         case backup, bring, past
     }
 
@@ -307,6 +308,13 @@ struct SharingView: View {
                 if facts.lock == nil { Text(verbatim: Words.goesOut(facts, now: now)) }
             }
             .greyed(why(facts.lock))
+            NavigationLink(value: Page.interval) {
+                LabeledContent {
+                    Text(verbatim: Words.uploads(every: facts.every))
+                } label: {
+                    Text(.sharing("Upload Interval"))
+                }
+            }
         } footer: {
             if facts.lock == nil { Text(verbatim: Words.whileClosed(facts, model.source)) }
         }
@@ -397,6 +405,7 @@ extension View {
             case .follower(let id): FollowerView(id: id)
             case .name: HowYouAppearView()
             case .source: SourceView()
+            case .interval: UploadIntervalView()
             case .backup: BackupView()
             case .bring: BringFollowersView()
             case .past: PastFollowersView()

@@ -69,7 +69,7 @@ struct QuieterFileTests {
 
     /// No file changes them, for an iPhone has no page where they could be seen (`SettingsFile.keeping`).
     private static let stay: [String] = [
-        "source", "rings", "ringsPump", "pump", "sensorEnded", "highCheck", "persistence.", "escalation.",
+        "source", "rings", "ringsPump", "pump", "sensorEnded", "highCheck", "persistence.",
         "notificationActions.",
     ]
     /// Changed alone they make nothing quieter: a very low is never off at night.

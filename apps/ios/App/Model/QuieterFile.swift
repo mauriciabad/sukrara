@@ -98,6 +98,9 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         case fewerReminders
         /// They wait for the end of a longer night, whether or not it has alerts of its own.
         case remindersWait
+        /// Of a very low that nobody answers: one's own followers hear later or not at all, or this iPhone doesn't of the followed
+        /// person's.
+        case noAnswer(toFollowers: Bool)
     }
 
     enum Part: Hashable, Sendable {
@@ -109,6 +112,8 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         case repeats(Int)
         /// nil = it is off.
         case mute(minutes: Double?)
+        /// Minutes without an answer; nil = nobody is told.
+        case told(after: Int?)
     }
 
     var what: What
@@ -148,6 +153,22 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         let day = Day(old.night, new.night)
         let alerts = order.flatMap { ways($0, old, new, day) }
         return alerts + AutomaticMute.allCases.compactMap { way($0, old, new) }
+            + ways(old.escalation, to: new.escalation)
+    }
+
+    private static func ways(_ old: EscalationSettings, to new: EscalationSettings) -> [QuieterWay] {
+        var ways: [QuieterWay] = []
+        if old.on, !new.on || new.min > old.min {
+            ways.append(
+                QuieterWay(
+                    what: .noAnswer(toFollowers: true), now: [.told(after: old.min)],
+                    then: [.told(after: new.on ? new.min : nil)]))
+        }
+        if old.follow, !new.follow {
+            ways.append(
+                QuieterWay(what: .noAnswer(toFollowers: false), now: [.told(after: 0)], then: [.told(after: nil)]))
+        }
+        return ways
     }
 
     private static func way(_ mute: AutomaticMute, _ old: AlertSettings, _ new: AlertSettings) -> QuieterWay? {

@@ -33,6 +33,13 @@ final class HandSharing: SharingEngine {
         self.me = me
         lines.append("goes on \(isOn ? "on" : "off") \(me?.name ?? "-")")
     }
+    /// *Upload Interval*, once it was said.
+    private(set) var every: Int?
+    func goesOn(every minutes: Int) { every = minutes }
+    func set(every minutes: Int) async -> Answer {
+        every = minutes
+        return yes
+    }
     /// Whether anything may go out over Bluetooth, once it was said.
     private(set) var isNearby: Bool?
     func goesOn(nearby: Bool) { isNearby = nearby }

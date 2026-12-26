@@ -1367,11 +1367,18 @@ final class LiveLogic: Logic {
     }
 
     /// This iPhone's own settings, also while a followed person's show.
-    var ownSettings: OwnSettings { OwnSettings(look: ownLook, alerts: own, sensorEnd: sensorEnd) }
+    var ownSettings: OwnSettings {
+        OwnSettings(look: ownLook, alerts: own, sensorEnd: sensorEnd, uploadsEvery: share?.every)
+    }
 
     /// All of them from here on, or none.
     func set(_ new: OwnSettings) async -> Answer {
         let before = ownSettings
+        func uploads(_ settings: OwnSettings) async -> Bool {
+            guard let share, let every = settings.uploadsEvery, every != share.every else { return true }
+            return if case .success = await share.set(every: every) { true } else { false }
+        }
+        guard await uploads(new) else { return .failure(.notStored) }
         do {
             try files.save(new.alerts)
             try await lookFile.save(new.look)
@@ -1379,6 +1386,7 @@ final class LiveLogic: Logic {
         } catch {
             try? files.save(before.alerts)
             try? await lookFile.save(before.look)
+            _ = await uploads(before)
             return .failure(.notStored)
         }
         (own, ownLook, sensorEnd) = (new.alerts, new.look, new.sensorEnd)

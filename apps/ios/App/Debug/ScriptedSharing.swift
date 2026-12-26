@@ -297,6 +297,12 @@
             _ = done()
         }
 
+        func set(every minutes: Int) async -> Answer {
+            await work()
+            facts.every = minutes
+            return done()
+        }
+
         func set(nearby: Bool) async -> Answer {
             await work()
             facts.nearby?.isOn = nearby
