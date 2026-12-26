@@ -19,6 +19,7 @@ extension PhoneCenter {
     /// yet was heard only by whoever answered its own notification.
     func answered(_ a: AlertAnswer, by rules: AlertController) {
         let group = a.side.mainKind.group
+        let place = AlertNotificationIDs.notificationID(group)
         switch a.action {
         case UNNotificationDismissActionIdentifier:
             if let firing = a.firing { rules.dismissed(a.side, firing: firing) }
@@ -28,6 +29,7 @@ extension PhoneCenter {
             // with these the rules may ring in this very turn: what was heard ends before it, for after it the new one would end too
             rules.tick()
             showAgain(besides: a.side, by: rules)
+            endRung(place, of: a.side)
             alarmAnswered(of: a.side, onlyIfHeard: true)
             return perform(a, by: rules)
         case UNNotificationDefaultActionIdentifier:
@@ -39,6 +41,7 @@ extension PhoneCenter {
         showAgain(besides: a.side, by: rules)
         // another ring may have come while its notification was under a finger
         let isItsOwn = a.firing != nil && rules.onScreen(group)?.id == a.firing
+        endRung(place, of: a.side)
         alarmAnswered(of: a.side, onlyIfHeard: !isItsOwn)
     }
 
@@ -51,6 +54,8 @@ extension PhoneCenter {
     /// *Sensor ended* was opened or swiped away. Opened, its alarm ends (No Data's, which it rings like).
     func sensorEndedAnswered(_ action: String, by rules: AlertController) {
         rules.sensorEndedSeen()
-        if action == UNNotificationDefaultActionIdentifier { alarmAnswered(AlertNotificationIDs.sensorEndedID) }
+        guard action == UNNotificationDefaultActionIdentifier else { return }
+        endRung(AlertNotificationIDs.sensorEndedID)
+        alarmAnswered(AlertNotificationIDs.sensorEndedID)
     }
 }
