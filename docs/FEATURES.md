@@ -5905,7 +5905,9 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   alert runtime's own actions (`AlertControls`); the next push's pill shows it, and what rings says per side whether
   it reminds less now and whether *Remind less* would slow it (the watch offers the button only then). **An old press never
   silences**: *Mute* and *Remind less* count for 10 minutes from the press, *Unmute* and *Remind as usual* for a day, none from
-  before the phone had its key, and none that doesn't say when it was pressed (the watch apps before that: *Not sent*).
+  before the phone had its key, and none that doesn't say when it was pressed: the watch apps before that (0.20.0) say *Not sent*
+  from their own screens, but their *Mute lows 30m* on Garmin's notification says *Lows muted for 30 min* before the phone answers, while
+  the alerts go on. Once one came, the app's row on the Garmin page says *Muting from it needs its newest version, in Connect IQ*.
 - **The Garmin page, per watch**: *Sukrara on your watch* (one group per watch with two or more, *Sukrara on Venu 3*):
   the face, the app and the field on that watch (`AppLine.on`; `GarminStatusTest`): *not installed*, *asked this phone
   at 14:23* (the app's fetch says which watch, `&w=`; the face's and the field's count while one watch may have them),
@@ -6205,8 +6207,9 @@ to page 1; BACK: dismiss, kept); BACK on the lengths: the list. *Muted* → *Unm
 to the alert) / *Remind less* ↔ *Remind as usual* (done, *Undo* 10 s) / *Mute* (that side's lengths) / BACK (the alert
 stays on the phone; it comes back only as a new kind). Unlocking the phone (or answering, swiping or muting there)
 closes it within 10 s; locking the phone again keeps the watch quiet, and only the alert's next ring with the phone
-locked brings it back, as a new alert. Garmin's notification: an action opens the app with it (the
-body: the app's alert), or dismiss it (Garmin's button); a new kind notifies again, the same one not. The data field takes no input (Garmin reserves it for the activity): it is added, moved and removed in the
+locked brings it back, as a new alert. Garmin's notification: an action opens the app with it (*Mute* and
+*Remind less* say in a toast what the phone answered, *Lows muted for 30 min*, *Not sent* or *Waiting for the phone*, never "muted" before
+it is, and close; the body: the app's alert), or dismiss it (Garmin's button); a new kind notifies again, the same one not. The data field takes no input (Garmin reserves it for the activity): it is added, moved and removed in the
 activity's data screens; each of its states (setup, value, late, old, no reading, low block) ends by itself with the
 next message from the phone or the reading's age. The field's alert dismisses as Garmin's alerts do (it also times
 out); it is off until turned on in the activity's Alerts › Connect IQ; the field's *Record glucose* is switched in the

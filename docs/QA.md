@@ -1730,6 +1730,8 @@ watch; the watch shows the real value: check it against the phone, never photogr
         Bluetooth off for 15 minutes: *Saved on the watch*, then logged at its own time.
       - *Mute alerts* with the watch app from before: *Not sent*. With the new one: *Alerts muted*, the phone's pill too; *Unmute*
         ends it. With the phone's Bluetooth off: *Waiting for the phone*; 15 minutes later on again: nothing is muted.
+      - On Garmin's notification of a low, *Mute lows 30m* (the new app): *Lows muted for 30 min* only after the phone did it, with a short
+        buzz, long enough to read before the app closes; with the phone's Bluetooth off, *Waiting for the phone* after 8 s.
       - Restart the phone, unlock it, log again: *Logged* (the same key).
 - [ ] The app's alert: with the app open, a payload whose `ring` gains a kind (`fake_phone.py --app-case 1`): the
       alert screen comes up with the backlight and a vibration (Simulation shows it), no Garmin notification as well;

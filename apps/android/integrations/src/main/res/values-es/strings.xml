@@ -87,6 +87,7 @@
     <string name="in_garmin_app_in_use">preguntó a este móvil a las %1$s</string>
     <string name="in_garmin_app_idle">no ha preguntado a este móvil últimamente (pregunta cada 5 minutos)</string>
     <string name="in_garmin_app_keyless">Nada de lo que registres o silencies en ella llega a este móvil · toca Enviar para reintentarlo, o reinicia el móvil</string>
+    <string name="in_garmin_app_mute_update">Para silenciar desde ella hace falta su última versión, en Connect IQ</string>
     <string name="in_garmin_late_group">Sin registrar de tu reloj</string>
     <string name="in_garmin_late_footer">Llegaron a este móvil demasiado tarde para registrarse solos. Toca uno para registrarlo.</string>
     <string name="in_garmin_late_rapid">%1$s de insulina rápida</string>

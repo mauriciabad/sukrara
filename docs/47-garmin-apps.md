@@ -492,6 +492,9 @@ Added:
 - **A mute says when it was pressed** (`c`, signed): nothing in one from the watch apps before says whether it is a second or a
   month old, so those are answered `when` (*Not sent*). *Mute* and *Remind less* count for 10 minutes, *Unmute* and *Remind as
   usual* for a day.
+- **The watch says *muted* only once it is.** The actions on Garmin's notification showed their toast (*Lows muted for 30 min*) before the
+  phone answered, so with 0.20.0 a mute looks done while the alerts go on, before this and after it. Its own mute screens wait for
+  the answer. So the watch app goes out before the phone's.
 - A key that can't be had is said in the log and on the Garmin page; a phone that couldn't store an entry gives no answer, so
   the watch keeps it (it was answered *the phone takes no entries now*, which let the dose go).
 

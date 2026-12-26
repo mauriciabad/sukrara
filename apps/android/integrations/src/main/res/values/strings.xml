@@ -90,6 +90,8 @@
     <string name="in_garmin_app_idle">hasn\'t asked this phone lately (it asks every 5 minutes)</string>
     <!-- the watch app's row, before anything else, while this phone has no key for it to sign with; "Send" is the page's button (in_garmin_send_now) -->
     <string name="in_garmin_app_keyless">Nothing you log or mute on it reaches this phone · tap Send to try again, or restart the phone</string>
+    <!-- after a mute came from a watch app too old to say when it was pressed -->
+    <string name="in_garmin_app_mute_update">Muting from it needs its newest version, in Connect IQ</string>
     <!-- The entries a watch sent too late to be logged: a group on the Garmin page, and the title of the notification that opens it -->
     <string name="in_garmin_late_group">Not logged from your watch</string>
     <string name="in_garmin_late_footer">They reached this phone too late to be logged by themselves. Tap one to log it.</string>

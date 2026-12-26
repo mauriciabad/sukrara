@@ -233,6 +233,8 @@ class WatchWrites(
     private val alerts: AlertControls?,
     private val clock: Clock,
     private val log: (String) -> Unit = {},
+    /** A mute came: whether it says when it was pressed. One that doesn't is never done: the watch app needs its update. */
+    private val dated: (Boolean) -> Unit = {},
 ) {
     private val lock = Mutex()
 
@@ -331,6 +333,7 @@ class WatchWrites(
                     else -> false
                 }
         if (!valid) return ok(id, "action")
+        dated(pressed != null)
         val controls = alerts ?: return ok(id, "off")
         return lock.withLock {
             val now = clock.now().epochSecond

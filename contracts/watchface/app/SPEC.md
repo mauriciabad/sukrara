@@ -183,7 +183,8 @@ watch never decides it (payload `log.order`).
   bell white, black on MIP; a rate alert the value's band, no data grey; one picture per colour at the launcher icon's
   size), the title "Low 62" (the word and the value), the subtitle "Falling · 20:41" (the trend's words, left out after
   a rate alert's own, then the reading's time), three actions: *Treatment*, *Remind less*, *Mute lows 30m*. Each opens
-  the app with the action; Remind less and Mute send it, show their toast and close; the notification itself opens the
+  the app with the action; Remind less and Mute send it, say in a toast what the phone answered (*Lows muted for 30 min*, *Not
+  sent*, or *Waiting for the phone* after 8 s; never "muted" before it is) and close; the notification itself opens the
   app's alert (`S.alert`), the designed screen. The background shows it first thing in its run, before it stores
   anything.
 - **The app's alert** (`S.alert`, the app open; it vibrates itself): the alert's word with the bell, the value with

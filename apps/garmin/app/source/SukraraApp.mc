@@ -166,6 +166,8 @@ module AppNav {
     const FG = "sukFg"; // when the app was last seen open (watch clock): the background's notification waits
     const FG_S = 45;
     var _exit as Timer.Timer? = null;
+    var _sent as String? = null; // the id of what a notification's action sent, until its answer is said
+    var _said as ResourceId? = null; // what is said once the phone did it
     var _beat as Timer.Timer? = null;
     var _later as Timer.Timer? = null;
     var current as AppView? = null; // the view on screen (a new payload rebuilds it)
@@ -330,16 +332,33 @@ module AppNav {
         WatchUi.pushView(v, new MuteDelegate(v), WatchUi.SLIDE_LEFT);
     }
 
-    // a notification's Remind less / as usual / Mute: into the outbox, sent at once, said, and the app closes once the
-    // phone answered (or after 8 s: the outbox keeps it and the background sends it)
+    // a notification's Remind less / as usual / Mute: into the outbox and sent at once. Once the phone answered (or after
+    // 8 s) the watch says what became of it, never before (#429: it said "muted" at once, whatever the phone did), and the
+    // app closes
     function sendAndClose(item as Dictionary, said as ResourceId) as Void {
+        _sent = item.get("id") as String;
+        _said = said;
         Outbox.add(item);
-        if (WatchUi has :showToast) {
-            WatchUi.showToast(said, null);
-        }
-        Outbox.flush(new Lang.Method(AppNav, :close));
         _exit = new Timer.Timer();
-        (_exit as Timer.Timer).start(new Lang.Method(AppNav, :close), 8000, false);
+        (_exit as Timer.Timer).start(new Lang.Method(AppNav, :told), 8000, false);
+        Outbox.flush(new Lang.Method(AppNav, :told));
+    }
+
+    function told() as Void {
+        var id = _sent;
+        if (id == null) {
+            return;
+        }
+        _sent = null;
+        var failed = AppMute.failed(id);
+        if (WatchUi has :showToast) {
+            WatchUi.showToast(failed != null ? failed : (_said as ResourceId), null);
+        }
+        if (failed == null) {
+            confirm();
+        }
+        (_exit as Timer.Timer).stop();
+        (_exit as Timer.Timer).start(new Lang.Method(AppNav, :close), 2000, false);
     }
 
     function close() as Void {

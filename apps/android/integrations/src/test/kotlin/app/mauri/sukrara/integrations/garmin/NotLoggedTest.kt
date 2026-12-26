@@ -114,7 +114,7 @@ class NotLoggedTest {
     }
 
     @Test
-    fun aPhoneWithoutAKeySaysSoWhereTheAppIs() {
+    fun whatDoesntWorkFromTheWatchIsSaidWhereTheAppIs() {
         val watch =
             GarminWatch.of(
                 265L,
@@ -122,8 +122,9 @@ class NotLoggedTest {
                 true,
                 GarminApp.entries.flatMap { it.ids }.associateWith { AppLink(installed = it == GarminApp.App.id) },
             )
-        show(GarminLinkState(garminConnect = true, answering = true, watches = listOf(watch), keyless = true))
+        show(GarminLinkState(garminConnect = true, answering = true, watches = listOf(watch), keyless = true, undatedMute = true))
         compose.onNodeWithText(app.getString(R.string.in_garmin_app_keyless), substring = true).assertExists()
+        compose.onNodeWithText(app.getString(R.string.in_garmin_app_mute_update), substring = true).assertExists()
     }
 
     @Test

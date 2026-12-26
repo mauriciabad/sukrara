@@ -351,7 +351,9 @@ it and says *Not sent*):
   also when the phone was away meanwhile.
 - None from before this phone made its key (*What waited for a key*), and none more than 300 s after the phone's clock.
 - One without `c` is answered `when` always: it was pressed now or a month ago, and nothing in it says which. **Muting from the
-  watch needs the watch app that says it**; with an older one *Mute* answers *Not sent*, and the phone's own *Mute* is there.
+  watch needs the watch app that says it**. An older one (0.20.0) shows *Not sent* on its own screens; its actions on Garmin's
+  notification say *Lows muted for 30 min* before any answer, whatever it is, and the alerts go on: no answer can change that,
+  only the newer app, so it goes out first. The phone's Garmin page says that muting needs the newer one.
 
 `done` = the runtime ran it: *Mute all* for `min` minutes or until turned off,
 the side's mute for `min` minutes, *Unmute* of the side (it also ends a quiet after a treatment, as the phone's button

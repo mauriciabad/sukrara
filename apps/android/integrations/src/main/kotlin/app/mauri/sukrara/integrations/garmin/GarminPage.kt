@@ -685,10 +685,11 @@ fun GarminContent(
                             if (app == GarminApp.App) {
                                 // without a key nothing logged or muted there is taken: said where the app is, with the way out
                                 val keyless = if (s.keyless) stringResource(R.string.in_garmin_app_keyless) else null
+                                val undated = if (s.undatedMute) stringResource(R.string.in_garmin_app_mute_update) else null
                                 NavigationRow(
                                     stringResource(app.nameRes),
                                     { actions.openWatch(w.id, w.name) },
-                                    summary = listOfNotNull(keyless, text, ownText(ui.own[w.id])).joinToString("\n"),
+                                    summary = listOfNotNull(keyless, text, undated, ownText(ui.own[w.id])).joinToString("\n"),
                                     icon = icon,
                                     warning = s.keyless,
                                 )

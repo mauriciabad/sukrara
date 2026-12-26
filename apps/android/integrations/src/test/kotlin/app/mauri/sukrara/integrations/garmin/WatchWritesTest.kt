@@ -306,7 +306,8 @@ class WatchWritesTest {
                 }
             }
         val since = mutes.getValue("since").jsonPrimitive.long
-        val writes = WatchWrites(key(since), Port(), controls, clock, log = { SentLog.line(it) })
+        var old: Boolean? = null
+        val writes = WatchWrites(key(since), Port(), controls, clock, log = { SentLog.line(it) }) { old = !it }
         for (c in mutes.getValue("cases").jsonArray.map { it.jsonObject }) {
             val name = c.getValue("name").jsonPrimitive.content
             val body = c.getValue("body").jsonObject
@@ -319,6 +320,13 @@ class WatchWritesTest {
             assertJson(name, c.getValue("answer"), Json.parseToJsonElement(a.body))
             val call = c["calls"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content
             assertEquals(name, listOfNotNull(call), calls)
+            val r =
+                c
+                    .getValue("answer")
+                    .jsonObject
+                    .getValue("r")
+                    .jsonPrimitive.content
+            if (r == "done" || r == "when") assertEquals("$name: the watch app needs its update", "c" !in body, old)
         }
     }
 

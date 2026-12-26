@@ -334,3 +334,23 @@ function outboxNoOldMute(logger as Logger) as Boolean {
     Outbox.reset();
     return true;
 }
+
+// a mute says muted only once the phone did it: while it waits and when it is refused, the watch says so (#429)
+(:test)
+function muteSaysWhatBecameOfIt(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var m = WriteCases.mutes();
+    var said = {"done" => null, "known" => null, "when" => Rez.Strings.NotSentShort, "action" => Rez.Strings.NotSentShort};
+    var rs = said.keys();
+    for (var i = 0; i < rs.size(); i++) {
+        var c = OutboxCases.answered(m, rs[i] as String);
+        var it = OutboxCases.item(c.get("body") as Dictionary, true);
+        OutboxCases.start(it);
+        var id = it.get("id") as String;
+        Test.assertMessage(AppMute.failed(id) == Rez.Strings.SendWait, rs[i] + ": waiting before the answer");
+        Outbox.answer(id, 200, c.get("answer"), now);
+        Test.assertMessage(AppMute.failed(id) == said.get(rs[i]), rs[i] + ": said after it");
+    }
+    Outbox.reset();
+    return true;
+}

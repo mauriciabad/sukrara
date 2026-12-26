@@ -312,6 +312,8 @@ data class GarminLinkState(
     val appFetchedOn: Map<Long, Instant> = emptyMap(),
     /** This phone has no key for the watch app to sign with ([WatchKey.error]): nothing logged or muted there is taken. */
     val keyless: Boolean = false,
+    /** The last mute from a watch didn't say when it was pressed, so it wasn't done: that watch app is from before it could. */
+    val undatedMute: Boolean = false,
 ) {
     /**
      * Sukrara's apps Garmin Connect says are on a watch, in the registry's order (known with the switch off too:
@@ -403,7 +405,7 @@ class GarminLink(
 
     @Volatile private var force = false
 
-    val writes = WatchWrites(key, entries, alerts, clock, ::trace)
+    val writes = WatchWrites(key, entries, alerts, clock, ::trace) { dated -> _state.update { it.copy(undatedMute = !dated) } }
 
     /** What was last said of the key ([secret]): said once, not at every reading. */
     @Volatile private var keyTrouble: String? = null
