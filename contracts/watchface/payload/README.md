@@ -248,7 +248,8 @@ outside 32 bits is a damaged message, and the watch keeps the payload it has.
 - **Its version is its own** (`contracts/apps/formats.json` `watch-packed`), because a new key moves every byte after it, while
   a JSON reader ignores it. THE VERSION RULE below holds with it: another version → the head's glucose alone, and which side to
   update. `gen.py` keeps the bytes' fingerprint (`layout`) and refuses other bytes under a version that is out (`released`).
-- **`ring` goes to the face too** (`also`): a Pebble's face shows the alert. The phone adds it to the face's payload before packing.
+- **`ring` and `tx` go to the face too** (`also`): a Pebble's face shows the alert, and marks the treatments on its chart: those of the 3 h
+  before `sent`, without `i` (it writes nothing). The phone adds both to the face's payload before packing.
 - **What vibrates is said apart** (key 4 `RING`, in the same message as the payload): byte 0 the kinds to announce now, a bit each in
   the order of `ring`'s `k`; byte 1 how: 1 again until a button is pressed or it is over, 2 with sound, 4 during Quiet Time too. A kind
   that is only in `ring` is shown and never announced: a notification may have said it (docs/68 "One ring, one way"). The watch

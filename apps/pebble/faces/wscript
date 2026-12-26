@@ -1,7 +1,7 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Built by apps/pebble/build.sh, which puts apps/pebble/shared and gen beside src/c first. SK_PROFILES: which payloads this app
+# Built by apps/pebble/build.sh, which puts apps/pebble/shared and gen beside src/c first. SK_PROFILES: which payloads a face
 # reads (gen/sk_payload.h), a bit each: the face's.
 top = '.'
 out = 'build'

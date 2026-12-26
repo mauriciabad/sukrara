@@ -108,16 +108,28 @@
       "pebble": "app"
     },
     {
-      "id": "pebble-face",
-      "name": "Sukrara Pebble watch face",
-      "version": "apps/pebble/face/package.json",
-      "tag": "pebble-face-v",
-      "changelog": "apps/pebble/face/CHANGELOG.md",
-      "paths": ["apps/pebble/face/", "apps/pebble/shared/", "apps/pebble/gen/sk_payload.h", "apps/pebble/gen/sk_payload.c", "apps/pebble/gen/sk_contract.h", "apps/pebble/gen/sk_words.h"],
-      "exclude": ["apps/pebble/face/CHANGELOG.md", "apps/pebble/face/store/"],
+      "id": "pebble-hills",
+      "name": "Sukrara Hills (Pebble watch face)",
+      "version": "apps/pebble/hills/package.json",
+      "tag": "pebble-hills-v",
+      "changelog": "apps/pebble/hills/CHANGELOG.md",
+      "paths": ["apps/pebble/hills/", "apps/pebble/faces/", "apps/pebble/shared/", "apps/pebble/gen/sk_payload.h", "apps/pebble/gen/sk_payload.c", "apps/pebble/gen/sk_contract.h", "apps/pebble/gen/sk_words.h"],
+      "exclude": ["apps/pebble/hills/CHANGELOG.md", "apps/pebble/hills/store/"],
       "unreleased": "in development: it waits for the approved design and the first try on a wrist (docs/68-pebble.md)",
       "channels": ["github", "pebble"],
-      "pebble": "face"
+      "pebble": "hills"
+    },
+    {
+      "id": "pebble-tilt",
+      "name": "Sukrara Tilt (Pebble watch face)",
+      "version": "apps/pebble/tilt/package.json",
+      "tag": "pebble-tilt-v",
+      "changelog": "apps/pebble/tilt/CHANGELOG.md",
+      "paths": ["apps/pebble/tilt/", "apps/pebble/faces/", "apps/pebble/shared/", "apps/pebble/gen/sk_payload.h", "apps/pebble/gen/sk_payload.c", "apps/pebble/gen/sk_contract.h", "apps/pebble/gen/sk_words.h"],
+      "exclude": ["apps/pebble/tilt/CHANGELOG.md", "apps/pebble/tilt/store/"],
+      "unreleased": "in development: it waits for the approved design and the first try on a wrist (docs/68-pebble.md)",
+      "channels": ["github", "pebble"],
+      "pebble": "tilt"
     },
     {
       "id": "pebble-plugin",

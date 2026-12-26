@@ -652,7 +652,7 @@ jobs:
   # poc/ changed never ran. Its Python reference still runs in `rules` (sync_crosscheck.py).
 
   # The Pebble apps (apps/pebble; docs/DEVELOPMENT.md › Pebble). The rules first: they need no SDK and take seconds. Then the
-  # three files, every watch in each, with the memory each must have left. No account and no secret: nothing is published here.
+  # four files, every watch in each, with the memory each must have left. No account and no secret: nothing is published here.
   pebble:
     needs: changes
     if: needs.changes.outputs.pebble == 'true'
@@ -663,9 +663,9 @@ jobs:
       - name: The generated files, the contracts' cases and damaged messages over the C and the plugin
         run: apps/pebble/test/run.sh
       - uses: ./.github/actions/pebble
-      - name: The app, the face and the plugin
+      - name: The app, the faces and the plugin
         run: |
-          for app in app face plugin; do apps/pebble/build.sh "$app"; done
+          for app in app hills tilt plugin; do apps/pebble/build.sh "$app"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pebble # release.py's PEBBLE_ARTIFACT

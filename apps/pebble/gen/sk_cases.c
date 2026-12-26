@@ -108,7 +108,7 @@ static void fl_SkRing(const SkRing *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->relaxed);
   f(c, o->less);
 }
-#if SK_PROFILES & 2
+#if SK_PROFILES & 3
 static void fl_SkTx(const SkTx *o, void (*f)(void *, int32_t), void *c) {
   f(c, o->t_n);
   for (int i1 = 0; i1 < o->t_n; i1++) {
@@ -277,8 +277,8 @@ void sk_flat(const SkPayload *p, void (*f)(void *, int32_t), void *c) {
   for (int i1 = 0; i1 < p->ring_n; i1++) {
     fl_SkRing(&p->ring[i1], f, c);
   }
-#if SK_PROFILES & 2
-  if (2 >> p->p & 1) {
+#if SK_PROFILES & 3
+  if (3 >> p->p & 1) {
     fl_SkTx(&p->tx, f, c);
   }
 #endif
@@ -358,9 +358,9 @@ void sk_flat(const SkPayload *p, void (*f)(void *, int32_t), void *c) {
 static const uint8_t B0[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 112, 0, 1, 1, 160, 6, 1, 0,
     1, 191, 187, 1, 158, 4, 0, 38, 126, 36, 38, 81, 83, 85, 87, 88, 88, 87, 85, 83, 80, 77, 75, 73, 72, 71, 72, 73, 74, 75, 76, 77,
     77, 79, 80, 80, 80, 80, 80, 80, 81, 80, 80, 81, 80, 81, 1, 255, 74, 1, 0, 160, 31, 255, 74, 1, 223, 18, 1, 128, 150, 1, 0, 4,
-    1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 1, 164, 1, 192, 138, 6, 0};
+    1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 1, 164, 1, 192, 138, 6, 0, 0, 0, 0, 0};
 static const int32_t F0[] = {1, 400, 0, -12000, 1794824047, 0, 1172214135, 1, 1794818976, 1, 0, 2000, 1794818976, 1794822576, 1794833376, SK_NIL,
-    4, 1793959776, 1795255776, 1795226976, 1, 82, 1794873600, 0};
+    4, 1793959776, 1795255776, 1795226976, 1, 82, 1794873600, 0, 0, 0, 0, 0};
 static const SkCheck W0_0[] = {{CK_AGE, 300, NULL}, {CK_FRESHNESS, 1, NULL}};
 static const SkCheck W0_1[] = {{CK_FRESHNESS, 2, NULL}};
 static const SkCheck W0_2[] = {{CK_FRESHNESS, 3, NULL}};
@@ -383,28 +383,32 @@ static const SkLook L0[] = {{"a source every minute: late until 5 min, as on the
     {"the watch clock 5 min ahead: the watch's own (older) age stands", 1794824076, 1794824076, W0_9, 2}};
 static const uint8_t B1[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 36, 214, 250, 106, 39, 0, 1, 0, 0, 0, 226, 3,
     0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F1[] = {1, SK_NIL, SK_NIL, SK_NIL, 1794824017, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
+static const int32_t F1[] = {1, SK_NIL, SK_NIL, SK_NIL, 1794824017, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0,
+    0, 0, 0};
 static const SkCheck W1_0[] = {{CK_GLUCOSE, 39, NULL}, {CK_AGE, 60, NULL}, {CK_TREND, 0, NULL}, {CK_RATE, SK_NIL, NULL}};
 static const SkLook L1[] = {{NULL, 1794823776, 1794823776, W1_0, 4}};
 static const uint8_t B2[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 36, 214, 250, 106, 145, 1, 1, 0, 0, 0, 226, 3,
     1, 1, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F2[] = {1, SK_NIL, SK_NIL, SK_NIL, 1794824017, 1, 1, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
+static const int32_t F2[] = {1, SK_NIL, SK_NIL, SK_NIL, 1794824017, 1, 1, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0,
+    0, 0, 0, 0};
 static const SkCheck W2_0[] = {{CK_GLUCOSE, 401, NULL}, {CK_TREND, 0, NULL}, {CK_STATUS, 1, NULL}, {CK_SIDE, 1, NULL}};
 static const SkLook L2[] = {{NULL, 1794823776, 1794823776, W2_0, 4}};
 static const uint8_t B3[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 76, 214, 250, 106, 65, 0, 1, 1, 223, 18, 1, 1,
     1, 192, 178, 4, 178, 4, 1, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F3[] = {1, -1200, -1, 36000, 1794824057, 1, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0,
+    0, 0};
+static const int32_t F3[] = {1, -1200, -1, 36000, 1794824057, 1, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0,
+    0, 0, 0, 0};
 static const SkCheck W3_0[] = {{CK_GLUCOSE, 65, NULL}, {CK_RATE, -1200, NULL}, {CK_TREND, 1, NULL}, {CK_DOUBLE, 0, NULL}, {CK_DEG, 36000, NULL}, {CK_STATUS, 1, NULL}, {CK_SIDE, 0, NULL}};
 static const SkLook L3[] = {{NULL, 1794823776, 1794823776, W3_0, 7}};
 static const uint8_t B4[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 56, 214, 250, 106, 236, 0, 1, 1, 136, 14, 1, 0,
     1, 239, 165, 3, 138, 4, 2, 1, 1, 152, 42, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 1, 135, 14, 1, 0, 240, 46, 135, 14, 1, 152, 42, 1, 248, 210, 1,
-    0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
 static const int32_t F4[] = {1, 900, 0, -27000, 1794824037, 2, 1, 1794826476, 360689508, 1, 1794822876, 1, 0, 3000, 1794822876, 1794826476,
-    1794837276, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    1794837276, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W4_0[] = {{CK_STATUS, 2, NULL}, {CK_SIDE, 1, NULL}, {CK_LEFT, 2700, NULL}, {CK_LAST_AGO, 15, NULL}};
 static const SkCheck W4_1[] = {{CK_STATUS, 2, NULL}, {CK_LEFT, 2640, NULL}, {CK_LAST_AGO, 16, NULL}};
 static const SkCheck W4_2[] = {{CK_STATUS, 0, NULL}, {CK_LEFT, SK_NIL, NULL}, {CK_LAST, 0, "rapid:3000"}, {CK_LAST_AGO, 60, NULL}};
@@ -413,27 +417,30 @@ static const SkLook L4[] = {{NULL, 1794823776, 1794823776, W4_0, 4},
     {"the quiet ran out with no new message: no pill (the phone's next message says what follows)", 1794823776, 1794826476, W4_2, 4}};
 static const uint8_t B5[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 128, 0, 1, 1, 144, 3, 1, 0,
     1, 223, 93, 158, 4, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F5[] = {1, 200, 0, -6000, 1794824047, 4, -1, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0,
+    0};
+static const int32_t F5[] = {1, 200, 0, -6000, 1794824047, 4, -1, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0,
+    0, 0, 0, 0};
 static const SkCheck W5_0[] = {{CK_STATUS, 3, NULL}, {CK_SIDE, SK_NIL, NULL}, {CK_LEFT, -1, NULL}};
 static const SkCheck W5_1[] = {{CK_STATUS, 3, NULL}, {CK_LEFT, -1, NULL}};
 static const SkLook L5[] = {{NULL, 1794823776, 1794823776, W5_0, 3},
     {NULL, 1794823776, 1794910176, W5_1, 2}};
 static const uint8_t B6[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 65, 0, 1, 1, 0, 1, 0, 1,
     0, 158, 4, 3, 0, 1, 176, 9, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0,
+    0, 0};
 static const int32_t F6[] = {1, 0, 0, 0, 1794824047, 3, 0, 1794824376, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL,
-    0};
+    0, 0, 0, 0, 0};
 static const SkCheck W6_0[] = {{CK_STATUS, 3, NULL}, {CK_SIDE, 0, NULL}, {CK_LEFT, 600, NULL}, {CK_DEG, 0, NULL}, {CK_TREND, 1, NULL}};
 static const SkLook L6[] = {{NULL, 1794823776, 1794823776, W6_0, 5}};
 static const uint8_t B7[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 118, 0, 1, 1, 216, 4, 1, 0,
     1, 207, 140, 1, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 2, 231, 32, 2, 0, 168, 70, 231, 32, 1, 184, 23, 1, 144, 191, 5, 231, 32, 1, 223,
     18, 1, 184, 23, 231, 32, 1, 0, 168, 70, 231, 32, 1, 184, 23, 1, 152, 192, 1, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156,
-    49, 0, 0};
+    49, 0, 0, 0, 0, 0, 0};
 static const int32_t F7[] = {1, 300, 0, -9000, 1794824047, 0, 360689508, 2, 1794821676, 2, 0, 4500, 1794821676, 1794825276, 1, 45000,
     1794821676, 1794822576, 1794825276, 1794821676, 1, 0, 4500, 1794821676, 1794825276, 1794836076, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL,
-    0};
+    0, 0, 0, 0, 0};
 static const SkCheck W7_0[] = {{CK_LAST, 0, "rapid:4500,carbs:45000"}, {CK_LAST_AGO, 35, NULL}};
 static const SkCheck W7_1[] = {{CK_LAST, 0, "rapid:4500"}, {CK_LAST_AGO, 60, NULL}};
 static const SkCheck W7_2[] = {{CK_LAST, 0, "rapid:4500"}};
@@ -444,16 +451,18 @@ static const SkLook L7[] = {{NULL, 1794823776, 1794823776, W7_0, 2},
     {"the phone out of reach: the insulin's 4 h are up", 1794823776, 1794836076, W7_3, 1}};
 static const uint8_t B8[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 118, 0, 1, 1, 216, 4, 1, 0,
     1, 207, 140, 1, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F8[] = {1, 300, 0, -9000, 1794824047, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0,
+    0};
+static const int32_t F8[] = {1, 300, 0, -9000, 1794824047, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0,
+    0, 0, 0};
 static const SkCheck W8_0[] = {{CK_LAST, 0, ""}};
 static const SkLook L8[] = {{NULL, 1794823776, 1794823776, W8_0, 1}};
 static const uint8_t B9[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 118, 0, 1, 1, 216, 4, 1, 0,
     1, 207, 140, 1, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 1, 135, 224, 1, 1, 0, 144, 78, 135, 224, 1, 1, 231, 167, 1, 1, 120, 0, 4, 1,
-    255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
 static const int32_t F9[] = {1, 300, 0, -9000, 1794824047, 0, 360689508, 1, 1794809436, 1, 0, 5000, 1794809436, 1794813036, 1794823836, SK_NIL,
-    4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W9_0[] = {{CK_LAST, 0, "rapid:5000"}, {CK_LAST_AGO, 239, NULL}};
 static const SkCheck W9_1[] = {{CK_LAST, 0, "rapid:5000"}};
 static const SkCheck W9_2[] = {{CK_LAST, 0, ""}};
@@ -465,9 +474,10 @@ static const SkLook L9[] = {{NULL, 1794823776, 1794823776, W9_0, 2},
 static const uint8_t B10[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 118, 0, 1, 1, 216, 4, 1, 0,
     1, 207, 140, 1, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 2, 175, 9, 1, 1, 144, 78, 175, 9, 1, 216, 4, 1, 224, 18, 191, 112, 1, 1, 128,
-    226, 9, 191, 112, 1, 183, 98, 1, 160, 56, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    226, 9, 191, 112, 1, 183, 98, 1, 160, 56, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
 static const int32_t F10[] = {1, 300, 0, -9000, 1794824047, 0, 360689508, 2, 1794823176, 1, 1, 5000, 1794823176, 1794824076, 1794824976, 1794816576,
-    1, 1, 80000, 1794816576, 1794817476, 1794827376, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    1, 1, 80000, 1794816576, 1794817476, 1794827376, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0, 0, 0,
+    0};
 static const SkCheck W10_0[] = {{CK_LAST, 0, "carbs:5000"}, {CK_LAST_AGO, 10, NULL}};
 static const SkCheck W10_1[] = {{CK_LAST, 0, "carbs:5000"}, {CK_LAST_AGO, 15, NULL}};
 static const SkCheck W10_2[] = {{CK_LAST, 0, "carbs:80000"}, {CK_LAST_AGO, 140, NULL}};
@@ -479,8 +489,8 @@ static const SkLook L10[] = {{NULL, 1794823776, 1794823776, W10_0, 2},
     {NULL, 1794823776, 1794827375, W10_3, 1},
     {NULL, 1794823776, 1794827376, W10_4, 1}};
 static const uint8_t B11[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3,
-    239, 16, 176, 39, 184, 53, 1, 144, 137, 158, 1, 0, 0};
-static const int32_t F11[] = {SK_NIL, 0, 0, 0, SK_NIL, 3, 1794822696, 1794826296, 1794827196, 1796118696, SK_NIL, 0};
+    239, 16, 176, 39, 184, 53, 1, 144, 137, 158, 1, 0, 0, 0, 0, 0, 0};
+static const int32_t F11[] = {SK_NIL, 0, 0, 0, SK_NIL, 3, 1794822696, 1794826296, 1794827196, 1796118696, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W11_0[] = {{CK_GLUCOSE, SK_NIL, NULL}, {CK_SENSOR, 1, NULL}, {CK_WARM, 300, NULL}, {CK_READY, 1794826296, NULL}};
 static const SkCheck W11_1[] = {{CK_SENSOR, 2, NULL}};
 static const SkCheck W11_2[] = {{CK_SENSOR, 3, NULL}, {CK_GLUCOSE, SK_NIL, NULL}};
@@ -488,20 +498,22 @@ static const SkLook L11[] = {{NULL, 1794823776, 1794823776, W11_0, 4},
     {NULL, 1794823776, 1794826476, W11_1, 1},
     {"15 min past the warm-up's end without a reading: no longer warming (no readings)", 1794823776, 1794827196, W11_2, 2}};
 static const uint8_t B12[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3,
-    151, 57, 119, 144, 13, 1, 232, 224, 157, 1, 0, 0};
-static const int32_t F12[] = {SK_NIL, 0, 0, 0, SK_NIL, 3, 1794820116, 1794823716, 1794824616, 1796116116, SK_NIL, 0};
+    151, 57, 119, 144, 13, 1, 232, 224, 157, 1, 0, 0, 0, 0, 0, 0};
+static const int32_t F12[] = {SK_NIL, 0, 0, 0, SK_NIL, 3, 1794820116, 1794823716, 1794824616, 1796116116, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W12_0[] = {{CK_SENSOR, 2, NULL}};
 static const SkLook L12[] = {{NULL, 1794823776, 1794823776, W12_0, 1}};
 static const uint8_t B13[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 104, 0, 1, 1, 199, 1, 1, 0,
     1, 240, 46, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 2, 0, 0};
-static const int32_t F13[] = {1, -100, 0, 3000, 1794824047, 0, 360689508, 0, SK_NIL, 2, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 2, 0, 0, 0, 0, 0, 0};
+static const int32_t F13[] = {1, -100, 0, 3000, 1794824047, 0, 360689508, 0, SK_NIL, 2, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W13_0[] = {{CK_SENSOR, 5, NULL}, {CK_GLUCOSE, 104, NULL}};
 static const SkLook L13[] = {{NULL, 1794823776, 1794823776, W13_0, 2}};
 static const uint8_t B14[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 118, 0, 1, 1, 143, 3, 1, 0,
     1, 224, 93, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 223, 128, 156, 1, 1, 160, 153, 2, 1, 223, 168, 1, 0, 0};
-static const int32_t F14[] = {1, -200, 0, 6000, 1794824047, 0, 360689508, 0, SK_NIL, 4, 1793545776, 1794841776, 1794812976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 223, 128, 156, 1, 1, 160, 153, 2, 1, 223, 168, 1, 0, 0, 0, 0, 0,
+    0};
+static const int32_t F14[] = {1, -200, 0, 6000, 1794824047, 0, 360689508, 0, SK_NIL, 4, 1793545776, 1794841776, 1794812976, SK_NIL, 0, 0,
+    0, 0, 0};
 static const SkCheck W14_0[] = {{CK_SENSOR, 4, NULL}, {CK_SENSOR_LEFT, 18000, NULL}, {CK_SENSOR_LIFE, 1296000, NULL}};
 static const SkCheck W14_1[] = {{CK_SENSOR, 4, NULL}, {CK_SENSOR_LEFT, 1800, NULL}};
 static const SkCheck W14_2[] = {{CK_SENSOR, 5, NULL}};
@@ -509,28 +521,34 @@ static const SkLook L14[] = {{NULL, 1794823776, 1794823776, W14_0, 3},
     {NULL, 1794823776, 1794839976, W14_1, 2},
     {"the end passes while the phone is away", 1794823776, 1794841776, W14_2, 1}};
 static const uint8_t B15[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-    0, 0};
-static const int32_t F15[] = {SK_NIL, 0, 0, 0, SK_NIL, 1, SK_NIL, 0};
+    0, 0, 0, 0, 0, 0};
+static const int32_t F15[] = {SK_NIL, 0, 0, 0, SK_NIL, 1, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W15_0[] = {{CK_GLUCOSE, SK_NIL, NULL}, {CK_SENSOR, 0, NULL}, {CK_LAST, 0, ""}, {CK_TIR, SK_NIL, NULL}};
 static const SkLook L15[] = {{NULL, 1794823776, 1794823776, W15_0, 4}};
 static const uint8_t B16[] = {1, 0, 96, 214, 250, 106, 1, 60, 0, 75, 0, 150, 0, 200, 0, 4, 1, 64, 1, 1, 51, 214, 250, 106, 160, 0, 1, 1, 128, 50, 1, 6,
     1, 159, 254, 10, 128, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 187, 47, 0, 0};
-static const int32_t F16[] = {1, 3200, 3, -90000, 1794824032, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795212576, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 187, 47, 0, 0, 0, 0, 0,
+    0};
+static const int32_t F16[] = {1, 3200, 3, -90000, 1794824032, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795212576, SK_NIL, 0, 0,
+    0, 0, 0};
 static const SkCheck W16_0[] = {{CK_UNIT, 1, NULL}, {CK_BANDS, 0, "60,75,150,200,260,320"}, {CK_DOUBLE, 1, NULL}, {CK_DEG, -90000, NULL}};
 static const SkLook L16[] = {{NULL, 1794823776, 1794823776, W16_0, 4}};
 static const uint8_t B17[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 144, 211, 250, 106, 150, 0, 1, 1, 232, 7, 1, 0,
     1, 175, 234, 1, 197, 6, 0, 38, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 126, 36, 82, 125, 81, 125, 85, 81, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F17[] = {1, 500, 0, -15000, 1794823357, 0, 11898815, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 126, 36, 82, 125, 81, 125, 85, 81, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0,
+    0, 0, 0};
+static const int32_t F17[] = {1, 500, 0, -15000, 1794823357, 0, 11898815, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0,
+    0, 0, 0};
 static const SkCheck W17_0[] = {{CK_GLUCOSE, 150, NULL}, {CK_AGE, 720, NULL}, {CK_HISTORY, 0, "-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,138,-,140,-,146,148"}};
 static const SkLook L17[] = {{NULL, 1794823776, 1794823776, W17_0, 3}};
 static const uint8_t B18[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 118, 0, 1, 1, 216, 4, 1, 0,
     1, 207, 140, 1, 158, 4, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 1, 231, 32, 1, 1, 144, 191, 5, 231, 32, 1, 223, 18, 1, 184, 23, 1, 239, 1, 152,
-    12, 176, 54, 1, 216, 37, 1, 7, 5, 83, 108, 101, 101, 112, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    12, 176, 54, 1, 216, 37, 1, 7, 5, 83, 108, 101, 101, 112, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0,
+    0, 0};
 static const int32_t F18[] = {1, 300, 0, -9000, 1794824047, 0, 360689508, 1, 1794821676, 1, 1, 45000, 1794821676, 1794822576, 1794825276, 1,
-    1794823656, 1794824556, 1794827256, 2412, 1, 7, 223115730, -1, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    1794823656, 1794824556, 1794827256, 2412, 1, 7, 223115730, -1, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0, 0,
+    0, 0};
 static const SkCheck W18_0[] = {{CK_PUMP, 1, NULL}, {CK_IOB, 2412, NULL}, {CK_IOB_TEXT, 0, "2.4"}, {CK_IOB_OLD, 0, NULL}, {CK_IOB_AGO, 2, NULL}, {CK_MODE, 7, NULL}, {CK_MODE_WORD, 0, "Sleep"}, {CK_LAST, 0, "carbs:45000"}, {CK_LAST_AGO, 35, NULL}};
 static const SkCheck W18_1[] = {{CK_PUMP, 1, NULL}, {CK_IOB_TEXT, 0, "2.4"}, {CK_IOB_OLD, 1, NULL}, {CK_IOB_AGO, 15, NULL}, {CK_MODE, SK_NIL, NULL}, {CK_MODE_WORD, 0, ""}};
 static const SkCheck W18_2[] = {{CK_PUMP, 0, NULL}, {CK_IOB, SK_NIL, NULL}, {CK_IOB_OLD, 0, NULL}, {CK_MODE, SK_NIL, NULL}};
@@ -540,9 +558,9 @@ static const SkLook L18[] = {{NULL, 1794823776, 1794823776, W18_0, 9},
 static const uint8_t B19[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 76, 214, 250, 106, 65, 0, 1, 1, 223, 18, 1, 1,
     1, 192, 178, 4, 178, 4, 1, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 1, 119, 144, 13, 168, 55, 1, 244, 3, 1, 2, 6, 80, 97, 117, 115, 101, 100,
-    1, 176, 9, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    1, 176, 9, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
 static const int32_t F19[] = {1, -1200, -1, 36000, 1794824057, 1, 0, 360689508, 0, 1, 1794823716, 1794824616, 1794827316, 250, 1, 2,
-    1266084052, 1794824376, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    1266084052, 1794824376, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W19_0[] = {{CK_PUMP, 1, NULL}, {CK_IOB_TEXT, 0, "0.25"}, {CK_IOB_OLD, 0, NULL}, {CK_IOB_AGO, 1, NULL}, {CK_MODE, 2, NULL}, {CK_MODE_WORD, 0, "Paused"}};
 static const SkCheck W19_1[] = {{CK_PUMP, 1, NULL}, {CK_IOB_TEXT, 0, "0.25"}, {CK_IOB_OLD, 0, NULL}, {CK_MODE, SK_NIL, NULL}};
 static const SkLook L19[] = {{NULL, 1794823776, 1794823776, W19_0, 6},
@@ -550,15 +568,17 @@ static const SkLook L19[] = {{NULL, 1794823776, 1794823776, W19_0, 6},
 static const uint8_t B20[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 76, 214, 250, 106, 65, 0, 1, 1, 223, 18, 1, 1,
     1, 192, 178, 4, 178, 4, 1, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
     125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 1, 119, 144, 13, 168, 55, 0, 1, 0, 7, 83, 116, 111, 112, 112, 101, 100, 0,
-    4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
+    4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0, 0, 0};
 static const int32_t F20[] = {1, -1200, -1, 36000, 1794824057, 1, 0, 360689508, 0, 1, 1794823716, 1794824616, 1794827316, SK_NIL, 1, 0,
-    1242588102, -1, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    1242588102, -1, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0, 0, 0, 0, 0};
 static const SkCheck W20_0[] = {{CK_PUMP, 1, NULL}, {CK_IOB, SK_NIL, NULL}, {CK_IOB_TEXT, 0, ""}, {CK_MODE, 0, NULL}, {CK_MODE_WORD, 0, "Stopped"}};
 static const SkLook L20[] = {{NULL, 1794823776, 1794823776, W20_0, 5}};
 static const uint8_t B21[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 76, 214, 250, 106, 65, 0, 1, 1, 223, 18, 1, 1,
     1, 192, 178, 4, 172, 6, 1, 0, 36, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125,
-    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0};
-static const int32_t F21[] = {1, -1200, -1, 36000, 1794824182, 1, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0};
+    125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 125, 0, 0, 4, 1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 0, 0, 0, 0,
+    0, 0};
+static const int32_t F21[] = {1, -1200, -1, 36000, 1794824182, 1, 0, 360689508, 0, SK_NIL, 4, 1793959776, 1795255776, 1795226976, SK_NIL, 0,
+    0, 0, 0, 0};
 static const SkCheck W21_0[] = {{CK_FRESHNESS, 1, NULL}, {CK_AGE, 301, NULL}};
 static const SkCheck W21_1[] = {{CK_FRESHNESS, 1, NULL}, {CK_AGE, 425, NULL}};
 static const SkCheck W21_2[] = {{CK_FRESHNESS, 2, NULL}, {CK_AGE, 426, NULL}};
@@ -788,9 +808,13 @@ static const SkLook L34[] = {{"at 5 min, where a source every minute stops: it s
 static const uint8_t B35[] = {1, 0, 96, 214, 250, 106, 0, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 112, 0, 1, 1, 160, 6, 1, 0,
     1, 191, 187, 1, 158, 4, 0, 38, 126, 36, 38, 81, 83, 85, 87, 88, 88, 87, 85, 83, 80, 77, 75, 73, 72, 71, 72, 73, 74, 75, 76, 77,
     77, 79, 80, 80, 80, 80, 80, 80, 81, 80, 80, 81, 80, 81, 1, 255, 74, 1, 0, 160, 31, 255, 74, 1, 223, 18, 1, 128, 150, 1, 0, 4,
-    1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 1, 164, 1, 192, 138, 6, 2, 0, 0, 0, 1, 5, 0, 0, 0};
+    1, 255, 187, 105, 1, 128, 222, 52, 1, 128, 156, 49, 1, 164, 1, 192, 138, 6, 2, 0, 0, 0, 1, 5, 0, 0, 0, 4, 159, 141, 6, 191,
+    184, 2, 231, 32, 231, 32, 4, 1, 0, 2, 0, 4, 224, 218, 1, 160, 31, 144, 191, 5, 168, 70, 4, 97, 54, 54, 102, 49, 99, 50, 98, 97,
+    53, 54, 102, 49, 99, 50, 98, 97, 49, 54, 102, 49, 99, 50, 98, 97, 50, 54, 102, 49, 99, 50, 98};
 static const int32_t F35[] = {1, 400, 0, -12000, 1794824047, 0, 1172214135, 1, 1794818976, 1, 0, 2000, 1794818976, 1794822576, 1794833376, SK_NIL,
-    4, 1793959776, 1795255776, 1795226976, 1, 82, 1794873600, 2, 0, 0, 0, 1, 5, 0, 0, 0};
+    4, 1793959776, 1795255776, 1795226976, 1, 82, 1794873600, 2, 0, 0, 0, 1, 5, 0, 0, 0,
+    4, 1794773776, 1794803776, 1794821676, 1794821676, 4, 1, 0, 2, 0, 4, 14000, 2000, 45000, 4500, 4,
+    148948847, 1408928814, 6397738, 893901419};
 static const SkCheck W35_0[] = {{CK_AGE, 300, NULL}, {CK_FRESHNESS, 1, NULL}};
 static const SkCheck W35_1[] = {{CK_FRESHNESS, 2, NULL}};
 static const SkCheck W35_2[] = {{CK_FRESHNESS, 3, NULL}};
@@ -812,28 +836,28 @@ static const SkLook L35[] = {{"a source every minute: late until 5 min, as on th
     {"the watch clock 2 min behind the phone: the phone's clock wins, so the age is never too young", 1794823656, 1794823686, W35_8, 2},
     {"the watch clock 5 min ahead: the watch's own (older) age stands", 1794824076, 1794824076, W35_9, 2}};
 const SkCase SK_CASES[] = {
-    {"in range and rising, three hours of history, insulin 80 min ago, 5 days of sensor left", 0, B0, 115, F0, 24, L0, 10},
-    {"LO: no number and no trend", 0, B1, 87, F1, 15, L1, 1},
-    {"HI: a rate the sensor sent is dropped (LO / HI have no trend)", 0, B2, 88, F2, 16, L2, 1},
-    {"low and falling, nothing logged: eat carbs", 0, B3, 94, F3, 16, L3, 1},
-    {"high, insulin 15 min ago: quiet for 45 more minutes, the countdown runs on the watch", 0, B4, 112, F4, 24, L4, 3},
-    {"Mute all until turned off, in range", 0, B5, 93, F5, 16, L5, 2},
-    {"low muted from the notification, 10 min left, flat", 0, B6, 94, F6, 17, L6, 1},
-    {"a meal: insulin and carbs logged together 35 min ago", 0, B7, 131, F7, 33, L7, 4},
-    {"long-acting 5 min ago and rapid insulin exactly 4 h ago: no treatment (the card's slot never shows long-acting; rapid stays 4 h)", 0, B8, 93, F8, 15, L8, 1},
-    {"rapid insulin 3 h 59 min ago: one more minute (its 4 h on the card)", 0, B9, 109, F9, 22, L9, 4},
-    {"carbs stay 3 min per gram, between 30 min and 3 h: 5 g 10 min ago, then 80 g from 2 h ago", 0, B10, 122, F10, 29, L10, 5},
-    {"warming up, 18 min in: no reading yet", 0, B11, 45, F11, 12, L11, 3},
-    {"the warm-up is over, no reading yet: almost ready", 0, B12, 44, F12, 12, L12, 1},
-    {"sensor ended but still sending", 0, B13, 80, F13, 12, L13, 1},
-    {"sensor ending: its last 8 h (the countdown setting), 5 h left", 0, B14, 93, F14, 15, L14, 3},
-    {"nothing paired (not monitoring): no value, nothing else from Sukrara", 0, B15, 34, F15, 8, L15, 1},
-    {"mmol/L and the person's own limits", 0, B16, 93, F16, 15, L16, 1},
-    {"an old reading and gaps in the history: each slot is the reading nearest its 5-min mark (within 150 s), else empty", 0, B17, 95, F17, 15, L17, 1},
-    {"a pump: 2.4u of active insulin 2 min old, in Sleep; the meal's rapid insulin is the pump's (its active insulin covers it), so the treatment field has the meal's carbs", 0, B18, 126, F18, 30, L18, 3},
-    {"a pump paused for 20 min of 30, 0.25u active; its source a minute behind", 0, B19, 114, F19, 24, L19, 2},
-    {"a pump whose source sends no active insulin (iLet): its state alone", 0, B20, 111, F20, 24, L20, 1},
-    {"a 5-minute source (MiniMed's notification, 65 s late: #418): the value stays, with its trend, until the next reading is overdue, 7:05 after it, as on the card", 0, B21, 94, F21, 16, L21, 6},
+    {"in range and rising, three hours of history, insulin 80 min ago, 5 days of sensor left", 0, B0, 119, F0, 28, L0, 10},
+    {"LO: no number and no trend", 0, B1, 91, F1, 19, L1, 1},
+    {"HI: a rate the sensor sent is dropped (LO / HI have no trend)", 0, B2, 92, F2, 20, L2, 1},
+    {"low and falling, nothing logged: eat carbs", 0, B3, 98, F3, 20, L3, 1},
+    {"high, insulin 15 min ago: quiet for 45 more minutes, the countdown runs on the watch", 0, B4, 116, F4, 28, L4, 3},
+    {"Mute all until turned off, in range", 0, B5, 97, F5, 20, L5, 2},
+    {"low muted from the notification, 10 min left, flat", 0, B6, 98, F6, 21, L6, 1},
+    {"a meal: insulin and carbs logged together 35 min ago", 0, B7, 135, F7, 37, L7, 4},
+    {"long-acting 5 min ago and rapid insulin exactly 4 h ago: no treatment (the card's slot never shows long-acting; rapid stays 4 h)", 0, B8, 97, F8, 19, L8, 1},
+    {"rapid insulin 3 h 59 min ago: one more minute (its 4 h on the card)", 0, B9, 113, F9, 26, L9, 4},
+    {"carbs stay 3 min per gram, between 30 min and 3 h: 5 g 10 min ago, then 80 g from 2 h ago", 0, B10, 126, F10, 33, L10, 5},
+    {"warming up, 18 min in: no reading yet", 0, B11, 49, F11, 16, L11, 3},
+    {"the warm-up is over, no reading yet: almost ready", 0, B12, 48, F12, 16, L12, 1},
+    {"sensor ended but still sending", 0, B13, 84, F13, 16, L13, 1},
+    {"sensor ending: its last 8 h (the countdown setting), 5 h left", 0, B14, 97, F14, 19, L14, 3},
+    {"nothing paired (not monitoring): no value, nothing else from Sukrara", 0, B15, 38, F15, 12, L15, 1},
+    {"mmol/L and the person's own limits", 0, B16, 97, F16, 19, L16, 1},
+    {"an old reading and gaps in the history: each slot is the reading nearest its 5-min mark (within 150 s), else empty", 0, B17, 99, F17, 19, L17, 1},
+    {"a pump: 2.4u of active insulin 2 min old, in Sleep; the meal's rapid insulin is the pump's (its active insulin covers it), so the treatment field has the meal's carbs", 0, B18, 130, F18, 34, L18, 3},
+    {"a pump paused for 20 min of 30, 0.25u active; its source a minute behind", 0, B19, 118, F19, 28, L19, 2},
+    {"a pump whose source sends no active insulin (iLet): its state alone", 0, B20, 115, F20, 28, L20, 1},
+    {"a 5-minute source (MiniMed's notification, 65 s late: #418): the value stays, with its trend, until the next reading is overdue, 7:05 after it, as on the card", 0, B21, 98, F21, 20, L21, 6},
     {"a full day: 24 h of history, a meal 35 min ago (its rapid read from the pen: long-acting first in the log list), the week's entries for the usual amounts, today's and the week's time in range, GMI as the third metric", 1, B22, 611, F22, 212, NULL, 0},
     {"very low and falling fast: both ring, eat carbs (carbs first in the log list), nothing logged yet (no last amounts), the very good range on the ring, a 14-day average without enough data", 1, B23, 400, F23, 116, L23, 2},
     {"the same very low, the phone unlocked (in the person's hand): the phone alone says it, nothing rings on the wrist; the value, its colour and the pill stay (#248)", 1, B24, 392, F24, 108, NULL, 0},
@@ -847,7 +871,7 @@ const SkCase SK_CASES[] = {
     {"the same very high, the phone unlocked: the field says nothing (#248)", 2, B32, 83, F32, 10, NULL, 0},
     {"nothing paired (not monitoring): nothing", 2, B33, 30, F33, 4, NULL, 0},
     {"the same very high from a 5-minute sensor on this phone (Dexcom G7: #418): late, ringing and in the activity's file until the next reading is overdue, 7 min after it", 2, B34, 91, F34, 18, L34, 3},
-    {"in range and rising, three hours of history, insulin 80 min ago, 5 days of sensor left", 0, B35, 123, F35, 32, L35, 10},
+    {"in range and rising, three hours of history, insulin 80 min ago, 5 days of sensor left", 0, B35, 183, F35, 52, L35, 10},
 };
 const uint16_t SK_CASES_N = 36;
 static const uint8_t O0[] = {2, 0, 96, 214, 250, 106, 1, 55, 0, 70, 0, 140, 0, 180, 0, 250, 0, 44, 1, 1, 66, 214, 250, 106, 112, 0};

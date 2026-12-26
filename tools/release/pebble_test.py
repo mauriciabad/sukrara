@@ -21,7 +21,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 REPO = "https://github.com/mauriciabad/sukrara"
 TAG = "pebble-test-"
 EVERY = REPO + "/releases?q=%22Pebble+test%22&expanded=true"
-WHAT = {"app": "the watch app", "face": "the watch face", "plugin": "the plugin, for other makers' watch faces (not in Gravel)"}
+WHAT = {"app": "the watch app", "hills": "a watch face", "tilt": "another watch face", "plugin": "the plugin, for other makers' watch faces (not in Gravel)"}
 
 
 def next_number(ls_remote):
