@@ -17,7 +17,16 @@
             zone: @escaping @Sendable () -> String, log: @escaping @Sendable (String) -> Void,
             state: @escaping @Sendable (FillState) -> Void
         ) {
-            fill = CareLinkFill(
+            fill = Self.make(place, version, clock, pace, zone, log, state)
+        }
+
+        /// Kotlin calls these from threads of its own: made in `init` they would be the main thread's, and end the app.
+        private nonisolated static func make(
+            _ place: FillPlace, _ version: String, _ clock: any TimeSource, _ pace: Double,
+            _ zone: @escaping @Sendable () -> String, _ log: @escaping @Sendable (String) -> Void,
+            _ state: @escaping @Sendable (FillState) -> Void
+        ) -> CareLinkFill {
+            CareLinkFill(
                 place: ImportPort(place), door: Door(place), web: ReportWeb(place), version: version,
                 saved: place.saved,
                 nowMs: { KotlinLong(longLong: Int64((clock.now.timeIntervalSince1970 * 1000).rounded())) },
