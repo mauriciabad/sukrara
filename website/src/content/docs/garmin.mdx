@@ -48,16 +48,18 @@ press away.
 
 <WatchScreens ids={['glance', 'app', 'numbers', 'complications']} />
 
-**Log from your wrist.** Rapid or long-acting insulin, or carbs, saved in the phone's log.
+**Log from your wrist.** Rapid or long-acting insulin, or carbs. **It doesn't work yet:** what you log or mute on the watch
+never reaches your phone, also where the watch says *Lows muted*. Log and mute on your phone until
+[it's fixed](https://github.com/mauriciabad/sukrara/issues/429).
 
 <WatchScreens ids={['list', 'amount', 'hold', 'logged']} />
 
-**Alerts and mute.** When Sukrara's alert rings on a locked phone, the watch shows it with its actions. With the phone
+**Alerts and mute.** When Sukrara's alert rings on a locked phone, the watch shows it too. With the phone
 in your hand, only the phone alerts: no double alert, also once you lock it again.
 
 <WatchScreens ids={['alertLow', 'alertVeryLow', 'muteLengths', 'muted']} />
 
-**Never an old value as current.** The watch says what it's waiting for, and keeps what you log until the phone is back.
+**Never an old value as current.** The watch says what it's waiting for.
 
 <WatchScreens ids={['old', 'warmup', 'queued', 'setup']} />
 
@@ -135,8 +137,8 @@ asks the phone again within 5 minutes.
 <details>
 <summary>What if my phone is out of reach?</summary>
 
-The reading ages on the watch: late, then struck through, then *No reading since* with its time. What you log waits on
-the watch. Back in reach, the current reading arrives within a minute.
+The reading ages on the watch: late, then struck through, then *No reading since* with its time. Back in
+reach, the current reading arrives within a minute.
 
 </details>
 
