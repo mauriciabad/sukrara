@@ -141,7 +141,7 @@ final class AppModel {
     /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
     var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
     /// The alerts that ring now: a quiet one doesn't.
-    private var ringing: Set<AlertKind> {
+    var ringing: Set<AlertKind> {
         guard alerts.rules.on, alerts.muteAll?.isOver(at: now) ?? true else { return [] }
         return Set(alerts.active.map(\.kind).filter { alerts.quiet($0, at: now) == nil })
     }

@@ -28,15 +28,36 @@ enum Moment: Hashable {
 /// *Add Treatment* and *Edit Treatment*: a sheet as high as its rows, so that the glucose stays in sight. What the
 /// fields keep, the limits and the entries they make are `TreatmentForm`'s, the same as every app's.
 struct AmountsEditor: View {
+    /// What was typed: it stays while the set's side shows.
+    struct Typed: Equatable {
+        var fields: TreatmentForm.Fields
+        var moment: Moment
+        var date: Date
+        /// The fields as the form opened with them.
+        let opened: TreatmentForm.Fields
+
+        init(_ job: TreatmentJob) {
+            switch job {
+            case .add:
+                opened = TreatmentForm.Fields()
+                (moment, date) = (.now, .now)
+            case .edit(let entry):
+                opened = TreatmentForm.Fields(entry, locale: AppLanguage.current.locale)
+                (moment, date) = (.custom, Date(timeIntervalSince1970: TimeInterval(entry.t)))
+            }
+            fields = opened
+        }
+
+        var isTouched: Bool { fields != opened }
+    }
+
     let job: TreatmentJob
+    @Binding var typed: Typed
+    /// The switch to the set's side, for who has a pump; nil = the form is alone.
+    let sides: QuickSides?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
-    /// The fields as the form opened with them.
-    private let opened: TreatmentForm.Fields
-    @State private var fields: TreatmentForm.Fields
-    @State private var moment: Moment
-    @State private var date: Date
     @State private var isSaving = false
     @State private var saved = 0
     /// ✓ was pressed with something missing.
@@ -47,20 +68,13 @@ struct AmountsEditor: View {
     @State private var pens: PenDoubles?
     @FocusState private var focus: Treatment.Kind?
 
-    init(job: TreatmentJob) {
-        self.job = job
-        switch job {
-        case .add:
-            opened = TreatmentForm.Fields()
-            moment = .now
-            date = .now
-        case .edit(let entry):
-            opened = TreatmentForm.Fields(entry, locale: AppLanguage.current.locale)
-            moment = .custom
-            date = Date(timeIntervalSince1970: TimeInterval(entry.t))
-        }
-        fields = opened
+    private var fields: TreatmentForm.Fields {
+        get { typed.fields }
+        nonmutating set { typed.fields = newValue }
     }
+    private var opened: TreatmentForm.Fields { typed.opened }
+    private var moment: Moment { typed.moment }
+    private var date: Date { typed.date }
 
     var body: some View {
         NavigationStack {
@@ -78,7 +92,7 @@ struct AmountsEditor: View {
                     Section { ReadPenButton(isOn: $readsPen) }
                 }
                 Section {
-                    WhenRows(moment: $moment, date: $date)
+                    WhenRows(moment: $typed.moment, date: $typed.date)
                     LabeledContent("Note") {
                         TextField("Optional", text: note)
                             .multilineTextAlignment(.trailing)
@@ -100,6 +114,7 @@ struct AmountsEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
+                if let sides { ToolbarItem(placement: .principal) { sides } }
                 ToolbarItem(placement: .confirmationAction) {
                     // never dimmed: pressed too early, it says what is missing
                     Button(role: .confirm, action: save).tint(.prominent)
@@ -110,14 +125,14 @@ struct AmountsEditor: View {
         // not the system's glass: a dose is typed here, and the graph behind it would show between the numbers
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         // a swipe down doesn't throw away what was typed; ✕ does
-        .interactiveDismissDisabled(fields != opened || hasOtherTime)
+        .interactiveDismissDisabled(fields != opened || hasOtherTime || sides?.otherHolds == true)
         .sensoryFeedback(.success, trigger: saved)
         .sensoryFeedback(.selection, trigger: moment)
         .problemAlert($problem)
         .readsPen($readsPen, carbs: fields.carbs) {
             // the page of the pen has logged the carbs too
             fields.carbs = ""
-            if fields == TreatmentForm.Fields() { dismiss() }
+            if fields == TreatmentForm.Fields() { close() }
         }
         .asksAboutPens($pens) { save(knows: $0) }
         .takesFiles()
@@ -233,9 +248,12 @@ struct AmountsEditor: View {
             isSaving = false
             guard problem == nil else { return }
             saved += 1
-            dismiss()
+            close()
         }
     }
+
+    /// This side is saved: the set's is next while it still holds something.
+    private func close() { if sides?.next() != true { dismiss() } }
 
     /// What ✓ stores; nil = something is missing.
     private func saving() -> (() async -> Problem?)? {
