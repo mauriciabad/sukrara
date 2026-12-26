@@ -17,12 +17,24 @@ struct PhoneVoiceTests {
     private final class Microphone: SpeechListener {
         private let words: SyntheticListener
         private nonisolated let opened = Mutex(false)
+        private(set) var wasEverOpen = false
+        /// iOS's question stays until `allow`.
+        var answersWhenTold = false
+        private var answer: CheckedContinuation<Void, Never>?
+        var isAsking: Bool { answer != nil }
+        func allow() {
+            answer?.resume()
+            answer = nil
+        }
         nonisolated var isOpen: Bool { opened.withLock { $0 } }
 
         init(_ words: SyntheticListener) { self.words = words }
 
         var microphone: MicrophoneAccess { words.microphone }
-        func requestMicrophone() async -> Bool { await words.requestMicrophone() }
+        func requestMicrophone() async -> Bool {
+            if answersWhenTold { await withCheckedContinuation { answer = $0 } }
+            return await words.requestMicrophone()
+        }
         func readiness(_ language: String) async -> SpeechReadiness { await words.readiness(language) }
         func download(_ language: String, progress: @escaping @MainActor (Double) -> Void) async throws {
             try await words.download(language, progress: progress)
@@ -31,6 +43,7 @@ struct PhoneVoiceTests {
             _ language: String, began: @escaping @MainActor () -> Void
         ) -> AsyncThrowingStream<[String], Error> {
             opened.withLock { $0 = true }
+            wasEverOpen = true
             return words.listen(language, began: began)
         }
         func stop() {
@@ -81,6 +94,9 @@ struct PhoneVoiceTests {
     }
 
     private static let sentence = "18 de lenta y 4 de rápida"
+
+    /// Not before the rules' review, the alert's hook and a real iPhone that rang while somebody dictated (docs/QA.md Q41).
+    @Test("no build offers the microphone yet") func off() { #expect(!PhoneVoice.isOffered) }
 
     // MARK: never saved unseen
 
@@ -253,6 +269,30 @@ struct PhoneVoiceTests {
         page.voice.alerts([.init(kind: .low, firedAt: .now.addingTimeInterval(0.3 - OpenMicrophone.sounding))])
         #expect(page.voice.isAlertSounding)
         try await page.until("over") { !page.voice.isAlertSounding }
+    }
+
+    @Test("an alert while iOS still asks about the microphone: it doesn't open afterwards", arguments: [true, false])
+    func alertWhileAsking(isNotification: Bool) async throws {
+        let words = SyntheticListener([["18 de lenta"]], microphone: .notAsked)
+        let page = Page(words)
+        page.listener.answersWhenTold = true
+        page.press()
+        try await page.until("iOS asks") { page.listener.isAsking }
+        #expect(page.microphone.isOpen, "it counts from the tap on")
+        #expect(!page.microphone.isListening)
+        if isNotification {
+            var isAnswered = false
+            page.microphone.closes(before: [.banner, .sound], rings: true) { _ in isAnswered = true }
+            #expect(isAnswered, "there was nothing to close: in the same turn")
+        } else {
+            page.voice.alerts([.init(kind: .low, firedAt: .now)])
+        }
+        page.listener.allow()
+        try await page.until("the page is told") { page.voice.dictation.problem == .interrupted }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!page.listener.wasEverOpen)
+        #expect(!page.microphone.isOpen)
+        #expect(!page.voice.dictation.isOn)
     }
 
     // MARK: leaving

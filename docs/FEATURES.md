@@ -6388,7 +6388,7 @@ that a very low rings as loud and as soon while somebody dictates (docs/QA.md Q4
 - The line can also be typed in, or dictated with the keyboard's own microphone key, which needs no permission of Sukrara's. In an amount or the note a hand wins: it ends the listening.
 - **An alert always comes first.** iOS may play no notification's sound while an app records ([docs/62](62-apple-background.md#while-an-app-records)), so the microphone is closed before one sounds, whatever else happens
   (`OpenMicrophone`, `OpenMicrophoneTests`): iOS asks Sukrara before it shows a notification, and is answered only once the microphone is closed, half a second later at most, also when the
-  microphone or the main thread hangs. For an alarm of iOS's it closes 3 seconds before it rings, or as soon as it is set (2 seconds before). What was heard stays; the line says *Dictation was
+  microphone hangs. It counts as open from the tap on: one that an alert overtakes, also behind iOS's own question about the microphone, never opens. For an alarm of iOS's it closes 3 seconds before it rings, or as soon as it is set (2 seconds before). What was heard stays; the line says *Dictation was
   interrupted. Tap the microphone to go on*. A value that only changes on the screen ends nothing.
 - **It doesn't open over an alert's sound**: for the 5 seconds after one began, and while an alarm rings or is about to, the microphone is grey and says *An alert is sounding now*. After that it works
   during a low: *20 gramos de hidratos* is what somebody low wants to say.

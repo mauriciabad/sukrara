@@ -8,10 +8,21 @@ import UserNotifications
 
 @testable import PhoneModel
 
-/// An alert that begins while somebody dictates: iOS is answered once, with the sound, half a second late at most, whatever
-/// the microphone and the main thread do meanwhile.
+/// An alert that begins while somebody dictates: iOS is answered once, on the main thread, with the sound. It waits half a second
+/// for the microphone at most, whatever that one does.
 struct OpenMicrophoneTests {
     private nonisolated static let shown: UNNotificationPresentationOptions = [.banner, .sound, .list]
+
+    /// Tapped and opened.
+    @discardableResult
+    private nonisolated static func open(
+        _ microphone: OpenMicrophone, _ close: @escaping OpenMicrophone.Close,
+        ended: @escaping @Sendable () -> Void = {}
+    ) -> OpenMicrophone.Turn {
+        let turn = microphone.asks(ended: ended)
+        #expect(microphone.opens(turn, close))
+        return turn
+    }
 
     /// What iOS was told, and how long after it had asked.
     private nonisolated final class Told: Sendable {
@@ -19,8 +30,13 @@ struct OpenMicrophoneTests {
         private let answers = Mutex<[(options: UNNotificationPresentationOptions, after: Duration)]>([])
 
         func take(_ options: UNNotificationPresentationOptions) {
+            #expect(Thread.isMainThread, "UIKit ends an app that answers from elsewhere")
             answers.withLock { $0.append((options, ContinuousClock.now - since)) }
         }
+
+        private let others = Mutex(0)
+        func add() { others.withLock { $0 += 1 } }
+        var added: Int { others.withLock { $0 } }
 
         var all: [UNNotificationPresentationOptions] { answers.withLock { $0.map(\.options) } }
         var first: Duration? { answers.withLock { $0.first?.after } }
@@ -48,7 +64,7 @@ struct OpenMicrophoneTests {
         microphone.closes(before: Self.shown, rings: true) { told.append($0) }
         #expect(told == [Self.shown])
         // one that was open before counts as little
-        let turn = microphone.opens({ _ in Issue.record("it was closed already") }, ended: {})
+        let turn = Self.open(microphone, { _ in Issue.record("it was closed already") })
         microphone.isClosed(turn)
         microphone.closes(before: [.list], rings: true) { told.append($0) }
         #expect(told == [Self.shown, [.list]])
@@ -58,13 +74,14 @@ struct OpenMicrophoneTests {
     func closesFirst() async throws {
         let microphone = OpenMicrophone(patience: 5)
         let told = Told(), closing = Mutex<(@Sendable () -> Void)?>(nil), ended = Count()
-        _ = microphone.opens({ closed in closing.withLock { $0 = closed } }, ended: { ended.add() })
+        Self.open(microphone, { closed in closing.withLock { $0 = closed } }, ended: { ended.add() })
         microphone.closes(before: Self.shown, rings: true) { told.take($0) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(told.all.isEmpty)
         #expect(microphone.isOpen)
         #expect(ended.value == 1, "the page is told")
         closing.withLock { $0 }?()
+        try await told.wait()
         #expect(told.all == [Self.shown])
         #expect(!microphone.isOpen)
     }
@@ -72,7 +89,7 @@ struct OpenMicrophoneTests {
     @Test("a microphone that never closes: the alert comes half a second later")
     func hangs() async throws {
         let microphone = OpenMicrophone(), told = Told()
-        _ = microphone.opens({ _ in }, ended: {})
+        Self.open(microphone, { _ in })
         microphone.closes(before: Self.shown, rings: true) { told.take($0) }
         try await told.wait()
         #expect(told.all == [Self.shown])
@@ -82,17 +99,23 @@ struct OpenMicrophoneTests {
         #expect(after < .milliseconds(1500))
     }
 
-    @Test("a main thread that is blocked for 3 seconds doesn't hold the alert back")
+    @Test(
+        "a main thread that is blocked for 3 seconds: once, with the sound, as soon as it is free, as without a microphone"
+    )
     func blocked() async throws {
-        let microphone = OpenMicrophone(), told = Told()
-        // as a microphone whose end is told on the main thread
-        _ = microphone.opens({ closed in DispatchQueue.main.async { closed() } }, ended: {})
-        microphone.closes(before: Self.shown, rings: true) { told.take($0) }
+        let closes = OpenMicrophone(), hangs = OpenMicrophone(), low = Told(), pump = Told()
+        Self.open(closes) { closed in DispatchQueue.global().async(execute: closed) }
+        Self.open(hangs) { _ in }
+        closes.closes(before: Self.shown, rings: true) { low.take($0) }
+        hangs.closes(before: Self.shown, rings: true) { pump.take($0) }
         block(for: 3)
-        #expect(told.all == [Self.shown], "while it was still blocked")
-        #expect(try #require(told.first) < .milliseconds(1500))
-        try await told.wait()
-        #expect(told.all == [Self.shown], "and not again when the microphone was closed after all")
+        #expect(!closes.isOpen, "closed all the same")
+        for told in [low, pump] {
+            #expect(told.all.isEmpty)
+            try await told.wait()
+            #expect(told.all == [Self.shown])
+            #expect(try #require(told.first) < .milliseconds(3400))
+        }
     }
 
     @Test("closed at the very moment in which the time is over: answered once")
@@ -100,8 +123,8 @@ struct OpenMicrophoneTests {
         let all = (0..<300).map { _ in Told() }
         for told in all {
             let microphone = OpenMicrophone(patience: 0.02)
-            _ = microphone.opens(
-                { closed in DispatchQueue.global().asyncAfter(deadline: .now() + 0.02, execute: closed) }, ended: {})
+            Self.open(
+                microphone, { closed in DispatchQueue.global().asyncAfter(deadline: .now() + 0.02, execute: closed) })
             microphone.closes(before: Self.shown, rings: true) { told.take($0) }
         }
         for told in all { for _ in 0..<500 where told.all.isEmpty { try await Task.sleep(for: .milliseconds(10)) } }
@@ -112,7 +135,8 @@ struct OpenMicrophoneTests {
     @Test("two alerts at once: each is shown once, by one closing or by the time", arguments: [true, false])
     func two(closes: Bool) async throws {
         let microphone = OpenMicrophone(), low = Told(), pump = Told(), ended = Count()
-        _ = microphone.opens(
+        Self.open(
+            microphone,
             { closed in if closes { DispatchQueue.global().asyncAfter(deadline: .now() + 0.05, execute: closed) } },
             ended: { ended.add() })
         DispatchQueue.concurrentPerform(iterations: 2) { i in
@@ -126,11 +150,53 @@ struct OpenMicrophoneTests {
         #expect(microphone.isOpen == !closes)
     }
 
+    @Test("an alert between the tap and the microphone: iOS is answered in the same turn, and it never opens")
+    func beforeItOpens() {
+        let microphone = OpenMicrophone(), ended = Count()
+        let turn = microphone.asks { ended.add() }
+        #expect(microphone.isOpen)
+        #expect(!microphone.isListening)
+        var told: [UNNotificationPresentationOptions] = []
+        microphone.closes(before: Self.shown, rings: true) { told.append($0) }
+        #expect(told == [Self.shown])
+        #expect(ended.value == 1)
+        #expect(!microphone.opens(turn) { _ in Issue.record("it never opened") })
+        #expect(!microphone.isOpen)
+        // the next tap is another one
+        let next = microphone.asks {}
+        #expect(!microphone.opens(turn) { _ in })
+        #expect(microphone.opens(next) { $0() })
+        #expect(microphone.isListening)
+    }
+
+    @Test("an alert at the very moment of opening: either it is closed for it, or it never opens")
+    func whileItOpens() async throws {
+        for _ in 0..<300 {
+            let microphone = OpenMicrophone(patience: 5), closed = Count(), opened = Count(), told = Told()
+            let turn = microphone.asks {}
+            async let opening: Void = Task.detached {
+                if microphone.opens(
+                    turn,
+                    { done in
+                        closed.add(); done()
+                    })
+                {
+                    opened.add()
+                }
+            }.value
+            async let alert: Void = Task.detached { microphone.close { told.add() } }.value
+            _ = await (opening, alert)
+            #expect(told.added == 1)
+            #expect(opened.value == closed.value, "never open behind the alert")
+            #expect(!microphone.isOpen)
+        }
+    }
+
     @Test("what makes no sound doesn't end what somebody is saying")
     func silent() {
         let microphone = OpenMicrophone()
         var told: [UNNotificationPresentationOptions] = []
-        _ = microphone.opens({ _ in Issue.record("nothing rings") }, ended: {})
+        Self.open(microphone, { _ in Issue.record("nothing rings") })
         microphone.closes(before: [.list], rings: false) { told.append($0) }
         #expect(told == [[.list]])
         #expect(microphone.isOpen)
@@ -149,18 +215,20 @@ struct OpenMicrophoneTests {
     func longest() async throws {
         let microphone = OpenMicrophone(longest: 0.2)
         let first = Count(), second = Count()
-        let turn = microphone.opens(
+        let turn = Self.open(
+            microphone,
             { closed in
                 first.add()
                 closed()
-            }, ended: {})
+            })
         microphone.isClosed(turn)
         try await Task.sleep(for: .milliseconds(120))
-        _ = microphone.opens(
+        Self.open(
+            microphone,
             { closed in
                 second.add()
                 closed()
-            }, ended: {})
+            })
         try await Task.sleep(for: .milliseconds(120))
         microphone.isClosed(turn)
         #expect(microphone.isOpen, "neither the first one's time nor its late end is the second one's")

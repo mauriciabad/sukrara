@@ -20,6 +20,7 @@ final class PhoneVoice {
     private(set) var isSaving = false
 
     @ObservationIgnored private let microphone: OpenMicrophone
+    @ObservationIgnored private let listener: GuardedListener
     /// When the known alerts began: a new time is a new alert, or one that rings again.
     @ObservationIgnored private var fired: [AlertKind: Date] = [:]
     @ObservationIgnored private var alarms: [Alarm] = []
@@ -42,11 +43,15 @@ final class PhoneVoice {
         picked: @escaping (String) -> Void = { _ in }
     ) {
         self.microphone = microphone
-        let guarded = GuardedListener(listener, microphone)
+        self.listener = GuardedListener(listener, microphone)
         dictation = TreatmentDictation(
-            listener: guarded, language: language, numbers: numbers, usual: usual, patience: patience, picked: picked)
-        guarded.ended = { [weak self] in self?.dictation.interrupt() }
+            listener: self.listener, language: language, numbers: numbers, usual: usual, patience: patience,
+            picked: picked)
+        self.listener.ended = { [weak self] in self?.dictation.interrupt() }
     }
+
+    /// The one switch for every sentence that the iPhone app reads: Siri's, those at an alert, and the form's.
+    static var isOffered: Bool { QuickLog.readsSentences }
 
     /// The microphone's button: it listens, or ends that.
     func press(_ shown: SaidForm) {
@@ -56,6 +61,7 @@ final class PhoneVoice {
             Task { await dictation.finish() }
         } else if !isAlertSounding {
             dictation.start(shown)
+            if dictation.isOn { listener.asks() }
         }
     }
 
@@ -92,7 +98,7 @@ final class PhoneVoice {
     }
 
     /// Something covers Sukrara, or it left the screen. iOS's own question about the microphone does too, before it is open.
-    func covered() { if microphone.isOpen { microphone.close() } }
+    func covered() { if microphone.isListening { microphone.close() } }
 
     func left() {
         microphone.close()
@@ -122,6 +128,7 @@ final class PhoneVoice {
     func pick(_ language: String) {
         checksFirst = false
         dictation.pick(language)
+        if dictation.isOn { listener.asks() }
     }
 
     /// A field was typed in: a hand always wins over the voice.
@@ -168,11 +175,18 @@ final class GuardedListener: SpeechListener {
         try await listener.download(language, progress: progress)
     }
 
+    /// The microphone was tapped: from now on an alert finds it open, and keeps it from opening. `listen` comes later, after iOS's own
+    /// question about it.
+    func asks() { turn = open.asks { [weak self] in Task { @MainActor in self?.ended?() } } }
+
     func listen(_ language: String, began: @escaping @MainActor () -> Void) -> AsyncThrowingStream<[String], Error> {
-        turn = open.opens(
-            { [self] closed in close(then: closed) },
-            ended: { [weak self] in Task { @MainActor in self?.ended?() } })
-        return listener.listen(language, began: began)
+        guard let turn, open.opens(turn, { [self] closed in close(then: closed) }) else {
+            return AsyncThrowingStream { $0.finish(throwing: SpeechError.interrupted) }
+        }
+        let said = listener.listen(language, began: began)
+        // closed from another thread while it began
+        if !open.isOpen { listener.close {} }
+        return said
     }
 
     func stop() {

@@ -8,9 +8,9 @@ import SukraraVoice
 import SwiftUI
 
 extension PhoneVoice {
-    /// For the form that is opened; nil = no microphone is offered. The same switch as for every other sentence that this app reads.
+    /// For the form that is opened; nil = no microphone is offered.
     static func offered(_ model: AppModel) -> PhoneVoice? {
-        guard QuickLog.readsSentences else { return nil }
+        guard isOffered else { return nil }
         return PhoneVoice(model, listener: Self.listener)
     }
 
