@@ -6202,7 +6202,7 @@ IQ app. TalkBack / VoiceOver: the watch's own screen reader isn't offered by Gar
 
 **Sukrara for iPhone is in development and can't be downloaded.** The sections marked *(iPhone)* say what `apps/ios` does today,
 and what of it nobody has seen working yet. **Not there** of what Android or the Mac has: sharing with followers, sensors other
-than the Libre 3, CareLink, insulin pens, pages for the pump, the report, import, export and backup, uploads and Apple Health,
+than the Libre 3, CareLink, insulin pens, pages for the pump, the report, import, export and backup, uploads,
 watches, reading aloud, Bluetooth between phones. The alert rules, the glucose card and the network
 sources are the Mac's own packages: what the sections above say of them holds here and isn't repeated. English and Spanish, iOS
 26.1 or newer, upright only.
@@ -6652,6 +6652,44 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 rings) → *Show* or *Don't Import*, on home, in the first start and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
 the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed*, or
 the same account is said to be somebody else's → what was imported doesn't show, however far back, and is there again with one's own glucose.
+
+## Apple Health (iPhone)
+
+Settings › **Apple Health** (`App/Health`; the rules `HealthRules` and `HealthWriter` in `App/Live`, tests `HealthTests`): the
+counterpart of Android's [Health Connect](#share-with-apps-on-this-phone-investigation-22), by the same rules, and insulin and carbs too,
+because Apple's store has a record for insulin. **On an iPhone it is greyed, *Not in this version yet*, until the Apple account has HealthKit for
+the app** (docs/DEVELOPMENT.md, iPhone); nobody has seen it write on one. **Off by default** (`healthConnect.on`). Sukrara only writes: it reads nothing there and
+never asks to.
+
+- **Turning it on** brings Apple's own sheet, where glucose, insulin and carbs are allowed one by one. Nothing allowed → it stays off and
+  the page says so, with the way in Health, for iOS asks only once. Something not allowed → the rest goes in, and that one says *Not
+  allowed*; allowed later, its last 30 days go in then.
+- **What goes in**: the last 30 days first, newest first, then each reading as it comes, and the log. Glucose: only numbers, *LO* and *HI*
+  have none (a value that is corrected to one is deleted there); one record a minute, with the sensor as its device (Abbott ·
+  FreeStyle Libre 3) when this iPhone reads it. Rapid insulin as bolus, long-acting as basal, carbs in grams, with *entered by hand* for
+  what was typed here and not for a pen's or a pump's; notes and infusion sets have no place there. A treatment planned for later goes in at
+  its time.
+- **What changes and what is deleted follows**, for a year back. Each record has an id of its own (`sukrara-glucose-<minute>`, as in Health Connect;
+  `sukrara-insulin-<id>`, `sukrara-carbs-<id>`) and a version (Apple's `HKMetadataKeySyncIdentifier` and `HKMetadataKeySyncVersion`), so
+  nothing is there twice after a new install, from another iPhone of the same person, or when it is turned on again. Another source of the
+  same person adds nothing within two minutes of what is there (`contracts/sources/dedup.json`).
+- **Whose**: one's own only, from any source. Somebody else's glucose never, and nothing from your other phone, which writes it itself: the
+  switch is greyed with the reason; left on from before it says *Paused*, and can be turned off. **Imported history stays out**, as on
+  Android: Health has it already or got it from the same place.
+- **Locked**: iOS takes new records with the iPhone locked and puts them in once it is unlocked; nothing can be deleted then, so that waits.
+  In the background at most 500 records go in at a time, after every alert, and Sukrara asks iOS for no time for it: an alert needs that
+  time. What Health refuses is tried again after 5 minutes, then twice as long each time, at most 4 hours; nothing is lost over
+  a restart.
+
+**States and exits**: *Off* (default) → the switch → Apple's sheet. *Health didn’t allow it* → *Open Health*, then the switch. *On* → the
+switch off: nothing more goes in, and what is there stays until it is deleted in Health; on again, the last 30 days go in again, also what
+was deleted there. *Doesn’t allow it any more*, *doesn’t allow everything* → *Open Health*, or the switch off. *Didn’t take it* → by itself,
+or the switch off. *Paused* → your own glucose here again, or the switch off. *A managed iPhone lets no app use Health* → greyed, says
+so. *Open Health* opens Apple's app; where iOS doesn't, Sukrara's page in iPhone's Settings.
+
+**Not here**: reading other apps' glucose as history (Android's is [#380](https://github.com/mauriciabad/sukrara/pull/380), not out yet; Apple hides
+whether reading was allowed, and may give only the newest days). *LO* and *HI* as 40 and 400 with Apple's mark *clamped*: apps that don't know
+the mark would take them for measured values.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
@@ -7991,7 +8029,7 @@ this page again if not; left open while Sukrara came back, it gives way to Sukra
   both apps (contracts/export), read by people and clinics, not by loop apps; the Nightscout upload, the phone's
   Nightscout API, Health Connect and Tidepool name untested families.
 - Sensors: the Libre 3 experiment preferences (minimal subscription set, connection priority, screen-off skip). Reason: no hardware to test them, the owner uses a Libre 3.
-- Health Connect: carbs and insulin (#124; [Share with apps on this phone](#share-with-apps-on-this-phone-investigation-22)).
+- Health Connect: carbs and insulin (#124; Apple Health has them, [Apple Health (iPhone)](#apple-health-iphone); [Share with apps on this phone](#share-with-apps-on-this-phone-investigation-22)).
   Only blood glucose is written. Reason: Health Connect has no insulin or dose record, and carbs without insulin are
   half the picture for any app that reads them; nutrition apps would show each 15 g hypo treatment as a snack and
   count carbs twice for people who also log food there; neither Juggluco nor xDrip+ writes carbs there; and it would

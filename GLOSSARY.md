@@ -393,6 +393,9 @@ _Avoid_: sync, publish · sincronizar, publicar
 **Share with apps** · Compartir con apps:
 To give your glucose to other apps, watches and services.
 
+**Apple Health** · Salud de Apple:
+Where an iPhone keeps a person's health data, for the apps they allow. Its app is *Health* · *Salud*.
+
 **Broadcasts to apps** · Difusión a apps:
 Sending each reading to the apps on this phone that ask for it.
 _Avoid_: · **avisos a apps**, transmisión

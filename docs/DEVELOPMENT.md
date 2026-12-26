@@ -300,7 +300,9 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `Kotlin/jdk`, with the JDK's answer in `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere;
   what only Android has stays out in `Kotlin/core/build.gradle.kts`.
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
-  `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
+  `Config/App.entitlements` (NFC, the app group, …). **HealthKit** isn't among them yet: `SUKRARA_HEALTHKIT` in `Config/App.xcconfig` is `NO`
+  on an iPhone (*Apple Health* is greyed there, *Not in this version yet*) and `YES` on a simulator; the day the app's id has it in the Apple
+  account, set it to `YES`. A new capability makes the Mac's profiles of the same id invalid: renew them too. `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
   `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
   because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25

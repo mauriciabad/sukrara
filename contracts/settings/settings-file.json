@@ -9,7 +9,7 @@
   "An iPhone also leaves those it has no page for as they are: persistence, escalation, pump, sensorEnded, highCheck, notificationActions.",
   "'android', 'iphone': a file as each writes it. Both apps' tests read both, and write the one of their own as it is here."
  ],
- "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount"],
+ "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount", "healthConnect.on"],
  "android": {
   "kind": "sukrara-settings",
   "v": 1,
