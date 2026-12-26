@@ -1281,10 +1281,24 @@ extension GlucoseCard {
             config, PlaceOverrides(), sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
         style.unit = unit
         style.motion = motion
-        let r = render(
-            size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
-            Self.palette(surface, dark: dark, contrast: contrast), surface: surface, metricsOf: data.metrics,
-            alerts: data.alerts, overflow: overflowRoom, view: view)
+        func laid(_ style: CardStyle) -> (image: CGImage, layout: CardLayout)? {
+            render(
+                size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
+                Self.palette(surface, dark: dark, contrast: contrast), surface: surface, metricsOf: data.metrics,
+                alerts: data.alerts, overflow: overflowRoom, view: view)
+        }
+        var r = laid(style)
+        // What to do now counts more than a metric: where the watch's first page has no room for the pill's words, the metric goes
+        if surface == .watchApp, style.maxSlots > 0,
+            let said = StatusBadge.card(data.alerts.status, pump: style.pump, now: data.now, words: words)
+        {
+            let pill = r?.layout.first("value.status")?.box ?? .zero
+            if pill.isEmpty || pill.width < StatusBadge.width(said, h: pill.height, short: true) - 0.5 {
+                style.maxSlots = 0
+                let alone = laid(style)
+                if (alone?.layout.first("value.status")?.box?.width ?? 0) > pill.width + 1 { r = alone }
+            }
+        }
         let els = r?.layout.elements ?? []
         // the shape's slot: the first "slot" after its "slot.pump" (the slot's record follows its drawing)
         let shape = els.firstIndex { $0.name == "slot.pump" }.flatMap { i in
@@ -1356,14 +1370,16 @@ extension GlucoseCard {
     }
 
     /// The value's range and its trend in words, "High, rising" ("Alta, subiendo"), for a place that writes them beside the number
-    /// (`CardStyle.rangeSaid`), in VoiceOver's own words; nil = the card says no range either: no value, or an old one.
+    /// (`CardStyle.rangeSaid`), in VoiceOver's own words, the trend as its arrow points (`TrendAngle.seen`); nil = the card says no range either: no value, or an old one.
     public static func rangeAndTrend(_ data: CardData, config: GraphConfig, words w: CardWords = .current) -> String? {
         guard let latest = data.latest, valueColor(data, config: config, dark: true) != nil else { return nil }
         let look = face(
             latest, now: data.now, sensor: SensorBadge.look(data.sensor, now: data.now, latest: latest.t, words: w),
             format: { "\($0)" })
         guard look.state == .value else { return nil }
-        let trend = look.trend == .arrow ? look.band.map { w.trend($0) } : nil
+        let trend =
+            look.trend == .arrow
+            ? look.band.map { w.trend(TrendAngle.seen(rate: look.rate, band: $0, config.drawnArrows)) } : nil
         return w.sentence([w.range(latest.sgv, config.bands.sane()), trend].compactMap(\.self).joined(separator: ", "))
     }
 

@@ -225,6 +225,17 @@ public enum TrendAngle {
         style == .stepped ? bandDeg(band: band) : deg(rate)
     }
 
+    /// The band whose words fit beside the drawn arrow: a turning arrow that visibly points up says *rising*, also below the band's own
+    /// limit, and one that lies flat says *steady*. The other looks draw the band itself.
+    static func seen(rate: Double?, band: Int, _ style: ArrowStyle) -> Int {
+        guard style == .turning, let rate else { return band }
+        let up = -deg(rate)
+        if abs(up) < flat { return 0 }
+        return up > 0 ? max(1, band) : min(-1, band)
+    }
+    /// Up to this angle (degrees) an arrow is taken for level: 0.5 mg/dL per minute.
+    private static let flat = 15.0
+
     /// The arrow is drawn doubled (⇈ / ⇊): band ±3.
     public static func isDouble(band: Int) -> Bool { abs(band) == 3 }
 

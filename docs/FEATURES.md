@@ -7359,10 +7359,11 @@ an end, so nothing opens it until the cause is found). **Written, not seen yet**
 the first page, logging, an alert's look, the bell and its answers. Nothing of it ran on a real watch, nor with an iPhone beside it.
 
 - **It opens on the overview or the number**, as chosen on the iPhone ([Apple Watch](#apple-watch-iphone)). The overview is the standard.
-- **The overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
+- **The overview**: value, arrow, one metric (where *Eat carbs* or a mute's time has no room for its words beside it, on a small watch, the metric
+  gives way) and the graph with your *Time shown*, drawn by the same renderer
   (`CardSurface.watchApp`), on black, the graph's words at their largest. A followed person's name stands at the top.
 - **The number**, for who wants little data (`CardSurface.watchNumber`): the value as large as the watch is wide, its range and trend in
-  words (*High, rising*), and three hours without labels or treatments; the range's colour is behind it from the top. An old value has
+  words (*High, rising*: as the arrow beside it points, `TrendAngle.seen`), and three hours without labels or treatments; the range's colour is behind it from the top. An old value has
   neither words nor colour. What asks for something stays: *Eat carbs*, *Muted*, the ended sensor. Everything behind it is as from the
   overview, in the same order: who wants more for once turns the crown.
 - **One turn of the crown: the report** for 1, 7, 14 or 90 days, counted on the iPhone over all it keeps, again every half hour. **Another

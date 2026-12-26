@@ -121,6 +121,44 @@ import Testing
         #expect(words(CardData(readings: [], now: Self.now)) == nil)
     }
 
+    /// *High, rising* beside an arrow that points up, not *High, steady*.
+    @Test func theWordsSayWhereTheArrowPoints() {
+        func words(_ rate: Double, _ arrows: ArrowStyle = .turning) -> String? {
+            var data = Self.data(last: 214)
+            data.readings[data.readings.count - 1].rate = rate
+            var config = GraphConfig()
+            config.arrows = arrows
+            return GlucoseCard.rangeAndTrend(data, config: config, words: .en)
+        }
+        #expect(words(0.8) == "High, rising" && words(-0.8) == "High, falling")
+        #expect(words(0.3) == "High, steady" && words(-0.3) == "High, steady")
+        #expect(words(1.5) == "High, rising" && words(2.5) == "High, rising fast")
+        // these arrows lie flat, or aren't there, below the band's limit
+        #expect(words(0.8, .stepped) == "High, steady" && words(0.8, .stacked) == "High, steady")
+    }
+
+    /// At a low the smallest watch says what to do, or how long it is muted, in words; the metric gives way there, and only there.
+    @Test(arguments: [
+        CGSize(width: 160, height: 106), CGSize(width: 163, height: 112), CGSize(width: 160, height: 150),
+    ])
+    func whatToDoNowHasRoomBeforeTheMetric(size: CGSize) throws {
+        for words in [CardWords.en, .es] {
+            for status in [AlertStatus.needed(.low), .paused(.low, until: Self.now + 1800)] {
+                var data = Self.data(last: 65)
+                data.alerts = CardAlerts(status: status)
+                let look = try #require(StatusBadge.card(status, pump: nil, now: data.now, words: words))
+                let pill = try #require(
+                    GlucoseCard.picture(
+                        surface: .watchApp, size: size, config: GraphConfig(), data: data, unit: .mgdl, dark: true,
+                        words: words
+                    ).pill)
+                #expect(
+                    pill.width >= StatusBadge.width(look, h: pill.height, short: true) - 0.5, "\(look.text) \(size)")
+                #expect(pill.maxX <= size.width)
+            }
+        }
+    }
+
     @Test func aDayAtEveryFiveMinutesKeepsTheNewest() {
         let minutes = (0..<1440).map { GraphReading(t: Double($0) * 60, v: 100) }
         let few = minutes.thinned(from: 0, every: 300)
