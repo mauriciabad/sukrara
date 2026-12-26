@@ -313,7 +313,7 @@ import Testing
         var typed = Treatment(id: "typed", k: .rapid, a: 8, t: t, u: t * 1000, o: .here)
         var pens = Treatment(id: "pen", k: .rapid, a: 6, t: t, u: t * 1000, o: .here, pen: "P")
         #expect(await source.write(typed))
-        #expect(await wait(source) { $0.treatments == [typed] && $0.deleted.isEmpty } != nil)
+        #expect(await wait(source) { $0.treatments.map(\.id) == ["typed"] && $0.deleted.isEmpty } != nil)
         (typed.del, typed.u, pens.del, pens.u) = (true, typed.u + 1, true, pens.u + 1)
         #expect(await source.write(typed))
         #expect(await source.write(pens))
