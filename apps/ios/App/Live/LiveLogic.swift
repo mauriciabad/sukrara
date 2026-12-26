@@ -134,6 +134,7 @@ final class LiveLogic: Logic {
         beat?.cancel()
         clockChanges.forEach(changes.removeObserver)
         line.stop()
+        outsideDue?()
     }
 
     // MARK: start
@@ -603,6 +604,8 @@ final class LiveLogic: Logic {
             guard let self, let history else { return .failure(.notStored) }
             if entries.contains(where: { history.files.log.locks[$0.id] != nil }) { return .failure(.notAllowed) }
             let mine = entries.map { SharedEntry(treatment: $0, creator: history.files.log.writers?[$0.id]?.creator) }
+            // a site may take long to answer: what came before is told outside by then
+            tellOutsideIfDue()
             if let answer = await desk.log(entries) {
                 if case .success = answer { await keepLog { $0.wrote(mine) } }
                 return answer
@@ -805,6 +808,7 @@ final class LiveLogic: Logic {
                     return false
                 }
                 // a site that keeps the log gets it as what is logged here
+                hub.tellOutsideIfDue()
                 if let answer = await hub.desk.log([entry.treatment]) {
                     guard case .success = answer else { return false }
                     await hub.keepLog { $0.wrote([entry]) }

@@ -50,6 +50,8 @@ final class OutsideTheApp: Outside {
 
     func show(_ facts: OutsideFacts) {
         last = facts
+        // nobody's glucose any more: another person's doesn't stay in the widgets for whatever is being done
+        if !hasGlucose(facts) { handToWidgets(facts, nil, isInFront: false) }
         tell(facts)
     }
 
@@ -84,9 +86,13 @@ final class OutsideTheApp: Outside {
         await notices.settled()
     }
 
+    /// A new sensor's warm-up has no reading yet, and the card says it.
+    private func hasGlucose(_ facts: OutsideFacts) -> Bool {
+        facts.card.map { !$0.readings.isEmpty || $0.sensor != nil } ?? false
+    }
+
     private func snapshot(_ facts: OutsideFacts) -> WidgetSnapshot? {
-        // a new sensor's warm-up has no reading yet, and the card says it
-        guard let card = facts.card, !card.readings.isEmpty || card.sensor != nil else { return nil }
+        guard let card = facts.card, hasGlucose(facts) else { return nil }
         return WidgetSnapshot(
             writtenAt: card.now, data: card, config: facts.look.config, unit: facts.look.unit,
             name: facts.glucose.whose == .theirs ? facts.glucose.name : nil

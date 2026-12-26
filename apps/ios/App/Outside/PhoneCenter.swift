@@ -41,7 +41,8 @@ nonisolated struct AlarmToSet: Equatable, Sendable {
 /// - Everything is done in the order it was asked, one thing at a time.
 /// - What must ring now goes to iOS in the very turn in which the rules decide it, before anything else of Sukrara's runs. Away
 ///   from the screen iOS gives an app little of the processor: on a busy iPhone each further turn can take seconds, and the time in
-///   the background ends.
+///   the background ends. Only what iOS is being asked in that moment comes first: a step of a plan, or whether a ring that was
+///   planned has rung.
 /// - A ring that was planned is known by its id: when the rules catch up with it, iOS has sounded it already, so it isn't
 ///   sounded again. iOS is asked: one still waiting there (the clock was changed) rings now.
 /// - One alarm at a time: a new one takes the place of the one ringing, unless that one is of a worse alert; then its
@@ -173,7 +174,8 @@ final class PhoneCenter: NotificationPosting {
     }
 
     func removeDelivered(ids: [String]) {
-        then { [self] in
+        // at once too: a low that goes for a very low stands before it
+        then(atOnce: true) { [self] in
             for id in ids { clear(id) }
             system.removeDelivered(ids)
             save()
