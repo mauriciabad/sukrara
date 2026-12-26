@@ -56,7 +56,7 @@ struct SourceView: View {
         let account = model.accounts[kind]
         Section {
             ArrivesMap(now: now)
-            HStack(spacing: 14) {
+            Beside {
                 ServiceLogo(kind: kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: Self.title(model)).font(.headline)
@@ -135,7 +135,7 @@ struct SourceView: View {
 
     @ViewBuilder private func waiting(_ kind: SourceKind, _ now: Date) -> some View {
         Section {
-            HStack(spacing: 14) {
+            Beside {
                 ServiceLogo(kind: kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: Words.name(kind)).font(.headline)
@@ -184,7 +184,7 @@ struct SourceView: View {
         if !model.accounts.kept.isEmpty {
             Section {
                 ForEach(model.accounts.kept) { kept in
-                    HStack(spacing: 14) {
+                    Beside {
                         ServiceLogo(kind: kept.kind)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: kept.name ?? Words.name(kept.kind))

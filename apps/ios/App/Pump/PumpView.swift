@@ -45,7 +45,7 @@ private struct PumpNowSection: View {
         let use = model.pumpUse
         let says = PumpSays.of(model.pump, card: card, user: care.usesPump, chosen: chosen(use), now: seconds)
         Section {
-            HStack(spacing: 14) {
+            Beside {
                 PumpPictureView(pump: use.pump, model: care.model)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name(says, use)).font(.headline)

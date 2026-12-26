@@ -40,7 +40,7 @@ struct SetView: View {
         Section {
             if let set = care.worn {
                 let left = care.left(set)
-                HStack(spacing: 14) {
+                Beside {
                     SetPicture(id: set.type, mine: care.sets, side: 52)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: SetTypeLook.name(set.type, mine: care.sets)).font(.headline)
