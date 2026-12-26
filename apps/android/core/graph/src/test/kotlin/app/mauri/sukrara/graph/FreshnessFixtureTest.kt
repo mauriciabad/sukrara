@@ -185,6 +185,10 @@ class FreshnessFixtureTest {
             val c = e.jsonObject
             val got = Freshness.staleAfterS(c["every"].long(), c["delay"].long()!!)
             if (got != c["expect"].long()) fails += "after ${c["name"].str()}: got $got"
+            // what the watch is told (its payload's `g.old`): the first second in which the card strikes it
+            val p = GlucosePoint(1000, 120, null, staleS = got)
+            val old = Freshness.oldAt(p)
+            if (Freshness.of(p, old - 1).strike || !Freshness.of(p, old).strike) fails += "old at ${c["name"].str()}: ${old - p.t} s"
         }
         val steps = stale["steps"]!!.jsonObject
         val staleS = steps["stale_s"].long()!!

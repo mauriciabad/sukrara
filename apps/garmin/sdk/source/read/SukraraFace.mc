@@ -15,9 +15,11 @@ import Toybox.StringUtil;
 module SukraraFace {
     // the payload version this barrel reads; the barrel's major version is the same number
     const VERSION = 7;
-    // the freshness steps, seconds since the reading: from LATE_S its age is shown, from STRUCK_S it is struck through
-    // and grey without the trend, from GONE_S there is no value ("No reading since"), from NO_CHART_S no chart
+    // the freshness steps, seconds since the reading: from LATE_S its age is shown, once it is old (oldAt: Sukrara
+    // decides when) it is struck through and grey without the trend, from GONE_S there is no value ("No reading
+    // since"), from NO_CHART_S no chart
     const LATE_S = 90;
+    // no reading is struck before this: oldAt's answer for a payload without Sukrara's own
     const STRUCK_S = 300;
     const GONE_S = 1200;
     const NO_CHART_S = 10800;
@@ -28,7 +30,7 @@ module SukraraFace {
     enum {
         CURRENT, // up to LATE_S: the value alone
         LATE, // its age beside it
-        STRUCK, // struck through, grey, no trend
+        STRUCK, // old: struck through, grey, no trend
         GONE // no value
     }
 
@@ -171,9 +173,18 @@ module SukraraFace {
         return unit.equals("mmol") ? (mgdl / 18.0182).format("%.1f") : mgdl.toString();
     }
 
-    // The freshness step at [ageS] seconds: CURRENT, LATE, STRUCK or GONE.
-    function freshness(ageS as Number) as Number {
-        return ageS > GONE_S ? GONE : ageS > STRUCK_S ? STRUCK : ageS > LATE_S ? LATE : CURRENT;
+    // When the glucose [g] (the payload's `g`) turns old, on the phone's clock: from this second it is struck through.
+    // Sukrara decides it (`old`), by how often the source sends and how late: 5 minutes with one a minute, up to 8 with
+    // one every 5 minutes. A payload of another version is read for its glucose alone, without it: 5 minutes.
+    function oldAt(g as Dictionary<String, Object?>) as Number {
+        var old = g.get("old");
+        return old instanceof Number ? old : (g.get("t") as Number) + STRUCK_S + 1;
+    }
+
+    // The freshness step of the glucose [g] at the phone's time [t]: CURRENT, LATE, STRUCK or GONE.
+    function freshness(g as Dictionary<String, Object?>, t as Number) as Number {
+        var ageS = t - (g.get("t") as Number);
+        return ageS > GONE_S ? GONE : t >= oldAt(g) ? STRUCK : ageS > LATE_S ? LATE : CURRENT;
     }
 
     // The last treatment at the phone's time [t]: the first of `last`, `last.next`, … whose `until` is still ahead
@@ -299,7 +310,7 @@ module SukraraFace {
                 mgdl = v instanceof Number ? v : null;
                 readAt = (g.get("t") as Number) - skew;
                 ageS = now > readAt ? now - readAt : 0;
-                freshness = SukraraFace.freshness(ageS);
+                freshness = SukraraFace.freshness(g, t);
                 rate = num(g.get("rate"));
                 var k = g.get("band");
                 band = k instanceof Number ? k : null;

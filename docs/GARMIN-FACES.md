@@ -54,7 +54,7 @@ What a `SukraraFace.Reading` says, worked out for the watch time it was made at 
 | Field / function | What |
 |---|---|
 | `text()` | the value as the person reads it: `"112"`, `"6.2"`, `"LO"`, `"HI"`; `null` with none to show (no reading, or 20 minutes old) |
-| `freshness` | `SukraraFace.CURRENT` (up to 90 s), `LATE` (show its age), `STRUCK` (from 5 min: struck through, grey, no trend), `GONE` (from 20 min: no value) |
+| `freshness` | `SukraraFace.CURRENT` (up to 90 s), `LATE` (show its age), `STRUCK` (old: struck through, grey, no trend; Sukrara says when, from 5 min), `GONE` (from 20 min: no value) |
 | `ageS`, `readAt` | its age in seconds, its time |
 | `trend()`, `deg`, `doubled`, `rate`, `band` | whether to draw the arrow now, its rotation (degrees, negative = up), the doubled arrow, mg/dL per minute, the trend's band −3…3 |
 | `level()` | the value among the person's limits: −2 very low, −1 low, 0 in range, 1 high, 2 very high, 3 extremely high |
@@ -112,7 +112,7 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 {
   "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl",
   "bands": [55, 70, 140, 180, 250, 300],
-  "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
+  "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0, "old": 1794824047},
   "hist": "~$&QS}^XXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
   "st": null,
   "last": {"t": 1794818976, "items": [{"k": "rapid", "a": 2.0, "t": 1794818976, "m": 1794822576}], "until": 1794833376, "next": null},
@@ -128,7 +128,7 @@ The face profile, as JSON (times in epoch seconds, glucose always in mg/dL; ever
 | `sent` | the phone's clock when it answered: the clock skew (below), and which payload is newer |
 | `unit` | `mgdl` or `mmol`: how the person reads glucose |
 | `bands` | the person's own limits in mg/dL: `[veryLow, low, tight, high, veryHigh, extremelyHigh]`; in range is `low`…`high` |
-| `g` | the newest reading, or `null`: `t` its time, `v` mg/dL (`39` = LO, `401` = HI), `rate` mg/dL per minute, `band` the trend −3…3 (±3 = a doubled arrow), `deg` the arrow's rotation in degrees (negative = up); `rate`, `band`, `deg` are `null` without a trend |
+| `g` | the newest reading, or `null`: `t` its time, `v` mg/dL (`39` = LO, `401` = HI), `rate` mg/dL per minute, `band` the trend −3…3 (±3 = a doubled arrow), `deg` the arrow's rotation in degrees (negative = up); `rate`, `band`, `deg` are `null` without a trend; `old` when it turns old: from this second strike it through and drop its trend. Sukrara decides it by how often the person's source sends (5 minutes after `t` with one a minute, up to 8 with one every 5) |
 | `hist` | the 36 readings before `g`, one per 5 minutes, oldest first, packed as a character each (a change of up to 44 mg/dL from the one before, `}` no reading in that slot, `~` and two more a reading of its own: the payload README's *hist*); SukraraFace reads it into `history` |
 | `st` | what Sukrara asks now, or `null`: `needed` (treat a `low` / `high`), `taken` (treated, quiet until `until`), `paused` (that side muted until `until`), `muted` (all alerts muted until `until`); `until` −1 = no end |
 | `last` | the last treatment as Sukrara's card shows it, or `null`; it ends at `until`, then `next` follows (same shape). Amounts exactly as dosed (`1.725`: a pump's 0.025 u steps). With a pump, as the card's pump card: never rapid insulin (the pump's active insulin covers it), the meal's carbs in its place |
@@ -145,8 +145,8 @@ Sukrara's glucose keeps them too (SukraraFace keeps the ones about time, units a
   never once when the payload arrived: `skew = max(0, sent − now)` when it arrives (the watch clock behind the
   phone's), then `age = max(0, now + skew − g.t)`. Sukrara's steps
   ([`contracts/graph/freshness/freshness.json`](../contracts/graph/freshness/freshness.json)): up to 90 s current;
-  from 91 s show the reading's time beside it; **from 5 minutes struck through and grey, without the trend**; from
-  20 minutes no value, only *No reading since* and its time; from 3 hours no chart.
+  from 91 s show the reading's time beside it; **from `g.old` (`now + skew ≥ g.old`) struck through and grey, without the
+  trend**; from 20 minutes no value, only *No reading since* and its time; from 3 hours no chart.
 - **The units.** `v` is mg/dL whatever the person reads; with `unit` `mmol` show `v ÷ 18.0182` with one decimal.
   `39` and `401` are the sensor's limits: show `LO` and `HI`, never the number, and no trend.
 - **The person's limits.** Colour by `bands`, never by fixed numbers, and never by colour alone: a low that only turns
@@ -176,8 +176,8 @@ import Toybox.WatchUi;
 
 // A watch face that reads Sukrara's glucose (https://sukrara.mauri.app/developers/garmin-faces/) with the SukraraFace
 // barrel: its background asks Sukrara for Android every 5 minutes; the face draws the time and the value, and the
-// barrel works out the reading's age again at every draw. Late from 90 s, struck through from 5 minutes, gone from 20:
-// never an old value as current.
+// barrel works out the reading's age again at every draw. Late from 90 s, struck through once Sukrara says it is old, gone
+// from 20 minutes: never an old value as current.
 
 // Loaded by the background too (the fetch), hence (:background).
 (:background)

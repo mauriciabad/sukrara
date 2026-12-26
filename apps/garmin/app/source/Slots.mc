@@ -18,7 +18,6 @@ module Slots {
     const DATA = 1; // CGM-GB-data: the value; ranges [unit, trend, low, high, very low, very high, time, old, too old]
     const GRAPH = 2; // CGM-GB-graph: the value; ranges 288 values, 5 min apart, newest first, 0 = none
     const LOG = 3; // Sukrara log: the watch's last treatment (SPEC §8), or "Log"
-    const OLD_S = 300;
     const TOO_OLD_S = 1200;
     const GRAPH_N = 288;
 
@@ -44,10 +43,16 @@ module Slots {
         return g instanceof Dictionary ? (g.get("t") as Number) - Link.skew : null;
     }
 
-    // "175", "9.7", "LO", "HI"; "---" when old (5 min), with no reading, or while the sensor warms up
+    // when it turns old, on the watch clock (SukraraFace.oldAt: Sukrara on the phone decides it), null = none
+    function oldAt(p as Dictionary?) as Number? {
+        var g = p != null ? p.get("g") : null;
+        return g instanceof Dictionary ? SukraraFace.oldAt(g) - Link.skew : null;
+    }
+
+    // "175", "9.7", "LO", "HI"; "---" when old, with no reading, or while the sensor warms up
     function value(p as Dictionary?, now as Number) as String {
-        var at = readAt(p);
-        if (at == null || now - at >= OLD_S) {
+        var old = oldAt(p);
+        if (old == null || now >= old) {
             return "---";
         }
         var x = Link.inputs(now);
@@ -80,9 +85,10 @@ module Slots {
         var unit = unitOf(p);
         var b = p != null && p.get("bands") instanceof Array ? p.get("bands") as Array : [55, 70, 140, 180, 250, 300];
         var at = readAt(p);
+        var old = oldAt(p);
         return [unit.equals("mmol") ? 1.0 : 0.0, trend(p != null ? p.get("g") as Dictionary? : null).toFloat(),
             Glucose.inUnit(b[1] as Number, unit), Glucose.inUnit(b[3] as Number, unit), Glucose.inUnit(b[0] as Number, unit),
-            Glucose.inUnit(b[4] as Number, unit), at != null ? earlier(at) : 0.0, at != null ? earlier(at + OLD_S) : 0.0,
+            Glucose.inUnit(b[4] as Number, unit), at != null ? earlier(at) : 0.0, old != null ? earlier(old) : 0.0,
             at != null ? earlier(at + TOO_OLD_S) : 0.0] as Array<Float>;
     }
 
@@ -184,40 +190,44 @@ module Durations {
     }
 }
 
-// THE EXPIRY (SPEC §10: never old as current): the next background run is at the reading's time + 5 min, when the
-// complications must turn "---", phone or not; never sooner than 5 min after the last temporal run (Garmin's floor), and
-// never more than 5 min after this run (so the fetch keeps its rhythm while the pushes don't come).
+// THE EXPIRY (SPEC §10: never old as current): the next background run is when the reading turns old (Slots.oldAt),
+// when the complications must turn "---", phone or not; never sooner than 5 min after the last temporal run (Garmin's
+// floor). With nothing to turn old, 5 min after this run. While the pushes don't come the fetch keeps its rhythm this
+// way too: each run asks the phone, and the reading it brings turns old 5 min after the one before it. (A run in between
+// would only put off, by Garmin's floor, the one that must take the old value away.)
 (:background)
 module Expiry {
-    function next(lastRun as Number?, readAt as Number?, now as Number) as Number {
-        var at = readAt != null && readAt + Slots.OLD_S > now ? readAt + Slots.OLD_S : now + Slots.OLD_S;
-        var floor = lastRun != null ? lastRun + Slots.OLD_S : 0;
+    const EVERY_S = LinkBackground.FETCH_EVERY_S;
+
+    // [oldAt]: when the kept reading turns old on the watch clock (Slots.oldAt)
+    function next(lastRun as Number?, oldAt as Number?, now as Number) as Number {
+        var at = oldAt != null && oldAt > now ? oldAt : now + EVERY_S;
+        var floor = lastRun != null ? lastRun + EVERY_S : 0;
         return at > floor ? at : floor;
     }
 
     // THE REGISTRATION: what a background run or the app's start registers, given what's registered [reg]
-    // (LinkBackground.registered: null, -1 the Duration, a Moment's epoch), the last temporal run, the reading's time
-    // and now. The tries in order, each a Moment's epoch or -1 for the 5-minute Duration; none = the right Moment
+    // (LinkBackground.registered: null, -1 the Duration, a Moment's epoch), the last temporal run, when the reading
+    // turns old and now. The tries in order, each a Moment's epoch or -1 for the 5-minute Duration; none = the right Moment
     // stands. A Moment runs once, so the background is never left without one: the expiry; when the watch refuses it
     // (within 5 min of its own last run, which it doesn't always tell: null once the app started) 5 min from now, which
     // no past run is within; last the Duration, which repeats on its own (#217).
-    function plan(reg as Number?, lastRun as Number?, readAt as Number?, now as Number) as Array<Number> {
-        var at = next(lastRun, readAt, now);
+    function plan(reg as Number?, lastRun as Number?, oldAt as Number?, now as Number) as Array<Number> {
+        var at = next(lastRun, oldAt, now);
         if (reg != null && reg == at) {
             return [] as Array<Number>;
         }
-        return (at == now + Slots.OLD_S ? [at, -1] : [at, now + Slots.OLD_S, -1]) as Array<Number>;
+        return (at == now + EVERY_S ? [at, -1] : [at, now + EVERY_S, -1]) as Array<Number>;
     }
 
-    // [readAt]: the kept reading's time on the watch clock (Slots.readAt)
-    function schedule(now as Number, readAt as Number?) as Void {
+    function schedule(now as Number, oldAt as Number?) as Void {
         var last = Background.getLastTemporalEventTime();
-        var tries = plan(LinkBackground.registered(), last != null ? last.value() : null, readAt, now);
+        var tries = plan(LinkBackground.registered(), last != null ? last.value() : null, oldAt, now);
         Trace.log("expiry: last run " + (last != null ? last.value() : "none") + ", registers " + tries);
         for (var i = 0; i < tries.size(); i++) {
             var t = tries[i];
             try {
-                Background.registerForTemporalEvent(t == -1 ? new Time.Duration(Slots.OLD_S) : new Time.Moment(t));
+                Background.registerForTemporalEvent(t == -1 ? new Time.Duration(EVERY_S) : new Time.Moment(t));
             } catch (e) {
                 // refused: the next try
                 Trace.log("expiry: " + t + " refused, " + e.getErrorMessage());

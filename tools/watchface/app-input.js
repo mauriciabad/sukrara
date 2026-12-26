@@ -23,7 +23,7 @@ var AppInput = (function () {
 
   function fromWatch(x) {
     var d = {
-      g: x.g, age: x.age, readAt: x.readAt, readyAt: x.readyAt, unit: x.unit, clock: x.clock, clockH: x.clockH,
+      g: x.g, age: x.age, old: x.old, readAt: x.readAt, readyAt: x.readyAt, unit: x.unit, clock: x.clock, clockH: x.clockH,
       sensorDays: x.sensorDays, sensorState: x.sensorState === 'warmup' ? 'warmup' : 'ok', order: x.order, lang: 'en',
       update: x.update || null
     };

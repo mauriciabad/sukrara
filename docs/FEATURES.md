@@ -5785,7 +5785,10 @@ ages by itself from its own time with the phone away.
     read what it reads (up to the last 24 hours); only Sukrara on the watch can log or mute here (signed).
 - On the watch (`apps/garmin/shared/link`): the face's background wakes on each push and fetches every 5 min; the face
   keeps the newest payload (by when the phone built it; a burst of queued ones never puts an older one back) in
-  storage, so after a restart it shows the last reading at once, aging. Every draw works the inputs out from the
+  storage, so after a restart it shows the last reading at once, aging. **When a glucose turns old is the phone's to
+  say** (#418, the payload's `g.old`): the watch strikes it, takes its trend away, stops ringing for it, empties the
+  complications and ends the activity's record at the second the phone's card strikes it: 5 min with a source that
+  sends every minute, 7 to 8 min with one every 5 minutes, once its next reading is overdue. Every draw works the inputs out from the
   payload and the watch clock: with the phone out of reach the reading ages from its own time (late → struck → *No
   reading since*), a quiet or mute that ran out shows no pill, the last treatment moves on and goes when the card's
   slot would, the warm-up and the sensor's end count down by themselves; a watch clock behind the phone's never makes a reading look younger. Garmin's own *No phone* field says
@@ -6058,14 +6061,14 @@ The watch side of the two apps above (`apps/garmin/app`, `apps/garmin/field`; de
 both drawn from `app.js` on every screen class, SPEC §14). Every watch with API 5 or newer except the 1-bit Instinct 3 Solar / Instinct E.
 - **Complications** (`Slots`, SPEC §10; any face, Face It): four, published by the app's background on every push and
   fetch, so faces update with the app closed. *CGM-GB-value* (Face It "Sukrara glucose", the glance folder's preview):
-  "175", "9.7", "LO", "HI", or "---" from 5 min old, with no reading or while the sensor warms up; *CGM-GB-data*: the
+  "175", "9.7", "LO", "HI", or "---" once old, with no reading or while the sensor warms up; *CGM-GB-data*: the
   same and CGM+ GB's numbers (unit, the trend as 0–9 from THE trend's band, the limits, the reading's time, when it is
   old and too old); *CGM-GB-graph*: 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark
   between two readings is their mean, the line a graph draws through them); *Sukrara log* (the insulin pen): the
   watch's last treatment as *Log complication shows* says (the time since "1h 5m", the amount "4.5u", or both "4.5u 1h5m"), "Log"
   without one. The glucose ones keep CGM+ GB's names so its faces find them too. Latin letters and digits only (the
-  watches' fonts draw no arrows). **Never old as current**: the next background run is set at the reading's time +
-  5 min (never sooner than Garmin's 5 min after the last run, never later than 5 min after this one), so "---"
+  watches' fonts draw no arrows). **Never old as current**: the next background run is set for when the reading turns
+  old (never sooner than Garmin's 5 min after the last run; 5 min after this one with none to turn old), so "---"
   appears on time with the phone away. **The background keeps itself running** (#217): every run and every start of
   the app registers again what's missing (the phone's messages; the next run, falling back to 5 min from now and then
   to Garmin's 5-minute repeat when the watch refuses a time); the glance registers it again when nothing is
@@ -6078,7 +6081,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   the last 3 h as the width allows, the trend ray, the end dot) where a 260 × 100 box fits in the slot inside the
   screen, else the value and its arrow as big as the slot allows (the label where there is room); the whole page: the
   value over the sparkline. **Low / very low**: the slot is a block in the band's colour, the value white (black on the
-  MIP watches' light reds). Late (from 90 s): the reading's time beside it; old (from 5 min): grey and struck through,
+  MIP watches' light reds). Late (from 90 s): the reading's time beside it; old (when the phone's card is): grey and struck through,
   a hollow end; from 20 min (or not monitoring) "---" in grey, the whole page saying *No reading since 20:21* / *No
   readings*. **Not set up** (no message from the phone yet): *GLUCOSE* and *Waiting for phone*, no alert, nothing
   recorded. The field draws its own black ground (the design's) whatever the activity's colours; where the slot sits
@@ -6162,7 +6165,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   *Undo* for 10 s (sends the other one). The screen closes once its kind no longer rings (answered, muted, ended,
   swiped away on the phone, or the phone unlocked: the phone says it then); a new kind takes it over.
 - **The data field records glucose** into the activity's file (*Record glucose*, on by default; one field in the
-  person's unit, charted by Garmin Connect), each new reading once while it is fresh; once it is 5 min old (or gone)
+  person's unit, charted by Garmin Connect), each new reading once until it is old; once it is (or gone)
   the field's invalid value, so the file never carries an old value as current.
 - Watch settings (`contracts/settings/settings.json`, `only` garmin; the Connect IQ app): the app's *Sparkline on
   alerts* (on) and *Log complication shows* (time since), the field's *Record glucose* (on).

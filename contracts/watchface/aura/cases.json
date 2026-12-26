@@ -49,10 +49,22 @@
    }
   },
   {
+   "id": "glucose-late-slow-source",
+   "group": "glucose",
+   "title": "Late, a source every 5 minutes",
+   "expect": "6.7 min old from a source that sends every 5 minutes: Sukrara says it isn’t old yet (its next reading isn’t overdue), so the value keeps its colour, its trend and its bead, with the reading’s time under it, as Late.",
+   "cfg": {
+    "glucose": 104,
+    "rate": -0.3,
+    "age": 6.7,
+    "old": false
+   }
+  },
+  {
    "id": "glucose-old",
    "group": "glucose",
    "title": "Old",
-   "expect": "From 5 min: struck through and grey, a hollow ring for the arrow, the bead hollow, no trail, the sweep grey; the reading’s time under it.",
+   "expect": "Old (from 5 min; with a source every 5 minutes once its next reading is overdue): struck through and grey, a hollow ring for the arrow, the bead hollow, no trail, the sweep grey; the reading’s time under it.",
    "cfg": {
     "glucose": 104,
     "rate": -0.3,

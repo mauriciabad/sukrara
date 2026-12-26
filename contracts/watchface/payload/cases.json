@@ -1,5 +1,5 @@
 {
-  "about": "The watch payload, version 7 (README.md), one list per profile: 'cases' (the face profile, every watch face's), 'app' (Sukrara, the watch app) and 'field' (Sukrara data field). Each case is a phone state ('phone', times in seconds relative to 'now'; the app's 'metrics' = the report numbers per window, as GlucoseMetrics gives them, 'slots' / 'lastElse' / 'ringRange' / 'lastPlace' = the person's metric settings, 'alerts' = the kinds Sukrara's alert runtime rings, 'shown' = the ones whose notification is up on the phone (default: every one in 'alerts'), 'locked' = they rang with the phone locked and it hasn't been unlocked since (default true; false: seen on the phone, `ring` carries nothing, #248), 'open' = whether this phone takes entries now, 'addQuiet' = the minutes its Add treatment's quiet line says (rapid: highs, carbs: lows; absent = off), 'kinds' = what THE kinds' order is decided from, in contracts/treatments/kind-order.json's shape) → the exact payload the phone sends ('payload', absolute epoch seconds; the app's push adds 'key', README) → for the face, what it makes of it at a watch time ('watch': 'at' = the watch clock relative to 'now', 'received' = the watch clock when the message arrived, default 'now'; 'expect' = the face's inputs, README 'On the watch'). Run by WatchPayloadFixtureTest (Android: phone → payload for every profile, and the payload through MonkeyC and back) and the face's link test (Garmin: 'cases' → watch; the app's and the data field's watch side comes with their builds). 'hist' is the history's packing both ways. 'bytes' is a payload as Garmin's own serializer (ciq-companion-app-sdk 2.4.0) wrote it, kept from version 1 (the serialization doesn't change with the payload's version): every reader must decode it to 'bytes.payload'.",
+  "about": "The watch payload, version 7 (README.md), one list per profile: 'cases' (the face profile, every watch face's), 'app' (Sukrara, the watch app) and 'field' (Sukrara data field). Each case is a phone state ('phone', times in seconds relative to 'now'; 'source' = the readings' source id and 'every' = how often they come, in s, as the phone measured it (default libre3 and 60, a Libre 3's): with the source's delay (contracts/sources/sources.json) they decide `g.old`; the app's 'metrics' = the report numbers per window, as GlucoseMetrics gives them, 'slots' / 'lastElse' / 'ringRange' / 'lastPlace' = the person's metric settings, 'alerts' = the kinds Sukrara's alert runtime rings, 'shown' = the ones whose notification is up on the phone (default: every one in 'alerts'), 'locked' = they rang with the phone locked and it hasn't been unlocked since (default true; false: seen on the phone, `ring` carries nothing, #248), 'open' = whether this phone takes entries now, 'addQuiet' = the minutes its Add treatment's quiet line says (rapid: highs, carbs: lows; absent = off), 'kinds' = what THE kinds' order is decided from, in contracts/treatments/kind-order.json's shape) → the exact payload the phone sends ('payload', absolute epoch seconds; the app's push adds 'key', README) → what the watch makes of it at a watch time ('watch': 'at' = the watch clock relative to 'now', 'received' = the watch clock when the message arrived, default 'now'; 'expect' = the face's inputs, README 'On the watch'; 'freshness' = the step its value is at: current, late, struck, gone; the app's and the data field's lists: 'freshness' and 'ring', the kinds the wrist rings then). Run by WatchPayloadFixtureTest (Android: phone → payload for every profile, and the payload through MonkeyC and back) and the Garmin apps' link tests (each its own list → watch: LinkTest, RingTest, and with the same strike the complications' value, SlotsTest, and the activity's record, FieldTest). 'hist' is the history's packing both ways. 'bytes' is a payload as Garmin's own serializer (ciq-companion-app-sdk 2.4.0) wrote it, kept from version 1 (the serialization doesn't change with the payload's version): every reader must decode it to 'bytes.payload'.",
   "now": 1794823776,
   "cases": [
     {
@@ -26,7 +26,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
+        "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0, "old": 1794824047},
         "hist": "~$&QSUWXXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
         "st": null,
         "last": {"t": 1794818976, "items": [{"k": "rapid", "a": 2.0, "t": 1794818976, "m": 1794822576}], "until": 1794833376, "next": null},
@@ -34,13 +34,16 @@
         "tir": {"pct": 82, "until": 1794873600}
       },
       "watch": [
+        {"name": "a source every minute: late until 5 min, as on the card", "at": 270, "expect": {"age": 5.0, "freshness": "late"}},
+        {"name": "a source every minute: struck from there", "at": 271, "expect": {"freshness": "struck"}},
+        {"name": "no value from 20 min", "at": 1171, "expect": {"freshness": "gone"}},
         {"at": 0, "expect": {"glucose": 112, "age": 0.5, "rate": 0.4, "trend": true, "double": false, "deg": -12.0, "status": "none", "sensor": "ok", "lastAgo": 80, "tir": 82, "sensorLife": 15.0, "sensorLeft": 120.0}},
         {"at": 600, "expect": {"glucose": 112, "age": 10.5, "status": "none", "sensor": "ok", "lastAgo": 90}},
         {"name": "the phone out of reach: the dose 3 h 59 min old still shows (rapid insulin stays 4 h, as on the card)", "at": 9540, "expect": {"last": [{"k": "rapid", "a": 2.0}], "lastAgo": 239}},
         {"name": "the phone out of reach: at 4 h the field goes by itself", "at": 9600, "expect": {"last": null}},
         {"at": 49824, "expect": {"age": 830.9, "tir": null}},
-        {"name": "the watch clock 2 min behind the phone: the phone's clock wins, so the age is never too young", "received": -120, "at": -90, "expect": {"age": 1.0}},
-        {"name": "the watch clock 5 min ahead: the watch's own (older) age stands", "received": 300, "at": 300, "expect": {"age": 5.5}}
+        {"name": "the watch clock 2 min behind the phone: the phone's clock wins, so the age is never too young", "received": -120, "at": -90, "expect": {"age": 1.0, "freshness": "current"}},
+        {"name": "the watch clock 5 min ahead: the watch's own (older) age stands", "received": 300, "at": 300, "expect": {"age": 5.5, "freshness": "struck"}}
       ]
     },
     {
@@ -48,7 +51,7 @@
       "phone": {"readings": [{"t": -60, "mgdl": 39}], "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823716, "v": 39, "rate": null, "band": null, "deg": null},
+        "g": {"t": 1794823716, "v": 39, "rate": null, "band": null, "deg": null, "old": 1794824017},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -61,7 +64,7 @@
       "phone": {"readings": [{"t": -60, "mgdl": 401, "rate": 2.0, "band": 2}], "status": {"k": "needed", "low": false}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823716, "v": 401, "rate": null, "band": null, "deg": null},
+        "g": {"t": 1794823716, "v": 401, "rate": null, "band": null, "deg": null, "old": 1794824017},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "needed", "side": "high"}, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -74,7 +77,7 @@
       "phone": {"readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0},
+        "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0, "old": 1794824057},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "needed", "side": "low"}, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -93,7 +96,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823736, "v": 236, "rate": 0.9, "band": 0, "deg": -27.0},
+        "g": {"t": 1794823736, "v": 236, "rate": 0.9, "band": 0, "deg": -27.0, "old": 1794824037},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "taken", "side": "high", "until": 1794826476},
         "last": {"t": 1794822876, "items": [{"k": "rapid", "a": 3.0, "t": 1794822876, "m": 1794826476}], "until": 1794837276, "next": null},
@@ -111,7 +114,7 @@
       "phone": {"readings": [{"t": -30, "mgdl": 128, "rate": 0.2, "band": 0}], "status": {"k": "muted", "until": "never"}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 128, "rate": 0.2, "band": 0, "deg": -6.0},
+        "g": {"t": 1794823746, "v": 128, "rate": 0.2, "band": 0, "deg": -6.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "muted", "until": -1}, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -124,7 +127,7 @@
       "phone": {"readings": [{"t": -30, "mgdl": 65, "rate": 0.0, "band": 0}], "status": {"k": "paused", "low": true, "until": 600}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 65, "rate": 0.0, "band": 0, "deg": 0.0},
+        "g": {"t": 1794823746, "v": 65, "rate": 0.0, "band": 0, "deg": 0.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": {"k": "paused", "side": "low", "until": 1794824376}, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -142,7 +145,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
+        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "last": {"t": 1794821676, "items": [{"k": "rapid", "a": 4.5, "t": 1794821676, "m": 1794825276}, {"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": {"t": 1794821676, "items": [{"k": "rapid", "a": 4.5, "t": 1794821676, "m": 1794825276}], "until": 1794836076, "next": null}},
@@ -166,7 +169,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
+        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -184,7 +187,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
+        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "last": {"t": 1794809436, "items": [{"k": "rapid", "a": 5.0, "t": 1794809436, "m": 1794813036}], "until": 1794823836, "next": null},
@@ -208,7 +211,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0},
+        "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "last": {"t": 1794823176, "items": [{"k": "carbs", "a": 5.0, "t": 1794823176, "m": 1794824076}], "until": 1794824976, "next": {"t": 1794816576, "items": [{"k": "carbs", "a": 80.0, "t": 1794816576, "m": 1794817476}], "until": 1794827376, "next": null}},
@@ -254,7 +257,7 @@
       "phone": {"readings": [{"t": -30, "mgdl": 104, "rate": -0.1, "band": 0}], "sensor": {"state": "ended"}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 104, "rate": -0.1, "band": 0, "deg": 3.0},
+        "g": {"t": 1794823746, "v": 104, "rate": -0.1, "band": 0, "deg": 3.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null, "pump": null, "sensor": {"s": "ended"}, "tir": null
       },
@@ -265,7 +268,7 @@
       "phone": {"readings": [{"t": -30, "mgdl": 118, "rate": -0.2, "band": 0}], "sensor": {"state": "active", "start": -1278000, "end": 18000}},
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 118, "rate": -0.2, "band": 0, "deg": 6.0},
+        "g": {"t": 1794823746, "v": 118, "rate": -0.2, "band": 0, "deg": 6.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793545776, "end": 1794841776, "warn": 1794812976},
@@ -295,7 +298,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mmol", "bands": [60, 75, 150, 200, 260, 320],
-        "g": {"t": 1794823731, "v": 160, "rate": 3.2, "band": 3, "deg": -90.0},
+        "g": {"t": 1794823731, "v": 160, "rate": 3.2, "band": 3, "deg": -90.0, "old": 1794824032},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795212576},
@@ -314,7 +317,7 @@
       },
       "payload": {
         "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823056, "v": 150, "rate": 0.5, "band": 0, "deg": -15.0},
+        "g": {"t": 1794823056, "v": 150, "rate": 0.5, "band": 0, "deg": -15.0, "old": 1794823357},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~$R}Q}UQ",
         "st": null, "last": null,
         "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
@@ -322,9 +325,29 @@
       },
       "watch": [{"at": 0, "expect": {"glucose": 150, "age": 12.0, "history": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 138, null, 140, null, 146, 148]}}]
     },
-    {"name": "a pump: 2.4u of active insulin 2 min old, in Sleep; the meal's rapid insulin is the pump's (its active insulin covers it), so the treatment field has the meal's carbs", "phone": {"readings": [{"t": -30, "mgdl": 118, "rate": 0.3, "band": 0}], "quiet": {"rapidS": 3600, "carbsS": 900}, "treatments": [{"id": "m1", "k": "carbs", "a": 45, "t": -2100}, {"id": "m2", "k": "rapid", "a": 4.5, "t": -2100}, {"id": "n1", "k": "note", "a": 0, "t": -60}], "sensor": {"state": "active", "start": -864000, "end": 432000}, "pump": {"t": -120, "stale": 900, "lost": 3600, "iob": 2.4123, "mode": {"k": "sleep", "w": "Sleep", "end": null}}}, "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0}, "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}", "st": null, "last": {"t": 1794821676, "items": [{"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": null}, "pump": {"t": 1794823656, "old": 1794824556, "lost": 1794827256, "iob": 2.412, "m": {"k": "sleep", "w": "Sleep", "until": -1}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tir": null}, "watch": [{"at": 0, "expect": {"pump": true, "iob": 2.412, "iobText": "2.4", "iobOld": false, "iobAgo": 2, "mode": "sleep", "modeWord": "Sleep", "last": [{"k": "carbs", "a": 45.0}], "lastAgo": 35}}, {"name": "the phone out of reach: the pump's data turns old at its source's step (struck, its age beside it), its state goes", "at": 780, "expect": {"pump": true, "iobText": "2.4", "iobOld": true, "iobAgo": 15, "mode": null, "modeWord": null}}, {"name": "the phone out of reach: the pump's data lost (the card's no data): nothing of the pump", "at": 3480, "expect": {"pump": false, "iob": null, "iobOld": false, "mode": null}}]},
-    {"name": "a pump paused for 20 min of 30, 0.25u active; its source a minute behind", "phone": {"readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}, "pump": {"t": -60, "stale": 900, "lost": 3600, "iob": 0.25, "mode": {"k": "paused", "w": "Paused", "end": 600}}}, "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0}, "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}", "st": {"k": "needed", "side": "low"}, "last": null, "pump": {"t": 1794823716, "old": 1794824616, "lost": 1794827316, "iob": 0.25, "m": {"k": "paused", "w": "Paused", "until": 1794824376}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tir": null}, "watch": [{"at": 0, "expect": {"pump": true, "iobText": "0.25", "iobOld": false, "iobAgo": 1, "mode": "paused", "modeWord": "Paused"}}, {"name": "the pause's set end: its state goes with the phone away (the phone's next message says what follows)", "at": 600, "expect": {"pump": true, "iobText": "0.25", "iobOld": false, "mode": null}}]},
-    {"name": "a pump whose source sends no active insulin (iLet): its state alone", "phone": {"readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}, "pump": {"t": -60, "stale": 900, "lost": 3600, "iob": null, "mode": {"k": "stopped", "w": "Stopped", "end": null}}}, "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0}, "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}", "st": {"k": "needed", "side": "low"}, "last": null, "pump": {"t": 1794823716, "old": 1794824616, "lost": 1794827316, "iob": null, "m": {"k": "stopped", "w": "Stopped", "until": -1}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tir": null}, "watch": [{"at": 0, "expect": {"pump": true, "iob": null, "iobText": null, "mode": "stopped", "modeWord": "Stopped"}}]}
+    {"name": "a pump: 2.4u of active insulin 2 min old, in Sleep; the meal's rapid insulin is the pump's (its active insulin covers it), so the treatment field has the meal's carbs", "phone": {"readings": [{"t": -30, "mgdl": 118, "rate": 0.3, "band": 0}], "quiet": {"rapidS": 3600, "carbsS": 900}, "treatments": [{"id": "m1", "k": "carbs", "a": 45, "t": -2100}, {"id": "m2", "k": "rapid", "a": 4.5, "t": -2100}, {"id": "n1", "k": "note", "a": 0, "t": -60}], "sensor": {"state": "active", "start": -864000, "end": 432000}, "pump": {"t": -120, "stale": 900, "lost": 3600, "iob": 2.4123, "mode": {"k": "sleep", "w": "Sleep", "end": null}}}, "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 118, "rate": 0.3, "band": 0, "deg": -9.0, "old": 1794824047}, "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}", "st": null, "last": {"t": 1794821676, "items": [{"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": null}, "pump": {"t": 1794823656, "old": 1794824556, "lost": 1794827256, "iob": 2.412, "m": {"k": "sleep", "w": "Sleep", "until": -1}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tir": null}, "watch": [{"at": 0, "expect": {"pump": true, "iob": 2.412, "iobText": "2.4", "iobOld": false, "iobAgo": 2, "mode": "sleep", "modeWord": "Sleep", "last": [{"k": "carbs", "a": 45.0}], "lastAgo": 35}}, {"name": "the phone out of reach: the pump's data turns old at its source's step (struck, its age beside it), its state goes", "at": 780, "expect": {"pump": true, "iobText": "2.4", "iobOld": true, "iobAgo": 15, "mode": null, "modeWord": null}}, {"name": "the phone out of reach: the pump's data lost (the card's no data): nothing of the pump", "at": 3480, "expect": {"pump": false, "iob": null, "iobOld": false, "mode": null}}]},
+    {"name": "a pump paused for 20 min of 30, 0.25u active; its source a minute behind", "phone": {"readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}, "pump": {"t": -60, "stale": 900, "lost": 3600, "iob": 0.25, "mode": {"k": "paused", "w": "Paused", "end": 600}}}, "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0, "old": 1794824057}, "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}", "st": {"k": "needed", "side": "low"}, "last": null, "pump": {"t": 1794823716, "old": 1794824616, "lost": 1794827316, "iob": 0.25, "m": {"k": "paused", "w": "Paused", "until": 1794824376}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tir": null}, "watch": [{"at": 0, "expect": {"pump": true, "iobText": "0.25", "iobOld": false, "iobAgo": 1, "mode": "paused", "modeWord": "Paused"}}, {"name": "the pause's set end: its state goes with the phone away (the phone's next message says what follows)", "at": 600, "expect": {"pump": true, "iobText": "0.25", "iobOld": false, "mode": null}}]},
+    {"name": "a pump whose source sends no active insulin (iLet): its state alone", "phone": {"readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}, "pump": {"t": -60, "stale": 900, "lost": 3600, "iob": null, "mode": {"k": "stopped", "w": "Stopped", "end": null}}}, "payload": {"v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0, "old": 1794824057}, "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}", "st": {"k": "needed", "side": "low"}, "last": null, "pump": {"t": 1794823716, "old": 1794824616, "lost": 1794827316, "iob": null, "m": {"k": "stopped", "w": "Stopped", "until": -1}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tir": null}, "watch": [{"at": 0, "expect": {"pump": true, "iob": null, "iobText": null, "mode": "stopped", "modeWord": "Stopped"}}]},
+    {
+      "name": "a 5-minute source (MiniMed's notification, 65 s late: #418): the value stays, with its trend, until the next reading is overdue, 7:05 after it, as on the card",
+      "phone": {"source": "minimed", "every": 300, "readings": [{"t": -20, "mgdl": 65, "rate": -1.2, "band": -1}], "status": {"k": "needed", "low": true}, "sensor": {"state": "active", "start": -864000, "end": 432000}},
+      "payload": {
+        "v": 7, "p": "face", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300],
+        "g": {"t": 1794823756, "v": 65, "rate": -1.2, "band": -1, "deg": 36.0, "old": 1794824182},
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
+        "st": {"k": "needed", "side": "low"}, "last": null,
+        "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
+        "tir": null
+      },
+      "watch": [
+        {"name": "at 5 min, where a source every minute stops: still late", "at": 281, "expect": {"freshness": "late", "age": 5.02}},
+        {"name": "its last second", "at": 405, "expect": {"freshness": "late", "age": 7.08}},
+        {"name": "the next reading is overdue: struck", "at": 406, "expect": {"freshness": "struck", "age": 7.1}},
+        {"name": "no value from 20 min, as every source", "at": 1181, "expect": {"freshness": "gone"}},
+        {"name": "the watch clock 2 min behind the phone: its last second is the same", "received": -120, "at": 285, "expect": {"freshness": "late"}},
+        {"name": "the watch clock 2 min behind the phone: struck at the same moment", "received": -120, "at": 286, "expect": {"freshness": "struck"}}
+      ]
+    }
   ],
   "app": [
     {
@@ -435,7 +458,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 120, "rate": 0.4, "band": 0, "deg": -12.0},
+        "g": {"t": 1794823746, "v": 120, "rate": 0.4, "band": 0, "deg": -12.0, "old": 1794824047},
         "hist": "~#xLNOPQRSTUUUVUVUTTSSQPONMKKJJHIHIHIJJKLMNOQQRTTTUVVUVUTTSQQPOMMKKJIIHHIHJLLMMMMMNNONOOPOPPQQPRQRQRRRRSRRSRRRRRRRRQQQPQPPPOOONONMNMMMLMLLLLLKLLKLLLLLLLMMLNMNNNNOOOPPPPQQQQQRRRRRRSRRSRRRRRRRQQQQPQPOPOOONNNMNMMLMLLLLLLK",
         "st": null,
         "ring": [],
@@ -485,7 +508,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0},
+        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
         "st": {"k": "needed", "side": "low"},
         "ring": [{"k": "very_low", "side": "low", "relaxed": false, "less": true}, {"k": "falling_fast", "side": "low", "relaxed": false, "less": false}],
@@ -503,7 +526,11 @@
         "ds": {"hours": 6, "marks": {"rapid": ["point", "amount"], "long": [], "carbs": ["point", "line", "amount", "time"], "note": ["point"]}, "side": false, "crown": false},
         "rep": [{"d": 1, "cov": 980, "b": [5, 65, 390, 300, 215, 25], "avg": 150, "gmi": 6.9, "cv": 40.0, "ok": 115}, null, null, null],
         "repD": 14
-      }
+      },
+      "watch": [
+        {"name": "a source every minute: its last second", "at": 270, "expect": {"freshness": "late", "ring": ["very_low", "falling_fast"]}},
+        {"name": "a source every minute: old, nothing rings", "at": 271, "expect": {"freshness": "struck", "ring": []}}
+      ]
     },
     {
       "name": "the same very low, the phone unlocked (in the person's hand): the phone alone says it, nothing rings on the wrist; the value, its colour and the pill stay (#248)",
@@ -535,7 +562,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0},
+        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
         "st": {"k": "needed", "side": "low"},
         "ring": [],
@@ -585,7 +612,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0},
+        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
         "st": {"k": "needed", "side": "low"},
         "ring": [{"k": "falling_fast", "side": "low", "relaxed": false, "less": false}],
@@ -627,7 +654,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794822276, "v": 141, "rate": null, "band": null, "deg": null},
+        "g": {"t": 1794822276, "v": 141, "rate": null, "band": null, "deg": null, "old": 1794822577},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
         "st": null,
         "ring": [{"k": "no_data", "side": "none", "relaxed": false, "less": false}],
@@ -688,7 +715,62 @@
         "repD": 14
       }
     },
-    {"name": "a pump user's full day: 12.6u active, Boost (+35%) for 30 more minutes, her doses exactly as dosed (1.725u, the 780G's 0.025 u steps)", "phone": {"readings": [{"t": -30, "mgdl": 120, "rate": 0.4, "band": 0}, {"t": -330, "mgdl": 123}, {"t": -630, "mgdl": 127}, {"t": -930, "mgdl": 130}, {"t": -1230, "mgdl": 133}, {"t": -1530, "mgdl": 136}, {"t": -1830, "mgdl": 139}, {"t": -2130, "mgdl": 142}, {"t": -2430, "mgdl": 145}, {"t": -2730, "mgdl": 147}, {"t": -3030, "mgdl": 150}, {"t": -3330, "mgdl": 152}, {"t": -3630, "mgdl": 154}, {"t": -3930, "mgdl": 155}, {"t": -4230, "mgdl": 157}, {"t": -4530, "mgdl": 158}, {"t": -4830, "mgdl": 159}, {"t": -5130, "mgdl": 160}, {"t": -5430, "mgdl": 160}, {"t": -5730, "mgdl": 160}, {"t": -6030, "mgdl": 160}, {"t": -6330, "mgdl": 159}, {"t": -6630, "mgdl": 159}, {"t": -6930, "mgdl": 158}, {"t": -7230, "mgdl": 156}, {"t": -7530, "mgdl": 155}, {"t": -7830, "mgdl": 153}, {"t": -8130, "mgdl": 151}, {"t": -8430, "mgdl": 149}, {"t": -8730, "mgdl": 147}, {"t": -9030, "mgdl": 144}, {"t": -9330, "mgdl": 141}, {"t": -9630, "mgdl": 138}, {"t": -9930, "mgdl": 135}, {"t": -10230, "mgdl": 132}, {"t": -10530, "mgdl": 129}, {"t": -10830, "mgdl": 126}, {"t": -11130, "mgdl": 122}, {"t": -11430, "mgdl": 119}, {"t": -11730, "mgdl": 116}, {"t": -12030, "mgdl": 112}, {"t": -12330, "mgdl": 109}, {"t": -12630, "mgdl": 106}, {"t": -12930, "mgdl": 103}, {"t": -13230, "mgdl": 100}, {"t": -13530, "mgdl": 97}, {"t": -13830, "mgdl": 94}, {"t": -14130, "mgdl": 92}, {"t": -14430, "mgdl": 90}, {"t": -14730, "mgdl": 88}, {"t": -15030, "mgdl": 86}, {"t": -15330, "mgdl": 84}, {"t": -15630, "mgdl": 83}, {"t": -15930, "mgdl": 82}, {"t": -16230, "mgdl": 81}, {"t": -16530, "mgdl": 80}, {"t": -16830, "mgdl": 80}, {"t": -17130, "mgdl": 80}, {"t": -17430, "mgdl": 80}, {"t": -17730, "mgdl": 81}, {"t": -18030, "mgdl": 82}, {"t": -18330, "mgdl": 83}, {"t": -18630, "mgdl": 84}, {"t": -18930, "mgdl": 86}, {"t": -19230, "mgdl": 87}, {"t": -19530, "mgdl": 90}, {"t": -19830, "mgdl": 92}, {"t": -20130, "mgdl": 94}, {"t": -20430, "mgdl": 97}, {"t": -20730, "mgdl": 100}, {"t": -21030, "mgdl": 103}, {"t": -21330, "mgdl": 106}, {"t": -21630, "mgdl": 109}, {"t": -21930, "mgdl": 112}, {"t": -22230, "mgdl": 115}, {"t": -22530, "mgdl": 119}, {"t": -22830, "mgdl": 122}, {"t": -23130, "mgdl": 125}, {"t": -23430, "mgdl": 129}, {"t": -23730, "mgdl": 132}, {"t": -24030, "mgdl": 135}, {"t": -24330, "mgdl": 138}, {"t": -24630, "mgdl": 141}, {"t": -24930, "mgdl": 144}, {"t": -25230, "mgdl": 146}, {"t": -25530, "mgdl": 149}, {"t": -25830, "mgdl": 151}, {"t": -26130, "mgdl": 153}, {"t": -26430, "mgdl": 155}, {"t": -26730, "mgdl": 156}, {"t": -27030, "mgdl": 158}, {"t": -27330, "mgdl": 159}, {"t": -27630, "mgdl": 159}, {"t": -27930, "mgdl": 160}, {"t": -28230, "mgdl": 160}, {"t": -28530, "mgdl": 160}, {"t": -28830, "mgdl": 160}, {"t": -29130, "mgdl": 159}, {"t": -29430, "mgdl": 158}, {"t": -29730, "mgdl": 157}, {"t": -30030, "mgdl": 155}, {"t": -30330, "mgdl": 154}, {"t": -30630, "mgdl": 152}, {"t": -30930, "mgdl": 150}, {"t": -31230, "mgdl": 148}, {"t": -31530, "mgdl": 145}, {"t": -31830, "mgdl": 142}, {"t": -32130, "mgdl": 139}, {"t": -32430, "mgdl": 136}, {"t": -32730, "mgdl": 133}, {"t": -33030, "mgdl": 130}, {"t": -33330, "mgdl": 127}, {"t": -33630, "mgdl": 124}, {"t": -33930, "mgdl": 120}, {"t": -34230, "mgdl": 117}, {"t": -34530, "mgdl": 114}, {"t": -34830, "mgdl": 110}, {"t": -35130, "mgdl": 107}, {"t": -35430, "mgdl": 104}, {"t": -35730, "mgdl": 101}, {"t": -36030, "mgdl": 98}, {"t": -36330, "mgdl": 96}, {"t": -36630, "mgdl": 93}, {"t": -36930, "mgdl": 91}, {"t": -37230, "mgdl": 88}, {"t": -37530, "mgdl": 87}, {"t": -37830, "mgdl": 85}, {"t": -38130, "mgdl": 83}, {"t": -38430, "mgdl": 82}, {"t": -38730, "mgdl": 81}, {"t": -39030, "mgdl": 81}, {"t": -39330, "mgdl": 80}, {"t": -39630, "mgdl": 80}, {"t": -39930, "mgdl": 80}, {"t": -40230, "mgdl": 81}, {"t": -40530, "mgdl": 81}, {"t": -40830, "mgdl": 82}, {"t": -41130, "mgdl": 83}, {"t": -41430, "mgdl": 85}, {"t": -41730, "mgdl": 87}, {"t": -42030, "mgdl": 89}, {"t": -42330, "mgdl": 91}, {"t": -42630, "mgdl": 93}, {"t": -42930, "mgdl": 96}, {"t": -43230, "mgdl": 99}, {"t": -43530, "mgdl": 101}, {"t": -43830, "mgdl": 104}, {"t": -44130, "mgdl": 108}, {"t": -44430, "mgdl": 111}, {"t": -44730, "mgdl": 114}, {"t": -45030, "mgdl": 117}, {"t": -45330, "mgdl": 121}, {"t": -45630, "mgdl": 124}, {"t": -45930, "mgdl": 127}, {"t": -46230, "mgdl": 131}, {"t": -46530, "mgdl": 134}, {"t": -46830, "mgdl": 137}, {"t": -47130, "mgdl": 140}, {"t": -47430, "mgdl": 143}, {"t": -47730, "mgdl": 145}, {"t": -48030, "mgdl": 148}, {"t": -48330, "mgdl": 150}, {"t": -48630, "mgdl": 152}, {"t": -48930, "mgdl": 154}, {"t": -49230, "mgdl": 156}, {"t": -49530, "mgdl": 157}, {"t": -49830, "mgdl": 158}, {"t": -50130, "mgdl": 159}, {"t": -50430, "mgdl": 160}, {"t": -50730, "mgdl": 160}, {"t": -51030, "mgdl": 160}, {"t": -51330, "mgdl": 160}, {"t": -51630, "mgdl": 159}, {"t": -51930, "mgdl": 158}, {"t": -52230, "mgdl": 157}, {"t": -52530, "mgdl": 156}, {"t": -52830, "mgdl": 155}, {"t": -53130, "mgdl": 153}, {"t": -53430, "mgdl": 151}, {"t": -53730, "mgdl": 148}, {"t": -54030, "mgdl": 146}, {"t": -54330, "mgdl": 143}, {"t": -54630, "mgdl": 141}, {"t": -54930, "mgdl": 138}, {"t": -55230, "mgdl": 135}, {"t": -55530, "mgdl": 131}, {"t": -55830, "mgdl": 128}, {"t": -56130, "mgdl": 125}, {"t": -56430, "mgdl": 122}, {"t": -56730, "mgdl": 118}, {"t": -57030, "mgdl": 115}, {"t": -57330, "mgdl": 112}, {"t": -57630, "mgdl": 108}, {"t": -57930, "mgdl": 105}, {"t": -58230, "mgdl": 102}, {"t": -58530, "mgdl": 99}, {"t": -58830, "mgdl": 97}, {"t": -59130, "mgdl": 94}, {"t": -59430, "mgdl": 92}, {"t": -59730, "mgdl": 89}, {"t": -60030, "mgdl": 87}, {"t": -60330, "mgdl": 85}, {"t": -60630, "mgdl": 84}, {"t": -60930, "mgdl": 83}, {"t": -61230, "mgdl": 82}, {"t": -61530, "mgdl": 81}, {"t": -61830, "mgdl": 80}, {"t": -62130, "mgdl": 80}, {"t": -62430, "mgdl": 80}, {"t": -62730, "mgdl": 80}, {"t": -63030, "mgdl": 81}, {"t": -63330, "mgdl": 82}, {"t": -63630, "mgdl": 83}, {"t": -63930, "mgdl": 84}, {"t": -64230, "mgdl": 86}, {"t": -64530, "mgdl": 88}, {"t": -64830, "mgdl": 90}, {"t": -65130, "mgdl": 92}, {"t": -65430, "mgdl": 95}, {"t": -65730, "mgdl": 97}, {"t": -66030, "mgdl": 100}, {"t": -66330, "mgdl": 103}, {"t": -66630, "mgdl": 106}, {"t": -66930, "mgdl": 109}, {"t": -67230, "mgdl": 113}, {"t": -67530, "mgdl": 116}, {"t": -67830, "mgdl": 119}, {"t": -68130, "mgdl": 123}, {"t": -68430, "mgdl": 126}, {"t": -68730, "mgdl": 129}, {"t": -69030, "mgdl": 132}, {"t": -69330, "mgdl": 136}, {"t": -69630, "mgdl": 139}, {"t": -69930, "mgdl": 141}, {"t": -70230, "mgdl": 144}, {"t": -70530, "mgdl": 147}, {"t": -70830, "mgdl": 149}, {"t": -71130, "mgdl": 151}, {"t": -71430, "mgdl": 153}, {"t": -71730, "mgdl": 155}, {"t": -72030, "mgdl": 157}, {"t": -72330, "mgdl": 158}, {"t": -72630, "mgdl": 159}, {"t": -72930, "mgdl": 159}, {"t": -73230, "mgdl": 160}, {"t": -73530, "mgdl": 160}, {"t": -73830, "mgdl": 160}, {"t": -74130, "mgdl": 159}, {"t": -74430, "mgdl": 159}, {"t": -74730, "mgdl": 158}, {"t": -75030, "mgdl": 157}, {"t": -75330, "mgdl": 155}, {"t": -75630, "mgdl": 153}, {"t": -75930, "mgdl": 152}, {"t": -76230, "mgdl": 149}, {"t": -76530, "mgdl": 147}, {"t": -76830, "mgdl": 144}, {"t": -77130, "mgdl": 142}, {"t": -77430, "mgdl": 139}, {"t": -77730, "mgdl": 136}, {"t": -78030, "mgdl": 133}, {"t": -78330, "mgdl": 130}, {"t": -78630, "mgdl": 126}, {"t": -78930, "mgdl": 123}, {"t": -79230, "mgdl": 120}, {"t": -79530, "mgdl": 116}, {"t": -79830, "mgdl": 113}, {"t": -80130, "mgdl": 110}, {"t": -80430, "mgdl": 107}, {"t": -80730, "mgdl": 103}, {"t": -81030, "mgdl": 101}, {"t": -81330, "mgdl": 98}, {"t": -81630, "mgdl": 95}, {"t": -81930, "mgdl": 92}, {"t": -82230, "mgdl": 90}, {"t": -82530, "mgdl": 88}, {"t": -82830, "mgdl": 86}, {"t": -83130, "mgdl": 84}, {"t": -83430, "mgdl": 83}, {"t": -83730, "mgdl": 82}, {"t": -84030, "mgdl": 81}, {"t": -84330, "mgdl": 80}, {"t": -84630, "mgdl": 80}, {"t": -84930, "mgdl": 80}, {"t": -85230, "mgdl": 80}, {"t": -85530, "mgdl": 81}, {"t": -85830, "mgdl": 81}, {"t": -86130, "mgdl": 82}, {"t": -86430, "mgdl": 84}], "quiet": {"rapidS": 3600, "carbsS": 900}, "treatments": [{"id": "a16f1c2b-0d3e-4c5f-8a7b-0123456789a1", "k": "carbs", "a": 45, "t": -2100}, {"id": "a26f1c2b-0d3e-4c5f-8a7b-0123456789a2", "k": "rapid", "a": 4.5, "t": -2100}, {"id": "a36f1c2b-0d3e-4c5f-8a7b-0123456789a3", "k": "note", "a": 0, "t": -60}, {"id": "a46f1c2b-0d3e-4c5f-8a7b-0123456789a4", "k": "rapid", "a": 10, "t": -100, "del": true}, {"id": "a56f1c2b-0d3e-4c5f-8a7b-0123456789a5", "k": "rapid", "a": 1.725, "t": -20000}, {"id": "a66f1c2b-0d3e-4c5f-8a7b-0123456789a6", "k": "long", "a": 14, "t": -50000}, {"id": "a76f1c2b-0d3e-4c5f-8a7b-0123456789a7", "k": "carbs", "a": 30, "t": -90000}, {"id": "a86f1c2b-0d3e-4c5f-8a7b-0123456789a8", "k": "long", "a": 14, "t": -129600}, {"id": "a96f1c2b-0d3e-4c5f-8a7b-0123456789a9", "k": "carbs", "a": 45, "t": -172800}, {"id": "b16f1c2b-0d3e-4c5f-8a7b-0123456789b1", "k": "rapid", "a": 4.5, "t": -259200}, {"id": "b26f1c2b-0d3e-4c5f-8a7b-0123456789b2", "k": "carbs", "a": 30, "t": -259300}, {"id": "b36f1c2b-0d3e-4c5f-8a7b-0123456789b3", "k": "rapid", "a": 4.5, "t": -432000}, {"id": "b46f1c2b-0d3e-4c5f-8a7b-0123456789b4", "k": "rapid", "a": 3, "t": -518400}, {"id": "b56f1c2b-0d3e-4c5f-8a7b-0123456789b5", "k": "rapid", "a": 6, "t": -691200}, {"id": "b66f1c2b-0d3e-4c5f-8a7b-0123456789b6", "k": "long", "a": 12, "t": -3456000}], "sensor": {"state": "active", "start": -864000, "end": 432000}, "metrics": {"86400": {"tir": [0.0, 0.021, 0.512, 0.31, 0.142, 0.015], "coverage": 0.98, "mean": 132.4, "sd": 38.0}, "604800": {"tir": [0.004, 0.03, 0.48, 0.3, 0.16, 0.026], "coverage": 0.91, "mean": 138.9, "sd": 44.1}, "1209600": {"tir": [0.005, 0.03, 0.47, 0.3, 0.165, 0.03], "coverage": 0.88, "mean": 141.2, "sd": 46.0}, "2592000": {"tir": [0.006, 0.032, 0.46, 0.3, 0.17, 0.032], "coverage": 0.6, "mean": 143.0, "sd": 47.0}}, "slots": [{"k": "tir", "w": 86400, "dim": true}, {"k": "tir", "w": 604800, "dim": true}, {"k": "gmi", "w": 1209600, "dim": true}], "open": true, "addQuiet": {"rapid": 60, "carbs": 15}, "kinds": {"reading": 120, "lowBelow": 70, "ringing": [], "pen": null, "pump": true}, "pump": {"t": -60, "stale": 900, "lost": 3600, "iob": 12.6, "mode": {"k": "more", "w": "+35%", "end": 1800}}}, "payload": {"v": 7, "p": "app", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 120, "rate": 0.4, "band": 0, "deg": -12.0}, "hist": "~#xLNOPQRSTUUUVUVUTTSSQPONMKKJJHIHIHIJJKLMNOQQRTTTUVVUVUTTSQQPOMMKKJIIHHIHJLLMMMMMNNONOOPOPPQQPRQRQRRRRSRRSRRRRRRRRQQQPQPPPOOONONMNMMMLMLLLLLKLLKLLLLLLLMMLNMNNNNOOOPPPPQQQQQRRRRRRSRRSRRRRRRRQQQQPQPOPOOONNNMNMMLMLLLLLLK", "st": null, "ring": [], "last": {"t": 1794821676, "items": [{"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": null}, "pump": {"t": 1794823716, "old": 1794824616, "lost": 1794827316, "iob": 12.6, "m": {"k": "more", "w": "+35%", "until": 1794825576}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tx": {"t": [1794773776, 1794803776, 1794821676, 1794821676], "k": ["long", "rapid", "carbs", "rapid"], "a": [14.0, 1.725, 45.0, 4.5], "i": ["a66f1c2b", "a56f1c2b", "a16f1c2b", "a26f1c2b"]}, "ranges": [{"w": 86400, "pct": 82, "b": [0, 21, 512, 310, 142, 15]}, {"w": 604800, "pct": 78, "b": [4, 30, 480, 300, 160, 26]}], "m": [{"k": "tir", "w": 86400, "v": 82, "dim": true, "r": "in", "b": [0, 21, 512, 310, 142, 15], "mark": "none"}, {"k": "tir", "w": 604800, "v": 78, "dim": true, "r": "in", "b": [4, 30, 480, 300, 160, 26], "mark": "none"}, {"k": "gmi", "w": 1209600, "v": 6.7, "dim": true}], "else": null, "ro": [2, 3, 1, 0, 4, 5], "log": {"order": ["carbs", "rapid", "long"], "rapid": {"last": 4.5, "usual": [1.725, 3.0, 4.5], "q": {"side": "high", "min": 60}}, "long": {"last": 14.0, "usual": [14.0], "q": null}, "carbs": {"last": 45.0, "usual": [30.0, 45.0], "q": {"side": "low", "min": 15}}}, "ds": {"hours": 12, "marks": {"rapid": ["point", "line", "amount", "time"], "long": ["point", "amount", "time"], "carbs": ["point"], "note": ["point"]}, "side": true, "crown": true}, "rep": [{"d": 1, "cov": 980, "b": [0, 21, 512, 310, 142, 15], "avg": 132, "gmi": 6.5, "cv": 28.7, "ok": 255}, {"d": 7, "cov": 910, "b": [4, 30, 480, 300, 160, 26], "avg": 139, "gmi": 6.6, "cv": 31.7, "ok": 255}, {"d": 14, "cov": 880, "b": [5, 30, 470, 300, 165, 30], "avg": 141, "gmi": 6.7, "cv": 32.6, "ok": 255}, {"d": 30, "cov": 600, "b": [6, 32, 460, 300, 170, 32], "avg": 143, "gmi": 6.7, "cv": 32.9, "ok": 255}], "repD": 14}}
+    {"name": "a pump user's full day: 12.6u active, Boost (+35%) for 30 more minutes, her doses exactly as dosed (1.725u, the 780G's 0.025 u steps)", "phone": {"readings": [{"t": -30, "mgdl": 120, "rate": 0.4, "band": 0}, {"t": -330, "mgdl": 123}, {"t": -630, "mgdl": 127}, {"t": -930, "mgdl": 130}, {"t": -1230, "mgdl": 133}, {"t": -1530, "mgdl": 136}, {"t": -1830, "mgdl": 139}, {"t": -2130, "mgdl": 142}, {"t": -2430, "mgdl": 145}, {"t": -2730, "mgdl": 147}, {"t": -3030, "mgdl": 150}, {"t": -3330, "mgdl": 152}, {"t": -3630, "mgdl": 154}, {"t": -3930, "mgdl": 155}, {"t": -4230, "mgdl": 157}, {"t": -4530, "mgdl": 158}, {"t": -4830, "mgdl": 159}, {"t": -5130, "mgdl": 160}, {"t": -5430, "mgdl": 160}, {"t": -5730, "mgdl": 160}, {"t": -6030, "mgdl": 160}, {"t": -6330, "mgdl": 159}, {"t": -6630, "mgdl": 159}, {"t": -6930, "mgdl": 158}, {"t": -7230, "mgdl": 156}, {"t": -7530, "mgdl": 155}, {"t": -7830, "mgdl": 153}, {"t": -8130, "mgdl": 151}, {"t": -8430, "mgdl": 149}, {"t": -8730, "mgdl": 147}, {"t": -9030, "mgdl": 144}, {"t": -9330, "mgdl": 141}, {"t": -9630, "mgdl": 138}, {"t": -9930, "mgdl": 135}, {"t": -10230, "mgdl": 132}, {"t": -10530, "mgdl": 129}, {"t": -10830, "mgdl": 126}, {"t": -11130, "mgdl": 122}, {"t": -11430, "mgdl": 119}, {"t": -11730, "mgdl": 116}, {"t": -12030, "mgdl": 112}, {"t": -12330, "mgdl": 109}, {"t": -12630, "mgdl": 106}, {"t": -12930, "mgdl": 103}, {"t": -13230, "mgdl": 100}, {"t": -13530, "mgdl": 97}, {"t": -13830, "mgdl": 94}, {"t": -14130, "mgdl": 92}, {"t": -14430, "mgdl": 90}, {"t": -14730, "mgdl": 88}, {"t": -15030, "mgdl": 86}, {"t": -15330, "mgdl": 84}, {"t": -15630, "mgdl": 83}, {"t": -15930, "mgdl": 82}, {"t": -16230, "mgdl": 81}, {"t": -16530, "mgdl": 80}, {"t": -16830, "mgdl": 80}, {"t": -17130, "mgdl": 80}, {"t": -17430, "mgdl": 80}, {"t": -17730, "mgdl": 81}, {"t": -18030, "mgdl": 82}, {"t": -18330, "mgdl": 83}, {"t": -18630, "mgdl": 84}, {"t": -18930, "mgdl": 86}, {"t": -19230, "mgdl": 87}, {"t": -19530, "mgdl": 90}, {"t": -19830, "mgdl": 92}, {"t": -20130, "mgdl": 94}, {"t": -20430, "mgdl": 97}, {"t": -20730, "mgdl": 100}, {"t": -21030, "mgdl": 103}, {"t": -21330, "mgdl": 106}, {"t": -21630, "mgdl": 109}, {"t": -21930, "mgdl": 112}, {"t": -22230, "mgdl": 115}, {"t": -22530, "mgdl": 119}, {"t": -22830, "mgdl": 122}, {"t": -23130, "mgdl": 125}, {"t": -23430, "mgdl": 129}, {"t": -23730, "mgdl": 132}, {"t": -24030, "mgdl": 135}, {"t": -24330, "mgdl": 138}, {"t": -24630, "mgdl": 141}, {"t": -24930, "mgdl": 144}, {"t": -25230, "mgdl": 146}, {"t": -25530, "mgdl": 149}, {"t": -25830, "mgdl": 151}, {"t": -26130, "mgdl": 153}, {"t": -26430, "mgdl": 155}, {"t": -26730, "mgdl": 156}, {"t": -27030, "mgdl": 158}, {"t": -27330, "mgdl": 159}, {"t": -27630, "mgdl": 159}, {"t": -27930, "mgdl": 160}, {"t": -28230, "mgdl": 160}, {"t": -28530, "mgdl": 160}, {"t": -28830, "mgdl": 160}, {"t": -29130, "mgdl": 159}, {"t": -29430, "mgdl": 158}, {"t": -29730, "mgdl": 157}, {"t": -30030, "mgdl": 155}, {"t": -30330, "mgdl": 154}, {"t": -30630, "mgdl": 152}, {"t": -30930, "mgdl": 150}, {"t": -31230, "mgdl": 148}, {"t": -31530, "mgdl": 145}, {"t": -31830, "mgdl": 142}, {"t": -32130, "mgdl": 139}, {"t": -32430, "mgdl": 136}, {"t": -32730, "mgdl": 133}, {"t": -33030, "mgdl": 130}, {"t": -33330, "mgdl": 127}, {"t": -33630, "mgdl": 124}, {"t": -33930, "mgdl": 120}, {"t": -34230, "mgdl": 117}, {"t": -34530, "mgdl": 114}, {"t": -34830, "mgdl": 110}, {"t": -35130, "mgdl": 107}, {"t": -35430, "mgdl": 104}, {"t": -35730, "mgdl": 101}, {"t": -36030, "mgdl": 98}, {"t": -36330, "mgdl": 96}, {"t": -36630, "mgdl": 93}, {"t": -36930, "mgdl": 91}, {"t": -37230, "mgdl": 88}, {"t": -37530, "mgdl": 87}, {"t": -37830, "mgdl": 85}, {"t": -38130, "mgdl": 83}, {"t": -38430, "mgdl": 82}, {"t": -38730, "mgdl": 81}, {"t": -39030, "mgdl": 81}, {"t": -39330, "mgdl": 80}, {"t": -39630, "mgdl": 80}, {"t": -39930, "mgdl": 80}, {"t": -40230, "mgdl": 81}, {"t": -40530, "mgdl": 81}, {"t": -40830, "mgdl": 82}, {"t": -41130, "mgdl": 83}, {"t": -41430, "mgdl": 85}, {"t": -41730, "mgdl": 87}, {"t": -42030, "mgdl": 89}, {"t": -42330, "mgdl": 91}, {"t": -42630, "mgdl": 93}, {"t": -42930, "mgdl": 96}, {"t": -43230, "mgdl": 99}, {"t": -43530, "mgdl": 101}, {"t": -43830, "mgdl": 104}, {"t": -44130, "mgdl": 108}, {"t": -44430, "mgdl": 111}, {"t": -44730, "mgdl": 114}, {"t": -45030, "mgdl": 117}, {"t": -45330, "mgdl": 121}, {"t": -45630, "mgdl": 124}, {"t": -45930, "mgdl": 127}, {"t": -46230, "mgdl": 131}, {"t": -46530, "mgdl": 134}, {"t": -46830, "mgdl": 137}, {"t": -47130, "mgdl": 140}, {"t": -47430, "mgdl": 143}, {"t": -47730, "mgdl": 145}, {"t": -48030, "mgdl": 148}, {"t": -48330, "mgdl": 150}, {"t": -48630, "mgdl": 152}, {"t": -48930, "mgdl": 154}, {"t": -49230, "mgdl": 156}, {"t": -49530, "mgdl": 157}, {"t": -49830, "mgdl": 158}, {"t": -50130, "mgdl": 159}, {"t": -50430, "mgdl": 160}, {"t": -50730, "mgdl": 160}, {"t": -51030, "mgdl": 160}, {"t": -51330, "mgdl": 160}, {"t": -51630, "mgdl": 159}, {"t": -51930, "mgdl": 158}, {"t": -52230, "mgdl": 157}, {"t": -52530, "mgdl": 156}, {"t": -52830, "mgdl": 155}, {"t": -53130, "mgdl": 153}, {"t": -53430, "mgdl": 151}, {"t": -53730, "mgdl": 148}, {"t": -54030, "mgdl": 146}, {"t": -54330, "mgdl": 143}, {"t": -54630, "mgdl": 141}, {"t": -54930, "mgdl": 138}, {"t": -55230, "mgdl": 135}, {"t": -55530, "mgdl": 131}, {"t": -55830, "mgdl": 128}, {"t": -56130, "mgdl": 125}, {"t": -56430, "mgdl": 122}, {"t": -56730, "mgdl": 118}, {"t": -57030, "mgdl": 115}, {"t": -57330, "mgdl": 112}, {"t": -57630, "mgdl": 108}, {"t": -57930, "mgdl": 105}, {"t": -58230, "mgdl": 102}, {"t": -58530, "mgdl": 99}, {"t": -58830, "mgdl": 97}, {"t": -59130, "mgdl": 94}, {"t": -59430, "mgdl": 92}, {"t": -59730, "mgdl": 89}, {"t": -60030, "mgdl": 87}, {"t": -60330, "mgdl": 85}, {"t": -60630, "mgdl": 84}, {"t": -60930, "mgdl": 83}, {"t": -61230, "mgdl": 82}, {"t": -61530, "mgdl": 81}, {"t": -61830, "mgdl": 80}, {"t": -62130, "mgdl": 80}, {"t": -62430, "mgdl": 80}, {"t": -62730, "mgdl": 80}, {"t": -63030, "mgdl": 81}, {"t": -63330, "mgdl": 82}, {"t": -63630, "mgdl": 83}, {"t": -63930, "mgdl": 84}, {"t": -64230, "mgdl": 86}, {"t": -64530, "mgdl": 88}, {"t": -64830, "mgdl": 90}, {"t": -65130, "mgdl": 92}, {"t": -65430, "mgdl": 95}, {"t": -65730, "mgdl": 97}, {"t": -66030, "mgdl": 100}, {"t": -66330, "mgdl": 103}, {"t": -66630, "mgdl": 106}, {"t": -66930, "mgdl": 109}, {"t": -67230, "mgdl": 113}, {"t": -67530, "mgdl": 116}, {"t": -67830, "mgdl": 119}, {"t": -68130, "mgdl": 123}, {"t": -68430, "mgdl": 126}, {"t": -68730, "mgdl": 129}, {"t": -69030, "mgdl": 132}, {"t": -69330, "mgdl": 136}, {"t": -69630, "mgdl": 139}, {"t": -69930, "mgdl": 141}, {"t": -70230, "mgdl": 144}, {"t": -70530, "mgdl": 147}, {"t": -70830, "mgdl": 149}, {"t": -71130, "mgdl": 151}, {"t": -71430, "mgdl": 153}, {"t": -71730, "mgdl": 155}, {"t": -72030, "mgdl": 157}, {"t": -72330, "mgdl": 158}, {"t": -72630, "mgdl": 159}, {"t": -72930, "mgdl": 159}, {"t": -73230, "mgdl": 160}, {"t": -73530, "mgdl": 160}, {"t": -73830, "mgdl": 160}, {"t": -74130, "mgdl": 159}, {"t": -74430, "mgdl": 159}, {"t": -74730, "mgdl": 158}, {"t": -75030, "mgdl": 157}, {"t": -75330, "mgdl": 155}, {"t": -75630, "mgdl": 153}, {"t": -75930, "mgdl": 152}, {"t": -76230, "mgdl": 149}, {"t": -76530, "mgdl": 147}, {"t": -76830, "mgdl": 144}, {"t": -77130, "mgdl": 142}, {"t": -77430, "mgdl": 139}, {"t": -77730, "mgdl": 136}, {"t": -78030, "mgdl": 133}, {"t": -78330, "mgdl": 130}, {"t": -78630, "mgdl": 126}, {"t": -78930, "mgdl": 123}, {"t": -79230, "mgdl": 120}, {"t": -79530, "mgdl": 116}, {"t": -79830, "mgdl": 113}, {"t": -80130, "mgdl": 110}, {"t": -80430, "mgdl": 107}, {"t": -80730, "mgdl": 103}, {"t": -81030, "mgdl": 101}, {"t": -81330, "mgdl": 98}, {"t": -81630, "mgdl": 95}, {"t": -81930, "mgdl": 92}, {"t": -82230, "mgdl": 90}, {"t": -82530, "mgdl": 88}, {"t": -82830, "mgdl": 86}, {"t": -83130, "mgdl": 84}, {"t": -83430, "mgdl": 83}, {"t": -83730, "mgdl": 82}, {"t": -84030, "mgdl": 81}, {"t": -84330, "mgdl": 80}, {"t": -84630, "mgdl": 80}, {"t": -84930, "mgdl": 80}, {"t": -85230, "mgdl": 80}, {"t": -85530, "mgdl": 81}, {"t": -85830, "mgdl": 81}, {"t": -86130, "mgdl": 82}, {"t": -86430, "mgdl": 84}], "quiet": {"rapidS": 3600, "carbsS": 900}, "treatments": [{"id": "a16f1c2b-0d3e-4c5f-8a7b-0123456789a1", "k": "carbs", "a": 45, "t": -2100}, {"id": "a26f1c2b-0d3e-4c5f-8a7b-0123456789a2", "k": "rapid", "a": 4.5, "t": -2100}, {"id": "a36f1c2b-0d3e-4c5f-8a7b-0123456789a3", "k": "note", "a": 0, "t": -60}, {"id": "a46f1c2b-0d3e-4c5f-8a7b-0123456789a4", "k": "rapid", "a": 10, "t": -100, "del": true}, {"id": "a56f1c2b-0d3e-4c5f-8a7b-0123456789a5", "k": "rapid", "a": 1.725, "t": -20000}, {"id": "a66f1c2b-0d3e-4c5f-8a7b-0123456789a6", "k": "long", "a": 14, "t": -50000}, {"id": "a76f1c2b-0d3e-4c5f-8a7b-0123456789a7", "k": "carbs", "a": 30, "t": -90000}, {"id": "a86f1c2b-0d3e-4c5f-8a7b-0123456789a8", "k": "long", "a": 14, "t": -129600}, {"id": "a96f1c2b-0d3e-4c5f-8a7b-0123456789a9", "k": "carbs", "a": 45, "t": -172800}, {"id": "b16f1c2b-0d3e-4c5f-8a7b-0123456789b1", "k": "rapid", "a": 4.5, "t": -259200}, {"id": "b26f1c2b-0d3e-4c5f-8a7b-0123456789b2", "k": "carbs", "a": 30, "t": -259300}, {"id": "b36f1c2b-0d3e-4c5f-8a7b-0123456789b3", "k": "rapid", "a": 4.5, "t": -432000}, {"id": "b46f1c2b-0d3e-4c5f-8a7b-0123456789b4", "k": "rapid", "a": 3, "t": -518400}, {"id": "b56f1c2b-0d3e-4c5f-8a7b-0123456789b5", "k": "rapid", "a": 6, "t": -691200}, {"id": "b66f1c2b-0d3e-4c5f-8a7b-0123456789b6", "k": "long", "a": 12, "t": -3456000}], "sensor": {"state": "active", "start": -864000, "end": 432000}, "metrics": {"86400": {"tir": [0.0, 0.021, 0.512, 0.31, 0.142, 0.015], "coverage": 0.98, "mean": 132.4, "sd": 38.0}, "604800": {"tir": [0.004, 0.03, 0.48, 0.3, 0.16, 0.026], "coverage": 0.91, "mean": 138.9, "sd": 44.1}, "1209600": {"tir": [0.005, 0.03, 0.47, 0.3, 0.165, 0.03], "coverage": 0.88, "mean": 141.2, "sd": 46.0}, "2592000": {"tir": [0.006, 0.032, 0.46, 0.3, 0.17, 0.032], "coverage": 0.6, "mean": 143.0, "sd": 47.0}}, "slots": [{"k": "tir", "w": 86400, "dim": true}, {"k": "tir", "w": 604800, "dim": true}, {"k": "gmi", "w": 1209600, "dim": true}], "open": true, "addQuiet": {"rapid": 60, "carbs": 15}, "kinds": {"reading": 120, "lowBelow": 70, "ringing": [], "pen": null, "pump": true}, "pump": {"t": -60, "stale": 900, "lost": 3600, "iob": 12.6, "mode": {"k": "more", "w": "+35%", "end": 1800}}}, "payload": {"v": 7, "p": "app", "sent": 1794823776, "unit": "mgdl", "bands": [55, 70, 140, 180, 250, 300], "g": {"t": 1794823746, "v": 120, "rate": 0.4, "band": 0, "deg": -12.0, "old": 1794824047}, "hist": "~#xLNOPQRSTUUUVUVUTTSSQPONMKKJJHIHIHIJJKLMNOQQRTTTUVVUVUTTSQQPOMMKKJIIHHIHJLLMMMMMNNONOOPOPPQQPRQRQRRRRSRRSRRRRRRRRQQQPQPPPOOONONMNMMMLMLLLLLKLLKLLLLLLLMMLNMNNNNOOOPPPPQQQQQRRRRRRSRRSRRRRRRRQQQQPQPOPOOONNNMNMMLMLLLLLLK", "st": null, "ring": [], "last": {"t": 1794821676, "items": [{"k": "carbs", "a": 45.0, "t": 1794821676, "m": 1794822576}], "until": 1794825276, "next": null}, "pump": {"t": 1794823716, "old": 1794824616, "lost": 1794827316, "iob": 12.6, "m": {"k": "more", "w": "+35%", "until": 1794825576}}, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976}, "tx": {"t": [1794773776, 1794803776, 1794821676, 1794821676], "k": ["long", "rapid", "carbs", "rapid"], "a": [14.0, 1.725, 45.0, 4.5], "i": ["a66f1c2b", "a56f1c2b", "a16f1c2b", "a26f1c2b"]}, "ranges": [{"w": 86400, "pct": 82, "b": [0, 21, 512, 310, 142, 15]}, {"w": 604800, "pct": 78, "b": [4, 30, 480, 300, 160, 26]}], "m": [{"k": "tir", "w": 86400, "v": 82, "dim": true, "r": "in", "b": [0, 21, 512, 310, 142, 15], "mark": "none"}, {"k": "tir", "w": 604800, "v": 78, "dim": true, "r": "in", "b": [4, 30, 480, 300, 160, 26], "mark": "none"}, {"k": "gmi", "w": 1209600, "v": 6.7, "dim": true}], "else": null, "ro": [2, 3, 1, 0, 4, 5], "log": {"order": ["carbs", "rapid", "long"], "rapid": {"last": 4.5, "usual": [1.725, 3.0, 4.5], "q": {"side": "high", "min": 60}}, "long": {"last": 14.0, "usual": [14.0], "q": null}, "carbs": {"last": 45.0, "usual": [30.0, 45.0], "q": {"side": "low", "min": 15}}}, "ds": {"hours": 12, "marks": {"rapid": ["point", "line", "amount", "time"], "long": ["point", "amount", "time"], "carbs": ["point"], "note": ["point"]}, "side": true, "crown": true}, "rep": [{"d": 1, "cov": 980, "b": [0, 21, 512, 310, 142, 15], "avg": 132, "gmi": 6.5, "cv": 28.7, "ok": 255}, {"d": 7, "cov": 910, "b": [4, 30, 480, 300, 160, 26], "avg": 139, "gmi": 6.6, "cv": 31.7, "ok": 255}, {"d": 14, "cov": 880, "b": [5, 30, 470, 300, 165, 30], "avg": 141, "gmi": 6.7, "cv": 32.6, "ok": 255}, {"d": 30, "cov": 600, "b": [6, 32, 460, 300, 170, 32], "avg": 143, "gmi": 6.7, "cv": 32.9, "ok": 255}], "repD": 14}},
+    {
+      "name": "the same very low from a 5-minute source (Nightscout, up to 2 min late: #418): the wrist goes on ringing until the next reading is overdue, 8 min after it",
+      "phone": {
+        "source": "nightscout", "every": 300,
+        "readings": [
+          {"t": -30, "mgdl": 52, "rate": -2.3, "band": -2}, {"t": -330, "mgdl": 59}, {"t": -630, "mgdl": 59}, {"t": -930, "mgdl": 58},
+          {"t": -1230, "mgdl": 57}, {"t": -1530, "mgdl": 57}, {"t": -1830, "mgdl": 56}, {"t": -2130, "mgdl": 56},
+          {"t": -2430, "mgdl": 55}, {"t": -2730, "mgdl": 55}, {"t": -3030, "mgdl": 54}, {"t": -3330, "mgdl": 54},
+          {"t": -3630, "mgdl": 53}
+        ],
+        "status": {"k": "needed", "low": true},
+        "alerts": ["falling_fast", "very_low"],
+        "sensor": {"state": "active", "start": -864000, "end": 432000},
+        "metrics": {"86400": {"tir": [0.005, 0.065, 0.39, 0.3, 0.215, 0.025], "coverage": 0.98, "mean": 150.0, "sd": 60.0}},
+        "slots": [{"k": "tir", "w": 86400, "dim": false}, {"k": "avg", "w": 1209600, "dim": true}],
+        "ringRange": "tight",
+        "open": true, "addQuiet": {"carbs": 15},
+        "kinds": {"reading": 52, "lowBelow": 70, "ringing": ["falling_fast", "very_low"], "pen": null},
+        "graphHours": 6,
+        "marks": {"rapid": ["point", "amount"], "long": [], "carbs": ["point", "line", "amount", "time"], "note": ["point"]},
+        "side": false,
+        "crown": false,
+        "sides": [{"kind": "very_low", "relaxMin": 0, "canLess": true}]
+      },
+      "payload": {
+        "v": 7,
+        "p": "app",
+        "sent": 1794823776,
+        "unit": "mgdl",
+        "bands": [55, 70, 140, 180, 250, 300],
+        "g": {"t": 1794823746, "v": 52, "rate": -2.3, "band": -2, "deg": 69.0, "old": 1794824227},
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}~#XPOPOPOPOPPO",
+        "st": {"k": "needed", "side": "low"},
+        "ring": [{"k": "very_low", "side": "low", "relaxed": false, "less": true}, {"k": "falling_fast", "side": "low", "relaxed": false, "less": false}],
+        "last": null,
+        "pump": null, "sensor": {"s": "active", "start": 1793959776, "end": 1795255776, "warn": 1795226976},
+        "tx": {"t": [], "k": [], "a": [], "i": []},
+        "ranges": [{"w": 86400, "pct": 69, "b": [5, 65, 390, 300, 215, 25]}, null],
+        "m": [
+          {"k": "tir", "w": 86400, "v": 39, "dim": false, "r": "tight", "b": [5, 65, 390, 300, 215, 25], "mark": "none"},
+          {"k": "avg", "w": 1209600, "v": null, "dim": true}
+        ],
+        "else": null,
+        "ro": [2, 3, 1, 0, 4, 5],
+        "log": {"order": ["carbs", "rapid", "long"], "rapid": {"last": null, "usual": [], "q": null}, "long": {"last": null, "usual": [], "q": null}, "carbs": {"last": null, "usual": [], "q": {"side": "low", "min": 15}}},
+        "ds": {"hours": 6, "marks": {"rapid": ["point", "amount"], "long": [], "carbs": ["point", "line", "amount", "time"], "note": ["point"]}, "side": false, "crown": false},
+        "rep": [{"d": 1, "cov": 980, "b": [5, 65, 390, 300, 215, 25], "avg": 150, "gmi": 6.9, "cv": 40.0, "ok": 115}, null, null, null],
+        "repD": 14
+      },
+      "watch": [
+        {"name": "at 5 min, where a source every minute stops: it still rings", "at": 271, "expect": {"freshness": "late", "ring": ["very_low", "falling_fast"]}},
+        {"name": "its last second", "at": 450, "expect": {"freshness": "late", "ring": ["very_low", "falling_fast"]}},
+        {"name": "the next reading is overdue: nothing rings (the phone says what follows)", "at": 451, "expect": {"freshness": "struck", "ring": []}}
+      ]
+    }
   ],
   "field": [
     {
@@ -714,7 +796,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0},
+        "g": {"t": 1794823746, "v": 112, "rate": 0.4, "band": 0, "deg": -12.0, "old": 1794824047},
         "hist": "~$&QSUWXXWUSPMKIHGHIJKLMMOPPPPPPQPPQPQ",
         "st": null,
         "ring": []
@@ -740,11 +822,15 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0},
+        "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}~%|ONONONNNNON",
         "st": {"k": "taken", "side": "high", "until": 1794826476},
         "ring": [{"k": "very_high", "side": "high", "relaxed": true, "less": false}, {"k": "rising_fast", "side": "high", "relaxed": false, "less": true}]
-      }
+      },
+      "watch": [
+        {"name": "a source every minute: its last second", "at": 270, "expect": {"freshness": "late", "ring": ["very_high", "rising_fast"]}},
+        {"name": "a source every minute: old, nothing rings", "at": 271, "expect": {"freshness": "struck", "ring": []}}
+      ]
     },
     {
       "name": "the same very high, the phone unlocked: the field says nothing (#248)",
@@ -767,7 +853,7 @@
         "sent": 1794823776,
         "unit": "mgdl",
         "bands": [55, 70, 140, 180, 250, 300],
-        "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0},
+        "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0, "old": 1794824047},
         "hist": "}}}}}}}}}}}}}}}}}}}}}}}}~%|ONONONNNNON",
         "st": {"k": "taken", "side": "high", "until": 1794826476},
         "ring": []
@@ -791,6 +877,38 @@
         "st": null,
         "ring": []
       }
+    },
+    {
+      "name": "the same very high from a 5-minute sensor on this phone (Dexcom G7: #418): late, ringing and in the activity's file until the next reading is overdue, 7 min after it",
+      "phone": {
+        "source": "dexcom-g7", "every": 300,
+        "readings": [
+          {"t": -30, "mgdl": 268, "rate": 2.1, "band": 2}, {"t": -330, "mgdl": 263}, {"t": -630, "mgdl": 264}, {"t": -930, "mgdl": 264},
+          {"t": -1230, "mgdl": 265}, {"t": -1530, "mgdl": 266}, {"t": -1830, "mgdl": 267}, {"t": -2130, "mgdl": 268},
+          {"t": -2430, "mgdl": 268}, {"t": -2730, "mgdl": 269}, {"t": -3030, "mgdl": 269}, {"t": -3330, "mgdl": 270},
+          {"t": -3630, "mgdl": 270}
+        ],
+        "status": {"k": "taken", "kind": "rapid", "at": -900, "until": 2700},
+        "alerts": ["rising_fast", "very_high"],
+        "sensor": {"state": "active", "start": -864000, "end": 432000},
+        "sides": [{"kind": "very_high", "relaxMin": 30, "canLess": false}, {"kind": "rising_fast", "relaxMin": 0, "canLess": true}]
+      },
+      "payload": {
+        "v": 7,
+        "p": "field",
+        "sent": 1794823776,
+        "unit": "mgdl",
+        "bands": [55, 70, 140, 180, 250, 300],
+        "g": {"t": 1794823746, "v": 268, "rate": 2.1, "band": 2, "deg": -63.0, "old": 1794824167},
+        "hist": "}}}}}}}}}}}}}}}}}}}}}}}}~%|ONONONNNNON",
+        "st": {"k": "taken", "side": "high", "until": 1794826476},
+        "ring": [{"k": "very_high", "side": "high", "relaxed": true, "less": false}, {"k": "rising_fast", "side": "high", "relaxed": false, "less": true}]
+      },
+      "watch": [
+        {"name": "at 5 min, where a source every minute stops: it still rings", "at": 271, "expect": {"freshness": "late", "ring": ["very_high", "rising_fast"]}},
+        {"name": "its last second", "at": 390, "expect": {"freshness": "late", "ring": ["very_high", "rising_fast"]}},
+        {"name": "the next reading is overdue: nothing rings", "at": 391, "expect": {"freshness": "struck", "ring": []}}
+      ]
     }
   ],
   "hist": {
