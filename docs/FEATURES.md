@@ -415,7 +415,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     §11; its summary suggests it when a watch's app is on the phone: Wear OS, Pixel Watch, Galaxy Wearable, Pebble, Gravel, microPebble or
     Gadgetbridge (`WatchApps`); also on Settings › Status bar as *Alerts in the notification*, the other way round): none of these
     sends an ongoing notification to the watch, so each alert is then also a notification of its own (these rules, one slot
-    per group) and the glucose notification carries none. The same whenever Android doesn't show the glucose
+    per group) and the glucose notification carries none ([on a Pebble](#alerts-on-a-pebble-android)). The same whenever Android doesn't show the glucose
     notification (its channel, its group or all of Sukrara's notifications turned off: *Nothing* on that page; Android
     drops every post on it): what is up moves there at once, silently. The plain
     alert and *Monitoring problems* stay separate (the safety net). A ring is drawn as the card even with the screen
@@ -484,6 +484,26 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *Remind less*; goes back in range) · *held back, waiting for a glucose* → rings if it lasts, gone if not; the *No data* of this device rings
   meanwhile if it is on and due.
 - Default sound pack: Quest, a different variant each time, no per-kind packs; followers mirror the wearer by default.
+
+## Alerts on a Pebble (Android)
+
+Sukrara's alerts on a watch whose app reads the phone's notifications itself: Pebble's own app, Gravel, microPebble, and Gadgetbridge with
+all its watches (#417; the reasons, and what was left out, are in [36 §15](36-glucose-notification.md); `WatchReaders`, `AlertNotifier.forWatch`; tests `AlertsOnAWatchTest`, over those apps' real rules, and `WatchAppSuggestionTest`). Nothing is installed on the watch.
+Read in their source; **not tried on a watch yet**.
+
+- *The person*: a low at night or with the phone in a bag. The watch says it, once for each ring, and answers it without the phone.
+- They need Settings › Alerts › *Separate alert notifications*, whose summary asks for it when one of these apps is on the phone.
+- **One buzz for each ring.** These apps take every changed text for a new notification, and one that says the same for no news. So what the
+  phone updates without sound (the value now, *Remind less*, a milder kind) stays on the phone, which shows the glucose of now as ever, and
+  a repeat is a new notification: a low that is still 62 buzzes again. The watch says the value and the time of the last ring, and never has two
+  of an alert.
+- On every other phone the notifications are exactly what they were, and also with a Wear OS or Samsung watch app installed beside one of these.
+- **A watch that was out of reach** isn't sent the alert it missed. It gets the next ring, which for a low comes every 5 minutes.
+- **States and exits**: *up on the watch* → *Mute* or *Remind less* there or on the phone, *Dismiss* there (Pebble: seen, as a swipe on the
+  phone), back in range, or a swipe on the phone; each takes it off the watch, but *Remind less*, which leaves it. *Muted* → the note *Lows muted*
+  with **Unmute** is on the phone, in the app and never on the watch, where it would buzz. *Not wanted on the watch* → *Separate alert
+  notifications* off (the alert is in the glucose notification again), or Sukrara off in the watch's app. **On Gadgetbridge** *Dismiss* takes it off the watch
+  only, once the value has moved; and the alert may leave the watch early, when another notification goes from the phone: it knows a notification by when it was last posted. A pump alarm that began before the last alert doesn't reach it, by its own rule for old times.
 
 ## Treatments
 

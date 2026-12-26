@@ -360,9 +360,13 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     nobody has stopped it. The person
     turned the glucose notification's channel off: Android drops every post on it, so the alerts are notifications of
     their own then, as with *Separate alert notifications* (below), what is up moved there at once, silently. With the monitoring service dead the alert's ring posts the same id itself (the service adopts it on its
-    start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's companion
-    app is installed): Wear OS never bridges an ongoing notification, so then every alert is also a notification of its
-    own (as before #36: one slot per group, these rules), and the glucose notification shows no alert. The plain alert
+    start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's
+    app is installed: Wear OS, Samsung, Pebble, Gadgetbridge): none of them sends an ongoing notification to the watch, so then every alert is
+    also a notification of its own (as before #36: one slot per group, these rules), and the glucose notification shows no alert.
+    **A watch whose app reads the notifications itself** (Pebble's, Gravel, microPebble, Gadgetbridge with *notification access*, none of
+    Android's own bridges installed: `WatchReaders`; #417, docs/36 §15) buzzes once for each ring: such an app takes a changed
+    text for news and one that says the same for none, so a post without sound is for the phone only (`FLAG_LOCAL_ONLY`), and one that
+    rings is a new notification, the last one removed first. It never gets the muted note. No other phone's posts change. The plain alert
     and the *Monitoring problems* notice (§6) stay notifications of their own, the safety net. Android's Live Update
     guidance lists "alerts" as an inappropriate use; it is guidance, not enforced (docs/36 §8.4), and a monitoring Live
     Update whose state turns urgent is not a promotion to grab attention. The Mac has no ongoing notification (the

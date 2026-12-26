@@ -4,4 +4,5 @@ kind: fix
 features: [alerts.separate]
 ---
 - **Alerts reach a Pebble.** With Pebble's app, Gravel, microPebble or Gadgetbridge on the phone, Settings › Alerts now suggests *Separate alert
-  notifications*, without which a watch gets hardly any of Sukrara's alerts (#417).
+  notifications*, without which a watch gets hardly any of Sukrara's alerts. With it on, the watch buzzes once for each ring and not every time the
+  glucose moves, and a repeat always buzzes (#417).
