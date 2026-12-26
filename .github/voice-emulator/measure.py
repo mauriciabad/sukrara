@@ -549,43 +549,47 @@ def sensor_ends():
     return int(t) // 60 * 60
 
 
-def google_window():
-    sh("am start -a android.speech.action.RECOGNIZE_SPEECH --es android.speech.extra.LANGUAGE_MODEL free_form")
+OTHER = "other.listens/other.Other"
 
 
 def part_other():
-    """C: the form was never open; another app listens, by Google's own voice window."""
-    say("Google's voice window:", sh("am start -a android.speech.action.RECOGNIZE_SPEECH --es android.speech.extra.LANGUAGE_MODEL free_form").strip()[:200])
-    t = now()
-    time.sleep(2.5)
-    picture("google-window")
-    time.sleep(8)
-    say("its focus:", [(round(f[0] - t, 2), *f[1:4]) for f in focus(t - 1)])
+    """C: the form was never open; another app listens, by the phone's speech service (.github/voice-emulator/other), as voice typing does."""
+    say(adb("install", "-g", sys.argv[4], timeout=100).strip()[-60:])
+
+    def proof():
+        front = re.search(r"(?:mResumedActivity|ResumedActivity|topResumedActivity)\S*[:=].*?(\S+/\S+)", sh("dumpsys activity activities"))
+        return f"in front: {front[1] if front else '?'}"
+
     quiet()
     settled()
     at = boundary(20)
     debug("SYNTHETIC --ez on true --ei cycle 120")
     until(at - 3)
-    google_window()
+    t = now()
+    sh(f"am start -n {OTHER}")
+    got = wait_for(exclusive, t, 2.4)
+    say("the other app's focus:", got)
     until(at - 0.2)
-    measure("very low, Google's voice window listens", at - 4, at=at)
-    picture("google-window-very-low")
+    measure("very low, another app listens", at - 4, 12, proof, at)
+    picture("other-very-low")
+    sh("am force-stop other.listens")
     quiet()
     time.sleep(60)
     last = sensor_ends()
-    until(last + 900 - 3)
+    until(last + 900 - 4)
     end = now() + 150
     while now() < end:
+        # begun anew every few seconds, so that it surely listens: a silence ends it after 5 s
         t = now()
-        google_window()
-        got = wait_for(lambda s: rung(t) or (now() - t > 3 and holder(now()) == "nobody" and [(0, "")]), t, 14)
-        if got and got[0][0]:
+        sh("am force-stop other.listens")
+        sh(f"am start -n {OTHER}")
+        got = wait_for(lambda s: rung(t), t, 6.5)
+        if got:
             say(f"it rang after {got[0][0] - last:.1f} s")
-            measure("Sensor ended, Google's voice window listens", got[0][0] - 4, 16)
-            picture("google-window-sensor")
+            measure("Sensor ended, another app listens", got[0][0] - 4, 16, proof)
+            picture("other-sensor")
             break
-        sh("input keyevent KEYCODE_BACK")
-        time.sleep(0.5)
+    sh("am force-stop other.listens")
 
 
 def part_phone():

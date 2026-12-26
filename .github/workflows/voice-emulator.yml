@@ -19,15 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [repeats, sensor]
-        build: [without, with]
+        part: [other]
+        build: [without]
         api: ['34', '36.1']
-        include:
-          - {part: other, build: without, api: '34'}
-          - {part: other, build: without, api: '36.1'}
-          - {part: phone, build: without, api: '36.1'}
-          - {part: phone, build: with, api: '36.1'}
-          - {part: words, build: with, api: '36.1'}
     env:
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
       SOUND: ${{ matrix.part == 'words' && '-audio pa -allow-host-audio' || '-no-audio' }}
@@ -38,6 +32,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ matrix.build == 'with' && '51910510335' || '51899186502' }}
         run: gh run download "$RUN" -n apk -D "$RUNNER_TEMP/apk" && ls -la "$RUNNER_TEMP/apk"
+      - name: Another app that listens
+        if: matrix.part == 'other'
+        run: .github/voice-emulator/other/build.sh kotlinc "$RUNNER_TEMP/other"
       - name: Gadgetbridge, for the watch's case
         if: matrix.part == 'repeats'
         run: curl -fsSL -o "$RUNNER_TEMP/gadgetbridge.apk" https://f-droid.org/repo/nodomain.freeyourgadget.gadgetbridge_257.apk
@@ -74,7 +71,7 @@ jobs:
           uptime
           "$ANDROID_HOME/platform-tools/adb" -s emulator-5560 shell getprop ro.build.fingerprint
       - name: Measure
-        run: python3 .github/voice-emulator/measure.py "$RUNNER_TEMP"/apk/*.apk ${{ matrix.part }} "$RUNNER_TEMP/gadgetbridge.apk"
+        run: python3 .github/voice-emulator/measure.py "$RUNNER_TEMP"/apk/*.apk ${{ matrix.part }} "$RUNNER_TEMP/gadgetbridge.apk" "$RUNNER_TEMP/other/other.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
