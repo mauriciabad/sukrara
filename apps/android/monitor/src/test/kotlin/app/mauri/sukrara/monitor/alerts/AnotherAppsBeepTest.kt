@@ -189,6 +189,50 @@ class AnotherAppsBeepTest {
             }
         }
 
+    /** A busy phone: the wait is almost over as Android's sound begins. */
+    @Test fun `the sound the person chose is heard once also where it begins late`() =
+        runTest {
+            chosenInAndroidsSettings()
+            phone.length = 4_000
+            for (alert in alerts) {
+                val proof = proof()
+                proof.expect(alert)
+                launch {
+                    delay(3_500)
+                    phone.sounds = 1
+                    delay(4_000)
+                    phone.sounds = 0
+                }
+                assertEquals("${alert.kind}", By.ANDROID, proof.prove(listOf(alert)).single().by)
+                delay(60_000)
+            }
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** #377: *Falling fast* waits for Sukrara's own sound, which a slow phone lets out only as the *Very low* is posted. */
+    @Test fun `Sukrara's own late sound for another alert isn't the one the person chose`() =
+        runTest {
+            chosenInAndroidsSettings()
+            phone.comesOut = { it > 1 }
+            val proof = proof()
+            val falling = DueRing("rate", AlertKind.FALLING_FAST, alarm = false)
+            proof.expect(falling)
+            assertEquals(By.NOBODY, proof.prove(listOf(falling)).single().by)
+            val its = phone.says
+            val veryLow = alerts.first()
+            proof.expect(veryLow)
+            launch {
+                delay(500)
+                phone.sounds = 1
+                its(OwnRing.COMING)
+                delay(1_500)
+                its(OwnRing.HEARD)
+            }
+            val rang = proof.prove(listOf(veryLow)).single()
+            assertEquals(rang.words, By.SUKRARA, rang.by)
+            assertEquals(listOf(AlertKind.FALLING_FAST, AlertKind.VERY_LOW), phone.played.map { it.kind })
+        }
+
     /** System UI lets go of the last alert's player as the new one's starts. */
     @Test fun `the sound of an alert that takes the last one's place is the new one's`() =
         runTest {

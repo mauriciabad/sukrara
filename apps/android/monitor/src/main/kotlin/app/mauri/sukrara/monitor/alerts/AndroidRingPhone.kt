@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -137,9 +138,15 @@ class AndroidRingPhone(
             .toSet()
 
     override fun length(ring: RingFacts): Long? =
-        MediaMetadataRetriever().use {
-            it.setDataSource(ctx, ring.sound)
-            it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.takeIf { ms -> ms > 0 }
+        MediaMetadataRetriever().use { reader ->
+            val sound = ring.sound
+            if (sound != null && RingtoneManager.isDefault(sound)) {
+                val file = openPhonesOwnSound(ctx, sound) ?: return null
+                file.use { reader.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            } else {
+                reader.setDataSource(ctx, sound)
+            }
+            reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.takeIf { it > 0 }
         }
 
     override fun silencer(): Silencer? =

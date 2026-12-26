@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.VibrationEffect
 import app.mauri.sukrara.alerts.AlertKind
@@ -141,6 +142,8 @@ class RingProof(
     private val questions: AndroidCalls = AndroidCalls.Direct,
     /** The same for [RingPhone.silencer], which asks another app: one that is stuck for minutes doesn't hide a call. */
     private val others: AndroidCalls = AndroidCalls.Direct,
+    /** The same for [RingPhone.length], which reads a file. */
+    private val files: AndroidCalls = AndroidCalls.Direct,
     /** A ring that [prove] said nobody heard was heard after all, and how: it isn't to ring again. From any thread. */
     private val later: (DueRing, how: String) -> Unit = { _, _ -> },
 ) {
@@ -375,8 +378,9 @@ class RingProof(
     )
 
     /**
-     * How each ring of [due], those of one moment in any order, came out; waits up to [PLAYS_MS] and plays what Android didn't. The one
-     * that must be heard first sounds for all, so none counts as heard because a milder one was.
+     * How each ring of [due], those of one moment in any order, came out; waits up to [PLAYS_MS], or [ENOUGH_MS] more for a sound that has
+     * begun by then, and plays what Android didn't. The one that must be heard first sounds for all, so none counts as heard because a
+     * milder one was.
      */
     suspend fun prove(due: List<DueRing>): List<Rang> {
         val rings =
@@ -651,6 +655,13 @@ class RingProof(
         }
     }
 
+    /** Sukrara's own sound for an earlier alert comes out only now, or is about to: a new alarm's sound as well. */
+    @Synchronized
+    private fun ownComes(seen: Expected): Boolean {
+        val ours = own?.takeIf { it.facts.sounds && seen.facts.usage == AudioAttributes.USAGE_ALARM } ?: return false
+        return ours.now == OwnRing.COMING || (ours.now == OwnRing.HEARD && (ours.heardAt ?: 0) > seen.at)
+    }
+
     /**
      * Whether Android plays the ring [seen]. Of Sukrara's own sound only [asked] says so, from the first ring on: while another app listens
      * Android withholds an alert's sound, and that app's beep, of the same usage, isn't it (#431). Nothing asks for a sound the person
@@ -660,7 +671,7 @@ class RingProof(
     private suspend fun signOf(seen: Expected): Boolean {
         val facts = seen.facts
         if (synchronized(this) { askedAt[facts.kind]?.let { it >= seen.at } == true }) return true
-        if (facts.asksUs) return false
+        if (facts.asksUs || ownComes(seen)) return false
         val now = questions.runOr(null) { phone.playing(facts) } ?: return false
         val at = clock()
         seen.before = seen.before intersect now
@@ -671,7 +682,7 @@ class RingProof(
         val since = seen.since ?: at.also { seen.since = it }
         val enough =
             seen.enough ?: run {
-                val length = others.runOr(null) { phone.length(facts) } ?: BEEP_MS
+                val length = files.runOr(null) { phone.length(facts) } ?: BEEP_MS
                 (minOf(length, ENOUGH_MS) - 2 * STEP_MS).also { seen.enough = it }
             }
         return at - since >= enough
@@ -701,8 +712,8 @@ class RingProof(
         const val ENOUGH_MS = 1_500L
 
         /**
-         * Another app's beep is over by then (ms): Google's recogniser's last 0.3 to 0.7 s (Android's audio log, #431). For a sound whose
-         * length Sukrara can't read, a file of the person's own: a shorter one rings twice, by Android and then by Sukrara.
+         * Another app's beep is over by then (ms): Google's recogniser's last 0.3 to 0.7 s (Android's audio log, #431). For a chosen sound
+         * whose length Sukrara can't read, a file of the person's own: a shorter one rings twice, by Android and then by Sukrara.
          */
         const val BEEP_MS = 1_000L
 

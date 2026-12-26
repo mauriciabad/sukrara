@@ -376,7 +376,7 @@ normal notification and says a Focus can hold it back.
     - *Sukrara's own sound:* only the asking counts, from the first ring on. Nothing is remembered: a phone where System UI asks needs no
       memory for it, and one where it doesn't isn't known (AOSP 13 to 17 has one player,
       [`NotificationPlayer`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/NotificationPlayer.java),
-      which opens the sound anew each time). There every alert would sound twice, 2 s apart, which is heard and can be reported. Left out: to
+      which opens the sound anew each time). There every alert would sound twice, some 2 s apart, which is heard and can be reported. Left out: to
       remember that System UI asks (it changes nothing where an unknown phone is treated the same), and to learn that a phone never does
       (what would teach it is a sound that nobody asked for, which is just what a beep beside a withheld alert is).
     - *A sound chosen in Android's settings:* Android tells an app neither whose a playback is nor when a notification sounded. It tells
@@ -385,7 +385,10 @@ normal notification and says a Focus can hold it back.
       once it has gone on as long as the chosen sound lasts, or 1.4 s of a longer one; 0.9 s where Sukrara can't read the file. Guessed: that
       a beep is over by then. What still passes: another app's sound with the same usage and content type that lasts as long, such as a
       clock's alarm beside a *Very low*. What it costs: a file of the person's own that is shorter than 0.9 s and that Sukrara can't read
-      rings twice, by Android and 3 s later by Sukrara.
+      rings twice, by Android and 3 s later by Sukrara; so can a short one on a phone so busy that Sukrara looks only every 0.1 s or less
+      often. The runtime waits up to 1.4 s longer for such a sound, and an answer in that time counts as given before it sounded: another
+      alert of the same moment then rings by itself within a minute.
+    - *Sukrara's own sound for an earlier alert*, which a slow phone lets out only now, is a new alarm sound as well and no sign either (#377).
   - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:

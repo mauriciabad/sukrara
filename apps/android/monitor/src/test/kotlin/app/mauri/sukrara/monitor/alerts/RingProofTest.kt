@@ -1122,17 +1122,18 @@ class RingProofTest {
             }
         }
 
-    /** Sukrara's own sound is a new alarm sound on the phone too. */
+    /** Sukrara's own sound is a new alarm sound on the phone too, all there is of one that the person chose. */
     @Test fun `Sukrara's own sound, stopped by an answer as it starts, never passes for Android's`() =
         runTest {
             phone.silencer = Silencer.CAR
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, usage = 4, asksUs = false) }
             phone.comesOut = { false }
             phone.starting = { phone.sounds = 1 }
             val proof = proof()
             proof.expect(pump)
             proof.expect(low)
             launch {
-                delay(RingProof.EXPECTED_MS + 500)
+                delay(RingProof.PLAYS_MS + 500)
                 proof.stop(low.slot)
             }
             assertEquals(listOf(By.STOPPED, By.QUIET), proof.prove(listOf(pump, low)).map { it.by })
