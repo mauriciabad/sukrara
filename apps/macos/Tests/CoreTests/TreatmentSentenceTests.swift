@@ -107,6 +107,27 @@ import Testing
         }
     }
 
+    /// Every case's whole answer, as Android's engine gives it: cases/answers.txt, written by either test with
+    /// ASSISTANTS_WRITE=1 after a change of the rules.
+    @Test func everyAnswerIsAndroids() throws {
+        var lines: [String] = []
+        for name in ["sets", "traps", "exam"] {
+            let doc = try Self.file("cases/\(name).json")
+            for c in Self.cases(doc) {
+                let said = Self.read(doc, c)
+                let odd = said.treatments.map { $0.odd.map { " !\($0.rawValue)" } ?? "" }
+                let treatments = zip(Self.got(said, doc, c), odd).map { $0 + $1 }.joined(separator: ", ")
+                let removes = said.removes.map(\.rawValue).sorted().map { " -\($0)" }.joined()
+                let why = said.unclear.map { " ? \($0.why.rawValue): \($0.words)" } ?? ""
+                lines.append("\(c["l"]!) \(c["t"]!) → \(treatments)\(removes)\(said.corrects ? " corrects" : "")\(why)")
+            }
+        }
+        let url = Contracts.url("assistants/sentences/cases/answers.txt")
+        let text = lines.joined(separator: "\n") + "\n"
+        if ProcessInfo.processInfo.environment["ASSISTANTS_WRITE"] != nil { try Data(text.utf8).write(to: url) }
+        #expect(try String(decoding: Data(contentsOf: url), as: UTF8.self) == text, "cases/answers.txt")
+    }
+
     @Test func everyReasonHasItsTextAndEveryTextAReason() throws {
         let doc = try Self.file("texts.json")
         let why = try #require(doc["why"] as? [String: [String: String]])
