@@ -276,7 +276,19 @@ final class LiveLogic: Logic {
             state.sharing = LiveShare.known(state.sharing, isRead: true, in: secrets)
             if let now = state.sharing, now != chosen { share?.goesOn(with: now) }
         }
-        await historyAgain()
+        if history == nil, let id = state.history {
+            // whose glucose it is wasn't known at the start, and the desk hasn't said it yet: as at a start (`resume`), No Readings too
+            tell(.source(state.source))
+            await open(id)
+            tellUpload()
+            tellHistory()
+            lookAtImports()
+            tellAlerts()
+            tellOutside()
+            if state.source.kind != nil { ready() }
+        } else {
+            await historyAgain()
+        }
         lookAtParts()
         let lasts = !files.unread(now: clock.now).isEmpty
         guard lasts != isUnread else { return }
@@ -538,7 +550,8 @@ final class LiveLogic: Logic {
         // it was the app of the person before
         libreApp = nil
         if isLogDue { await keepLog { _ in } }
-        if history != nil || state.history != nil {
+        // the same one may be known and not open yet: their file couldn't be read at the start. Their mutes hold, and nothing rings anew
+        if history != nil || state.history != nil && state.history != id {
             alerts.resetMonitoring()
             toldSensor = nil
         }

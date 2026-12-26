@@ -195,12 +195,12 @@ public final class UnreadFiles: Sendable {
     private let recent = Mutex<Set<String>>([])
 
     /// `before`: the run before couldn't read it either.
-    func add(_ url: URL, now: Date, before: Bool = false) {
+    public func add(_ url: URL, now: Date, before: Bool = false) {
         since.withLock { $0[url.path] = before ? .distantPast : min($0[url.path] ?? now, now) }
         recent.withLock { _ = $0.insert(url.path) }
     }
 
-    func remove(_ url: URL) { since.withLock { _ = $0.removeValue(forKey: url.path) } }
+    public func remove(_ url: URL) { since.withLock { _ = $0.removeValue(forKey: url.path) } }
 
     /// Every one in `folder`.
     func remove(in folder: URL) { since.withLock { all in all = all.filter { !$0.key.hasPrefix(folder.path) } } }
