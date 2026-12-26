@@ -880,7 +880,7 @@ class AppGraph(
             wakes = wakes,
             settings = followerSettings.settings,
             // before the unlock the treatments are locked away: the card shows none (they come at the unlock)
-            treatments = recentTreatments,
+            treatments = cardTreatments,
             graphConfig = graphConfig,
             // cold: the owner engine is built when the service first draws the notification (not before the unlock: the
             // sharing identity is credential-encrypted)
@@ -2259,7 +2259,7 @@ class AppGraph(
             scope = scope,
             clock = clock,
             glucose = monitor.hub.state,
-            treatments = recentTreatments,
+            treatments = cardTreatments,
             graphConfig = graphConfig,
             storedHistory = monitor.storedHistory,
             freshnessTicks = monitor.freshnessTicks,
@@ -2284,7 +2284,7 @@ class AppGraph(
                     // this phone's own: its car, also while a follower mirrors the wearer's settings
                     choices = CarSettings.choices(data.settings),
                     glucose = monitor.hub.state,
-                    treatments = recentTreatments,
+                    treatments = cardTreatments,
                     config = graphConfig,
                     stored = monitor.storedHistory,
                     older = monitor.olderHistory,
@@ -2863,7 +2863,7 @@ class AppGraph(
     fun alarmGlucose(): Flow<AlarmGlucose> =
         combine(
             monitor.hub.state,
-            recentTreatments,
+            cardTreatments,
             graphConfig,
             // a setting that can't be read shows nothing over the lock screen
             data.settings.flow(SurfaceSettings.LockScreen).keptReading("alarm on the lock screen") { false },
@@ -2881,15 +2881,27 @@ class AppGraph(
         }
 
     /**
-     * THE treatments of the last [TREATMENTS_WINDOW] (and any later), the window moving forward every hour: one query
-     * for the glucose notification, the alert runtime and the widgets. None before the unlock (they are
-     * credential-encrypted).
+     * THE treatments of every card outside the app (the glucose notification, the widgets, the lock screen, the car, an alarm's
+     * page): as far back as home's ([PumpCard.LOG_S]), whatever hours a card's chart shows. A pump's parts count from entries
+     * days old: with a day of them, a set logged the day before yesterday was gone from the widgets (#443).
      */
-    private val recentTreatments: Flow<List<Treatment>> by lazy {
+    private val cardTreatments: Flow<List<Treatment>> by lazy { treatmentsOf(Duration.ofSeconds(PumpCard.LOG_S), "card treatments") }
+
+    /** THE treatments of the last [TREATMENTS_WINDOW], for the alert runtime: no rule looks further back. */
+    private val recentTreatments: Flow<List<Treatment>> by lazy { treatmentsOf(TREATMENTS_WINDOW, "recent treatments") }
+
+    /**
+     * The treatments of the last [window] (and any later), the window moving forward every hour; one query for all who read
+     * [name]. None before the unlock (they are credential-encrypted).
+     */
+    private fun treatmentsOf(
+        window: Duration,
+        name: String,
+    ): Flow<List<Treatment>> =
         whenUnlocked(emptyList()) {
             flow {
                 while (true) {
-                    emit(clock.now() - TREATMENTS_WINDOW)
+                    emit(clock.now() - window)
                     delay(Duration.ofHours(1).toMillis())
                 }
             }.flatMapLatest { from ->
@@ -2898,9 +2910,8 @@ class AppGraph(
                     data.treatments.since(from).map { all -> if (at == null) all else all.filter { it.modifiedAt >= at } }
                 }
             }
-        }.keptReading("recent treatments") { emptyList() }
+        }.keptReading(name) { emptyList() }
             .shareIn(scope, SharingStarted.WhileSubscribed(SHARE_STOP_MS), replay = 1)
-    }
 
     /**
      * Both copies of whose glucose and where from were damaged and nothing else says it ([inferSource]): this phone
