@@ -104,12 +104,15 @@ protocol Logic: AnyObject {
     var accounts: any Accounts { get }
     /// Your own glucose, for those who follow you.
     var sharing: any Sharing { get }
+    /// Asking somebody beside this iPhone.
+    var nearby: any NearbyFollowing { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
 }
 
 extension Logic {
     var fileDesk: FileDesk? { nil }
+    var nearby: any NearbyFollowing { NobodyNearby.shared }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }

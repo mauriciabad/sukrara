@@ -12,6 +12,7 @@
     /// `Sharing`, by Android's own engine. The hub hands it what goes out (`history` first, always); the screens ask it the rest.
     final class KotlinSharing: SharingEngine {
         private let engine: WearerSharing
+        private let radio: NearbyPeripheral?
         private let tell: (SharingFacts) -> Void
         /// The newest state that wasn't told yet.
         private let news = News()
@@ -21,19 +22,21 @@
         }
 
         /// `testRelays`: relays of this computer instead of the real ones, for a test or made-up glucose; any other is left out, and
-        /// then nothing goes anywhere. `failed`: for the app's log.
+        /// then nothing goes anywhere. `radio`: Bluetooth, or a test's; nil = none. `failed`: for the app's log.
         init(
             log: any SharedLog, secrets: any SecretStoring, handled: URL, testRelays: [String]? = nil,
+            radio: (any SukraraKotlin.Radio)? = nil,
             failed: @escaping @Sendable (String) -> Void,
             telling tell: @escaping (SharingFacts) -> Void
         ) {
             self.tell = tell
+            self.radio = radio as? NearbyPeripheral
             let news = news
             let (told, telling) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
             engine = WearerSharing(
                 crypto: SharingCrypto(), sockets: SharingSockets(), secrets: SharingSecrets(secrets),
                 handled: SharingHandled(file: handled), log: SharingLog(log), network: SharingNetwork(),
-                testRelays: testRelays?.filter(Self.isHere), failed: { @Sendable what in failed(what) },
+                radio: radio, testRelays: testRelays?.filter(Self.isHere), failed: { @Sendable what in failed(what) },
                 tell: { @Sendable now in
                     let facts = Self.facts(now)
                     news.facts.withLock { $0 = facts }
@@ -64,6 +67,8 @@
             engine.turn(on: isOn)
             if let name { engine.name(name: name) { @Sendable _ in } }
         }
+
+        func goesOn(nearby: Bool) { engine.nearby(on: nearby) }
 
         func history(_ id: String?, from kind: String) { engine.history(id: id, kind: kind) }
 
@@ -150,6 +155,17 @@
 
         func goOn() async -> Answer { await answer { engine.goOn(answer: $0) } }
 
+        func set(nearby: Bool) async -> Answer {
+            engine.nearby(on: nearby)
+            return .success(())
+        }
+
+        func pairNearby() async -> Answer { await answer { engine.pair(answer: $0) } }
+
+        func endPairing() async { _ = await answer { engine.endPairing(answer: $0) } }
+
+        func bluetoothAllowed() { radio?.look() }
+
         // kept beside the engine (`LiveShare`)
         func sawWhoLeft() async {}
         func forgetLost() async {}
@@ -186,6 +202,22 @@
 
         private nonisolated static func date(_ s: Int64) -> Date { Date(timeIntervalSince1970: Double(s)) }
 
+        private nonisolated static func nearby(_ n: NearbyNow) -> SharingNearby {
+            let state: SharingNearby.State =
+                switch n.standing {
+                case .starting: .starting
+                case .notasked: .notAsked
+                case .refused: .refused
+                case .bluetoothoff: .bluetoothOff
+                case .unsupported: .unsupported
+                case .on: .on
+                default: .off
+                }
+            return SharingNearby(
+                isOn: n.isOn, state: state, devices: n.devices.map { .init(follower: $0.follower, isMac: $0.isMac) },
+                known: Set(n.paired), pairingEnds: n.pairingEnds > 0 ? date(n.pairingEnds) : nil)
+        }
+
         private nonisolated static func facts(_ n: SharingNow) -> SharingFacts {
             var f = SharingFacts()
             f.state =
@@ -214,12 +246,14 @@
             f.requests = n.requests.map {
                 FollowRequest(
                     id: $0.key, name: $0.name, label: $0.label, asked: date($0.asked),
-                    canAdd: $0.canAdd, code: $0.code, needsCode: $0.needsCode, invite: $0.invite)
+                    canAdd: $0.canAdd, code: $0.code, needsCode: $0.needsCode, invite: $0.invite,
+                    isNearby: $0.isNearby)
             }
             f.invites = n.invites.map(invite)
             f.updateHere = n.updateHere
             f.taken = n.taken > 0 ? date(n.taken) : nil
             f.left = n.left.map { LeftFollower(id: $0.key, name: $0.name, at: date($0.at)) }
+            f.nearby = n.nearby.map(nearby)
             return f
         }
     }

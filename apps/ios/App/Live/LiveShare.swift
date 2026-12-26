@@ -10,6 +10,8 @@ import SukraraShare
 /// What the person chose of sharing, and this iPhone keeps (the followers and the identity are the engine's).
 nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var isOn = true
+    /// Over Bluetooth too; nil = never changed, which is on.
+    var nearby: Bool?
     var name: String?
     /// The names of who follows, as last known. The keys stay on this iPhone; this comes along to a new one in the backup, and
     /// there it says that somebody counts on what doesn't come any more.
@@ -88,6 +90,7 @@ final class LiveShare: Sharing {
             } ?? [:]
         // before a word of the glucose: with the switch off nothing may leave, not even at a start
         engine.goesOn(isOn: chosen.isOn, name: chosen.name)
+        engine.goesOn(nearby: chosen.nearby ?? true)
     }
 
     private final class News {
@@ -272,6 +275,14 @@ final class LiveShare: Sharing {
         guard await change({ $0.isOn = on }) else { return .failure(.notStored) }
         return await engine.set(on: on)
     }
+
+    func set(nearby: Bool) async -> Answer {
+        guard await change({ $0.nearby = nearby }) else { return .failure(.notStored) }
+        return await engine.set(nearby: nearby)
+    }
+    func pairNearby() async -> Answer { await engine.pairNearby() }
+    func endPairing() async { await engine.endPairing() }
+    func bluetoothAllowed() { engine.bluetoothAllowed() }
 
     func stop() async -> Answer { await engine.stop() }
     func goOn() async -> Answer { await engine.goOn() }

@@ -23,6 +23,7 @@ import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.share.owner.ApproveResult
 import app.mauri.sukrara.share.owner.OwnerEngine
 import app.mauri.sukrara.share.owner.OwnerIdentityStore
+import app.mauri.sukrara.share.owner.OwnerNearby
 import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.RelayPolicy
 import app.mauri.sukrara.share.owner.usecase.MirroredSettingsSource
@@ -42,10 +43,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -65,7 +68,7 @@ import kotlin.native.setUnhandledExceptionHook
  * the order it was said, so nothing of one history is ever taken for another's (#402). Any thread may call it.
  *
  * [tell] gets the whole state at every change, from the engine's thread. [testRelays]: a test's own relay instead of the real
- * ones; the app gives null. [failed]: what the engine survived, for the app's log: the error's kind and place, never a word of it.
+ * ones; the app gives null. [radio]: null where nothing goes out over Bluetooth. [failed]: what the engine survived, for the app's log: the error's kind and place, never a word of it.
  */
 @OptIn(ExperimentalNativeApi::class)
 class WearerSharing(
@@ -75,6 +78,7 @@ class WearerSharing(
     handled: Handled,
     log: EntryLog,
     network: Network,
+    radio: Radio?,
     testRelays: List<String>?,
     failed: (String) -> Unit,
     private val tell: (SharingNow) -> Unit,
@@ -95,6 +99,9 @@ class WearerSharing(
     /** The first [history] was said. */
     private val told = MutableStateFlow(false)
     private val isOn = MutableStateFlow(true)
+
+    /** Not before the app said so ([nearby]). */
+    private val overBluetooth = MutableStateFlow(false)
     private val sensor = MutableStateFlow<SensorLife?>(null)
     private val settings = MutableStateFlow<WearerSettings?>(null)
     private val names = MutableStateFlow<String?>(null)
@@ -123,6 +130,8 @@ class WearerSharing(
             identity = { engine.identityKey()?.public?.hex },
         ) { Instant.now().epochSecond }
 
+    private val nearby = radio?.let { SwiftNearby(nostr, it, isOn.combine(overBluetooth) { a, b -> a && b }, pool::mayGo, scope) }
+
     private val engine: OwnerEngine =
         OwnerEngine(
             OwnerContext(nostr, RandomBytes { n -> ByteArray(n).also(random::nextBytes) }),
@@ -134,6 +143,7 @@ class WearerSharing(
             SystemClock,
             Dispatchers.Default,
             settings = MirroredSettingsSource { settings.filterNotNull() },
+            nearby = nearby ?: OwnerNearby.None,
             relayPolicy = isOn.map { RelayPolicy(on = it) },
             sensor = sensor,
             network = NetworkWatch { back -> network.watch(back).let { end -> AutoCloseable { end() } } },
@@ -152,9 +162,13 @@ class WearerSharing(
         scope.launch {
             combine(engine.state, history, told, isOn, names) { _, _, _, _, _ -> }
                 .combine(pool.taken) { _, _ -> }
+                .combine(changesNearby()) { _, _ -> }
                 .collect { tellNow() }
         }
     }
+
+    private fun changesNearby(): Flow<Unit> =
+        nearby?.let { combine(it.standing, it.links, overBluetooth, engine.nearbyPairing) { _, _, _, _ -> } } ?: flowOf(Unit)
 
     /** The state as it is now: at every change, and before an answer, so that nobody hears *done* before what is done. */
     private suspend fun tellNow() = telling.withLock { tell(now(engine.state.value, history.value, told.value, isOn.value, names.value)) }
@@ -245,6 +259,25 @@ class WearerSharing(
     /** The switch: off, nothing leaves the iPhone. */
     fun turn(on: Boolean) = next { isOn.value = on }
 
+    /** The switch of Bluetooth alone; with [turn] off nothing goes out there either. */
+    fun nearby(on: Boolean) = next { overBluetooth.value = on }
+
+    /**
+     * *Pair nearby*: for 10 minutes a phone beside this one can ask to follow without a link, and both people compare a code. The
+     * first one ever makes the identity, as [invite] does.
+     */
+    fun pair(answer: (Outcome) -> Unit) =
+        ask(answer) {
+            if (nearby == null || !overBluetooth.value) Outcome.NotNow else beginning() ?: if (engine.openNearbyPairing()) Outcome.Done else Outcome.NotNow
+        }
+
+    /** Nobody new can ask. Whoever has asked still gets the answer. */
+    fun endPairing(answer: (Outcome) -> Unit) =
+        ask(answer) {
+            engine.closeNearbyPairing()
+            Outcome.Done
+        }
+
     /** How followers see you. Kept by the app until there is an identity ([invite]). */
     fun name(name: String, answer: (Outcome) -> Unit) =
         ask(answer) {
@@ -259,16 +292,21 @@ class WearerSharing(
     /** The link is null unless the outcome is Done. The first one ever makes the identity. */
     fun invite(label: String, canAdd: Boolean, answer: (Outcome, String?, InviteNow?) -> Unit) =
         next({ answer(Outcome.NotKept, null, null) }) {
-            var why = if (history.value == null) Outcome.NotNow else if (!isOn.value) Outcome.Offline else null
-            if (why == null && engine.state.value == OwnerShareState.NoIdentity) {
-                val name = names.value
-                why = if (name.isNullOrBlank()) Outcome.NotNow else if (engine.createIdentity(scope, profile(name))) null else Outcome.NotKept
-            }
+            val why = beginning()
             val link = if (why == null) engine.createInvite(label, canAdd) else null
             val made = (engine.state.value as? OwnerShareState.Sharing)?.invites?.lastOrNull()?.let(::invite)
             tellNow()
             if (link != null && made != null) answer(Outcome.Done, link, made) else answer(why ?: Outcome.NotNow, null, null)
         }
+
+    /** Why nobody can be let in now; null = they can, with an identity to do it with. */
+    private suspend fun beginning(): Outcome? {
+        if (history.value == null) return Outcome.NotNow
+        if (!isOn.value) return Outcome.Offline
+        if (engine.state.value != OwnerShareState.NoIdentity) return null
+        val name = names.value
+        return if (name.isNullOrBlank()) Outcome.NotNow else if (engine.createIdentity(scope, profile(name))) null else Outcome.NotKept
+    }
 
     /** [code]: as typed from their phone, or null. */
     fun allow(follower: String, canAdd: Boolean, code: String?, answer: (Outcome) -> Unit) =
@@ -374,12 +412,21 @@ class WearerSharing(
                 FollowerNow(it.key, it.name, it.since, it.key in of!!.writers, of.otherVersions[it.key].let { v -> if (v == null) 0 else if (v) 1 else -1 })
             },
             of?.pending.orEmpty().sortedBy { it.at }.map {
-                RequestNow(it.follower, it.name, it.label, it.at, it.writer, it.code, it.needsTypedCode, it.token)
+                RequestNow(it.follower, it.name, it.label, it.at, it.writer, it.code, it.needsTypedCode, it.token, it.nearby)
             },
-            of?.invites.orEmpty().filter { it.claimedBy == null && !it.done && it.expiry > Instant.now().epochSecond }.map(::invite),
+            of?.invites.orEmpty().filter { !it.nearby && it.claimedBy == null && !it.done && it.expiry > Instant.now().epochSecond }.map(::invite),
             of?.updateNeeded == true,
             of?.followers.orEmpty().filter { it.left }.map { LeftNow(it.key, it.name, it.revoked ?: 0) }.sortedBy { it.at },
             pool.taken.value,
+            nearby?.let { n ->
+                NearbyNow(
+                    overBluetooth.value,
+                    n.standing.value,
+                    n.links.value.map { DeviceNow(it.follower, it.device == "mac") },
+                    of?.nearbyPaired.orEmpty().toList(),
+                    engine.nearbyPairing.value?.expiry ?: 0,
+                )
+            },
         )
     }
 

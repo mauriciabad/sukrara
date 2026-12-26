@@ -200,6 +200,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     /// The invite whose link was opened and that nobody answered yet, already looked up. It goes with the app: the link
     /// is still where it was.
     var opened: InviteFacts?
+    /// Bluetooth to their phone, and what is asked beside it.
+    var nearby = NearbyLinkFacts()
 }
 
 /// An invite that was looked up: its own words, not proven.

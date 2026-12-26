@@ -33,4 +33,10 @@ protocol Desk: AnyObject {
 
     /// The accounts and sites, for the sign-in pages (`Logic.accounts`).
     var accounts: any Accounts { get }
+    /// Following somebody beside this iPhone (`Logic.nearby`).
+    var nearby: any NearbyFollowing { get }
+}
+
+extension Desk {
+    var nearby: any NearbyFollowing { NobodyNearby.shared }
 }

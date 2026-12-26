@@ -10,6 +10,8 @@ import SukraraGraph
 protocol SharingEngine: Sharing {
     /// What was chosen before this start, said before anything else.
     func goesOn(isOn: Bool, name: String?)
+    /// The same of Bluetooth: until it is said nothing goes out there.
+    func goesOn(nearby: Bool)
     /// Whose glucose comes from here on, and from which source (contracts/sources); nil = nobody's, or someone else's. Before
     /// anything of the new one: nothing of the last one goes out after it (#402).
     func history(_ id: String?, from kind: String)
@@ -29,6 +31,10 @@ protocol SharingEngine: Sharing {
     func look()
     /// Whether a relay has all that was handed over, once it has or that many seconds later.
     func sent(within seconds: Double) async -> Bool
+}
+
+extension SharingEngine {
+    func goesOn(nearby: Bool) {}
 }
 
 /// The log of one history, as the hub keeps it. Sharing never writes it by itself: it hands over what a follower added.

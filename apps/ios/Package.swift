@@ -33,6 +33,7 @@ let package = Package(
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
                 "Outside/SensorNotices.swift",
+                "Nearby/NearbyFacts.swift", "Nearby/NearbyPeripheral.swift",
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
                 "Outside/BackgroundTime.swift",

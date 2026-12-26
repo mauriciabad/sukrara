@@ -16,7 +16,7 @@ final class LiveLogic: Logic {
     /// The rules, for whoever answers the notifications.
     let alerts: AlertController
 
-    private let desk: any Desk
+    let desk: any Desk
     private let files: LiveFiles
     private let clock: ListeningClock
     private let outside: (any Outside)?
