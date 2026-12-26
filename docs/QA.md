@@ -485,6 +485,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`mSoundNotificationKey` = an alert's id, 1001 or up; never *Sensor ready*'s). In
       the shade *High glucose* never inside a bundle with *Sensor ready*; a real alert (`SYNTHETIC --ei cycle 135`) is
       removed with its group's summary once the curve is back in range (`--ei cycle 0`).
+- [ ] Two alerts in one moment (#427; emulator, the phone locked, its screen off): *No data* up (`SYNTHETIC --ei level 110 --ez frozen true`,
+      then the clock 40 min on), then `SYNTHETIC --ei level 45`: the page opens, and `dumpsys notification` lists 1001 beside the summary
+      1000 for the ring's 10 s. The same with *Separate alert notifications* on: 1001 stays up. Back in range (`--ei level 110`): neither
+      1000 nor any alert is left. `logcat -b events -s notification_cancel` never gives an alert the reason 12 (its group's summary was removed).
 - [ ] What stays on screen (#195, emulator, `SYNTHETIC --ei cycle 135`, a slow low): the alert's value follows the
       card without sound with every change of the value (`dumpsys notification --noredact`: the level alert's
       `android.text` matches the glucose notification's value, no new `mSoundNotificationKey`); stop the readings (`SYNTHETIC

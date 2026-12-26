@@ -615,6 +615,52 @@ Not covered: a real watch (watch mode's buzz), the Pixel's own System UI, Do Not
 locked on a phone (QA.md Q5 lists them for the owner's debug build), and the emulators had no audio (the ring is read
 from `dumpsys notification`: the channel and the flags).
 
+### 9.4 Two alerts in one moment (#427, 2026-12-26)
+
+**What happened.** An alert's own notification could go again as soon as it came, when another alert ended or rang in that moment: a very low
+that is the first reading after *No data*, or that comes with falling fast. Seen on an Android 16 emulator, the phone locked, its screen off, 40 min
+of *No data*, then 45 mg/dL (Android slowed on purpose, so that it came; one try each):
+
+| | Without the cure | With it |
+|---|---|---|
+| As the app comes | The screen stayed dark and the alarm's page didn't open. Sukrara's own player rang once, 3 s after the post, for 4.5 s. The glucose notification had the alert, with *Mute* and *Treatment*; the next reading brought nothing. The reminder 5 min later came with page and sound | The page at once, Android's sound after 1 s. The same at the reminder |
+| *Separate alert notifications* on | The same dark screen and short ring, and no alert left anywhere: the glucose notification showed 45 → without the alert's buttons, until the reminder | The page at once, and the alert stayed up |
+
+On a locked phone Android asks for the PIN before *Mute* on a notification; the alarm's page doesn't, so the fault took that away too.
+
+**Why.** Sukrara's alerts share a group, whose summary goes with the last of them. Android takes posts and removals in one after the other on its
+own main thread and lists a post only then (`NotificationManagerService`: `enqueueNotificationInternal`, `EnqueueNotificationRunnable`,
+`getAppActiveNotifications`); a summary that is cancelled takes along every child Android has by then, also one that isn't up yet
+(`CancelNotificationRunnable`, `cancelGroupChildrenLocked`). The same in
+[Android 13](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android13-release/services/core/java/com/android/server/notification/NotificationManagerService.java),
+14, 15, [16](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/NotificationManagerService.java)
+and main. So a removal right after a post found no alert listed, took the summary away, and the new alert with it.
+
+**Cure** (`NotificationGroups.tidy`): what was asked of Android in the last 10 s counts before what it lists. The summary stays while an alert may be
+on its way, and is looked at again once that is over; an alert that was just taken back counts as gone, so two that end in one moment no longer
+leave the group's empty row behind. A post on another thread (a swipe's broadcast, the end of an alarm's 10 s) comes either before that look or
+after the removal. Considered: never removing the summary (an empty *Alerts* row stays), 2 s instead of 10 (a busy phone is seconds late; a longer wait
+costs only that empty row, and only where an alert went that Sukrara didn't take back), waiting for a sign from Android that it has the post (there
+is none).
+
+**Counted**, Android 16 emulator, pairs of made-up alerts through the app's own presenter, each looked at once Android had done all it was asked:
+
+| | Pairs | The first alert was gone |
+|---|---|---|
+| Without the cure, nothing slowed | 250 | 23: 9 of 100 (a very low that ends *No data*), 7 of 100 (a very low with falling fast), 7 of 50 (a low that ends *No data*, separate notifications) |
+| With it, nothing slowed | 479 (191, 188, 100) | 0 |
+| With it, Android's main thread slowed on purpose | 90 | 0 |
+
+Android's log names the reason itself (`notification_cancel`, 12: the group's summary was removed): 23 times without the cure, never with it. In all 23
+Sukrara's own player rang. Two alerts that ended in one moment left no empty group in 25 tries with the cure, in 2 of 3 without it (all slowed).
+Android needed about 10 ms to list a post, 0.3 s at most, and 1.7 s when slowed; slowed until it restarted itself, it put an alert up after 44 s. At 9 in
+100, about 30 clean pairs would do for 95 % and 150 for one in a million, were each pair by itself; a slow moment catches neighbours, so the log's count is
+the better proof. Left out: 21 pairs with the cure while two sets ran at once by a mistake of the script and took away each other's alerts (10 were gone,
+none with the summary).
+
+**Not proven:** a real phone, or one asleep for hours at night; that anybody hears it (the sound was read from the players' logs); a post that Android lists only
+after more than 10 s. A follower's phone shows alerts through the same presenter (read, not tried).
+
 ## 10. Round 3 feedback
 
 *2026-11-14, the owner on the v2 pictures. Each point: what changed and why, with the alternatives weighed. Emulators
