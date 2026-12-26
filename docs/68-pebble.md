@@ -150,6 +150,7 @@ the answer doesn't come it is posted again without that mark and without a sound
 | 11 | Two watches, our face on one of them | the notification, on both; our face says it only when every watch can |
 | 12 | *Sukrara opens on the watch* is on | our app, opened; the notification if it hasn't asked for its data in 8 s |
 | 13 | Our face never heard from, another watch app reads the notifications, or alerts on the Pebble off | the notification, as without the link |
+| 14 | Before the link runs: Android had ended Sukrara and the alert itself starts it (*No data* above all, whose next ring is an hour away) | the phone rings at once, as ever; once the link knows that the alerts go to a watch, as 8 |
 | 14 | A second ring with the first on its way | each by its own line |
 | 15 | Android ends Sukrara with a ring on its way | decided again at the next start |
 | 16 | Unlocked while the ring is on its way | nothing more |

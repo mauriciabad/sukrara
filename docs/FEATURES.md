@@ -6140,6 +6140,8 @@ would do nothing. The page comes to everybody with the version in which `pebble.
 - **What you log and mute on the watch**, as [on Garmin](#sukrara-on-garmin-watches-the-app-and-the-data-field-the-phones-side): the same writes, checked and logged by the same code. *Not logged from your watch* is the Garmin page's list (`NotLoggedList`, one class for
   both pages): somebody with only a Pebble finds it here, and its notification opens this page. After a change of whose glucose what the watch kept for the person before is dropped, as there. While this phone can't make or read the key the watch signs with, the glucose still goes and the watch's row says, as a problem, *Nothing you log or mute on it reaches
   this phone · open Sukrara on it again, or restart the phone*; the log says why. Each reading asks for the key again, and so does opening Sukrara on the watch.
+- **An alert that starts Sukrara itself** (Android had ended it; *No data* above all, whose next ring is an hour away) rings on the phone at once, before the link runs, and reaches the watch a few seconds later,
+  once, if it still stands unseen (`WristRingsLater`; docs/68 row 14).
 - **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
 
 **States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's

@@ -612,6 +612,11 @@ class AlertNotifier(
         }
     }
 
+    /** [kind] rang on the glucose notification, which no watch gets ([WristRings.missed]). */
+    fun onGlucose(kind: AlertKind) {
+        runCatching { wrist.missed(kind.wire, runCatching(locked).getOrDefault(true)) }
+    }
+
     /** [kind]'s alert in its place: until its ring is up there, a watch that gives the ring back finds nothing to take ([toWatch]). */
     private fun postAlert(
         kind: AlertKind,

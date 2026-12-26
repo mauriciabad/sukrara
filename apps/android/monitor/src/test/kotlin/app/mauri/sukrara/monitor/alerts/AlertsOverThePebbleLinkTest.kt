@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.WristPost
+import app.mauri.sukrara.core.model.WristRingsLater
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
@@ -83,7 +84,8 @@ class AlertsOverThePebbleLinkTest {
             ),
         )
     private lateinit var link: PebbleLink
-    private val notifier: AlertNotifier = AlertNotifier(ctx, locked = { true }, wrist = { kind, locked -> link.takes(kind, locked) })
+    private val wrist = WristRingsLater()
+    private val notifier: AlertNotifier = AlertNotifier(ctx, locked = { true }, wrist = wrist)
 
     /** Gravel with one watch, where Sukrara's face is open. */
     private class Face : PebblePort {
@@ -125,10 +127,11 @@ class AlertsOverThePebbleLinkTest {
 
     @After fun tearDown() = ToldNotifications.reset()
 
-    private suspend fun TestScope.start() {
+    private suspend fun TestScope.start(alerts: Boolean = true) {
         val d = StandardTestDispatcher(testScheduler)
         val settings = InMemorySettingsRepository()
         settings.set(PebbleSettings.On, true)
+        settings.set(PebbleSettings.Alerts, alerts)
         link =
             PebbleLink(
                 settings,
@@ -155,9 +158,66 @@ class AlertsOverThePebbleLinkTest {
                 memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Hills.id to PACKED))),
                 post = WristPost { kind -> notifier.toWatch(AlertKind.fromWire(kind)!!) },
             )
+        // the app starts what it integrates by the side: the link can hear of a ring before it runs
+        wrist.come(link)
         link.start(backgroundScope)
         wait(5)
     }
+
+    /**
+     * Android had ended Sukrara and the alarm for *No data* starts it: the phone rings on the glucose notification, before the link runs.
+     * Then the link says that the alerts go to a Pebble, and the alert becomes a notification of its own, without a sound.
+     */
+    private suspend fun TestScope.noDataStartsSukrara(link: suspend () -> Unit) {
+        val onGlucose = mutableListOf<GlucoseAlertSink.Post>()
+        val sink =
+            object : GlucoseAlertSink {
+                override fun alert(
+                    alert: GlucoseAlert?,
+                    how: GlucoseAlertSink.Post,
+                ) {
+                    onGlucose += how
+                }
+
+                override fun showing() = true
+            }
+        var own = false
+        val presenter = GlucoseAlertPresenter(notifier, sink, watch = { own }, canFullScreen = { false }, onPage = { false })
+        val now = clock.now().epochSecond
+
+        fun show(silent: Boolean) = presenter.show(firingOf(AlertKind.NO_DATA, 0, now), AlertSettings(), silent, null, 0, now)
+        show(silent = false)
+        assertEquals("the phone rings at once", listOf(GlucoseAlertSink.Post.RING), onGlucose)
+        glucose.value = glucose.value.copy(alerts = AlertUiState(wristKinds = setOf("no_data")))
+        wait(2)
+        link()
+        own = true
+        show(silent = true)
+        wait(30)
+        assertEquals("nor does it ring again", 1, onGlucose.count { it == GlucoseAlertSink.Post.RING })
+    }
+
+    @Test fun `no data that starts Sukrara reaches the face, once`() =
+        runTest {
+            noDataStartsSukrara { start() }
+            assertEquals(1, face.buzzes)
+            assertEquals(emptyList<OnWatch>(), mirror.buzzes)
+        }
+
+    @Test fun `and with something else open there the notification, once`() =
+        runTest {
+            face.answer = PebbleSent.Closed
+            noDataStartsSukrara { start() }
+            assertEquals(0, face.buzzes)
+            assertEquals(1, mirror.buzzes.size)
+        }
+
+    @Test fun `with the alerts on the Pebble off it stays on the phone`() =
+        runTest {
+            noDataStartsSukrara { start(alerts = false) }
+            assertEquals(0, face.buzzes)
+            assertEquals(emptyList<OnWatch>(), mirror.buzzes)
+        }
 
     private fun TestScope.wait(seconds: Int) {
         repeat(seconds) {
