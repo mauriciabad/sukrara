@@ -23,18 +23,18 @@ struct BackupView: View {
                         LabeledContent {
                             Text(verbatim: Words.list(facts.backup.list, now: now))
                         } label: {
-                            Text(sharing: "List of Followers")
+                            Text(.sharing("List of Followers"))
                         }
                     } footer: {
                         Text(
-                            sharing:
+                            .sharing(
                                 "The relays keep it encrypted, for your next phone. Without iCloud Keychain or a recovery code nobody can read it, not even you."
-                        )
+                            ))
                     }
                     Section {
-                        NavigationLink(value: SharingView.Page.bring) { Text(sharing: "Bring Followers Here") }
+                        NavigationLink(value: SharingView.Page.bring) { Text(.sharing("Bring Followers Here")) }
                     } footer: {
-                        Text(sharing: "From your last phone, also an Android one.")
+                        Text(.sharing("From your last phone, also an Android one."))
                     }
                     if facts.state == .sharing { anew(facts) }
                 }
@@ -53,18 +53,18 @@ struct BackupView: View {
             AskedToggle(isOn: facts.backup.isInCloud, problem: $problem) {
                 await model.set(inCloud: $0)
             } label: {
-                Text(sharing: "iCloud Keychain")
+                Text(.sharing("iCloud Keychain"))
             }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if facts.backup.cloudFailed {
-                    Text(sharing: "iPhone didn't let Sukrara keep it there. Turn this off and on again.")
+                    Text(.sharing("iPhone didn't let Sukrara keep it there. Turn this off and on again."))
                         .foregroundStyle(.low)
                 }
                 Text(
-                    sharing:
+                    .sharing(
                         "A new iPhone of yours can then bring your followers along with one tap. Nobody but you can read it, not even Apple. It needs Passwords & Keychain on in your iCloud settings."
-                )
+                    ))
             }
         }
     }
@@ -77,21 +77,21 @@ struct BackupView: View {
                 LabeledContent {
                     if let kept = Words.code(facts.backup.codeKept, now: now) { Text(verbatim: kept) }
                 } label: {
-                    Text(sharing: "Make a Recovery Code")
+                    Text(.sharing("Make a Recovery Code"))
                 }
             }
             .greyedInList(needsIdentity(facts))
         } footer: {
             Text(
-                sharing:
-                    "A text protected by a password of yours, to keep somewhere safe. An Android phone takes it too.")
+                .sharing(
+                    "A text protected by a password of yours, to keep somewhere safe. An Android phone takes it too."))
         }
     }
 
     private func needsIdentity(_ facts: SharingFacts) -> Greyed? {
         switch facts.state {
         case .never:
-            Greyed(reason: LocalizedStringResource("Needs somebody you invited", table: "Sharing"))
+            Greyed(reason: LocalizedStringResource.sharing("Needs somebody you invited"))
         case .sharing, .notYours, .elsewhere: nil
         case .starting, .unreadable, .older: Greyed(facts.lock) {}
         }
@@ -105,10 +105,10 @@ struct BackupView: View {
                 Button(role: .destructive) {
                     isStartingAnew = true
                 } label: {
-                    Text(sharing: "New Sharing Identity")
+                    Text(.sharing("New Sharing Identity"))
                 }
                 .confirmationDialog(
-                    Text(sharing: "Start with a new sharing identity?"), isPresented: $isStartingAnew,
+                    Text(.sharing("Start with a new sharing identity?")), isPresented: $isStartingAnew,
                     titleVisibility: .visible
                 ) {
                     Button(role: .destructive) {
@@ -118,7 +118,7 @@ struct BackupView: View {
                             problem = $0
                         }
                     } label: {
-                        Text(sharing: "Start Anew")
+                        Text(.sharing("Start Anew"))
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: {
@@ -126,7 +126,7 @@ struct BackupView: View {
                 }
             }
         } footer: {
-            Text(sharing: "If somebody else may have your recovery code and its password.")
+            Text(.sharing("If somebody else may have your recovery code and its password."))
         }
     }
 }
@@ -161,7 +161,7 @@ struct RecoveryCodeSheet: View {
             Form {
                 if let code { made(code) } else { form }
             }
-            .navigationTitle(Text(sharing: "Recovery Code"))
+            .navigationTitle(Text(.sharing("Recovery Code")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
@@ -183,7 +183,7 @@ struct RecoveryCodeSheet: View {
                         .greyed(
                             .unless(
                                 RecoveryPassword.isEnough(password),
-                                LocalizedStringResource("Needs 12 characters or more", table: "Sharing")))
+                                LocalizedStringResource.sharing("Needs 12 characters or more")))
                     }
                 }
                 .padding(.horizontal, 28)
@@ -205,11 +205,11 @@ struct RecoveryCodeSheet: View {
                 .onSubmit { if RecoveryPassword.isEnough(password) { make() } }
                 .onAppear { isTyping = true }
         } header: {
-            Text(sharing: "Choose a Password")
+            Text(.sharing("Choose a Password"))
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                if hasFailed { Text(sharing: "The code couldn't be made. Try again.").foregroundStyle(.low) }
-                Text(sharing: "12 characters or more. The code works only with it, and Sukrara doesn't keep it.")
+                if hasFailed { Text(.sharing("The code couldn't be made. Try again.")).foregroundStyle(.low) }
+                Text(.sharing("12 characters or more. The code works only with it, and Sukrara doesn't keep it."))
             }
         }
     }
@@ -219,12 +219,12 @@ struct RecoveryCodeSheet: View {
             Text(verbatim: code)
                 .font(.footnote.monospaced())
                 .privacySensitive()
-                .accessibilityLabel(Text(sharing: "Recovery Code"))
+                .accessibilityLabel(Text(.sharing("Recovery Code")))
         } footer: {
             Text(
-                sharing:
+                .sharing(
                     "Paste it now where you keep important things, away from its password. Whoever has both can share as you."
-            )
+                ))
         }
     }
 

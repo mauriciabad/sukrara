@@ -624,6 +624,7 @@ nonisolated enum Words {
         case .dontAllow: String(localized: "Not Answered Yet")
         case .stopSharing: String(localized: "Still Shared")
         case .sharing: String(localized: "Not Changed")
+        case .other(let title): String(localized: title)
         }
     }
 

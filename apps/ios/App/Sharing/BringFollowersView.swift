@@ -23,7 +23,7 @@ struct BringFollowersView: View {
                     if let came { done(came, facts) } else { page(facts, now) }
                 }
             }
-            .navigationTitle(Text(sharing: "Bring Followers Here"))
+            .navigationTitle(Text(.sharing("Bring Followers Here")))
             .navigationBarTitleDisplayMode(.inline)
             .sensoryFeedback(.success, trigger: came) { $1 != nil }
             .ends(work)
@@ -41,7 +41,7 @@ struct BringFollowersView: View {
                     } else {
                         HStack(spacing: 12) {
                             ProgressView()
-                            Text(sharing: "Looking for your followers…")
+                            Text(.sharing("Looking for your followers…"))
                         }
                     }
                 }
@@ -62,11 +62,11 @@ struct BringFollowersView: View {
                         .greyedInList(lock)
                     }
                 } header: {
-                    Text(sharing: "Your iCloud Keychain")
+                    Text(.sharing("Your iCloud Keychain"))
                 }
             }
             Section {
-                SecureField(text: $code) { Text(sharing: "Recovery code") }
+                SecureField(text: $code) { Text(.sharing("Recovery code")) }
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
@@ -76,26 +76,26 @@ struct BringFollowersView: View {
                 Button {
                     ask(.code(code, password: password.isEmpty ? nil : password))
                 } label: {
-                    Text(sharing: "Bring Them Here")
+                    Text(.sharing("Bring Them Here"))
                 }
                 .greyedInList(lock ?? needs)
             } header: {
-                Text(sharing: "Recovery Code")
+                Text(.sharing("Recovery Code"))
             } footer: {
                 Text(
-                    sharing:
+                    .sharing(
                         "From Backup on your last phone. What an Android phone keeps in its password manager works too."
-                )
+                    ))
             }
         }
         .confirmationDialog(
-            Text(sharing: "Bring your followers to this iPhone?"), isPresented: $isAsking, titleVisibility: .visible,
+            Text(.sharing("Bring your followers to this iPhone?")), isPresented: $isAsking, titleVisibility: .visible,
             presenting: asked
         ) { with in
             Button {
                 bring(with, facts)
             } label: {
-                Text(sharing: "Bring Them Here")
+                Text(.sharing("Bring Them Here"))
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
@@ -104,8 +104,7 @@ struct BringFollowersView: View {
     }
 
     private func message(_ facts: SharingFacts) -> String {
-        let moves = String(
-            localized: "The phone that shared with them until now stops reaching them.", table: "Sharing")
+        let moves = String(localized: .sharing("The phone that shared with them until now stops reaching them."))
         return [moves, Words.replacing(facts)].compactMap(\.self).joined(separator: "\n\n")
     }
 
@@ -114,14 +113,14 @@ struct BringFollowersView: View {
         if let lock = facts.lock, lock != .unreadable { return Greyed(lock) {} }
         return .unless(
             model.hasNewReading(at: now),
-            LocalizedStringResource("Needs a new reading of yours here first", table: "Sharing"))
+            LocalizedStringResource.sharing("Needs a new reading of yours here first"))
     }
 
     private var needs: Greyed? {
-        if code.isEmpty { return Greyed(reason: LocalizedStringResource("Paste the code", table: "Sharing")) }
+        if code.isEmpty { return Greyed(reason: LocalizedStringResource.sharing("Paste the code")) }
         return .unless(
             !RecoveryPassword.isNeeded(for: code) || !password.isEmpty,
-            LocalizedStringResource("Needs the code's password", table: "Sharing"))
+            LocalizedStringResource.sharing("Needs the code's password"))
     }
 
     private func ask(_ with: BringWith) {
@@ -152,7 +151,7 @@ struct BringFollowersView: View {
         } description: {
             if !facts.followers.isEmpty {
                 Text(verbatim: facts.followers.map { Words.name($0.name) }.formatted(.list(type: .and)))
-                Text(sharing: "They get your glucose from this iPhone now, and don't have to do anything.")
+                Text(.sharing("They get your glucose from this iPhone now, and don't have to do anything."))
             }
         } actions: {
             Button {
@@ -180,12 +179,12 @@ struct PastFollowersView: View {
                     }
                 } footer: {
                     Text(
-                        sharing:
-                            "They see nothing of yours any more. To share with one of them again, send a new invite.")
+                        .sharing(
+                            "They see nothing of yours any more. To share with one of them again, send a new invite."))
                 }
             }
         }
-        .navigationTitle(Text(sharing: "Past Followers"))
+        .navigationTitle(Text(.sharing("Past Followers")))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -182,7 +182,7 @@ extension Words {
         case .starting: "Sharing is starting"
         case .notYours: "Needs your own glucose on this iPhone"
         case .unreadable: "This iPhone can't read what it kept of your sharing"
-        case .older: LocalizedStringResource("Your newest list of followers isn't here yet", table: "Sharing")
+        case .older: LocalizedStringResource.sharing("Your newest list of followers isn't here yet")
         case .elsewhere: "Another phone shares as you"
         case .off: "Needs sharing on"
         }
@@ -210,9 +210,7 @@ extension Words {
     /// "After 5 min", or "Off".
     static func noAnswer(_ rules: AlertSettings) -> String {
         guard rules.on, rules.escalation.on else { return String(localized: "Off") }
-        return String(
-            localized: "After \(Durations.text(rules.escalation.min))", table: "Sharing",
-            comment: "How long a very low may stay without an answer before the followers are told: After 5 min")
+        return String(localized: .sharing("After \(Durations.text(rules.escalation.min))"))
     }
 
     /// Said where the followers are counted on, and none would get it now; nil = somebody does.
@@ -222,6 +220,6 @@ extension Words {
             return facts.state == .never
                 ? String(localized: "Nobody follows you yet") : String(localized: "Nobody follows you now")
         }
-        return facts.isOn ? nil : String(localized: "Sharing is off, so nobody would be told now.", table: "Sharing")
+        return facts.isOn ? nil : String(localized: .sharing("Sharing is off, so nobody would be told now."))
     }
 }

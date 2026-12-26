@@ -4,11 +4,6 @@
 import SukraraShare
 import SwiftUI
 
-extension Text {
-    /// Words of the pages about sharing: `Texts/Sharing.xcstrings`.
-    init(sharing key: LocalizedStringKey) { self.init(key, tableName: "Sharing") }
-}
-
 /// Settings › How You Appear: the name and the picture that your followers see, and whoever you follow. Kept with ✓.
 struct HowYouAppearView: View {
     @Environment(AppModel.self) private var model
@@ -35,7 +30,7 @@ struct HowYouAppearView: View {
                         change(to: .random())
                     } label: {
                         Label {
-                            Text(sharing: "Shuffle")
+                            Text(.sharing("Shuffle"))
                         } icon: {
                             Image(systemName: "shuffle")
                         }
@@ -60,27 +55,27 @@ struct HowYouAppearView: View {
                 ) { change(to: base.with(shape: $0)) }
                 .greyed(why)
             } header: {
-                Text(sharing: "Shape")
+                Text(.sharing("Shape"))
             }
             Section {
                 PictureChoices(
                     all: Array(0..<Avatar.v1Palettes), name: name, chosen: shown?.object["c"] as? Int,
-                    draw: { base.with(colors: $0) }, title: { Text(sharing: "Colour \($0 + 1)") }
+                    draw: { base.with(colors: $0) }, title: { Text(.sharing("Colour \($0 + 1)")) }
                 ) { change(to: base.with(colors: $0)) }
                 .greyed(why)
                 Button {
                     change(to: base.turned())
                 } label: {
-                    Text(sharing: "Turn the Colours")
+                    Text(.sharing("Turn the Colours"))
                 }
                 .greyed(why)
             } header: {
-                Text(sharing: "Colours")
+                Text(.sharing("Colours"))
             } footer: {
                 Text(
-                    sharing:
+                    .sharing(
                         "Only your followers, and whoever you follow, see your name and picture. They travel encrypted and are never public."
-                )
+                    ))
             }
         }
         .navigationTitle("How You Appear")
@@ -123,11 +118,11 @@ struct HowYouAppearView: View {
 
     private static func shape(_ shape: String) -> Text {
         switch shape {
-        case "cube": Text(sharing: "Cube")
-        case "drop": Text(sharing: "Drop")
-        case "dots": Text(sharing: "Dots")
-        case "rings": Text(sharing: "Rings")
-        default: Text(sharing: "Letter")
+        case "cube": Text(.sharing("Cube"))
+        case "drop": Text(.sharing("Drop"))
+        case "dots": Text(.sharing("Dots"))
+        case "rings": Text(.sharing("Rings"))
+        default: Text(.sharing("Letter"))
         }
     }
 

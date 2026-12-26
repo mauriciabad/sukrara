@@ -179,13 +179,13 @@ private struct InviteForm: View {
             if facts.state == .never {
                 Section {
                     Toggle(isOn: Binding(get: { inCloud ?? facts.backup.isInCloud }, set: { inCloud = $0 })) {
-                        Text(sharing: "Followers Come to a New iPhone")
+                        Text(.sharing("Followers Come to a New iPhone"))
                     }
                 } footer: {
                     Text(
-                        sharing:
+                        .sharing(
                             "What they need is then in your iCloud Keychain, which nobody but you can read, not even Apple."
-                    )
+                        ))
                 }
             }
             Section {

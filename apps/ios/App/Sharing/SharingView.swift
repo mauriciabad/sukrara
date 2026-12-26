@@ -77,9 +77,9 @@ struct SharingView: View {
     }
 
     private var bringLink: some View {
-        NavigationLink(value: Page.bring) { Text(sharing: "Bring Followers from Your Last Phone") }
+        NavigationLink(value: Page.bring) { Text(.sharing("Bring Followers from Your Last Phone")) }
     }
-    private var pastLink: some View { NavigationLink(value: Page.past) { Text(sharing: "Past Followers") } }
+    private var pastLink: some View { NavigationLink(value: Page.past) { Text(.sharing("Past Followers")) } }
 
     /// Back from a backup, whose list of followers may be an old one: somebody may have been removed since (#410).
     private func older(_ facts: SharingFacts) -> some View {
@@ -87,23 +87,23 @@ struct SharingView: View {
             Label("Nobody Gets Your Glucose Now", systemImage: "person.2.slash")
         } description: {
             Text(
-                sharing:
+                .sharing(
                     "This iPhone was restored from a backup, so its list of followers may be old. Sukrara looks for the newest one, which needs the internet. If another phone shares as you, turn that off."
-            )
+                ))
         } actions: {
             Button {
                 isGoingOn = true
             } label: {
-                Text(sharing: "Use the Old List").fontWeight(.semibold)
+                Text(.sharing("Use the Old List")).fontWeight(.semibold)
             }
             .mainButton()
             .confirmationDialog(
-                Text(sharing: "Share with the old list?"), isPresented: $isGoingOn, titleVisibility: .visible
+                Text(.sharing("Share with the old list?")), isPresented: $isGoingOn, titleVisibility: .visible
             ) {
                 Button {
                     ask { await model.goOnWithOlderList() }
                 } label: {
-                    Text(sharing: "Use the Old List")
+                    Text(.sharing("Use the Old List"))
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -185,7 +185,7 @@ struct SharingView: View {
                             LabeledContent {
                                 Text(facts.past.count, format: .number)
                             } label: {
-                                Text(sharing: "Past Followers")
+                                Text(.sharing("Past Followers"))
                             }
                         }
                     }

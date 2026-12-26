@@ -17,18 +17,19 @@ struct NoAnswerRows: View {
             let why = Greyed.unless(draft.rules.on, "Needs Alerts on")
             Section {
                 Toggle(isOn: $draft.rules.escalation.follow) {
-                    Text("Tell Me When They Don't Answer", tableName: "Sharing")
+                    Text(.sharing("Tell Me When They Don't Answer"))
                 }
                 .greyed(why)
             } header: {
-                Text("If a Very Low Gets No Answer", tableName: "Sharing")
+                Text(.sharing("If a Very Low Gets No Answer"))
             } footer: {
                 if let why {
                     Text(why.reason)
                 } else {
                     Text(
-                        "It alerts here once more when nobody answers a very low on their phone, also while this iPhone is muted.",
-                        tableName: "Sharing")
+                        .sharing(
+                            "It alerts here once more when nobody answers a very low on their phone, also while this iPhone is muted."
+                        ))
                 }
             }
         } else if model.source.person != .theirs {
@@ -38,14 +39,14 @@ struct NoAnswerRows: View {
                         Text(verbatim: Words.noAnswer(draft.rules))
                     } label: {
                         Label {
-                            Text("Tell My Followers", tableName: "Sharing")
+                            Text(.sharing("Tell My Followers"))
                         } icon: {
                             IconTile(mark: .symbol("person.2.fill"), colour: .tileGreen)
                         }
                     }
                 }
             } header: {
-                Text("If a Very Low Gets No Answer", tableName: "Sharing")
+                Text(.sharing("If a Very Low Gets No Answer"))
             }
         }
     }
@@ -62,14 +63,15 @@ struct NoAnswerView: View {
             get: { Double(draft.rules.escalation.min) }, set: { draft.rules.escalation.min = Int($0) })
         Form {
             Section {
-                Toggle(isOn: $draft.rules.escalation.on) { Text("Tell My Followers", tableName: "Sharing") }
+                Toggle(isOn: $draft.rules.escalation.on) { Text(.sharing("Tell My Followers")) }
                     .greyed(why)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let why { Text(why.reason) }
                     Text(
-                        "Whoever follows you gets an alert of its own, Very low · no response, when nobody answers it on this iPhone.",
-                        tableName: "Sharing")
+                        .sharing(
+                            "Whoever follows you gets an alert of its own, Very low · no response, when nobody answers it on this iPhone."
+                        ))
                     if let who = Words.nobodyToTell(model.sharing) { Text(verbatim: who) }
                 }
             }
@@ -80,15 +82,16 @@ struct NoAnswerView: View {
                 greyed: why ?? .bySwitch(draft.rules.escalation.on))
             Section {
                 Text(
-                    "Touching Sukrara, tapping the alert, the Live Activity or a widget, Open on an alarm, Mute, or carbs you log.",
-                    tableName: "Sharing")
+                    .sharing(
+                        "Touching Sukrara, tapping the alert, the Live Activity or a widget, Open on an alarm, Mute, or carbs you log."
+                    ))
             } header: {
-                Text("What Counts as an Answer", tableName: "Sharing")
+                Text(.sharing("What Counts as an Answer"))
             } footer: {
-                Text("Stop on an alarm doesn't: it only ends the sound.", tableName: "Sharing")
+                Text(.sharing("Stop on an alarm doesn't: it only ends the sound."))
             }
         }
-        .navigationTitle(Text("No Answer to a Very Low", tableName: "Sharing"))
+        .navigationTitle(Text(.sharing("No Answer to a Very Low")))
         .navigationBarTitleDisplayMode(.inline)
         .changesAlerts(draft)
     }

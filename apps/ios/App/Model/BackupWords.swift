@@ -7,12 +7,12 @@ import Foundation
 extension Words {
     /// "Copied 3 Dec, 10:05"; nil = there is none.
     static func code(_ kept: Date?, now: Date) -> String? {
-        kept.map { String(localized: "Copied \(moment($0, now: now))", table: "Sharing") }
+        kept.map { String(localized: .sharing("Copied \(moment($0, now: now))")) }
     }
 
     static func list(_ sent: Date?, now: Date) -> String {
-        sent.map { String(localized: "Updated \(moment($0, now: now))", table: "Sharing") }
-            ?? String(localized: "Not sent yet", table: "Sharing")
+        sent.map { String(localized: .sharing("Updated \(moment($0, now: now))")) }
+            ?? String(localized: .sharing("Not sent yet"))
     }
 
     /// The row of Settings and of Sharing.
@@ -21,20 +21,20 @@ extension Words {
             return String(localized: "A new phone keeps your followers")
         }
         if facts.backup.isInCloud, !facts.backup.cloudFailed {
-            return String(localized: "In iCloud Keychain", table: "Sharing")
+            return String(localized: .sharing("In iCloud Keychain"))
         }
         return facts.backup.isSafe
-            ? String(localized: "Recovery code", table: "Sharing")
-            : String(localized: "None: a new iPhone would lose your followers", table: "Sharing")
+            ? String(localized: .sharing("Recovery code"))
+            : String(localized: .sharing("None: a new iPhone would lose your followers"))
     }
 
     /// Whose followers they are: "Alex", with when it was kept.
     static func title(_ kept: KeptIdentity) -> String {
-        kept.name.flatMap(given) ?? String(localized: "Your followers", table: "Sharing")
+        kept.name.flatMap(given) ?? String(localized: .sharing("Your followers"))
     }
     static func line(_ kept: KeptIdentity, now: Date) -> String {
-        kept.kept.map { String(localized: "In iCloud Keychain since \(moment($0, now: now))", table: "Sharing") }
-            ?? String(localized: "In iCloud Keychain", table: "Sharing")
+        kept.kept.map { String(localized: .sharing("In iCloud Keychain since \(moment($0, now: now))")) }
+            ?? String(localized: .sharing("In iCloud Keychain"))
     }
 
     /// What ends here for them, before another identity takes its place; nil = nobody follows this iPhone.
@@ -43,60 +43,58 @@ extension Words {
         return names.isEmpty
             ? nil
             : String(
-                localized:
-                    "Whoever follows this iPhone now gets nothing more, is told so, and needs a new invite: \(names.formatted(.list(type: .and))).",
-                table: "Sharing")
+                localized: .sharing(
+                    "Whoever follows this iPhone now gets nothing more, is told so, and needs a new invite: \(names.formatted(.list(type: .and)))."
+                ))
     }
 
     /// Before what a backup brought back is used: somebody on it may have been removed since.
     static func olderList(_ names: [String]) -> String {
         let all = String(
-            localized:
-                "Somebody you removed since may get your glucose again, and somebody you allowed since is missing.",
-            table: "Sharing")
+            localized: .sharing(
+                "Somebody you removed since may get your glucose again, and somebody you allowed since is missing."))
         return names.isEmpty
             ? all
-            : String(localized: "On it: \(names.map { name($0) }.formatted(.list(type: .and))).", table: "Sharing")
+            : String(localized: .sharing("On it: \(names.map { name($0) }.formatted(.list(type: .and)))."))
                 + "\n\n"
                 + all
     }
 
     static func came(_ count: Int) -> String {
         switch count {
-        case 0: String(localized: "It came along, and nobody follows it", table: "Sharing")
-        case 1: String(localized: "1 follower came along", table: "Sharing")
-        default: String(localized: "\(count) followers came along", table: "Sharing")
+        case 0: String(localized: .sharing("It came along, and nobody follows it"))
+        case 1: String(localized: .sharing("1 follower came along"))
+        default: String(localized: .sharing("\(count) followers came along"))
         }
     }
 
     static func telling(_ facts: TellingFollowers) -> String {
-        String(localized: "Telling your followers… \(facts.told) of \(facts.of)", table: "Sharing")
+        String(localized: .sharing("Telling your followers… \(facts.told) of \(facts.of)"))
     }
 
     /// Why they couldn't be brought, and what helps. Nothing has changed then.
     static func notBrought(_ why: NotBrought) -> String {
         switch why {
-        case .needsPassword: String(localized: "This code needs its password.", table: "Sharing")
-        case .wrongPassword: String(localized: "Wrong password. Check it and try again.", table: "Sharing")
+        case .needsPassword: String(localized: .sharing("This code needs its password."))
+        case .wrongPassword: String(localized: .sharing("Wrong password. Check it and try again."))
         case .notACode:
-            String(localized: "That isn't a recovery code. Copy it again and paste it here.", table: "Sharing")
+            String(localized: .sharing("That isn't a recovery code. Copy it again and paste it here."))
         case .offline:
-            String(localized: "No connection. Check the internet and try again.", table: "Sharing")
+            String(localized: .sharing("No connection. Check the internet and try again."))
         case .noList:
-            String(localized: "Nobody was found for it. Check that it is your recovery code.", table: "Sharing")
+            String(localized: .sharing("Nobody was found for it. Check that it is your recovery code."))
         case .unreadable:
-            String(localized: "The list of your followers was found, but can't be read.", table: "Sharing")
+            String(localized: .sharing("The list of your followers was found, but can't be read."))
         case .otherShares:
             String(
-                localized:
-                    "Another phone still shares as you. Turn sharing off there, wait a minute and try again.",
-                table: "Sharing")
-        case .same: String(localized: "These followers follow this iPhone already.", table: "Sharing")
-        case .cancelled: String(localized: "Cancelled: your followers go on as before.", table: "Sharing")
-        case .notAllowed: String(localized: "This iPhone can't share your glucose now.", table: "Sharing")
-        case .notStored: String(localized: "This iPhone couldn't keep it. Try again.", table: "Sharing")
+                localized: .sharing(
+                    "Another phone still shares as you. Turn sharing off there, wait a minute and try again."))
+        case .same: String(localized: .sharing("These followers follow this iPhone already."))
+        case .cancelled: String(localized: .sharing("Cancelled: your followers go on as before."))
+        case .notAllowed: String(localized: .sharing("This iPhone can't share your glucose now."))
+        case .notStored: String(localized: .sharing("This iPhone couldn't keep it. Try again."))
         case .notInCloud:
-            String(localized: "iCloud Keychain doesn't have it any more. Use your recovery code.", table: "Sharing")
+            String(localized: .sharing("iCloud Keychain doesn't have it any more. Use your recovery code."))
         }
     }
 
@@ -104,8 +102,8 @@ extension Words {
     static func ended(_ one: PastFollower, now: Date) -> String {
         let at = moment(one.until, now: now)
         return one.hasLeft
-            ? String(localized: "Stopped following \(at)", table: "Sharing")
-            : String(localized: "You stopped sharing \(at)", table: "Sharing")
+            ? String(localized: .sharing("Stopped following \(at)"))
+            : String(localized: .sharing("You stopped sharing \(at)"))
     }
 }
 
