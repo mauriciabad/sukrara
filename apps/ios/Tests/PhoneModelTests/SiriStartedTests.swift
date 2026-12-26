@@ -102,7 +102,10 @@ import Testing
         let app = App(servers, isSlow: true)
         try await app.answer(question, QuickLog.saveAction)
         #expect(app.ownLog == [])
-        #expect(app.theirLog.filter { $0.k == .rapid && $0.a == 4 }.count == 1)
+        func sent() -> [Treatment] { app.theirLog.filter { $0.k == .rapid && $0.a == 4 } }
+        // what a phone took is told a moment after its answer
+        #expect(await app.until { !sent().isEmpty })
+        #expect(sent().count == 1)
         #expect(app.note?.title == "Sent: 4u rapid insulin")
         await app.desk.end()
     }
