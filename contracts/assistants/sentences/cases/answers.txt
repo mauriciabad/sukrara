@@ -1,0 +1,1463 @@
+es Registra 18 de insulina lenta y 4 de rapida → long 18.0, rapid 4.0
+es me he puesto 9 unidades de rapida y 16 de lenta → rapid 9.0, long 16.0
+es 6 de rapida y 18 lenta → rapid 6.0, long 18.0
+es me he puesto 9 unidades → rapid 9.0
+es dieciocho de lenta y cuatro de rápida → long 18.0, rapid 4.0
+es me he pinchado cuatro y medio de rápida → rapid 4.5
+es apunta 4,5 de rápida y 30 gramos de hidratos → rapid 4.5, carbs 30.0
+es he comido 30 gramos de hidratos y me he puesto 3 → carbs 30.0, rapid 3.0
+es lenta 18, rápida 4 → long 18.0, rapid 4.0
+es ponme 20 de Tresiba y 5 de Novorapid → long 20.0, rapid 5.0
+es me he puesto 4 unidades hace 20 minutos → rapid 4.0 -20
+es hace media hora me puse 6 de rápida → rapid 6.0 -30
+es veintidós de basal → long 22.0
+es tres raciones y 4 unidades → carbs 30.0, rapid 4.0
+es estoy a 180 y me pongo 3 unidades → rapid 3.0
+es media unidad de rápida → rapid 0.5
+es me he puesto la lenta, 18 → long 18.0
+es he tomado un zumo de 15 gramos →  ? food_weight: zumo de 15 gramos
+es luego me pondré 10 unidades →  ? kind: 10
+es no me he puesto la rápida →  ? denied: no
+es cuántas unidades me pongo para 60 gramos →  ? question: cuántas
+es me he puesto la rápida →  ? no_amount: rápida
+es ay perdón, quería decir 9 unidades → rapid 9.0 corrects
+es no, eran 8 de lenta → long 8.0 corrects
+ca M'he posat 9 unitats de ràpida i 16 de lenta → rapid 9.0, long 16.0
+ca apunta divuit de lenta i quatre de ràpida → long 18.0, rapid 4.0
+ca m'he punxat quatre i mig de ràpida → rapid 4.5
+ca m'he posat 5 unitats fa 20 minuts → rapid 5.0 -20
+ca he menjat 40 grams d'hidrats i m'he posat 4 → carbs 40.0, rapid 4.0
+ca perdó, volia dir 9 unitats → rapid 9.0 corrects
+ca vint-i-dues de lenta → long 22.0
+ca quant m'he de posar per 60 grams →  ? question: quant
+en log 18 units of long acting and 4 of rapid → long 18.0, rapid 4.0
+en I took nine units → rapid 9.0
+en four and a half rapid and thirty grams of carbs → rapid 4.5, carbs 30.0
+en twenty two basal → long 22.0
+en I took 5 units half an hour ago → rapid 5.0 -30
+en sorry, I meant 9 units → rapid 9.0 corrects
+en how much insulin should I take for 60 grams →  ? question: how
+en I haven't taken my long acting →  ? denied: havent
+es me he puesto 6 de rapida → rapid 6.0
+es apunta dieciocho de lenta → long 18.0
+es Registra 18 de insulina lenta y 4 de rápida → long 18.0, rapid 4.0
+es me he puesto nueve unidades de rapida y dieciseis de lenta → rapid 9.0, long 16.0
+es 6 de rapida y 18 lenta → rapid 6.0, long 18.0
+es cinco unidades → rapid 5.0
+es ponme cuatro y medio → rapid 4.5
+es anota 3,5 de novorapid → rapid 3.5
+es acabo de pincharme 22 de toujeo → long 22.0
+es la lantus ya está puesta catorce unidades → long 14.0
+es un bolo de 7 → rapid 7.0
+es basal veinte → long 20.0
+es me he metido 8 de humalog para cenar → rapid 8.0
+es he comido 60 gramos de hidratos → carbs 60.0
+es me acabo de zampar tres raciones → carbs 30.0
+es dos raciones y media de pasta y me he puesto 5 → carbs 25.0, rapid 5.0
+es cuarenta y cinco gramos de carbohidratos y seis unidades → carbs 45.0, rapid 6.0
+es oye apúntame que hace media hora me puse 4 de fiasp → rapid 4.0 -30
+es hace 20 minutos me he pinchado 7 → rapid 7.0 -20
+es me puse la tresiba hace dos horas 24 unidades → long 24.0 -120
+es hace un cuarto de hora he comido 30 de hidratos → carbs 30.0 -15
+es mete 2 unidades de correccion → rapid 2.0
+es venga va 10 de rapida que me voy a comer una pizza → rapid 10.0
+es apunta una racion → carbs 10.0
+es me he tomado un zumo quince gramos → carbs 15.0
+es 5.5 unidades de rapida y 50 gramos → rapid 5.5, carbs 50.0
+es he cenado 7 raciones y me he chutado 9 → carbs 70.0, rapid 9.0
+es lenta 16 rapida 3 y 20 de hidratos → long 16.0, rapid 3.0, carbs 20.0
+es hace una hora 12 de basal → long 12.0 -60
+es me he puesto una unidad → rapid 1.0
+es pon once de rapida porfa → rapid 11.0
+es ya me pinche las doce de levemir → long 12.0
+es hidratos 80 → carbs 80.0
+es registra bolo seis con cinco → rapid 6.5
+es pues al final me he puesto tres para el postre → rapid 3.0
+es 4 raciones hace 10 minutos → carbs 40.0 -10
+es acabo de ponerme la lenta veintiséis como siempre → long 26.0
+es medio bocata o sea dos raciones y 3 de rapida → carbs 20.0, rapid 3.0
+es me he chutao 15 de lantu antes de acostarme → long 15.0
+es ay perdon eran 9 → rapid 9.0 corrects
+es no no quería decir 8 de rapida → rapid 8.0 corrects
+es que va la lenta eran 20 no 12 → long 20.0 corrects
+es perdona los hidratos eran 45 → carbs 45.0 corrects
+es espera me he equivocado son siete → rapid 7.0 corrects
+es corrige la rapida a 4 y medio → rapid 4.5 corrects
+es uy no cámbialo por 6 raciones → carbs 60.0 corrects
+es estoy a 180 y me he puesto 3 → rapid 3.0
+es tengo 245 de azucar me meto 4 de rapida ahora mismo me los he puesto → rapid 4.0
+es a las dos y media he comido 50 gramos → carbs 50.0 14:30
+es me he comido 2 hamburguesas y me he puesto 12 → rapid 12.0
+es con 43 años que tengo y todavia se me olvida he puesto 18 de lenta → long 18.0 ? unknown: todavia olvida
+es me he tomado 3 galletas que son 25 gramos → carbs 25.0
+es glucosa 92 flecha abajo me he tomado 15 gramos de glucosa → carbs 15.0
+es son las 11 y me acabo de poner 22 de toujeo → long 22.0
+es cuanta insulina me pongo para una pizza →  ? question: cuanta
+es como voy de azucar →  ? plan: voy
+es luego me pondré 10 unidades →  ? kind: 10
+es hoy no me he puesto la lenta →  ? denied: no
+es me he puesto la rapida →  ? no_amount: rapida
+es crees que con 6 bastará →  ? kind: crees con 6 bastará
+es si ceno pasta me pongo ocho → rapid 8.0 ? unknown: si ceno
+es ostras no sé si me he pinchado o no →  ? denied: no
+es mañana tengo que bajar la basal a 14 →  ? plan: mañana
+es he comido un plato de macarrones →  ? nothing: 
+es no me apuntes los 5 que al final no me los pongo →  ? denied: no
+es recuérdame ponerme 18 de lenta a las diez → long 18.0 ? plan: ponerme
+es cuánto me puse ayer de rapida →  ? question: cuánto
+es uf qué hambre me comería 100 gramos de chocolate →  ? food_weight: 100 gramos de chocolate
+es debería ponerme 2 de correccion estoy a 250 → rapid 2.0 ? plan: ponerme
+es mmm a ver seis o siete no me acuerdo →  ? denied: no
+ca m'he posat 6 de rapida → rapid 6.0
+ca apunta divuit de lenta → long 18.0
+ca posa quatre unitats i mitja → rapid 4.5
+ca he menjat tres racions → carbs 30.0
+ca cinquanta grams d'hidrats i set unitats → carbs 50.0, rapid 7.0
+ca m'acabo de punxar 20 de lantus → long 20.0
+ca fa mitja hora m'he posat 5 de novorapid → rapid 5.0 -30
+ca la basal ja esta vint-i-dos → long 22.0
+ca un bol de vuit per sopar → rapid 8.0
+ca dues racions i mitja fa un quart d'hora → carbs 25.0 -15
+ca registra 3,5 de rapida i 14 de lenta → rapid 3.5, long 14.0
+ca mhe fotut 9 dhumalog → rapid 9.0
+ca he sopat 6 racions i mhe posat 7 → carbs 60.0, rapid 7.0
+ca apunta'm dotze de tresiba fa una hora → long 12.0 -60
+ca quaranta grams de pa →  ? food_weight: 40 grams de pa
+ca fa 20 minuts 2 unitats de correccio → rapid 2.0 -20
+ca lenta setze → long 16.0
+ca em poso ara mateix deu de rapida ja esta feta → rapid 10.0
+ca un suc son 2 racions → carbs 20.0
+ca rapida quatre lenta divuit i cinc racions → rapid 4.0, long 18.0, carbs 50.0
+ca onze unitats → rapid 11.0
+ca ai perdo eren 7 → rapid 7.0 corrects
+ca no, volia dir 16 de lenta → long 16.0 corrects
+ca m'he equivocat la rapida eren tres → rapid 3.0 corrects
+ca espera que son 35 grams no 25 → carbs 35.0 corrects
+ca canvia-ho a sis i mig → rapid 6.5 corrects
+ca estic a 210 i m'he posat 3 unitats → rapid 3.0
+ca a les nou he sopat 45 grams → carbs 45.0 21:00
+ca m'he menjat 4 croquetes i mhe punxat 5 → rapid 5.0
+ca tinc la sucre a 65 he pres 15 grams → carbs 15.0
+ca quanta insulina em poso per un plat d'arros →  ? question: quanta
+ca com vaig de glucosa →  ? plan: vaig
+ca despres em posare la lenta 18 → long 18.0 ? unknown: despres posare
+ca avui no m'he punxat res →  ? denied: no
+ca m'he posat la insulina →  ? no_amount: insulina
+ca vols dir que amb 4 en tinc prou →  ? kind: vols dir amb 4 en tinc prou
+ca si menjo postres hauré de posar-me'n dues més →  ? plan: posar
+ca ai no sé quantes racions té això →  ? question: quantes
+ca recorda'm a les deu la basal →  ? unknown: recordam
+ca esmorzaré 3 racions d'aqui una estona →  ? time: estona
+en I just took 6 units of novorapid → rapid 6.0
+en log eighteen units of long acting → long 18.0
+en four and a half units → rapid 4.5
+en ate 45 grams of carbs → carbs 45.0
+en I had sixty carbs and took seven → carbs 60.0, rapid 7.0
+en put down 22 toujeo → long 22.0
+en took my basal twenty units half an hour ago → long 20.0 -30
+en bolused 5.5 for lunch → rapid 5.5
+en twelve of lantus and three of humalog → long 12.0, rapid 3.0
+en fiasp 4 twenty minutes ago → rapid 4.0 -20
+en just had 15 grams of juice →  ? food_weight: 15 grams of juice
+en an hour ago I ate 30 carbs and did 3 units → carbs 30.0 -60, rapid 3.0 -60
+en shot eight units → rapid 8.0
+en tresiba fourteen done → long 14.0
+en 2 unit correction please log it → rapid 2.0
+en so dinner was like 80 grams of carbs, 9 units rapid and my 24 long → carbs 80.0, rapid 9.0, long 24.0
+en a half hour ago 3 units → rapid 3.0 -30
+en stick ten on for the rapid → rapid 10.0
+en I've injected my long insulin, sixteen → long 16.0
+en sorry I meant 9 → rapid 9.0 corrects
+en no wait make that 7 units of rapid → rapid 7.0 corrects
+en actually the long one was 18 not 16 → long 18.0 corrects
+en oh the carbs were 55 → carbs 55.0 corrects
+en scratch that it was four → rapid 4.0 corrects
+en I'm at 190 so I took 2 units → rapid 2.0
+en ate at 7 30 had 50 grams → carbs 50.0 19:30
+en my son is 9 he had 35 grams of carbs → carbs 35.0
+en I ate 3 tacos and did 6 units → rapid 6.0
+en how much insulin should I take for a burger →  ? question: how
+en what's my sugar doing →  ? question: what
+en I'll take 12 units after the gym →  ? plan: take
+en I didn't take my basal tonight →  ? denied: didnt
+en I took my insulin →  ? no_amount: insulin
+en should I do 4 or is that too much →  ? question: should
+en ugh did I already inject →  ? question: did I
+en don't log that I'm not eating it after all →  ? denied: dont
+en remind me to take 20 lantus at bedtime → long 20.0 ? plan: take
+en had a big bowl of cereal →  ? unknown: big
+en if I have the cake I'd need like five more →  ? plan: need
+en hmm six maybe hang on →  ? correction: hang on
+es Me he puesto cinco de rápida para desayunar → rapid 5.0
+es acabo de meterme 6 de novorapid → rapid 6.0
+es apunta que me he pinchado 14 de lantus → long 14.0
+es la lenta ya está, 20 unidades → long 20.0
+es ponme 3 unidades de Humalog por favor → rapid 3.0
+es He desayunado 45 gramos y me he puesto 4 y medio → carbs 45.0, rapid 4.5
+es bolo de 5 y medio con 60 gramos de hidratos → rapid 5.5, carbs 60.0
+es me acabo de comer un plátano, unos 25 gramos de hidratos → carbs 25.0
+es he merendado dos tostadas con mermelada, 30 gramos → carbs 30.0
+es me he puesto la basal hace 10 minutos, dieciséis → long 16.0 -10
+es 18 de Tresiba hace un par de horas → long 18.0 -120
+es una unidad y media de rápida → rapid 1.5
+es unidad y media de corrección → rapid 1.5
+es me he puesto 4:30 de rápida → rapid 4.5
+es A las 14:30 me he puesto 6 de rápida → rapid 6.0 14:30
+es he comido un bocadillo de jamón y me he puesto 7 unidades → rapid 7.0
+es me he comido unas lentejas con chorizo, 50 gramos de hidratos, y me he metido 6 → carbs 50.0, rapid 6.0
+es estoy en 210 y subiendo, me he puesto 2 de corrección → rapid 2.0
+es tenía 58 y me he tomado un zumo, 20 gramos → carbs 20.0
+es Tengo 190, me pongo 2 unidades → rapid 2.0
+es media de rápida → rapid 0.5
+es perdona, eran 6 de rápida, no 9 → rapid 6.0 corrects
+es no, 14 de lenta → long 14.0 corrects
+es me he equivocado, eran 5 raciones → carbs 50.0 corrects
+es cambia la lenta a 17 → long 17.0 corrects
+es quería decir seis → rapid 6.0 corrects
+es perdón, la rápida eran cinco y media → rapid 5.5 corrects
+es espera, 8 unidades → rapid 8.0 corrects
+es en Sukrara registra 30 gramos de hidratos → carbs 30.0
+es venga, seis de rápida y a cenar → rapid 6.0
+es guarda cuatro raciones → carbs 40.0
+es rápida: 6. Lenta: 18. → rapid 6.0, long 18.0
+es Me he inyectado 11 unidades de insulina rápida antes de comer → rapid 11.0
+es después de cenar me he puesto 3 más → rapid 3.0
+es me he puesto ocho para una pizza → rapid 8.0
+es me he puesto 9 unidades para dos trozos de pizza → rapid 9.0
+es voy a ponerme 5 unidades → rapid 5.0 ? plan: voy
+es me iba a poner 7 pero me he puesto 5 → rapid 5.0 ? plan: poner
+es ¿me pongo 4 unidades? →  ? question: ?
+es me quedan 40 unidades en el boli →  ? kind: 40
+es cuánto llevo hoy de rápida →  ? question: cuánto
+es avísame dentro de 20 minutos →  ? time: 20 minutos
+es si me como un helado de 30 gramos cuánto me pongo →  ? question: cuánto
+es anoche me puse 18 de lenta → long 18.0 ? time: anoche
+es me he puesto la lenta y la rápida →  ? no_amount: lenta rápida
+es me he puesto la lenta y 5 de rápida → rapid 5.0 ? no_amount: lenta
+es quita la última →  corrects ? correction: 
+es no me he puesto 5, solo lo he pensado →  ? denied: no
+es me he puesto 5 o 6 unidades →  ? kind: 6
+es normalmente me pongo 18 de lenta → long 18.0 ? unknown: normalmente
+es siempre me pongo 5 para desayunar → rapid 5.0 ? unknown: siempre
+es qué pasa si me pongo 10 → rapid 10.0 ? unknown: pasa si
+es estoy a 120 →  ? nothing: 
+es tengo 300 de azúcar →  ? nothing: 
+es voy a cenar 60 gramos → carbs 60.0 ? plan: voy a cenar 60 gramos
+es el médico me ha dicho que me ponga 20 de lenta → long 20.0 ? unknown: médico ha dicho ponga
+es he cambiado el sensor hace 2 horas →  ? unknown: cambiado sensor
+es basal temporal al 80% →  ? unknown: temporal 80%
+es me he puesto 180 →  ? limit: 180
+es la insulina activa es de 3 unidades →  ? kind: 3
+es tengo 2 unidades activas →  ? kind: 2
+es necesito 12 unidades para esta pizza → rapid 12.0 ? plan: necesito
+es 2 zumos de 15 gramos →  ? food_weight: zumos de 15 gramos
+es ponme un recordatorio de 20 minutos →  ? time: 20 minutos
+es me falta poner 6 de rápida → rapid 6.0 ? plan: falta
+es la rápida no, la lenta 18 →  ? denied: no
+es me he puesto 70 de rápida → rapid 70.0 !far ? odd: 
+es doce →  ? kind: 12
+es me he puesto cuatro o así →  ? kind: 4 o
+es he tomado 5 →  ? kind: 5
+es dejé de comer hace 3 horas →  ? unknown: dejé
+ca M'he posat cinc de ràpida per esmorzar → rapid 5.0
+ca m'acabo de posar 6 de Novorapid → rapid 6.0
+ca apunta que m'he punxat 14 de Lantus → long 14.0
+ca la lenta ja està, vint unitats → long 20.0
+ca posa'm 3 unitats d'Humalog si us plau → rapid 3.0
+ca He esmorzat 45 grams i m'he posat quatre i mitja → carbs 45.0, rapid 4.5
+ca he berenat dues torrades amb melmelada, 30 grams → carbs 30.0
+ca em vaig posar 7 fa tres quarts d'hora → rapid 7.0 -45
+ca fa hora i mitja m'he posat 9 de ràpida → rapid 9.0 -90
+ca m'he posat la basal fa deu minuts, setze → long 16.0 -10
+ca una unitat i mitja de ràpida → rapid 1.5
+ca registra tres coma cinc unitats de Fiasp → rapid 3.5
+ca m'he posat 4:30 de ràpida → rapid 4.5
+ca a les nou del vespre m'he posat 22 de lenta → long 22.0 21:00
+ca el sensor marca 65 i he pres 15 grams de sucre → carbs 15.0
+ca mitja unitat de ràpida → rapid 0.5
+ca no, catorze de lenta → long 14.0 corrects
+ca corregeix, dotze unitats → rapid 12.0 corrects
+ca canvia la lenta a disset → long 17.0 corrects
+ca eren 40 grams, no 60 → carbs 40.0 corrects
+ca escolta, apunta 5 unitats de ràpida → rapid 5.0
+ca vull registrar 8 unitats de ràpida → rapid 8.0
+ca guarda quatre racions → carbs 40.0
+ca vint-i-quatre de Toujeo i cinc de Fiasp → long 24.0, rapid 5.0
+ca m'he posat vuit per una pizza → rapid 8.0
+ca he fet un bolus de 6 amb 50 grams → rapid 6.0, carbs 50.0
+ca hidrats seixanta, bolus set → carbs 60.0, rapid 7.0
+ca m'he oblidat la lenta →  ? unknown: oblidat
+ca m'he oblidat de posar-me els 18 de lenta → long 18.0 ? plan: posar
+ca gairebé em poso 10 en comptes de 5 →  ? kind: gairebé poso 10 en comptes de 5
+ca he de posar-me 6 de ràpida → rapid 6.0 ? plan: he de
+ca ara em posaré cinc unitats →  ? kind: 5
+ca em poso 4 unitats? →  ? question: ?
+ca em queden 40 unitats al boli →  ? kind: 40
+ca quanta ràpida porto avui →  ? question: quanta
+ca esborra les 5 unitats →  corrects ? correction: 
+ca la meva dona s'ha posat 5 unitats → rapid 5.0 ? unknown: dona sha
+ca m'he posat 5 o 6 unitats →  ? kind: 6
+ca estic a 120 →  ? nothing: 
+ca vaig a sopar 60 grams → carbs 60.0 ? plan: vaig a sopar 60 grams
+ca he de sopar 60 grams → carbs 60.0 ? plan: he de
+ca em toca posar 18 de lenta → long 18.0 ? plan: posar
+ca m'he posat 180 →  ? limit: 180
+ca he menjat 200 grams d'arròs →  ? food_weight: 200 grams de arros
+ca a les deu em poso 18 de lenta → long 18.0 ? plan: a les 10 poso
+ca avisa'm d'aquí a 20 minuts →  ? time: 20 minuts
+ca vuit →  ? kind: 8
+en I took 5 units of rapid for breakfast → rapid 5.0
+en just injected 6 of NovoRapid → rapid 6.0
+en log that I took 14 units of Lantus → long 14.0
+en my basal is done, 20 units → long 20.0
+en I had 45 grams for breakfast and took four and a half → carbs 45.0, rapid 4.5
+en two slices of toast with jam, 30 grams, and 3 units → carbs 30.0, rapid 3.0
+en an hour and a half ago I took 9 rapid → rapid 9.0 -90
+en took my long acting ten minutes ago, sixteen units → long 16.0 -10
+en one and a half units of rapid → rapid 1.5
+en a unit and a half of Fiasp → rapid 1.5
+en log three point five units of fiasp → rapid 3.5
+en at nine pm I took 22 units of basal → long 22.0 21:00
+en my sensor says 65, I had 15 grams of glucose → carbs 15.0
+en I was 58 and had some juice, 20 grams → carbs 20.0
+en my daughter had 40 grams of carbs and I gave her two and a half units → carbs 40.0, rapid 2.5
+en no, 14 units of long acting → long 14.0 corrects
+en I made a mistake, it was 50 grams → carbs 50.0 corrects
+en correct that to 12 units → rapid 12.0 corrects
+en wait, 8 units → rapid 8.0 corrects
+en record 30 grams of carbohydrates → carbs 30.0
+en rapid six long eighteen → rapid 6.0, long 18.0
+en carbs 55 bolus 6 → carbs 55.0, rapid 6.0
+en five units of fast acting before lunch → rapid 5.0
+en I took eight for a pizza → rapid 8.0
+en did a 5 unit bolus for 60 grams → rapid 5.0, carbs 60.0
+en gave myself 10 units of insulin → rapid 10.0
+en bolused 3 for a 30 gram snack → rapid 3.0, carbs 30.0
+en I forgot my long acting →  ? unknown: forgot
+en I forgot to take my 18 units of Lantus → long 18.0 ? plan: take
+en I need to take 6 units → rapid 6.0 ? plan: need
+en I'm about to take 5 units → rapid 5.0 ? plan: take
+en should I take 4 units →  ? question: should
+en I have 40 units left in my pen →  ? kind: 40
+en how many units have I had today →  ? question: how
+en tomorrow I'll do 16 long → long 16.0 ? plan: tomorrow
+en delete the 5 units →  corrects ? correction: 
+en my husband took 5 units → rapid 5.0 ? unknown: husband
+en I'm at 120 →  ? nothing: 
+en set a timer for 20 minutes →  ? time: for 20 minutes
+en I took 180 →  ? limit: 180
+en I have 3 units on board →  ? kind: 3
+en I didn't take the 5 units →  ? denied: didnt
+en I ate 200 grams of rice →  ? food_weight: 200 grams of rice
+en can I have 30 grams of carbs →  ? question: can I
+en I'd have taken 6 but I was at 90 →  ? kind: id taken 6 but
+en take 5 units → rapid 5.0 ? plan: take
+en I never took the 6 units →  ? denied: never
+es pues mira me he puesto seis unidades porque estaba a 230 → rapid 6.0
+es apunta ahí 8 de rápida y 40 de carbohidratos → rapid 8.0, carbs 40.0
+es me he pinchado 20 de lenta en el muslo → long 20.0
+es esta noche he cenado tortilla con ensalada y me he puesto 3 → rapid 3.0 ? time: esta noche
+es me he tomado dos caramelos, 10 gramos → carbs 10.0
+es tenía una bajada y me he tomado 15 gramos de azúcar → carbs 15.0
+es ayer me puse 6 de rápida → rapid 6.0 ? time: ayer
+es me puse 6 de rápida esta mañana → rapid 6.0 ? time: esta mañana
+es he bajado la lenta a 14 →  ? kind: he bajado lenta a 14
+es desde hoy la lenta son 16 →  ? kind: desde hoy lenta son 16
+es con 6 unidades me da una hipo →  ? kind: 6
+es anota siete y media de rápida y dieciocho y media de lenta → rapid 7.5, long 18.5
+es me he puesto la lenta de hoy, dieciocho →  ? kind: lenta de hoy 18
+es he comido 30 gramos de proteína →  ? food_weight: 30 gramos de proteína
+es me he puesto 0,25 de ozempic →  ? kind: 0,25 de ozempic
+es me he tomado una pastilla de 500 →  ? kind: pastilla de 500
+es me he puesto 5 unidades a las tres y cuarto → rapid 5.0 15:15
+es he comido 50 gramos y me he puesto 5 hace diez minutos → carbs 50.0, rapid 5.0 -10 ? time: hace 10 minutos
+es cámbiame la rápida de 5 a 6 → rapid 5.0 ? kind: cámbiame a 6
+es la última eran 6 unidades → rapid 6.0 corrects
+es me he comido una manzana de 20 gramos de hidratos → carbs 20.0
+es una manzana, 15 gramos → carbs 15.0
+es paella, 80 gramos de hidratos, y 9 de rápida → carbs 80.0, rapid 9.0
+es ocho de rapida cincuenta de hidratos → rapid 8.0, carbs 50.0
+es novorapid 5, lantus 20 → rapid 5.0, long 20.0
+es me he puesto treinta y dos unidades de lenta → long 32.0
+es he comido 3 galletas y me he puesto 1 unidad → rapid 1.0
+es le acabo de poner a la niña 3 unidades → rapid 3.0
+es cancela lo de las 5 unidades →  ? kind: 5
+es no apuntes nada →  ? denied: no
+es ponme 5 unidades menos →  ? kind: 5
+es me pongo 5 unidades o mejor 6 →  ? kind: 5
+es a lo mejor me pongo 5 unidades → rapid 5.0 ? unknown: a mejor
+es creo que me he puesto 5 → rapid 5.0 ? unknown: creo
+es me he pasado, me he puesto 12 en vez de 2 →  ? kind: he pasado puesto 12 en vez de 2
+es he perdido 5 unidades por el camino →  ? kind: 5
+es me he puesto 5 de las 10 que tocaban →  ? kind: 5 de 10 tocaban
+es estoy a 5 minutos de comer →  ? time: minutos
+es voy por la calle 18 →  ? plan: voy
+es son las 6 y media →  ? nothing: 
+es he comido 5 raciones menos de lo normal → carbs 50.0 ? unknown: menos de normal
+es he comido a las 2 y me pondré 5 →  ? kind: pondré 5
+ca doncs mira m'he posat sis unitats perquè estava a 230 → rapid 6.0
+ca he sopat setanta grams d'hidrats i set de ràpida → carbs 70.0, rapid 7.0
+ca m'he punxat 20 de lenta a la cuixa → long 20.0
+ca m'he posat quatre de ràpida per corregir → rapid 4.0
+ca ahir em vaig posar 6 de ràpida → rapid 6.0 ? time: ahir
+ca m'he posat 6 fa una estona →  ? time: estona
+ca anota set i mitja de ràpida i divuit i mitja de lenta → rapid 7.5, long 18.5
+ca he menjat 30 grams de proteïna →  ? food_weight: 30 grams de proteïna
+ca m'he posat 5 unitats a les tres i quart → rapid 5.0 15:15
+ca he menjat 50 grams fa una hora i ara m'he posat 5 → carbs 50.0 -60, rapid 5.0
+ca l'última eren 6 unitats → rapid 6.0 corrects
+ca una poma, 15 grams → carbs 15.0
+ca paella, 80 grams d'hidrats, i 9 de ràpida → carbs 80.0, rapid 9.0
+ca trenta-u de lenta → long 31.0
+ca m'he posat trenta-dues unitats de lenta → long 32.0
+ca m'he posat una de ràpida → rapid 1.0
+ca he menjat un bol de cereals i m'he posat 5 →  ? kind: 5
+ca potser em poso 5 unitats → rapid 5.0 ? unknown: potser
+ca crec que m'he posat 5 → rapid 5.0 ? unknown: crec
+ca vull menjar 60 grams → carbs 60.0 ? plan: vull
+ca sis de Fiasp, quaranta-cinc grams → rapid 6.0, carbs 45.0
+en so I was 230 and took six units → rapid 6.0
+en dinner was 70 grams of carbs and I took 7 rapid → carbs 70.0, rapid 7.0
+en put 20 long acting in my thigh → long 20.0
+en I corrected with 2 units → rapid 2.0
+en I took 6 rapid this morning → rapid 6.0 ? time: this morning
+en I took 6 a while ago →  ? time: ago
+en I lowered my basal to 14 →  ? kind: lowered basal to 14
+en I ate 30 grams of protein →  ? food_weight: 30 grams of protein
+en I had 50 grams and took 5 units ten minutes ago → carbs 50.0, rapid 5.0 -10 ? time: 10 minutes ago
+en change the last one to 6 units → rapid 6.0 corrects
+en an apple, 15 grams → carbs 15.0
+en seven and a half rapid and eighteen and a half long → rapid 7.5, long 18.5
+en thirty one units of lantus → long 31.0
+en I ate 3 cookies and took 1 unit → rapid 1.0
+en I might take 5 units → rapid 5.0 ? plan: take
+en I think I took 5 → rapid 5.0 ? unknown: think
+en I took 5 or was it 6 →  ? correction: was
+en my pen has 300 units →  ? unknown: pen has
+en it's half past six →  ? nothing: 
+en cancel the 5 units →  corrects ? correction: 
+en I primed 2 units →  ? kind: 2
+en I took 12 instead of 2 →  ? kind: 12 instead of 2
+en five for breakfast →  ? kind: 5
+en I had 3 units less than usual →  ? kind: 3
+en is 6 units ok for 45 grams →  ? question: is 6 units for 45 grams
+en I skipped my 5 units →  ? kind: 5
+en give me 5 units →  ? kind: 5
+en novolog 5 lantus 20 → rapid 5.0, long 20.0
+en I'm low, 62, just had 15 grams of sugar → carbs 15.0 ? kind: 62
+es Me puse 7 hace tres cuartos de hora → rapid 7.0 -45
+es hace hora y media me puse 9 de rápida → rapid 9.0 -90
+es ración y media de arroz y tres unidades → carbs 15.0, rapid 3.0
+es registra tres coma cinco unidades de fiasp → rapid 3.5
+es 6:30 unidades de Novorapid → rapid 6.5
+es a las 9 de la noche me puse 22 de lenta → long 22.0 21:00
+es el sensor marca 65 y he tomado 15 gramos de azúcar → carbs 15.0
+es el niño ha cenado 40 gramos y le he puesto 2 y media → carbs 40.0, rapid 2.5
+es a mi hija le he puesto 0,5 de rápida → rapid 0.5
+es corrige, 12 unidades → rapid 12.0 corrects
+es eran 40 gramos, no 60 → carbs 40.0 corrects
+es ay que me he liado, eran 3 → rapid 3.0 corrects
+es Oye Siri, apunta 5 unidades de rápida → rapid 5.0
+es quiero registrar 8 unidades de rápida → rapid 8.0
+es añade 25 gramos de carbohidratos → carbs 25.0
+es carbohidratos 55, bolo 6 → carbs 55.0, rapid 6.0
+es treinta y dos gramos de hidratos y tres de rápida → carbs 32.0, rapid 3.0
+es he picado unas aceitunas y nada más →  ? denied: nada
+es se me ha olvidado la lenta →  ? unknown: olvidado
+es se me ha olvidado ponerme los 18 de lenta → long 18.0 ? plan: ponerme
+es casi me pongo 10 en vez de 5 →  ? kind: casi pongo 10 en vez de 5
+es tengo que ponerme 6 de rápida → rapid 6.0 ? plan: ponerme
+es pon una alarma a las 10 para la lenta →  ? unknown: alarma
+es mañana me pongo 16 de lenta → long 16.0 ? plan: mañana
+es borra las 5 unidades →  corrects ? correction: 
+es me pondría 6 pero estoy a 90 →  ? kind: pondría 6 pero
+es mi marido se ha puesto 5 unidades → rapid 5.0 ? unknown: marido
+es entre 4 y 5 unidades → rapid 5.0 ? kind: entre 4
+es me quiero comer 3 raciones de pasta → carbs 30.0 ? plan: quiero
+es he corrido 5 kilómetros →  ? kind: he corrido 5 kilómetros
+es me toca poner 18 de lenta → long 18.0 ? plan: poner
+es apunta 245 →  ? kind: 245
+es he comido 200 gramos de arroz →  ? food_weight: 200 gramos de arroz
+es me he puesto 5 y luego otras 3 → rapid 5.0 ? kind: luego 3
+es ni 5 unidades me he puesto →  ? denied: ni
+es a las 10 me pongo 18 de lenta → long 18.0 ? plan: a las 10 pongo
+es acuérdate de que ceno a las nueve →  ? unknown: acuérdate ceno
+es el bolo de 5 no me lo he puesto →  ? denied: no
+ca m'he menjat un plàtan, uns 25 grams d'hidrats → carbs 25.0
+ca divuit de Tresiba fa un parell d'hores → long 18.0 -120
+ca ració i mitja d'arròs i tres unitats → carbs 15.0, rapid 3.0
+ca a dos quarts de nou m'he posat 6 de ràpida → rapid 6.0 20:30
+ca he menjat un entrepà de pernil i m'he posat 7 unitats → rapid 7.0
+ca estic a 210 i pujant, m'he posat 2 de correcció → rapid 2.0
+ca tinc 190, em poso 2 unitats → rapid 2.0
+ca el nen ha sopat 40 grams i li he posat dues i mitja → carbs 40.0, rapid 2.5
+ca perdona, eren 6 de ràpida, no 9 → rapid 6.0 corrects
+ca m'he equivocat, eren 5 racions → carbs 50.0 corrects
+ca volia dir sis → rapid 6.0 corrects
+ca ràpida 6, lenta 18 → rapid 6.0, long 18.0
+ca trenta-dos grams d'hidrats i tres de ràpida → carbs 32.0, rapid 3.0
+ca trenta cinc grams d'hidrats → carbs 35.0
+ca m'he injectat onze unitats d'insulina ràpida abans de dinar → rapid 11.0
+ca ara mateix m'he posat 10 de basal → long 10.0
+ca em posaré 5 unitats →  ? kind: 5
+ca demà em poso 16 de lenta → long 16.0 ? plan: demà
+ca ahir a la nit em vaig posar 18 de lenta → long 18.0 ? time: ahir
+ca m'he posat la lenta i la ràpida →  ? no_amount: lenta ràpida
+ca normalment em poso 18 de lenta → long 18.0 ? unknown: normalment
+ca què passa si em poso 10 → rapid 10.0 ? unknown: passa si
+ca tinc 3 unitats actives →  ? kind: 3
+ca encara no m'he posat la lenta de 18 →  ? denied: no
+ca he pres 5 →  ? kind: 5
+ca no m'he posat 5 sinó 7 →  ? denied: no
+ca m'hauria posat 6 però estava a 90 →  ? kind: mhauria posat 6 però
+en add 3 units of Humalog please → rapid 3.0
+en I had a banana, about 25 grams of carbs → carbs 25.0
+en I took 7 units three quarters of an hour ago → rapid 7.0 -45
+en 18 of Tresiba a couple of hours ago → long 18.0 -120
+en half a unit of rapid → rapid 0.5
+en at 2:30 I took 6 rapid → rapid 6.0 14:30
+en I ate a ham sandwich and took 7 units → rapid 7.0
+en I'm at 210 and rising so I took 2 units for correction → rapid 2.0
+en sorry it was 6 rapid not 9 → rapid 6.0 corrects
+en change the long acting to 17 → long 17.0 corrects
+en I meant six → rapid 6.0 corrects
+en it was 40 grams not 60 → carbs 40.0 corrects
+en make it 8 units → rapid 8.0 corrects
+en Hey Siri log 5 units of rapid insulin → rapid 5.0
+en thirty-two grams of carbs and three units → carbs 32.0, rapid 3.0
+en 6u novolog 45g carbs → rapid 6.0, carbs 45.0
+en I almost took 10 instead of 5 →  ? kind: almost 10 instead of 5
+en I'm going to take 5 units → rapid 5.0 ? plan: going
+en I take 16 units of Lantus every night → long 16.0 ? plan: take
+en last night I took 18 of Lantus → long 18.0 ? time: last night
+en I took my basal and my bolus →  ? no_amount: basal bolus
+en I took 5 or 6 units →  ? kind: 6
+en what happens if I take 10 →  ? question: what
+en my sugar is 300 →  ? nothing: 
+en I ran 5 miles →  ? kind: ran 5 miles
+en I'm going to eat 60 grams → carbs 60.0 ? plan: going
+en the doctor told me to take 20 units of Lantus → long 20.0 ? plan: take
+en temp basal at 80 percent →  ? unknown: temp percent
+en two juices of 15 grams each →  ? food_weight: juices of 15 grams
+en eight →  ? kind: 8
+en I was supposed to take 18 long acting →  ? correction: was
+es ya he cenado, han sido 70 gramos de hidratos y 7 de rápida → carbs 70.0, rapid 7.0
+es me he puesto 4 de rápida para corregir → rapid 4.0
+es he puesto 5 unidades de rápida en la barriga → rapid 5.0
+es me he puesto 6 hace un rato →  ? time: rato
+es la próxima lenta que sea de 16 →  ? plan: próxima
+es son 60 gramos cuántas unidades →  ? question: cuántas
+es seis unidades son muchas para 50 gramos →  ? question: 6 unidades son muchas para 50 gramos
+es primero me he puesto 5 de rápida y luego 18 de lenta → rapid 5.0, long 18.0 ? unknown: primero luego
+es he comido 50 gramos hace una hora y me he puesto 5 ahora → carbs 50.0 -60, rapid 5.0
+es hace una hora comí 50 gramos y hace media hora me puse 5 → carbs 50.0 -60, rapid 5.0 -30
+es me puse 5 de rápida y 18 de lenta hace veinte minutos → rapid 5.0 -20, long 18.0 -20
+es apunta 5 de rapida 40 gramos de hidratos → rapid 5.0, carbs 40.0
+es cambia la última a 6 unidades → rapid 6.0 corrects
+es perdona no eran 5 eran 6 →  ? correction: perdona
+es no es rápida es lenta →  ? no_amount: lenta
+es uy perdón, 7 → rapid 7.0 corrects
+es he desayunado café con leche y tostadas, 35 gramos, 4 unidades → carbs 35.0, rapid 4.0
+es veintiuna de lenta → long 21.0
+es me he puesto uno de rápida → rapid 1.0
+es me he puesto las 18 de la lenta → long 18.0
+es cinco con cinco de rápida → rapid 5.5
+es he purgado 2 unidades →  ? kind: 2
+es el boli tiene 300 unidades →  ? kind: 300
+es tengo cita el 18 de enero con la endocrina →  ? kind: tengo cita 18 de enero con endocrina
+es mi glucosa es 5,4 →  ? nothing: 
+ca m'he posat 6 de ràpida aquest matí → rapid 6.0 ? time: aquest matí
+ca a partir d'avui la lenta són 16 →  ? kind: a partir de avui lenta són 16
+ca fa una hora he menjat 50 grams i fa mitja hora m'he posat 5 → carbs 50.0 -60, rapid 5.0 -30
+ca ui perdó, 7 → rapid 7.0 corrects
+ca he menjat 3 galetes i m'he posat 1 unitat → rapid 1.0
+ca poso 5 o 6 →  ? kind: 5 o 6
+ca el bolígraf té 300 unitats →  ? kind: 300
+ca són dos quarts de sis →  ? kind: són 2 quarts de 6
+ca tinc visita el 18 de gener →  ? kind: tinc visita 18 de gener
+ca cancel·la les 5 unitats →  ? kind: 5
+ca hauria de posar-me 18 de lenta → long 18.0 ? plan: posar
+ca em falten 6 unitats de ràpida → rapid 6.0 ? plan: falten
+ca he pujat la lenta a 20 →  ? kind: he pujat lenta a 20
+ca quan em posi les 5 unitats avisa'm →  ? kind: 5
+ca he fet un bolus de quatre i mig → rapid 4.5
+en yesterday I took 6 rapid → rapid 6.0 ? time: yesterday
+en from today my basal is 16 →  ? kind: from today basal is 16
+en I took 5 units at quarter past three → rapid 5.0 15:15
+en an hour ago I had 50 grams and half an hour ago I took 5 → carbs 50.0 -60, rapid 5.0 -30
+en I had 50 grams an hour ago and took 5 units just now → carbs 50.0 -60, rapid 5.0
+en oops, 7 → rapid 7.0 corrects
+en one unit of rapid → rapid 1.0
+en my appointment is on the 18th →  ? kind: appointment is 18 th
+en I should have taken 18 long acting →  ? question: should
+en when I take my 5 units remind me →  ? plan: take
+en log 6 units for 45 grams → rapid 6.0, carbs 45.0
+en I've had 40 carbs so far → carbs 40.0
+en he's had 40 grams and I gave him 4 units → carbs 40.0, rapid 4.0
+es acabo de comer y me he puesto nueve de rápida → rapid 9.0
+es bueno, al final han sido 65 gramos y 8 unidades → carbs 65.0, rapid 8.0
+es me he puesto la basal, veintidós unidades, a las once de la noche → long 22.0 23:00
+es dos unidades de Humalog para corregir un 240 → rapid 2.0
+es me he chutado cinco y medio de Fiasp hace un cuarto de hora → rapid 5.5 -15
+es para merendar 25 gramos de hidratos y 2 de rápida → carbs 25.0, rapid 2.0
+es se me fue la mano y me puse 9 →  ? correction: fue
+es apúntame cuatro raciones de lentejas → carbs 40.0
+es le puse 3 al niño → rapid 3.0
+es el niño ha comido 3 raciones y le he puesto 4 unidades → carbs 30.0, rapid 4.0
+es perdona, me he equivocado, son 45 gramos → carbs 45.0 corrects
+es no eran 6, eran 8 →  ? correction: eran
+es corrige la lenta, son 19 → long 19.0 corrects
+es he bebido una coca cola, 35 gramos → carbs 35.0
+es tomé 15 gramos de glucosa hace cinco minutos → carbs 15.0 -5
+es Lantus veinte a las diez de la noche → long 20.0 ? time: Lantus 20 a las 10 de la noche
+es me tendría que haber puesto 6 → rapid 6.0 ? unknown: tendría haber
+es a ver cuánto me pongo si como 60 gramos →  ? question: cuánto
+es me he dejado de poner 6 unidades → rapid 6.0 ? plan: poner
+es ponle 6 unidades a la cena → rapid 6.0 ? unknown: a
+es quiero 5 unidades de rápida → rapid 5.0 ? plan: quiero
+es me acabo de pinchar pero no recuerdo si 6 o 7 →  ? denied: no
+es ha subido a 260 con 5 unidades →  ? unknown: ha subido a
+es me hacen falta 4 unidades más → rapid 4.0 ? plan: falta
+es llevo 12 unidades hoy →  ? kind: 12
+ca acabo de sopar i m'he posat nou de ràpida → rapid 9.0
+ca al final han estat 65 grams i 8 unitats → carbs 65.0, rapid 8.0
+ca m'he posat la basal a les onze de la nit, vint-i-dues unitats → long 22.0 23:00
+ca dues unitats d'Humalog per corregir → rapid 2.0
+ca per berenar 25 grams d'hidrats i 2 de ràpida → carbs 25.0, rapid 2.0
+ca apunta'm quatre racions de llenties → carbs 40.0
+ca perdona, m'he equivocat, són 45 grams → carbs 45.0 corrects
+ca he begut una coca-cola, 35 grams → carbs 35.0
+ca he pres 15 grams de glucosa fa cinc minuts → carbs 15.0 -5
+ca m'hauria d'haver posat 6 → rapid 6.0 ? unknown: mhauria de haver
+ca em calen 4 unitats més →  ? kind: 4
+ca porto 12 unitats avui →  ? kind: 12
+ca vull 5 unitats de ràpida → rapid 5.0 ? plan: vull
+ca no recordo si m'he posat 6 o 7 →  ? denied: no
+ca el nen ha menjat 3 racions i li he posat 4 unitats → carbs 30.0, rapid 4.0
+en just ate and took nine units of rapid → rapid 9.0
+en ended up being 65 grams and 8 units → carbs 65.0, rapid 8.0
+en took my basal at eleven pm, twenty two units → long 22.0 23:00
+en 2 units of Humalog to correct → rapid 2.0
+en injected five and a half of Fiasp a quarter of an hour ago → rapid 5.5 -15
+en 25 grams of carbs and 2 units for my snack → carbs 25.0, rapid 2.0
+en I had a coke, 35 grams → carbs 35.0
+en he had 30 grams of carbs so I gave him 4 units → carbs 30.0, rapid 4.0
+en sorry, my mistake, it was 45 grams → carbs 45.0 corrects
+en it wasn't 6 it was 8 →  ? correction: was
+en took 15 grams of glucose five minutes ago → carbs 15.0 -5
+en I should've taken 6 → rapid 6.0 ? unknown: shouldve
+en can't remember if I took 6 or 7 →  ? denied: cant
+en I need 4 more units → rapid 4.0 ? plan: need
+en that's 12 units today →  ? kind: 12
+en went up to 260 on 5 units → rapid 5.0 ? kind: went up to 260
+en Lantus twenty at ten tonight → long 20.0 ? plan: tonight
+en I usually do 18 of Lantus → long 18.0 ? unknown: usually do
+en what if I took 5 units →  ? question: what
+en bump my basal up to 20 →  ? kind: bump basal up to 20
+es quince de rápida → rapid 15.0
+es cincuenta de rápida → rapid 50.0 !far ? odd: 
+es dos de rápida → rapid 2.0
+es doce de rápida → rapid 12.0
+es tres de rápida → rapid 3.0
+es trece de rápida → rapid 13.0
+es seis de lenta → long 6.0
+es dieciséis de lenta → long 16.0
+es he comido sesenta gramos de hidratos → carbs 60.0
+es he comido setenta gramos de hidratos → carbs 70.0
+es 28 de lenta → long 28.0
+es 20 de lenta → long 20.0 !far ? odd: 
+ca quinze de ràpida → rapid 15.0
+ca cinquanta de ràpida → rapid 50.0 !far ? odd: 
+ca dues de ràpida → rapid 2.0
+ca dotze de ràpida → rapid 12.0
+ca sis de lenta → long 6.0
+ca setze de lenta → long 16.0
+ca set de ràpida → rapid 7.0
+ca he menjat seixanta grams d'hidrats → carbs 60.0
+ca he menjat setanta grams d'hidrats → carbs 70.0
+en fifteen units of rapid → rapid 15.0
+en fifty units of rapid → rapid 50.0 !far ? odd: 
+en thirteen of long acting → long 13.0
+en thirty of long acting → long 30.0 !far ? odd: 
+en I ate sixty grams of carbs → carbs 60.0
+en I ate sixteen grams of carbs → carbs 16.0
+es cuatro y media de rápida → rapid 4.5
+es 4:30 de rápida → rapid 4.5
+es me he puesto 4:30 → rapid 4.5
+es me he puesto 4:15 →  ? unknown: 4:15
+es uno coma cinco de rápida → rapid 1.5
+es 2,5 unidades → rapid 2.5
+es 1,25 de rápida → rapid 1.3
+es cinco unidades y media de humalog → rapid 5.5
+es media unidad de rápida → rapid 0.5
+es 30,6 gramos de hidratos → carbs 31.0
+ca 4:30 de ràpida → rapid 4.5
+ca tres unitats i mitja → rapid 3.5
+en 4:30 units of rapid → rapid 4.5
+en two and a half units → rapid 2.5
+en one point five units → rapid 1.5
+es 9 unidades → rapid 9.0
+es 9 unidades →  ? kind: 9
+es me he puesto 9 →  ? kind: 9
+es 9 unidades → rapid 9.0
+es me he puesto 9 y 16 de lenta → rapid 9.0, long 16.0
+es 9 →  ? kind: 9
+es 9 y 16 de lenta → long 16.0 ? kind: 9
+es la basal me la he puesto a las ocho de la mañana, 20 unidades → long 20.0 08:00
+es la lenta me la he puesto y 5 unidades →  ? kind: 5
+es 24 unidades de lantis →  ? kind: 24
+en lantis 24 units →  ? kind: 24
+en took my tresiba at 8 this morning, 16 units → long 16.0 08:00
+es he comido 45 →  ? kind: 45
+es me he puesto la lenta →  ? no_amount: lenta
+ca nou unitats →  ? kind: 9
+en nine units →  ? kind: 9
+es 8 de rápida → rapid 8.0
+es 10 de rápida → rapid 10.0 !far ? odd: 
+es 18 de rápida → rapid 18.0 !other_insulin ? odd: 
+es 5 de lenta → long 5.0 !other_insulin ? odd: 
+es 20 de lenta → long 20.0
+es 18 de rápida → rapid 18.0
+es 130 gramos de hidratos → carbs 130.0 !far ? odd: 
+es me he puesto 30 → rapid 30.0 !far ? odd: 
+es 90 de lenta → long 90.0 !far ? odd: 
+es 90 de lenta → long 90.0
+es 101 unidades de lenta →  ? limit: 101
+es 501 gramos de hidratos y 6 de rápida → rapid 6.0 ? limit: 501
+es 0 unidades →  ? limit: 0
+es me he puesto 230 y 4 de rápida → rapid 4.0 ? limit: 230
+es he comido 100 gramos de pasta →  ? food_weight: 100 gramos de pasta
+es 100 gramos de pasta y 6 de rápida → rapid 6.0 ? food_weight: 100 gramos de pasta
+es un bocadillo de 80 gramos →  ? food_weight: bocadillo de 80 gramos
+es una manzana de 20 gramos de hidratos → carbs 20.0
+es un plátano, 25 gramos → carbs 25.0
+es he tomado 15 gramos de azúcar → carbs 15.0
+es 30 gramos de proteína →  ? food_weight: 30 gramos de proteína
+es dos tostadas de 15 gramos de hidratos →  ? each: 2 tostadas de 15 gramos
+es tres raciones → carbs 30.0
+es ración y media de arroz → carbs 15.0
+es raciones de 15 gramos →  ? each: raciones de 15 gramos
+ca cent grams de pasta →  ? food_weight: 100 grams de pasta
+ca dues racions i mitja → carbs 25.0
+en a hundred grams of pasta →  ? food_weight: 100 grams of pasta
+en a banana, 25 grams → carbs 25.0
+es a las tres he comido 45 gramos → carbs 45.0 15:00
+es a las nueve he cenado 45 gramos → carbs 45.0 21:00
+es a las nueve he cenado 45 gramos → carbs 45.0 ? time: a las 9
+es a las nueve de la mañana he desayunado 45 gramos → carbs 45.0 09:00
+es me he puesto 18 de lenta a las once de la noche → long 18.0 23:00 2026-06-15
+es me he puesto 18 de lenta a las doce de la noche → long 18.0 00:00
+es a las doce y media he comido 45 gramos → carbs 45.0 12:30
+es a las dos menos cuarto he comido 45 gramos → carbs 45.0 13:45
+es a las 14:30 me he puesto 6 de rápida → rapid 6.0 14:30
+es a las 18:30 me he puesto 6 de rápida → rapid 6.0 ? time: a las 18.5
+es hace veinte minutos me he puesto 6 y 45 gramos → rapid 6.0 -20, carbs 45.0 -20
+es me he puesto 6 hace una hora y cuarto → rapid 6.0 -75
+es he comido 50 gramos hace una hora y me he puesto 5 ahora → carbs 50.0 -60, rapid 5.0
+es he comido 45 gramos y me he puesto 5 hace diez minutos → carbs 45.0, rapid 5.0 -10 ? time: hace 10 minutos
+es me he puesto 6 hace trece horas → rapid 6.0 ? time: hace 13 horas
+es ayer me puse 6 de rápida → rapid 6.0 ? time: ayer
+ca a dos quarts de cinc he berenat 30 grams → carbs 30.0 16:30
+ca a les nou del vespre m'he posat 22 de lenta → long 22.0 21:00
+en at quarter to four I had 45 grams → carbs 45.0 15:45
+en I took 6 units at 9 pm → rapid 6.0 21:00
+es me he puesto 10, no, perdón, 12 → rapid 12.0
+es me he puesto 10 no perdón 12 → rapid 12.0
+es 10 de lenta, no, perdón, 12, y 4 de rápida → long 12.0, rapid 4.0
+es me he puesto 10 no 12 →  ? denied: no
+es no, eran 9 → rapid 9.0 corrects
+es no, eran 9 → long 9.0 corrects
+es no, eran 9 →  corrects ? correction: 9
+es no, eran 9 de rápida → rapid 9.0 corrects
+es no, eran 9 →  corrects ? correction: 9
+es perdón, 9 de rápida → rapid 9.0 corrects ? correction: 
+es me he puesto 9 de rápida, perdón, 45 gramos →  ? correction: perdón
+es eran 20 no 12 → long 20.0 corrects
+ca m'he posat 10, no, perdó, 12 → rapid 12.0
+ca no, eren 9 → rapid 9.0 corrects
+en I took 10, no, sorry, 12 → rapid 12.0
+en no, it was 9 → rapid 9.0 corrects
+es no, 18 de lenta → long 18.0 -rapid corrects
+es no, de lenta → long 18.0 -rapid corrects
+es no lenta → long 18.0 -rapid corrects
+es es lenta → long 18.0 -rapid corrects
+es no era rápida, era lenta → long 18.0 -rapid corrects
+es cambia la rápida por lenta → long 18.0 -rapid corrects
+es no, 18 de lenta → long 18.0 -rapid corrects
+es no, de lenta → long 18.0 -rapid corrects
+es no, 45 gramos de hidratos → carbs 45.0 -rapid corrects
+es no, hidratos →  corrects ? correction: 
+es no, la lenta →  corrects ? correction: 
+ca no, 18 de lenta → long 18.0 -rapid corrects
+ca no, era lenta → long 18.0 -rapid corrects
+en no, 18 of long acting → long 18.0 -rapid corrects
+en no, it was long acting → long 18.0 -rapid corrects
+en it's long, not rapid → long 18.0 -rapid corrects
+es no, 4 de rápida y 18 de lenta → rapid 4.0, long 18.0 corrects
+es no, 4 de rápida y 18 de lenta → rapid 4.0, long 18.0 corrects
+es no, 4 de rápida y 18 de lenta → rapid 4.0, long 18.0 corrects
+es no, 4 de rápida y 18 de lenta →  corrects ? correction: 
+es no, 16 de lenta → long 16.0 -rapid corrects
+es perdón, 4 de rápida →  corrects ? correction: 
+es perdón, 18 de lenta → long 18.0 -rapid corrects
+es cambia los hidratos →  ? no_amount: hidratos
+es quería decir lenta → long 18.0 -rapid corrects
+es no, 18 de lenta →  corrects ? correction: 
+es no, 16 de lenta →  corrects ? correction: 
+es no, 4 de rápida →  corrects ? correction: 
+es no eran 4 de rápida, eran 18 de lenta →  ? correction: eran
+es no, 9 y 16 de lenta →  corrects ? kind: 9
+es no, 150 de lenta →  corrects ? limit: 150
+ca no, 4 de ràpida i 18 de lenta → rapid 4.0, long 18.0 corrects
+en no, 4 rapid and 18 long → rapid 4.0, long 18.0 corrects
+es 18 de lenta → long 18.0 ? same_amount: 
+es 18 de lenta → long 18.0
+es 4 de rápida y 18 de lenta → rapid 4.0, long 18.0
+es 18 de rápida y 18 de lenta → rapid 18.0, long 18.0
+ca 18 de lenta → long 18.0 ? same_amount: 
+en 18 of long acting → long 18.0 ? same_amount: 
+es quita la rápida →  -rapid corrects
+es no, borra los hidratos →  -carbs corrects
+es quita los 45 gramos →  -carbs corrects
+es quítalo →  -rapid corrects
+es quítalo →  corrects ? correction: 
+es bórralo todo →  -long -rapid corrects
+es quita la insulina →  -rapid corrects
+es quita la rápida y pon 4 de lenta → long 4.0 -rapid corrects
+es borra los 18 de rápida y los 4 de lenta →  ? correction: borra
+es quita la lenta →  corrects ? correction: 
+es quita la rápida →  corrects ? correction: 
+es quita la rápida y no sé qué →  ? correction: quita
+ca treu la ràpida →  -rapid corrects
+ca esborra-ho tot →  -long -rapid corrects
+en remove the rapid →  -rapid corrects
+en delete the 45 grams →  -carbs corrects
+en delete everything →  -long -rapid corrects
+es ¿me pongo 9 de rápida? →  ? question: ?
+es cuántas unidades para 60 gramos →  ? question: cuántas
+es 6 unidades para 60 gramos →  ? question: 6 unidades para 60 gramos
+es no me he puesto los 9 de rápida →  ? denied: no
+es voy a ponerme 9 de rápida → rapid 9.0 ? plan: voy
+es voy a cenar 60 gramos → carbs 60.0 ? plan: voy a cenar 60 gramos
+es creo que me he puesto 9 de rápida → rapid 9.0 ? unknown: creo
+es mi marido se ha puesto 9 de rápida → rapid 9.0 ? unknown: marido
+es me he puesto 5 y luego 3 más → rapid 5.0 ? kind: luego 3
+es 5 de rápida y 3 de rápida →  ? twice: 
+es tengo 230 de azúcar →  ? nothing: 
+es hola →  ? nothing: 
+es  →  ? nothing: 
+ca no m'he posat la ràpida →  ? denied: no
+en should I take 9 units →  ? question: should
+en I didn't take my 9 units →  ? denied: didnt
+en I'm going to take 9 units → rapid 9.0 ? plan: going
+ca Mai he posat 5 de ràpida →  ? denied: Mai
+ca mai he menjat 45 grams d'hidrats →  ? denied: mai
+ca no m'he posat mai 5 de ràpida →  ? denied: no
+ca mai m'he posat 5 de ràpida →  ? denied: mai
+ca Apunta 18 30 i quatre de ràpida → rapid 4.0 ? kind: 18 30
+ca M'he punxat 13 30 →  ? kind: 13 30
+ca 3.04 de ràpida →  ? unknown: 3.04
+ca 16.07 de pit →  ? unknown: 16.07 pit
+ca 6.30 de ràpida → rapid 6.5
+ca 9 U de ràpida → rapid 9.0
+ca trenta-u de lenta → long 31.0
+es 19 U de lenta → long 19.0
+es 3,04 de rápida →  ? unknown: 3,04
+es Seis de rápida y 180. → rapid 6.0 ? kind: 180
+en Log 18, long and 4 rapid. → long 18.0, rapid 4.0
+en 18 of basil → long 18.0
+es me he puesto 9 unidades, lenta 18 → rapid 9.0, long 18.0
+es no, eran 20 unidades → long 20.0 corrects
+ca no, eren 20 unitats → long 20.0 corrects
+en no, it was 20 units → long 20.0 corrects
+en I meant 20 units → long 20.0 corrects
+es me he equivocado, 20 unidades → long 20.0 corrects
+es no, eran 9 unidades → rapid 9.0 corrects
+es no, eran 20 unidades → long 20.0 corrects
+es no, eran 20 unidades →  corrects ? correction: 20
+ca no, eren 20 unitats →  corrects ? correction: 20
+en no, it was 20 units →  corrects ? correction: 20
+es no, eran 8 unidades → long 8.0 corrects
+es quita los 18 y pon 20 →  corrects ? kind: 20
+es quita la lenta y pon 20 unidades →  corrects ? kind: 20
+ca treu la lenta i posa 20 unitats →  corrects ? kind: 20
+es no son 9 unidades →  corrects ? correction: 
+en it's not 9 →  ? denied: not
+en I had my lantis, 18 units →  ? kind: 18
+en I had my true Seba, 18 units →  ? kind: 18
+es he tomado mi tresivia, 18 unidades →  ? kind: 18
+ca he pres la meva lantis, 18 unitats →  ? kind: 18
+es he tomado la larga, 18 unidades → long 18.0
+es 18 unidades de insulina larga → long 18.0
+ca 18 unitats d'insulina llarga → long 18.0
+en I took my nighttime insulin, 18 units → long 18.0
+es 18 unidades de insulina mixtard →  ? kind: 18
+es me he puesto 18 unidades de la otra insulina →  ? kind: otra insulina
+es me he puesto la otra insulina, 18 unidades →  ? kind: otra insulina
+ca 18 unitats de l'altra insulina →  ? kind: altra insulina
+en 18 units of the other insulin →  ? kind: other insulin
+es comí el lunes 45 gramos → carbs 45.0 ? time: lunes
+es cené anteayer 60 gramos y me puse 6 → carbs 60.0, rapid 6.0 ? time: anteayer
+ca vaig sopar dissabte 45 grams → carbs 45.0 ? time: dissabte
+en I had dinner on Sunday, 60 carbs, and took 6 units → carbs 60.0, rapid 6.0 ? time: Sunday
+en I had skipped 45 grams → carbs 45.0 ? unknown: skipped
+en I had forgotten my dose, 6 units →  ? kind: 6
+en I had dinner with John and he took 6 units → rapid 6.0 ? unknown: with John
+es he comido pizza con Juan y se ha puesto 6 → rapid 6.0 ? unknown: con Juan
+ca he sopat amb en Joan i s'ha posat 6 → rapid 6.0 ? unknown: amb en Joan sha
+es he comido lentejas con chorizo, 50 gramos → carbs 50.0
+es he comido 3 x 15 gramos → carbs 15.0 ? kind: 3 x
+en I had 3 x 15 grams → carbs 15.0 ? kind: 3 x
+es me he puesto 18 antes de acostarme →  ? kind: 18
+ca m'he posat 18 abans d'anar a dormir →  ? kind: 18
+en I took 18 units before bed →  ? kind: 18
+en I took 18 units of Lantus before bed → long 18.0
+es Lantus 100, 18 unidades → long 18.0
+es me he puesto tresiba 100, 18 unidades → long 18.0
+ca Lantus 100, 18 unitats → long 18.0
+en Tresiba 200, 18 units → long 18.0
+es Toujeo 300, 20 unidades → long 20.0
+en I had 15 fast acting carbs → carbs 15.0
+en 15 grams of fast acting carbs → carbs 15.0
+en I had 15 of fast sugar → carbs 15.0
+en I had 4 long acting carbs → carbs 4.0
+es 15 gramos de hidratos rápidos → carbs 15.0
+es he tomado 15 gramos de azúcar rápido → carbs 15.0
+ca he pres 15 grams de sucre ràpid → carbs 15.0
+es 4 rápida hidratos 45 → rapid 4.0, carbs 45.0
+es 0,025 unidades de rápida →  ? unknown: 0,025
+ca 0,025 unitats de ràpida →  ? unknown: 0,025
+en 0.025 units →  ? unknown: 0.025
+en don't delete everything →  ? correction: delete everything
+en don't remove the rapid →  ? correction: remove
+es no borra la rápida →  ? correction: borra
+ca no esborra tot →  ? correction: esborra tot
+es no, borra la rápida →  -rapid corrects
+en it's not long →  ? denied: not
+en it was not rapid →  ? correction: was
+es no era lenta →  ? correction: era
+es no es rápida →  ? denied: no
+ca no era lenta →  ? correction: era
+es no, era lenta → long 18.0 -rapid corrects
+ca no, era ràpida → rapid 18.0 -long corrects
+es no era 18 de lenta →  corrects ? correction: 
+es no, era 18 de lenta → long 18.0 -rapid corrects
+es quítalo rápido →  corrects ? correction: 
+ca treu-ho ràpid →  corrects ? correction: 
+en delete it quick →  corrects ? correction: 
+es me he puesto 9, perdón, 16 de lenta →  ? correction: perdón
+ca m'he posat 9, espera, 16 de lenta →  ? correction: espera
+en I took 9, wait, 16 of long →  ? correction: wait
+es me he puesto 6 de rápida, espera 15 minutos → rapid 6.0 ? time: espera 15 minutos
+en I took 6 rapid, wait 15 minutes → rapid 6.0 ? time: wait 15 minutes
+es otras 5 de rápida →  ? twice: 
+es otras 5 de rápida → rapid 5.0
+es agrega 3 de rápida →  ? twice: 
+ca altres 5 de ràpida →  ? twice: 
+en add 3 units of rapid →  ? twice: 
+en add 3 units of rapid → rapid 3.0
+es 18 de lenta y 4 de rápida, no, 20 →  ? denied: no
+en 18 long and 4 rapid, no, sorry, 20 →  ? correction: sorry
+es me he puesto diez y seis de lenta →  ? unknown: diez y seis
+ca vint-i-5 de lenta → long 25.0
+en at 230 I took 4 units → rapid 4.0 ? time: at 230
+es me he puesto 4 a las 39 → rapid 4.0 ? time: a las 39
+en I took 6 at 2 to 3 → rapid 6.0 14:00 ? kind: to 3
+es esta mañana me he puesto 18 de lenta → long 18.0 ? time: esta mañana
+ca aquest matí m'he posat 18 de lenta → long 18.0 ? time: aquest matí
+en this morning I took 18 of long acting → long 18.0 ? time: this morning
+es 18 de rápida → rapid 18.0 !other_insulin ? odd: 
+en 18 units of rapid → rapid 18.0 !other_insulin ? odd: 
+es #hipo 6 de rápida → rapid 6.0 ? unknown: hipo
+ca #hipo 6 de ràpida → rapid 6.0 ? unknown: hipo
+en #hypo5 6 of rapid → rapid 6.0 ? unknown: hypo5
+es # @ <3> →  ? kind: 3
+es #5.5.5 →  ? unknown: 5.5.5
+es 6 de rápida a las 999999999999999999 → rapid 6.0 ? unknown: a 999999999999999999
+es 6 de rápida a las ５:３０ → rapid 6.0 ? unknown: a ３０ ３０
+en 6 of rapid at ٥:٣٠ → rapid 6.0 ? unknown: at ٣٠ ٣٠
+es ６ de rápida →  ? unknown: ６
+es 45 g de hidratos → carbs 45.0
+es 6 de rápida 😀 → rapid 6.0 ? unknown: 😀
+es Registra 18 de insulina lenta y 4 de rápida → long 18.0, rapid 4.0
+es 18 lenta 4 rápida → long 18.0, rapid 4.0
+es 4 de rápida y 18 de lenta y 45 gramos de hidratos → rapid 4.0, long 18.0, carbs 45.0
+es tengo 230 de azúcar y me he puesto 4 → rapid 4.0
+es me pongo 10 unidades, guárdalo → rapid 10.0
+es 20 de tujeo y 5 de umalog → long 20.0, rapid 5.0
+es 4 de rápida y un xilófono → rapid 4.0 ? unknown: xilófono
+ca 18 de lantus i 4 de novorapid → long 18.0, rapid 4.0
+en 18 of Tresiba and 4 of Humalog → long 18.0, rapid 4.0
+es Siete de rápida → rapid 7.0
+es pues mira 6 unidades y 50 gramos de hidratos → rapid 6.0, carbs 50.0
+es cuatro y medio de novorapid → rapid 4.5
+es la lantus 22 → long 22.0
+es basal 14 y bolo 5 → long 14.0, rapid 5.0
+es 3 raciones → carbs 30.0
+es tres raciones y media y 4 unidades → carbs 35.0, rapid 4.0
+es eh cinco de humalog hace 20 minutos → rapid 5.0 -20
+es 12 rapida 20 lenta → rapid 12.0, long 20.0
+es dos de rapida para la niña → rapid 2.0 ? unknown: para
+es apunta ocho de fiasp y 65 de hidratos → rapid 8.0, carbs 65.0
+es Un bolo de 3,5. → rapid 3.5
+es la tresiba veinticuatro unidades → long 24.0
+es 6 de rapida no perdon 7 → rapid 7.0
+es me he pinchado 10 unidades → rapid 10.0
+es media unidad de rapida que es para el peque → rapid 0.5 ? unknown: es para
+es 40 gramos de carbohidratos → carbs 40.0
+es novo rapid 8 y lantos 19 → rapid 8.0, long 19.0
+es mi basal son 16 unidades ya puestas →  ? kind: 16
+es toujeo 30 hace una hora → long 30.0 -60
+es hidratos 35 rapida 3 → carbs 35.0, rapid 3.0
+es 5.5 de apidra → rapid 5.5
+es una unidad → rapid 1.0
+es racion y media de hidratos → carbs 15.0
+es siete y media de rapida y 4 raciones y media → rapid 7.5, carbs 45.0
+es once de la rapida doce de la lenta y 70 de hidratos → rapid 11.0, long 12.0, carbs 70.0
+es veintiuna de abasaglar → long 21.0
+es dos unidades y media de humalog hace un cuarto de hora → rapid 2.5 -15
+es la lenta diecisiete → long 17.0
+es pon 4 unidades y 40 gramos → rapid 4.0, carbs 40.0
+es seis con cinco de rápida → rapid 6.5
+es he comido 80 de hidratos y me he puesto 9 → carbs 80.0, rapid 9.0
+es bolo 4 hace diez minutos y ahora 30 gramos de hidratos → rapid 4.0 -10, carbs 30.0
+es levemir 13 por favor → long 13.0
+es el niño lleva 1,5 de rapida y 20 de hidratos → rapid 1.5, carbs 20.0 ? unknown: lleva
+es trece unidades de rapido → rapid 13.0
+es ay si la lenta 20 unidades que casi se me olvida → long 20.0 ? unknown: si casi olvida
+es no perdona eran 8 → rapid 8.0 corrects
+es la rapida eran 5 en vez de 6 →  ? correction: eran
+es me he equivocado son 4:30 → rapid 4.5 corrects
+es cambia los hidratos a 55 → carbs 55.0 corrects
+es queria decir 15 de lenta → long 15.0 corrects
+es te he dicho doce y no dos →  ? denied: no
+es estoy a 230 y me he puesto 3 de rapida → rapid 3.0
+es a las 4:30 me he puesto 5 unidades → rapid 5.0 16:30
+es 2 tostadas que son 30 gramos de hidratos y 3 unidades → carbs 30.0, rapid 3.0
+es la niña de 6 años 2 de rapida → rapid 2.0 ? unknown: de
+es tenia 145 antes de comer 7 de novorapid y 60 de hidratos → rapid 7.0, carbs 60.0
+es 18 de lantus puestas a las 10 de la noche → long 18.0 22:00
+es la rapida →  ? no_amount: rapida
+es siete →  ? kind: 7
+es 5 o 6 de rapida no me acuerdo bien →  ? denied: no
+es una pizza entera →  ? unknown: entera
+es luego me pondré 8 →  ? kind: luego pondré 8
+es 16 y 4 →  ? kind: 16 4
+es todavia no me he puesto la lenta →  ? denied: no
+es cuanto me pongo para 60 gramos →  ? question: cuanto
+es lo de siempre →  ? nothing: 
+es oye apunta que me he puesto 8 de rapida y 21 de lenta → rapid 8.0, long 21.0
+es Me acabo de poner 3 unidades. → rapid 3.0
+es registra cincuenta gramos de hidratos y cinco unidades de humalog → carbs 50.0, rapid 5.0
+es me puse cuatro y medio de rapida hace 20 minutos → rapid 4.5 -20
+es me he puesto 4:30 de rapida para la merienda → rapid 4.5
+es apuntame la lenta 22 unidades → long 22.0
+es que me he pinchado ya la tresiva 26 → long 26.0
+es anota un bolo de 7 y 70 gramos de carbohidratos → rapid 7.0, carbs 70.0
+es he comido tres raciones y me he puesto cuatro de novorapid → carbs 30.0, rapid 4.0
+es le acabo de poner al niño una y media de rapida → rapid 1.5
+es guarda 12 de basal → long 12.0
+es Hace media hora me he puesto 8 de Fiasp → rapid 8.0 -30
+es apunta dieciocho de lantus y seis de novo rapida porfa → long 18.0 ? kind: 6 de novo rapida
+es mira hija apunta que me he puesto las quince de la lenta → long 15.0
+es me he metido 10 de rapida tio apuntalo → rapid 10.0 ? unknown: tio
+es me acabo de zampar 90 de hidratos y me he chutado 11 → carbs 90.0, rapid 11.0
+es registra cinco coma cinco de rapida → rapid 5.5
+es pon que he tomado 15 gramos de azucar → carbs 15.0 ? unknown: pon
+es buenas noches apunta la tu jeo 34 unidades →  ? kind: 34
+es he cenado 4 raciones y me he puesto 6 unidades de rapida y las 19 de lenta → carbs 40.0, rapid 6.0, long 19.0
+es me he puesto siete no espera ocho de rapida → rapid 8.0
+es apunta 3 unidades de correccion → rapid 3.0
+es me he tomado dos raciones y media de hidratos hace una hora → carbs 25.0 -60
+es hola quiero apuntar 14 unidades de levemir → long 14.0
+es estoy en el restaurante apunta 8 de rapida y 75 de hidratos venga rapido → rapid 8.0, carbs 75.0 ? no_amount: estoy en restaurante rapido
+es me he puesto dos unidades mas de rapida → rapid 2.0
+es anota que a lucia le hemos puesto 2.5 de humalog y ha comido 35 gramos de hidratos → rapid 2.5, carbs 35.0 ? unknown: a lucia
+es puesta la basal 17 → long 17.0
+es Me he inyectado doce unidades de insulina rápida y veinte de insulina lenta → rapid 12.0, long 20.0
+es hace tres cuartos de hora me puse 5 de apidra → rapid 5.0 -45
+es registra un bolo de 0,5 → rapid 0.5
+es apunta veintitres de a basaglar →  ? kind: 23 de a basaglar
+es he merendado 25 de hidratos y para eso 2 de rapida → carbs 25.0, rapid 2.0 ? unknown: para eso
+es me he pinchado 13 de rapida hace diez minutos y voy a empezar a comer → rapid 13.0 -10 ? plan: voy
+es venga me pongo 7 de rapida apuntalo → rapid 7.0
+es apunta 6 y media de lium jef →  ? kind: 6.5 de lium jef
+es ponme 45 gramos de y dratos y cuatro unidades → rapid 4.0 ? food_weight: 45 gramos de
+es acabo de ponerme la insulina lenta dieciseis unidades y me voy a dormir → long 16.0 ? plan: voy
+es me he puesto 5 ahora y otras 3 hace media hora → rapid 5.0 -30 ? kind: 3
+es uy no que eran 11 → rapid 11.0 corrects
+es lo que acabo de apuntar esta mal son 6 y medio →  ? kind: acabo de mal son 6.5
+es corrige la lenta son 20 → long 20.0 corrects
+es los hidratos de antes eran 40 y no 14 →  ? correction: eran
+es cambia la rapida ponle 7 en vez de 9 →  ? correction: cambia
+es me he liado eran 4 raciones y no 3 →  ? correction: me he liado
+es tengo 62 y me he tomado 20 gramos de hidratos → carbs 20.0
+es he comido 3 empanadillas y me he puesto 5 unidades → rapid 5.0
+es a las 9 y media me he puesto 18 de lenta → long 18.0 21:30
+es estaba a 287 y me he metido 4 de rapida → rapid 4.0
+es mi hijo de 8 años se ha comido 2 yogures apunta 24 gramos de hidratos y 1 unidad → carbs 24.0, rapid 1.0 ? kind: de 2 yogures
+es me he puesto 6 de humalog a las 2 y cuarto con la glucosa en 134 → rapid 6.0 14:15 ? unknown: con
+es ¿Cuánta lenta me puse ayer? →  ? question: ?
+es me voy a comer una paella cuanto me pongo →  ? question: cuanto
+es no me he puesto las 18 de lenta →  ? denied: no
+es en un rato me pondre 7 de rapida → rapid 7.0 ? time: rato
+es me he puesto la insulina →  ? no_amount: insulina
+es creo que me he puesto 8 o igual eran 9 →  ? correction: eran
+es recuerdame poner 20 de lantus a las once → long 20.0 11:00 ? plan: poner
+es me he comido 100 gramos de pasta →  ? food_weight: 100 gramos de pasta
+es deberia ponerme 3 unidades mas si estoy a 250 →  ? plan: ponerme
+ca vuit de rapida → rapid 8.0
+ca Setze de lenta i cinc de ràpida → long 16.0, rapid 5.0
+ca quatre i mig de novorapid → rapid 4.5
+ca 7:30 de rapida i 60 d'hidrats → rapid 7.5, carbs 60.0
+ca la lantus 21 unitats → long 21.0
+ca tres racions → carbs 30.0
+ca sis unitats i cinquanta grams d'hidrats → rapid 6.0, carbs 50.0
+ca basal divuit → long 18.0
+ca dos i mig de humalog per al nen → rapid 2.5 ? unknown: per
+ca bolus de 3 → rapid 3.0
+ca cinc de rapida fa mitja hora → rapid 5.0 -30
+ca doncs 45 d'hidrats i 4 de fiasp → carbs 45.0, rapid 4.0
+ca nou rapida vint lenta → rapid 9.0, long 20.0
+ca la tresiba vint-i-quatre → long 24.0
+ca racio i mitja i una unitat → carbs 15.0, rapid 1.0
+ca sis no perdona set de rapida → rapid 7.0
+ca 6,5 de apidra → rapid 6.5
+ca 10 unitats fa un quart d'hora → rapid 10.0 -15
+ca llenta 14 →  ? kind: llenta 14
+ca apunta dotze de rapida disset de lenta i 80 d'hidrats → rapid 12.0, long 17.0, carbs 80.0
+ca ai perdona eren 9 → rapid 9.0 corrects
+ca la lenta eren 18 i no 16 →  ? correction: eren
+ca m'he equivocat son 5 i mig → rapid 5.5 corrects
+ca dues torrades 30 grams d'hidrats i 2 de rapida → carbs 30.0, rapid 2.0
+ca a les 3 m'he posat 7 de rapida → rapid 7.0 15:00
+ca la lenta →  ? no_amount: lenta
+ca encara no ho se potser 6 de rapida →  ? denied: no
+ca un entrepa de pernil →  ? nothing: 
+ca ara em posare 8 de rapida → rapid 8.0 ? unknown: posare
+ca apunta que m'he posat 7 de rapida i 19 de lenta → rapid 7.0, long 19.0
+ca m'acabo de posar cinc unitats → rapid 5.0
+ca escolta registra 60 grams d'hidrats i 6 de novo rapid → carbs 60.0, rapid 6.0
+ca m'he punxat la toujeo trenta-dues unitats → long 32.0
+ca fa vint minuts m'he posat quatre i mitja d'humalog → rapid 4.5 -20
+ca Li he posat a la nena 1,5 de ràpida → rapid 1.5
+ca he menjat quatre racions i m'he posat vuit → carbs 40.0, rapid 8.0
+ca guarda tretze de basal → long 13.0
+ca posa un bolus de 5.5 i 55 d'hidrats → rapid 5.5, carbs 55.0
+ca me posat onze de rapida tia apunta-ho → rapid 11.0 ? unknown: tia
+ca bona nit ja m'he posat les divuit de lantus → long 18.0
+ca he sopat 75 d'hidrats amb 8 de rapida i 22 de lenta → carbs 75.0, rapid 8.0, long 22.0
+ca apunta dues unitats de correccio → rapid 2.0
+ca m'he pres 15 grams d'hidrats fa deu minuts → carbs 15.0 -10
+ca registra la levemir dotze unitats si us plau → long 12.0
+ca m'he posat sis de rapida no espera set → rapid 7.0
+ca li hem posat mitja unitat al petit → rapid 0.5 ? unknown: a petit
+ca apunta'm 10 de rapida i vint-i-cinc de lenta → rapid 10.0, long 25.0
+ca m'he posat 4 d'apidra fa una hora i mitja → rapid 4.0 -90
+ca canvia la rapida a 6 → rapid 6.0 corrects
+ca els hidrats eren 35 en comptes de 45 →  ? correction: eren
+ca ep volia dir tres i no tretze →  ? correction: volia dir
+ca tinc 58 i m'he pres 20 d'hidrats → carbs 20.0
+ca m'he menjat 4 croquetes i m'he posat 2 unitats → rapid 2.0
+ca el nen te 7 anys i li he posat 3 de rapida a les 5 → rapid 3.0 17:00
+ca quanta rapida m'he posat avui →  ? question: quanta
+ca vaig a dinar macarrons quanta insulina em poso →  ? question: quanta
+ca avui no m'he posat les 20 de lenta →  ? denied: no
+ca m'he posat la rapida →  ? no_amount: rapida
+ca no se si m'he posat 5 o 7 →  ? denied: no
+en six rapid → rapid 6.0
+en eighteen of lantus → long 18.0
+en five units and forty grams → rapid 5.0, carbs 40.0
+en four and a half of novorapid → rapid 4.5
+en uh 50 carbs → carbs 50.0
+en basal 22 bolus 7 → long 22.0, rapid 7.0
+en 3.5 humalog ten minutes ago → rapid 3.5 -10
+en Tresiba twenty six → long 26.0
+en 8 fast acting and 14 long acting → rapid 8.0, long 14.0
+en just one unit → rapid 1.0
+en he had 25 carbs and two units → carbs 25.0, rapid 2.0
+en seven no wait eight of rapid → rapid 8.0
+en half a unit for the little one → rapid 0.5 ? kind: for little 1
+en basil 16 → long 16.0
+en nine fiasp sixty five carbs and twenty levemir → rapid 9.0, carbs 65.0, long 20.0
+en my long acting thirty units → long 30.0
+en a bolus of 4 half an hour ago → rapid 4.0 -30
+en 10 units of rabbit acting insulin →  ? kind: 10
+en 2.5 units lyumjev and 30 grams of carbs → rapid 2.5, carbs 30.0
+en no sorry it was 9 → rapid 9.0 corrects
+en change the lantus to 20 → long 20.0 corrects
+en i meant fifteen not fifty →  ? correction: i meant
+en i'm 240 and i took 4 units → rapid 4.0
+en two slices of toast 30 carbs 3 units → carbs 30.0, rapid 3.0
+en 12 units of lantus at half past ten → long 12.0 ? time: 12 units of lantus at half past 10
+en my insulin →  ? no_amount: insulin
+en i haven't done my lantus yet →  ? denied: havent
+en a burger and fries →  ? nothing: 
+en maybe 5 or 6 not sure →  ? denied: not
+en i'm about to take 7 rapid → rapid 7.0 ? plan: take
+en hey log 9 units of rapid and 17 units of long acting → rapid 9.0, long 17.0
+en I just took 5 units. → rapid 5.0
+en put down forty five grams of carbs and four of novorapid → carbs 45.0, rapid 4.0
+en took seven and a half humalog about 20 minutes ago → rapid 7.5 -20
+en can you log my lantus i did 24 → long 24.0 ? unknown: can
+en gave my daughter 1.5 units of rapid for her snack → rapid 1.5
+en i had 60 carbs and bolused 6 → carbs 60.0, rapid 6.0
+en log that i've jabbed 11 of fiasp mate → rapid 11.0 ? unknown: mate
+en dear could you write down sixteen units of the slow insulin →  ? question: could
+en just did my tou jayo 36 units going to bed →  ? plan: going
+en record four point five units → rapid 4.5
+en ate 80 grams of carbs took 8 rapid and 20 levemir → carbs 80.0, rapid 8.0, long 20.0
+en add another 2 units of rapid → rapid 2.0
+en i took 3 units of apidra an hour ago → rapid 3.0 -60
+en log 15 grams of cards for a low →  ? food_weight: 15 grams of cards
+en i've put nine no ten units of novo rapid in →  ? denied: no
+en log thirteen units of abasaglar → long 13.0
+en we gave him half a unit at dinner and he ate 20 carbs → rapid 0.5, carbs 20.0 ? unknown: at
+en note 10 rapid quarter of an hour ago and 70 carbs now → rapid 10.0, carbs 70.0 ? time: quarter of hour ago
+en save a correction of 2 units → rapid 2.0
+en scratch that it was 7 and a half → rapid 7.5 corrects
+en the carbs should be 40 not 14 →  ? question: should
+en change the rapid to five → rapid 5.0 corrects
+en i was 3.4 so i had 15 grams of carbs → carbs 15.0
+en my son is 9 and i gave him 3 units at 4:30 → rapid 3.0 16:30
+en had 2 cookies and a coffee took 4 rapid → rapid 4.0
+en how much lantus did i take last night →  ? question: how
+en should i take 5 units for a slice of pizza →  ? question: should
+en remind me to take 18 of lantus at ten → long 18.0 ? plan: take
+en i didn't take the 6 units in the end →  ? denied: didnt
+es me he puesto 4 unidades de rápida → rapid 4.0
+es siete de novorapid para la merienda → rapid 7.0
+es Acabo de pincharme 18 de lantus. → long 18.0
+es lenta veintidós → long 22.0
+es 40 gramos de hidratos → carbs 40.0
+es me he comido tres raciones → carbs 30.0
+es dos raciones y media de merienda → carbs 25.0
+es apunta 6 unidades → rapid 6.0
+es me he puesto nueve → rapid 9.0
+es oye apúntame que me he puesto cinco de fiasp antes de la merienda → rapid 5.0
+es fias 3 unidades → rapid 3.0
+es tresiva 16 como cada día → long 16.0
+es toujeo treinta y una unidades ya puestas → long 31.0
+es bolo de cuatro y medio → rapid 4.5
+es he merendado un bocata unos 45 gramos de hidratos y me he puesto 4 → carbs 45.0, rapid 4.0
+es me he puesto 8 y me he comido 60 gramos → rapid 8.0, carbs 60.0
+es 60 de hidratos en la comida con 7 de rápida → carbs 60.0, rapid 7.0 ? unknown: en
+es a la niña le he puesto dos unidades y media → rapid 2.5
+es al peque le acabo de dar 15 gramos de azúcar → carbs 15.0 ? unknown: acabo de dar
+es Pablo se ha tomado un zumo, 20 gramos de hidratos → carbs 20.0 ? unknown: Pablo
+es 15 de glucosa que me ha dado un bajón →  ? kind: 15 de ha dado bajón
+es me he tomado dos sobres de azúcar que son 16 gramos → carbs 16.0 ? kind: 2 sobres de
+es ocho no perdón nueve unidades → rapid 9.0
+es ponme 30 gramos, bueno no, 35 gramos de hidratos →  ? denied: no
+es me he puesto 5 de rápida digo de lenta no no de rápida →  ? denied: no
+es la lenta catorce, perdona, quince → long 15.0
+es hace media hora me he metido 6 unidades → rapid 6.0 -30
+es hace un cuarto de hora he comido 50 gramos de hidratos → carbs 50.0 -15
+es hace una hora me puse tres de humalog → rapid 3.0 -60
+es hace 10 minutos 4 raciones → carbs 40.0 -10
+es a las dos me he puesto 7 y he comido 70 gramos → rapid 7.0 14:00, carbs 70.0 14:00
+es a las tres y cuarto 2 unidades de corrección → rapid 2.0 15:15 ? time: a las 3 y cuarto 2 unidades de corrección
+es a la una menos cuarto me he puesto 6 de novorapid → rapid 6.0 12:45
+es esta mañana a las nueve y media 3 raciones de desayuno → carbs 30.0 ? time: esta mañana
+es corrección de una unidad → rapid 1.0
+es media unidad de rápida para el crío → rapid 0.5 ? unknown: para crío
+es estaba alta así que me he chutado dos → rapid 2.0 ? unknown: estaba alta
+es vale pues 10 de rápida que hemos comido paella → rapid 10.0
+es la paella serán unos 80 gramos de hidratos, apúntalo, ya me la he comido → carbs 80.0 ? unknown: serán
+es me he comido 45 gramos → carbs 45.0
+es hidratos 25 → carbs 25.0
+es carbohidratos cincuenta y cinco gramos → carbs 55.0
+es nova rapid doce →  ? kind: nova rapid 12
+es humalok 6 unidades y 5 raciones → rapid 6.0, carbs 50.0
+es me puesto 7 unidades de rapida → rapid 7.0
+es rápida 5 lenta 19 → rapid 5.0, long 19.0
+es antes de cenar no, ahora mismo en la merienda, 3 de rápida →  ? denied: no
+es 6 de rápida, 18 de lenta y 40 de hidratos → rapid 6.0, long 18.0, carbs 40.0
+es qué día llevo, en fin, me he puesto once unidades → rapid 11.0 ? time: día
+es mi madre ha hecho croquetas y me he zampado 5 raciones → carbs 50.0 ? unknown: madre hecho
+es media ración de galletas → carbs 5.0
+es una ración y media → carbs 15.0
+es Lucía ha merendado 2 raciones y le he puesto 1 unidad y media → carbs 20.0, rapid 1.5 ? unknown: Lucía
+es insulina lenta, veintiséis unidades, ya está → long 26.0
+es basal doce → long 12.0
+es lantos 24 → long 24.0
+es un bolo de 8 para la pizza → rapid 8.0
+es cuarenta y dos gramos de carbohidratos en el recreo → carbs 42.0 ? unknown: en recreo
+es me he bebido una cocacola normal, 35 gramos de azúcar → carbs 35.0 ? unknown: normal
+es hipo remontada con 20 gramos de glucosa hace 5 minutos → carbs 20.0 -5 ? unknown: hipo remontada
+es hace dos horas la comida, 65 gramos y 7 unidades → carbs 65.0 -120, rapid 7.0 -120
+es he desayunado 40 gramos a las siete y media → carbs 40.0 ? time: a las 7.5
+es a las cuatro en punto me pinché cuatro unidades → rapid 4.0 16:00
+es ya me he puesto las cinco unidades, qué pesadez →  ? kind: 5
+es Humalog, tres y media. → rapid 3.5
+es Apunta: comida 75 gramos de hidratos, 9 de rápida. → carbs 75.0, rapid 9.0
+es diecisiete de tresiba puestas → long 17.0
+es me acabo de poner trece de rápida, sí, trece → rapid 13.0 ? kind: sí 13
+es nada que al final han sido 2 raciones →  ? denied: nada
+es le he pinchado a Mateo la levemir, 8 unidades → long 8.0 ? unknown: pinchado a Mateo
+es tres, no, cuatro raciones de macarrones →  ? denied: no
+es puesta la lenta, 21 → long 21.0
+es 2 unidades más porque no bajaba →  ? denied: no
+es he picado algo, unos 10 gramos de hidratos → carbs 10.0 ? unknown: he picado algo
+es en el cumple me he comido tarta, 4 raciones, y me he puesto 5 → carbs 40.0, rapid 5.0 ? unknown: en cumple
+es hace 45 minutos fiasp 6 → rapid 6.0 -45
+es a mediodía, a las dos, la toujeo 28 → long 28.0 14:00 ? time: a mediodía  a las 2  toujeo 28
+es me he puesto 5 pero todavía no he comido →  ? denied: no
+es ración y media de fruta ya comida → carbs 15.0
+es merienda 3 raciones 3 unidades → carbs 30.0, rapid 3.0
+es me he puesto insulina rápida, seis → rapid 6.0
+es ocho unidades hace veinte minutos → rapid 8.0 -20
+es 12 gramos de azúcar para el niño que estaba bajo → carbs 12.0 ? unknown: para estaba bajo
+es cena adelantada: 50 de hidratos ya en la barriga → carbs 50.0 ? unknown: adelantada
+es la de acción lenta, 15 unidades, a las once → long 15.0 11:00 ? time: de acción lenta  15 unidades  a las 11
+es siete y media de rápida → rapid 7.5
+es anota que he tomado 18 gramos de glucosa → carbs 18.0
+es a las doce y media del mediodía 5 de rápida → rapid 5.0 12:30 ? time: a las 12.5 de el mediodía 5 de rápida
+es el desayuno de Sofía fueron 3 raciones y 2 unidades →  ? correction: fueron
+es me tengo que poner la lenta luego, 20 →  ? plan: poner
+es no me he puesto las 6 de rápida →  ? denied: no
+es ayer me puse 8 de rápida para cenar → rapid 8.0 ? time: ayer
+es la enfermera dice que me ponga dos unidades más →  ? kind: 2
+es he comido 100 gramos de arroz →  ? food_weight: 100 gramos de arroz
+es 200 gramos de patata cocida →  ? food_weight: 200 gramos de patata
+es estoy a 180 →  ? nothing: 
+es tengo el azúcar en 62 →  ? unknown: tengo
+es catorce →  ? kind: 14
+es apunta treinta →  ? kind: 30
+es no sé si me he puesto 4 o no →  ? denied: no
+es creo que eran 5 o 6 unidades →  ? correction: eran
+es me he tomado un paracetamol de 650 →  ? kind: paracetamol de 650
+es le he dado 5 mililitros de ibuprofeno al niño →  ? kind: he dado 5 mililitros de ibuprofeno
+es 4 de rápida y luego otras 3 de rápida →  ? unknown: luego
+es ¿me puse la lenta esta mañana? →  ? question: ?
+es voy a comerme 40 gramos de hidratos → carbs 40.0 ? plan: voy a comerme 40 gramos
+es si luego ceno pizza me pondré 10 →  ? kind: si luego ceno pondré 10
+es hoy no como hidratos →  ? denied: no
+es mi primo se pone 30 de lantus → long 30.0 ? unknown: primo pone
+es una rebanada de pan de 35 gramos →  ? food_weight: pan de 35 gramos
+es debería haberme puesto 7 → rapid 7.0 ? unknown: debería haberme
+es quedan 40 unidades en el boli →  ? kind: 40
+es he andado 30 minutos →  ? time: 30 minutos
+es la metformina de 850 ya está →  ? kind: metformina de 850
+es acuérdame de ponerme 16 de basal a las diez → long 16.0 ? plan: ponerme
+es cuánto llevo de hidratos hoy →  ? question: cuánto
+es casi me pongo 12 pero no lo hice →  ? denied: no
+es un yogur de 125 gramos →  ? food_weight: yogur de 125 gramos
+ca m'he posat quatre unitats de ràpida → rapid 4.0
+ca 6 de novorapid ara mateix → rapid 6.0
+ca la lenta, vint unitats → long 20.0
+ca m'he punxat 18 de lantus → long 18.0
+ca he menjat 45 grams d'hidrats → carbs 45.0
+ca tres racions per berenar → carbs 30.0
+ca apunta'm set unitats → rapid 7.0
+ca m'he posat nou → rapid 9.0
+ca dues racions i mitja i tres unitats → carbs 25.0, rapid 3.0
+ca a la nena li he posat una unitat i mitja → rapid 1.5
+ca al Jan li he donat quinze grams de sucre que estava baix → carbs 15.0 ? unknown: a Jan he donat estava baix
+ca cinc de ràpida, no, perdó, sis → rapid 6.0
+ca trenta grams, vull dir quaranta grams d'hidrats →  ? plan: vull
+ca fa vint minuts m'he posat 5 d'humalog → rapid 5.0 -20
+ca fa mitja hora he menjat 50 grams → carbs 50.0 -30
+ca fa un quart d'hora, 3 unitats → rapid 3.0 -15
+ca a les dues m'he posat 8 de ràpida → rapid 8.0 14:00
+ca a dos quarts de tres he dinat 60 grams d'hidrats → carbs 60.0 14:30
+ca la basal a les nou del matí, 16 → long 16.0 09:00 ? time: basal a les 9 de el matí  16
+ca he dinat, 70 grams d'hidrats i 7 de ràpida → carbs 70.0, rapid 7.0
+ca 10 de ràpida i 22 de lenta → rapid 10.0, long 22.0
+ca tresiba catorze → long 14.0
+ca toujeo 26 unitats ja posades → long 26.0
+ca fiasp dos i mig → rapid 2.5
+ca un bolus de 5 per la coca → rapid 5.0
+ca mitja ració de galetes → carbs 5.0
+ca m'he pres un suc, 20 grams d'hidrats → carbs 20.0
+ca apa, onze unitats que hem fet calçotada →  ? kind: 11
+ca me posat 6 unitats de rapida → rapid 6.0
+ca hidrats trenta-cinc → carbs 35.0
+ca insulina lenta dotze → long 12.0
+ca he esmorzat 4 racions a les vuit → carbs 40.0 ? time: a les 8
+ca nova ràpid quatre i 30 grams d'hidrats → rapid 4.0, carbs 30.0 ? unknown: nova
+ca una correcció d'una unitat → rapid 1.0
+ca m'he cruspit 55 grams → carbs 55.0
+ca fa una hora 6 unitats i 6 racions → rapid 6.0 -60, carbs 60.0 -60
+ca 16 grams de glucosa fa 10 minuts → carbs 16.0 -10
+ca ja m'he posat la lenta, dinou → long 19.0
+ca la Martina ha berenat dues racions → carbs 20.0 ? unknown: Martina
+ca tretze unitats de ràpida → rapid 13.0
+ca a les quatre i quart m'he punxat dues unitats → rapid 2.0 16:15
+ca posa que he fet vuit de ràpida per dinar → rapid 8.0 ? unknown: posa
+ca carbohidrats 65 grams, macarrons boníssims → carbs 65.0 ? unknown: boníssims
+ca humalog set, hidrats cinquanta → rapid 7.0, carbs 50.0
+ca lantus vint-i-quatre → long 24.0
+ca quantes unitats em poso per la pizza →  ? question: quantes
+ca després em posaré sis de ràpida → rapid 6.0 ? unknown: després posaré
+ca avui no m'he posat la lenta →  ? denied: no
+ca ahir al vespre em vaig posar 18 de lantus → long 18.0 ? time: ahir
+ca la doctora diu que pugi la basal a 22 →  ? kind: doctora diu pugi basal a 22
+ca he menjat 80 grams de pasta →  ? food_weight: 80 grams de pasta
+ca estic a 210 →  ? nothing: 
+ca vint →  ? kind: 20
+ca no recordo si m'he posat les 5 unitats →  ? denied: no
+ca m'he pres un ibuprofèn de 400 →  ? kind: ibuprofèn de 400
+ca tres de ràpida i quatre de ràpida →  ? twice: 
+ca m'hauria d'haver posat vuit → rapid 8.0 ? unknown: mhauria de haver
+ca 150 grams de cigrons cuits →  ? food_weight: 150 grams de cigrons
+ca recorda'm la lenta a les deu →  ? unknown: recordam
+ca potser eren 40 grams o potser 60, no ho sé →  ? correction: eren
+en I took 4 units of rapid → rapid 4.0
+en just did six units of novorapid → rapid 6.0
+en eighteen units of Lantus done → long 18.0
+en basal 22 → long 22.0
+en 45 grams of carbs → carbs 45.0
+en I had sixty grams of carbs and 6 units → carbs 60.0, rapid 6.0
+en log nine units please → rapid 9.0
+en I've had 7 →  ? kind: 7
+en gave my daughter two and a half units → rapid 2.5
+en Oliver just had 15 grams of sugar, he was low →  ? correction: was
+en eight no sorry nine units of humalog → rapid 9.0
+en 30 grams, actually make that 40 grams of carbs →  ? correction: actually
+en twenty minutes ago I injected 5 of humalog → rapid 5.0 -20
+en half an hour ago I ate 50 grams → carbs 50.0 -30
+en an hour ago 3 units of fiasp → rapid 3.0 -60
+en at half past two I did 5 units → rapid 5.0 14:30
+en lunch was 70 grams of carbs with 7 units at quarter past one → carbs 70.0 13:15, rapid 7.0 13:15 ? time: lunch was 70 grams of carbs with 7 units at quarter past
+en 10 rapid and 20 long → rapid 10.0, long 20.0
+en toujeo thirty units → long 30.0
+en bolus four point five → rapid 4.5
+en ok so I've just had a sandwich, 35 carbs, and bolused 3 → carbs 35.0, rapid 3.0
+en correction of one unit → rapid 1.0
+en half a unit of novo rapid for the little one → rapid 0.5 ? kind: for little 1
+en I drank a juice box 20 grams of carbs → carbs 20.0 ? unknown: box
+en carbs fifty five → carbs 55.0
+en human log 8 units → rapid 8.0 ? unknown: human
+en ugh finally ate, about 80 carbs, stuck in 9 → carbs 80.0 ? kind: ugh finally stuck 9
+en long acting fourteen units → long 14.0
+en I had 16 grams of glucose ten minutes ago → carbs 16.0 -10
+en two hours ago 6 units and 65 grams of carbs → rapid 6.0 -120, carbs 65.0 -120
+en at 4 pm snack of 25 grams of carbs → carbs 25.0 16:00 ? time: at 4 pm snack of 25 grams of carbs
+en took eleven units of quick acting → rapid 11.0
+en Mia had 2 units and 30 carbs → rapid 2.0, carbs 30.0 ? unknown: Mia
+en injected thirteen units → rapid 13.0
+en my long one is in, 19 → long 19.0
+en just ate 45 grams → carbs 45.0
+en 3 units, bit of a high after lunch →  ? kind: 3
+en breakfast 40 grams carbohydrates at 7:45 → carbs 40.0 ? time: breakfast 40 grams carbohydrates at 7:45
+en I did 5 units but haven't eaten yet →  ? denied: havent
+en quarter of an hour ago, four units → rapid 4.0 -15
+en basal insulin, twenty six, just now → long 26.0
+en add 12 grams of sugar to the log → carbs 12.0 ? unknown: to
+en fiasp seven and a half → rapid 7.5
+en should I take 6 units →  ? question: should
+en I'm going to have 50 grams of carbs → carbs 50.0 ? plan: going
+en I didn't take my lantus →  ? denied: didnt
+en yesterday I had 9 units at dinner → rapid 9.0 ? time: yesterday
+en the nurse said to try 2 more units →  ? kind: 2
+en I had 100 grams of rice →  ? food_weight: 100 grams of rice
+en I'm at 250 →  ? nothing: 
+en twelve →  ? kind: 12
+en not sure if I did the 4 units →  ? denied: not
+en took 500 milligrams of paracetamol →  ? kind: took 500 milligrams of paracetamol
+en 4 units of rapid and then 2 units of rapid →  ? twice: 
+en remind me to do 18 basal at ten → long 18.0 ? time: remind to do 18 basal at 10
+en how many carbs have I had today →  ? question: how
+en a 200 gram potato →  ? food_weight: 200 gram potato
+en my friend takes 30 units of tresiba → long 30.0 ? unknown: friend takes
