@@ -7354,8 +7354,8 @@ In development, and not in any build a person has: the iPhone's app carries the 
 pressed. **Nothing rings from the watch app**, and no alert waits for it. Wearer and follower alike.
 
 **Seen so far**, on pictures of simulators of 42 and 49 mm: the overview, the report and the treatments in their states, English and Spanish,
-and the large and round complications. **Written, not seen yet**: the graph on its own with the crown (it hung on its first pictures; cured since,
-not looked at again), the wrist down, the largest text, corner and one line, anything of the pump, the number as
+and the large and round complications. **Written, and closed for now**: the graph on its own with the crown (opened from the first page it draws without
+an end, so nothing opens it until the cause is found). **Written, not seen yet**: the wrist down, the largest text, corner and one line, anything of the pump, the number as
 the first page, logging, an alert's look, the bell and its answers. Nothing of it ran on a real watch, nor with an iPhone beside it.
 
 - **It opens on the overview or the number**, as chosen on the iPhone ([Apple Watch](#apple-watch-iphone)). The overview is the standard.
@@ -7364,10 +7364,10 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
 - **The number**, for who wants little data (`CardSurface.watchNumber`): the value as large as the watch is wide, its range and trend in
   words (*High, rising*), and three hours without labels or treatments; the range's colour is behind it from the top. An old value has
   neither words nor colour. What asks for something stays: *Eat carbs*, *Muted*, the ended sensor. Everything behind it is as from the
-  overview, in the same order: who wants more for once turns the crown, or taps the graph for the whole one with your *Time shown*.
+  overview, in the same order: who wants more for once turns the crown.
 - **One turn of the crown: the report** for 1, 7, 14 or 90 days, counted on the iPhone over all it keeps, again every half hour. **Another
   turn: the last 24 hours' treatments.**
-- **A tap on the graph opens it on its own**, where the crown goes back in time, a tap of the wrist at each reading: the value read then,
+- **The graph on its own** (`GraphPage`; **not open yet**: a tap on the first page's graph does nothing for now), where the crown goes back in time, a tap of the wrist at each reading: the value read then,
   its time, and what had been logged by then (`CardSurface.watchLook`). The value of now isn't beside it. The left button goes through 3,
   6, 12 and 24 hours; it goes back as far as the last day.
 - **An alert on the wrist** (`AlertLook`; iOS brings the iPhone's notification there while the iPhone is locked): its name, the value and
@@ -7389,7 +7389,7 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
   from the wrist is the same mute, with the lengths that the iPhone offers. What was pressed is on the watch's disk until the iPhone has
   answered, and is done once however often it comes. *Lows muted* is said only once the iPhone says so. The iPhone's alarm falls silent
   with *Mute* and *Repeat Less*, with *Treatment* and carbs in one tap, and when an alert is opened on the wrist, as with its own
-  notification; the alert goes on. *Mute* under an alert is for the person whose alert it was, whoever the iPhone shows by now, and so is its
+  notification: every one that rang for that alert by then, and none that hasn't sounded yet, for nobody has heard that one; the alert goes on. *Mute* under an alert is for the person whose alert it was, whoever the iPhone shows by now, and so is its
   *Try Again*; one about somebody else can't be tried again. What the page says holds is how the alerts stand when the answer comes.
   Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
 - **Late**: an answer is good for 10 minutes. A mute that arrives in that time ends when it would have; later it changes nothing, and
@@ -7453,8 +7453,8 @@ change, deletion or *Undo* that wasn't done: why, *Try Again* where that can hel
 pressed. A dose that is refused or asked about a minute after the press is said on the iPhone too, silently, and one that only waits after 10
 minutes. *Look at your log* → what happened, *OK*. May they not log: + is grey, and a tap says
 why. Another version: what was pressed waits, and the page says what to update. The iPhone shows another person now: what waits for the
-first one's log is on nobody else's card. Back in time: *Now*, the back button, by itself after a minute without a
-touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence, *Go Back in Time* as its action, the graph's page
+first one's log is on nobody else's card. Back in time, once it opens: *Now*, the back button, by itself after a minute without a
+touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence; then *Go Back in Time* as its action too, and the graph's page
 moved with a swipe up or down.
 
 ## Apple Watch (iPhone)
