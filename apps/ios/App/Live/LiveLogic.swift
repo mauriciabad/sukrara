@@ -237,7 +237,8 @@ final class LiveLogic: Logic {
         tellAlerts()
         // the page and its glucose wait neither for the desk nor for iOS
         if state.source.kind != nil { ready() }
-        await parts.begin()
+        // one that hangs doesn't keep the sensor unread: it hears later what it missed
+        _ = await atMost(2) { [parts] in await parts.begin() }
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
             guard let self else { return }
             if case .readings = news { readingsToCome += 1 }
