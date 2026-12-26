@@ -24,6 +24,7 @@ def build(ctx):
     for platform in ctx.env.TARGET_PLATFORMS:
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
+        ctx.env.CFLAGS = ['-Oz' if f == '-Os' else f for f in ctx.env.CFLAGS]  # 64 KB hold the app's code and all it works with
         ctx.env.append_value('CFLAGS', ['-Wextra', '-Wno-unused-parameter', '-Wno-error=format-truncation',
                                         '-DSK_PROFILES=%d' % PROFILES.get(platform, OTHERS),
                                         '-I' + ctx.path.find_dir('src/c/shared').abspath(), '-I' + ctx.path.find_dir('src/c/gen').abspath()])

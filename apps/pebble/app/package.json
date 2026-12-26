@@ -27,10 +27,65 @@
     "messageKeys": {
       "PAYLOAD": 1,
       "REQUEST": 2,
-      "ANSWER": 3
+      "ANSWER": 3,
+      "RING": 4
     },
     "resources": {
-      "media": []
+      "media": [
+        {
+          "type": "font",
+          "name": "A_28",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint",
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_36",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint",
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_48",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]"
+        },
+        {
+          "type": "font",
+          "name": "A_60",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_72",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "emery"
+          ]
+        }
+      ]
     },
     "companionApp": {
       "android": {
