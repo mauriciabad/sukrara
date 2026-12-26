@@ -960,8 +960,9 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         guard
             change({
                 $0.jugglucoIs = .theirs
-                if $0.current?.kind == .lanJuggluco { ($0.current?.person, $0.current?.of) = (.theirs, who) }
-                if $0.next?.kind == .lanJuggluco { ($0.next?.person, $0.next?.of) = (.theirs, who) }
+                let theirs = SourceChoice.Read(person: .theirs, kind: .lanJuggluco, of: who)
+                if $0.current?.kind == .lanJuggluco { $0.current = theirs }
+                if $0.next?.kind == .lanJuggluco { $0.next = theirs }
             })
         else { return false }
         for running in [current, next] where running?.read.kind == .lanJuggluco { running?.read.person = .theirs }
