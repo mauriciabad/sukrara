@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.data.readings.ClockedReadings
 import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.data.readings.EarlierReadings
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.model.HeardClock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendSetting
@@ -442,5 +443,49 @@ class ClockedReadingsTest {
             readings.clockChanged()
             readings.deleteAll()
             assertEquals(EarlierReadings(), saved.data.first())
+        }
+
+    /**
+     * Another person's phone was 12 minutes ahead, believed, and this phone's clock proves right (#396): the readings that only that word
+     * had let in are left out, after a start of the app too. Nothing is deleted, and neither the history nor what another source gave goes.
+     */
+    @Test
+    fun `what the wearer's phone had dated ahead is left out, and nothing else`() =
+        runTest {
+            val time = HeardClock(clock) { up }
+
+            fun started() =
+                EarlierClock(saved, time, { up }).let {
+                    stored.earlier = it::leavesOut
+                    ClockedReadings(stored, it, time)
+                }
+            var theirs = started()
+
+            suspend fun hears(
+                mgdl: Int,
+                ahead: Long = 0,
+            ) {
+                pass(1)
+                val at = clock.now() + Duration.ofMinutes(ahead)
+                time.heard(at, live = true)
+                theirs.upsert(listOf(Reading(at, mgdl, null, SourceId.Relay)))
+            }
+            // imported for later than now, whatever it is: not ours to judge
+            stored.upsert(listOf(Reading(nine.minusSeconds(86_400), 90, null, SourceId.Relay)))
+            stored.upsert(listOf(Reading(nine + Duration.ofMinutes(16), 95, null, SourceId.Nightscout)))
+            hears(110)
+            repeat(10) { hears(180, ahead = 12) }
+            assertEquals(180, theirs.latest().first()?.mgdl)
+            hears(62)
+            assertEquals(nine + Duration.ofMinutes(12), time.now())
+
+            suspend fun shown() = theirs.window(Instant.EPOCH).first().map { it.mgdl }
+            assertEquals(listOf(90, 110, 62, 95), shown())
+            assertEquals("nothing deleted", 10, stored.all.count { it.mgdl == 180 })
+            theirs = started()
+            assertEquals("started again", listOf(90, 110, 62, 95), shown())
+            // the hour goes on past their times
+            repeat(30) { hears(70) }
+            assertEquals(0, shown().count { it == 180 })
         }
 }

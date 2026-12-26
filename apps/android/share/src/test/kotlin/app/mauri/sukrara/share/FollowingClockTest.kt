@@ -166,9 +166,9 @@ class FollowingClockTest {
      */
     @Test fun `the wearer's phone ahead for a while leaves nothing behind`() {
         val right = hour(back = 0)
-        for (ahead in listOf(3L, 12, 40)) {
-            // (ahead by up to 5 minutes it is taken for right, with a relay as ever: its last times hold until they come)
-            for (relay in if (ahead > 5) listOf(true, false) else listOf(false)) {
+        for (ahead in listOf(12L, 40)) {
+            // (ahead by up to 5 minutes its times are taken in, as ever, and hold until they come)
+            for (relay in listOf(true, false)) {
                 val hour = hour(back = 0, ahead, relay)
                 assertEquals("$ahead min ahead, relay=$relay", right.drop(9).joinToString("\n"), hour.drop(9).joinToString("\n"))
             }
