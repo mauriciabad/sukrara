@@ -47,7 +47,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 - **The amount starts at the first usual one**, else the last one logged.
 - **The hold** fills the screen with the kind's colour from Select's side, and only then shows a tick. The amount stays whole all the while: in two colours, what the
   fill has reached changes places, black and white. Letting go drains it; a notification over the app cancels it. Full: *Sending*, plain again.
-- **A choice nobody goes on with ends**: a minute without a press on the list or the amount, and the glucose is back (or the alert it began at), the half-chosen dose gone. An alert's own time doesn't count: the minute begins anew when Back shows the dose again.
+- **A choice nobody goes on with ends**: a minute without a press on the list, the amount or how long to mute, and the glucose is back (or the alert it began at), the half-chosen dose gone. The phone's question about the pen stays, with neither answer chosen. An alert's own time doesn't count: the minute begins anew when Back shows the dose again.
 - **One press never mutes a low.** In Pebble's own notifications Down reads on, so people press it half asleep, and an app the phone has just opened gets a press meant for something else.
   No button counts in the first second after the app opened by itself, nor after any screen that came by itself: *Logged* brings Select's *Undo* at a moment nobody can foresee.
 - **Any button ends an alert's vibration**, and does what it always does.

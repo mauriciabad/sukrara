@@ -271,8 +271,35 @@ static void left_alone(void) {
   ON("the rest of it", REST);
   runs(LEFT_MS + 1100);
   ON("as well", ALERT);
+  presses("D");
+  ON("Down, to stop the vibration: how long to mute", MUTE);
+  runs(LEFT_MS + 1100);
+  ON("nobody chose: a Select minutes later mutes nothing", ALERT);
   st.kinds = 0;
   presses("B");
+
+  logs(SK_ENTRY_K_RAPID);
+  answers(SK_SAID_PEN);
+  presses("D");
+  is("Log anyway, chosen", st_top() == PEN && st.pen == 1, true);
+  runs(LEFT_MS + 1100);
+  is("half an answer goes, the question stays", st_top() == PEN && st.pen == -1, true);
+  presses("S");
+  is("so Select alone logs nothing", st_top() == PEN && pb_outbox()->items[0].wait == SK_WAIT_PERSON, true);
+}
+
+// The clock is set back with an amount open: the glucose goes, and the list the amount came from is empty.
+static void an_empty_list(void) {
+  at_the_amount();
+  pb_link_tick(watch_clock);
+  pb_link_tick(watch_clock -= 3600);
+  presses("B");
+  static Row r[ROWS_MOST];
+  is("back at a list without a row", st_top() == LIST && st_rows(r) == 0, true);
+  view_update();
+  screen_list();
+  presses("S");
+  ON("Select has nothing to open there", LIST);
 }
 
 // The answer is lost and the next payload has the dose: what stands on the screen turns into what is true, by itself.
@@ -859,6 +886,7 @@ int main(void) {
   payload(NULL);
   holds();
   left_alone();
+  an_empty_list();
   lost_answers();
   not_done_is_said();
   alerts_in_range();
