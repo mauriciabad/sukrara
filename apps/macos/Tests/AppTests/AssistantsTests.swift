@@ -300,6 +300,15 @@ import Testing
         clock.advance(by: 61)
         await model.refreshHistory()
         #expect(model.assistantFacts.log == .arrives(read: true))
+        // it can't be read which it goes on from
+        let said = KeptHistory.folder(before, in: kept).appending(path: KeptHistory.infoFile)
+        for (mode, isKnown) in [(0, false), (0o644, true)] {
+            try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: said.path)
+            clock.advance(by: 61)
+            await model.refreshHistory()
+            #expect(model.assistantFacts.log == (isKnown ? .arrives(read: true) : .unread))
+            #expect(model.assistantFacts.readingsUnread == !isKnown)
+        }
         // somebody else's file says nothing of this one
         let other = KeptHistory.folder(KeptHistory.id(.libreLinkUp, "p2"), in: kept).appending(
             path: KeptHistory.stateFile)

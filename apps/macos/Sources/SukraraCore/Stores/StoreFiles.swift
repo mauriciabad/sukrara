@@ -25,11 +25,15 @@ public enum StoreFiles {
         let folder = url.deletingLastPathComponent(), name = url.lastPathComponent + "."
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.contains { one in
-            guard one.hasPrefix(name + "corrupt-") || one.hasPrefix(name + "meanwhile-") else { return false }
-            let made = try? FileManager.default.attributesOfItem(atPath: folder.appending(path: one).path)[
-                .modificationDate]
-            return (made as? Date).map { now.timeIntervalSince($0) < asked } ?? true
+            (one.hasPrefix(name + "corrupt-") || one.hasPrefix(name + "meanwhile-"))
+                && isRecent(folder.appending(path: one), now: now)
         }
+    }
+
+    /// `url` was written in the time asked about, or it can't be told when.
+    static func isRecent(_ url: URL, now: Date) -> Bool {
+        let made = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        return made.map { now.timeIntervalSince($0) < asked } ?? true
     }
 
     /// Copies the damaged `url` to `<name>.corrupt-<unix s>` next to it (`-2`… when that name is taken) and returns the issue

@@ -195,7 +195,8 @@ public final class TreatmentDictation {
 
     /// Ended by this clock, not by the person: somebody may still be speaking.
     private func runOut() async {
-        isCut = listener.hearsVoice != false
+        // the minute may be over while the last words of an end before it are waited for
+        if isOn { isCut = listener.hearsVoice != false }
         await finish()
     }
 

@@ -216,8 +216,8 @@ public final class AppModel {
     @ObservationIgnored private var continued: [Reading] = []
     /// Their treatments (read-only): the chart's marks and the export, never the alert rules.
     @ObservationIgnored private var continuedTreatments: [Treatment] = []
-    /// The kept histories they are from.
-    @ObservationIgnored private var continuedIds: [String] = []
+    /// The kept histories they are from; nil = it can't be read now which they are.
+    @ObservationIgnored private var continuedIds: [String]? = []
     /// Counts the changes of what is kept or shown (a leave, a continuation bound, another identity read, a delete):
     /// *Also saved on this Mac* reads the kept histories again.
     private(set) var keptRevision = 0
@@ -1019,14 +1019,14 @@ public final class AppModel {
                 NoDataText.told($0, now: now.timeIntervalSince1970, lastData: alertingOnLastData, wearer: linkName)
             },
             clockBehind: sourceTrouble?.isClock == true,
-            readingsUnread: UnreadFiles.shared.lacks(.readings, in: historyFolders, now: clock.now))
+            readingsUnread: lacks(.readings))
     }
 
     /// Whether the source brings what the person logs elsewhere (`applyTreatments`), so that an assistant isn't told that
     /// nothing was logged when this Mac can't know.
     private var treatmentsFrom: AssistantFacts.Log {
         // what this Mac logged is in a file it can't read now (#426)
-        if UnreadFiles.shared.lacks(.log, in: historyFolders, now: clock.now) { return .unread }
+        if lacks(.log) { return .unread }
         switch runningKind {
         case .sukrara: return .arrives(read: lastSnapshot?.treatmentsRead == true)
         case nil: return .arrives(read: true)
@@ -1049,12 +1049,17 @@ public final class AppModel {
             from: spoken.lowerBound.timeIntervalSince1970, read: newest.map { $0 <= spoken.upperBound } ?? true)
     }
 
+    /// Whether some of the history shown is in a file that can't be read now.
+    private func lacks(_ part: UnreadFiles.Part) -> Bool {
+        continuedIds == nil || UnreadFiles.shared.lacks(part, in: historyFolders, now: clock.now)
+    }
+
     /// Where the history shown is kept: its own folder and those it goes on from.
     private var historyFolders: [URL] {
         var folders: [URL] = []
         if runningKind == .sukrara || runningKind == nil { folders.append(plan.data.paths.appSupport) }
         if let kept, let id = shownIdentity {
-            folders += ([id] + continuedIds).map { KeptHistory.folder($0, in: kept) }
+            folders += ([id] + (continuedIds ?? [])).map { KeptHistory.folder($0, in: kept) }
         }
         return folders
     }
@@ -2389,11 +2394,12 @@ public final class AppModel {
             return nil
         }
         let kept = self.kept
-        let since = clock.now.addingTimeInterval(-Self.historySpan)
+        let now = clock.now
+        let since = now.addingTimeInterval(-Self.historySpan)
         let read = sourceReader(source)
         return Task { [weak self] in
             let loaded = await read(since)
-            let (before, marks, ids) = await Self.continuation(of: identity, in: kept, since: since)
+            let (before, marks, ids) = await Self.continuation(of: identity, in: kept, since: since, now: now)
             guard let self, self.historySource == source, self.historyIdentity == identity else { return }
             self.continuedIds = ids
             if !before.isEmpty { self.keptRevision += 1 }  // a continuation bound: no longer listed apart
@@ -2434,21 +2440,24 @@ public final class AppModel {
     }
 
     /// The kept histories `identity` continues (binding the one a leave left waiting), their readings from `since` on
-    /// merged oldest first, and their treatments; read off the main thread.
-    @concurrent nonisolated private static func continuation(of identity: String?, in kept: URL?, since: Date) async
-        -> ([Reading], [Treatment], [String])
-    {
+    /// merged oldest first, their treatments, and which they are (`continuedIds`); read off the main thread.
+    @concurrent nonisolated private static func continuation(
+        of identity: String?, in kept: URL?, since: Date, now: Date
+    ) async -> ([Reading], [Treatment], [String]?) {
         guard let identity, let kept else { return ([], [], []) }
         KeptHistory.continueAwaiting(by: identity, in: kept)
         var readings: [Reading] = []
         var treatments: [Treatment] = []
-        let all = KeptHistory.continuing(identity, in: kept)
+        let listed = KeptHistory.listed(in: kept, now: now)
+        // one that still waits couldn't be written, or read a moment ago
+        let isKnown = listed.isWhole && !listed.all.contains(where: \.awaitingNext)
+        let all = KeptHistory.continuing(identity, among: listed.all)
         for info in all {
             let theirs = await KeptHistory.readings(info.id, in: kept, since: since)
             readings = LinkRules.continuing(kept: readings, current: theirs)
-            treatments += await KeptHistory.treatments(info, in: kept)
+            treatments += await KeptHistory.treatments(info, in: kept, now: now)
         }
-        return (readings, treatments, all.map(\.id))
+        return (readings, treatments, isKnown ? all.map(\.id) : nil)
     }
 
     /// Reads `source`'s store from a time on (nothing for none).

@@ -240,7 +240,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual amounts
   a tap away, hold START to log, Undo for 10 s. With the phone out of reach the watch keeps the entry and sends it,
   with its own time, when the phone is back.
-- [Planned]: MCP for AI assistants, voice assistants...
+- [Planned]: Logging through voice assistants and AI apps...
 
 ### Glucose always at a glance
 

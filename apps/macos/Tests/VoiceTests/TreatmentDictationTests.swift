@@ -209,6 +209,25 @@ import Testing
         #expect(await marked(d))
     }
 
+    /// It ended while a voice was heard, and the minute is over while its last words are still on their way.
+    @Test func theLongestListeningDuringTheLastWords() async throws {
+        let listener = SyntheticListener([["lenta 20"]])
+        let d = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(
+                first: .seconds(60), last: .milliseconds(800), voice: .milliseconds(800), most: .milliseconds(1200),
+                reading: .milliseconds(1500)))
+        listener.hangs = true
+        listener.hearsVoice = true
+        d.start(SaidForm())
+        try await until { d.state == .finishing }
+        listener.hearsVoice = false
+        try await Task.sleep(for: .milliseconds(600))
+        listener.unhang()
+        try await settled(d)
+        #expect(await marked(d))
+    }
+
     /// Whatever else ends it in the middle of a word: an alert, another field typed in, Escape, a covered window, a headset that went
     /// away, a recogniser that fails.
     @Test(arguments: 0..<5) func endedByAnythingElse(_ what: Int) async throws {
@@ -254,14 +273,23 @@ import Testing
         #expect(ears.hearsVoice(at: t + .milliseconds(400)) == nil)
         ears.heard(-14, at: t + .milliseconds(500))
         #expect(ears.hearsVoice(at: t + .milliseconds(900)) == true)
-        for i in 0..<80 { ears.heard(-32, at: t + .milliseconds(520 + 20 * i)) }
-        #expect(ears.hearsVoice(at: t + .milliseconds(2100)) == false)
+        for i in 0..<105 { ears.heard(-32, at: t + .milliseconds(520 + 20 * i)) }
+        // its words come up to a second after it, later on a busy Mac
+        #expect(ears.hearsVoice(at: t + .milliseconds(2400)) == true)
+        #expect(ears.hearsVoice(at: t + .milliseconds(2600)) == false)
         // a loud first word doesn't make the next ones silence
-        ears.heard(-26, at: t + .milliseconds(2200))
-        #expect(ears.hearsVoice(at: t + .milliseconds(2300)) == true)
-        ears.heard(nil, at: t + .seconds(3))
+        ears.heard(-26, at: t + .milliseconds(2700))
+        #expect(ears.hearsVoice(at: t + .milliseconds(2800)) == true)
+        // a headset whose battery is empty: nothing comes any more, or only zeros
+        for i in 0..<150 { ears.heard(-32, at: t + .milliseconds(2720 + 20 * i)) }
+        #expect(ears.hearsVoice(at: t + .milliseconds(5800)) == false)
+        for i in 0..<50 { ears.heard(-90, at: t + .milliseconds(5720 + 20 * i)) }
+        #expect(ears.hearsVoice(at: t + .milliseconds(6700)) == nil)
+        ears.heard(-26, at: t + .seconds(7))
+        ears.heard(nil, at: t + .seconds(7))
+        #expect(ears.hearsVoice(at: t + .seconds(7)) == true)
         ears.begin()
-        #expect(ears.hearsVoice(at: t + .seconds(3)) == nil)
+        #expect(ears.hearsVoice(at: t + .seconds(7)) == nil)
     }
 
     /// However it ends in the middle of a sentence, nothing of half a sentence stays without a word about it.
