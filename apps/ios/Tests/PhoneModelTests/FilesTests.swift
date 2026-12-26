@@ -781,7 +781,12 @@ struct FilesTests {
         #expect(
             found.settings.look.config.trend == .smooth && found.settings.look.config.arrows == .stacked)
         #expect(found.settings.look.config.lastShown.rapid == 3.5 * 3600)
-        #expect(found.settings.look.place == PlaceOverrides(hours: 3, slots: 1, sensor: false))
+        #expect(
+            found.settings.look.place
+                == PlaceOverrides(hours: 3, slots: 1, sensor: false, set: true, battery: false))
+        #expect(
+            found.settings.look.config.pump.shape == .cookie && found.settings.look.config.pump.scale.tipExtra == 0.25)
+        #expect(found.settings.look.config.pump.modeNames == [.less: "Gym"] && !found.settings.look.config.setTime)
         #expect(found.settings.alerts[.low].threshold == 80)
         #expect(!found.settings.alerts[.high].on)
         #expect(
