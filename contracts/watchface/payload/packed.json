@@ -1,0 +1,30 @@
+{
+  "about": "The watch payload and the watch's writes as bytes, for a watch whose messages can't nest (Pebble): README 'The packed form'. Everything a payload carries comes from schema.json, walked in its order; here is what the schema can't say. 'version' = the packed form's own version, its first byte: any change of the bytes raises it, one that JSON readers would ignore too (contracts/apps/formats.json 'watch-packed'). 'released' = an app that reads it is out: from then on apps/pebble/tools/gen.py refuses changed bytes ('layout' is their fingerprint) under the same version. 'also' = keys a profile has here beside schema.json's (a Pebble face can vibrate, so it gets 'ring'; a Connect IQ face can't). 'limits' = the most of each thing that the schema leaves open: a list's items, a chain's links, a text's UTF-8 bytes (the phone cuts a longer 'pump.m.w' at a whole character; anything else longer isn't sent). 'message' = the longest payload, answer and request a watch must take. 'requests' and 'answers' = the watch's messages and what the phone answers, field by field (README). The bytes themselves, for both sides' tests: packed-cases.json, written by the same generator.",
+  "version": 1,
+  "released": false,
+  "layout": "e42946f4620fd7cd",
+  "also": {"face": ["ring"]},
+  "limits": {
+    "hist": 648,
+    "last": 4,
+    "pump.m.w": 40,
+    "w": 20,
+    "ds.marks.rapid": 4,
+    "ds.marks.long": 4,
+    "ds.marks.carbs": 4,
+    "ds.marks.note": 4
+  },
+  "message": 2048,
+  "keys": {"PAYLOAD": 1, "REQUEST": 2, "ANSWER": 3},
+  "requests": {
+    "ask": {"n": 0, "fields": [["p", "profile"]]},
+    "entry": {"n": 1, "fields": [["id", "uuid"], ["s", "i32"], ["k", ["rapid", "long", "carbs"]], ["t", "i32"], ["f", ["0", "1"]], ["a", "text", 8], ["mac", "bytes", 32]], "signed": ["id", "k", "a", "t", "s", "f"], "cases": "entries.json"},
+    "undo": {"n": 2, "fields": [["id", "uuid"], ["s", "i32"], ["mac", "bytes", 32]], "signed": ["id", "s"], "cases": "undos.json"},
+    "mute": {"n": 3, "fields": [["id", "uuid"], ["s", "i32"], ["do", ["mute", "unmute", "less", "usual"]], ["side", ["all", "low", "high"]], ["min", "u8"], ["mac", "bytes", 32]], "signed": ["id", "do", "side", "min", "s"], "cases": "mutes.json"}
+  },
+  "answers": {
+    "r": ["v", "sig", "clock", "id", "kind", "known", "amount", "when", "off", "pen", "stored", "unknown", "foreign", "gone", "done", "action", "bad"],
+    "more": {"clock": [["now", "i32"]], "known": [["e", "entry"]], "stored": [["e", "entry"]], "pen": [["t", "i32"], ["a", "milli"]]},
+    "entry": [["t", "i32"], ["k", ["rapid", "long", "carbs"]], ["a", "milli"]]
+  }
+}
