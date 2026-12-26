@@ -42,6 +42,9 @@ enum HistoryPlaces: Places {
     #if DEBUG
         static func pictures(_ model: AppModel) -> [String: AnyView] {
             [
+                "careLinkFile": AnyView(NavigationStack { CareLinkFileView() }),
+                "tidepoolImport": AnyView(NavigationStack { TidepoolImportView() }),
+                "tandemImport": AnyView(NavigationStack { TandemImportView() }),
                 "pastAlerts": AnyView(
                     NavigationStack { if let past = model.doors.history.pastAlerts { PastAlertsView(past: past) } }),
                 // with the switch on, as after iOS's yes

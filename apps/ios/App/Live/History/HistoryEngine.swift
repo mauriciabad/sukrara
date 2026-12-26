@@ -50,6 +50,12 @@ protocol HistoryEngine: AnyObject {
     func tandem(isUnitedStates: Bool) -> TandemDoor?
 }
 
+/// Who shows the pumps' pasts that came with imports (`PumpDesk`).
+protocol TakesPumpPasts: AnyObject {
+    /// All there are now.
+    func imported(_ pasts: [(info: PumpSourceInfo, rows: PumpUpdate)])
+}
+
 /// Where one import puts what is new, beside what is here: of no weight until the person says yes (`ImportShelf.add`).
 actor ImportFolder {
     /// A reading that is here, and whose it is (contracts/sources: `carelink`, `import-tidepool` …).
@@ -72,7 +78,6 @@ actor ImportFolder {
     private let pump: PumpFileStore
     private(set) var brought = KeptImport(source: .file, at: .distantPast)
     private(set) var new: [Treatment] = []
-    private(set) var locked: Set<String> = []
 
     init(
         _ place: URL, source: ImportSource, clock: any TimeSource, entries: [HereEntry],
@@ -99,9 +104,8 @@ actor ImportFolder {
         return true
     }
 
-    func keep(_ some: [Treatment], locked: Set<String>) -> Bool {
+    func keep(_ some: [Treatment]) -> Bool {
         new += some
-        self.locked.formUnion(locked)
         brought.entries += some.count
         for entry in some { reach(Date(timeIntervalSince1970: TimeInterval(entry.t))) }
         return true

@@ -1174,6 +1174,7 @@ final class LiveLogic: Logic {
     private var shownLog: LogFacts {
         var facts = (past?.log).map(Self.facts) ?? log
         facts.entries += imported.entries
+        for id in imported.pumps { facts.locks[id] = .pump }
         return facts
     }
 
@@ -1234,7 +1235,7 @@ final class LiveLogic: Logic {
         guard let shown, let files = await files(of: shown) else { return nil }
         return OwnHistory(
             readings: await store(shown, files), log: shownLog, sensor: files.log.sensor, earlier: files.log.earlier,
-            isWhole: isOwn)
+            isWhole: isOwn, reader: state.source.kind == .careLink ? "carelink" : state.source.kind?.contract ?? "")
     }
 
     private func forgetImports() { (imported, importsLook) = (.init(), (importsLook.count + 1, nil)) }
@@ -1245,6 +1246,7 @@ final class LiveLogic: Logic {
         guard isOwn, shown != nil else {
             let had = !imported.isEmpty
             forgetImports()
+            (desk.pumps as? any TakesPumpPasts)?.imported([])
             guard had else { return }
             tellReadings()
             return tell(.treatments(shownLog))
@@ -1254,7 +1256,10 @@ final class LiveLogic: Logic {
         let (from, trend) = (clock.now.addingTimeInterval(-Readings.span), look.config.usedTrend)
         let work = Task { [weak self, shelf] in
             let found = await shelf.shown(beside: own.entries, from: from, trend)
-            guard let self, importsLook.count == count, !(found.isEmpty && imported.isEmpty) else { return }
+            let pumps = await shelf.pumps()
+            guard let self, importsLook.count == count else { return }
+            (desk.pumps as? any TakesPumpPasts)?.imported(pumps)
+            guard !(found.isEmpty && imported.isEmpty) else { return }
             imported = found
             tellReadings()
             tell(.treatments(shownLog))

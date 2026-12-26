@@ -140,6 +140,13 @@ struct ImportAmounts: View {
         if let days = FileWords.days(one) { LabeledContent("Days", value: days) }
         LabeledContent("New Readings", value: FileWords.count(one.readings))
         LabeledContent("New Treatments", value: FileWords.count(one.entries))
+        if one.hasPump == true {
+            LabeledContent {
+                Text(.history("Included"))
+            } label: {
+                Text(.history("The Pump's Own History"))
+            }
+        }
     }
 }
 
@@ -148,13 +155,20 @@ struct ImportLeftOut: View {
     let one: KeptImport
 
     var body: some View {
-        if one.alreadyHere + one.skipped + one.tooNew > 0 {
+        if one.alreadyHere + one.skipped + one.tooNew + (one.noClock ?? 0) > 0 {
             Section("Left Out") {
                 if one.alreadyHere > 0 { LabeledContent("Here Already", value: FileWords.count(one.alreadyHere)) }
                 if one.tooNew > 0 {
                     LabeledContent("From the Last 15 Minutes or Later", value: FileWords.count(one.tooNew))
                 }
                 if one.skipped > 0 { LabeledContent("Fingersticks and Others", value: FileWords.count(one.skipped)) }
+                if let noClock = one.noClock {
+                    LabeledContent {
+                        Text(verbatim: FileWords.count(noClock))
+                    } label: {
+                        Text(.history("From a Pump Whose Clock Isn't Known"))
+                    }
+                }
             }
         }
     }
@@ -207,10 +221,23 @@ private struct ImportPage: View {
 
     @ViewBuilder private var content: some View {
         switch run.stage {
-        case .reading(let done):
+        case .reading(let done, let reached):
             VStack(spacing: 20) {
-                ProgressView(value: done) { Text("Reading the file…") }
-                Button("Stop", role: .cancel) { close() }.buttonStyle(.bordered)
+                if run.source == nil {
+                    ProgressView(value: done ?? 0) { Text("Reading the file…") }
+                } else {
+                    ProgressView(value: done) {
+                        Text(.history("Asking \(run.name)…"))
+                    } currentValueLabel: {
+                        if let reached {
+                            Text(.history("Back to \(reached.formatted(date: .abbreviated, time: .omitted))"))
+                        }
+                    }
+                    .progressViewStyle(.linear)
+                }
+                // an account's: what came until then is asked about
+                Button("Stop", role: .cancel) { if run.source == nil { close() } else { run.enough() } }
+                    .buttonStyle(.bordered)
             }
             .padding(32)
             .frame(maxHeight: .infinity)
@@ -220,7 +247,9 @@ private struct ImportPage: View {
         case .tookSettings(let count): done("Settings in Use", String(localized: "\(count) settings"))
         case .refused(let why):
             let words = FileWords.refusal(why)
-            ContentUnavailableView(words.title, systemImage: "doc.badge.ellipsis", description: Text(words.text))
+            ContentUnavailableView(
+                words.title, systemImage: run.source == nil ? "doc.badge.ellipsis" : "exclamationmark.icloud",
+                description: Text(words.text))
         case .over: Color.clear
         }
     }
@@ -228,8 +257,29 @@ private struct ImportPage: View {
     private func preview(_ one: KeptImport) -> some View {
         List {
             if one.isEmpty {
-                Section { Text("Nothing new: everything in it is here already.") }
+                Section {
+                    if one.noClock == nil {
+                        Text("Nothing new: everything in it is here already.")
+                    } else {
+                        Text(
+                            .history(
+                                "Nothing was added: Sukrara can't tell what time the pump's clock showed, and guessing could add everything twice. Import a file that reaches until today."
+                            ))
+                    }
+                }
             } else {
+                if one.isPart == true {
+                    Section {
+                        Label {
+                            Text(
+                                .history(
+                                    "Not everything came. Add this, and import again later for the rest: nothing is added twice."
+                                ))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.caution)
+                        }
+                    }
+                }
                 Section {
                     ImportAmounts(one: one)
                 } footer: {

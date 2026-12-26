@@ -191,13 +191,11 @@
         }
 
         func keep(entries: [NewEntry], answer: @escaping (KotlinBoolean) -> Void) {
-            let new = entries.compactMap { one -> (Treatment, Bool)? in
+            let new = entries.compactMap { one -> Treatment? in
                 guard let said = try? TreatmentPayload.decode(one.entry.json) else { return nil }
-                return FollowerRuntime.treatment(said).map { ($0, one.isPumps) }
+                return FollowerRuntime.treatment(said)
             }
-            let locked = Set(new.filter(\.1).map(\.0.id))
-            let entries = new.map(\.0)
-            kept(answer) { await $0.keep(entries, locked: locked) }
+            kept(answer) { await $0.keep(new) }
         }
 
         func keep(pump: String, update: String, answer: @escaping (KotlinBoolean) -> Void) {
