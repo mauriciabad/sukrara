@@ -124,11 +124,30 @@ final class SendingPart: HubPart, SendingAsks {
         guard let told else { return nil }
         if told.key == key, let open = hub.history, open.id == told.id { return open.files }
         guard told.whose == .yours, own.has(key) else { return nil }
-        if let known = files[key] { return known }
-        let opened = await hub.files.open(key, hub.clock)
+        let opened = await opened(key)
         guard self.told == told else { return nil }
         files[key] = opened
         return opened
+    }
+
+    /// The logs of one's own histories before the one that is open, as they were left: nothing is written there any more. What belongs to the
+    /// person and not to a source is in them too (their pens, what was typed just before the source changed).
+    func earlier() async -> [KeptLog] {
+        let now = own
+        var logs: [KeptLog] = []
+        for id in Set(now.before.map(\.id)) where id != hub.history?.id {
+            let opened = await opened(id)
+            // another one is open now: it may be one of these
+            guard own == now else { return await earlier() }
+            files[id] = opened
+            logs.append(opened.log)
+        }
+        return logs
+    }
+
+    private func opened(_ key: String) async -> OpenHistory<KeptLog> {
+        if let known = files[key] { return known }
+        return await hub.files.open(key, hub.clock)
     }
 
     /// The files as the uploads read them.

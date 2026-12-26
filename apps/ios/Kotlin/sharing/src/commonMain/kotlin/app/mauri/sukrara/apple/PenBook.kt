@@ -114,7 +114,6 @@ class PenBook(
     }
 
     private val handedOver = kept
-    private val versions: Map<String, Long>
     private val copy = Copy(kept)
     private var offer: Offer? = null
     private var shown: PenReadState? = null
@@ -139,7 +138,6 @@ class PenBook(
     init {
         val list = runCatching { JSON.decodeFromString<List<PenEntry>>(entries) }.getOrElse { emptyList() }
         for (e in list) copy.records[e.id] = PenRecords.record(e, null)
-        versions = list.associate { it.id to it.u }
     }
 
     private fun facts() = PenFacts(runBlocking { pens.load() }, copy.entries(), rules)
@@ -187,7 +185,9 @@ class PenBook(
 
     private fun show(state: PenReadState): String {
         shown = state
-        return JSON.encodeToString(facts().read(state, copy.written))
+        // what the offer takes the place of goes by the insulin the pen has now
+        val typed = offer?.let { o -> state.serial?.let { runBlocking { pens.match(it, o.t, o.a) } } }
+        return JSON.encodeToString(facts().read(state, copy.written, typed))
     }
 
     /** What the read shows after something in it was answered. */
@@ -294,12 +294,7 @@ class PenBook(
             val ledger = copy.ledger ?: return null
             if (ledger == handedOver && copy.written.isEmpty()) return null
             return JSON.encodeToString(
-                PenChanges(
-                    was = handedOver,
-                    ledger = ledger,
-                    entries = copy.entries().filter { it.id in copy.written },
-                    versions = versions.filterKeys { it in copy.written },
-                ),
+                PenChanges(ledger, copy.entries().filter { it.id in copy.written }),
             )
         }
 

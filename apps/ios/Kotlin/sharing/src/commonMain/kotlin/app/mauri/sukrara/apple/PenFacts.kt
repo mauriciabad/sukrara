@@ -179,13 +179,11 @@ internal data class PenEntryNow(
     val replacedAt: Long? = null,
 )
 
-/** [was]: the record this began with; [versions]: the `u` of each changed entry then. Something else now = nothing is written. */
+/** The pens' record as it is now, and the entries that changed. */
 @Serializable
 internal data class PenChanges(
-    val was: String?,
     val ledger: String,
     val entries: List<PenEntry>,
-    val versions: Map<String, Long>,
 )
 
 /** The pens' record and the log's insulin in those words. */
@@ -248,8 +246,8 @@ internal class PenFacts(
         )
     }
 
-    /** [written]: the entries that the read, and what was answered in it, changed. */
-    fun read(st: PenReadState, written: Set<String>): PenReadNow {
+    /** [written]: the entries that the read, and what was answered in it, changed. [typed]: the one that taking the offer replaces. */
+    fun read(st: PenReadState, written: Set<String>, typed: PenEntry?): PenReadNow {
         val serial = st.serial ?: return PenReadNow(PenReadNow.BROKE_OFF)
         if (st.stage == PenReadState.Stage.Untested) {
             return PenReadNow(
@@ -294,7 +292,7 @@ internal class PenFacts(
                         t = o.t,
                         primed = o.pr,
                         doses = o.doses.mapNotNull { (k, p) -> seen[k]?.let { PenDoseNow(k, it.t, it.a, p) } }.sortedBy { it.t },
-                        replaced = o.match?.let(byId::get)?.let(::PenTypedNow),
+                        replaced = typed?.let(::PenTypedNow),
                     )
                 },
             last = st.last?.let { injection(it) },

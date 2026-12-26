@@ -17,6 +17,8 @@ struct PenReadView: View {
     @State private var trouble: PenTrouble?
     /// ✓ with an amount of carbs that can't be.
     @State private var wantsMore = false
+    /// ✓ before anybody said what is in a new pen.
+    @State private var wantsKind = false
 
     init(read: PenRead, carbs: String = "", saved: @escaping () -> Void = {}) {
         found = read
@@ -25,10 +27,9 @@ struct PenReadView: View {
         _choices = State(initialValue: Self.first(read))
     }
 
-    /// What is chosen before anybody touched it: a new pen's last injection, shown large, and what the rules suggest for small doses.
-    private static func first(_ read: PenRead) -> PenChoices {
-        PenChoices(kind: read.isFirst ? read.pen?.kind : nil, takesOffer: read.offer != nil)
-    }
+    /// What is chosen before anybody touched it: a new pen's last injection, shown large, and what the rules suggest for small doses. Never its
+    /// insulin: 20u of a long-acting one would be in the log as rapid.
+    private static func first(_ read: PenRead) -> PenChoices { PenChoices(takesOffer: read.offer != nil) }
 
     var body: some View {
         NavigationStack {
@@ -59,6 +60,7 @@ struct PenReadView: View {
         // a dose is never thrown away by a swipe; ✕ does
         .interactiveDismissDisabled(hasSomething)
         .sensoryFeedback(.success, trigger: done)
+        .sensoryFeedback(.warning, trigger: wantsKind) { $1 }
         .penTroubleAlert($trouble)
         // what was open is gone by then: the pen is read again, or it is in the log
         .onChange(of: trouble) { if trouble == nil { dismiss() } }
@@ -119,16 +121,27 @@ struct PenReadView: View {
                         Text(.pens("Serial Number"))
                     }
                 }
-                Picker(selection: kind) {
-                    Text(.pens("Rapid")).tag(Treatment.Kind.rapid)
-                    Text(.pens("Long-Acting")).tag(Treatment.Kind.long)
-                } label: {
-                    Text(.pens("Insulin"))
+                if found.isNew {
+                    Picker(selection: kind) {
+                        if choices.kind == nil { Text(.pens("Choose")).tag(Treatment.Kind?.none) }
+                        Text(.pens("Rapid")).tag(Treatment.Kind?.some(.rapid))
+                        Text(.pens("Long-Acting")).tag(Treatment.Kind?.some(.long))
+                    } label: {
+                        Text(.pens("Insulin"))
+                    }
+                } else if let pen = found.pen {
+                    // what this read brings is of that insulin already; another one is chosen in the pen's settings, for the reads to come
+                    LabeledContent {
+                        Text(pen.kind == .long ? .pens("Long-Acting") : .pens("Rapid"))
+                    } label: {
+                        Text(.pens("Insulin"))
+                    }
                 }
             } header: {
                 Text(found.isKnown ? .pens("Your Pen Again") : .pens("New Pen"))
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
+                    if wantsKind { Text(.pens("Choose the insulin first.")).foregroundStyle(.low) }
                     Text(
                         .pens(
                             "Add it only if it's yours: what you inject with it goes into your log each time you read it."
@@ -138,8 +151,8 @@ struct PenReadView: View {
             }
             if let offer = found.offer {
                 Section {
-                    Toggle(isOn: $choices.takesOffer) { InjectionLine(injection: offer.of(choices.kind), now: now) }
-                    if choices.takesOffer, let typed = offer.replaced { Replaces(typed: typed) }
+                    Toggle(isOn: $choices.takesOffer) { InjectionLine(injection: offer, now: now, hasKind: hasKind) }
+                    if choices.takesOffer, hasKind, let typed = offer.replaced { Replaces(typed: typed) }
                 } header: {
                     Text(.pens("Last Injection"))
                 } footer: {
@@ -227,13 +240,15 @@ struct PenReadView: View {
 
     // MARK: what is chosen
 
-    private var kind: Binding<Treatment.Kind> {
+    private var kind: Binding<Treatment.Kind?> {
         Binding {
-            choices.kind ?? .rapid
+            choices.kind
         } set: {
-            choices.kind = $0
+            if let kind = $0 { choose(kind) }
         }
     }
+
+    private var hasKind: Bool { !found.isNew || choices.kind != nil }
 
     private func answer(_ question: PenQuestion) -> Binding<PenAnswer?> {
         Binding {
@@ -280,6 +295,7 @@ struct PenReadView: View {
 
     private func save() {
         guard !isBusy, let hub = model.doors.pens.hub else { return }
+        guard hasKind else { return wantsKind = true }
         let typed = TreatmentForm.Fields(carbs: logs ? carbs : "")
         guard !typed.hasInvalidAmount else { return wantsMore = true }
         var choices = choices
@@ -294,6 +310,19 @@ struct PenReadView: View {
             done += 1
             dismiss()
             saved()
+        }
+    }
+
+    /// What is in a new pen. What its last injection takes the place of goes by it, so the page is as the rules say it now.
+    private func choose(_ kind: Treatment.Kind) {
+        guard !isBusy, let pen = found.pen, let hub = model.doors.pens.hub else { return }
+        isBusy = true
+        Task {
+            let now = await hub.choose(kind, for: pen)
+            isBusy = false
+            guard let now else { return trouble = .changed }
+            (choices.kind, wantsKind) = (kind, false)
+            withAnimation { found = now }
         }
     }
 
@@ -318,14 +347,5 @@ struct PenReadView: View {
             guard trouble == nil else { return }
             withAnimation { (found.needsCheck, found.notUsable) = (false, true) }
         }
-    }
-}
-
-extension PenInjection {
-    /// As it is logged with a new pen's insulin.
-    fileprivate func of(_ kind: Treatment.Kind?) -> PenInjection {
-        var new = self
-        new.kind = kind ?? self.kind
-        return new
     }
 }

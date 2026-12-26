@@ -106,34 +106,62 @@ final class HandScanner: PenScanning {
     }
 }
 
-/// What a scan brings, written down: for the hub alone, without Android's rules.
+/// What a scan brings, written down: for the hub alone, without Android's rules. Of those only what the hub needs: a dose typed near the pen's
+/// is the same one.
 nonisolated final class WrittenPens: OpenPens, @unchecked Sendable {
-    let kept: String?
-    let dose: Treatment
-    init(_ kept: String?, _ dose: Treatment) { (self.kept, self.dose) = (kept, dose) }
+    private let kept: String?
+    private var dose: Treatment
+    private let insulin: [String: Treatment]
+    private var corrected: Treatment?
+    private var kind: Treatment.Kind
+    /// It asks which insulin is in it.
+    private let isNew: Bool
 
-    private var pen: Pen { Pen(serial: "P", name: "Pen", model: "Pen", kind: .rapid, since: 0, lastScan: 0) }
+    init(_ kept: String?, _ dose: Treatment, _ insulin: [Treatment], isNew: Bool = false) {
+        (self.kept, self.dose, self.isNew, kind) = (kept, dose, isNew && kept == nil, dose.k)
+        self.insulin = Dictionary(uniqueKeysWithValues: insulin.map { ($0.id, $0) })
+        let typed = insulin.first {
+            !$0.del && !$0.fromPen && $0.k == dose.k && $0.a == dose.a && abs($0.t - dose.t) <= 45 * 60
+        }
+        if let typed { (self.dose.id, self.dose.u) = (typed.id, max(dose.u, typed.u + 1)) }
+    }
+
+    private var pen: Pen { Pen(serial: "P", name: "Pen", model: "Pen", kind: kind, since: 0, lastScan: 0) }
 
     func read(_ line: any PenLine) -> PenRead { again() }
-    func again() -> PenRead { PenRead(end: .read, pen: pen) }
+    func again() -> PenRead { PenRead(end: .read, pen: pen, isFirst: isNew) }
     func matches(_ serial: String, readAt: Int64) -> PenRead { again() }
     func doesNotMatch(_ serial: String) -> Bool { true }
     func takeOffer() -> Bool { true }
     func answer(_ question: PenQuestion, _ answer: PenAnswer) -> Bool { true }
     func now() -> PensNow { PensNow(pens: kept == nil ? [] : [pen]) }
     func sessions(_ serial: String) -> [PenSession] { [] }
-    func entry(_ id: String) -> PenEntry? { nil }
+    func entry(_ id: String) -> PenEntry? {
+        guard let one = insulin[id], one.fromPen else { return nil }
+        return PenEntry(
+            id: id, pen: "Pen", kind: one.k, units: one.a, primed: 0, t: one.t, note: one.n, doses: [], version: one.u)
+    }
     func replaces(_ serial: String, at t: Int64, units: Double) -> PenTyped? { nil }
     func rename(_ serial: String, _ name: String) -> Bool { true }
-    func set(_ serial: String, kind: Treatment.Kind) -> Bool { true }
+    func set(_ serial: String, kind: Treatment.Kind) -> Bool {
+        (self.kind, dose.k) = (kind, kind)
+        return true
+    }
     func set(_ serial: String, look: PenLook) -> Bool { true }
     func forget(_ serial: String) -> Bool { true }
     func checkAgain(_ serial: String) -> Bool { true }
     func undoBig(_ serial: String) -> Result<Void, PenTrouble> { .success(()) }
     func log(_ serial: String, _ doses: [PenDose], primed: Set<String>, into: String?) -> Bool { true }
-    func correct(_ entry: PenEntry, primed: Set<String>) -> Bool { true }
+    /// Half of it was priming.
+    func correct(_ entry: PenEntry, primed: Set<String>) -> Bool {
+        guard var one = insulin[entry.id], one.u == entry.version else { return false }
+        (one.a, one.u) = (one.a / 2, one.u + 1)
+        corrected = one
+        return true
+    }
     /// The dose is new when nothing was kept.
     var changes: PenChanges? {
-        kept == nil ? PenChanges(was: nil, ledger: "known", entries: [dose], versions: [:]) : nil
+        if let corrected { return PenChanges(ledger: "corrected", entries: [corrected]) }
+        return kept == nil ? PenChanges(ledger: "known", entries: [dose]) : nil
     }
 }

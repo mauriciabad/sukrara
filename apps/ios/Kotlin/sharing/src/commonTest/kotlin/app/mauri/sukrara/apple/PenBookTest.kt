@@ -104,7 +104,6 @@ class PenBookTest {
         assertEquals(3.0, injection.units)
         assertEquals(now - 66, injection.t)
         val stored = changes(book)
-        assertNull(stored.was)
         assertEquals("EGDO2U", stored.entries.single().pen)
 
         // read again: nothing new, and the last one is said
@@ -112,7 +111,6 @@ class PenBookTest {
         val read = of(again.read())
         assertTrue(read.injections.isEmpty() && !read.isFirst)
         assertEquals(3.0, read.last?.units)
-        assertEquals(stored.ledger, changes(again).was)
     }
 
     @Test
@@ -125,8 +123,21 @@ class PenBookTest {
         val changes = changes(book)
         val entry = changes.entries.single()
         assertEquals(listOf("typed", "dinner", "EGDO2U"), listOf(entry.id, entry.n, entry.pen))
-        assertEquals(mapOf("typed" to 5L), changes.versions)
         assertEquals(3.0, of(book.again()).injections.single().replaced?.units)
+    }
+
+    /** What the offer says it replaces is what it does, whichever insulin the new pen is said to have. */
+    @Test
+    fun theOfferReplacesOnlyWhatIsOfThePensInsulin() {
+        fun typed(id: String, kind: String) = """{"id":"$id","k":"$kind","a":3.0,"t":${now - 300},"u":5,"o":"phone"}"""
+        val book = book(entries = "[${typed("meal", "rapid")},${typed("night", "long")}]")
+        book.read()
+        assertEquals("meal", of(book.matches("EGDO2U", now)).offer?.replaced?.id)
+        assertTrue(book.setKind("EGDO2U", "long"))
+        val read = of(book.again())
+        assertEquals(listOf("long", "long", "night"), listOf(read.pen?.kind, read.offer?.kind, read.offer?.replaced?.id))
+        assertTrue(book.takeOffer())
+        assertEquals("night", changes(book).entries.single().id)
     }
 
     @Test

@@ -10,7 +10,8 @@ import os
 // alerts, files, clock). For the screens it changes `door`; what they ask is a function of `PensAsks` (Model/Logic+Pens.swift).
 
 /// Insulin pens by NFC: in the hub. The pens' record is kept beside the log it belongs to (`KeptLog.pens`), so that a dose and what is known of
-/// it are written together, and another person's log knows nothing of these pens. No rule about a dose is here: `OpenPens` has Android's.
+/// it are written together, and another person's log knows nothing of these pens. Where one's own glucose comes from changes nothing about one's
+/// pens: what one's earlier histories know of them is known in the next one. No rule about a dose is here: `OpenPens` has Android's.
 final class PensPart: HubPart, PensAsks {
     /// An open copy: the stored record, the log's insulin, the settings.
     typealias Open = @Sendable (String?, [Treatment], PenSettings) -> any OpenPens
@@ -21,8 +22,34 @@ final class PensPart: HubPart, PensAsks {
     /// nil = this build is without Android's rules. A test's own.
     var open: Open?
 
+    /// The pens' record and the insulin of the open log, as a copy began with them: over nothing else is it written. What was typed meanwhile
+    /// may be the same injection.
+    private struct Began: Equatable {
+        var pens: String?
+        var insulin: Set<Treatment>
+
+        init(_ log: KeptLog) { (pens, insulin) = (log.pens, Set(Self.insulin(of: log))) }
+
+        /// Wherever it is kept: with an account as the source, what is typed is in the account's log. A deleted pen entry keeps its doses, the
+        /// rules know them by it. Not what a pump gave: it is nobody's typed dose, and nothing here may change it.
+        static func insulin(of log: KeptLog) -> [Treatment] {
+            let facts = LiveLogic.facts(of: log)
+            return facts.entries.filter {
+                ($0.k == .rapid || $0.k == .long || $0.fromPen) && facts.locks[$0.id] == nil
+            }
+        }
+    }
+
+    private struct Copy {
+        let pens: PenThread
+        let history: String
+        let began: Began
+        /// A pen was read, with this source or an earlier one.
+        let knowsOne: Bool
+    }
+
     /// The read whose page is open.
-    private var reading: (pens: PenThread, history: String)?
+    private var reading: Copy?
     private var look: Task<Void, Never>?
     private var wake: Task<Void, Never>?
 
@@ -73,19 +100,17 @@ final class PensPart: HubPart, PensAsks {
         look = Task { [weak self] in
             // not while a read is open: what it began with must still be there when it is saved
             guard let self, reading == nil, !Task.isCancelled else { return }
-            guard block == nil, let copy = copy() else {
-                (door.pens, door.questions) = ([], [])
-                return
-            }
+            let copy = block == nil ? await copy() : nil
+            guard reading == nil, !Task.isCancelled else { return }
             // nobody has a pen: nothing to work out
-            guard hub.history?.files.log.pens != nil else {
+            guard let copy, copy.knowsOne else {
                 (door.pens, door.questions) = ([], [])
                 return
             }
             let now = await copy.pens.ask { $0.now() }
             // small doses whose wait was over are asked about: that is kept, else they would be asked about anew each time
             if let changes = await copy.pens.ask({ $0.changes }), !Task.isCancelled, reading == nil {
-                _ = await store(changes, in: copy.history)
+                _ = await store(changes, over: copy)
             }
             guard !Task.isCancelled else { return }
             show(now)
@@ -110,23 +135,29 @@ final class PensPart: HubPart, PensAsks {
 
     // MARK: the copy, and what comes of it
 
-    private func copy() -> (pens: PenThread, history: String)? {
-        guard let open, let history = hub.history else { return nil }
+    private func copy() async -> Copy? {
+        let earlier = await hub.parts.sending.earlier()
+        guard let open, let history = hub.history, block == nil else { return nil }
         let log = history.files.log
-        // a pen entry that was deleted keeps its doses: the rules know them by it
-        let insulin = log.own.entries.values.filter { $0.k == .rapid || $0.k == .long || $0.fromPen }
-        return (PenThread(open(log.pens, Array(insulin), door.settings)), history.id)
+        var insulin = TreatmentLog()
+        for one in earlier + [log] { insulin.merge(Began.insulin(of: one)) }
+        // what a source before this one knew of the pens, until something is written here: with an empty record a known pen would be a new
+        // one, and its last injection logged again
+        let newest = ([log] + earlier).filter { $0.pens != nil }.max {
+            $0.pensAt ?? .distantPast < $1.pensAt ?? .distantPast
+        }
+        return Copy(
+            pens: PenThread(open(newest?.pens, Array(insulin.entries.values), door.settings)), history: history.id,
+            began: Began(log), knowsOne: newest != nil)
     }
 
     /// The record and its entries in one write, and only over what they were made from. `carbs`: of the same meal, in that write too, so that
     /// nobody is left with a dose in the log and its carbs lost.
-    private func store(_ changes: PenChanges, carbs: PenChoices.Carbs? = nil, in history: String) async -> PenTrouble? {
+    private func store(_ changes: PenChanges, carbs: PenChoices.Carbs? = nil, over copy: Copy) async -> PenTrouble? {
         await hub.line.answer(.notStored) { [weak self] in
-            guard let self, let open = hub.history, open.id == history, block == nil else { return .notAllowed }
+            guard let self, let open = hub.history, open.id == copy.history, block == nil else { return .notAllowed }
             let kept = open.files.log
-            guard kept.pens == changes.was,
-                changes.entries.allSatisfy({ kept.own.entries[$0.id]?.u == changes.versions[$0.id] })
-            else { return .changed }
+            guard Began(kept) == copy.began else { return .changed }
             var entries = changes.entries.map {
                 SharedEntry(treatment: $0, creator: kept.writers?[$0.id]?.creator)
             }
@@ -142,10 +173,10 @@ final class PensPart: HubPart, PensAsks {
 
     /// One change on its own: a copy, the change, its write. `work` says whether it went through.
     private func change(_ work: @escaping @Sendable (any OpenPens) -> Bool) async -> PenTrouble? {
-        guard block == nil, let copy = copy() else { return .notAllowed }
+        guard let copy = await copy() else { return .notAllowed }
         guard await copy.pens.ask(work) else { return .changed }
         guard let changes = await copy.pens.ask({ $0.changes }) else { return nil }
-        let trouble = await store(changes, in: copy.history)
+        let trouble = await store(changes, over: copy)
         lookAgain()
         await settled()
         return trouble
@@ -154,7 +185,7 @@ final class PensPart: HubPart, PensAsks {
     // MARK: a read
 
     func scan(by scanner: any PenScanning) async -> Result<PenRead, PenScanEnd> {
-        guard block == nil, let copy = copy() else { return .failure(.other) }
+        guard let copy = await copy() else { return .failure(.other) }
         reading = copy
         let pens = copy.pens
         let result = await scanner.scan { line in
@@ -181,8 +212,11 @@ final class PensPart: HubPart, PensAsks {
         let isDone = await reading.pens.ask { pens in
             let read = pens.again()
             guard let pen = read.pen else { return false }
-            if read.isFirst, let kind = choices.kind, kind != pen.kind, !pens.set(pen.serial, kind: kind) {
-                return false
+            if read.isNew {
+                // its insulin was asked about, and nothing of it is logged as one that nobody chose
+                guard let kind = choices.kind, kind == pen.kind || pens.set(pen.serial, kind: kind) else {
+                    return false
+                }
             }
             if choices.takesOffer, read.offer != nil, !pens.takeOffer() { return false }
             for question in read.questions {
@@ -198,7 +232,12 @@ final class PensPart: HubPart, PensAsks {
         guard isDone else { return .changed }
         // carbs come with a dose that is logged: without one the page showed another log
         guard let changes = await reading.pens.ask({ $0.changes }) else { return choices.carbs == nil ? nil : .changed }
-        return await store(changes, carbs: choices.carbs, in: reading.history)
+        return await store(changes, carbs: choices.carbs, over: reading)
+    }
+
+    func choose(_ kind: Treatment.Kind, for pen: Pen) async -> PenRead? {
+        guard let reading, await reading.pens.ask({ $0.set(pen.serial, kind: kind) }) else { return nil }
+        return await reading.pens.ask { $0.again() }
     }
 
     func drop() {
@@ -214,17 +253,17 @@ final class PensPart: HubPart, PensAsks {
     }
 
     func sessions(_ serial: String) async -> [PenSession] {
-        guard let copy = copy() else { return [] }
+        guard let copy = await copy() else { return [] }
         return await copy.pens.ask { $0.sessions(serial) }
     }
 
     func entry(_ id: String) async -> PenEntry? {
-        guard let copy = copy() else { return nil }
+        guard let copy = await copy() else { return nil }
         return await copy.pens.ask { $0.entry(id) }
     }
 
     func replaces(_ session: PenSession) async -> PenTyped? {
-        guard let copy = copy() else { return nil }
+        guard let copy = await copy() else { return nil }
         return await copy.pens.ask { $0.replaces(session.serial, at: session.t, units: session.units) }
     }
 

@@ -718,10 +718,12 @@ final class LiveLogic: Logic {
     /// Without what came from files, which only shows.
     var log: LogFacts { (history?.files.log).map(Self.facts) ?? LogFacts() }
 
+    /// An entry can be in both: a pen's dose took the place of one typed into the source's log, or was edited there since. The newer
+    /// version holds, wherever it is.
     static func facts(of kept: KeptLog) -> LogFacts {
-        let given = Set(kept.given.map(\.id))
-        return LogFacts(
-            entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
+        var own = kept.own.entries
+        let given = kept.given.map { TreatmentMerge.winner(own.removeValue(forKey: $0.id), $0) }
+        return LogFacts(entries: given + own.values, locks: kept.locks)
     }
 
     private var live: [Treatment] { log.entries.filter { !$0.del } }
@@ -771,7 +773,7 @@ final class LiveLogic: Logic {
         var log = history.files.log
         log.own.merge(entries.map(\.treatment))
         log.wrote(entries)
-        if let pens { log.pens = pens }
+        if let pens { (log.pens, log.pensAt) = (pens, clock.now) }
         do { try await history.files.file.save(log) } catch { return .failure(.notStored) }
         self.history?.files.log = log
         tellLog()

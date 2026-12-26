@@ -8,21 +8,26 @@ import SwiftUI
 struct InjectionLine: View {
     let injection: PenInjection
     let now: Date
+    /// false = a new pen, and nobody said yet what is in it.
+    var hasKind = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                KindMark(kind: injection.kind)
+                if hasKind { KindMark(kind: injection.kind) }
                 Text(verbatim: PenWords.units(injection.units))
                     .font(.largeTitle.weight(.semibold))
                     .monospacedDigit()
             }
-            Text(PenWords.kind(injection.kind))
+            if hasKind { Text(PenWords.kind(injection.kind)) }
             Text(verbatim: PenWords.when(injection.t, now: now)).font(.subheadline).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            Text(verbatim: "\(PenWords.spoken(injection)), \(PenWords.when(injection.t, now: now))"))
+            Text(
+                verbatim:
+                    "\(hasKind ? PenWords.spoken(injection) : PenWords.units(injection.units)), \(PenWords.when(injection.t, now: now))"
+            ))
     }
 }
 

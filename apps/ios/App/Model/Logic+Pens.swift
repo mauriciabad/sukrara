@@ -45,6 +45,8 @@ protocol PensAsks: AnyObject {
     func matches(_ pen: Pen) async -> PenRead
     /// *It doesn't*: nothing of that pen is logged from here on.
     func doesNotMatch(_ pen: Pen) async -> PenTrouble?
+    /// What a new pen has in it: the page's read again, as it is with that insulin; nil = the page is over.
+    func choose(_ kind: Treatment.Kind, for pen: Pen) async -> PenRead?
     /// All of the open read, with what was chosen on its page, in one write.
     func save(_ choices: PenChoices) async -> PenTrouble?
     func drop()

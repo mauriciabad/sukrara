@@ -119,6 +119,13 @@
             }
             func matches(_ pen: Pen) async -> PenRead { PenScript.reads(.now)["penReadNew"] ?? PenRead(end: .lost) }
             func doesNotMatch(_ pen: Pen) async -> PenTrouble? { nil }
+            func choose(_ kind: Treatment.Kind, for pen: Pen) async -> PenRead? {
+                guard var read = PenScript.reads(.now)["penReadNew"] else { return nil }
+                read.pen?.kind = kind
+                read.offer?.kind = kind
+                if kind == .long { read.offer?.replaced = nil }
+                return read
+            }
             func save(_ choices: PenChoices) async -> PenTrouble? { nil }
             func drop() {}
             func answer(_ question: PenQuestion, _ answer: PenAnswer) async -> PenTrouble? {

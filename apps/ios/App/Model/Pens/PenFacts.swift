@@ -98,6 +98,9 @@ nonisolated struct PenRead: Codable, Hashable, Sendable {
     var last: PenInjection?
     /// An injection of the read is older than three days: the oldest one's time.
     var oldest: Int64?
+
+    /// Nobody knows its insulin yet: the person says it, and before that nothing of it is logged.
+    var isNew: Bool { isFirst && !isKnown }
 }
 
 nonisolated struct Pen: Codable, Hashable, Identifiable, Sendable {
@@ -177,12 +180,10 @@ nonisolated struct PenEntry: Codable, Hashable, Identifiable, Sendable {
     var replacedAt: Int64?
 }
 
-/// To be written at once or not at all. `was`: the record it began with; `versions`: the `u` of each changed entry then.
+/// The pens' record as it is now, and the entries that changed: written at once or not at all.
 nonisolated struct PenChanges: Codable, Sendable {
-    var was: String?
     var ledger: String
     var entries: [Treatment]
-    var versions: [String: Int64]
 }
 
 /// *Automatic detection* (contracts/settings `pens.*`), kept in `live/pens.json`.
@@ -227,7 +228,7 @@ nonisolated enum PenScanEnd: Error, Equatable, Sendable {
 
 /// What the person chose on the read's page.
 nonisolated struct PenChoices: Equatable, Sendable {
-    /// A new pen's insulin.
+    /// A new pen's insulin; nil = not said yet, and nothing of it can be logged.
     var kind: Treatment.Kind?
     var takesOffer = false
     /// By the question's id; one that isn't here waits on home.
