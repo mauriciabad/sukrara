@@ -6606,6 +6606,43 @@ switch. *The last upload failed*, *no glucose sent since …* (no internet, main
 sensor of your own here* → greyed with the reason and, without any sensor, *Scan Your Sensor*; one that was on can still be turned off, and
 *Sign Out* works.
 
+## Nightscout and Tidepool uploads (iPhone)
+
+Settings › Share with Apps › Nightscout and › Tidepool (`apps/ios/App/Uploads`). They are Android's own uploaders ([Nightscout
+upload](#nightscout-upload-docs25), [Tidepool upload](#tidepool-upload-docs27)), their Kotlin files compiled for the iPhone
+(`NightscoutSending`, `TidepoolSending`, `KotlinUploads`), over iOS's network and with the hub's files (`LiveUploads`, `SendingPart`). **Not yet
+tried on a real iPhone, nor with a real site or account**: only against made-up ones (`tools/nightscout-fake`, `tools/tidepool-fake`).
+
+- **What goes up**, by the same rules as Android and with the same switches: to Nightscout the glucose readings, insulin, carbs and notes with
+  their edits and deletions, the sensor's start and the iPhone's battery; to Tidepool one reading every 5 minutes and insulin, carbs and
+  notes. The last 30 days go first. Nothing goes twice, nor what was imported. A pen's dose waits until its injection is over
+  (`PensPart.isOpen`).
+- **Only one's own** (#402): with somebody else's glucose, or your other phone's, nothing goes to Nightscout, and to Tidepool only after a choice of its
+  own (*Upload the Person You Follow*, off until then, in an upload record of its own). While the source is changing nobody's is open, and a
+  history that is said to be somebody else's is forgotten at once.
+- **After another source was chosen** what still waited of the one before goes too. Android has one history for a person and the next source
+  goes on with it; the iPhone has one for each source, so it remembers which were one's own (`OwnHistories`, 31 days) and Android's rule joins them
+  (`ReadingRank` with its fence): what was read first stays, and the new source only fills its gaps. Of a followed person only the open history goes.
+- **Nothing goes back where it came from**: a site that is the source gets nothing, and once something else is read, still nothing of what
+  it gave. Until the site's address is known no Nightscout site gets its glucose.
+- **When**: with each reading that is kept, each change of the log, when Sukrara is opened, and when iOS gives it a moment; one look at a time.
+  Nothing waits for it: a reading is judged, rung and stored before.
+- **Secrets**: the token or API secret, Tidepool's session and its e-mail are in the Keychain only, for this iPhone. Only https; a redirect isn't
+  followed. A saved token goes only to the site it was saved for. A debug build, a simulator and made-up glucose reach only made-up
+  places on the same computer (`NIGHTSCOUT_URL` and `TIDEPOOL_URL`), else both rows are greyed.
+- **Said**: each row in Share with Apps and the line under each switch say how it goes (*last sent at 10:05*). Home has the quiet word that LibreView has,
+  with *Hide* and *Show*, when a place gets no glucose for more than two hours for another reason than the internet (Android says that only of
+  LibreView).
+
+**States and exits**: *Off* → the switch: without a site or an account it asks for one first, and ✕ leaves it off. The site is asked before
+anything is kept: an address without https, one with no Nightscout, a token it refuses or no answer say so, and the form stays. *On* → the
+switch, the four (Tidepool: two) switches of *What Is Sent*, *Test Connection*, *Change Address or Token*, *Remove Nightscout Site* or *Sign Out* (both asked first;
+what is there stays there). *Another app uploads to this Nightscout site* → *Upload Anyway*, its upload turned off in the other app, or the switch.
+*Nightscout refuses the saved token or API secret* → *Connect Again*; *Tidepool signed you out* → *Sign In Again*. *Your glucose comes from this
+Nightscout site* → another source, or the switch. *The last upload failed* → by itself, or the switch. *Waits for your choice* (Tidepool, following) → *Upload
+the Person You Follow*, or the switch. *Only your own glucose can be sent*, *Needs a glucose source* → greyed with the reason (the second with *Choose
+Source*); one that was on can still be turned off.
+
 ## Reading a Libre 3 (iPhone)
 
 FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). A real one was taken over from an

@@ -199,6 +199,11 @@ device ID made from your e-mail, and the name and date of birth your LibreView a
 only the insulin, carbs and notes go, with a random device ID. You choose which of them are sent. Your e-mail and password are in the iPhone's keychain, for this iPhone only,
 until you tap *Sign Out*; what LibreView has stays in your account there.
 
+Test versions can also upload to your own Nightscout site and to your Tidepool account (Settings › Share with Apps). Both are off until you
+turn them on. What goes, and to whom, is what the table above says of *Nightscout upload* and *Tidepool upload*, with the iPhone's battery for the
+phone's. Your token or API secret, Tidepool's sign-in and the account's e-mail are in the iPhone's keychain, for this iPhone only, until you
+tap *Remove Nightscout Site* or *Sign Out* (the e-mail stays, so that you can sign in again); your Tidepool password isn't kept. What they got stays there.
+
 ## Sukrara for Garmin
 
 The watch face, the watch app and the data field get what they show only from Sukrara for Android on the phone the

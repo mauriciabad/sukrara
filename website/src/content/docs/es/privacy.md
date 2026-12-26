@@ -208,6 +208,12 @@ el nombre y la fecha de nacimiento que ya tiene tu cuenta de LibreView. Mientras
 hidratos y las notas, con un identificador de dispositivo al azar. Tú eliges qué se envía. Tu correo y tu contraseña están en el llavero del iPhone, solo para este iPhone, hasta que tocas
 *Cerrar sesión*; lo que tiene LibreView se queda en tu cuenta.
 
+Las versiones de prueba también pueden subir datos a tu propio sitio de Nightscout y a tu cuenta de Tidepool (Ajustes › Compartir con apps). Las dos
+subidas están desactivadas hasta que las activas. Lo que se envía, y a quién, es lo que dice la tabla de arriba de *Subida a Nightscout* y *Subida a Tidepool*, con la
+batería del iPhone en lugar de la del móvil. Tu token o secreto de la API, la sesión de Tidepool y el correo de la cuenta están en el llavero
+del iPhone, solo para este iPhone, hasta que tocas *Quitar sitio de Nightscout* o *Cerrar sesión* (el correo se queda, para que puedas volver a
+iniciarla); tu contraseña de Tidepool no se guarda. Lo que ya recibieron se queda allí.
+
 ## Sukrara para Garmin
 
 La esfera, la app de reloj y el campo de datos reciben lo que muestran solo de Sukrara para Android en el móvil con el

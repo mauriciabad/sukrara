@@ -2699,6 +2699,9 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       hour, a dose shows in LibreView under the device that the page names, and *Glucose* is greyed.
       Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
       ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
+- [ ] Nightscout and Tidepool on an iPhone (a site and an account of one's own): connect, and each has the last 30 days once and one arrow a
+      reading; a dose, a change and a deletion follow; another uploader turned on for the site makes Sukrara wait; with another
+      source chosen what waited goes too; the iPhone locked for an hour, and nothing is missing.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 - [ ] With an Apple Watch on, no app of ours on it: the Smart Stack has the glucose, with its time; how many minutes it is behind the iPhone,
       over a day; the iPhone out of reach for 10 minutes: the value is struck through; after its 8 hours it says to open Sukrara. In a car
