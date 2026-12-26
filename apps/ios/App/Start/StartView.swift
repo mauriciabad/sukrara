@@ -24,6 +24,7 @@ struct StartView: View {
                         switch step {
                         case .whereFrom: WhereFromPage(chosen: goOn)
                         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $way.path)
+                        case .findNearby(let whose): FindNearbyPage(whose: whose)
                         case .scanCode(let whose): ScanCodePage(whose: whose, path: $way.path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
                         case .openedInvite: OpenedInvitePage()

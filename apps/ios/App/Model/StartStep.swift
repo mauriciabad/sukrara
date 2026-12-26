@@ -52,6 +52,7 @@ nonisolated enum StartStep: Hashable, Sendable {
     /// Someone else, or your own other phone.
     case followSomeone(Whose)
     case scanCode(Whose)
+    case findNearby(Whose)
     case follow(InviteFacts, Whose)
     /// The invite of a link that was opened, while it is looked up.
     case openedInvite
@@ -85,7 +86,7 @@ nonisolated enum StartStep: Hashable, Sendable {
     fileprivate var isAfterSource: Bool {
         switch self {
         case .silentLow, .permissions, .permissionsOff, .sensor, .levels: true
-        case .whereFrom, .followSomeone, .scanCode, .follow, .openedInvite, .account: false
+        case .whereFrom, .followSomeone, .scanCode, .findNearby, .follow, .openedInvite, .account: false
         }
     }
 

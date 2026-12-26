@@ -19,6 +19,7 @@
             self.scene = scene
             who = sharing
             facts = DebugFacts(scene, now: .now)
+            facts.link.nearby = .atLaunch
         }
 
         private lazy var scripted: ScriptedSharing? = {

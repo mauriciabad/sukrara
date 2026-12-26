@@ -76,6 +76,7 @@ struct ChangeSourceFlow: View {
         switch step {
         case .whereFrom: WhereFromPage(chosen: scan)
         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $path)
+        case .findNearby(let whose): FindNearbyPage(whose: whose)
         case .scanCode(let whose): ScanCodePage(whose: whose, path: $path)
         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
         case .openedInvite: OpenedInvitePage()

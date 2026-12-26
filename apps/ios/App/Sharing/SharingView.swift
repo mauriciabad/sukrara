@@ -127,6 +127,7 @@ struct SharingView: View {
                 if !facts.followers.isEmpty { theSwitch(facts, now) }
                 followers(facts)
                 if !facts.invites.isEmpty { invites(facts, now) }
+                SharingNearbySection()
                 Section {
                     NavigationLink(value: Page.name) {
                         LabeledContent("Your Name") { Text(verbatim: Words.name(facts.name ?? "")) }

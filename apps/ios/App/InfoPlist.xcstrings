@@ -10,7 +10,7 @@
     "NSBluetoothAlwaysUsageDescription" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Readings come from your sensor, and go between phones near each other, over Bluetooth, also while Sukrara is closed." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las lecturas llegan de tu sensor, y pasan entre teléfonos cercanos, por Bluetooth, también con Sukrara cerrada." } }
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las lecturas llegan de tu sensor, y pasan entre móviles cercanos, por Bluetooth, también con Sukrara cerrada." } }
       }
     },
     "NSCameraUsageDescription" : {

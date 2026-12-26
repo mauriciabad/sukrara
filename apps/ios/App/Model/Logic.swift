@@ -125,6 +125,8 @@ protocol Phone: AnyObject {
     var isSetUp: Bool { get }
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
+    /// Bluetooth alone; once it was answered iOS asks no more.
+    func askForBluetooth() async
     func finishSetUp()
     /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have for it,
     /// and like an alarm or as a notification.
@@ -134,6 +136,7 @@ protocol Phone: AnyObject {
 }
 
 extension Phone {
+    func askForBluetooth() async {}
     func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {}
     func stopTryingAlert() {}
 }

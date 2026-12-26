@@ -95,6 +95,7 @@
 
         init(_ facts: SharingFacts, wait: Double = 0.7, asksAfter: Double = 8, tell: @escaping (Fact) -> Void) {
             self.facts = facts
+            self.facts.nearby = .atLaunch(facts.followers)
             self.wait = wait
             self.asksAfter = asksAfter
             self.tell = tell
@@ -209,6 +210,35 @@
 
         func sawWhoLeft() async {
             facts.left = []
+            _ = done()
+        }
+
+        func set(nearby: Bool) async -> Answer {
+            await work()
+            facts.nearby?.isOn = nearby
+            facts.nearby?.state = nearby ? .on : .off
+            if !nearby { facts.nearby?.devices = [] }
+            return done()
+        }
+
+        /// Somebody beside asks after some seconds.
+        func pairNearby() async -> Answer {
+            await work()
+            guard facts.name != nil else { return .failure(.notAllowed) }
+            (facts.state, facts.reach) = (.sharing, .connected)
+            facts.nearby?.pairingEnds = .now.addingTimeInterval(600)
+            Task {
+                try? await Task.sleep(for: .seconds(asksAfter))
+                guard facts.nearby?.pairingEnds != nil else { return }
+                facts.nearby?.pairingEnds = nil
+                facts.requests.append(.beside)
+                _ = done()
+            }
+            return done()
+        }
+
+        func endPairing() async {
+            facts.nearby?.pairingEnds = nil
             _ = done()
         }
 
