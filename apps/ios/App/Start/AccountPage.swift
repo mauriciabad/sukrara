@@ -16,6 +16,7 @@ struct AccountRows<Value: Hashable>: View {
             .careLink,
             "\(String(localized: .careLink("A MiniMed pump's glucose, boluses and meals, about 2 min late")))")
         row(.nightscout, "A personal site, about 2\u{00A0}min late")
+        row(.lanJuggluco, "\(String(localized: .running("From an Android phone on this Wi-Fi")))")
     }
 
     private func row(_ kind: SourceKind, _ line: LocalizedStringKey) -> some View {
@@ -37,6 +38,7 @@ struct ServiceLogo: View {
         case .dexcomShare: IconTile(mark: .letter("D"), colour: .tileGreen)
         case .careLink: IconTile(mark: .letter("C"), colour: .tileBlue)
         case .nightscout: IconTile(mark: .letter("N"), colour: .tileGrey)
+        case .lanJuggluco: logo("juggluco")
         }
     }
 }

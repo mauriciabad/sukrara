@@ -7,4 +7,30 @@ import SwiftUI
 // the first start, pages for `-page`. Example: `static func settings(_ model: AppModel) -> [SettingsRow] { [SettingsRow("running", …)] }`.
 
 /// Juggluco, running: on the screens.
-enum RunningPlaces: Places {}
+enum RunningPlaces: Places {
+    static var finds: [SettingsPage: [LocalizedStringResource]] {
+        [.source: ["Juggluco"], .reliability: [.running("Say When It Hasn't Looked")]]
+    }
+
+    #if DEBUG
+        static func pictures(_ model: AppModel) -> [String: AnyView] {
+            [
+                "juggluco": AnyView(StartView(path: [.whereFrom, .account(.lanJuggluco, .yours)])),
+                "jugglucoRefused": AnyView(
+                    NavigationStack { JugglucoPage(whose: .yours, trouble: .juggluco(.networkRefused)) {} }),
+                "jugglucoOther": AnyView(source(model, "other")),
+                "jugglucoTwo": AnyView(source(model, "two")),
+                "looks": AnyView(
+                    NavigationStack { ReliabilityView() }.task { _ = await model.choose(.theirs, .libreLinkUp) }),
+            ]
+        }
+
+        /// Settings › Source with Juggluco, as `ScriptedAccounts` has it for `script`.
+        private static func source(_ model: AppModel, _ script: String) -> some View {
+            NavigationStack { SourceView() }.task {
+                _ = await model.signIn(.juggluco(address: script, secret: ""))
+                _ = await model.choose(.theirs, .lanJuggluco)
+            }
+        }
+    #endif
+}

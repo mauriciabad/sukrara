@@ -459,8 +459,14 @@ final class LiveShare: Sharing {
 }
 
 extension SourceKind {
-    /// Its name in contracts/sources.
-    nonisolated var contract: String { self == .careLink ? "miniMed" : rawValue }
+    /// Its name in contracts/sources, as those who follow know it: of Juggluco no more than that.
+    nonisolated var contract: String {
+        switch self {
+        case .careLink: "miniMed"
+        case .lanJuggluco: "phoneApp"
+        default: rawValue
+        }
+    }
 }
 
 extension WhyFacts.State {
@@ -488,6 +494,9 @@ extension WhyFacts.State {
             case .stopped: "stopped"
             case .clockBehind: "clockBehind"
             case .unreachable, .locked: "unreachable"
+            case .juggluco(.notHere): "appUnreachable"
+            case .juggluco(.secret): "appRefused"
+            case .juggluco: "unreachable"
             }
         }
     }
