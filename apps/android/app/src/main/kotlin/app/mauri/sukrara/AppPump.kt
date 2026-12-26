@@ -73,7 +73,13 @@ class AppPump(
      * shows): what *Where should your alarms ring?* is answered about.
      */
     val alarms: Flow<String> =
-        combine(system, spec) { s, g -> PumpRings.hears(s, g?.kind)?.id?.takeIf { g?.owner == true }.orEmpty() }.distinctUntilChanged()
+        combine(system, spec) { s, g ->
+            PumpRings
+                .hears(s, g?.kind)
+                ?.id
+                ?.takeIf { g?.owner == true }
+                .orEmpty()
+        }.distinctUntilChanged()
 
     /** Omnipod 5's notifications are read: it is chosen, and no pump that brings the glucose is in use still. */
     val omnipod5: Flow<Boolean> = combine(chosen, spec, ::omnipod).distinctUntilChanged()
