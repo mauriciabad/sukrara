@@ -36,7 +36,10 @@ from scenes import KINDS, SCENES  # noqa: E402
 SMALL = {"aplite", "basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack
 EVENTS = {"basalt", "diorite", "emery", "flint"}  # a timeline event can cover the face
 FREE = 256
-FROZEN = 4  # so many emulators may freeze under one watch's pictures
+# Pebble's emulator of the Time and the Time Round freezes or starts anew now and then (coredevices/qemu#26, their flash). On the
+# others, which have never done it, it would be the app's fault
+FREEZE = {"basalt", "chalk"}
+FROZEN = 4  # so many emulators may do it under one watch's pictures
 PAYLOAD, RING, SETUP, KEYS, SAID = 1, 4, 100, 101, 102
 NIGHT, SPANISH, TWELVE, WALK, FAR, CLEAR, LARGE = 1, 2, 4, 8, 16, 32, 64
 
@@ -75,7 +78,7 @@ class Watch:
         from pebble_tool.sdk.emulator import get_emulator_info
         self.watch, self.folder = watch, folder
         self.log = open(os.path.join(folder, "log.txt"), "a")
-        self.lines, self.heard = [], threading.Condition()
+        self.lines, self.heard, self.silent = [], threading.Condition(), False
         with open(os.path.join(ROOT, "contracts/watchface/payload/pebble.json"), encoding="utf-8") as f:
             self.id = uuid.UUID(next(a["id"] for a in json.load(f)["apps"] if a["app"] == app))
         for _ in range(3):
@@ -148,8 +151,9 @@ class Watch:
         return rows
 
     def frozen(self):
-        """the watch itself answers nothing any more. After an app that has crashed it still does: that is never taken for this"""
-        return self.picture(1) is None
+        """the watch itself answers nothing any more, or didn't for a while: then it has started anew, and the app isn't open. After an app
+        that has crashed it answers all the time: that is never taken for this"""
+        return self.watch in FREEZE and (self.silent or self.picture(1) is None)  # only there: see FREEZE
 
     def picture(self, tries=4):
         from libpebble2.services.screenshot import Screenshot
@@ -158,6 +162,7 @@ class Watch:
                 return [bytes(r) for r in Screenshot(self.pb).grab_image()]
             except Exception as e:  # noqa: BLE001 the tool's own errors, whatever they are: asked again
                 self.say("again", repr(e))
+                self.silent |= self.watch in FREEZE and type(e).__name__ == "TimeoutError"  # libpebble2's own
                 time.sleep(1)
         return None
 
@@ -227,6 +232,7 @@ def run(app, watch, folder, only):
                     parts[KEYS] = step.keys.encode()
                 if step and step.said is not None:
                     parts[SAID] = bytes([step.said])
+                    time.sleep(.3)  # a held dose is logged a frame after its last picture, and an answer before that is to nothing
                 if not w.send(parts) or not w.drawn(n):
                     fault = "the app has closed or doesn't draw"
                     break
@@ -236,10 +242,9 @@ def run(app, watch, folder, only):
                 else:
                     time.sleep(.12)  # the screen follows the drawing
                     rows = w.picture()
-                fault = None if rows else "the watch gives no picture"
+                fault = "the watch gives no picture" if not rows else "the watch didn't answer for a while" if w.silent else None
             if fault and frozen < FROZEN and w.frozen():
-                # Pebble's emulator of the Time and the Time Round freezes now and then (coredevices/qemu#26, their flash): the same
-                # scene once more, on another one
+                # the same scene once more, on another one. A fault of the app's own comes again there
                 frozen += 1
                 w.say("frozen: another emulator")
                 before = [l for l in w.lines if not re.match(r"scene (%s) " % "|".join(str(n) for _, _, n in moments(s, number)), l)]
