@@ -58,6 +58,7 @@ struct HomeView: View {
                     }
                 }
             }
+            .navigationDestination(for: PlacePage.self) { PlacePageView(page: $0) }
         }
         .modifier(ShakeToUndo())
         .readsPen(Bindable(model.doors.pens).asksToRead)
@@ -134,6 +135,7 @@ private struct GlucosePage: View {
             why: model.why, alerts: model.alerts, phone: model.phone, source: model.source,
             treatments: model.treatments, oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
         // the carbs of a low's block too, once no block has their *Undo* any more
+        let cards = AllPlaces.home(model, now: now)
         let undos = [blocks.contains { $0.undo != nil } ? nil : model.oneTap, model.change].compactMap(\.self)
         List {
             Section {
@@ -153,9 +155,11 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
+            HomeCards(cards: cards, place: .afterBlocks)
             WaitingFile()
             SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
+            HomeCards(cards: cards, place: .afterLog)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
         .listStyle(.insetGrouped)
@@ -165,6 +169,7 @@ private struct GlucosePage: View {
         .scrollContentBackground(.hidden)
         .background(.page)
         .animation(reduceMotion ? nil : .default, value: blocks)
+        .animation(reduceMotion ? nil : .default, value: cards.map(\.id))
         .modifier(IgnoresSecondTap(key: blocks.map(\.buttons)))
         .onChange(of: phase, initial: true) {
             if phase == .background { model.graph.left(at: model.now) }
