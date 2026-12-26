@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** One ring, one way to the watch (docs/68): what [AlertNotifier] posts when Sukrara's own app there takes it, and when it gives it back. */
+/** One ring, one way to the watch (docs/68): what [AlertNotifier] posts when Sukrara there takes it, and when it gives it back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class WristRingPostTest {

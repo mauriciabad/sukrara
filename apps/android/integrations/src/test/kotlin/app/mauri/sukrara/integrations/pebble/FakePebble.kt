@@ -24,7 +24,10 @@ internal class FakePebble : PebblePort {
         val parts: Map<Int, ByteArray>,
     ) {
         /** The kinds it announces, as the watch reads them. */
-        val rings: List<String> get() = parts[PebblePlan.KEY_RING]?.let { r -> PebbleLink.KINDS.filterIndexed { i, _ -> r[0].toInt() and (1 shl i) != 0 } }.orEmpty()
+        val rings: List<String> get() {
+            val bits = parts[PebblePlan.KEY_RING]?.get(0)?.toInt() ?: return emptyList()
+            return PebbleLink.KINDS.filterIndexed { i, _ -> (bits shr i) and 1 == 1 }
+        }
     }
 
     var phoneApps = mapOf(PebblePhoneApp.Gravel to PebbleTrust.Known)

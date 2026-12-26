@@ -229,7 +229,13 @@ class PebbleLinkTest {
             assertTrue("$tries tries in 10 min", tries in 5..8)
             pebble.takesMs = 300
             wait(135)
-            assertEquals("the watch has it in the end", PebbleSent.Taken, link.state.value.watches.single().last)
+            assertEquals(
+                "the watch has it in the end",
+                PebbleSent.Taken,
+                link.state.value.watches
+                    .single()
+                    .last,
+            )
             pebble.allowed = false
             val then = pebble.tries
             glucose.value = glucose.value.copy(latest = Reading(clock.now(), 66, null, SourceId.Libre3))
@@ -307,7 +313,12 @@ class PebbleLinkTest {
         fun i32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
         val text = "$id|${PebblePlan.kinds[kind]}|$amount|$at|$at|0"
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(text.toByteArray())
-        val uuid = id.replace("-", "").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val uuid =
+            id
+                .replace("-", "")
+                .chunked(2)
+                .map { it.toInt(16).toByte() }
+                .toByteArray()
         return byteArrayOf(PebblePlan.VERSION.toByte(), 1) + uuid + i32(at) + kind.toByte() + i32(at) + 0 +
             amount.length.toByte() + amount.toByteArray() + mac
     }
@@ -329,7 +340,12 @@ class PebbleLinkTest {
             pebble.screens["w1"] = PebbleApp.App.id
             val host = ApplicationProvider.getApplicationContext<Host>()
             host.pebble = PebbleHost.Incoming(SignedApps.phoneApps(host), link, backgroundScope)
-            val door = Robolectric.buildService(PebbleListener::class.java).create().get().onBind(Intent(PebbleWire.RECEIVE))
+            val door =
+                Robolectric
+                    .buildService(PebbleListener::class.java)
+                    .create()
+                    .get()
+                    .onBind(Intent(PebbleWire.RECEIVE))
             val gravel = PebblePhoneApp.Gravel.pkg
 
             suspend fun brings(
@@ -689,13 +705,27 @@ class PebbleLinkTest {
             opens(link, PebbleApp.Face.id)
             link.ring("very_low")
             wait(5)
-            assertEquals(0, pebble.got.last().parts.getValue(PebblePlan.KEY_RING)[1].toInt())
+            assertEquals(
+                0,
+                pebble.got
+                    .last()
+                    .parts
+                    .getValue(PebblePlan.KEY_RING)[1]
+                    .toInt(),
+            )
             settings.set(PebbleSettings.Repeats, true)
             settings.set(PebbleSettings.Sound, true)
             settings.set(PebbleSettings.ThroughQuiet, true)
             wait(1)
             link.ring("very_low")
             wait(5)
-            assertEquals(listOf(1, 7), pebble.got.last().parts.getValue(PebblePlan.KEY_RING).map { it.toInt() })
+            assertEquals(
+                listOf(1, 7),
+                pebble.got
+                    .last()
+                    .parts
+                    .getValue(PebblePlan.KEY_RING)
+                    .map { it.toInt() },
+            )
         }
 }

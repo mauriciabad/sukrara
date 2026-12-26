@@ -107,7 +107,12 @@ class PebbleKit(
                 return null
             }
             bound?.let { b ->
-                if (b.app == app && b.binder.isCompleted) b.binder.await()?.takeIf { it.isBinderAlive }?.let { return it }
+                if (b.app == app && b.binder.isCompleted) {
+                    b.binder
+                        .await()
+                        ?.takeIf { it.isBinderAlive }
+                        ?.let { return it }
+                }
                 b.drop()
             }
             val b = Bound(app)

@@ -253,7 +253,11 @@ class PebbleLink(
         var wait = RETRY_FIRST_MS
         while (true) {
             val app = _state.value.phoneApp ?: return
-            val to = _state.value.watches.filter { it.open != null && it.device.id !in done && got[at(it.device.id, it.device.open!!)] !== p }
+            val to =
+                _state.value.watches.filter {
+                    val open = it.device.open
+                    it.open != null && open != null && it.device.id !in done && got[at(it.device.id, open)] !== p
+                }
             val sent =
                 coroutineScope {
                     to.map { w -> async { w.device.id to deliver(app, w.device.id, w.device.open!!, p, unlessHas = -1) } }.awaitAll()
@@ -370,7 +374,7 @@ class PebbleLink(
         val to = named(watch, uuid)
         val ask = PebbleWrites.read(b)
         // another version's question: the watch reads the head of any answer
-        if (ask is PebbleAsk.Payload || b[0].toInt() != PebblePlan.VERSION && ask == null) {
+        if (ask is PebbleAsk.Payload || (b[0].toInt() != PebblePlan.VERSION && ask == null)) {
             // opened for a ring: the ring brings the payload
             val forRing = asked.remove(uuid.lowercase())?.complete(Unit) ?: false
             // what is on its way to it at this moment, because Android said it opened, is its answer too
