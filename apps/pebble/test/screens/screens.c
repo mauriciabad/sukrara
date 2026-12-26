@@ -248,7 +248,8 @@ static int s_layers;
 static __attribute__((noinline)) LayerUpdateProc begins(Layer *layer) {
   s_screen = layer_get_bounds(layer);
   s_screen.origin = GPointZero;
-  s_free = layer_get_unobstructed_bounds(layer).size.h;
+  GPoint moved = layer_get_bounds(layer).origin; // a screen that slides in: what is left of it isn't what an event leaves
+  s_free = moved.x || moved.y ? s_screen.size.h : layer_get_unobstructed_bounds(layer).size.h;
   int i = 0;
   while (s_layer[i].layer != layer) i++;
   fill();
@@ -342,7 +343,11 @@ static void received(DictionaryIterator *it, void *context) {
     s_minute(gmtime(&now), MINUTE_UNIT);
   }
   APP_LOG(APP_LOG_LEVEL_INFO, "scene %d message, stack %d of %d", s.scene, used(), STACK);
-  app_timer_register(1, ready, NULL);
+#if SK_PROFILES & 2
+  app_timer_register(1, ready, NULL); // its buttons, from where the watch presses them
+#else
+  ready(NULL); // the drawing follows
+#endif
 }
 
 void screens_inbox(AppMessageInboxReceived f) {
