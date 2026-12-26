@@ -82,6 +82,10 @@ class PebbleLinkTest {
     /** The notifications given to the watch after all. */
     private val posted = mutableListOf<String>()
 
+    /** How many keep the phone awake now, and how often one did. */
+    private var held = 0
+    private var holds = 0
+
     /** How often the notification is looked for before Android has it up. */
     private var notYet = 0
     private val glucose =
@@ -160,6 +164,11 @@ class PebbleLinkTest {
             locked = { locked },
             otherWatch = { otherWatch },
             post = { kind -> if (notYet > 0) false.also { notYet-- } else posted.add(kind) },
+            awake = {
+                held++
+                holds++
+                AutoCloseable { held-- }
+            },
         ).also {
             it.start(backgroundScope)
             wait(5)
@@ -999,6 +1008,49 @@ class PebbleLinkTest {
                 wait(300)
                 assertEquals("once", says, rung to posted.size)
             }
+        }
+
+    /** Asleep, every wait of the link stands still: the alert would come with the phone's next waking. */
+    private fun TestScope.staysAwakeUntil(
+        what: String,
+        done: () -> Boolean,
+    ) {
+        runCurrent()
+        var s = 0
+        while (!done()) {
+            assertTrue("$what: asleep after $s s", held > 0)
+            assertTrue("$what: never", s++ < 60)
+            wait(1)
+        }
+        wait(1)
+        assertEquals("$what: lets it sleep", 0, held)
+    }
+
+    @Test
+    fun thePhoneIsAwakeUntilTheRingIsOnTheWrist() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.Hills.id)
+            assertEquals("glucose may wait for the next waking", 0, holds)
+            pebble.takesMs = 10_000
+            notYet = 2
+            assertTrue(link.ring("low"))
+            staysAwakeUntil("no answer") { posted.size == 1 }
+            pebble.takesMs = 300
+            pebble.screens.clear()
+            pebble.tell()
+            wait(5)
+            val before = holds
+            assertTrue(link.ring("low"))
+            wait(60)
+            assertEquals("no watch: it isn't waited for awake", 0, held)
+            pebble.screens["w1"] = PebbleApp.Hills.id
+            pebble.tell()
+            staysAwakeUntil("a watch that is back") { rung.size == 1 }
+            assertTrue(holds > before)
+            pebble.got.clear()
+            link.missed("low", locked = true)
+            staysAwakeUntil("a ring before the link ran") { rung.size == 1 }
         }
 
     @Test

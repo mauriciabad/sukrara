@@ -167,6 +167,8 @@ class PebbleLink(
     /** Another app on this phone puts its notifications on another watch: what is for the phone only would miss that one. */
     private val otherWatch: () -> Boolean = { false },
     private val post: WristPost = WristPost { false },
+    /** Keeps the phone awake until it is closed, for a while at most ([stayAwake]). */
+    private val awake: () -> AutoCloseable = { AutoCloseable { } },
 ) : WristRings {
     private val _state = MutableStateFlow(PebbleLinkState())
     val state: StateFlow<PebbleLinkState> = _state.asStateFlow()
@@ -241,7 +243,7 @@ class PebbleLink(
             for (kind in early) {
                 if (!_state.value.alerts) continue
                 owe(scope, kind)
-                scope.launch(io) { settleOwed() }
+                scope.launch(io) { catchUp() }
             }
         }
         scope.keep("pebble") {
@@ -258,10 +260,7 @@ class PebbleLink(
                 if (a == null) {
                     _state.update { it.copy(answering = null, watches = emptyList()) }
                 } else {
-                    port.changes(a).onStart { emit(Unit) }.collectLatest {
-                        if (refresh()) sendNow()
-                        settleOwed()
-                    }
+                    port.changes(a).onStart { emit(Unit) }.collectLatest { catchUp() }
                 }
             }
         }
@@ -514,10 +513,7 @@ class PebbleLink(
         if (s.watches.isEmpty()) {
             owe(scope, kind)
             // that is only what was last heard: one that is there after all has it a moment later, not when it next says something
-            scope.launch(io) {
-                moved()
-                settleOwed()
-            }
+            scope.launch(io) { catchUp() }
             return true
         }
         val ways = s.watches.map { way(s, it) ?: return byNotification(kind) }
@@ -528,14 +524,17 @@ class PebbleLink(
         // kept until a watch has it: a restart in between owes it
         val ring = owe(scope, kind, onItsWay = true)
         scope.launch(io) {
-            try {
-                val said = withTimeoutOrNull(RING_MS) { say(app, kind, ways) } ?: false
-                if (!said) refresh()
-                val gone = !said && _state.value.let { it.answering == true && it.watches.isEmpty() }
-                // no watch is left: it waits for one, as if none had been there
-                if (!gone && paid(kind, ring) && !said) giveToNotification(kind)
-            } finally {
-                saying -= ring
+            // not before this: the phone's own ring waits for the answer above
+            hold().use {
+                try {
+                    val said = withTimeoutOrNull(RING_MS) { say(app, kind, ways) } ?: false
+                    if (!said) refresh()
+                    val gone = !said && _state.value.let { it.answering == true && it.watches.isEmpty() }
+                    // no watch is left: it waits for one, as if none had been there
+                    if (!gone && paid(kind, ring) && !said) giveToNotification(kind)
+                } finally {
+                    saying -= ring
+                }
             }
         }
         return true
@@ -618,14 +617,22 @@ class PebbleLink(
      */
     private fun giveToNotification(kind: String) {
         scope?.launch(io) {
-            for (wait in UP_MS) {
-                delay(wait)
-                if (!locked() || owed.value.keys.any { place(it) == place(kind) }) return@launch
-                if (runCatching { post.toWatch(kind) }.getOrDefault(false)) return@launch trace("ring to the notification: up")
+            hold().use {
+                for (wait in UP_MS) {
+                    delay(wait)
+                    if (!locked() || owed.value.keys.any { place(it) == place(kind) }) return@launch
+                    if (runCatching { post.toWatch(kind) }.getOrDefault(false)) return@launch trace("ring to the notification: up")
+                }
+                trace("ring to the notification: over")
             }
-            trace("ring to the notification: over")
         }
     }
+
+    /**
+     * The phone stays awake until this is closed: every wait on a ring's way to the watch stands still while the phone sleeps, and nothing
+     * else keeps it awake once its own ring is over. Only for a ring: glucose that comes with the next waking is struck in time by itself.
+     */
+    private fun hold(): AutoCloseable? = runCatching(awake).getOrNull()
 
     private fun owe(
         scope: CoroutineScope,
@@ -649,6 +656,15 @@ class PebbleLink(
         // written down apart: whoever pays gives the ring its way in the same step, which nothing may cut
         if (was) scope?.launch(io) { remember() }
         return was
+    }
+
+    /** What the Pebble app has connected and open now, and what of the rings waits for that ([settleOwed]). */
+    private suspend fun catchUp() {
+        val waits = owed.value.values.any { it !in saying }
+        (if (waits) hold() else null).use {
+            moved()
+            settleOwed()
+        }
     }
 
     /** A watch is back: what rang without one, and still stands unseen, goes its way as if it rang now, without the phone's sound. */

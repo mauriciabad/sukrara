@@ -143,6 +143,7 @@ import app.mauri.sukrara.integrations.pebble.PebblePhoneApps
 import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.integrations.pebble.PebbleSettings
 import app.mauri.sukrara.integrations.pebble.PebbleViewModel
+import app.mauri.sukrara.integrations.pebble.stayAwake
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
@@ -707,6 +708,7 @@ class IntegrationsModule(
             locked = phoneLocked,
             otherWatch = { OtherWatches.on(context) },
             post = pebblePost,
+            awake = { stayAwake(context) },
         )
 
     /**

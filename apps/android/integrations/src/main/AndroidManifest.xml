@@ -12,6 +12,8 @@
     <!-- Android 17: devices on the home network may connect to the Nightscout API (opt-in, off by default; asked on
          its page) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- An alert on its way to a Pebble: the phone stays awake for the seconds until the watch has it (pebble/StayAwake) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Health Connect blood glucose (opt-in, healthconnect/PlatformHealth: the platform API, no client app to look up) -->
     <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
 

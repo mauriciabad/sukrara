@@ -143,7 +143,7 @@ the answer doesn't come it is posted again without that mark and without a sound
 | 4 | In the person's hand (unlocked) | nothing: contracts/alerts "On the wrist" |
 | 5 | The face closes before the message reaches it | the notification, at once |
 | 6 | The face closes between buzzing and its answer | **both**: nobody can know, and a second buzz is better than none |
-| 7 | No answer in 10 s, watch busy, not allowed, Pebble app killed | the notification, at most 20 s later |
+| 7 | No answer in 10 s, watch busy, not allowed, Pebble app killed | the notification, at most 30 s later |
 | 8 | No watch in reach | whatever is open on it when it comes back, if the alert still stands unseen; never twice |
 | 9 | The watch goes out of reach with the ring on its way | as 8 |
 | 10 | As 8, but over, muted or seen meanwhile | nothing |
@@ -167,6 +167,8 @@ the answer doesn't come it is posted again without that mark and without a sound
 - **The answer proves the buzz** **C**: the firmware confirms a message only after the app's callback has run (`app_message_inbox_receive`), and our
   watch code buzzes in that callback. So the buzz is asked for in the message itself (`RING`), never worked out from a new kind in the payload:
   a face opened after a notification shows the alert and stays quiet.
+- **The phone stays awake until the ring is on the wrist** (`StayAwake`, at most 30 s for each step): the runtime keeps it awake for 15 s from right before a ring, and
+  the slow ways above (7, 8, 12) take longer; asleep, their waits would stand still and the alert would come with the phone's next waking. Not for glucose, which is struck in time by itself.
 - **While the link gives alerts, they are notifications of their own** also with *Separate alert notifications* off: the Pebble app leaves out the glucose notification.
 - **Not covered**: a watch that is out of reach while the Pebble app still thinks it is connected loses the notification, as any other app's; the
   next ring comes through. An alert that rings only once has no next one.
