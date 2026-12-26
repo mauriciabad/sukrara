@@ -1,7 +1,7 @@
 # Sukrara for iPhone and Apple Watch: what is left
 
 *27 December 2026.* For whoever goes on: what to do, in which order, and on which branch it lies. The overview for everybody is
-[#425](https://github.com/mauriciabad/sukrara/issues/425). Take a line out when it is done; delete this file when it is empty.
+[#425](https://github.com/mauriciabad/sukrara/issues/425), the working notes and scripts behind each step in [`notes/`](notes/README.md). Take a line out when it is done; delete this file when it is empty.
 
 ## Where it stands
 
