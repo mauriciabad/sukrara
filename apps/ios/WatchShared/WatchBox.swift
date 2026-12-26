@@ -24,7 +24,12 @@ nonisolated struct WatchBox: Sendable {
     /// Keeps `data` unless what is here is newer. True = it is news.
     func keep(_ data: Data) -> Bool {
         guard let file else { return false }
-        if case .message(let new) = WatchMessage.read(data), let old = message, new.isOlder(than: old) { return false }
+        switch WatchMessage.read(data) {
+        case .message(let new): if let old = message, new.isOlder(than: old) { return false }
+        case .other: break
+        // damaged on the way: what is here is still right, and says its age
+        case .unreadable: return false
+        }
         do {
             // a watch face draws before the watch was unlocked, too
             try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

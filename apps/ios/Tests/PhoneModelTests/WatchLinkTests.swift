@@ -164,6 +164,9 @@ private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: 1_798_243_
         // an iPhone set up anew counts from one
         #expect(box.keep(try message(1, sent: Self.now + 7200).packed()))
         #expect(box.message?.count == 1)
+        // damaged on the way: what is here stays
+        #expect(!box.keep(Data([UInt8(WatchMessage.version), 2, 3])))
+        #expect(box.message?.count == 1)
     }
 
     @Test func theAgesStayHereAndNeverGrowForEver() throws {
