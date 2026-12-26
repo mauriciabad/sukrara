@@ -27,6 +27,7 @@ struct SiriPage: View {
                     .siri(
                         "Or rapid insulin, or long-acting insulin. Siri asks how much, and saves it once you say yes."))
                 Phrase(.siri("“Undo in Sukrara”"), .siri("Takes back what was last logged without opening Sukrara."))
+                Phrase(.siri("“Read my pen in Sukrara”"), .siri("Opens Sukrara and scans your NovoPen."))
             } header: {
                 Text(.siri("Log with Siri"))
             }
@@ -40,6 +41,7 @@ struct SiriPage: View {
             Section {
                 Control(LocalizedStringResource("Read Glucose Aloud", table: "Controls"), "speaker.wave.2.fill")
                 Control(LocalizedStringResource("Add Treatment", table: "Controls"), "plus")
+                Control(LocalizedStringResource("Read Insulin Pen", table: "PenControl"), "syringe.fill")
                 Place(.siri("Control Center"), .siri("Open it, touch and hold an empty place, then tap Add a Control."))
                 Place(
                     .siri("Lock Screen"),
@@ -57,7 +59,7 @@ struct SiriPage: View {
                 Locked(.siri("Read Glucose Aloud"), asks: false)
                 Locked(.siri("Log and undo, by Siri or on an alert"), asks: false)
                 Locked(.siri("Ask for past glucose or treatments"), asks: true)
-                Locked(.siri("Add Treatment, which opens Sukrara"), asks: true)
+                Locked(.siri("Add Treatment and Read Insulin Pen, which open Sukrara"), asks: true)
             } header: {
                 Text(.siri("With the iPhone Locked"))
             } footer: {
