@@ -585,7 +585,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   it takes what was said, so a finger where the microphone was loses nothing. Behind the microphone's icon a circle grows with the voice (none with reduced motion), and one turns while the last
   words are on their way. The box is scrolled into sight, and again with what came of it.
 - **Who can't hear is said**: a service that may not use the microphone, or doesn't know the language, leads back to the options, greyed there with
-  its reason, and isn't asked again and again.
+  its reason, and isn't asked again and again. Without a connection Google says of Catalan too that it doesn't know it: where the phone has no network that is *No connection to Google*, and
+  the next tap listens again.
 - **Afterwards** the box stays with the words as they were heard, and under them what to do and, over a form that holds something, *The form is as it was*; what a
   correction emptied is said too (*Emptied: rapid*). The texts are those every app has
   (`texts.json`), with what can be said in the language that is listened to: *No treatment heard. Say, for example: “4 de rápida y 45 gramos de
@@ -606,9 +607,17 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **Amounts to look at** are filled in and marked, at their field (an outline and a warning icon, *Check the amount*) and in the box with the reason: *¿18u de rápida? Es lo que sueles ponerte de lenta*, an amount unlike those of the last 30 days, a kind or an
   amount that wasn't said (*9 unidades*; *no, de lenta*), one heard as a time (*4:30*), or so few carbs that portions may be meant. The warning stays while its amount does,
   whatever is said or typed next. For somebody on a pump *6 unidades* is rapid insulin and not marked: they take no long-acting.
-- **It stops by itself**: when the person stops talking, which Sukrara takes from 2.5 s without a new word where the recogniser doesn't notice (Google's in Catalan); after 8 s without a word from when it can hear (*Nothing was heard*); after 20 s, or 6 s after the person has
-  stopped if the last words never come (*Couldn't listen*), 34 s at the very most. None of these fills anything in, nor does a connection that fails, also right after the last word: half a
+- **It stops by itself**: when the person stops talking, which Sukrara takes from 2.5 s without a new word and without a voice where the recogniser doesn't notice (Google's in Catalan); after 8 s without a word from when it can hear (*Nothing was heard*); after 20 s, or 6 s after the person has
+  stopped if the last words never come (*Couldn't listen*), 34 s at the very most. But for the first, none of these fills anything in, nor does a connection that fails, also right after the last word: half a
   sentence may be another amount.
+- **While a voice is heard the sentence isn't over**: on a slow connection the words come later than the voice, and *lenta 20* is half of *lenta 22*. A voice is what is louder than the
+  middle between the quietest and the loudest of the same sentence, as the recogniser says it. Another voice in the room could keep it open for ever, so after 6 s without a new word, or as the 20 s are over, Sukrara ends it all
+  the same, and then **the last amount is marked** as one to look at: *¿20u de lenta? Puede que la frase se haya cortado*. So it is where the recogniser never says how loud it is, and where it gives no last
+  words after the end, only the latest it had. An end in silence with its last words, the recogniser's own end, and the person's *stop* leave no mark.
+- **After a pause**: the recognisers end a sentence after about a second of silence, so *6 de rápida … y 18 de lenta* may fill in only the 6, and look finished. After a sentence that gave the form its
+  first and only amount the box asks *¿Algo más? Toca el micrófono*: what is said then goes in beside it. Not with a second amount in the form, after a correction, or where there is a warning or *Not saved yet* to read. A
+  time alone (*hace una hora*) isn't a sentence: *no, hace una hora* is. It doesn't listen on by itself: a microphone that nobody asked for would
+  hear the room, beep again, and have the phone's sound to itself for longer (docs/15).
 - **An alert comes first**: a recogniser can keep an alert's sound away for as long as it listens (docs/15, *Has it rung?*). So as an alert is about to
   sound, whoever's glucose it is and a test alert too, and for every other notice of Sukrara's that sounds (the sensor's reminders, *Monitoring
   stopped*, the set's reminders), listening ends at once, before the alert is posted; the alert never waits for it. The words so
@@ -627,7 +636,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   (Treatments, *Lock-screen countdown*).
 - **TalkBack**: *Add by voice* / *Stop listening* / *One moment…*; the line with the language and who hears is a button (*Change the language or the
   speech recognition*). TalkBack falls silent by itself while a microphone is on, unless there are headphones, so the start is a haptic, not words. Afterwards
-  one polite sentence: *Filled in: 6u rapid insulin · 18u long-acting insulin, 20 min ago*, what was emptied, the warnings, the words heard, and what to do. The options are announced as a page.
+  one polite sentence: *Filled in: 6u rapid insulin · 18u long-acting insulin, 20 min ago*, what was emptied, the warnings, the words heard, and what to do or to add. The options are announced as a page.
 - **A phone without speech recognition** (GrapheneOS, for one) has the microphone greyed; a tap says *This phone has no speech recognition*.
 - **Kept**: the language and who hears (`voice.language`, `voice.hears`, Android only, stored with *Speak*; no page in Settings, they are changed where they
   are used). A settings file carries the language and never who hears: each phone has its own recognisers and its own yes. Neither the sound nor the words are stored or logged.
@@ -645,7 +654,7 @@ dialog; *being downloaded* → it ends by itself, or choose the other one that h
 *Android settings* (they end the form; what was in it waits as a kept draft: allow the microphone there and open the form again), or *Back*; taken away later in Android's settings → the next tap opens the options and *Speak* asks again.
 *Listening* → the microphone, the words or a field (stops, and takes what was said), back (stops, nothing filled in), the time or the other
 side (the same), the line with the language (the options), *Cancel*, the time limits, or leaving the window: nothing listens behind another screen or with
-the screen off; *Save* is greyed meanwhile. *Filled in* → *Save*, *Cancel*, another sentence, or any field by hand (the box goes). *A field's own time* → the time button (one
+the screen off; *Save* is greyed meanwhile. *Filled in* → *Save*, *Cancel*, another sentence (*Anything else?*, after one amount), or any field by hand (the box goes). *May have been cut off* → the amount by hand, *no, 22 de lenta*, or *Save* if it is right. *A field's own time* → the time button (one
 for all), a correction, or its amount taken out by voice; emptied by hand it keeps it, for an amount typed anew is mostly a corrected one. *Not understood*, *nothing heard*, *No connection to Google*, *The microphone can't be used now* → the microphone
 again, another language, or by hand: the form keeps all it had. *It can't hear* (its reason, greyed) → the other one, another language, or *Back*. *An alert came* → it ends by itself in about 5 s, then the
 microphone again, or by hand; the words stay until the next sentence. *Greyed microphone* → the reason on a tap; the form works

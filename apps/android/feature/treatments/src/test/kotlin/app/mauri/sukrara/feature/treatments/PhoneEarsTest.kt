@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.treatments
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.media.AudioManager
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Looper
 import android.provider.Settings
@@ -86,9 +88,12 @@ class PhoneEarsTest {
     }
 
     /** What came of listening once the recogniser did [says]. */
-    private fun heard(says: ShadowSpeechRecognizer.() -> Unit): List<Heard> {
+    private fun heard(
+        who: VoiceHears = VoiceHears.Phone,
+        says: ShadowSpeechRecognizer.() -> Unit,
+    ): List<Heard> {
         val all = mutableListOf<Heard>()
-        scope.launch { ears.listen("es-ES", VoiceHears.Phone).collect { all += it } }
+        scope.launch { ears.listen("es-ES", who).collect { all += it } }
         shadowOf(Looper.getMainLooper()).idle()
         shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).says()
         shadowOf(Looper.getMainLooper()).idle()
@@ -124,8 +129,53 @@ class PhoneEarsTest {
                 triggerOnEndOfSpeech()
                 triggerOnResults(Bundle())
             }
-        assertEquals(Heard.Said(listOf("18 de lenta")), said.last())
+        assertEquals(Heard.Said(listOf("18 de lenta"), isFinal = false), said.last())
         assertEquals(Heard.Failed(VoiceFail.Silence), heard { triggerOnResults(Bundle()) }.last())
+    }
+
+    /** *Lenta 20* on the screen, the rest on its way: only what comes after the stop, with scores or as the result, is the last word. */
+    @Test fun `words from before the stop are not the last ones`() {
+        val ways =
+            listOf<Pair<Heard.Said, ShadowSpeechRecognizer.() -> Unit>>(
+                // Google's, of a Catalan sentence (measured)
+                Heard.Said(listOf("lenta 22")) to {
+                    triggerOnPartialResults(words("lenta 22", scores = true))
+                    triggerOnResults(Bundle())
+                },
+                Heard.Said(listOf("lenta 22")) to { triggerOnResults(words("lenta 22")) },
+                Heard.Said(listOf("lenta 20"), isFinal = false) to { triggerOnResults(Bundle()) },
+                Heard.Said(listOf("lenta 22"), isFinal = false) to {
+                    triggerOnPartialResults(words("lenta 22"))
+                    triggerOnResults(Bundle())
+                },
+            )
+        for ((said, comes) in ways) {
+            for (scores in listOf(false, true)) {
+                val all =
+                    heard {
+                        triggerOnReadyForSpeech(Bundle())
+                        triggerOnPartialResults(words("lenta 20", scores = scores))
+                        ears.stop()
+                        comes()
+                    }
+                assertEquals(said, all.last())
+            }
+        }
+    }
+
+    /** Google's, without a connection, says of Catalan that it doesn't exist: that is the connection, unless there is one. */
+    @Test fun `without a network a language that the service doesn't know is no connection`() {
+        val unknown = SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+        assertEquals(VoiceFail.NoConnection, PhoneEars.why(unknown, VoiceHears.Service, isOffline = true))
+        val fails = { who: VoiceHears -> heard(who) { triggerOnError(unknown) }.last() }
+        chooses("com.google.android.tts", "Google", internet = true)
+        assertEquals(Heard.Failed(VoiceFail.NoLanguage), fails(VoiceHears.Service))
+        shadowOf(ctx.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
+        assertEquals(Heard.Failed(VoiceFail.NoConnection), fails(VoiceHears.Service))
+        // whoever may not use the internet needs no connection: it doesn't know the language, nor does the phone
+        chooses("org.futo.voiceinput", "FUTO Voice Input")
+        assertEquals(Heard.Failed(VoiceFail.NoLanguage), fails(VoiceHears.Service))
+        assertEquals(Heard.Failed(VoiceFail.NoLanguage), fails(VoiceHears.Phone))
     }
 
     /** The connection goes as the person ends: *lenta 2* may have been *lenta 22*. Only words with their scores are the last ones. */
@@ -181,12 +231,14 @@ class PhoneEarsTest {
     private fun chooses(
         app: String,
         label: String?,
+        internet: Boolean = false,
     ) {
         val pm = shadowOf(ctx.packageManager)
         val component = ComponentName(app, "$app.Recognition")
         pm.installPackage(
             PackageInfo().apply {
                 packageName = app
+                if (internet) requestedPermissions = arrayOf(Manifest.permission.INTERNET)
                 applicationInfo =
                     ApplicationInfo().apply {
                         packageName = app
