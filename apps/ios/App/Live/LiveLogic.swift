@@ -281,13 +281,10 @@ final class LiveLogic: Logic {
             share?.why(why)
             tell(.why(why))
             if alertWhy != said { alerts.whyChanged() }
-        case .sensor(let now):
-            sensor = now
-            share?.sensor(now)
-            keepLogAfterwards { $0.sensor = now }
-            tell(.sensor(sensor))
-            sensorAfterwards()
-            if now != nil { alerts.sourceAnswered() }
+        case .sensor(let said):
+            parts.settings.heard(sensor: said)
+            applySensorChoices()
+            if said != nil { alerts.sourceAnswered() }
         case .name(let now):
             keepLogAfterwards { $0.name = now }
             tellGlucose()
@@ -631,6 +628,16 @@ final class LiveLogic: Logic {
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
     private var sensorWord: SensorWindow.Word {
         state.source.kind == .sensor ? .holds : .asked(answered)
+    }
+
+    /// The sensor by what its source said and what the person says of it (`SensorChoices`): either has changed.
+    func applySensorChoices() {
+        let now = parts.settings.sensor.sensor(state.source, at: clock.now)
+        sensor = now
+        share?.sensor(now)
+        keepLogAfterwards { $0.sensor = now }
+        tell(.sensor(now))
+        sensorAfterwards()
     }
 
     /// The rules look at everything due whenever they hear something. So the reading that came with this word of the sensor is

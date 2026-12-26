@@ -52,7 +52,6 @@ struct WornSensorSection: View {
     }
 
     private func line(_ worn: WornSensor) -> String? {
-        if let days = worn.chosen?.days { return L10n.t("Lasts \(String(days)) days") }
         if worn.isAsked, worn.name == nil {
             return L10n.t("\(Words.name(model.source.kind)) doesn't say which one")
         }
@@ -107,15 +106,20 @@ struct ChooseSensorPage: View {
             title: sensor.name, line: [days, ended].compactMap(\.self).joined(separator: " · "),
             isChosen: sensor == worn.chosen
         ) {
-            choose(sensor.id)
+            choose(sensor.id, lasts: sensor.days)
         } picture: {
             SensorDrawing(look: sensor.look)
         }
     }
 
-    private func choose(_ id: String?) {
+    /// Which one it is says how long it lasts, too; that can be changed under it.
+    private func choose(_ id: String?, lasts days: Int? = nil) {
         Task {
             problem = await model.wears(id)
+            if problem == nil, let days, let kind = model.source.kind {
+                problem = Problem.settings(
+                    await model.doors.settings.set(sensor: { $0.set(wear: Double(days * 1440), for: kind) }))
+            }
             if problem == nil { dismiss() }
         }
     }

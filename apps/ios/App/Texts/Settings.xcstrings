@@ -14,6 +14,46 @@
         }
       }
     },
+    "%@ doesn't say when a sensor started or how long it lasts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no dice cuándo empezó un sensor ni cuánto dura."
+          }
+        }
+      }
+    },
+    "%@ says at most when it ends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dice como mucho cuándo acaba."
+          }
+        }
+      }
+    },
+    "%@ says at most when it started, not how long it lasts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dice como mucho cuándo empezó, no cuánto dura."
+          }
+        }
+      }
+    },
+    "%@ says when it started, not how long it lasts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dice cuándo empezó, no cuánto dura."
+          }
+        }
+      }
+    },
     "%@, %@": {
       "shouldTranslate": false
     },
@@ -33,6 +73,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: desactivado"
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld día"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld días"
+                }
+              }
+            }
           }
         }
       }
@@ -240,6 +320,16 @@
     "App": {
       "shouldTranslate": false
     },
+    "As their phone says.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como dice su móvil."
+          }
+        }
+      }
+    },
     "Asked a moment ago": {
       "localizations": {
         "es": {
@@ -339,6 +429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "cánula, catéter, set, pod, parche, tubo"
+          }
+        }
+      }
+    },
+    "Change Start": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar el inicio"
           }
         }
       }
@@ -499,6 +599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "CSV, copia"
+          }
+        }
+      }
+    },
+    "days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "días"
           }
         }
       }
@@ -763,6 +873,26 @@
         }
       }
     },
+    "It ends %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acaba el %@."
+          }
+        }
+      }
+    },
+    "It is written on the sensor's box. The time left, its reminders and “Sensor ended” go by it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo pone en la caja del sensor. El tiempo que queda, sus recordatorios y «Sensor finalizado» van por esto."
+          }
+        }
+      }
+    },
     "It works again now. A report helps to fix it.": {
       "localizations": {
         "es": {
@@ -809,6 +939,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Último envío: %@"
+          }
+        }
+      }
+    },
+    "Lasts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dura"
           }
         }
       }
@@ -1019,6 +1159,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No está en esta versión de desarrollo"
+          }
+        }
+      }
+    },
+    "Not known": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se sabe"
           }
         }
       }
@@ -1356,6 +1506,16 @@
         }
       }
     },
+    "Remove Start": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar el inicio"
+          }
+        }
+      }
+    },
     "Repeat Less: Every": {
       "localizations": {
         "es": {
@@ -1462,6 +1622,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviar estos datos"
+          }
+        }
+      }
+    },
+    "Sensor Start": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicio del sensor"
+          }
+        }
+      }
+    },
+    "Set by you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puesto por ti"
+          }
+        }
+      }
+    },
+    "Set Start": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poner el inicio"
           }
         }
       }
