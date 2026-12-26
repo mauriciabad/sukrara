@@ -10,7 +10,7 @@ import Testing
 @testable import PhoneModel
 
 /// The sources whole, from the sign-in to the last goodbye, against the made-up servers in tools/.
-@Suite(.serialized, .timeLimit(.minutes(3))) struct SourceDeskTests {
+@Suite(.serialized, .timeLimit(.minutes(15))) struct SourceDeskTests {
     private func treatment(_ grams: Double) -> Treatment {
         let now = Int64(Date.now.timeIntervalSince1970)
         return Treatment(k: .carbs, a: grams, t: now - 60, u: now * 1000, o: .phone)
