@@ -154,8 +154,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   came at its time where Sukrara ran on: the rules move with the clock.) Now the readings say what time it is: they are taken in, keep
   their age on every surface, and ring. The card, the panel or Home says that this device's clock is behind, by how much, and opens its date
   settings (the iPhone says where they are); the glucose's times are the right ones, not the clock's. After a start with the clock behind,
-  the last reading is struck through until the source is heard. For: Sukrara's own link, LibreLinkUp, Dexcom Share, Nightscout, CareLink,
-  and on the Mac and the iPhone Juggluco on the network. On the iPhone the alarms iOS rings by its own clock are set again as much earlier,
+  the last reading is struck through until the source is heard. For: Sukrara's own link, LibreLinkUp, Dexcom Share, Nightscout, CareLink
+  (on Windows not proven yet), and on the Mac and the iPhone Juggluco on the network. On the iPhone the alarms iOS rings by its own clock are set again as much earlier,
   once Sukrara runs. Known limits: MiniMed on Android with MiniMed Mobile's notification read beside CareLink goes by the phone's clock, which
   stamps it: CareLink's readings are left out then, and it says so; so are an account's on an iPhone that still reads its own sensor (it goes
   over to the account once the clock is right); a Garmin watch goes by its own clock; without a server's time (Bluetooth alone, Juggluco) a

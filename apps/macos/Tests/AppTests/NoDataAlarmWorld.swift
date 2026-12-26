@@ -404,7 +404,8 @@ import Testing
             guard r.path.hasSuffix("/display/message") else { return signIn.reply(r) }
             if n.service == .signsIn { return nil }
             var pd: [String: Any] = [:]
-            let newest = Int(clock.now.timeIntervalSince1970 - n.age)
+            let now = clock.now.addingTimeInterval(n.behind)
+            let newest = Int(now.timeIntervalSince1970 - n.age)
             pd["lastConduitDateTime"] = AppModelCareLinkTests.stamp(newest + 30 + 3600)
             pd["lastConduitUpdateServerDateTime"] = (newest + 30) * 1000
             pd["sensorState"] = "NO_ERROR_MESSAGE"
@@ -418,7 +419,7 @@ import Testing
                 let left = start + 15 * 86_400 - newest
                 pd["sensorDurationHours"] = max(0, left / 3600)
             }
-            return FakeCareLinkHTTP.json(["patientData": pd])
+            return Self.dated(FakeCareLinkHTTP.json(["patientData": pd]), now)
         }
     }
 

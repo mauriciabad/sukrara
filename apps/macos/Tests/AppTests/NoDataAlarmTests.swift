@@ -925,7 +925,7 @@ import Testing
     // MARK: this Mac's clock
 
     /// The clock set back half an hour while a source is read (#396): what is new is taken in, a low rings, and the person is told.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare, .careLink])
     func aLowRingsWithTheClockSetBack(_ source: Source) async {
         let w = World(source, putRight: true)
         await w.working()
@@ -949,7 +949,7 @@ import Testing
     }
 
     /// The clock set back and nothing new comes any more: the value turns old and No data rings when they would have.
-    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare], [12, 30])
+    @Test(arguments: [Source.libreLinkUp, .nightscout, .dexcomShare, .careLink], [12, 30])
     func theLastReadingKeepsItsAgeWithTheClockSetBack(_ source: Source, back: Int) async {
         var rang: [[Int]] = []
         for off in [0, back] {
