@@ -175,6 +175,19 @@ struct MetricPage: View {
         let noDim =
             Greyed.unless(slot.dims, "\(L10n.t("The main metric is never dimmed"))")
             ?? .unless(!isInsulin, "\(L10n.t("Active insulin is never dimmed"))")
+        if isInsulin {
+            Section {
+                PageRow(
+                    title: L10n.t("Active Insulin Shape"),
+                    line: InsulinShapePage.summary(draft.look.wrappedValue.config.pump)
+                ) {
+                    InsulinShapePage()
+                } picture: {
+                    let pump = draft.look.wrappedValue.config.pump
+                    InsulinShape(kind: pump.shape, scale: pump.scale)
+                }
+            }
+        }
         Section {
             if isInsulin {
                 LabeledContent {

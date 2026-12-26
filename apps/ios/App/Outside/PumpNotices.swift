@@ -83,10 +83,7 @@ final class PumpNotices {
         }?.key
         let ids = Set(wanted.map(\.id))
         let gone = next.keys.filter { !ids.contains($0) && $0 != kept }
-        let coming = gone.filter { next[$0]?.at.map { $0 > now } ?? false }
-        if !coming.isEmpty { system.removeWaiting(coming.map { Self.prefix + $0 }) }
-        let shown = gone.filter { !coming.contains($0) }
-        if !shown.isEmpty { system.removeDelivered(shown.map { Self.prefix + $0 }) }
+        if !gone.isEmpty { system.takeAway(gone.map { Self.prefix + $0 }) }
         for id in gone { next[id] = nil }
         guard next != given else { return }
         given = next

@@ -7,7 +7,7 @@ package app.mauri.sukrara.core.data.carelink
 
 import java.time.LocalDate
 
-/** The days of one of CareLink's reports: on an iPhone the Mac's Swift asks for those, so there are none here. */
+/** The days of one of CareLink's reports: an iPhone doesn't ask for them yet (the Mac's `CareLinkSource` reads the last day alone), so there are none here. */
 data class ReportWindow(val first: LocalDate, val last: LocalDate)
 
 object CareLinkReports {

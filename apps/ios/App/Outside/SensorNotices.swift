@@ -230,13 +230,13 @@ final class SensorNotices {
             if await system.add(request) == nil { next.given[id] = given } else { next.given[id] = nil }
         }
         let gone = next.given.filter { $0.value.at > now && !wanted.contains($0.key) }.map(\.key)
-        if !gone.isEmpty { system.removeWaiting(gone) }
+        if !gone.isEmpty { system.takeAway(gone) }
         for id in gone { next.given[id] = nil }
         // one at a time on the Lock Screen, and *Sensor ended* no longer than it is true. The last end stays known
         let newestPast = past.max { $0.value.at < $1.value.at }?.key
         let sends = told.map { told in newest.map { $0 > told } ?? false } ?? false
         let old = past.filter { $0.key != newestPast || $0.value.isEnd && sends }.map(\.key)
-        if !old.isEmpty { system.removeDelivered(old) }
+        if !old.isEmpty { system.takeAway(old) }
         for id in old where next.given[id]?.at != told { next.given[id] = nil }
         save(next)
     }
@@ -245,8 +245,7 @@ final class SensorNotices {
     private func leaveAll() async {
         guard book != Book() else { return }
         let ids = Array(book.given.keys)
-        system.removeWaiting(ids)
-        system.removeDelivered(ids)
+        system.takeAway(ids)
         save(Book())
     }
 

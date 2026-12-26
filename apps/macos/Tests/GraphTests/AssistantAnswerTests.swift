@@ -97,10 +97,13 @@ import Testing
         }
     }
 
-    /// Without a value the answer is the card's own sentence, whose clock is this Mac's: it needn't be in the file's zone.
+    /// Without a value *Glucose now* is the card's own sentence, whose clock is this Mac's: it needn't be in the file's zone. The other
+    /// errors are the answers' own.
     private func expected(_ c: JSON, _ language: String) throws -> String? {
         let text = c.child("expect").string(language)
-        guard c.bool("error") == true, let read = try facts(c, .en).readings.last?.t else { return text }
+        guard c.bool("error") == true, c.child("ask").string("action") == "glucose_now",
+            let read = try facts(c, .en).readings.last?.t
+        else { return text }
         let zone = try #require(TimeZone(identifier: Self.file.string("zone") ?? ""))
         func clock(_ zone: TimeZone) -> String {
             Clock.time(read, hour24: true, locale: Locale(identifier: "en"), zone: zone)
