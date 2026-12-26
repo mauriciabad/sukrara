@@ -2,8 +2,8 @@
 
 *2026-12-26 · third version, after a review and the pictures of six watches · issue #423 · platform facts and the owner's decisions: [docs/68](../../../docs/68-pebble.md)*
 
-The screens, the buttons, the states and their exits, what each watch gets (§1 to §7), and how it looks (§8), as drawn for the owner's
-approval. The owner chooses the face; the rest holds for each of them.
+The screens, the buttons, the states and their exits, what each watch gets (§1 to §7), and how it looks (§8). Approved by the owner on
+2026-12-26: the app as drawn, and **two faces, Hills and Tilt**, each an app of its own (`apps/pebble/hills`, `tilt`). Dial isn't built.
 
 **The rules are Garmin's.** What a value, a trend, a mute, a last treatment, a pump's value, a goal or an outbox means is in
 [`app/SPEC.md`](../app/SPEC.md) and [`payload/README.md`](../payload/README.md), and isn't repeated. This file says where Pebble differs.
@@ -96,13 +96,13 @@ While Quiet Time is on, face and app show it without vibrating, unless its own o
 
 | State | True when | Shows | Way out |
 |---|---|---|---|
-| Waiting for your phone | no message has ever arrived | Sukrara's icon, *Sukrara for Android sends your glucose here* | by itself at the first message; Select: a QR code to `https://sukrara.mauri.app/pebble/`; Back |
-| No sensor yet | Sukrara answers and has no source | *Set up Sukrara on your phone* | by itself; Select asks again; Back |
-| Update Sukrara on your phone / Update this app | a payload of another version | the glucose alone, ageing as always, and which app to update; on the face *Update Sukrara* in the line | by itself at the first payload of this version; Select: the list, entries wait on the watch; Back |
+| Waiting for your phone | no message has ever arrived | Sukrara's icon, *Sukrara for Android sends your glucose here*; on a face *Waiting*, *for your phone* | by itself at the first message; Select: a QR code to `https://sukrara.mauri.app/pebble/`; Back |
+| No sensor yet | Sukrara answers, has no source and no reading | *Set up Sukrara on your phone* | by itself; Select asks again; Back |
+| Update Sukrara on your phone / Update this app | a payload of another version | the glucose alone, ageing as always, and which app to update; on a face *Update Sukrara* or *Update this face*, whichever is older, in the line | by itself at the first payload of this version; Select: the list, entries wait on the watch; Back |
 | Phone out of reach | the watch has no link to the phone app | the value, ageing; *Phone out of reach* in the bottom row | by itself |
 | No readings | 20 min without one | *since 13:05* (past 12 h with the day); the graph as far as it goes | by itself |
 | Warming up | the phone says so | *ready at 15:10*, a filling circle, no graph | by itself |
-| Sensor ended | the phone says so | *at 13:05*, the graph as far as it goes | by itself |
+| Sensor ended | the phone says so | *at 13:05*, or *since* the last reading when the phone doesn't say when; the graph as far as it goes | by itself |
 
 The watch never names a screen or a setting of the phone.
 
@@ -114,11 +114,15 @@ The watch never names a screen or a setting of the phone.
   2. a crossed bell and the time left of a mute that covers this side; in range it says whose: *All, 25m*, *Highs, 50m*;
   3. the reading's age from 2 min.
 
+  An alert that still rings with the glucose back in range has its own word there, with the bell: every buzz leaves its reason.
+
   An old value has only its age (*12m ago*). When none of the three is true: the pump's active insulin and state, else the last treatment. Its type steps down until the line fits; then a mute gives up its time and keeps its bell. A word is never cut or left out.
 - **States**: in range, out of range (every one), an alert that rings, old, no readings, warming up, sensor ended, another version, each by day and by night.
-- **Ringing looks like ringing**: besides the bell, the clock's half changes: Hills' sky takes the range's colour (it turns over when only the trend rings, in range), Tilt's upper half turns over.
-- **A timeline event** covers the bottom 51 px of the rectangles (`UnobstructedArea`; not on round watches): the date and Hills' land make room, and the time, the value, the arrow and the line stay whole.
+- **Ringing looks like ringing**: besides the bell, the clock's half changes: Hills' sky takes the range's colour (it turns over when only the trend rings, in range), Tilt's upper half turns over. Without colours and out of range both halves are then alike, and the edge between them is a line.
+- **A timeline event** covers the bottom 51 px of the rectangles (`UnobstructedArea`; not on round watches): the date and Hills' land make room, and the time, the value, the arrow and the line stay whole. Tilt's seam lies flat there when there is no room to lean: never the other way.
 - **No setting on the watch.** What the phone's page offers is designed with that page.
+- **A new reading moves in**: Hills' sun climbs from the reading before it, Tilt's seam swings from its lean, a little past the place and back, in 420 ms. By day only: at night nobody looks, and every frame costs battery.
+- **An old value is struck at its second**, not at the next minute: the face sets a timer for it.
 - **Night look**: §6. Times follow the watch's 12 / 24 h.
 
 ## 6. Light and dark
@@ -213,8 +217,8 @@ In mm the value is 6.2 (Hills) and 9.8 (Tilt) on the Time 2, 6.2 and 9.9 on the 
 
 ## 9. Open
 
-1. The face, and the app as drawn: the owner.
+1. Done: the owner chose Hills and Tilt, and the app as drawn.
 2. Not drawn: large text sizes, 12-hour times, two doses that wait at once, the answers that refuse an entry. The phone's page is built with the phone's components.
 3. To find out on a real watch: the colours in daylight, and how far a hold of 0.8 s is from an accidental one.
 4. The website answers 404 to `/PEBBLE/`: the QR code has the address in small letters.
-5. Two faults of the drawings, on the small rectangles, not to be copied: the arrow of a list with more rows is too small to see (7 px; 9 at least), and on *Graph* `Extrem. alta` touches the line at `22,2` (the graph starts one line lower when the word stands there).
+5. The faults of the drawings, on the faces mended: Tilt's seam rose under a timeline event while the glucose fell; an old value was white at night, not grey; three rows of peaks touched Hills' digits. On the app two more, on the small rectangles, not to be copied: the arrow of a list with more rows is too small to see (7 px; 9 at least), and on *Graph* `Extrem. alta` touches the line at `22,2` (the graph starts one line lower when the word stands there).
