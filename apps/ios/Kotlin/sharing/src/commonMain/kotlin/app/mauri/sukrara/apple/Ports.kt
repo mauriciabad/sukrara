@@ -32,6 +32,14 @@ interface Crypto {
     fun nsec(secret: String): String?
 
     fun secret(nsec: String): String?
+
+    /** A public key as `npub1…`. */
+    fun npub(key: String): String?
+
+    /** The key under a password, `ncryptsec1…` (NIP-49; [logN]: how long a guess takes, 18 = 1 to 3 s), and back. */
+    fun ncryptsec(secret: String, password: String, logN: Int, security: Int): String?
+
+    fun secret(ncryptsec: String, password: String): String?
 }
 
 /** What was in a gift wrap: [sender] is who sealed it, checked; the rest is the rumor's. */

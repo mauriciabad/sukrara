@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.apple
 
-enum class Standing { Starting, NotYours, Never, Unreadable, UnreadableForNow, Sharing, Elsewhere, ElsewhereUnheard }
+/** [Older]: this iPhone was put back from a backup, and the newest list of followers isn't found yet. */
+enum class Standing { Starting, NotYours, Never, Unreadable, UnreadableForNow, Older, Sharing, Elsewhere, ElsewhereUnheard }
 
-/** The wearer's sharing now, whole. Times are epoch seconds, 0 = none. */
+/** The wearer's sharing now, whole. Times are epoch seconds, 0 = none; a picture is its numbers as JSON (PROTOCOL-v2 "Profiles"), null = none. */
 class SharingNow internal constructor(
     val standing: Standing,
     val name: String?,
+    val picture: String?,
     val isOn: Boolean,
     val connected: Boolean,
     val followers: List<FollowerNow>,
@@ -16,19 +18,39 @@ class SharingNow internal constructor(
     val invites: List<InviteNow>,
     val updateHere: Boolean,
     val left: List<LeftNow>,
+    /** Who followed and doesn't any more, the last one first. */
+    val past: List<PastNow>,
     /** When a relay last took a reading, since the app started. */
     val taken: Long,
+    /** When the relays last got the encrypted list of followers. */
+    val backedUp: Long,
+    /** When a recovery code was last kept. */
+    val codeKept: Long,
+    /** While this sharing identity is replaced: how many of [tellsOf] followers were told; -1 = it isn't. */
+    val told: Int,
+    val tellsOf: Int,
 )
 
 /** A follower who stopped following by themselves. */
-class LeftNow internal constructor(val key: String, val name: String, val at: Long)
+class LeftNow internal constructor(val key: String, val name: String, val picture: String?, val at: Long)
+
+/** [left]: they stopped following by themselves. */
+class PastNow internal constructor(val key: String, val name: String, val picture: String?, val since: Long, val until: Long, val left: Boolean)
 
 /** [version]: their Sukrara is newer (1), older (-1) or of this version (0). */
-class FollowerNow internal constructor(val key: String, val name: String, val since: Long, val canAdd: Boolean, val version: Int)
+class FollowerNow internal constructor(
+    val key: String,
+    val name: String,
+    val picture: String?,
+    val since: Long,
+    val canAdd: Boolean,
+    val version: Int,
+)
 
 class RequestNow internal constructor(
     val key: String,
     val name: String,
+    val picture: String?,
     val label: String,
     val asked: Long,
     val canAdd: Boolean,
@@ -41,5 +63,8 @@ class InviteNow internal constructor(val token: String, val label: String, val s
 
 /** What came of something asked for. */
 enum class Outcome { Done, Offline, NotNow, NotKept, Gone, OtherCode }
+
+/** What came of bringing the followers here ([WearerSharing.restore]). */
+enum class Brought { Done, NeedsPassword, WrongPassword, NotACode, Offline, NoBackup, Unreadable, OtherShares, Same, Cancelled, NotNow, NotKept }
 
 class Reading(val at: Long, val mgdl: Int, val rate: Double?, val source: String)

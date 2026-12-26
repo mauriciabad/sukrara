@@ -108,7 +108,7 @@ extension Words {
     static func row(_ facts: SharingFacts?) -> String {
         guard let facts else { return String(localized: "Followers and devices") }
         switch facts.state {
-        case .unreadable where facts.page != .locked:
+        case .unreadable where facts.page != .locked, .older:
             return String(localized: "Nobody gets your glucose now")
         case .starting, .unreadable: return String(localized: "Starting…")
         case .elsewhere: return String(localized: "Another phone shares as you")
@@ -182,6 +182,7 @@ extension Words {
         case .starting: "Sharing is starting"
         case .notYours: "Needs your own glucose on this iPhone"
         case .unreadable: "This iPhone can't read what it kept of your sharing"
+        case .older: LocalizedStringResource("Your newest list of followers isn't here yet", table: "Sharing")
         case .elsewhere: "Another phone shares as you"
         case .off: "Needs sharing on"
         }

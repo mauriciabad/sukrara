@@ -59,6 +59,7 @@ final class Live {
             settings: { made?.alerts.ringSettings ?? kept })
         let logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: outside, shares: shares,
+            cloud: IdentityInCloud(),
             hold: { ThisApp.time.take($0) })
         made = logic
         return logic

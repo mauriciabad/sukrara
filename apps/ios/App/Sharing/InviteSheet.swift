@@ -140,6 +140,8 @@ private struct InviteForm: View {
     @State private var label = ""
     @State private var name = ""
     @State private var canAdd = false
+    /// Asked with the first invite, which makes what is kept there.
+    @State private var inCloud: Bool?
     @State private var work = PageWork()
     @State private var problem: Problem?
 
@@ -174,6 +176,18 @@ private struct InviteForm: View {
             } footer: {
                 Text("The carbs, insulin and notes they add appear in your log. You can change it later.")
             }
+            if facts.state == .never {
+                Section {
+                    Toggle(isOn: Binding(get: { inCloud ?? facts.backup.isInCloud }, set: { inCloud = $0 })) {
+                        Text(sharing: "Followers Come to a New iPhone")
+                    }
+                } footer: {
+                    Text(
+                        sharing:
+                            "What they need is then in your iCloud Keychain, which nobody but you can read, not even Apple."
+                    )
+                }
+            }
             Section {
             } footer: {
                 Text(
@@ -205,8 +219,10 @@ private struct InviteForm: View {
 
     private func make() {
         let mine = model.sharing?.name == nil ? SharedName.clean(name) : nil
+        let inCloud = inCloud
         work.run {
-            await model.inviteSomeone(label: SharedName.clean(label), canAdd: canAdd, name: mine)
+            if let inCloud, inCloud != model.sharing?.backup.isInCloud { _ = await model.set(inCloud: inCloud) }
+            return await model.inviteSomeone(label: SharedName.clean(label), canAdd: canAdd, name: mine)
         } then: { answer in
             switch answer {
             case .success(let invite): made(invite)
@@ -331,7 +347,7 @@ private struct RequestPage: View {
         return List {
             Section {
                 VStack(spacing: 8) {
-                    PersonPicture(name: Words.given(request.name), side: 84)
+                    PersonPicture(name: Words.given(request.name), picture: request.picture, side: 84)
                     Text(verbatim: Words.asks(request)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(verbatim: Words.used(request, now: now)).foregroundStyle(.secondary)
                 }

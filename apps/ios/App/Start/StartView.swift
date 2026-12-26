@@ -105,17 +105,19 @@ struct StartPage<Rows: View, Buttons: View>: View {
 /// The main button's label: the whole width, and a spinner while it works.
 struct MainLabel: View {
     let title: LocalizedStringKey
+    /// Where its words are; nil = with most of the app's.
+    var table: String?
     var isWorking = false
 
     var body: some View {
         ZStack {
-            Text(title).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
+            Text(title, tableName: table).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
             // white on the button's fill, and no higher than the words
             if isWorking { ProgressView().controlSize(.regular).tint(.white) }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
+        .accessibilityLabel(Text(title, tableName: table))
     }
 }
 

@@ -150,7 +150,7 @@ struct FollowPage: View {
         List {
             Section {
                 VStack(spacing: 8) {
-                    PersonPicture(name: invite.by, side: 96).padding(.bottom, 8)
+                    PersonPicture(name: invite.by, picture: invite.picture, side: 96).padding(.bottom, 8)
                     Text(title(question)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(line(question)).foregroundStyle(.secondary)
                 }

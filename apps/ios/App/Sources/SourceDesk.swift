@@ -86,6 +86,8 @@ final class SourceDesk: Desk, Accounts {
     private var changes: Task<Void, Never>?
     private let monitor = NWPathMonitor()
     private(set) var isOnline = true
+    /// This person's own, for whoever is followed next.
+    var picture: Avatar?
     /// The invites looked up in this run, by their link.
     private var invites: [String: Invite] = [:]
     private var openedInvite: InviteFacts?
@@ -619,7 +621,7 @@ final class SourceDesk: Desk, Accounts {
             let invite = try await follower.read(link: Self.link(in: text))
             let facts = InviteFacts(
                 link: text, by: Profile.shownName(invite.profile?.name) ?? String(localized: "Someone"),
-                of: invite.identity)
+                of: invite.identity, picture: invite.profile?.avatar)
             invites[text] = invite
             return .success(facts)
         } catch {
@@ -668,7 +670,7 @@ final class SourceDesk: Desk, Accounts {
         // one person at a time: the page said that whoever is followed or was asked is left for this one
         let isInstead = isAskedOrFollowed && follow.identity != found.identity
         if isInstead, !(await makeRoom()) { return .failure(.notStored) }
-        await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: nil)
+        await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: picture)
         do { try await follower.join(invite: found) } catch {
             // left already: nobody is followed then, and another source goes on
             if isInstead, choice.current == nil { _ = await none() }
@@ -683,6 +685,16 @@ final class SourceDesk: Desk, Accounts {
         // asked, and this iPhone couldn't keep that it is the source: better not asked at all
         if case .failure = answer { await follower.unfollow(keepHistory: false) }
         return answer
+    }
+
+    /// Nobody hears of it before somebody is followed or was asked: then the next `join` says it.
+    func set(me: Me) async -> Answer {
+        picture = me.picture ?? picture ?? follow.me?.avatar
+        guard isAskedOrFollowed else { return .success(()) }
+        guard isOpen else { return .failure(.notStored) }
+        await follower.setProfile(name: me.name.orNil ?? Self.phoneName, avatar: picture)
+        tellLink()
+        return .success(())
     }
 
     /// Also takes back a request, and forgets one that ended without a yes.
@@ -1010,7 +1022,7 @@ final class SourceDesk: Desk, Accounts {
 
     private func tellLink() {
         guard isOpen, followIsKnown else { return }
-        var link = follow.linkFacts(at: clock.now, me: follow.me?.name, opened: openedInvite)
+        var link = follow.linkFacts(at: clock.now, me: follow.me, opened: openedInvite)
         // its last goodbye is under way
         if choice.isLeaving { link.state = .none }
         if !isOnline { link.path = .offline }
