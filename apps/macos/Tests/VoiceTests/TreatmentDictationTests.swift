@@ -29,6 +29,12 @@ import Testing
         #expect(d.sentence == "18 de lenta y 4 de rápida")
         #expect(d.problem == nil)
         #expect(!listener.isListening)
+        // the pause is only known after the words
+        let pause = dictation(
+            SyntheticListener([["6 de rápida ay perdón, 9 de rápida"], ["6 de rápida", "ay perdón, 9 de rápida"]]))
+        pause.start(SaidForm())
+        try await settled(pause)
+        #expect(pause.form?.fields == .init(rapid: "9"))
     }
 
     /// A word the recogniser changes its mind about leaves nothing in the form.

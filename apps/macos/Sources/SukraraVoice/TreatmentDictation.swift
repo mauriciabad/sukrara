@@ -326,13 +326,16 @@ public final class TreatmentDictation {
                 self.state = .listening
                 self.wait(self.patience.first)
             }
+            var heard: [String] = []
             for try await parts in said {
                 guard !Task.isCancelled else { return }
-                let text = parts.joined(separator: " ")
-                guard text != sentence else { continue }
+                // the same words cut at another pause may be a sentence and its correction
+                guard parts != heard else { continue }
+                heard = parts
+                let text = parts.joined(separator: " "), more = text != sentence
                 sentence = text
                 read(parts)
-                if state == .listening { wait(patience.last) }
+                if more, state == .listening { wait(patience.last) }
             }
             end(sentence.isEmpty ? .nothingHeard : nil)
         } catch SpeechError.noMicrophone {
