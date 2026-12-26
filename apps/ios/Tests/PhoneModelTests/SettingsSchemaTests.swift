@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraGraph
 import SukraraTesting
 import Testing
 
@@ -60,12 +61,45 @@ struct SettingsSchemaTests {
         let config = try #require(stored["config"] as? [String: Any])
         let bands = try #require(config["bands"] as? [String: Any])
         let rows = try places("look")
-        #expect(rows.count == 14)
+        #expect(rows.count == 28)
         for row in rows {
-            let folder = row.id.hasPrefix("graph.band.") ? bands : row.id.hasPrefix("graph.") ? config : stored
-            let kept = try #require(folder[row.key], "\(row.id)"), preset = try #require(row.preset, "\(row.id)")
+            // said once somebody chooses it, and then by whose glucose it is
+            if row.id == "source.sensorLook" { continue }
+            // kept in the card's own way: what every file says of it starts as the schema says
+            if let text = LookText.all.first(where: { $0.id == row.id }) {
+                #expect(row.preset == nil || text.read(GraphConfig()) == "\(row.preset ?? "")", "\(row.id)")
+                #expect(row.key == "slots" || config[row.key] != nil, "\(row.id)")
+                continue
+            }
+            if let hours = LookHours.all.first(where: { $0.id == row.id }) {
+                #expect(hours.read(GraphConfig()) == (row.preset as? NSNumber)?.doubleValue, "\(row.id)")
+                continue
+            }
+            let folder =
+                row.id.hasPrefix("graph.band.") ? bands : row.id.hasPrefix("graph.") ? config : stored
+            let kept = try #require(folder[row.key], "\(row.id)")
+            let preset = try #require(row.preset, "\(row.id)")
             #expect("\(kept)" == "\(preset)", "\(row.id)")
         }
+    }
+
+    /// Whatever a page can choose comes back from its text, and what isn't one of the values changes nothing.
+    @Test func texts() {
+        var config = GraphConfig()
+        config.resetMetrics()
+        (config.arrows, config.trend, config.trendSame) = (.stacked, .quick, .on)
+        (config.mainLeft, config.temporaryBefore, config.metricsSmaller) = (true, true, true)
+        config.slots = GraphConfig.defaultSlots.reversed()
+        config.pump.statuses = [.paused]
+        config.ringOrder.reverse()
+        var read = GraphConfig()
+        for text in LookText.all {
+            #expect(text.take(&read, text.read(config)), "\(text.id)")
+            let before = read
+            if text.id != "pump.statusMetrics" { #expect(!text.take(&read, "?"), "\(text.id)") }
+            #expect(read == before)
+        }
+        #expect(read == config)
     }
 
     @Test func sensorEnd() throws {

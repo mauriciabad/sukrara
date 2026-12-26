@@ -54,6 +54,7 @@ struct SourceView: View {
     @ViewBuilder private func current(_ kind: SourceKind, _ now: Date) -> some View {
         let account = model.accounts[kind]
         Section {
+            ArrivesMap()
             HStack(spacing: 14) {
                 ServiceLogo(kind: kind)
                 VStack(alignment: .leading, spacing: 2) {

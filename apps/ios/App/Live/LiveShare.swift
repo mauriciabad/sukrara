@@ -335,13 +335,21 @@ extension GraphConfig {
     /// What the iPhone lets a person set of the graph, as a follower's device reads it (`"wire": "graph.…"` in
     /// contracts/settings/settings.json); what isn't there is the preset on both.
     nonisolated var wire: String {
-        let all: [String: Any] = [
+        var all: [String: Any] = [
             "veryLow": bands.veryLow, "low": bands.low, "tight": bands.tight, "high": bands.high,
             "veryHigh": bands.veryHigh, "extremelyHigh": bands.extremelyHigh, "defaultHours": hours,
-            "metricsCount": "\(metricsShown)", "ringMarks": ringMarks, "side": side, "gridHours": gridHours,
-            "last": lastOn,
+            "ringMarks": ringMarks, "side": side, "gridHours": gridHours, "last": lastOn,
+            "columnCrown": columnCrown,
         ]
-        let data = (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
+        func put(_ id: String, _ value: Any) {
+            // one that is each device's own has no name there
+            guard let wire = SettingsSpec.settings.first(where: { $0.id == id })?.wire else { return }
+            all[String(wire.dropFirst("graph.".count))] = value
+        }
+        for one in LookText.all { put(one.id, one.read(self)) }
+        for one in LookHours.all { put(one.id, one.read(self)) }
+        let data =
+            (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }
 }

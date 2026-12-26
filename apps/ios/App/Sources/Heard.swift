@@ -241,7 +241,8 @@ nonisolated extension FollowerSnapshot {
     /// Where following stands, for the screens.
     func linkFacts(at now: Date, me: String?, opened: InviteFacts?) -> LinkFacts {
         var facts = LinkFacts(
-            of: identity, name: Profile.shownName(wearer?.name), me: me, heard: lastHeard(at: now), opened: opened)
+            of: identity, name: Profile.shownName(wearer?.name), me: me, heard: lastHeard(at: now),
+            status: wearerStatus, opened: opened)
         switch link {
         case .notFollowing, .joining: facts.state = .none
         case .requested(let code, let name, let pairing):

@@ -46,9 +46,8 @@ nonisolated enum SettingsFile {
     ]
     private static let switches: [(id: String, at: WritableKeyPath<LookFacts, Bool> & Sendable)] = [
         ("graph.ringMarks", \.config.ringMarks), ("graph.side", \.config.side), ("graph.last", \.config.lastOn),
-        ("graph.sensorTime", \.config.sensorTime),
+        ("graph.sensorTime", \.config.sensorTime), ("graph.columnCrown", \.config.columnCrown),
     ]
-    private static let count = "graph.metricsCount"
     private static let unit = "general.unit"
     private static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
@@ -56,7 +55,8 @@ nonisolated enum SettingsFile {
     /// The schema's rows the file carries from here: every one an iPhone has a place for is among them, or is named in
     /// the contract as staying.
     static var ids: Set<String> {
-        Set(numbers.map(\.id) + switches.map(\.id) + [count, unit, alerts, sensorEnd])
+        Set(numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id))
+            .union([unit, alerts, sensorEnd])
     }
 
     /// `store`, `key` in the file.
@@ -78,7 +78,8 @@ nonisolated enum SettingsFile {
         }
         for one in numbers { put(one.id, settings.look[keyPath: one.at]) }
         for one in switches { put(one.id, settings.look[keyPath: one.at]) }
-        put(count, String(settings.look.config.metricsShown))
+        for one in LookText.all { put(one.id, one.read(settings.look.config)) }
+        for one in LookHours.all { put(one.id, one.read(settings.look.config)) }
         put(unit, settings.look.unit.rawValue)
         put(alerts, try JSONSerialization.jsonObject(with: settings.alerts.encoded()))
         put(sensorEnd, try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.sensorEnd)))
@@ -111,8 +112,15 @@ nonisolated enum SettingsFile {
             found.settings.look[keyPath: one.at] = said.boolValue
             found.count += 1
         }
-        if let said = (value(count) as? String).flatMap({ Int($0) }), (0...3).contains(said) {
-            found.settings.look.config.metricsShown = said
+        for one in LookText.all {
+            guard let said = value(one.id) as? String, one.take(&found.settings.look.config, said) else {
+                continue
+            }
+            found.count += 1
+        }
+        for one in LookHours.all {
+            guard let said = value(one.id) as? NSNumber, !said.isSwitch else { continue }
+            one.take(&found.settings.look.config, said.doubleValue)
             found.count += 1
         }
         if let said = (value(unit) as? String).flatMap(GlucoseUnit.init(rawValue:)) {

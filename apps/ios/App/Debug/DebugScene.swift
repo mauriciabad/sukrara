@@ -230,7 +230,12 @@
             sensor = nil
             source = SourceFacts(person: whose, kind: .sukrara)
             link = LinkFacts(
-                state: state, of: "ana", name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true, heard: now)
+                state: state, of: "ana", name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true,
+                heard: now)
+            if state == .following {
+                link.status = WearerStatus(
+                    src: "sensor", st: "live", sensor: "libre3", at: Int(now.timeIntervalSince1970))
+            }
             alerts.mirroring = state == .following
             alerts.settingsFromThem = true
         }
