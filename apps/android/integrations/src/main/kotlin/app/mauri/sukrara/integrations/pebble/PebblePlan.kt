@@ -23,7 +23,7 @@ internal object PebblePlan {
     val profiles = listOf("face", "app", "field")
 
     /** Keys a profile has here beside its own: they must be given. */
-    val also = mapOf("face" to listOf("ring"))
+    val also = mapOf("face" to listOf("ring", "tx"))
 
     /** A text the phone may cut: every other one that is too long isn't sent. */
     val cut = setOf("pump.m.w")
@@ -105,7 +105,7 @@ internal object PebblePlan {
                     "less" to Node.Bool(),
                 ),
             ))),
-            Field("tx", setOf("app"), Node.Object(
+            Field("tx", setOf("app", "face"), Node.Object(
                 listOf(
                     "t" to Node.List(64, fixed = false, of = Node.Time()),
                     "k" to Node.List(64, fixed = false, of = Node.Word(listOf("rapid", "long", "carbs"))),

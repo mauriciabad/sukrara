@@ -82,6 +82,35 @@ class PebblePackerTest {
     }
 
     @Test
+    fun aFaceHasTheTreatmentsOfItsThreeHours() {
+        val now = 1794823776
+        val app =
+            mapOf(
+                "ring" to emptyList<Any>(),
+                "tx" to
+                    mapOf(
+                        "t" to listOf(now - 10801, now - 10800, now - 60),
+                        "k" to listOf("long", "carbs", "rapid"),
+                        "a" to listOf(14, 30, 4.5),
+                        "i" to listOf("0b6c1f5e", "1c7d2a6f", "4f8a2c1e"),
+                    ),
+            )
+        assertEquals(
+            mapOf(
+                "t" to listOf(now - 10800, now - 60),
+                "k" to listOf("carbs", "rapid"),
+                "a" to listOf(30, 4.5),
+                "i" to emptyList<String>(),
+            ),
+            PebbleLink.faceToo(app, now.toLong())["tx"],
+        )
+        assertEquals(
+            mapOf("t" to emptyList<Any>(), "k" to emptyList(), "a" to emptyList(), "i" to emptyList()),
+            PebbleLink.faceToo(app, now + 86_400L)["tx"],
+        )
+    }
+
+    @Test
     fun theAppsAreTheRegistrys() {
         val apps =
             Json
@@ -107,7 +136,7 @@ class PebblePackerTest {
             assertEquals(app, PebbleApp.of(app.test))
         }
         assertEquals(
-            6,
+            2 * PebbleApp.entries.size,
             PebbleApp.entries
                 .flatMap { listOf(it.id, it.test) }
                 .toSet()

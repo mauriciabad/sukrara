@@ -90,8 +90,8 @@
       "name": "The watch payload and the watch's writes as bytes",
       "version": 1,
       "spec": "contracts/watchface/payload/README.md",
-      "apps": ["android", "pebble-app", "pebble-face"],
-      "first": ["pebble-app", "pebble-face"],
+      "apps": ["android", "pebble-app", "pebble-hills", "pebble-tilt"],
+      "first": ["pebble-app", "pebble-hills", "pebble-tilt"],
       "reads": "current",
       "carries": "the watch payload for a watch whose messages can't nest (Pebble), and the entries, undo and mute writes with their answers: contracts/watchface/payload/packed.json. Its version is its own: a key added to the payload changes its bytes, though not the payload's version",
       "frozen": {

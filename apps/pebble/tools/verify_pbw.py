@@ -3,10 +3,10 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What a built Pebble app must be before anyone gets it (apps/pebble/build.sh runs it): the id of the registry
-(contracts/watchface/payload/pebble.json), every watch inside, no JavaScript in the app and the face, only the permissions
+(contracts/watchface/payload/pebble.json), every watch inside, no JavaScript in the app and the faces, only the permissions
 expected, no test code, and on every watch the memory budget.json asks for. Prints the file's SHA-256.
 
-  verify_pbw.py <app|face|plugin> <file.pbw> [--test]
+  verify_pbw.py <app|hills|tilt|plugin> <file.pbw> [--test]
   verify_pbw.py --use-test-id <app> <package.json> [<number>]   puts the test UUID in, and the test build's number as the last
                                                                 of its version, so that the watch's owner sees which one it is"""
 import hashlib
@@ -20,7 +20,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REGISTRY = os.path.join(HERE, "../../../contracts/watchface/payload/pebble.json")
 WATCHES = ["aplite", "basalt", "chalk", "diorite", "emery", "flint", "gabbro"]
-PERMISSIONS = {"app": [], "face": [], "plugin": ["LocalNetwork"]}
+PERMISSIONS = {"app": [], "hills": [], "tilt": [], "plugin": ["LocalNetwork"]}
 # PebbleProcessInfo (the SDK's pebble_process_info.h): the magic, three versions, the load size, the entry, a checksum, the
 # name, the company, the icon, the symbols, the flags, the relocations, the UUID, the resources' checksum and time, the size
 INFO = struct.Struct("<8s6sHII32s32sIIII16sIIH")

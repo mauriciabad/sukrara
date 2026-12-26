@@ -46,7 +46,7 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(DIFFS["contracts"]),
                          dict(none, android=True, mac=True, iphone=True, windows=True, website=True, garmin=True, **logic, **restarts))
         self.assertEqual(changes.groups(["apps/pebble/shared/sk_reading.c"]), dict(none, android=True, pebble=True, website=True))
-        self.assertFalse(changes.groups(["apps/pebble/face/src/c/main.c"])["android"])
+        self.assertFalse(changes.groups(["apps/pebble/faces/main.c"])["android"])
         self.assertTrue(changes.groups(["contracts/watchface/payload/schema.json"])["pebble"])
         self.assertEqual(changes.groups([".github/actions/pebble/action.yml"]), dict(none, pebble=True))
         # a new version: GitHub vouches for the files; a listing's words are in no build

@@ -334,8 +334,7 @@ class PebbleLink(
         logs: Boolean,
     ): Map<String, Any?> {
         var out = p[profile].orEmpty() + ("sent" to clock.now().epochSecond.toInt())
-        // a Pebble's face can vibrate, so it has the app's `ring` (packed.json `also`)
-        if (profile == WatchProfile.Face) out = out + ("ring" to p[WatchProfile.App]?.get("ring"))
+        if (profile == WatchProfile.Face) p[WatchProfile.App]?.let { out = out + faceToo(it, clock.now().epochSecond) }
         if (logs) key?.get()?.let { out = out + ("key" to WatchKey.hex(it)) }
         return out
     }
@@ -648,6 +647,30 @@ class PebbleLink(
                 .let { ((it.node as Node.List).of as Node.Object).keys.first { k -> k.first == "k" }.second as Node.Word }
                 .of
                 .map { it as String }
+
+        /**
+         * What a Pebble's face has beside the face profile (packed.json `also`), from the [app]'s payload: its `ring`, as it can
+         * vibrate, and the treatments of its chart's 3 h, without their ids: a face writes nothing.
+         */
+        internal fun faceToo(
+            app: Map<String, Any?>,
+            now: Long,
+        ): Map<String, Any?> {
+            val tx = app["tx"] as? Map<*, *>
+            val shown =
+                (tx?.get("t") as? List<*>)
+                    .orEmpty()
+                    .withIndex()
+                    .filter { now - (it.value as Int) <= FACE_S }
+                    .map { it.index }
+            return mapOf(
+                "ring" to app["ring"],
+                "tx" to
+                    listOf("t", "k", "a").associateWith { k -> shown.map { (tx?.get(k) as List<*>)[it] } } + ("i" to emptyList<String>()),
+            )
+        }
+
+        private const val FACE_S = 3 * 3600L
 
         /** Which of the phone's alert notifications a kind is in (`:core:alerts` AlertGroup): one at a time in each. */
         private fun place(kind: String) =

@@ -93,7 +93,7 @@ class AlertsOverThePebbleLinkTest {
 
         override fun installed() = mapOf(PebblePhoneApp.Gravel to PebbleTrust.Known)
 
-        override suspend fun watches(app: PebblePhoneApp) = listOf(PebbleDevice("w1", "Pebble Time 2", "emery", PebbleApp.Face.id))
+        override suspend fun watches(app: PebblePhoneApp) = listOf(PebbleDevice("w1", "Pebble Time 2", "emery", PebbleApp.Hills.id))
 
         override fun changes(app: PebblePhoneApp): Flow<Unit> = flow { awaitCancellation() }
 
@@ -152,7 +152,7 @@ class AlertsOverThePebbleLinkTest {
                 clock,
                 d,
                 {},
-                memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Face.id to PACKED))),
+                memory = InMemoryStateStore(PebbleMemory(heard = mapOf(PebbleApp.Hills.id to PACKED))),
                 post = WristPost { kind -> notifier.toWatch(AlertKind.fromWire(kind)!!) },
             )
         link.start(backgroundScope)

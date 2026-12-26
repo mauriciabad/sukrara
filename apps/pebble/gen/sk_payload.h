@@ -195,7 +195,7 @@ typedef struct {
 #endif
   SkRing ring[3];
   uint8_t ring_n;
-#if SK_PROFILES & 2
+#if SK_PROFILES & 3
   SkTx tx;
 #endif
 #if SK_PROFILES & 2

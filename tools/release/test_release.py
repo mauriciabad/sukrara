@@ -115,7 +115,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_every_app_and_its_files(self):
         self.assertEqual([a["id"] for a in APPS], ["android", "iphone", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk",
-                                                  "pebble-app", "pebble-face", "pebble-plugin"])
+                                                  "pebble-app", "pebble-hills", "pebble-tilt", "pebble-plugin"])
         garmin = release.garmin_apps(REGISTRY)
         for a in APPS:
             versions.read_version(a, read(a["version"]))  # a version every source has

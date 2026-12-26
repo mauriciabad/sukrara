@@ -26,10 +26,17 @@ enum class PebbleApp(
         profile = WatchProfile.App,
         logs = true,
     ),
-    Face(
-        "face",
+    Hills(
+        "hills",
         id = "b852af2f-932f-4709-be04-fd8b639f22f5",
         test = "412a23bc-5c88-44ab-9e41-c196b837ef6d",
+        profile = WatchProfile.Face,
+        logs = false,
+    ),
+    Tilt(
+        "tilt",
+        id = "afff6ddf-1689-478f-8203-6d0d63b6844b",
+        test = "52d118db-11db-4e5c-b5cf-5721c64c2181",
         profile = WatchProfile.Face,
         logs = false,
     ),

@@ -24,7 +24,7 @@ class PebbleStatusTest {
     private val pebble = PebblePhoneApp.Pebble
 
     private fun watch(
-        open: String? = PebbleApp.Face.id,
+        open: String? = PebbleApp.Hills.id,
         delivered: Instant? = now,
         last: PebbleSent? = PebbleSent.Taken,
     ) = PebbleWatch(PebbleDevice("w", "Pebble Time 2", "emery", open), delivered = delivered, last = last)
@@ -36,7 +36,7 @@ class PebbleStatusTest {
                 mapOf(gravel to PebbleTrust.Known),
                 answering = true,
                 watches = listOf(watch()),
-                heard = mapOf(PebbleApp.Face.id to PebblePlan.VERSION),
+                heard = mapOf(PebbleApp.Hills.id to PebblePlan.VERSION),
             ),
             readers = emptySet(),
         )
