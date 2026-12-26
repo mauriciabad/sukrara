@@ -404,12 +404,15 @@ struct UnreadFilesTests {
         try file.save(PumpChoice(pump: "tandem"), now: now)
         try lock([url], true)
         var next = KeptFile<PumpChoice>.json(url)
-        #expect(next.read(now: now) == nil)
+        let unread = next.read(now: now)
+        #expect(unread == nil)
         try next.save(PumpChoice(whose: ["x": whose]), now: now)
         try lock([url], false)
-        #expect(next.look(now: now.addingTimeInterval(11)))
+        let isBack = next.look(now: now.addingTimeInterval(11))
+        #expect(isBack)
         var last = KeptFile<PumpChoice>.json(url)
-        #expect(last.read(now: now) == PumpChoice(pump: "tandem", whose: ["x": whose]))
+        let both = last.read(now: now)
+        #expect(both == PumpChoice(pump: "tandem", whose: ["x": whose]))
     }
 
     /// What was chosen while the settings couldn't be read counts, and the rest is as it was.
