@@ -608,6 +608,8 @@ final class AlertController {
         // it turns late and old by itself (`AlertLiveValue`)
         scheduleWake()
         save()
+        // on an iPhone: once iOS has the plan it is asked whether this alert's alarm may ring, and no reading may come with the alert
+        if p.fires { planAhead() }
     }
 
     /// The wearer's newest firing per group, shown here or not (Unmute / Remind as usual shows it again).
