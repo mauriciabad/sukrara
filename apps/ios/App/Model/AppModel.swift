@@ -67,6 +67,8 @@ final class AppModel {
     private(set) var link = LinkFacts()
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
+    /// Following a Sukrara: all that was logged there is here. False after a start, sleep or a lost connection until it has come.
+    private(set) var hasTheirLog = false
     /// Which pump is used, whose it is, and why it doesn't show.
     private(set) var pumpUse = PumpFacts()
     private(set) var look = LookFacts()
@@ -176,6 +178,7 @@ final class AppModel {
         case .link(let it): link = it
         case .source(let it): source = it
         case .accounts(let it): accounts = it
+        case .theirLog(let isRead): hasTheirLog = isRead
         case .look(let it):
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
@@ -206,6 +209,8 @@ final class AppModel {
 
     /// Someone else's glucose. Your own from your other phone isn't.
     var isFollowing: Bool { glucose.whose == .theirs }
+    /// More of the log may come at any moment: an empty one isn't *nothing logged*.
+    var isLogOnItsWay: Bool { source.kind == .sukrara && !hasTheirLog }
 
     /// What *Where Alerts Ring* does to the alerts now (SPEC §2): as they are set while its answer doesn't hold.
     var ringPreset: RingPreset {

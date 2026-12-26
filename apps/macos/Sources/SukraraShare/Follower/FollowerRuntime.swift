@@ -116,6 +116,13 @@ public actor FollowerRuntime: FollowerService {
     private var relayURLs: [String] = []
     private var relayTask: Task<Void, Never>?
     private var subscribed: [String: RelayFilter] = [:]
+    /// What the treatments are asked for as: another name each time, so that the end of an earlier question isn't taken for this one's.
+    private var treatmentsAskedAs: String?
+    private var timesAsked = 0
+    /// Counts the ends of connections: a question that waited across one isn't asked on the next.
+    private var disconnections = 0
+    /// Whether the treatments of now are all there are (`FollowerSnapshot.treatmentsRead`).
+    private var logRead = TreatmentsRead()
     private var nearby: (any NearbyTransport)?
     private var nearbyTask: Task<Void, Never>?
     private var nearbyState: NearbyState?
@@ -349,6 +356,8 @@ public actor FollowerRuntime: FollowerService {
             case .reconnect:
                 reconnectQueued = false
                 await disconnect(isForNow: true)
+                // from here on the treatments may lack the newest
+                if current.treatmentsRead { await publishSnapshot() }
                 await connect()
             case .rest:
                 await disconnect(isForNow: true)
@@ -704,6 +713,7 @@ public actor FollowerRuntime: FollowerService {
         relays = pool
         relayURLs = state.relays
         subscribed = [:]
+        (treatmentsAskedAs, timesAsked) = (nil, 0)
         await pool.start()
         relayTask = Task { [weak self] in
             for await message in pool.inbound { await self?.handle(message) }
@@ -757,6 +767,8 @@ public actor FollowerRuntime: FollowerService {
         relays = nil
         subscribed = [:]
         connectedRelays = nil
+        logRead.lostAll()
+        disconnections += 1
         if isForNow, nearbyStays, nearbyIsWanted { return }
         await stopNearby()
     }
@@ -793,6 +805,7 @@ public actor FollowerRuntime: FollowerService {
         await nearby?.stop()
         nearby = nil
         nearbyState = nil
+        logRead.nearbyLost()
     }
 
     private var nearbyIdentity: NearbyLink.Identity {
@@ -802,14 +815,41 @@ public actor FollowerRuntime: FollowerService {
 
     private func resubscribe() async {
         guard let session, let relays else { return }
+        let connection = disconnections
         let newest = try? await stores.readings.load(since: clock.now.addingTimeInterval(-7 * 86_400)).last
+        guard connection == disconnections else { return }
         let filters = session.filters(now: now, newestStored: newest.map { Int($0.t.timeIntervalSince1970) })
-        for (id, filter) in filters.sorted(by: { $0.key < $1.key }) where subscribed[id] != filter {
-            await relays.subscribe(id, filter)
-        }
-        for id in subscribed.keys where filters[id] == nil { await relays.close(id) }
+        let before = subscribed
         subscribed = filters
+        for (id, filter) in filters.sorted(by: { Self.place($0.key) < Self.place($1.key) }) {
+            guard connection == disconnections else { return }
+            if id == Self.treatments {
+                // also with the same filter: what couldn't be read then comes again
+                let old = treatmentsAskedAs
+                timesAsked += 1
+                let name = timesAsked == 1 ? id : "\(id)-\(timesAsked)"
+                treatmentsAskedAs = name
+                logRead.asked()
+                await relays.subscribe(name, filter)
+                if let old { await relays.close(old) }
+            } else if before[id] != filter {
+                await relays.subscribe(id, filter)
+            }
+        }
+        for id in before.keys where filters[id] == nil {
+            guard id == Self.treatments else { await relays.close(id); continue }
+            if let old = treatmentsAskedAs, connection == disconnections {
+                treatmentsAskedAs = nil
+                await relays.close(old)
+            }
+        }
     }
+
+    private static let treatments = "treatments", chunks = "chunks"
+    /// The order they are asked in, as a phone nearby sends its backlog (PROTOCOL-v2): the keys first, then the glucose of now, and
+    /// the treatments before the hours, so that a reading from those comes with them.
+    private static let asking = ["inbox", "live", "roster", "settings", treatments, chunks]
+    private static func place(_ id: String) -> Int { asking.firstIndex(of: id) ?? asking.count }
 
     private func publish(_ event: SignedEvent) async {
         await relays?.publish(event)
@@ -820,14 +860,20 @@ public actor FollowerRuntime: FollowerService {
 
     private func handle(_ message: RelayInbound) async {
         switch message {
-        case .event(let event, _, _): await receive(event)
-        case .endOfStored(let subscription, _):
-            if subscription == "chunks", historyTask == nil { scheduleHistoryCheck() }  // again after a reconnect
+        case .event(let event, let subscription, let relay): await receive(event, .relay(relay, subscription))
+        case .endOfStored(let subscription, let relay):
+            if subscription == Self.chunks, historyTask == nil { scheduleHistoryCheck() }  // again after a reconnect
+            if subscription == treatmentsAskedAs {
+                logRead.ended(relay)
+                if hasReadTreatments != current.treatmentsRead { await publishSnapshot() }
+            }
         case .ok(let answer, _, _):
             if answer.kept { await markSent(eventId: answer.eventId) }
         case .connection(let state, let relay):
             var up = connectedRelays ?? []
             if state == .connected { up.insert(relay) } else { up.remove(relay) }
+            // what it gives on its next connection counts anew
+            if state != .connected { logRead.lost(relay) }
             guard up != connectedRelays else { return }
             connectedRelays = up
             await publishSnapshot()
@@ -837,9 +883,10 @@ public actor FollowerRuntime: FollowerService {
 
     private func handle(_ event: NearbyEvent) async {
         switch event {
-        case .event(let signed): await receive(signed)
+        case .event(let signed): await receive(signed, .nearby)
         case .state(let state):
             nearbyState = state
+            if case .connected = state { logRead.nearbyConnected() } else { logRead.nearbyLost() }
             if state == .searching { greeted = nil }
             await publishSnapshot()
         case .info(let info, let owner, let phone):
@@ -890,13 +937,49 @@ public actor FollowerRuntime: FollowerService {
         }
     }
 
-    private func receive(_ event: SignedEvent) async {
+    private enum Way { case relay(String, _ subscription: String), nearby }
+
+    private var hasReadTreatments: Bool {
+        let listed = Set(Relays.valid(relayURLs).map { URL(string: $0)?.host() ?? $0 }).count
+        return session?.state.status == .active && logRead.isWhole(of: listed)
+    }
+
+    /// What `event` says of how much of the stored treatments is here.
+    private func note(_ event: SignedEvent, _ verdict: FollowerSession.Verdict, _ way: Way) {
+        guard let sid = session?.state.sid, event.kind == Wire.kindData else { return }
+        let group = event.tag("c")
+        let isKnown =
+            switch verdict {
+            case .accepted: true
+            case .ignored(let why): why != "unknown-epoch" && why != "expired"
+            case .rejected: false
+            }
+        if group == Wire.treatmentsC(sid: sid) {
+            var isNearby = false
+            if case .nearby = way { isNearby = true }
+            if verdict == .ignored("unknown-epoch") || verdict == .rejected("version") {
+                logRead.cantRead(event.id, sentAt: event.createdAt, now: now, nearby: isNearby)
+            } else if isKnown, case .relay(let relay, let subscription) = way, subscription == treatmentsAskedAs {
+                logRead.treatment(event.id, from: relay)
+            }
+        } else if isKnown, group == Wire.glucoseC(sid: sid) {
+            switch way {
+            case .relay(let relay, _): logRead.hour(from: relay)
+            case .nearby: logRead.nearbyHour()
+            }
+        } else if isKnown, case .nearby = way {
+            logRead.nearbyBegan()
+        }
+    }
+
+    private func receive(_ event: SignedEvent, _ way: Way) async {
         guard var session else { return }
         let started = generation
         let before = session.state
         let updateBefore = session.update
         let outcome = session.receive(event, now: now)
         self.session = session
+        note(event, outcome.verdict, way)
         for event in outcome.publish { await publish(event) }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return }  // unfollowed or joined someone else meanwhile
@@ -909,7 +992,9 @@ public actor FollowerRuntime: FollowerService {
             await nearby?.update(identity: nearbyIdentity)
         }
         persist(force: false)
-        if !outcome.deltas.isEmpty || session.update != updateBefore { await publishSnapshot() }
+        if !outcome.deltas.isEmpty || session.update != updateBefore || hasReadTreatments != current.treatmentsRead {
+            await publishSnapshot()
+        }
         await stopNearbyIfOver()
         // removed and let in again
         if nearbyStays, nearby == nil, relays != nil { startNearby() }
@@ -1116,7 +1201,10 @@ public actor FollowerRuntime: FollowerService {
         }
         let since = clock.now.addingTimeInterval(-Self.snapshotWindow)
         let isTheirs = waiting == nil || session != nil
-        let log = isTheirs ? (try? await stores.treatments.load()) ?? FollowedTreatments() : FollowedTreatments()
+        // before the log is loaded: what comes meanwhile isn't in it
+        let isRead = hasReadTreatments
+        let kept = isTheirs ? try? await stores.treatments.load() : nil
+        let log = kept ?? FollowedTreatments()
         let issues =
             [
                 await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
@@ -1130,6 +1218,7 @@ public actor FollowerRuntime: FollowerService {
             nearbyOffer: canJoin ? nearbyOffer : nil, keychainUnreadable: keychainUnreadable,
             me: session?.state.me ?? me, wearer: session?.state.wearer,
             untoldLeave: await leaver.outbox().untold.map(\.wearer), identity: session?.state.identity)
+        snapshot.treatmentsRead = isRead && hasReadTreatments && kept != nil
         snapshot.update = session?.update
         snapshot.wearerStatus = session?.state.wearerStatus
         await tellVersion()

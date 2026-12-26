@@ -463,6 +463,7 @@ final class LiveLogic: Logic {
             if id == state.past { await dropPast() }
         case .wearer(let now):
             wearer = now
+            tell(.theirLog(isRead: now.treatmentsRead))
             applySettings()
             sensorAfterwards()
             let waited = early
@@ -547,6 +548,7 @@ final class LiveLogic: Logic {
         forgetImports()
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
+        tell(.theirLog(isRead: false))
         early = []
         unheard = nil
         isBehind = false
