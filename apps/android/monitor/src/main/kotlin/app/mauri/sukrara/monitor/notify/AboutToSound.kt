@@ -16,10 +16,10 @@ import kotlin.coroutines.CoroutineContext
 
 /**
  * Whether a sound of Sukrara's is about to be asked of Android, for what has to give way to it: the treatment form's microphone (#200).
- * Android decides about a notification's sound up to 0.2 s after its post, and plays none, not an alarm's either, while a speech
+ * Android decides about a notification's sound 0.2 to 0.35 s after its post, and plays none, not an alarm's either, while a speech
  * recogniser has the phone's sound to itself (docs/15 "Has it rung?"). So it is said first of all in a ring
- * ([app.mauri.sukrara.monitor.alerts.AlertNotifier.awake]) and before every other notice that sounds ([SoundGap]), and never for a post
- * without sound.
+ * ([app.mauri.sukrara.monitor.alerts.AlertNotifier.awake]) and right before a notice that sounds ([SoundGap]), never for a post without
+ * sound; what isn't said, and why, is in docs/15.
  *
  * No ring waits for whoever looks at this, nor fails with them: [begins] puts down a number, and who looks does so on other threads.
  */
@@ -31,9 +31,9 @@ class AboutToSound(
 ) {
     private val since = MutableStateFlow<Long?>(null)
 
-    /** A sound sets out now. */
+    /** A sound sets out now. Whatever goes wrong in here, the ring goes on. */
     fun begins() {
-        since.value = clock()
+        runCatching { since.value = clock() }
     }
 
     /** True from [begins] until Android has decided about the sound. What starts to listen after that keeps no sound away. */

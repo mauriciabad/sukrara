@@ -61,6 +61,8 @@ class AboutToSoundTest {
             assertEquals(listOf(false, true), said)
         }
 
+    @Test fun `nothing that goes wrong here reaches the ring`() = AboutToSound({ error("no clock") }).begins()
+
     /** Also who looks "right here", as a screen on the main thread does: a ring said on that thread is done before that one looks. */
     @Test fun `the ring goes on while the one who looks hangs`() {
         val ahead = AboutToSound({ 0 })

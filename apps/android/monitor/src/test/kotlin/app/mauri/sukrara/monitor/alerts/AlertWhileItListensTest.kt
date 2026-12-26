@@ -46,9 +46,10 @@ class AlertWhileItListensTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
 
-    /** What the app did, in order: [AHEAD], each post ("ring …" or "show …") and each removal. */
+    /** What the app did, in order: [AHEAD], the steps of each ring's [TURN], each post ("ring …" or "show …") and each removal. */
     private val did = mutableListOf<String>()
-    private val failed = CountDownLatch(1)
+
+    @Volatile private var failed = CountDownLatch(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> failed.countDown() })
     private val hangs = CountDownLatch(1)
 
@@ -90,16 +91,31 @@ class AlertWhileItListensTest {
         ToldNotifications.listeners += Shade()
         if (watch) readersOn(ctx, PEBBLE_APP) else readersOn(ctx)
         val rig = AlertRig()
-        val presenter =
+        val phone =
+            object : RingPhone by FakeRingPhone() {
+                override fun awake() {
+                    did += TURN[0]
+                }
+            }
+        val app =
             GlucoseAlertPresenter(
-                AlertNotifier(ctx, ahead = ahead),
+                AlertNotifier(ctx, RingProof(phone, clock = { 0 }), ahead = ahead),
                 Card(),
                 watch = { separate },
                 canFullScreen = { false },
                 onPage = { false },
                 later = { _, _ -> },
             )
-        val runtime = rig.runtime(presenter = presenter)
+        val presenter =
+            object : AlertPresenter by app {
+                override suspend fun beforeRing() {
+                    did += TURN[2]
+                    app.beforeRing()
+                }
+
+                override suspend fun prove(due: List<DueRing>) = due.map { Rang(Rang.By.ANDROID, "rang") }
+            }
+        val runtime = rig.runtime(presenter = presenter, alarm = { did += TURN[1] })
         runBlocking {
             rig.store.setSettings(AlertSettings(source = AlertSource.OWN))
             val start = rig.clock.now()
@@ -135,6 +151,10 @@ class AlertWhileItListensTest {
 
     private fun ways() = listOf(false, true).flatMap { separate -> listOf(false, true).map { separate to it } }
 
+    /**
+     * What listens needs a moment to let go, so nothing of a ring comes before it: not the phone kept awake, not the alarm, not the wait
+     * for its turn (1.1 s at most), and where a watch's app reads along not the removal of the last one either.
+     */
     @Test fun `it is said before anything of a ring, once for each, and never for a post without sound`() {
         for ((separate, watch) in ways()) {
             val way = "separate $separate, a watch $watch"
@@ -144,12 +164,18 @@ class AlertWhileItListensTest {
             assertTrue("$way: the low, its repeats, the pump and the sensor: $rings", rings.size >= 6)
             assertTrue("$way: and the value in between", order.count { it.startsWith("show") } > 20)
             assertEquals("$way: once for each", rings.size, order.count { it == AHEAD })
+            var removed = 0
             order.forEachIndexed { i, ring ->
                 if (!ring.startsWith("ring")) return@forEachIndexed
-                val since = order.subList(0, i).takeLastWhile { it != AHEAD }
-                // where a watch's app reads along, the last one is taken away first: that comes after it too, and nothing else does
-                assertEquals("$way: $ring", emptyList<String>(), since.filter { it != "remove ${ring.split(' ')[1]}" })
+                val id = ring.split(' ')[1]
+                val before = order.subList(0, i)
+                // the notification's own, never the glucose notification's: that one is only posted again
+                val again = watch && id != "${NotificationIds.GLUCOSE}" && before.any { it.startsWith("ring $id ") }
+                if (again) removed++
+                val since = before.takeLastWhile { it != AHEAD }
+                assertEquals("$way: $ring", TURN + listOf("remove $id").filter { again }, since)
             }
+            assertEquals("$way: the last one was taken away for a repeat", watch && separate, removed > 0)
         }
     }
 
@@ -167,6 +193,7 @@ class AlertWhileItListensTest {
             assertEquals("$way: it listens", without, evening(listens, separate, watch))
             assertTrue("$way: it was told", heard.await(20, TimeUnit.SECONDS))
 
+            failed = CountDownLatch(1)
             val throws = ahead().apply { told { error("the microphone fails") } }
             assertEquals("$way: it fails", without, evening(throws, separate, watch))
             assertTrue("$way: it did fail", failed.await(20, TimeUnit.SECONDS))
@@ -194,5 +221,8 @@ class AlertWhileItListensTest {
 
     private companion object {
         const val AHEAD = "ahead"
+
+        /** A ring's steps before its post, in the runtime's order (`AlertRuntime.turn`). */
+        val TURN = listOf("kept awake", "alarm", "its turn")
     }
 }
