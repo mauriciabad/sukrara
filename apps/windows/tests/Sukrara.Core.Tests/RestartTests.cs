@@ -141,6 +141,24 @@ public sealed class RestartTests : IDisposable
 
     void Crash(string raw) => File.WriteAllText(files.Raw, raw);
 
+    /// <summary>Written at the very moment somebody looks for it: it is found now or by the next look, never taken away unread.</summary>
+    [Fact]
+    public async Task AStopWrittenAsItIsLookedForIsNotLost()
+    {
+        for (var i = 1; i <= 500; i++)
+        {
+            var mine = Stop(i);
+            var looks = Task.Run(() =>
+            {
+                AppStop? found;
+                for (var until = Environment.TickCount64 + 2000; (found = files.TakeStop()) == null && Environment.TickCount64 < until;) { }
+                return found;
+            });
+            Assert.True(files.Save(mine), $"round {i}: not written");
+            Assert.True(await looks is { } it && it == mine, $"round {i}: taken away unread");
+        }
+    }
+
     [Fact]
     public void AStopIsReadOnce()
     {
