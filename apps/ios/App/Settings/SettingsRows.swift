@@ -6,16 +6,16 @@ import SwiftUI
 
 /// A page of Settings.
 enum SettingsPage: String, Hashable, CaseIterable {
-    case profile, alerts, reliability, source, readings, graph, metrics, report, liveActivity, widgets, sensor, pens,
-        pump, set
+    case profile, alerts, reliability, source, readings, graph, metrics, report, liveActivity, widgets, siri, sensor,
+        pens, pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
 
     /// Its page is written. `shares`: this version can share your glucose.
     func isHere(shares: Bool) -> Bool {
         switch self {
         case .sharing: shares
-        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
-            .report, .files:
+        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .siri, .sensor,
+            .about, .report, .files:
             true
         case .profile, .pens, .pump, .set, .apps, .backup, .advanced, .guides, .help: false
         }
@@ -90,6 +90,10 @@ struct SettingsRow: Identifiable, Equatable {
                 SettingsRow(
                     page: .widgets, title: "Widgets", line: "Home Screen, Lock Screen",
                     mark: .symbol("square.grid.2x2.fill"), colour: .tileBlue),
+                SettingsRow(
+                    page: .siri, title: LocalizedStringResource("Siri and Controls", table: "Siri"),
+                    line: LocalizedStringResource("Siri, Control Center, Action button", table: "Siri"),
+                    mark: .symbol("waveform"), colour: .tileGrey),
             ],
             [
                 SettingsRow(

@@ -1,34 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "What's my glucose in ${applicationName}" : {
-      "localizations" : {
-        "en" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
-              "What's my glucose in ${applicationName}",
-              "What's the glucose in ${applicationName}",
-              "Glucose in ${applicationName}",
-              "Read my glucose in ${applicationName}",
-              "What's my sugar in ${applicationName}"
-            ]
-          }
-        },
-        "es" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
-              "Cuál es mi glucosa en ${applicationName}",
-              "Cuál es la glucosa en ${applicationName}",
-              "Glucosa en ${applicationName}",
-              "Lee mi glucosa en ${applicationName}",
-              "Cuánta glucosa tengo en ${applicationName}"
-            ]
-          }
-        }
-      }
-    },
     "Log a treatment in ${applicationName}" : {
       "localizations" : {
         "en" : {

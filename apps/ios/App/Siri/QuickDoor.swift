@@ -6,7 +6,7 @@ import SukraraAlerts
 import SukraraCore
 
 /// Where Siri, Shortcuts, the controls and an alert's text field reach the real app: set once at its start, on the screen or not.
-enum SiriDoor {
+enum QuickDoor {
     private(set) static var quick: QuickLog?
     private static let voice = GlucoseVoice()
 

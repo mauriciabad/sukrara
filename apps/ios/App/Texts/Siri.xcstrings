@@ -171,26 +171,6 @@
         }
       }
     },
-    "Earlier glucose and treatments, by Siri" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glucosa y tratamientos anteriores, con Siri"
-          }
-        }
-      }
-    },
-    "Glucose now, aloud or by Siri" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glucosa ahora, en voz alta o con Siri"
-          }
-        }
-      }
-    },
     "Grams, for example 15" : {
       "localizations" : {
         "es" : {
@@ -421,6 +401,16 @@
         }
       }
     },
+    "Read Glucose Aloud" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la glucosa en voz alta"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "es" : {
@@ -507,16 +497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siri te pregunta qué apunta. Di, por ejemplo: 18 de lenta y 4 de rápida."
-          }
-        }
-      }
-    },
-    "Siri says it, with its trend and how old it is." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri la dice, con su tendencia y de hace cuánto es."
           }
         }
       }
@@ -837,16 +817,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«Deshaz lo último en Sukrara»"
-          }
-        }
-      }
-    },
-    "“What's my glucose in Sukrara?”" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«¿Cuál es mi glucosa en Sukrara?»"
           }
         }
       }

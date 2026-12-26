@@ -1020,7 +1020,7 @@ def check_card(ch, rep):
                 rep.add("FAIL", "card-surface", "surface '%s' (%s) never names %s in its files %s: move the entry to the files that\n"
                         "draw it, or remove the surface from %s and the enum." % (s["id"], plat, const(c), ", ".join(s["files"]), SURFACES))
             # the surface among the call's own arguments (no nested call before it)
-            spoken = c is not None and re.search(r"\bA11y\.\w+\([^()]*" + re.escape(const(c)) + r"\b", joined)
+            spoken = c is not None and re.search(r"\b(?:A11y\.\w+|GlucoseCard\.accessibilityLabel)\([^()]*" + re.escape(const(c)) + r"\b", joined)
             if s["kind"] == "glyph" and not re.search(r"GlucoseCard\.[fF]ace\(", joined) and not spoken:
                 rep.add("FAIL", "card-surface", "glyph surface '%s' (%s) must take the value / trend / freshness from GlucoseCard.face." % (s["id"], plat))
         # every surface is rendered by a cross-surface test

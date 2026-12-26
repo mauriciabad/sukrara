@@ -9,7 +9,6 @@ struct SiriPage: View {
     var body: some View {
         List {
             Section {
-                Phrase("“What's my glucose in Sukrara?”", "Siri says it, with its trend and how old it is.")
                 Phrase("“Log in Sukrara”", "Siri asks what you took. Say, for example: 18 long-acting and 4 rapid.")
                 Phrase("“Undo in Sukrara”", "Takes back what was last logged without opening Sukrara.")
             } header: {
@@ -38,10 +37,9 @@ struct SiriPage: View {
                 Text("Look for Sukrara there.", tableName: "Siri")
             }
             Section {
-                Locked("Glucose now, aloud or by Siri", asks: false)
+                Locked("Read Glucose Aloud", asks: false)
                 Locked("Log and undo, by Siri or on an alert", asks: false)
                 Locked("Add Treatment, which opens Sukrara", asks: true)
-                Locked("Earlier glucose and treatments, by Siri", asks: true)
             } header: {
                 Text("With the iPhone Locked", tableName: "Siri")
             } footer: {

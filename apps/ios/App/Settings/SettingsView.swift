@@ -85,6 +85,7 @@ private struct SettingsDestination: View {
         case .metrics: MetricsView()
         case .liveActivity: LiveActivityView()
         case .widgets: WidgetsView()
+        case .siri: SiriPage()
         case .sensor: SensorView()
         case .sharing: SharingView()
         case .about: AboutView()

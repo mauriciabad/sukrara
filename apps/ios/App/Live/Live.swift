@@ -117,7 +117,7 @@ final class Live {
             model.asksToForgetSensor = true
         }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
-        SiriDoor.connect(logic, model)
+        QuickDoor.connect(logic, model)
         model.tellsOpened = { [weak logic] in logic?.opened() }
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }

@@ -45,7 +45,7 @@ struct LogTreatmentIntent: AppIntent {
     }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
-        guard let quick = SiriDoor.quick else { throw NotDone(QuickWords.notSaved) }
+        guard let quick = QuickDoor.quick else { throw NotDone(QuickWords.notSaved) }
         if let why = await quick.refusal() { throw NotDone(why) }
         let doses = try await doses(quick)
         let now = Int64(Date.now.timeIntervalSince1970)
@@ -107,7 +107,7 @@ struct UndoLastIntent: AppIntent {
     static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
-        switch await SiriDoor.quick?.undoLast() {
+        switch await QuickDoor.quick?.undoLast() {
         case .done(let entries): return .result(dialog: "\(QuickWords.undoneAloud(entries))")
         case .nothing, nil: throw NotDone(QuickWords.nothingToUndo)
         case .failed(let problem): throw NotDone(Words.title(problem) + ". " + Words.text(problem))
@@ -128,7 +128,7 @@ struct LoggedIntent: SnippetIntent {
     init(ids: [String], line: String?) { (self.ids, self.line) = (ids, line) }
 
     @MainActor func perform() async throws -> some IntentResult & ShowsSnippetView {
-        let entries = SiriDoor.quick?.entries(ids) ?? []
+        let entries = QuickDoor.quick?.entries(ids) ?? []
         return .result(view: LoggedView(entries: entries, line: line))
     }
 }
