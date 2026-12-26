@@ -434,6 +434,11 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
       reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
       / *16*.
+- [ ] Another app listens (#431; a real phone, a text dictated to a note): `ALERTS --es kinds low` as the first alert after Sukrara started,
+      a second one, and one with a sound for the low picked in Android's settings: `logcat -s SukraraDebug` says `SUKRARA` 3 to 5 s later,
+      heard once. Nobody listens: `ANDROID` and heard once each time, also with a picked sound shorter than a second, *Default notification
+      sound* (Android's settings) and *System sound* (Sukrara's). Once on a Samsung and once on a Xiaomi. With Android's *Vibrate only when
+      unlocked* on and the phone in use, dictating: `SUKRARA`, heard once (the emulator's Android 16 and 17 sound all the same).
 - [ ] *System sound* (#433): chosen for all alerts, then for one: *Play sound* and *Send a test alert* play the phone's notification sound,
       and an alert does, once. The same after another phone notification sound was chosen in Android's settings, and with that one at *None*: Sukrara's own.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es

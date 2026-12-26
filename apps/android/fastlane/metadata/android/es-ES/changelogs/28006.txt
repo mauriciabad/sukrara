@@ -1,0 +1,3 @@
+• Una alerta ya no se queda en silencio porque otra app haya pitado, por ejemplo mientras dictas un mensaje o hablas con un asistente.
+• Las alertas llegan a un Pebble: una vibración cada vez que suena, y la silencias con un botón. Ajustes › Alertas te sugiere el ajuste que hace falta.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa.

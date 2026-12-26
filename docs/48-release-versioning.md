@@ -74,7 +74,8 @@ kind: fix          # fix → patch, feature → minor
 `tools/release/release.py` without apps lists, per app, its pending change files and the next version.
 `release.py android mac` releases those apps (`android=0.18.0` overrides a version; `--from <step>` resumes from
 `gate` on with the checked-out commit's versions, the release commit or a later one: the `version` step consumes the
-change files, so it is never re-run; `--skip <store step>` leaves out a store, e.g. `--skip play` while a Play review or
+change files, so it is never re-run; `--until gate` builds and tests everything here and stops before anything is
+public; `--skip <store step>` leaves out a store, e.g. `--skip play` while a Play review or
 appeal is pending, and the summary says how to run it later with `--from`):
 
 - **preconditions**: per app a change file, a version above its current one and no tag yet, and its channels' needs

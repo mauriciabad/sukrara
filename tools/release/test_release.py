@@ -5,8 +5,10 @@
 """Tests for the release command's pure parts, the registry and the change files: python3 tools/release/test_release.py
 (no network, no keys)."""
 import base64
+import contextlib
 import datetime
 import glob
+import io
 import json
 import os
 import re
@@ -15,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import appcast  # noqa: E402
@@ -913,6 +916,28 @@ class StepsTest(unittest.TestCase):
             self.assertIn("formats: aura is behind", rel.would_stop)
         finally:
             release.RELEASE_CHECKS.pop()
+
+
+class UntilTest(unittest.TestCase):
+    """--until: everything up to that step, nothing after it."""
+
+    def ran(self, *args):
+        steps = []
+        fakes = {m: (lambda step: lambda rel: steps.append(step))(st) for st, m in release.STEP_METHODS.items()}
+        fakes["resume_check"] = lambda rel: None
+        with mock.patch.multiple(release.Release, **fakes), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(release.main(list(args)), 0)
+        return steps
+
+    def test_nothing_public_after_the_gate(self):
+        self.assertEqual(self.ran("android", "--from", "gate", "--until", "gate"), ["gate"])
+
+    def test_without_it_every_step(self):
+        self.assertEqual(self.ran("android", "--from", "gate"), release.STEPS[2:])
+
+    def test_a_step_before_the_start_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.ran("android", "--from", "github", "--until", "gate")
 
 
 class CheckoutTest(unittest.TestCase):

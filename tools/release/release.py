@@ -1418,6 +1418,8 @@ def parser():
     p.add_argument("apps", nargs="*", help="app ids of contracts/apps/apps.json, each optionally =<version>")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--from", dest="start", choices=["preconditions"] + RESUMABLE, default=STEPS[0])
+    p.add_argument("--until", choices=STEPS[2:-1], help="stop after this step: gate builds and tests everything here "
+                   "and makes nothing public; go on with --from")
     p.add_argument("--skip", action="append", default=[], choices=SKIPPABLE,
                    help="a store step to leave out (repeatable), e.g. play while a Play review or appeal is pending")
     return p
@@ -1465,7 +1467,9 @@ def main(argv):
             sys.exit("--from %s: %s (check out a commit with the release's versions)" % (a.start, "; ".join(wrong)))
         releases = {app["id"]: asked[app["id"]] or current[app["id"]] for app in registry if app["id"] in asked}
     rel = Release(releases, a.dry_run)
-    steps = STEPS[STEPS.index(a.start):]
+    if a.until and STEPS.index(a.until) < STEPS.index(a.start):
+        sys.exit("--until %s comes before --from %s" % (a.until, a.start))
+    steps = STEPS[STEPS.index(a.start):STEPS.index(a.until) + 1 if a.until else None]
     if a.start != "preconditions":
         try:
             rel.resume_check()
@@ -1490,6 +1494,9 @@ def main(argv):
                 print("Resume: tools/release/release.py %s --from %s" % (" ".join(releases), step), file=sys.stderr)
             return 1
         done.append(step)
+    if a.until and not rel.would_stop:
+        print("\nStopped after '%s', as asked. Go on: tools/release/release.py %s --from %s"
+              % (a.until, " ".join(releases), STEPS[STEPS.index(a.until) + 1]))
     if rel.would_stop:
         sys.stdout.flush()
         print("\nThe dry run found %d thing(s) that would stop the release:" % len(rel.would_stop), file=sys.stderr)
