@@ -287,7 +287,8 @@ import Testing
         await world.link(nil)
         await world.says(97)
         #expect(stored.count == 1 && world.hub.held.open(for: "reading") == 1)
-        try #require(stored.first)()
+        let isStored = try #require(stored.first)
+        isStored()
         #expect(world.hub.held.open(for: "reading") == 0)
     }
 

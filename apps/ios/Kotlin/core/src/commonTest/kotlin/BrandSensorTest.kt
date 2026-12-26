@@ -352,9 +352,12 @@ class BrandSensorTest {
     fun aFullDiskAndAFamilyItCantRead() = go {
         go { radio(BrandRadioState.On) }
         store.isFull = true
-        go { pair("dexcom-g7", "") { assertFalse(it) } }
+        // a failed assertion within the engine would be survived there
+        val kept = ArrayList<Boolean>()
+        go { pair("dexcom-g7", "") { kept += it } }
         store.isFull = false
-        for (other in listOf("libre3", "aidex-x", "dexcom-g6", "?")) go { pair(other, "ABCDEF") { assertFalse(it) } }
+        for (other in listOf("libre3", "aidex-x", "dexcom-g6", "?")) go { pair(other, "ABCDEF") { kept += it } }
+        assertEquals(List(5) { false }, kept)
         assertEquals(emptyMap(), store.kept)
     }
 
