@@ -196,7 +196,15 @@ How often it really buzzes has to be seen on a watch.
   [demo face](https://github.com/coredevices/pebble-apps/tree/main/complication-face) keeps the last value on the watch and shows it again after a restart. With the phone out of reach, an old number looks current.
   (Counted by searching the published JavaScript, ±2; a few may age values on the watch by a rule of their own.)
 - **So**: the plugin stops serving a value the moment Sukrara would strike it, offers one reading that carries its own time
-  (`112 14:35`), and its page says plainly that other faces may keep an old value.
+  (`112 14:35`, the first in the Pebble app's list, which chooses the first by itself), and its page says plainly that other faces may keep an old value.
+- **No value is said, not left out** **C**: a face that gets fewer readings than before, or an error, often keeps the last ones (Core's demo keeps an
+  arrow). So an old value becomes `---` and the arrow an empty picture; Sukrara's silence is a reading too (`status`), not an error.
+- **The arrow** **C**: no text or number font of PebbleOS has ↗ ↑ ↓ ↘; it draws an empty box. → ⬆ ⬇ are among the emoji that go with Gothic 14 to 28, and
+  the number fonts lack even `\` and `^`. So the texts have the signs of the other glucose plugins (`112 /`), and a face that asks for a picture gets
+  the arrow, turned by degrees, in black or in the level's colour. (Read 2026-12-26 in PebbleOS's `resource_map.json` and the glyph tables of its Gothic,
+  emoji and Bitham files; not seen on a watch.)
+- **For a face's colours and graph**: the level as a word and a number, the person's five limits, 3 h of history, the change. What each is for, for who makes
+  faces: [PEBBLE-FACES.md](PEBBLE-FACES.md), whose example the plugin's test runs.
 - **Names**: three glucose plugins exist and disagree, `health/glucose` (two) and `glucose/reading` (one). **Take `health/glucose`**, which four
   faces read by name: the number in mg/dL with its `unit`, the text in the person's unit. The bench used the other name; one word to change.
 - **Our own permission** guards it, of the kind `read` **C**: the Pebble app asks the person about a face that can send data off the phone, when it is installed or first reads. One that can't shows the glucose unasked,

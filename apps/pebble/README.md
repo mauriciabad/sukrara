@@ -11,7 +11,7 @@ download it yet, its look is a placeholder, and Sukrara for Android doesn't send
 | `app/` | the watch app: `package.json`, `wscript`, `src/c/main.c` |
 | `hills/`, `tilt/` | the two watch faces: each its `package.json`, its listing and, in `src/c`, its drawing; a third one is a third folder |
 | `faces/` | what every face shares: the program (`main.c`) and the `wscript` |
-| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
+| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/arrow.js` (the trend as a picture), `src/glue.js` (around them; what each reading is for: [PEBBLE-FACES.md](../../docs/PEBBLE-FACES.md)), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
 | `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
 | `shared/pb_*` | what needs a Pebble: `pb_link` (messages, and the vibration for a ring), `pb_store` (its storage), `pb_plain` (the placeholder look). `test/link.c` runs the first two on `test/watch/`, a stand-in for the watch; `test/phone.c` is the same as a program that Android's `PebbleMeetsWatchTest` talks to, so what the phone sends and what the watch does with it are tested together |
 | `*/store/` | each one's listing in Pebble's store: its words, and which pictures ([docs/20](../../docs/20-publishing.md#pebbles-store)) |
@@ -58,5 +58,5 @@ Not inside the app's file, though that would be one install less:
 
 What it costs: two entries in the store, which the page in Sukrara links.
 
-It never serves a value that Sukrara would strike through, only its time and that it is old, and no answer is valid past that
-moment: most faces show what they were given for as long as they like.
+It never serves a value that Sukrara would strike through: from then on it says `---`, its time and that it is old. An answer says until when
+it is good (`validUntilMs`), and most faces show what they were given for as long as they like.

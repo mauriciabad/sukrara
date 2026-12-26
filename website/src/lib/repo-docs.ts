@@ -31,6 +31,7 @@ const DEVELOPERS: Record<string, string> = {
 	'DEVELOPMENT.md': 'Development',
 	'QA.md': 'Manual QA',
 	'GARMIN-FACES.md': 'Garmin watch faces',
+	'PEBBLE-FACES.md': 'Pebble watch faces',
 };
 
 export interface RepoDoc {

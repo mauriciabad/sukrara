@@ -29,6 +29,7 @@
   <button id="connect" data-t="connect" hidden></button>
   <button id="end" class="plain" data-t="end" hidden></button>
 </div>
+<p id="next" data-t="next" hidden></p>
 <p data-t="old"></p>
 <script>
   var WORDS = {
@@ -36,6 +37,7 @@
       title: 'Your glucose on other watch faces',
       intro: 'Faces and apps from other makers can show your glucose from Sukrara on this phone. One that can go online asks you first; one that can’t shows it right away.',
       connect: 'Connect', end: 'Disconnect',
+      next: 'Choose what your faces show in the Pebble app: Settings › Plugins › Complications. “Glucose with time” says how old it is on any face.',
       old: 'Always look at the time. Sukrara stops giving a value that is old, but many faces keep showing the last one they got.',
       new: ['Not connected', 'Sukrara opens and asks whether you allow it.'],
       waiting: ['Waiting for Sukrara', 'It asks about the number {n}. Allow it there, then come back here.'],
@@ -48,6 +50,7 @@
       title: 'Tu glucosa en otras esferas',
       intro: 'Las esferas y apps de otros autores pueden mostrar tu glucosa de Sukrara en este móvil. Si puede conectarse a internet, te pregunta antes; si no, la muestra directamente.',
       connect: 'Conectar', end: 'Desconectar',
+      next: 'Elige qué muestran tus esferas en la app de Pebble: Ajustes › Plugins › Complicaciones. «Glucose with time» dice de cuándo es en cualquier esfera.',
       old: 'Mira siempre la hora. Sukrara deja de dar un valor cuando es antiguo, pero muchas esferas siguen mostrando el último que recibieron.',
       new: ['Sin conectar', 'Se abre Sukrara y te pregunta si lo permites.'],
       waiting: ['Esperando a Sukrara', 'Te pregunta por el número {n}. Permítelo allí y vuelve aquí.'],
@@ -74,7 +77,7 @@
     if (at('what').textContent !== W[state][0]) at('what').textContent = W[state][0];
     if (at('why').textContent !== why) at('why').textContent = why;
     at('connect').hidden = state === 'on' || state === 'blocked';
-    at('end').hidden = state !== 'on';
+    at('end').hidden = at('next').hidden = state !== 'on';
   }
 
   // four digits of the key, which Sukrara shows too (PebblePlugin.number): its question is about this page
