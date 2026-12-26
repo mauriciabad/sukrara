@@ -764,7 +764,10 @@ class PebbleLink(
         private const val BACK_MS = 3_000L
         private val SAME_RING: Duration = Duration.ofSeconds(2)
 
-        /** The waits before each look for a ring's notification; the last look is after the phone's own ring (10 s), which nothing cuts. */
-        private val UP_MS = longArrayOf(0, 500, 1_500, 3_000, 6_000)
+        /**
+         * The waits before each look for a ring's notification; the last but one is after the phone's own ring (10 s), which nothing cuts, and
+         * makes it. Android may name it only a moment later (#427), so there is one more.
+         */
+        private val UP_MS = longArrayOf(0, 500, 1_500, 3_000, 6_000, 1_000)
     }
 }
