@@ -388,6 +388,10 @@ normal notification and says a Focus can hold it back.
       rings twice, by Android and 3 s later by Sukrara; so can a short one on a phone so busy that Sukrara looks only every 0.1 s or less
       often. The runtime waits up to 1.4 s longer for such a sound, and an answer in that time counts as given before it sounded: another
       alert of the same moment then rings by itself within a minute.
+    - *System sound (#433, found here):* `AlertSoundProvider` opened `content://settings/system/notification_sound`, which Android opens for no
+      app ([`SettingsProvider.openFile`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java)),
+      and had told `RingProof` before that System UI asked. So every such alert only vibrated and counted as rung: 32 of 32 on emulators with
+      Android 14 to 17. Now the copy that Android keeps is opened (`openPhonesOwnSound`), and the asking counts only with the sound in hand.
     - *Sukrara's own sound for an earlier alert*, which a slow phone lets out only now, is a new alarm sound as well and no sign either (#377).
   - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
