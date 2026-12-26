@@ -406,14 +406,15 @@ import Testing
         let (_, callback) = try await signIn(r)
         let result = await r.source.finish(callback: callback)
         let both = [
-            CareLinkPatient(username: "wearer_a", name: "Alex Example"),
-            CareLinkPatient(username: "wearer_e", name: "Leo Example"),
+            CareLinkPatient(username: "wearer_a", name: "Alex Example", firstName: "Alex"),
+            CareLinkPatient(username: "wearer_e", name: "Leo Example", firstName: "Leo"),
         ]
         // two people: whose glucose is asked
         #expect(result == .connected(username: "partner_c", role: .carepartner, patients: both, picked: nil))
         await r.source.set(CareLinkConfig(patient: "wearer_e"))
         let snap = try #require(await wait(r.source) { $0.monitoring })
         #expect(snap.readings.last?.mgdl == 161 && snap.name == "Leo Example" && snap.patient == "wearer_e")
+        #expect(snap.firstName == "Leo")
         let body = try #require(r.http.requests.last { $0.path.hasSuffix("/display/message") })
         #expect(body.json["patientId"] == "wearer_e" && body.json["role"] == "carepartner")
         // she removed this care partner: pick again (the other still shares)

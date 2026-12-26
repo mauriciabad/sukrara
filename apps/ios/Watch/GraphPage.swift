@@ -34,7 +34,6 @@ struct GraphPage: View {
     private var readings: [GraphReading] { card.data.readings }
 
     var body: some View {
-        let _ = Self._logChanges()
         TimelineView(.periodic(from: PageClock.began, by: isDimmed ? 60 : 5)) { time in
             let data = card.data(at: time.date)
             let look = GraphWindow(
@@ -56,21 +55,24 @@ struct GraphPage: View {
             }
         }
         .scenePadding(.horizontal)
-        .modifier(TryCrown(back: $back, count: readings.count))
+        .focusable()
+        .digitalCrownRotation(
+            $back, from: 0, through: Double(max(1, readings.count - 1)), by: 1, sensitivity: .medium,
+            isContinuous: false,
+            isHapticFeedbackEnabled: true
+        )
         .toolbar {
-            if TryCrown.without != "toolbar" {
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Button {
-                        chosen = Self.spans[((Self.spans.firstIndex(of: hours) ?? 1) + 1) % Self.spans.count]
-                    } label: {
-                        Text("\(hours)h").monospacedDigit()
-                    }
-                    .accessibilityLabel("\(hours) hours")
-                    .accessibilityHint("Shows more or fewer hours")
-                    Spacer()
-                    if back > 0 {
-                        Button("Now") { withAnimation { back = 0 } }.tint(.accentColor)
-                    }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button {
+                    chosen = Self.spans[((Self.spans.firstIndex(of: hours) ?? 1) + 1) % Self.spans.count]
+                } label: {
+                    Text("\(hours)h").monospacedDigit()
+                }
+                .accessibilityLabel("\(hours) hours")
+                .accessibilityHint("Shows more or fewer hours")
+                Spacer()
+                if back > 0 {
+                    Button("Now") { withAnimation { back = 0 } }.tint(.accentColor)
                 }
             }
         }
@@ -106,21 +108,5 @@ struct GraphWindow: Equatable {
         var view = ChartView(end: end, span: span, reading: MomentLook(moment, shown: back > 0 ? 1 : 0))
         view.looksBack = true
         self.view = view
-    }
-}
-
-struct TryCrown: ViewModifier {
-    static let without = UserDefaults.standard.string(forKey: "without") ?? ""
-    @Binding var back: Double
-    let count: Int
-    func body(content: Content) -> some View {
-        switch Self.without {
-        case "crown": content.focusable()
-        case "focus": content
-        default:
-            content.focusable().digitalCrownRotation(
-                $back, from: 0, through: Double(max(1, count - 1)), by: 1, sensitivity: .medium,
-                isContinuous: false, isHapticFeedbackEnabled: true)
-        }
     }
 }

@@ -68,8 +68,8 @@ final class WatchModel {
         line.start { [weak self] news in
             Task { @MainActor [weak self] in
                 switch news {
-                case .message(let data, let what): self?.take(data, what)
-                case .said(let data): self?.post.hear(data, atOnce: false)
+                case .message(let data, let what, let asked): self?.take(data, what, asked)
+                case .said(let data): self?.post.hear(data, asked: nil)
                 case .near: await self?.look()
                 }
             }
@@ -108,6 +108,16 @@ final class WatchModel {
     /// By the iPhone's clock, epoch s.
     var now: Int64 { Int64(post.box.theirs(.now)) }
     var whose: String? { message?.log?.whose }
+    /// The person whose log it is; nil = one's own.
+    var name: String? { message?.card?.name }
+    /// When the iPhone wrote what stands here, where a dose may be missing by now; nil = it is new enough.
+    func isFrom(_ now: Date) -> TimeInterval? {
+        message?.card.map(\.writtenAt).flatMap {
+            WatchForm.isOld(written: $0, now: post.box.theirs(now)) ? $0 : nil
+        }
+    }
+    /// What was logged here and isn't saved on the iPhone though it should be.
+    func late(_ now: Date) -> [WatchOutbox.Item] { post.box.late(now: now, isNear: phone == .fine) }
     var canLog: Bool { message?.log.map { $0.no == nil } ?? false }
 
     /// Why the entry `id` can't be changed; nil = it can.
@@ -129,15 +139,16 @@ final class WatchModel {
         post.delete(id, was: was, whose: whose).map { WatchStep(did: .deleted, act: $0.act, entry: was, back: $0.back) }
     }
 
-    func oneTapOffer(isLow: Bool, at date: Date) -> WatchOneTap.Offer {
+    /// `inAlert`: never *Undo* there, where one touch may be nobody's.
+    func oneTapOffer(isLow: Bool, at date: Date, inAlert: Bool = false) -> WatchOneTap.Offer {
         WatchOneTap.offer(
-            tapped, log: message?.log, isLow: isLow, marks: marks,
+            inAlert ? nil : tapped, log: message?.log, isLow: isLow, marks: marks,
             now: post.box.theirs(date))
     }
 
     /// What has to be asked or said instead; nil = it is logged.
-    func oneTap(_ grams: Double) -> WatchSheet? {
-        guard WatchForm.near(.carbs, at: TimeInterval(now), marks: marks) == nil else { return .sure(grams) }
+    func oneTap(_ grams: Double, inAlert: Bool = false) -> WatchSheet? {
+        if WatchOneTap.asks(inAlert: inAlert, marks: marks, now: TimeInterval(now)) { return .sure(grams) }
         guard let step = log(.init(k: .carbs, a: grams, t: now), isNow: true) else { return .notKept }
         remember(step)
         WKInterfaceDevice.current().play(.success)
@@ -153,7 +164,7 @@ final class WatchModel {
     }
 
     func undoOneTap(_ last: WatchOneTap) {
-        guard Date.now.timeIntervalSince(tappedAt) > WatchForm.secondTap else { return }
+        guard WatchForm.isMeant(shown: tappedAt) else { return }
         guard post.undo(last.id, whose: whose) else { return sheet = .notKept }
         tapped = nil
         WKInterfaceDevice.current().play(.click)
@@ -182,11 +193,11 @@ final class WatchModel {
     }
     private static let again: Duration = .seconds(20)
 
-    private func take(_ data: Data, _ what: AgeNote.What) {
+    private func take(_ data: Data, _ what: AgeNote.What, _ asked: Date?) {
         guard box.keep(data) else { return }
         read = box.read()
         opensOn = box.opensOn ?? .overview
-        if let message { post.hear(message, atOnce: what != .queue) }
+        if let message { post.hear(message, asked: asked) }
         phone = .fine
         AgeNote.app(box).add(what, reading: reading)
         WidgetCenter.shared.reloadAllTimelines()

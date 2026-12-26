@@ -127,10 +127,7 @@ private struct ChoiceSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 if let why { Text(why.reason) }
-                Text(
-                    .watch(
-                        "With both, a turn of the crown brings your report and your treatments, and a tap on the graph opens it large."
-                    ))
+                Text(.watch("With both, a turn of the crown brings your report and your treatments."))
                 if why == nil { Text(.watch("A watch that isn't near changes when it is again.")) }
             }
         }

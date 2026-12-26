@@ -7,7 +7,8 @@ import Foundation
 /// The watch's end of the line to the iPhone, off the main thread.
 nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Sendable {
     enum News: Sendable {
-        case message(Data, AgeNote.What)
+        /// `asked`: when it was asked for; nil = it came by itself.
+        case message(Data, AgeNote.What, asked: Date?)
         /// Its word on what was pressed, by iOS's queue.
         case said(Data)
         /// It can be reached again.
@@ -39,11 +40,12 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
     func ask(opensOn: WatchOpensOn?) async -> WatchModel.Phone {
         var question: [String: any Sendable] = ["ask": WatchMessage.version]
         question[WatchMessage.opensOnKey] = opensOn?.rawValue
+        let asked = Date.now
         switch await tell(question, for: WatchMessage.key) {
         case .away: return .away
         case .locked: return .locked
         case .answer(let data):
-            if let data { heard(.message(data, .answer)) }
+            if let data { heard(.message(data, .answer, asked: asked)) }
             return .fine
         }
     }
@@ -73,13 +75,15 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
 
     /// Once the session is active, or after some seconds without.
     private func ready() async {
-        if WCSession.default.activationState == .activated { return }
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             let once = Once(done)
-            lock.withLock { waiting.append(once) }
-            queue.asyncAfter(deadline: .now() + Self.start) { once.say(()) }
-            // one that failed is tried again
-            queue.async { WCSession.default.activate() }
+            queue.async { [self] in
+                if WCSession.default.activationState == .activated { return once.say(()) }
+                lock.withLock { waiting.append(once) }
+                queue.asyncAfter(deadline: .now() + Self.start) { once.say(()) }
+                // one that failed is tried again
+                WCSession.default.activate()
+            }
         }
     }
 
@@ -110,7 +114,7 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
     func session(_ session: WCSession, didReceiveUserInfo info: [String: Any]) { take(info, .queue) }
 
     private func take(_ envelope: [String: Any], _ what: AgeNote.What) {
-        if let data = envelope[WatchMessage.key] as? Data { heard(.message(data, what)) }
+        if let data = envelope[WatchMessage.key] as? Data { heard(.message(data, what, asked: nil)) }
         if let data = envelope[WatchSaid.key] as? Data { heard(.said(data)) }
     }
 }

@@ -224,7 +224,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       with its arrow, never *138 …*; a decimal that can't fit a third drops a ring instead.
 - [ ] Settings › Alerts › *Separate alert notifications* (its icon a bell with a plus): on →
       a separate alert beside the glucose notification (ids 1000+), which carries no alert; its summary suggests it with
-      a watch app installed. Real watch (when one is paired): the separate alert buzzes the watch.
+      a watch app installed (Pebble: Q8b). Real watch (when one is paired): the separate alert buzzes the watch.
 
 ## Q5b Root status bar in a full row
 
@@ -434,6 +434,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
       reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
       / *16*.
+- [ ] Another app listens (#431; a real phone, a text dictated to a note): `ALERTS --es kinds low` as the first alert after Sukrara started,
+      a second one, and one with a sound for the low picked in Android's settings: `logcat -s SukraraDebug` says `SUKRARA` 3 to 5 s later,
+      heard once. Nobody listens: `ANDROID` and heard once each time, also with a picked sound shorter than a second, *Default notification
+      sound* (Android's settings) and *System sound* (Sukrara's). Once on a Samsung and once on a Xiaomi. With Android's *Vibrate only when
+      unlocked* on and the phone in use, dictating: `SUKRARA`, heard once (the emulator's Android 16 and 17 sound all the same).
+- [ ] *System sound* (#433): chosen for all alerts, then for one: *Play sound* and *Send a test alert* play the phone's notification sound,
+      and an alert does, once. The same after another phone notification sound was chosen in Android's settings, and with that one at *None*: Sukrara's own.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
@@ -485,6 +492,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`mSoundNotificationKey` = an alert's id, 1001 or up; never *Sensor ready*'s). In
       the shade *High glucose* never inside a bundle with *Sensor ready*; a real alert (`SYNTHETIC --ei cycle 135`) is
       removed with its group's summary once the curve is back in range (`--ei cycle 0`).
+- [ ] Two alerts in one moment (#427; emulator, the phone locked, its screen off): *No data* up (`SYNTHETIC --ei level 110 --ez frozen true`,
+      then the clock 40 min on), then `SYNTHETIC --ei level 45`: the page opens, and `dumpsys notification` lists 1001 beside the summary
+      1000 for the ring's 10 s. The same with *Separate alert notifications* on: 1001 stays up. Back in range (`--ei level 110`): neither
+      1000 nor any alert is left. `logcat -b events -s notification_cancel` never gives an alert the reason 12 (its group's summary was removed).
 - [ ] What stays on screen (#195, emulator, `SYNTHETIC --ei cycle 135`, a slow low): the alert's value follows the
       card without sound with every change of the value (`dumpsys notification --noredact`: the level alert's
       `android.text` matches the glucose notification's value, no new `mSoundNotificationKey`); stop the readings (`SYNTHETIC
@@ -628,6 +639,23 @@ a tap on it opens its dialog.
       values('minimed',946684800,'suspended','low')"`: opens at once, memory stays low.
 - [ ] `adb shell am crash app.mauri.sukrara`: monitoring is back by itself within a minute; `files/crash/crash-*.txt`
       (device-protected) has the crash.
+
+## Q8b Alerts on a Pebble
+
+A Pebble paired with Pebble's own app or Gravel, that app with *notification access* and its default settings; no Wear OS or Samsung watch app on
+the phone. A follower or synthetic data, never a made-up low on a phone somebody relies on.
+
+- [ ] Settings › Alerts: *Separate alert notifications* says "A watch app is on this phone: turn this on so your watch gets the alerts"; turned on, a
+      test alert reaches the watch.
+- [ ] A low of 20 minutes that moves (*Low* repeats every 5 min): the watch buzzes once for each ring of the phone and has one *Low* only; in
+      between, the phone's notification follows the glucose and the watch doesn't buzz. Count both. The same on a flat low.
+- [ ] On the watch: *Mute 30 min*, *Mute 1 h* and *Remind less*, none of which offers "Ok, Yes, No". *Mute 30 min*: the watch says "Muted", the alert
+      leaves it without another buzz, and *Lows muted* with **Unmute** is on the phone. *Dismiss*: gone on the phone too, back at the next ring.
+- [ ] Back in range, muted on the phone, swiped away on the phone: each takes it off the watch.
+- [ ] Out of reach over a ring, then back: the next ring arrives.
+- [ ] The same with Gadgetbridge (any watch), the phone's screen off (with it on Gadgetbridge sends nothing, unless told to): one buzz for each ring.
+- [ ] Two alerts on one reading (*Low* and *Falling fast*), a few times: both are up on the phone and on the watch.
+- [ ] A Wear OS watch, when one is paired: does an alert posted again with `FLAG_LOCAL_ONLY` stay on it? (docs/36 §15.3)
 
 ## Q9 Translations
 
@@ -2720,10 +2748,15 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       files `ages-app.txt` and `ages-face.txt` of the watch's App Group say how old the readings were.
 - [ ] ☐ Logging on the Apple Watch, beside the iPhone's log, with a made-up amount deleted afterwards: + → *Rapid*, the crown to an amount,
       *Log*: *Logged* comes with what it mutes, the iPhone has it once. *Undo* there takes it out of both. The crown slowly and quickly
-      with carbs: 1g and 5g. Double tap on the form logs nothing.
+      with carbs: 1g and 5g. Double tap on the form logs nothing. One more with the wrist lowered at once, raised after 3 minutes, and then
+      another: each has the minute of its press.
+- [ ] ☐ An alert on the Apple Watch: *15g* touched once logs nothing and opens the question; *Mute* opens the lengths, and the iPhone isn't muted
+      before one is chosen.
 - [ ] ☐ The same with the iPhone switched off, then five entries, one undone, one changed; the watch restarted; the iPhone on again: each is
       there once, with the time of its press, none that was undone. The *Log* complication never tells an older dose meanwhile.
 - [ ] ☐ At a low: *15g* in one tap, *Undo 15g* in its place for a quarter of an hour; with VoiceOver, with a wet finger, with the largest text.
+- [ ] ☐ The iPhone near, its log out of reach (a Nightscout site that is off): after 10 seconds the first page and the treatments say *Not saved
+      on your iPhone yet*, after 10 minutes the iPhone does, silently; both go once it is saved.
 - [ ] ☐ A pen read on the iPhone, the same dose logged on the watch: the question comes, *Don't Log* leaves one. A follower who may not add:
       + is grey and says why.
 

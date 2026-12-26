@@ -6019,6 +6019,40 @@
         }
       }
     },
+    "Added on top. With the multiplier at 0, it's all that counts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added on top. With the multiplier at 0, it's all that counts"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se suma al resultado. Con el multiplicador a 0, solo cuenta esto"
+          }
+        }
+      }
+    },
+    "With more days it changes more slowly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With more days it changes more slowly"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con más días cambia más despacio"
+          }
+        }
+      }
+    },
     "Not used with the multiplier at 0": {
       "extractionState": "manual",
       "localizations": {
@@ -6257,19 +6291,19 @@
         }
       }
     },
-    "At the bottom left. The Live Activity can have its own: Settings › Live Activity.": {
+    "At the bottom left: with little room, what needs you soonest stays. The Live Activity can have its own: Settings › Live Activity.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "At the bottom left. The Live Activity can have its own: Settings › Live Activity."
+            "value": "At the bottom left: with little room, what needs you soonest stays. The Live Activity can have its own: Settings › Live Activity."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abajo a la izquierda. La Actividad en directo puede tener lo suyo: Ajustes › Actividad en directo."
+            "value": "Abajo a la izquierda: si no caben todos, se queda lo que antes te necesita. La Actividad en directo puede tener lo suyo: Ajustes › Actividad en directo."
           }
         }
       }
@@ -6355,6 +6389,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Su color y su punta dicen cuánta insulina actúa y a qué ritmo llega más."
+          }
+        }
+      }
+    },
+    "Its colour and waves say how much insulin works, and how fast more comes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its colour and waves say how much insulin works, and how fast more comes."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su color y sus ondas dicen cuánta insulina actúa y a qué ritmo llega más."
+          }
+        }
+      }
+    },
+    "Its bottom left has no room for all of these: what needs you soonest stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its bottom left has no room for all of these: what needs you soonest stays."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abajo a la izquierda no caben todos: se queda lo que antes te necesita."
           }
         }
       }

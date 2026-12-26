@@ -14,6 +14,10 @@ struct BellPage: View {
         TimelineView(.periodic(from: PageClock.began, by: 15)) { time in
             let now = time.date.timeIntervalSince1970
             List {
+                if let at = model.bell?.asOf(isNear: model.phone == .fine) {
+                    Label("As of \(Clock.time(Date(timeIntervalSince1970: at)))", systemImage: "iphone.slash")
+                        .font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                }
                 ForEach(model.post.box.answers) { Unanswered(item: $0) }
                 if let bell = model.bell {
                     if !bell.isOn {
@@ -38,6 +42,8 @@ struct BellPage: View {
             }
         }
         .pageName(name.map { Text(verbatim: $0) } ?? Text("Alerts"))
+        // what is looked at now is asked for now
+        .task { await model.look() }
     }
 
     @ViewBuilder private func all(_ bell: WatchBell, _ now: TimeInterval) -> some View {
@@ -45,12 +51,12 @@ struct BellPage: View {
             if let all = bell.all, !all.isOver(at: now) {
                 Row(title: BellWords.muted(.all), line: BellWords.until(all), symbol: "bell.slash.fill")
                 Button("Unmute", systemImage: "bell") { model.answer(.unmute(.all), whose: bell.whose) }
-                Button("Change Time", systemImage: "clock") { model.sheet = .lengths(.all) }
+                Button("Change Time", systemImage: "clock") { model.sheet = .lengths(.all, whose: bell.whose) }
             } else {
                 if bell.sides.isEmpty {
                     Row(title: String(localized: "Alerts on"), line: nil, symbol: "bell.fill")
                 }
-                Button("Mute Alerts", systemImage: "bell.slash") { model.sheet = .lengths(.all) }
+                Button("Mute Alerts", systemImage: "bell.slash") { model.sheet = .lengths(.all, whose: bell.whose) }
             }
         } footer: {
             Text("Every alert on your iPhone, very low too")
@@ -103,12 +109,14 @@ private struct SideSection: View {
                 if isQuiet {
                     if case .muted = side.quiet {
                         Button("Unmute", systemImage: "bell") { answer(.unmute(side.side)) }
-                        Button("Change Time", systemImage: "clock") { model.sheet = .lengths(side.side) }
+                        Button("Change Time", systemImage: "clock") {
+                            model.sheet = .lengths(side.side, whose: bell.whose)
+                        }
                     } else {
                         Button("Alert Me Anyway", systemImage: "bell") { answer(.unmute(side.side)) }
                     }
                 } else {
-                    Button("Mute", systemImage: "bell.slash") { model.sheet = .lengths(side.side) }
+                    Button("Mute", systemImage: "bell.slash") { model.sheet = .lengths(side.side, whose: bell.whose) }
                 }
             }
         }
@@ -124,7 +132,7 @@ private struct Unanswered: View {
 
     var body: some View {
         Button {
-            model.sheet = .answer(item.id, item.act.what)
+            model.sheet = .answer(item.id, item.act.what, whose: item.act.whose)
         } label: {
             HStack(spacing: 8) {
                 if item.trouble == nil {
@@ -155,6 +163,8 @@ private struct Unanswered: View {
 /// *Mute*: how long, all in sight. No keyboard.
 struct MuteLengths: View {
     let side: WatchAct.Side
+    /// Those of the alert that was answered, or of the bell.
+    let whose: String?
     @Environment(WatchModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
 
@@ -177,7 +187,7 @@ struct MuteLengths: View {
 
     private func button(_ minutes: Int) -> some View {
         Button {
-            model.answer(.mute(side, minutes: minutes), whose: model.alertsOf)
+            model.answer(.mute(side, minutes: minutes), whose: whose)
         } label: {
             Text(verbatim: BellWords.length(minutes)).fontWeight(.semibold).lineLimit(2).minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)

@@ -6,10 +6,13 @@ import SukraraCore
 
 /// What an answer is made from: the same data the card, the Glucose Report and the Treatments window show.
 public struct AssistantFacts: Sendable {
-    /// Whose glucose it is, as its source says it; a source that names nobody is named itself.
+    /// Whose glucose it is, as its source says it.
     public enum Whose: Equatable, Sendable {
         case person(String)
+        /// The source names nobody, and it says enough by itself that it is another's.
         case source(String)
+        /// Another person's, whose name isn't known or isn't to be said.
+        case unnamed
     }
 
     /// Where `treatments` come from, so that *not known* is never told as *none*.
@@ -19,9 +22,10 @@ public struct AssistantFacts: Sendable {
         /// The source brings none (LibreLinkUp, Dexcom Share, Juggluco): they are only what was logged on this device.
         case here
         /// They come as the readings do (a followed Sukrara, MiniMed): with no reading, none either. `from`: since when, where
-        /// nothing from before comes (MiniMed); nil = all of them. `read`: what is stored there was read to its end since this
-        /// connection (`FollowerSnapshot.treatmentsRead`); until then the newest may still be on their way, however new the glucose is.
-        case arrives(from: TimeInterval? = nil, read: Bool)
+        /// nothing from before comes (MiniMed); nil = all of them. `upTo`: until when its answers spoke for them, where the glucose
+        /// may be newer (MiniMed); nil = as the readings. `read`: what is stored there was read to its end since this connection
+        /// (`FollowerSnapshot.treatmentsRead`); until then the newest may still be on their way, however new the glucose is.
+        case arrives(from: TimeInterval? = nil, upTo: TimeInterval? = nil, read: Bool)
         /// A Nightscout site's: from when to when they were read; nil = not yet.
         case site(ClosedRange<TimeInterval>?)
     }
@@ -35,6 +39,11 @@ public struct AssistantFacts: Sendable {
     public var readings: [Reading]
     public var treatments: [Treatment]
     public var log: Log
+    /// When this source took another's place: what was logged before is in that one's log, which nobody reads here. nil = there was
+    /// none.
+    public var began: TimeInterval?
+    /// All that followers who may add logged is here, or there are none of them.
+    public var added: Bool
     public var config: GraphConfig
     public var unit: GlucoseUnit
     /// THE night (`NightSettings`), in minutes of the day.
@@ -52,7 +61,8 @@ public struct AssistantFacts: Sendable {
 
     public init(
         whose: Whose?, ready: Bool = true, card: CardData, readings: [Reading], treatments: [Treatment],
-        log: Log, config: GraphConfig, unit: GlucoseUnit, night: (from: Int, to: Int),
+        log: Log, began: TimeInterval? = nil, added: Bool = true, config: GraphConfig, unit: GlucoseUnit,
+        night: (from: Int, to: Int),
         automaticInsulin: Bool = false, reason: String? = nil, clockBehind: Bool = false, zone: TimeZone = .current,
         words: CardWords = .current
     ) {
@@ -62,6 +72,8 @@ public struct AssistantFacts: Sendable {
         self.readings = readings
         self.treatments = treatments
         self.log = log
+        self.began = began
+        self.added = added
         self.config = config
         self.unit = unit
         self.night = night
@@ -91,6 +103,15 @@ public enum AssistantAnswer {
 
     /// Anything like the address of a site, a phone or a mailbox: whoever has a Nightscout site's may read it, so none is told.
     public static func hasAddress(_ s: String) -> Bool { s.contains(/\w\.\p{L}{2,}|\d\.\d+\.\d|\/\/|@|:\d{4}/) }
+
+    /// Whose glucose it is, as a sentence's own beginning: "Ana", "The person you follow"; nil = one's own.
+    public static func who(_ whose: AssistantFacts.Whose?, _ words: CardWords) -> String? {
+        switch whose {
+        case .person(let name), .source(let name): name
+        case .unnamed: words.sentence(AssistantWords.of(words).unnamed)
+        case nil: nil
+        }
+    }
 
     /// A low of the summary lasts at least this and ends with as long back in range (the international consensus of
     /// 2017 and 2019 on CGM metrics).
@@ -233,12 +254,13 @@ private struct Answers {
             .sorted { ($0.t, $0.id) > ($1.t, $1.id) }
         let gap = self.gap(from: TimeInterval(from))
         let head = "\(gap.said.map { "\($0) " } ?? "")\(title(own.treatments)), \(own.last(hours))"
+        let asOf = gap.asOf.map { ", \(own.asOf(time($0)))" } ?? ""
         let after = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
         guard !given.isEmpty else {
             guard let known = gap.known else {
                 return failed(gap.said ?? "", isOnItsWay ? own.askAgain : own.notKnown, title: own.treatments)
             }
-            return AssistantReply("\(head)\(known): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
+            return AssistantReply("\(head)\(known)\(asOf): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
         }
         let rows = given.map { A11y.logged($0.k.rawValue, amount: $0.a, at: dayTime($0.t), words: w) }
         let totals = AssistantQuestion.kinds.compactMap { k -> String? in
@@ -250,45 +272,62 @@ private struct Answers {
                 A11y.logged(k.rawValue, amount: (sum * 10).rounded() / 10, at: "", words: w).drop { ", ".contains($0) })
         }
         return AssistantReply(
-            "\(head)\(gap.said == nil ? "" : ", \(own.asFar)"), \(own.newestFirst): \(rows.joined(separator: "; ")). \(gap.said == nil ? own.total : own.totalOfThese): \(totals.joined(separator: ", ")).\(after)"
+            "\(head)\(asOf)\(gap.said == nil ? "" : ", \(own.asFar)"), \(own.newestFirst): \(rows.joined(separator: "; ")). \(gap.said == nil ? own.total : own.totalOfThese): \(totals.joined(separator: ", ")).\(after)"
         )
     }
 
     /// More of the log may come at any moment.
-    private var isOnItsWay: Bool { if case .arrives(_, read: false) = f.log { true } else { false } }
+    private var isOnItsWay: Bool {
+        switch f.log {
+        case .here: false
+        case .arrives(_, _, read: false): true
+        case .own, .arrives, .site: !f.added
+        }
+    }
 
     /// What isn't known of the treatments since `from`: `said` before anything else in the answer, `known` the part of that
-    /// time an empty list speaks of. `known` nil: none of it, so an empty list is no answer.
-    private func gap(from: TimeInterval) -> (said: String?, known: String?) {
-        var (start, end) = (from, now)
+    /// time an empty list speaks of. `known` nil: none of it, so an empty list is no answer. `asOf`: up to when all is known while
+    /// nothing is missing for longer than usual: what was given in the last minutes may still be on its way.
+    private func gap(from: TimeInterval) -> (said: String?, known: String?, asOf: TimeInterval?) {
+        var (start, end) = (max(from, f.began ?? from), now)
+        var asOf: TimeInterval?
         var said: [String] = []
         switch f.log {
         case .own: break
-        case .here: return (own.elsewhere, nil)
-        case .site(nil): return (own.siteUnread, nil)
-        case .arrives(_, read: false):
-            // the one missing may be older than the last reading: this speaks for no part of the time
-            return ((isCurrent ? "" : "\(silent). ") + own.onTheirWay, nil)
-        case .arrives(let first, read: true):
-            start = max(from, first ?? from)
+        case .here: return (own.elsewhere, nil, nil)
+        case .site(nil): return (own.siteUnread, nil, nil)
+        case .arrives(_, _, read: false): if !isCurrent { said.append("\(silent).") }
+        case .arrives(let first, let last, read: true):
+            start = max(start, first ?? start)
+            asOf = min(newest ?? now, last ?? now)
             if !isCurrent {
                 end = newest ?? 0
                 said.append(noReading)
+            } else if let last, isLate(last) {
+                end = last
+                said.append(own.after(moment(last)))
             }
         case .site(let read?):
-            start = max(from, read.lowerBound)
-            // they are read again with every reading, so as late as one may be
-            let late = now - read.upperBound > f.card.latest?.staleAge ?? Freshness.staleS
+            start = max(start, read.lowerBound)
+            asOf = read.upperBound
             let readings = isCurrent ? now : newest ?? 0
-            end = min(readings, late ? read.upperBound : now)
+            end = min(readings, isLate(read.upperBound) ? read.upperBound : now)
             if end < now { said.append(end < readings ? own.siteSince(moment(end)) : noReading) }
         }
+        // the one missing may be older than the last reading: then this speaks for no part of the time
+        if isOnItsWay { said.append(own.onTheirWay) }
         if start > from { said.append(own.before(moment(start))) }
-        guard !said.isEmpty else { return (nil, "") }
+        if end < now || isOnItsWay { asOf = nil }
+        guard !said.isEmpty else { return (nil, "", asOf) }
         let known = [start > from ? own.from(moment(start)) : nil, end < now ? own.upTo(moment(end)) : nil]
             .compactMap { $0 }.joined(separator: " ")
-        return (said.joined(separator: " "), end > start ? (known.isEmpty ? "" : ", \(known)") : nil)
+        return (
+            said.joined(separator: " "), !isOnItsWay && end > start ? (known.isEmpty ? "" : ", \(known)") : nil, asOf
+        )
     }
+
+    /// Treatments are read again with every reading: so as late as one may be.
+    private func isLate(_ read: TimeInterval) -> Bool { now - read > f.card.latest?.staleAge ?? Freshness.staleS }
 
     /// "No reading has come from Anna since Dec 26 12:34, so …".
     private var noReading: String { silent + (newest == nil ? "" : own.soMissing) + "." }
@@ -298,6 +337,7 @@ private struct Answers {
         let who: String? =
             switch f.whose {
             case .person(let name), .source(let name): line(name).isEmpty ? nil : line(name)
+            case .unnamed: own.unnamed
             case nil: nil
             }
         return own.silent(who, newest.map { moment($0) })
@@ -315,6 +355,7 @@ private struct Answers {
         switch f.whose {
         case .person(let name) where !line(name).isEmpty: return what.of(line(name))
         case .source(let name) where !line(name).isEmpty: return what.from(line(name))
+        case .unnamed: return what.unnamed
         default: return what.plain
         }
     }
@@ -367,16 +408,19 @@ private struct Answers {
 /// The errors are contracts/assistants/actions.json's.
 struct AssistantWords: Sendable {
     struct Title: Sendable {
-        let plain: String
+        let plain, unnamed: String
         let of, from: @Sendable (String) -> String
     }
     let glucose, treatments: Title
+    /// Another person whose name isn't said, inside a sentence.
+    let unnamed: String
     let noValue, noReadings, notReady, askAgain, clock: String
     /// Whole sentences of what isn't known of the treatments. The list after one is `asFar`; with nothing in it, it speaks only
     /// of the time that is known (`from`, `upTo`).
     let silent: @Sendable (_ who: String?, _ moment: String?) -> String
     let soMissing: String
-    let siteSince, before, from, upTo: @Sendable (_ moment: String) -> String
+    let siteSince, before, after, from, upTo: @Sendable (_ moment: String) -> String
+    let asOf: @Sendable (_ time: String) -> String
     let elsewhere, siteUnread, onTheirWay, notKnown, asFar: String
     let measured: @Sendable (_ time: String) -> String
     let periods: [AssistantQuestion.Period: String]
@@ -395,10 +439,13 @@ struct AssistantWords: Sendable {
     static func of(_ w: CardWords) -> AssistantWords { w.language == "es" ? es : en }
 
     static let en = AssistantWords(
-        glucose: Title(plain: "Glucose", of: { "\($0)'s glucose" }, from: { "Glucose from \($0)" }),
+        glucose: Title(
+            plain: "Glucose", unnamed: "Glucose of the person you follow", of: { "\($0)'s glucose" },
+            from: { "Glucose from \($0)" }),
         treatments: Title(
-            plain: "Treatments logged", of: { "\($0)'s logged treatments" },
-            from: { "Treatments logged (glucose from \($0))" }),
+            plain: "Treatments logged", unnamed: "Logged treatments of the person you follow",
+            of: { "\($0)'s logged treatments" }, from: { "Treatments logged (glucose from \($0))" }),
+        unnamed: "the person you follow",
         noValue: "Sukrara has no current glucose value.", noReadings: "There are no readings in that period.",
         notReady: "Sukrara has read nothing yet.", askAgain: "Ask again in a moment",
         clock:
@@ -409,7 +456,9 @@ struct AssistantWords: Sendable {
         },
         soMissing: ", so what was logged since then may be missing",
         siteSince: { "Nightscout's treatments were last read on \($0), so what was logged since then may be missing." },
-        before: { "What was logged before \($0) may be missing." }, from: { "from \($0)" }, upTo: { "up to \($0)" },
+        before: { "What was logged before \($0) may be missing." },
+        after: { "What was logged since \($0) may be missing." }, from: { "from \($0)" }, upTo: { "up to \($0)" },
+        asOf: { "as of \($0)" },
         elsewhere: "What is logged in other apps or on other devices doesn't come here.",
         siteUnread: "Nightscout's treatments haven't been read yet.",
         onTheirWay: "What was logged may not all have arrived yet, so the newest may be missing.",
@@ -439,10 +488,13 @@ struct AssistantWords: Sendable {
         ])
 
     static let es = AssistantWords(
-        glucose: Title(plain: "Glucosa", of: { "Glucosa de \($0)" }, from: { "Glucosa de \($0)" }),
+        glucose: Title(
+            plain: "Glucosa", unnamed: "Glucosa de la persona a la que sigues", of: { "Glucosa de \($0)" },
+            from: { "Glucosa de \($0)" }),
         treatments: Title(
-            plain: "Tratamientos registrados", of: { "Tratamientos registrados de \($0)" },
-            from: { "Tratamientos registrados (glucosa de \($0))" }),
+            plain: "Tratamientos registrados", unnamed: "Tratamientos registrados de la persona a la que sigues",
+            of: { "Tratamientos registrados de \($0)" }, from: { "Tratamientos registrados (glucosa de \($0))" }),
+        unnamed: "la persona a la que sigues",
         noValue: "Sukrara no tiene un valor de glucosa actual.", noReadings: "No hay lecturas en ese periodo.",
         notReady: "Sukrara aún no ha leído nada.", askAgain: "Pregunta otra vez en un momento",
         clock:
@@ -456,8 +508,9 @@ struct AssistantWords: Sendable {
         siteSince: {
             "Los tratamientos de Nightscout se leyeron por última vez el \($0), así que puede faltar lo registrado desde entonces."
         },
-        before: { "Puede faltar lo registrado antes del \($0)." }, from: { "desde el \($0)" },
-        upTo: { "hasta el \($0)" },
+        before: { "Puede faltar lo registrado antes del \($0)." },
+        after: { "Puede faltar lo registrado desde el \($0)." }, from: { "desde el \($0)" },
+        upTo: { "hasta el \($0)" }, asOf: { "hasta las \($0)" },
         elsewhere: "Lo que se registra en otras apps o en otros dispositivos no llega aquí.",
         siteUnread: "Los tratamientos de Nightscout aún no se han leído.",
         onTheirWay: "Puede que aún no haya llegado todo lo registrado, así que puede faltar lo más reciente.",

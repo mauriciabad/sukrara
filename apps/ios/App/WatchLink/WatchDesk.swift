@@ -63,6 +63,8 @@ final class WatchDesk {
     static let sameClock: TimeInterval = 90
     /// Whoever pressed it is looking at the watch no more.
     static let looks: TimeInterval = 60
+    /// What only waits is said later (s): a site that is away for a moment is no news.
+    static let waits: TimeInterval = 600
 
     private let app: App
     private let clock: any TimeSource
@@ -73,6 +75,10 @@ final class WatchDesk {
     private let note: (String, UNMutableNotificationContent?) async -> Void
     private var done: [String: Done]
     private var turn: Task<Void, Never>?
+    /// Doses that couldn't be saved yet: the watch asks again, but only while Sukrara is open there.
+    private var late: [String: WatchAct] = [:]
+    /// Those of them that were said.
+    private var told: Set<String> = []
     /// When the watch's own answers were done here: they are no news to the ones that follow in the same parcel.
     private var own: [ClosedRange<Date>] = []
 
@@ -132,10 +138,16 @@ final class WatchDesk {
         if let over = done[act.id] {
             // saved, and deleted on the iPhone before the watch heard of it
             if case .saved = over.outcome, app.log().contains(where: { $0.id == act.id && $0.del }) { return .gone }
+            // how the alerts stand now, not how they stood back then
+            if case .alerts = over.outcome, over.whose == app.whose() { return .alerts(app.bell()) }
             return over.outcome
         }
         guard UUID(uuidString: act.id)?.uuidString.lowercased() == act.id else { return .refused(.notPossible) }
-        if let lasts = act.lasts, clock.now.timeIntervalSince1970 - act.at > lasts { return .refused(.tooLate) }
+        if let lasts = act.lasts {
+            let age = clock.now.timeIntervalSince1970 - act.at
+            // one from the future comes from a clock that goes ahead: hours old, it would pass for new
+            if age > lasts || age < -Self.sameClock { return .refused(.tooLate) }
+        }
         return await perform(act)
     }
 
@@ -388,23 +400,43 @@ final class WatchDesk {
     /// A dose that was pressed long ago and isn't saved is said, silently: the person believes it is.
     private func tell(_ outcome: WatchSaid.Outcome, of act: WatchAct) async {
         guard case .log(let entry, _) = act.what else {
-            if case .undo(let id) = act.what { await note(Self.id + "." + id, nil) }
+            if case .undo(let id) = act.what {
+                late[id] = nil
+                await note(Self.id + "." + id, nil)
+            }
             return
         }
-        let id = Self.id + "." + act.id
+        late[act.id] = nil
         switch outcome {
         case .pens, .refused:
             guard clock.now.timeIntervalSince1970 - act.at > Self.looks else { return }
-            let content = UNMutableNotificationContent()
-            content.title = QuickWords.notSaved(Treatment(k: entry.k, a: entry.a, t: entry.t, u: 0, o: .phone))
-            content.body = QuickWords.answerOnWatch
-            content.sound = nil
-            content.interruptionLevel = .active
-            content.threadIdentifier = Self.id
-            await note(id, content)
-        case .saved, .done, .gone, .alerts: await note(id, nil)
-        case .later: break
+            await note(Self.id + "." + act.id, notSaved(entry, QuickWords.answerOnWatch))
+        case .saved, .done, .gone, .alerts: await note(Self.id + "." + act.id, nil)
+        case .later:
+            guard !told.contains(act.id) else { return }
+            late[act.id] = act
+            await remind()
         }
+    }
+
+    /// Those that still wait after a while. Also asked with each reading, for the watch app is closed by then.
+    func remind() async {
+        for (id, act) in late where clock.now.timeIntervalSince1970 - act.at > Self.waits {
+            late[id] = nil
+            told.insert(id)
+            guard case .log(let entry, _) = act.what else { continue }
+            await note(Self.id + "." + id, notSaved(entry, QuickWords.waitsOnWatch))
+        }
+    }
+
+    private func notSaved(_ entry: WatchAct.Entry, _ body: String) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = QuickWords.notSaved(Treatment(k: entry.k, a: entry.a, t: entry.t, u: 0, o: .phone))
+        content.body = body
+        content.sound = nil
+        content.interruptionLevel = .active
+        content.threadIdentifier = Self.id
+        return content
     }
 }
 

@@ -312,12 +312,12 @@
         }
       }
     },
-    "With both, a turn of the crown brings your report and your treatments, and a tap on the graph opens it large." : {
+    "With both, a turn of the crown brings your report and your treatments." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En ambas, un giro de la corona lleva a tu informe y a tus tratamientos, y un toque en la gráfica la abre en grande."
+            "value" : "En ambas, un giro de la corona lleva a tu informe y a tus tratamientos."
           }
         }
       }

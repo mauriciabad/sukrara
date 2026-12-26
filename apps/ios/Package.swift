@@ -33,6 +33,7 @@ let package = Package(
             exclude: ["Live/Live.swift", "Mac/FlowLine.swift", "Texts/es.lproj"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
+                "Outside/AlertAnswers.swift",
                 "Outside/LookNotice.swift", "Outside/LockedStart.swift",
                 "Outside/SensorNotices.swift",
                 "Nearby/NearbyFacts.swift", "Nearby/NearbyPeripheral.swift", "Sending",
@@ -44,7 +45,8 @@ let package = Package(
                 "WatchLink/WatchMessage.swift", "WatchLink/WatchBox.swift", "WatchLink/AgeNote.swift",
                 "WatchLink/WatchPace.swift", "WatchLink/WatchFeed.swift", "WatchLink/WatchAct.swift",
                 "WatchLink/WatchOutbox.swift", "WatchLink/WatchPost.swift", "WatchLink/WatchDesk.swift",
-                "WatchLink/WatchOffer.swift", "WatchLink/WatchForm.swift", "WatchLink/WatchBell.swift",
+                "WatchLink/WatchOffer.swift", "WatchLink/WatchForm.swift", "WatchLink/DoseWords.swift",
+                "WatchLink/WatchBell.swift",
                 "WatchLink/WristAlert.swift", "WatchLink/WristAnswers.swift",
                 "Debug/DebugScene.swift",
                 "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",

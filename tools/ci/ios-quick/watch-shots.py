@@ -112,10 +112,6 @@ def main():
                         before = now
                         time.sleep(0.8)
                     os.kill(pid, 0)
-                    if page.startswith(("graph", "bell-pushed")):
-                        said = subprocess.run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "8s", "--info", "--debug", "--style", "compact",
-                                               "--predicate", 'subsystem == "com.apple.SwiftUI"'], capture_output=True, text=True, timeout=90).stdout
-                        open(path[:-4] + ".log.txt", "w").write(said[-60000:])
                     busy = used(pid)
                     time.sleep(0.5)
                     busy = used(pid) - busy

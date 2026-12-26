@@ -5,8 +5,7 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// The first page, always at now: *am I all right, and why*, or the number alone, as the person chose (`WatchOpensOn`). A tap on its
-/// graph opens the one that goes back.
+/// The first page, always at now: *am I all right, and why*, or the number alone, as the person chose (`WatchOpensOn`).
 struct OverviewPage: View {
     let card: WidgetSnapshot
     @Environment(WatchModel.self) private var model
@@ -14,7 +13,6 @@ struct OverviewPage: View {
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        let _ = Self._logChanges()
         TimelineView(.periodic(from: PageClock.began, by: isDimmed ? 60 : 5)) { time in
             // the watch draws a lowered wrist about once a minute: the value has its time then
             let data = isDimmed ? card.said(at: time.date) : card.data(at: time.date)
@@ -24,14 +22,14 @@ struct OverviewPage: View {
                     Text("Raise your wrist").font(.footnote).foregroundStyle(.secondary)
                     Spacer()
                 } else {
-                    FirstCard(opensOn: model.opensOn, card: card, data: data, isDimmed: isDimmed) {
-                        model.looksBack = true
-                    }
+                    // without `openGraph` (`model.looksBack = true`): opened from here, `GraphPage` draws without an end, and why isn't
+                    // known. It would empty the battery (#425)
+                    FirstCard(opensOn: model.opensOn, card: card, data: data, isDimmed: isDimmed)
                     if !isDimmed, let note = note(time.date) {
                         Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(
                             horizontal: false, vertical: true)
                     }
-                    if !isDimmed { WaitsHere(model: model) }
+                    if !isDimmed { WaitsHere(model: model, now: time.date) }
                 }
                 Foot(card: card)
             }

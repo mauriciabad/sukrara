@@ -88,11 +88,9 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         let pick = SoundLibrary.pick(kind, rules, using: &numbers)
         let file: String? = if case .pack(let name) = pick { sounds?.install(name) } else { nil }
         stopTryingAlert()
-        if isAlarm, pick != .none, await atMost(3, { [rings] in await rings.alarms() })?.allowed == true {
-            let id = Self.newTryID()
-            tried.append(id)
-            let alarm = AlarmToSet(id: id, at: .now.addingTimeInterval(seconds), title: title, sound: file)
-            if (try? await rings.setAlarm(alarm, orElse: nil)) != nil { return }
+        if isAlarm, pick != .none, rings.alarmsAllowed {
+            let alarm = AlarmToSet(id: Self.tryID, at: .now.addingTimeInterval(seconds), title: title, sound: file)
+            if (try? await rings.setAlarm(alarm)) != nil { return }
         }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -109,23 +107,13 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func stopTryingAlert() {
-        let ids = tried
-        tried = []
-        Task.immediate { await rings.endAlarms(ids) }
+        rings.endAlarm(Self.tryID)
         rings.takeAway([Self.tryNote])
     }
 
-    /// Those that may still come or ring: tried twice, it rings once.
-    private var tried: [UUID] = []
-
     private static let tryNote = "test"
-    /// The center leaves it alone (`isTry`).
-    private static func newTryID() -> UUID {
-        var id = UUID().uuid
-        (id.0, id.1, id.2, id.3, id.4, id.5) = (0x5A, 0xC4, 0, 0, 0, 0)
-        return UUID(uuid: id)
-    }
-    nonisolated static func isTry(_ id: UUID) -> Bool { id.uuidString.hasPrefix("5AC40000-0000-") }
+    /// Always the same one: tried twice, it rings once. The center leaves it alone.
+    nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
 
     /// *Open* on the alarm `id`: silent as after *Stop*, and somebody is there.
     func alarmOpened(_ id: UUID?) async {
@@ -255,28 +243,13 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
-        if a.isSensorEnded { return tell { $0.sensorEndedSeen() } }
+        if a.isSensorEnded { return tell { [self] in center?.sensorEndedAnswered(a.action, by: $0) } }
         if let pump = a.pump {
             if a.isSeen { tell { $0.pumpSeen(pump) } }
             return
         }
         guard let side = a.side.flatMap(AlertSide.init(rawValue:)) else { return }
-        // whoever answers an alert has heard it (last: the rules first take what iOS rang meanwhile as rung)
-        defer {
-            tell { [self] in center?.showAgain(besides: side, by: $0) }
-            center?.alarmAnswered(of: side)
-        }
-        if a.isSeen {
-            if let firing = a.firing { tell { $0.dismissed(side, firing: firing) } }
-            return
-        }
-        if a.action == AlertNotificationIDs.treatmentAction { return tell { $0.perform(.treatment(side)) } }
-        tell { alerts in
-            if let action = Notifier.action(
-                actionID: a.action, side: side.rawValue, typed: a.typed, settings: alerts.settings)
-            {
-                alerts.perform(action)
-            }
-        }
+        let answer = AlertAnswer(action: a.action, side: side, firing: a.firing, typed: a.typed)
+        tell { [self] in center?.answered(answer, by: $0) }
     }
 }

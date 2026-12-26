@@ -99,7 +99,6 @@
     <string name="st_sensor_ended_alert_summary">When its readings stop after its end. Sounds like No data</string>
     <string name="st_sensor_ended_alert_quiet_summary">When its readings stop after its end. No sound while No data is off</string>
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
-    <string name="st_rings_sensor_here">Your pump doesn\'t get this sensor\'s glucose</string>
     <string name="st_pump_alarms_title">Their pump</string>
     <string name="st_pump_alarms_footer">Their pump already alerts them. These alert you here; the first three mean insulin isn\'t going in.</string>
     <string name="st_pump_alarm_pump_stopped">Insulin stopped</string>
@@ -121,6 +120,7 @@
     <string name="st_shuffle_summary">A different sound of the pack each time</string>
     <string name="st_notification_settings">Notification settings</string>
     <string name="st_alerts_separate">Separate alert notifications</string>
+    <string name="st_alerts_separate_keywords">watch, smartwatch, Wear OS, Galaxy Watch, Pebble, Gravel, Gadgetbridge</string>
     <string name="st_alerts_separate_on">Each alert is also its own notification, apart from the glucose one. Watches and other connected devices get only these</string>
     <string name="st_alerts_separate_off">Alerts ring in the glucose notification. Watches and other connected devices don\'t get it</string>
     <string name="st_alerts_separate_suggested">A watch app is on this phone: turn this on so your watch gets the alerts</string>

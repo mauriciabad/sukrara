@@ -65,16 +65,16 @@ struct LowCarbs: View {
     let model: WatchModel
     /// The card asks for carbs at that time.
     let isLow: (Date) -> Bool
-    /// Under an alert they have the whole width.
-    var isWide = false
+    /// Under an alert they have the whole width, and only ask.
+    var isInAlert = false
     let log: (Double) -> Void
 
     var body: some View {
         TimelineView(.periodic(from: PageClock.began, by: 5)) { time in
-            switch model.oneTapOffer(isLow: isLow(time.date), at: time.date) {
+            switch model.oneTapOffer(isLow: isLow(time.date), at: time.date, inAlert: isInAlert) {
             case .none: EmptyView()
             case .amounts:
-                HStack(spacing: isWide ? 8 : 4) {
+                HStack(spacing: isInAlert ? 8 : 4) {
                     ForEach(WatchOneTap.amounts, id: \.self) { grams in
                         capsule {
                             log(grams)
@@ -97,20 +97,36 @@ struct LowCarbs: View {
     private func capsule(_ action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button(action: action) {
             label().font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).fixedSize()
-                .padding(.horizontal, 8).frame(minWidth: 40, maxWidth: isWide ? .infinity : nil, minHeight: 40)
+                .padding(.horizontal, 6)
+                .frame(
+                    minWidth: 38, maxWidth: isInAlert ? .infinity : nil, minHeight: isInAlert ? 40 : 34
+                )
                 .foregroundStyle(WatchWords.colour(.carbs))
                 .background(WatchWords.colour(.carbs).opacity(0.25), in: .capsule)
         }
         .buttonStyle(.plain)
+        // the foot has one height, and four buttons beside each other on the smallest watch
+        .dynamicTypeSize(...(isInAlert ? DynamicTypeSize.accessibility5 : .large))
     }
 }
 
 /// What the person has to know about something that was pressed here, over the foot: it isn't saved, or not on the iPhone yet.
 struct WaitsHere: View {
     let model: WatchModel
+    let now: Date
 
     var body: some View {
-        if let trouble = model.post.box.logTroubles.first {
+        if model.post.box.hasUnread {
+            Button {
+                model.sheet = .unread
+            } label: {
+                Label("Look at your log", systemImage: "exclamationmark.triangle.fill").font(
+                    .footnote.weight(.semibold)
+                )
+                .foregroundStyle(.yellow)
+            }
+            .buttonStyle(.plain)
+        } else if let trouble = model.post.box.logTroubles.first {
             Button {
                 model.sheet = .trouble(trouble.id)
             } label: {
@@ -120,8 +136,8 @@ struct WaitsHere: View {
                 .foregroundStyle(.yellow).lineLimit(2).multilineTextAlignment(.leading)
             }
             .buttonStyle(.plain)
-        } else if model.phone != .fine, !model.post.box.logWaiting.isEmpty {
-            Label("Not on your iPhone yet", systemImage: "applewatch").font(.footnote).foregroundStyle(.secondary)
+        } else if !model.late(now).isEmpty {
+            Label("Not saved on your iPhone yet", systemImage: "applewatch").font(.footnote).foregroundStyle(.secondary)
                 .lineLimit(2)
         }
     }

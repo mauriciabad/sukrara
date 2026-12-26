@@ -21,7 +21,11 @@ struct NumberSection: View {
     /// The number with its unit, as a choice of the list.
     let shown: (Double) -> String
     @Binding var level: Double
+    /// What it does, for one whose name doesn't say it all.
+    var about: String?
     let greyed: Greyed?
+    /// Why it is greyed, under it: for when nothing near it says so.
+    var saysWhy = false
     @State private var isCustom = false
     @State private var typed = ""
     @FocusState private var isTyping: Bool
@@ -72,15 +76,13 @@ struct NumberSection: View {
         } header: {
             if greyed == nil { name }
         } footer: {
-            if !spec.custom {
-                EmptyView()
-            } else if isWrong {
-                Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
-                    .foregroundStyle(.low)
-            } else if entry.isNarrowed, isBetweenAlerts {
-                Text("In \(unitName), from \(limits.min) to \(limits.max). It can't pass the alerts next to it.")
+            if let about {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: about)
+                    below
+                }
             } else {
-                Text("In \(unitName), from \(limits.min) to \(limits.max).")
+                below
             }
         }
         .onAppear { typed = text(level) }
@@ -88,6 +90,22 @@ struct NumberSection: View {
         // another one is in force: picked above, the wearer's, or this one couldn't be kept
         .onChange(of: level) { if !isTyping { typed = text(level) } }
         .onChange(of: unit) { typed = text(level) }
+    }
+
+    /// Why it is greyed, what was typed wrong, or from what to what it goes.
+    @ViewBuilder private var below: some View {
+        if let greyed, saysWhy || !spec.custom {
+            Text(greyed.reason)
+        } else if !spec.custom {
+            EmptyView()
+        } else if isWrong {
+            Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
+                .foregroundStyle(.low)
+        } else if entry.isNarrowed, isBetweenAlerts {
+            Text("In \(unitName), from \(limits.min) to \(limits.max). It can't pass the alerts next to it.")
+        } else {
+            Text("In \(unitName), from \(limits.min) to \(limits.max).")
+        }
     }
 
     private var name: Text { Text(title, tableName: table) }

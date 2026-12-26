@@ -69,6 +69,14 @@ nonisolated struct WatchBell: Codable, Equatable, Sendable {
     func side(_ side: WatchAct.Side) -> Side? { sides.first { $0.side == side } }
     func isAllMuted(at now: TimeInterval) -> Bool { all.map { !$0.isOver(at: now) } ?? false }
 
+    /// Nothing of `side` rings now, or of all of them: what is said of an answer, however late that comes.
+    func isMuted(_ side: WatchAct.Side, at now: TimeInterval) -> Bool {
+        side == .all ? isAllMuted(at: now) : self.side(side)?.isQuiet(at: now) ?? false
+    }
+
+    /// Since when nobody has said more; nil = the iPhone is there, and it is so now.
+    func asOf(isNear: Bool) -> TimeInterval? { isNear ? nil : at }
+
     /// The bell is struck through.
     func isAnyMuted(at now: TimeInterval) -> Bool {
         !isOn || isAllMuted(at: now) || sides.contains { $0.isQuiet(at: now) }

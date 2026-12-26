@@ -9,11 +9,18 @@ import UniformTypeIdentifiers
 struct ImportPlaceRows: View {
     @Environment(AppModel.self) private var model
 
+    private var careLink: LocalizedStringResource {
+        guard let days = model.fileDesk?.careLinkDays, days.access == .open else {
+            return .history("The last 90 days, from its file")
+        }
+        return CareLinkDaysWords.head(days.state)
+    }
+
     var body: some View {
         NavigationLink {
             CareLinkFileView()
         } label: {
-            TitleAndLine(.history("From CareLink"), .history("The last 90 days, from its file"))
+            TitleAndLine(.history("From CareLink"), careLink)
         }
         NavigationLink {
             TidepoolImportView()
@@ -55,9 +62,11 @@ struct CareLinkFileView: View {
 
     var body: some View {
         let why = Greyed.accounts(model, model.fileDesk?.engine != nil)
+        let days = model.fileDesk?.careLinkDays
         List {
+            if let days { CareLinkDaysSection(desk: days) }
             Section {
-                if model.source.kind == .careLink, model.source.person == .yours {
+                if days == nil, model.source.kind == .careLink, model.source.person == .yours {
                     Text(
                         .history(
                             "While CareLink is your source, its last 24 hours come by themselves. Older days, or another pump's, come with this file."
@@ -67,6 +76,8 @@ struct CareLinkFileView: View {
                 step(2, .history("Reports › Custom: from \(since) to today."))
                 step(3, .history("Data export (CSV), at the bottom."))
                 step(4, .history("Save the file, then choose it here."))
+            } header: {
+                Text(.history("From Its File"))
             } footer: {
                 Text(
                     .history(

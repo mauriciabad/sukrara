@@ -51,6 +51,11 @@ nonisolated struct WristNote: Equatable, Sendable {
         static let less = "app.mauri.sukrara.alert.remindLess"
         static let usual = "app.mauri.sukrara.alert.remindAsUsual"
         static let mute = "app.mauri.sukrara.alert.mute"
+
+        /// The wrist's own, which the iPhone doesn't know: should watchOS bring one there after all, it mutes nothing.
+        static let wristLess = "app.mauri.sukrara.wrist.repeatLess"
+        static let wristUsual = "app.mauri.sukrara.wrist.repeatAsUsual"
+        static let wristMute = "app.mauri.sukrara.wrist.mute"
     }
 
     /// Every category an alert comes with: an alert's own three, each with what is added for the treatment, for its field, for
@@ -77,6 +82,9 @@ nonisolated struct WristNote: Equatable, Sendable {
         alert = (info[WristAlert.key] as? Data).flatMap(WristAlert.read)
     }
 
+    /// Whose alert it is: what is pressed under it is for them, whoever the iPhone shows by now. Without the card, whoever the bell is about.
+    func whose(_ bell: WatchBell?) -> String? { alert?.whose ?? bell?.whose }
+
     var isVeryLow: Bool { kind == "very_low" }
     /// 15g and 20g: at one's own low.
     var offersCarbs: Bool { side == .low && alert?.inOneTap == true }
@@ -84,7 +92,19 @@ nonisolated struct WristNote: Equatable, Sendable {
     var card: WidgetSnapshot? { side == .noData ? nil : alert?.card }
 
     /// What the wrist offers under the look, of what the iPhone's notification has.
-    enum Answer: Equatable, Sendable { case treatment, less, usual, mute }
+    enum Answer: Equatable, Sendable, CaseIterable {
+        case treatment, less, usual, mute
+
+        /// Its action's.
+        var id: String {
+            switch self {
+            case .treatment: Name.treatment
+            case .less: Name.wristLess
+            case .usual: Name.wristUsual
+            case .mute: Name.wristMute
+            }
+        }
+    }
 
     /// In the order of the wrist: a double tap takes the first. What opens a page on the iPhone isn't here.
     static func answers(_ given: [String]) -> [Answer] {

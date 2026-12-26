@@ -14,6 +14,7 @@ final class ThisPhone: NSObject, Phone {
     private var lastAlarms: AlarmManager.AuthorizationState?
     private var lastRadio: CBManagerAuthorization?
     private static let line = IOSLine("permissions")
+    private static let alarms = IOSLine("alarms-permission")
     private var radio: CBCentralManager?
     private var asked: CheckedContinuation<Void, Never>?
 
@@ -33,7 +34,7 @@ final class ThisPhone: NSObject, Phone {
             }
         // no answer: as it was
         lastAlarms =
-            await atMost(3) { await IPhoneRings.line.ask { AlarmManager.shared.authorizationState } } ?? lastAlarms
+            await atMost(3) { await Self.alarms.ask { AlarmManager.shared.authorizationState } } ?? lastAlarms
         facts.alarms =
             switch lastAlarms {
             case .denied: .denied

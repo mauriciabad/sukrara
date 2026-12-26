@@ -410,12 +410,13 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     Android 16 never for an update of the glucose notification, which is always there), the glucose notification shows
     the alert silently and carries it on once that one goes (a Mute or a swipe takes it at once). Two groups: the ring
     that is due in front, the other a line (*Also: Falling fast*); two rings on one reading keep the one that must be
-    heard in front, on its channel (the other would be muted by Android anyway). **Separate alert notifications** (Settings ›
+    heard in front, on its channel (the other would be muted by Android anyway); where they are notifications of their own both stay
+    (`NotificationGroups.tidy`: a group's summary never goes while an alert may still be on its way into Android). **Separate alert notifications** (Settings ›
     Alerts, off by default; its icon Material Symbols `notification_add`, a notification of its own added: docs/36
-    §11; its summary suggests it when the Wear OS, Pixel Watch or Galaxy Wearable app is on the
-    phone; also on Settings › Status bar as *Alerts in the notification*, the other way round): Wear OS
-    never bridges an ongoing notification, so each alert is then also a notification of its own (these rules, one slot
-    per group) and the glucose notification carries none. The same whenever Android doesn't show the glucose
+    §11; its summary suggests it when a watch's app is on the phone: Wear OS, Pixel Watch, Galaxy Wearable, Pebble, Gravel, microPebble or
+    Gadgetbridge (`WatchApps`); also on Settings › Status bar as *Alerts in the notification*, the other way round): none of these
+    sends an ongoing notification to the watch, so each alert is then also a notification of its own (these rules, one slot
+    per group) and the glucose notification carries none ([on a Pebble](#alerts-on-a-pebble-android)). The same whenever Android doesn't show the glucose
     notification (its channel, its group or all of Sukrara's notifications turned off: *Nothing* on that page; Android
     drops every post on it): what is up moves there at once, silently. The plain
     alert and *Monitoring problems* stay separate (the safety net). A ring is drawn as the card even with the screen
@@ -448,7 +449,12 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - Badge status (`AlertStatus`): None / Needed / Taken / Paused use the same thresholds and treatment windows as the engine.
 - Notification channels: two per kind. Android ids `alert.<kind>` (notification volume, `USAGE_NOTIFICATION_EVENT`, group *Glucose alerts*) and `alert_alarm.<kind>` (alarm volume, `USAGE_ALARM`, passes "Alarms" in Do Not Disturb; overrides Do Not Disturb only while the person lets Sukrara through (#184, below); group *Glucose alarms (alarm volume)*); the person sees them as *Very low*, *Low*, … under those two groups in System settings › Notifications. Ids never change (renaming resets the person's choices), with one exception (#15, #184): Sukrara respects Do Not Disturb by default, so a new channel never overrides it and creating the channels again keeps each one's override as it is (a choice made in Android's own settings stays). The person's *Let Sukrara through* / *Don't let Sukrara through* (the checklist's *Do Not Disturb* item) changes the alarm channels' override: Android applies `setBypassDnd` only from an app with Do Not Disturb access, and on an existing channel only while the person hasn't changed anything on it, so an untouched alarm channel takes it in place and one the person edited moves to `alert_alarm.<kind>.2` (then `.3`, …) with everything they chose copied over (importance, sound, vibration, lights, lock screen, badge); its alerts post there and the old channel is deleted once no notification shows on it (`AlertChannels.setDndBypass`, `AlarmChannelMoveTest`). Turning it on needs the access (without it, the button opens Android's access list, and the grant seen on the way back applies it); turning it off doesn't (a new channel without the override needs nothing). A channel whose sound Sukrara can't read (a file of the person's own) stays as it is, and the button opens its page. Nothing else ever changes the override: a grant made in Android's list on its own, a routine check or a restart leave it as it is. The override lets an alarm-level alert show, vibrate and open full screen through a mode that silences alarms, but Android mutes the alarm volume in such a mode, so its sound plays only where the mode lets alarms through (checked on an API 37 emulator: very low with Priority mode and alarms off is intercepted before the grant; after it, it shows and vibrates, `STREAM_ALARM` muted). (PoC: `alert_n_<kind>`, `alert_a_<kind>`.) Every alert that can ring posts as `CATEGORY_ALARM` so Android 15+ *notification cooldown* (per app: a second sounding notification within 60 s at 30 % volume, a third within 10 s muted; only alarms are exempt) never quietens one — Low and Falling fast fire in the same reading. A notification-volume alert keeps `CATEGORY_REMINDER` only while Do Not Disturb would treat the two differently (Alarms only, Priority without both alarms and reminders), so DND lets it through exactly as before (`AlertCategory`, `AlertCategoryTest`, `AlertNotificationAttributesTest`). Android also makes only one sound per app per second, so when one reading fires several alerts the one to hear is posted first (alarm level, then the most severe; the others show without sound; `AlertRingOrderTest`), while the phone is unlocked and Android's *Vibrate only when unlocked* is on (the checklist's test alert *only vibrated*, #183), Android only vibrates, so Sukrara plays the alert channel's own sound itself, once, on the alert's volume, only for a ringing post whose channel sounds and vibrates and only where Do Not Disturb lets the alert through; a Clear or Mute stops it (`RingProof`, `RingProofTest`; also for *Send a test alert*, never for the checklist's own unlocked test, which must show what Android does); and the app's other notifications that would sound (sensor, status, requests, pens) wait 1.1 s and post only 1.1 s after the last alert sound, so a notice of the same moment (the sensor lost right before *No data*) never mutes the alert (`SoundGap`, `SoundGapTest`; the *Monitoring stopped* notice posts at once: Android is stopping the service); and an alert that comes less than 1.1 s after any info sound (that notice included) waits the rest of the gap, at most 1.1 s, instead of ringing muted (#130, `AlertRingTurnTest`). Debug builds: `ALERTS --es kinds low,falling_fast --el gapMs 2000` posts made-up alerts through the notifier (docs/15 has the check).
 - Android runtime (`:monitor` `AlertRuntime`): one alert runtime per process owns the engine; the monitoring service feeds it (hub state, settings, treatments) and the exact alarm (`AlertCheckReceiver`; boot, app update, clock and time-zone change through `BootReceiver`) ticks it **with the service dead**, from the saved record (episodes, mutes, Mute all, the last reading, the sensor's life, whether monitoring started): *no data* still alerts on time when Android killed the service, then the service is asked to restart. While a check runs, the next one is set a minute away, so an app that Android ends halfway looks again. Both paths share the one runtime, so an alert never posts twice. Effects are applied before the state is saved (a crash in between rings again rather than resuming silently); each effect step (the followers first, then the alarm, notifications, whether they sounded, saving, publishing) is tried on its own, so a refused notification never leaves the exact alarm unarmed or the state unsaved; a failed step is written to logcat (`Sukrara.alerts`, a warning, kept in release builds) and the diagnostic log (the step and the exception's class, no values) and listed in the hub's alert state (`failedSteps`, each with its exception class) until it works again: the alert checklist reads it, so home shows *Alerts may not ring* · *Android refused an alert step* with *Report problem* (it opens *Report a problem*, whose *About this phone* has the failed steps, the missing items, the app and Android versions; nothing personal), and Settings › Alert reliability lists *Alert delivery* with *Report problem* while it lasts. An alert whose own notification can't be shown is never silent (next bullet). Boot, app update, clock changes and a change of the exact-alarm permission check alerts (which arms the alert alarm again) and start the service once (`BootReceiver`, #44). The runtime reads only the hub's reading, sensor, role and monitoring start (`AlertFeed`), never the alert state it publishes itself, and the alert settings change in one atomic edit, so two screens editing at once both land (#44). The alert check uses `setExactAndAllowWhileIdle`, not `setAlarmClock` (that would show an alarm icon and replace the person's wake-up alarm as the phone's "next alarm"); with exact alarms refused it falls back to an inexact while-idle alarm. **No phantom alarm**: before the source starts (or with no sensor / monitoring stopped) *no data* is off and nothing is scheduled; without a role nothing runs. Alerts are never bundled with other notifications: every alert and muted card is in Sukrara's own *Glucose alerts* notification group with its summary (Android 16 force-groups ungrouped and sparse groups; 0.11.53), the summary never rings and goes with its last alert. Alarm-volume kinds (very low and extremely high by default) also open over the lock screen with a full-screen intent when Android allows it; whether an alert may not reach the person has one answer, the alert checklist (`AndroidAlertReadiness`, below under Home screen), which home, Settings › Alert reliability and setup all read. A swipe only removes that notification: the episode keeps its repeats, and it stays away until its next ring (#195).
-- Android alert delivery (`:monitor`): every alert channel's sound is `content://app.mauri.sukrara.alertsound/<kind>` (`AlertSoundProvider`, exported read-only because System UI's player opens it: any mode but `r` is refused): the file is picked at play time (the pack chosen in the app, a random variant) from a table of direct `R.raw` references (`AlertSoundFiles`, the contract's files exactly; no look-up by name), with the sound settings the alerts module keeps cached, so System UI's thread never waits on the settings store (#44), and a file that can't be opened falls back to the system sound, never silence; a sound picked in the channel's system settings wins. **An alert also rings where Android drops a notification's sound** (#372, #367; docs/15 "Has it rung?"): connected to Android Auto, in a phone call, while a watch's app asks the phone to be quiet, or when Android hangs. Sukrara sees whether Android played it, and otherwise sounds and vibrates itself 1 to 4 s later (about 6 s when Android hangs, longer on a phone that is very slow just then), once, on the phone's speaker, at the volume the alert is set to but never louder than the alarm volume, with the sound of the most urgent when several ring at once; it asks the music to stop or go down meanwhile. In a call it is quiet and short; while the phone only rings with one, it is as loud and as long as ever until somebody picks up, and then goes down at once (beside an internet call that somebody is on it is quiet and short from the start). In the car too the sound is the phone's own speaker's, never the car's. It was tried on a bench with a real Android Auto, not yet in a car, so whether the speaker is heard there isn't known. What the person silenced stays silent (the channel, no sound, silent mode, Do Not Disturb, volume 0, *Mute*); what a Do Not Disturb mode lets through (its alarms, its reminders, an alert or app that may override it) rings and vibrates as Android would do it. For Sukrara's own sound a mode has to allow alarms, whatever volume the alert is set to; so in the car, or wherever else Android silences notifications, an alert that gets through a mode without alarms (as a reminder or by an override) can only vibrate, three times in all, a minute apart, and then again at its own repeat (the same at alarm volume 0; a pump alarm and *Sensor ended*, which don't repeat, as any ring that nobody could sound). *Recent activity* says *only vibrated*, and a watch keeps the alert. What stays silent has two exceptions, since Android doesn't tell an app of either: quiet that another app asked for, and *Vibrate only when unlocked*, where an alert buzzes and then rings aloud about 3 s later, with a second buzz (1 s and no second buzz once the person has answered *It only vibrated*). An alert that should only buzz has *No sound*. Followers are told before this phone shows anything, a post that Android doesn't answer is given up after 3 s, and a ring that nobody could sound comes again every minute (one whose sound is only late isn't cut off, and doesn't ring again once it was heard), also after Android ended the app, until it is heard, answered (*Mute*, *Remind less*, a swipe, opening the app) or over. A milder alert that comes within 10 s of a louder one is shown as a line under it and shares its sound, but rings by itself (Sukrara's own player) where nobody heard that sound or somebody has stopped it. An answer never makes it ring, and is its own alert's only: one about the highs leaves a low due, and *Mute* on a *Low* leaves a pump alarm or a *Falling fast* that waited for the same sound to ring within a minute. Every answer stops Sukrara's own sound at once: a tap that opens the app or *Treatment*, a swipe, any of the alert's buttons, here, on the alarm's page or on a watch, *Mute all*, opening the app by itself, and on a follower's phone the wearer's own answer to a *Very low* that nobody had answered. *Close* on the alarm's page stops the sound too, Android's as well, and is no answer: the followers are still told, the alert repeats as before, and one that nobody had heard yet rings within a minute, with the next reading or by itself (less than 1.5 s of its sound came out: Android plays an alarm 0.7 s after it asked for its sound, so *Close* in the first 2.25 s after that). An alert is tried again until its newest reading is 15 min old; after Android ended the app on a phone that takes the wearer's alerts, their next repeat rings instead. A follower's pump alarm is tried again while the pump's fresh data has it and for 15 min from its first ring, *Sensor ended* for 15 min from its ring. *Recent activity* says who sounded each alert and why. *Send a test alert* does the same, so it can be tried in the car. One vibration per kind (`AlertHaptics`, so the alert is recognisable in a pocket: lows fall and thud, highs rise, no data ticks away), composed from primitives, with an on/off waveform of the same rhythm where primitives aren't supported. The notification's actions follow the side's state: an alert whose repeat isn't faster than *Remind less* shows only *Mute…*; a relaxed side shows *Remind as usual* (with its "reminders every …" subtext). No per-side notification light colour (most phones have no LED).
+- Android alert delivery (`:monitor`): every alert channel's sound is `content://app.mauri.sukrara.alertsound/<kind>` (`AlertSoundProvider`, exported read-only because System UI's player opens it: any mode but `r` is refused): the file is picked at play time (the pack chosen in the app, a random variant) from a table of direct `R.raw` references (`AlertSoundFiles`, the contract's files exactly; no look-up by name), with the sound settings the alerts module keeps cached, so System UI's thread never waits on the settings store (#44), *System sound* is the phone's notification sound (#433), and a file that can't be opened, or a phone without a notification sound, falls back to Sukrara's own; that Android plays an alert counts only once its sound was there to give; a sound picked in the channel's system settings wins. **An alert also rings where Android drops a notification's sound** (#372, #367; docs/15 "Has it rung?"): connected to Android Auto, in a phone call, while a watch's app asks the phone to be quiet, while another app listens (voice typing), or when Android hangs. Another app's beep in that moment doesn't count as the alert (#431). Sukrara sees whether Android played it, and otherwise sounds and vibrates itself 1 to 4 s later (up to 5.5 s where the sound was picked in Android's settings and another app beeps meanwhile, about 6 s when Android hangs, longer on a phone that is very slow just then), once, on the phone's speaker, at the volume the alert is set to but never louder than the alarm volume, with the sound of the most urgent when several ring at once; it asks the music to stop or go down meanwhile. In a call it is quiet and short; while the phone only rings with one, it is as loud and as long as ever until somebody picks up, and then goes down at once (beside an internet call that somebody is on it is quiet and short from the start). In the car too the sound is the phone's own speaker's, never the car's. It was tried on a bench with a real Android Auto, not yet in a car, so whether the speaker is heard there isn't known. What the person silenced stays silent (the channel, no sound, silent mode, Do Not Disturb, volume 0, *Mute*); what a Do Not Disturb mode lets through (its alarms, its reminders, an alert or app that may override it) rings and vibrates as Android would do it. For Sukrara's own sound a mode has to allow alarms, whatever volume the alert is set to; so in the car, or wherever else Android silences notifications, an alert that gets through a mode without alarms (as a reminder or by an override) can only vibrate, three times in all, a minute apart, and then again at its own repeat (the same at alarm volume 0; a pump alarm and *Sensor ended*, which don't repeat, as any ring that nobody could sound). *Recent activity* says *only vibrated*, and a watch keeps the alert. What stays silent has two exceptions, since Android doesn't tell an app of either: quiet that another app asked for, and *Vibrate only when unlocked*, where an alert buzzes and then rings aloud about 3 s later, with a second buzz (1 s and no second buzz once the person has answered *It only vibrated*). An alert that should only buzz has *No sound*. Followers are told before this phone shows anything, a post that Android doesn't answer is given up after 3 s, and a ring that nobody could sound comes again every minute (one whose sound is only late isn't cut off, and doesn't ring again once it was heard), also after Android ended the app, until it is heard, answered (*Mute*, *Remind less*, a swipe, opening the app) or over. A milder alert that comes within 10 s of a louder one is shown as a line under it and shares its sound, but rings by itself (Sukrara's own player) where nobody heard that sound or somebody has stopped it. An answer never makes it ring, and is its own alert's only: one about the highs leaves a low due, and *Mute* on a *Low* leaves a pump alarm or a *Falling fast* that waited for the same sound to ring within a minute. Every answer stops Sukrara's own sound at once: a tap that opens the app or *Treatment*, a swipe, any of the alert's buttons, here, on the alarm's page or on a watch, *Mute all*, opening the app by itself, and on a follower's phone the wearer's own answer to a *Very low* that nobody had answered. *Close* on the alarm's page stops the sound too, Android's as well, and is no answer: the followers are still told, the alert repeats as before, and one that nobody had heard yet rings within a minute, with the next reading or by itself (less than 1.5 s of its sound came out: Android plays an alarm 0.7 s after it asked for its sound, so *Close* in the first 2.25 s after that). An alert is tried again until its newest reading is 15 min old; after Android ended the app on a phone that takes the wearer's alerts, their next repeat rings instead. A follower's pump alarm is tried again while the pump's fresh data has it and for 15 min from its first ring, *Sensor ended* for 15 min from its ring. *Recent activity* says who sounded each alert and why. *Send a test alert* does the same, so it can be tried in the car. One vibration per kind (`AlertHaptics`, so the alert is recognisable in a pocket: lows fall and thud, highs rise, no data ticks away), composed from primitives, with an on/off waveform of the same rhythm where primitives aren't supported. The notification's actions follow the side's state: an alert whose repeat isn't faster than *Remind less* shows only *Mute…*; a relaxed side shows *Remind as usual* (with its "reminders every …" subtext). No per-side notification light colour (most phones have no LED).
+- An alert stays up when another one comes or ends in the same moment (Android, #427: *Very low* with the reading that ends *No data*).
+  Android lists a notification only a moment after it was posted, and an alert group's summary that is removed takes along what the
+  group has by then; so the summary goes only once no alert can still be on its way (`NotificationGroups.tidy`,
+  `AlertsWhileAndroidIsLateTest`; docs/36 §9.4). *States and exits*: as each alert's own; the group's empty row, where one is left, goes by
+  itself within 10 s.
 - When an alert can't be shown (Android; 0.14.1: resource shrinking removed the strings the alert looks up by name, `AlertNotifier.show` threw on every alert and the failure only reached the diagnostic log, so highs and very highs fired with no notification at all). The runtime (`AlertRuntime.post`) tries, each step on its own: (1) the alert's own notification; (2) if building or posting it throws, the **plain alert** (`AlertNotifier.showPlain`): the headline (*High glucose*), the value with its unit and the arrow (`220 mg/dL ↗`, `12.2 mmol/L ↗`, `< 40 mg/dL` for a LO; none for no data), the followed person's name on a follower, and *Open Sukrara* (button and tap), built only from resources the code names directly (`R.string`, no look-up by name, no format string) and plain values, on the alert's **own channel** (its sound, vibration and Do Not Disturb behaviour), category and slot, full screen where the alert would be; no Mute / Remind actions (the app has them); (3) if that throws too, a notice on *Monitoring problems* (`status`): *Sukrara couldn't show an alert* · *Open Sukrara to see your glucose.*, in the alert's slot (a later alert replaces it, the alert's end removes it). A failure never stops what follows (the other alerts, the exact alarm, saving). The alert's own notification is tried again on the next input: silently once a stand-in rang (no ringing every reading), as loud as it was meant to be when nothing could be shown. Every failed step goes to logcat and the diagnostic log and is listed (`Show:level NotFoundException`, `Plain:level …`, `Problem:level …`; the step and the exception's class, never a value), so Settings › Alert reliability lists **An alert couldn't be shown** first (*Failed* · what happened, *Report problem*) and home's safety banner says *An alert couldn't be shown, so Sukrara showed it plain. It tries the full alert again.* with *Report problem*. The names the alert texts still build at run time (headlines, contexts, values, mute and duration lines, every kind and side) are checked against the app's merged resources in English and Spanish (`AlertStringNamesTest`); the kind names and headlines the stand-ins and the test alert use are direct references. `AlertShowFallbackTest`, `AlertPlainNotificationTest` (the real notifier with every look-up by name failing, as in 0.14.1), `ReadinessFactsTest`, `ReliabilityPageTest`, `AlertsLogTest`.
   Mac: the alert text is built in code and can't fail, but macOS can refuse the post (`UNUserNotificationCenter.add`'s error, which only reached the system log): Sukrara posts the same alert again plain (no actions, the default sound, the same urgency and place), writes the refusal to the event log, and the panel shows **An alert couldn't be shown** with *Copy Report* (the steps and macOS's error code, the app and macOS versions) until an alert of that group is posted; a refusal that comes back after the alert ended posts nothing (`NotifierTests`).
   *States and exits*: *an alert couldn't be shown in full* → the plain alert (or the *Monitoring problems* notice) is on screen with its sound; tap it or *Open Sukrara* (the app, its card and its Mute / Remind controls), swipe it away (the plain alert's swipe counts as the alert's: an answer to a very low), or it is replaced by the full alert as soon as that works, and goes when the alert ends. *Listed as failed* → Settings › Alert reliability's first row and home's safety banner (Mac: the panel row), each with *Report problem* (TalkBack / VoiceOver read the row and its action); it leaves by itself when an alert of that group shows normally again (the retry with the next reading, or the next alert), on *Start fresh* and on a restart.
@@ -479,6 +485,30 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *Remind less*; goes back in range) · *held back, waiting for a glucose* → rings if it lasts, gone if not; the *No data* of this device rings
   meanwhile if it is on and due.
 - Default sound pack: Quest, a different variant each time, no per-kind packs; followers mirror the wearer by default.
+
+## Alerts on a Pebble (Android)
+
+Sukrara's alerts on a watch whose app reads the phone's notifications itself: Pebble's own app, Gravel, microPebble, and Gadgetbridge with
+all its watches (#417; the reasons, and what was left out, are in [36 §15](36-glucose-notification.md); `WatchReaders`, `AlertNotifier.forWatch`,
+`AlertActions.onWatch`; tests `AlertsOnAWatchTest`, over those apps' real rules, and `WatchAppSuggestionTest`). Nothing is installed on the watch.
+Read in their source; **not tried on a watch yet**.
+
+- *The person*: a low at night or with the phone in a bag. The watch says it, once for each ring, and answers it without the phone.
+- They need Settings › Alerts › *Separate alert notifications*, whose summary asks for it when one of these apps is on the phone.
+- **One buzz for each ring.** These apps take every changed text for a new notification, and one that says the same for no news. So what the
+  phone updates without sound (the value now, *Remind less*, a milder kind) stays on the phone, which shows the glucose of now as ever, and
+  a repeat is a new notification: a low that is still 62 buzzes again. The watch says the value and the time of the last ring, and never has two
+  of an alert.
+- **Its own buttons**: *Mute 30 min* and *Mute 1 h* (the person's own length and the next longer one) and *Remind less*, each with one press.
+  *Treatment* is left to the phone, which it opens a page on. The phone's own buttons don't change.
+- On every other phone the notifications are exactly what they were, and also with a Wear OS or Samsung watch app installed beside one of these.
+- **A watch that was out of reach** isn't sent the alert it missed. It gets the next ring, which for a low comes every 5 minutes.
+- **States and exits**: *up on the watch* → *Mute* or *Remind less* there or on the phone, *Dismiss* there (Pebble: seen, as a swipe on the
+  phone), back in range, or a swipe on the phone; each takes it off the watch, but *Remind less*, which leaves it. *Muted* → the note *Lows muted*
+  with **Unmute** is on the phone, in the app and never on the watch, where it would buzz. *Not wanted on the watch* → *Separate alert
+  notifications* off (the alert is in the glucose notification again), or Sukrara off in the watch's app. **On Gadgetbridge** *Dismiss* takes it off the watch
+  only, once the value has moved; and the alert may leave the watch early, when another notification goes from the phone: it knows a notification by when it was last posted. It sends nothing while the phone's
+  screen is on, a test alert neither, unless its own setting for that is on.
 
 ## Treatments
 
@@ -3063,9 +3093,7 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   another person's, however that came (chosen, with the glucose's source, with whose glucose shows, an EasyView account that
   follows someone else, an update from before it was stored, an imported settings file), it is gone, every alert rings as set
   and the tip asks again, also when it was closed for the pump before. While that pump's data is old or missing, every alert
-  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop. With a
-  sensor this phone reads itself no pump gets the glucose (`PumpRings.hears`; only AAPS does, from Sukrara), so none can ring for
-  it: Android greys the row and its page, *Your pump doesn't get this sensor's glucose*, asks nothing and forgets an earlier answer.
+  rings as set too, and the answer counts again with the next data; a pump Sukrara can't read has no data to stop.
 
 - **The infusion set: *Set changed*, *Log change*, *My infusion sets* and their pages** (#315; THE catalogue
   contracts/pump/sets.json and the rules cases/sets.json; `tools/looks` draws the sets and makes both apps' code and
@@ -6435,7 +6463,7 @@ Bluetooth here is tested with a made-up radio; no two real devices have tried it
   reads and how that does (*Working*, or why nothing comes; *Not known* once their phone isn't heard: `TheirSource`); **Their
   Sensor**, drawn, when their phone reads it itself, with its days.
 - **Their log can come after their glucose**, when iPhone wakes or connects again. Until what is stored was read to its end
-  (`FollowerSnapshot.treatmentsRead`, the Mac's follower too) an empty log says *What was logged may not all have arrived yet*, never
+  (`FollowerSnapshot.treatmentsRead`, the Mac's follower too: by two relays, or the only one, for one alone may lack the newest) an empty log says *What was logged may not all have arrived yet*, never
   *Nothing logged*, and an answer to an assistant gives neither *none* nor a total as if it were all.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
   of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac; for the
@@ -6859,8 +6887,8 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 - **Settings › Graph › Pump on the Graph** (`PumpGraphPage`): *Under the Graph*, the *Active Insulin Graph* and the *Pump Status Line*
   (`StatusLinePage`: each status *Line and Shading*, *Only the Line* or *Off*; insulin stopped always shows; what this pump never sends is
   greyed under *On other pumps*); *Beside the Graph*, a switch each for the time left of the *Infusion Set*, the *Reservoir* and the *Pump
-  Battery*, and what the last two say (amount, time left, both). **Active Insulin Shape** (`InsulinShapePage`, also from the metric that shows it):
-  drop or cookie, *How to read it*, the scale (*Automatic*, or the darkest colour and the longest tip by numbers of one's own) and the insulin rate.
+  Battery*, and what the last two say (amount, time left, both); with little room what needs you soonest stays, and both pages say so. **Active Insulin Shape** (`InsulinShapePage`, also from the metric that shows it):
+  drop or cookie, *How to read it*, the scale (*Automatic*, or the darkest colour and the longest tip by numbers of one's own, each with what it does) and the insulin rate; with the largest text each rate stands over its shapes.
   The same settings as Android and the Mac, with the example or one's own data on top, and in the settings file. The times left beside the
   graph and the shape are this iPhone's own also while another person's settings apply; followers get the rest. *Settings › Live Activity* can
   have its own *Set Time Left*, *Reservoir* and *Pump Battery*; its graph has no room for active insulin nor the status line, and the widgets show what the app's graph shows.
@@ -6877,8 +6905,9 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
   timelines as every app. Home asks the first one once a pump shows beside one's own glucose. Until somebody answers, Sukrara's
   switch is on. **A low that gets quieter by it is asked first** (`Quieter.lowsByPump`): *No sound for lows and highs?*, and *No alarm for a
   low?* where one that rang like an alarm would come as a notification beside the pump; no settings file brings it. The
-  question and the page say who rings then, by this pump and these alerts. With a sensor this iPhone reads itself **no pump gets
-  the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, and an earlier answer is gone. While
+  question and the page say who rings then, by this pump and these alerts. With a Libre 3 this iPhone reads itself **no pump gets
+  the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, every alert rings as set, and an earlier
+  answer is kept for when the glucose comes another way (Android's answer counts with its own sensor too: SPEC §2). While
   only the pump rings for a low, its own page, *Sound* and *Try It* say so, and *Only on Your Watch* leaves it out. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
   while that one is heard; after a start not before it has spoken. What iOS is given to ring by itself is judged for the time it rings
   (`AlertController.ringSettings(at:)`): once the pump's data would be old, the low repeats aloud. A very low rings whatever is answered.
@@ -6907,7 +6936,7 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 either answer, a set change logged, or 12 h. *The clocks differ* → set the pump's; swiped away it stays on the pump's page; *Turn Off* →
 *Tell Me When It Differs*. *The rings chosen* → the same three switches; another pump, or its data old, and every alert rings as set.
 *No sound for lows and highs?*, *No alarm for a low?* → yes, or *Cancel* and all is as it was. *One's own sensor* → the row greyed;
-another source, and it is asked again. *Their pump's alarm* → its switch in *Their Pump*, a swipe, or it goes with the alarm. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
+another source, and the answer counts again, or it is asked. *Their pump's alarm* → its switch in *Their Pump*, a swipe, or it goes with the alarm. *Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
 their phone, greyed with that reason; *Log Change…* where they let you add treatments. *A build without Android's Kotlin* → reminders and clock greyed.
 
 Tests: `PumpCareTests`, `PumpRingsTests` (when a low may be silent), `TheirPumpTests`, `QuickFormTests` (no dose twice), `PumpShareTests`, `KotlinPumpCareTests`, `WholeWayTests` (the pump on a
@@ -6930,8 +6959,20 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   that it isn't all. A pump's boluses and meals from CareLink's file can't be changed here. A pump's own history (basal, automatic doses, sets,
   alarms) comes with it and fills the pump's past (`ImportShelf.pumps`, `PumpDesk.imported`): it never says what the pump does now. A pump whose
   clock can't be told is left out and counted. Tandem's sign-in is Tandem's own page (`TandemSignInView`): Sukrara never sees the password and
-  keeps no session. With CareLink as the source its last 24 hours come by themselves (`CareLinkSource`); the 90 days that Android asks CareLink
-  for come with its file.
+  keeps no session.
+- **CareLink's last 90 days come by themselves** (tested against a made-up CareLink; no real account yet) while your own CareLink account is the
+  source, by [Android's rules](#import-history): after a look at CareLink that worked, the days that miss readings are asked for, 14 at a time, the newest
+  first, one report after the other, with the same pauses, and nothing twice (`HistoryFill`, `CareLinkOnline`, `HistoryImporter`, through
+  `CareLinkFill` in Kotlin and `CareLinkFillDesk`). The source's session is the only one: it puts its own token on every report
+  (`CareLinkSource.report`) and alone renews it; a refused report never signs it out, and while CareLink asks to wait none is asked.
+  What comes is one entry of *Imported* that grows (*Came by itself*), with all that holds for an import: only what is missing is added, no alert
+  and no follower hears of it, the pump's past stays its past. It isn't asked for with a care partner's account (the reports are the patient's), with somebody
+  else's glucose, or once CareLink isn't the source; another account begins anew. With another source, the app closed or no internet it goes on
+  later where it was (`carelink-days.json`). *From CareLink* shows it (`CareLinkDaysSection`).
+  **States and exits**: *Missing days come back by themselves* (nothing to do now); *Coming back now* with the days done, those asked for and what it waits for →
+  *Stop*; *Stopped* (what came stays, nothing begins by itself, also after a start) → *Continue* or *Bring Back 90 Days*; *CareLink didn't finish* with why
+  (no room on this iPhone is one too) and when it goes on (1 h, 4 h, then a day) → *Try Now* or *Stop*; *CareLink doesn't let Sukrara download them* → its file, on the same page, until
+  an update; signed out → *Sign In Again*; a care partner's account → the file. *Delete Import* takes out all that came and is a stop too.
 - **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
   readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
   (`FilesTests.neverChangesAnAlert`: an hour and a half of alerts with and without six such files, the app ended in between). The source goes on while
@@ -7087,6 +7128,9 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   has the alert's name, *Stop* and *Open*, and it rings with the alert's own sound; the value, *Mute* and the field for a treatment are on the
   silent notification beside it. One alarm
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
+- **An answer ends only what was heard** (`AlertAnswers`): any button on an alert's notification, and opening it or *Sensor ended*, ends the
+  alarm that rings for it. *Unmute* and *Repeat as Usual* can bring a ring at once: that one rings. So does a very low that comes while a
+  low is being answered or typed at.
 - **An alert goes first, and what rings after it goes with it**: iOS has it in the moment the rules decide it, with its value and its
   buttons, and in the same moment its repeats and No Readings. What no longer rings (the low is over, muted, or a very low now) is
   taken back last in that moment, for iOS keeps an app waiting with it: the alarm of a repeat goes with its low also when iOS never
@@ -7179,6 +7223,14 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   follow, their name.
 - ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
   voice, a yes) opens it.
+- **What an answer about treatments doesn't know, it says first**, and then it gives neither *none* nor a total as if it were all. Another source took
+  the place of the last one: *What was logged before … may be missing*, for each has a log of its own (`SourceFacts.since`). A follower may add
+  treatments: the relays are asked again at each question, up to 4 seconds; until two of them (the only one, where there is one) gave all they keep
+  and all of it is in the log, *What was logged may not all have arrived yet* (`OwnerEngine.untilAdded`), also with *Over the Internet* off. MiniMed's
+  answers bring new glucose and nothing of the pump: *What was logged since … may be missing*. With nothing missing, what comes from elsewhere (a
+  Sukrara, MiniMed, Nightscout) is told *as of 14:32*: a dose of the last minutes may be on its way. **Not known to it**: a dose that two relays
+  lost and only another one keeps. For somebody you follow an answer has
+  their name, never a surname of LibreLinkUp's or CareLink's, or *the person you follow*.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too. A question isn't replaced: each stays until it is answered, and only the same one typed again takes its place.
 - **iOS starts Sukrara for just the answer** when it had ended it: nothing is saved or said before Sukrara knows where the log is and whether it may be
@@ -7187,7 +7239,9 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   *Sent* takes its place. Something typed then is asked for again.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
   account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. With this
-  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
+  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first, never a
+  surname that LibreLinkUp or CareLink has, or *the person you follow* where there is no name. What is said has its numbers as the voice reads
+  them, whatever the iPhone's formats: a point in English, in Spanish what its country writes (`AppLanguage.spoken`).
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
 - **With the iPhone locked**: *Read Glucose Aloud* and logging work. *Undo* and *Add Treatment* ask for Face ID or the code. With
@@ -7300,8 +7354,8 @@ In development, and not in any build a person has: the iPhone's app carries the 
 pressed. **Nothing rings from the watch app**, and no alert waits for it. Wearer and follower alike.
 
 **Seen so far**, on pictures of simulators of 42 and 49 mm: the overview, the report and the treatments in their states, English and Spanish,
-and the large and round complications. **Written, not seen yet**: the graph on its own with the crown (it hung on its first pictures; cured since,
-not looked at again), the wrist down, the largest text, corner and one line, anything of the pump, the number as
+and the large and round complications. **Written, and closed for now**: the graph on its own with the crown (opened from the first page it draws without
+an end, so nothing opens it until the cause is found). **Written, not seen yet**: the wrist down, the largest text, corner and one line, anything of the pump, the number as
 the first page, logging, an alert's look, the bell and its answers. Nothing of it ran on a real watch, nor with an iPhone beside it.
 
 - **It opens on the overview or the number**, as chosen on the iPhone ([Apple Watch](#apple-watch-iphone)). The overview is the standard.
@@ -7310,17 +7364,18 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
 - **The number**, for who wants little data (`CardSurface.watchNumber`): the value as large as the watch is wide, its range and trend in
   words (*High, rising*), and three hours without labels or treatments; the range's colour is behind it from the top. An old value has
   neither words nor colour. What asks for something stays: *Eat carbs*, *Muted*, the ended sensor. Everything behind it is as from the
-  overview, in the same order: who wants more for once turns the crown, or taps the graph for the whole one with your *Time shown*.
+  overview, in the same order: who wants more for once turns the crown.
 - **One turn of the crown: the report** for 1, 7, 14 or 90 days, counted on the iPhone over all it keeps, again every half hour. **Another
   turn: the last 24 hours' treatments.**
-- **A tap on the graph opens it on its own**, where the crown goes back in time, a tap of the wrist at each reading: the value read then,
+- **The graph on its own** (`GraphPage`; **not open yet**: a tap on the first page's graph does nothing for now), where the crown goes back in time, a tap of the wrist at each reading: the value read then,
   its time, and what had been logged by then (`CardSurface.watchLook`). The value of now isn't beside it. The left button goes through 3,
   6, 12 and 24 hours; it goes back as far as the last day.
 - **An alert on the wrist** (`AlertLook`; iOS brings the iPhone's notification there while the iPhone is locked): its name, the value and
   arrow with the reading's time, and the last three hours, very low on red. All of it comes in the notification (`WristAlert`), so nothing
   is asked or waited for; without it, or without a graph to show (no readings), the notification's own words. A followed person's name
-  stands in front. Under it, at your own low, *15g* and *20g*, as on the first page: they log at once and *Undo* takes their place; with
-  carbs logged a quarter of an hour ago or less, Sukrara opens and asks. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*,
+  stands in front. Only while iOS says that Sukrara is on a paired watch does an alert carry it; should iOS refuse one for it, that alert
+  is handed over once more without. Under it, at your own low, *15g* and *20g*: **a touch there logs nothing**, it opens Sukrara with
+  *15g carbs · Now* over *Log 15g*. An alert comes up by itself, a sleeve or a sleeping hand can touch it, and carbs mute lows. Then *Treatment*, *Repeat Less* / *Repeat as Usual* and *Mute*,
   in this order, for a double tap takes the first: each opens Sukrara on the watch, which says what became of it. *Treatment* opens the
   form at carbs or rapid insulin and logs nothing by itself; an alert about somebody whose log the watch doesn't show opens no form.
   *Forget This Sensor* and *Update* are on the iPhone only.
@@ -7328,17 +7383,23 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
   doesn't say otherwise.
 - **The bell** at the first page's foot, struck through while anything is muted, opens the alerts (`BellPage`): what is up, how often it
   repeats, what is muted and until when, each with its way out; *Mute Alerts* for all of them; the night's rules. For whoever follows
-  somebody it is about that person's alerts, with their name on top: an iPhone alerts about one person at a time.
+  somebody it is about that person's alerts, with their name on top: an iPhone alerts about one person at a time. It asks the iPhone when it
+  opens; with the iPhone away it says since when it stands like that (*As of 10:42 AM*).
 - ***Mute*, *Unmute*, *Repeat Less*, *Repeat as Usual*** are the iPhone's own functions and rules (`WatchDesk`, `WristAnswer`): a mute
   from the wrist is the same mute, with the lengths that the iPhone offers. What was pressed is on the watch's disk until the iPhone has
   answered, and is done once however often it comes. *Lows muted* is said only once the iPhone says so. The iPhone's alarm falls silent
   with *Mute* and *Repeat Less*, with *Treatment* and carbs in one tap, and when an alert is opened on the wrist, as with its own
-  notification; the alert goes on. Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
+  notification: every one that rang for that alert by then, and none that hasn't sounded yet, for nobody has heard that one; the alert goes on. *Mute* under an alert is for the person whose alert it was, whoever the iPhone shows by now, and so is its
+  *Try Again*; one about somebody else can't be tried again. What the page says holds is how the alerts stand when the answer comes.
+  Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
 - **Late**: an answer is good for 10 minutes. A mute that arrives in that time ends when it would have; later it changes nothing, and
-  the watch says *Not muted*. One about another person's alerts, or older than what was answered on the iPhone since, changes nothing
+  the watch says *Not muted*. If the iPhone may have done it and only its answer was lost, the page says *No answer from your iPhone*, and a
+  *Mute* or *Repeat Less* is taken back there as soon as it is near; *Unmute* and *Repeat as Usual* never are. One from a watch whose clock
+  is ahead, about another person's alerts, or older than what was answered on the iPhone since, changes nothing
   either.
 - **On the watch face**: *Glucose and graph* (large, round, corner, one line), *Graph* and *Glucose* (large), *Log* (round: the
-  last rapid insulin and how long ago, one that is still only on the watch too; a tap opens the form). Each has its reading's time from the start, and turns old by itself (`WidgetTimeline`): struck through from
+  last rapid insulin and how long ago, one that is still only on the watch too; a tap opens the form. 20 minutes after the iPhone's last word a newer dose may be missing, so
+  neither *Log* nor *Glucose* shows one from then on). Each has its reading's time from the start, and turns old by itself (`WidgetTimeline`): struck through from
   5 minutes (or the source's own limit), no number from 20.
 - **With the wrist down** the value stays with its time, without the metric and what was logged, the graph darker. Who hides Sukrara in
   the watch's *Always On* settings sees *Glucose hidden* there.
@@ -7349,22 +7410,28 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
   tap at each step; − and + by 0.5u and 5g; up to three usual amounts take one tap. *When* goes back by 5 minutes, or a quarter of an
   hour in a quick turn, and never ahead. **What stands on the button is what is saved**; the crown alone and leaving the page save
   nothing, and double tap doesn't press *Log*. The same kind within 15 minutes, read from a pen or still waiting on the watch too, is
-  asked about first: *Already logged: 3.5u, 6m ago* → *Log Another 3.5u* or *Cancel*.
+  asked about first: *Already logged: 3.5u, 6m ago*, under it all of the new one (*3.5u rapid insulin · Now*) → *Log Another 3.5u* or *Cancel*.
+  While following somebody each page says *Ana's log*. 20 minutes after the iPhone's last word *As of 2:09 PM* stands over the kinds.
 - **After the press** (`WatchAfter`): *Logged* only once the iPhone has said so, with what it mutes by the iPhone's rules; *Saved on your
   watch* while the iPhone is away or doesn't answer within 4 seconds. *Undo* for 10 seconds, begun again with each news, and with
   VoiceOver until the page is left. Then the page closes by itself; one that waits for an answer never does.
-  A finger that taps twice doesn't undo what it logged, or log it again: for most of a second what came under it does nothing.
+  A finger that taps twice doesn't undo what it logged, or log it again: for most of a second what came under it does nothing. The same
+  for *Log Anyway* and *Try Again*, which come up by themselves where *Undo* was.
 - **Carbs in one tap**: at your own low the first page has *15g* and *20g*. After the tap *Undo 15g* stands in their place for a quarter
   of an hour, or as long as your carbs mute lows, if that is less. Never while following somebody, nor
   while the glucose is hidden.
 - **Nothing is lost and nothing is saved twice** (`WatchPost`, `WatchOutbox`; on the iPhone `WatchDesk`): what is pressed is on the watch's disk
-  before the page says anything, and stays until the iPhone has answered. It goes straight there and through iOS's queue at once; each
+  before the page says anything, and stays until the iPhone has answered. It goes straight there, and what wasn't answered then lies in iOS's
+  queue too; each
   entry has its number from the press on, so any copy of it is the same entry. One that was undone before it came is never saved. The
   iPhone puts it into the log by the same door as its own form: limits, the pen's question, who may add, alerts, uploads, followers. A
-  dose that waited keeps the time of its press, whatever the watch's clock says. A saved dose stays on the watch's card until the
+  dose that waited keeps the time of its press, whatever the watch's clock says: the iPhone's clock is taken over only from an answer that
+  comes within 5 seconds of the question. What can't be read any more on the watch's disk takes nothing else with it, is kept aside, and
+  *Look at your log* stands on the first page until it was seen. A saved dose stays on the watch's card until the
   iPhone's next card has it.
 - **The day's treatments can be changed**: a tap opens an entry, a swipe to the left has *Edit* and *Delete*, each with *Undo*. One that
-  is still only on the watch says so. One that somebody else, a pump or Nightscout logged says why it can't be changed here.
+  isn't on the iPhone 10 seconds after the press says so, there and on the first page (*Not saved on your iPhone yet*), at once while the
+  iPhone is away. One that somebody else, a pump or Nightscout logged says why it can't be changed here.
 - **How it gets there** (`WatchLink`, `WatchFeed`, `WatchPace`): one message with the last day. The open app gets each reading, and asks
   when it is opened, which starts Sukrara on an iPhone near it. The face gets it at once when an alert begins or ends, another range is
   reached, something is logged or muted, and otherwise evenly over the day: iOS lets 50 a day through for sure, 8 of them stay for the
@@ -7383,10 +7450,11 @@ nothing. *Logged* or *Saved on your watch*: *Undo*, else closed after 10 seconds
 the first page's buttons and in + until it is answered: *Already logged by your pen?* → *Log Anyway* / *Don't Log*; refused (another
 person's log, not allowed, no source, couldn't be stored) → why, *Try Again* / *Don't Log*; an amount that can't be → *Don't Log*. A
 change, deletion or *Undo* that wasn't done: why, *Try Again* where that can help, *OK*. The watch's disk is full: *Not saved*, nothing is
-pressed. A dose that isn't saved a minute after the press is said on the iPhone too, silently. May they not log: + is grey, and a tap says
+pressed. A dose that is refused or asked about a minute after the press is said on the iPhone too, silently, and one that only waits after 10
+minutes. *Look at your log* → what happened, *OK*. May they not log: + is grey, and a tap says
 why. Another version: what was pressed waits, and the page says what to update. The iPhone shows another person now: what waits for the
-first one's log is on nobody else's card. Back in time: *Now*, the back button, by itself after a minute without a
-touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence, *Go Back in Time* as its action, the graph's page
+first one's log is on nobody else's card. Back in time, once it opens: *Now*, the back button, by itself after a minute without a
+touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence; then *Go Back in Time* as its action too, and the graph's page
 moved with a swipe up or down.
 
 ## Apple Watch (iPhone)
@@ -8575,9 +8643,7 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   on this Mac*, and comes back with *Someone Else* once only the first phone answers) or *Cancel*. Until then nothing of
   it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. One of theirs with no reading of the last 15 min (an old phone still on the Wi-Fi) is read only while no other answers: Sukrara looks at the network again every 5 min, reads another of theirs that has readings, or asks about one that isn't. The
   question opens with Settings › Source, setup's Juggluco step or *Answer…* there; after *Cancel* only with *Answer…*. A history from before the names were kept is known by its readings.
-  A Juggluco with no reading yet can't be told apart and is read as before. One that doesn't name its sensors is read only while none of
-  theirs has a name; else it is *Another Juggluco*, which never asks by itself, and *Same Person* holds until the app starts again or the network changes.
-  An API secret that was refused is tried again with *Try Again*, a new secret or another network.
+  One that Sukrara can't tell is *Another Juggluco* too, which never asks by itself. After *Juggluco refused the API secret*: *Try Again*.
 - Monitoring starts at the first successful connection; from then on a lost Juggluco keeps monitoring and the no-data
   alert rings if it doesn't come back. Before that, the panel says why nothing is shown (*looking for Juggluco on this
   network*, *Juggluco wasn't found on this network*, *can't reach Juggluco at …*, *Juggluco refused the API secret*,

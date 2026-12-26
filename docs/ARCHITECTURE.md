@@ -315,11 +315,11 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
   reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
   decides nothing about alerts.
 - **Alerts**: the Mac's `AlertController` and `Notifier` over `PhoneCenter`, which puts them into iOS: notifications, AlarmKit for
-  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep. **Nothing waits for iOS on the
-  main thread**: `removePendingNotificationRequests` isn't called while notifications are allowed, for it holds the queue that every
-  alert goes through until iOS answers; what is over is replaced under its id (`Seats`). AlarmKit's calls that wait, the widgets',
-  Live Activity's, the scheduler's and the permissions' have lines of their own (`IOSLine`), and no alarm's id is used twice, so an end
-  that comes late takes nothing newer.
+  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep. **No notification waits
+  for iOS**: `removePendingNotificationRequests` isn't called while notifications are allowed, for it holds the queue that every alert
+  goes through until iOS answers; what is over is replaced under its id (`Seats`). The widgets' calls that wait, Live Activity's, the
+  scheduler's and the permissions' have lines of their own (`IOSLine`). AlarmKit's still keep the main thread waiting, after the alert
+  of the same turn; one that takes over half a second is written into iOS's log.
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
   person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `live/running.json`, `source.json`; secrets in the
   Keychain. One file is readable before the first unlock too, and has nothing of the person in it: `before-unlock.json`. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
@@ -334,7 +334,7 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
   widgets. Never `updateApplicationContext`: it blocked other glucose apps' main threads until iOS ended them. Doubles become `Int64`
   there, never `Int`: Series 6 to 8 count in 32 bits, and no simulator shows it.
   What is pressed on the watch goes the other way (`acts`, answered by `said`): `WatchPost` writes it to the watch's disk (`WatchOutbox`), asks
-  the iPhone straight and leaves a copy with `transferUserInfo`; `WatchDesk` on the iPhone does each act once, by its id, through `AppModel`,
+  the iPhone straight and leaves what wasn't answered with `transferUserInfo`; `WatchDesk` on the iPhone does each act once, by its id, through `AppModel`,
   and writes down what it did (`watch-acts.json`). A new sort of act is a case of `WatchAct.What`.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
 - **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always

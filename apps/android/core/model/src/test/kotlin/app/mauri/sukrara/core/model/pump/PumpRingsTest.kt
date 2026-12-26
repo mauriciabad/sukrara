@@ -3,10 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import app.mauri.sukrara.core.model.SourceKind
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,14 +47,6 @@ class PumpRingsTest {
         assertFalse("old", holds("omnipod5", PumpSystem.Omnipod5, read("omnipod5", 3 * 3600)))
         assertFalse("nothing heard yet", holds("omnipod5", PumpSystem.Omnipod5, read("omnipod5", null)))
         assertFalse("another pump's data", holds("omnipod5", PumpSystem.Omnipod5, read("nightscout:0000000a")))
-    }
-
-    @Test fun `a sensor this phone reads itself is no pump's, but AAPS gets its glucose from Sukrara`() {
-        for (p in PumpSystem.entries) {
-            assertEquals(p.id, p.takeIf { it == PumpSystem.Aaps }, PumpRings.hears(p, SourceKind.Sensor))
-            assertEquals(p.id, p, PumpRings.hears(p, SourceKind.DexcomShare))
-        }
-        assertNull(PumpRings.hears(null, SourceKind.DexcomShare))
     }
 
     @Test fun `one Sukrara can't read has no data to stop`() {

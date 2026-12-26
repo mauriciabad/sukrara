@@ -184,6 +184,8 @@ class TreeSet<T>(of: Collection<T> = emptyList()) : AbstractMutableSet<T>() {
     /** A copy: the shared files only read it. */
     fun tailSet(from: T): List<T> = generateSequence(map.ceilingKey(from)) { map.higherKey(it) }.toList()
 
+    fun subSet(from: T, isFrom: Boolean, to: T, isTo: Boolean): Set<T> = map.subMap(from, isFrom, to, isTo).keys
+
     fun lower(e: T): T? = map.lowerKey(e)
 
     fun floor(e: T): T? = map.floorKey(e)

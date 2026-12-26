@@ -286,6 +286,9 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `test_changes.py` say so when one is forgotten).
 - **Launch arguments of a debug build**: `-example live`, `-scene <name>`, `-page <name>` (all under *Example data*), `-fakeServers
   127.0.0.1` (below, [Debug and test code](#debug-and-test-code)); on a simulator `-relay <port>`, the only relay it ever shares over.
+  For pictures: `-at 0.4`, a page between its top (0) and its end (1); `-page careLinkFile|tandemImport -import ready`, what they do after
+  their first page with a made-up pump (*United States* is back at once, *Elsewhere* finds no page); `-page importing -file <path>`, a
+  made-up file of this Mac's, read by the app's own readers.
   After an install over a Sukrara with a Live Activity iOS starts it by itself, without them, to tell it that the activity ended;
   `simctl launch` then only brings that one to the front: the real app without a source, so no Live Activity, and widgets that say
   *Open Sukrara*. Use `simctl launch --terminate-running-process`.

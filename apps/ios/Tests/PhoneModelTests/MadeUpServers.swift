@@ -130,6 +130,7 @@ final class Told {
     var histories: [String?] = []
     var readings: [Date: Int] = [:]
     var name: String?
+    var firstName: String?
     var log = LogFacts()
     var why = WhyFacts()
     var sensor: SensorInfo?
@@ -156,7 +157,7 @@ final class Told {
         case .link(let it):
             if links.last != it.state { links.append(it.state) }
             link = it
-        case .name(let it): name = it
+        case .name(let it, let first): (name, firstName) = (it, first)
         case .treatments(let it): log = it
         case .why(let it): why = it
         case .sensor(let it): sensor = it

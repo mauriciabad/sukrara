@@ -30,6 +30,8 @@ nonisolated struct KeptImport: Codable, Equatable, Identifiable, Sendable {
     var isPart: Bool?
     /// A pump's own history is in it too: basal, automatic doses, sets, alarms.
     var hasPump: Bool?
+    /// It came without being asked for, from this account (`KeptHistory.id`), and grows (`ImportShelf.fill`).
+    var byItself: String?
 
     var isEmpty: Bool { readings == 0 && entries == 0 && hasPump != true }
 }
@@ -201,7 +203,7 @@ actor ImportShelf {
     }
 
     /// What is here in [from, to), and whose it is.
-    private func sourced(_ own: Own, from: Date, to: Date) async -> [ImportFolder.Here] {
+    func sourced(_ own: Own, from: Date, to: Date) async -> [ImportFolder.Here] {
         var found = ((try? await own.readings?.load(from: from, to: to)) ?? []).map {
             ImportFolder.Here(reading: $0, source: own.reader)
         }
@@ -215,7 +217,7 @@ actor ImportShelf {
     }
 
     /// Every entry that is here, the source's and the imported ones.
-    private func here(_ own: Own) async -> [ImportFolder.HereEntry] {
+    func here(_ own: Own) async -> [ImportFolder.HereEntry] {
         var found = await opened().values.flatMap { one in
             one.log.entries.values.map {
                 ImportFolder.HereEntry(entry: $0, isPumps: one.about.source == .careLink, from: one.about.source)
@@ -400,6 +402,71 @@ actor ImportShelf {
         }
         all?[kept.about.id] = kept
         return .success(())
+    }
+
+    // MARK: what comes by itself
+
+    /// The one import that `account`'s days go into as they come. A part of it that couldn't be written isn't there.
+    private func filled(_ account: String) async -> (Kept, URL)? {
+        let id = "by-itself-" + account
+        let place = folder.appending(path: id, directoryHint: .isDirectory)
+        if let one = await opened()[id] { return (one, place) }
+        var about = KeptImport(source: .careLink, at: clock.now)
+        (about.id, about.byItself) = (id, account)
+        do {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            try StoreFiles.write(try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
+        } catch { return nil }
+        guard let one = await open(place) else { return nil }
+        if let all, let other = all[id] { return (other, place) }
+        all?[id] = one
+        return (one, place)
+    }
+
+    /// false: it couldn't be stored. What is here already was left out before (`HistoryImport`).
+    func fill(_ account: String, _ readings: [Reading]) async -> Bool {
+        guard !readings.isEmpty else { return true }
+        guard let (one, place) = await filled(account) else { return false }
+        do { try await one.readings.merge(readings.sorted { $0.t < $1.t }) } catch { return false }
+        return told(one.about.id, place, readings.map(\.t)) { $0.readings += readings.count }
+    }
+
+    func fill(_ account: String, _ entries: [Treatment]) async -> Bool {
+        guard !entries.isEmpty else { return true }
+        guard var (one, place) = await filled(account) else { return false }
+        let before = one.log
+        one.log.merge(entries)
+        all?[one.about.id]?.log = one.log
+        do { try await one.file.save(one.log) } catch {
+            all?[one.about.id]?.log = before
+            return false
+        }
+        let times = entries.map { Date(timeIntervalSince1970: TimeInterval($0.t)) }
+        return told(one.about.id, place, times) { $0.entries += entries.count }
+    }
+
+    func fill(_ account: String, _ info: PumpSourceInfo, _ rows: PumpUpdate) async -> Bool {
+        guard let (one, place) = await filled(account) else { return false }
+        do {
+            let store = pumpStore(place)
+            if one.about.hasPump != true { try await store.attach(info) }
+            try await store.store(info, rows)
+        } catch { return false }
+        return told(one.about.id, place, []) { $0.hasPump = true }
+    }
+
+    private func told(_ id: String, _ place: URL, _ times: [Date], _ change: (inout KeptImport) -> Void) -> Bool {
+        // deleted meanwhile
+        guard var about = all?[id]?.about else { return false }
+        change(&about)
+        about.at = clock.now
+        about.from = ([about.from] + times).compactMap { $0 }.min()
+        about.to = ([about.to] + times).compactMap { $0 }.max()
+        all?[id]?.about = about
+        do {
+            try StoreFiles.write(try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
+        } catch { return false }
+        return true
     }
 
     /// The no.

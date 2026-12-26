@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * An in-memory relay for tests: records what is published, serves [stored] to [fetch], and lets a test push events
- * to a subscription. Never opens a socket. [answering] = how many relays answer a fetch (0 = offline).
+ * to a subscription. Never opens a socket. [answering] = how many relays answer a fetch (0 = offline); [hosts]: the relays.
  */
-class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
+class FakeRelayTransport(var answering: Int = 1, hosts: List<String> = listOf("fake.relay")) : RelayTransport {
     val published = mutableListOf<SignedEvent>()
 
     /** What a pool that no relay answers would still send: all of it but what has a newer version, or was to be forgotten. */
@@ -30,7 +30,8 @@ class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
 
     private val _inbound = MutableSharedFlow<RelayInbound>(extraBufferCapacity = 256)
     override val inbound: SharedFlow<RelayInbound> = _inbound
-    override val status: StateFlow<Map<String, RelayStatus>> = MutableStateFlow(mapOf("wss://fake.relay" to RelayStatus(connected = true)))
+    override val status: StateFlow<Map<String, RelayStatus>> =
+        MutableStateFlow(hosts.associate { "wss://$it" to RelayStatus(connected = true) })
 
     override fun start() {
         started = true
@@ -76,7 +77,10 @@ class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
         if (answering == 0) FetchResult(emptyList(), 0) else FetchResult(stored.filter { e -> filters.any { it.matches(e) } }, answering)
 
     /** A relay delivers [event] on subscription [id]. */
-    suspend fun deliver(id: String, event: SignedEvent) = _inbound.emit(RelayInbound.Event(event, id, "fake.relay"))
+    suspend fun deliver(id: String, event: SignedEvent, relay: String = "fake.relay") = _inbound.emit(RelayInbound.Event(event, id, relay))
+
+    /** It has given all it keeps for the subscription [id]. */
+    suspend fun ended(id: String, relay: String = "fake.relay") = _inbound.emit(RelayInbound.EndOfStored(id, relay))
 
     suspend fun ok(eventId: String) = _inbound.emit(RelayInbound.Ok(RelayOk(eventId, true), "fake.relay", "wss://fake.relay"))
 

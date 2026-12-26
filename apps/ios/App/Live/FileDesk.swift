@@ -26,6 +26,8 @@ final class FileDesk {
     private(set) var isAside = false
     /// Android's import: CareLink's file and what accounts have. nil in a build without Android's Kotlin.
     @ObservationIgnored var engine: (any HistoryEngine)?
+    /// CareLink's last 90 days, which come by themselves.
+    private(set) var careLinkDays: CareLinkFillDesk?
     /// The page and the sheets over it that can show the file, the uppermost last (`TakesFiles`).
     var places: [UUID] = []
     /// Where the files wait for the share sheet: only the last one of each kind, and none after a start.
@@ -51,6 +53,32 @@ final class FileDesk {
         let isOver = clock.now.timeIntervalSince(kept.at) >= SettingsBefore.stays || kept.settings == now
         before = isOver ? nil : kept
         if isOver { try? await beforeFile.save(nil) }
+    }
+
+    // MARK: what CareLink brings by itself
+
+    /// `file`: where it got to.
+    func fill(from lender: any LendsCareLink, file: URL) {
+        guard let engine else { return }
+        let place = FillPlace(lender.careLinkReports, shelf, file: file) { [weak logic] in
+            guard let own = await logic?.ownHistory(), own.isWhole else { return nil }
+            return Self.beside(own)
+        }
+        let days = CareLinkFillDesk(
+            engine, place,
+            isOwn: { [weak logic] in logic.map { $0.isOwn && $0.state.source.kind == .careLink } ?? false },
+            changed: { [weak self] in
+                _ = await self?.logic.changeImports { _ in .success(()) }
+                await self?.look()
+            })
+        lender.onCareLink = { [weak days] in days?.hears($0) }
+        careLinkDays = days
+    }
+
+    /// The person deleted what was kept of `history`: what came by itself of that account goes too.
+    func forgotten(_ history: String) async {
+        await look()
+        for one in imports where one.byItself == history { _ = await remove(one.id) }
     }
 
     // MARK: in
@@ -175,6 +203,7 @@ final class FileDesk {
 
     /// *Undo*, and *Delete* later: all of what one import brought goes.
     func remove(_ id: String) async -> Answer {
+        if imports.contains(where: { $0.id == id && $0.byItself != nil }) { await careLinkDays?.removed() }
         let answer = await logic.changeImports { await $0.remove(id) }
         await look()
         return answer

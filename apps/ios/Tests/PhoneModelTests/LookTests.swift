@@ -332,4 +332,10 @@ struct LookTests {
         }
         #expect(missing.isEmpty, "\(missing.sorted())")
     }
+
+    /// The days that the scale of active insulin's shape counts are days on its page, not "168 h".
+    @Test func theScalesDaysAreDays() {
+        #expect(PumpGraphWords.days(1) == "1 day" && PumpGraphWords.days(7) == "7 days")
+        #expect(PumpGraphWords.number("pump.tipDays", GraphConfig()) == "7 days")
+    }
 }

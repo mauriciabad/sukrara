@@ -281,6 +281,16 @@
         }
       }
     },
+    "It waits on your Apple Watch. Open Sukrara there to try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espera en tu Apple Watch. Abre Sukrara allí para volver a intentarlo."
+          }
+        }
+      }
+    },
     "It was changed since, and is %@ now." : {
       "localizations" : {
         "es" : {

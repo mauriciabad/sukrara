@@ -127,7 +127,7 @@ final class PumpDesk: Pumps, TakesPumpPasts {
             told.state = nil
             follow()
             tellAlarms()
-        case .name(let now):
+        case .name(let now, first: _):
             name = now
             publish()
         case .forgotten(let id):

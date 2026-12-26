@@ -5,35 +5,13 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// A treatment in the watch's words.
-enum WatchWords {
-    /// "3.5u", "40g".
-    static func amount(_ kind: Treatment.Kind, _ amount: Double) -> String {
-        GlucoseCard.amount(GraphMark(t: 0, k: kind.rawValue, a: amount)) ?? ""
-    }
-
-    /// "3.5u rapid insulin".
-    static func whole(_ entry: WatchAct.Entry) -> String {
-        let amount = amount(entry.k, entry.a)
-        return switch entry.k {
-        case .rapid: String(localized: "\(amount) rapid insulin")
-        case .long: String(localized: "\(amount) long-acting insulin")
-        default: String(localized: "\(amount) carbs")
-        }
-    }
-
+extension WatchWords {
     static func kind(_ kind: Treatment.Kind) -> LocalizedStringKey {
         switch kind {
         case .rapid: "Rapid"
         case .long: "Long-Acting"
         default: "Carbs"
         }
-    }
-
-    /// "1h 6m ago", "now".
-    static func ago(_ t: TimeInterval, now: TimeInterval) -> String {
-        let minutes = Int(max(0, now - t) / 60)
-        return minutes < 1 ? String(localized: "now") : String(localized: "\(Durations.compact(minutes, .current)) ago")
     }
 
     static func colour(_ kind: Treatment.Kind) -> Color {

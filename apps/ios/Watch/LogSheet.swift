@@ -20,10 +20,12 @@ enum WatchSheet: Hashable, Identifiable {
     case trouble(String)
     /// This watch couldn't write it down.
     case notKept
+    /// Something that waited here can't be read any more.
+    case unread
     /// *Mute* asks how long.
-    case lengths(WatchAct.Side)
+    case lengths(WatchAct.Side, whose: String?)
     /// An answer to an alert was pressed: what becomes of it. nil = this watch couldn't keep it.
-    case answer(String?, WatchAct.What)
+    case answer(String?, WatchAct.What, whose: String?)
 
     var id: Self { self }
 }
@@ -58,6 +60,14 @@ struct LogSheet: View {
                     WhyNot(
                         title: "Not saved",
                         text: String(localized: "Your watch couldn't keep it. Try again, or do it on your iPhone"))
+                case .unread:
+                    WhyNot(
+                        title: "Look at your log",
+                        text: String(
+                            localized:
+                                "Something you logged on this watch couldn't be read any more. Check on your iPhone whether it is there"
+                        )
+                    ) { model.post.sawUnread() }
                 case .entry(let id): EntryPage(id: id) { step = $0 }
                 default:
                     if let why = WatchWords.whyNot(model.message?.log.map(\.no) ?? .noSource) {
@@ -87,17 +97,28 @@ struct LogSheet: View {
 struct WhyNot: View {
     let title: LocalizedStringKey
     let text: String
+    /// It is said until somebody has seen it.
+    var seen: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                Text(title).font(.headline)
-                Text(verbatim: text).font(.footnote).foregroundStyle(.secondary)
+                VStack(spacing: 6) {
+                    Text(title).font(.headline)
+                    Text(verbatim: text).font(.footnote).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                if let seen {
+                    Button("OK") {
+                        seen()
+                        dismiss()
+                    }
+                }
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .scenePadding(.horizontal)
-            .accessibilityElement(children: .combine)
         }
         .defaultScrollAnchor(.center, for: .alignment)
     }
@@ -109,9 +130,13 @@ private struct KindsPage: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        TimelineView(.everyMinute) { _ in
+        TimelineView(.everyMinute) { time in
             let now = TimeInterval(model.now)
             List {
+                if let at = model.isFrom(time.date) {
+                    Label("As of \(Clock.time(Date(timeIntervalSince1970: at)))", systemImage: "iphone.slash")
+                        .font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                }
                 // one that waits for an answer first, before it is logged once more
                 ForEach(model.post.box.logTroubles.filter { $0.act.whose == model.whose }) { item in
                     NavigationLink {
@@ -141,6 +166,7 @@ private struct KindsPage: View {
                 }
             }
         }
+        .pageName(WatchWords.log(of: model.name).map { Text(verbatim: $0) } ?? Text("Log"))
         .navigationDestination(for: Treatment.Kind.self) { FormPage(kind: $0, done: done) }
     }
 }
@@ -171,6 +197,7 @@ struct FormPage: View {
                 WhenRow(when: when, now: now) { isPickingTime = true }
                 // what stands on the button is what it saves
                 let entry = WatchAct.Entry(k: kind, a: form.amount, t: when.time(now))
+                WhoseLog()
                 SaveButton(canSave: form.canLog) {
                     press(entry)
                 } label: {
@@ -239,21 +266,35 @@ struct SurePage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isNotKept = false
     @State private var shown = Date.now
+    /// One press, one dose.
+    @State private var isDone = false
 
     var body: some View {
+        let words = WatchWords.sure(
+            new, isNow: isNow, near: WatchForm.near(new.k, at: TimeInterval(new.t), marks: model.marks),
+            name: model.name,
+            now: TimeInterval(model.now))
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                if let near = WatchForm.near(new.k, at: TimeInterval(new.t), marks: model.marks) {
-                    let amount = WatchWords.amount(new.k, near.a)
-                    let ago = WatchWords.ago(near.t, now: TimeInterval(model.now))
-                    Text("Already logged: \(amount), \(ago)").font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
+                if let before = words.before {
+                    Text(verbatim: before).font(.headline).fixedSize(horizontal: false, vertical: true)
                 }
+                // all of what the button saves
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: words.what).foregroundStyle(WatchWords.colour(new.k))
+                    Text(verbatim: words.when).foregroundStyle(.secondary)
+                    if let log = words.log { Text(verbatim: log).foregroundStyle(.secondary) }
+                }
+                .font(words.before == nil ? .headline : .body)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
                 SaveButton(canSave: true) {
-                    guard Date.now.timeIntervalSince(shown) > WatchForm.secondTap else { return }
-                    if let step = model.log(new, isNow: isNow) { done(step) } else { isNotKept = true }
+                    guard WatchForm.isMeant(shown: shown), !isDone else { return }
+                    guard let step = model.log(new, isNow: isNow) else { return isNotKept = true }
+                    isDone = true
+                    done(step)
                 } label: {
-                    Text("Log Another \(WatchWords.amount(new.k, new.a))")
+                    Text(verbatim: words.button)
                 }
                 Button("Cancel", role: .cancel) { dismiss() }
             }
@@ -294,6 +335,7 @@ struct EntryPage: View {
                 WhenRow(when: when.at == nil ? WatchWhen(entry: was.t) : when, now: now) { isPickingTime = true }
                 // an amount or a time that wasn't touched stays exactly as it was
                 let to = WatchAct.Entry(k: was.k, a: self.form == nil ? was.a : form.amount, t: when.at ?? was.t)
+                WhoseLog()
                 SaveButton(canSave: form.canLog) {
                     if to == was { return dismiss() }
                     let step = model.post.edit(id, was: was, to: to, whose: model.whose).map {
@@ -317,6 +359,17 @@ struct EntryPage: View {
 }
 
 // MARK: parts
+
+/// Over the button that saves: whose log it goes into. Nothing for one's own.
+private struct WhoseLog: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        if let log = WatchWords.log(of: model.name) {
+            Text(verbatim: log).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
+        }
+    }
+}
 
 /// The amount, large, with the crown on it.
 private struct AmountDial: View {

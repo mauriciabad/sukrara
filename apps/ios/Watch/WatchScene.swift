@@ -266,9 +266,16 @@
                     }
                 case "alert": alert.asPictured()
                 case "bell": NavigationStack { BellPage(name: card?.name).asPictured() }
-                case "mute": MuteLengths(side: .low).asPictured()
-                case "muteall": MuteLengths(side: .all).asPictured()
-                case "answer": AnswerPage(id: "1", what: WatchScene.answered).asPictured()
+                // the last question about a dose of half an hour ago
+                case "sure-long":
+                    NavigationStack {
+                        SurePage(
+                            new: .init(k: .long, a: 18, t: Int64(Date.now.timeIntervalSince1970) - 1800), isNow: false
+                        ) { _ in }.asPictured()
+                    }
+                case "mute": MuteLengths(side: .low, whose: nil).asPictured()
+                case "muteall": MuteLengths(side: .all, whose: nil).asPictured()
+                case "answer": AnswerPage(id: "1", what: WatchScene.answered, whose: nil).asPictured()
                 default:
                     RootView().onAppear {
                         model.page = WatchPage(rawValue: name) ?? .overview

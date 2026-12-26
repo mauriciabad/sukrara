@@ -44,7 +44,13 @@ struct FaceProvider: TimelineProvider {
         var card: WidgetSnapshot?
         if case .message(let m) = read { card = m.card }
         AgeNote.face().add(.face, reading: card?.data.latest?.t)
-        let dates = WidgetTimeline.dates(card, now: .now)
+        var dates = WidgetTimeline.dates(card, now: .now)
+        // from then on it names no last dose
+        if let end = card.map({ Date(timeIntervalSince1970: $0.writtenAt + WatchForm.knows) }), end > .now,
+            !dates.contains(end)
+        {
+            dates = (dates + [end]).sorted()
+        }
         completion(
             Timeline(
                 entries: dates.map { FaceEntry(date: $0, read: read) },

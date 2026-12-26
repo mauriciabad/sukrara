@@ -360,9 +360,14 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     nobody has stopped it. The person
     turned the glucose notification's channel off: Android drops every post on it, so the alerts are notifications of
     their own then, as with *Separate alert notifications* (below), what is up moved there at once, silently. With the monitoring service dead the alert's ring posts the same id itself (the service adopts it on its
-    start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's companion
-    app is installed): Wear OS never bridges an ongoing notification, so then every alert is also a notification of its
-    own (as before #36: one slot per group, these rules), and the glucose notification shows no alert. The plain alert
+    start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's
+    app is installed: Wear OS, Samsung, Pebble, Gadgetbridge): none of them sends an ongoing notification to the watch, so then every alert is
+    also a notification of its own (as before #36: one slot per group, these rules), and the glucose notification shows no alert.
+    **A watch whose app reads the notifications itself** (Pebble's, Gravel, microPebble, Gadgetbridge with *notification access*, none of
+    Android's own bridges installed: `WatchReaders`; #417, docs/36 §15) buzzes once for each ring: such an app takes a changed
+    text for news and one that says the same for none, so a post without sound is for the phone only (`FLAG_LOCAL_ONLY`), and one that
+    rings is a new notification, the last one removed first. It gets its own buttons, each a length of *Mute* or *Remind less*, and
+    never the muted note. No other phone's posts change. The plain alert
     and the *Monitoring problems* notice (§6) stay notifications of their own, the safety net. Android's Live Update
     guidance lists "alerts" as an inappropriate use; it is guidance, not enforced (docs/36 §8.4), and a monitoring Live
     Update whose state turns urgent is not a promotion to grab attention. The Mac has no ongoing notification (the
@@ -487,11 +492,11 @@ fatigue is why people turn alarms off (§1 "Waiting before the first alert"). So
   whose glucose, an EasyView account that follows someone else, an earlier version's answer that names no pump, a settings
   file), the answer is gone: every alert rings as set, and home's tip (the Mac's panel) asks again, also when it was closed
   for the pump before.
-- **Only a pump that gets this glucose** (`PumpRings.hears` on Android, `PumpCare.alarmPump` on the iPhone): a sensor the phone reads
-  itself belongs to that phone, and one a pump reads to that pump for its whole life (docs/28), so no pump can ring for its lows. The
-  choice isn't offered then (greyed: "Your pump doesn't get this sensor's glucose"), home doesn't ask, and an answer given before is
-  gone, as with another pump. AAPS is the one that does: on Android it gets its glucose from Sukrara. The Mac and Windows read no
-  sensor.
+- **On the iPhone, not for its own sensor** (`PumpCare.alarmPump`): the only sensor it reads itself is a Libre 3, and no pump gets that
+  one's glucose while a phone reads it (docs/28), so none can ring for its lows. While it is read, every alert rings as set, the choice
+  is greyed (*Your pump doesn't get this sensor's glucose*) and home doesn't ask; the answer stays, and counts again with another
+  source. Android reads sensors that a pump takes too (a Dexcom), so there the answer counts with its own sensor as with any other
+  source, until one rule by the way of the glucose (contracts/sources/flow.json) comes for all.
 - **Only while that pump is heard** (`PumpRings`, both apps): with its data old (struck where it shows) or missing, also right
   after a start or before the first unlock, nobody knows that it rings, so every alert rings as set; the answer stays and
   counts again with the next data. A pump Sukrara can't read (Tandem, not listed) has no data to stop: her word holds. When in
