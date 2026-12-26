@@ -256,10 +256,11 @@ final class PumpDesk: Pumps, TakesPumpPasts {
     private func facts(_ state: PumpState) -> PumpFacts {
         let kind = source.kind.map(Self.shared)
         var account: AccountPump?
-        if let id = easy.pumpId, let glucose {
+        if let id = easy.pumpId {
             account = AccountPump(
                 id: id, follows: easy.name.orNil, shown: history, shownName: name,
-                site: shownSite.map { NightscoutSite.parse($0).host }, said: PumpPerson.said(id, glucose))
+                site: shownSite.map { NightscoutSite.parse($0).host }, said: glucose.flatMap { PumpPerson.said(id, $0) }
+            )
         }
         // the shared rule of why one doesn't show
         var rule = SourceNow(kind: kind, pumpState: state, account: account)

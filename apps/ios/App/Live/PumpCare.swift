@@ -55,6 +55,8 @@ final class PumpCare {
     @ObservationIgnored var changed: () -> Void = {}
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var hasHeardPump = false
+    /// Somebody said in this run whether a pump is used, or that nobody ever did. Before it no set is gone: its reminders stay.
+    @ObservationIgnored private var hasHeardUse = false
     /// What was kept is read: before that nobody can say what to tell, nor what was closed.
     private var isLoaded = false
 
@@ -83,7 +85,10 @@ final class PumpCare {
         if new != now { now = new }
     }
 
-    func take(_ use: PumpUse) { if use != now.use { now.use = use } }
+    func take(_ use: PumpUse) {
+        hasHeardUse = true
+        if use != now.use { now.use = use }
+    }
 
     /// The person reads their own glucose here, so this iPhone reminds of their set.
     var isWearers: Bool { now.history != nil && !now.isTheirs && !now.isLinked }
@@ -248,7 +253,7 @@ final class PumpCare {
         let (next, telling) = PumpCarePlan.step(
             memory,
             .init(
-                worn: worn.map { .on($0) } ?? (hasHeardPump || !usesPump ? .none : .unknown),
+                worn: worn.map { .on($0) } ?? (hasHeardPump || hasHeardUse && !usesPump ? .none : .unknown),
                 name: worn?.type.flatMap { id in PumpSets.set(id)?.name ?? sets.first { $0.id == id }?.name
                 },
                 refill: now.pump.parts.filter { $0.kind == .insulin && $0.by == .pump }.map(\.start).max(),

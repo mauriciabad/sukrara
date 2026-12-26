@@ -275,6 +275,7 @@ import Testing
         let servers = MadeUpServers()
         try await servers.start(.easyView)
         try await servers.start(.libreLinkUp)
+        try await servers.set(.libreLinkUp, "people=several")
         let (desk, told) = await begun(servers)
         guard
             case .success(.choose(let people)) = await desk.signIn(

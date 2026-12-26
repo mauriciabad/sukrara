@@ -428,7 +428,7 @@ import Testing
         #expect(await told.until { $0.accounts.kept.map(\.id) == [mine] })
 
         #expect(await said(desk.signOut(.nightscout)) == .yes)
-        #expect(told.source == SourceFacts() && told.history == nil && told.pump == nil)
+        #expect(told.source == SourceFacts() && told.history == nil && told.pump?.source == nil)
         #expect(try servers.secrets.read(account: MacSettings.nightscoutSecretAccount) == nil)
         await desk.end()
     }
