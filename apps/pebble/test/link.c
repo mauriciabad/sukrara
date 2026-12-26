@@ -9,12 +9,12 @@
 #include "pb_ring.h"
 #include "pb_send.h"
 #include "pb_store.h"
-#include "sk_cases.h"
+#include "keyed.h"
 #include "watch/watch.h"
 
 // ---- the tests ----
 static int s_checks, s_wrong, s_changes;
-static bool s_rung, s_keyed;
+static bool s_rung;
 static void is(const char *what, int32_t got, int32_t want) {
   s_checks++;
   if (got == want) return;
@@ -250,25 +250,13 @@ int main(void) {
   pb_link_close();
 
   // the app: a payload with the key; the face: one that rings
-  for (int i = 0; i < SK_CASES_N && !s_keyed; i++) {
-    static SkPayload q;
-    c = &SK_CASES[i];
-    if (c->profile != SK_PROFILE_APP || sk_read(c->b, c->n, c->profile, &q) != SK_OK || !q.log.on) continue;
-    // the cases have no key (only a push carries it): one more byte says that it is there, and its 32 follow
-    for (int k = SK_HEAD; k < c->n && !s_keyed; k++) {
-      if (c->b[k]) continue;
-      memcpy(p, c->b, k);
-      p[k] = 1;
-      for (int b = 0; b < 32; b++) p[k + 1 + b] = 0xa0 + b;
-      memcpy(p + k + 33, c->b + k + 1, c->n - k - 1);
-      s_keyed = sk_read(p, c->n + 32, c->profile, &q) == SK_OK && q.key_on && q.key[0] == 0xa0 && q.key[31] == 0xbf;
-    }
-    if (!s_keyed) continue;
+  uint16_t keyed = sk_keyed(p);
+  if (keyed) {
     fresh_watch();
     watch_clock = sent_of(p);
-    writes(p, c->n + 32);
+    writes(p, keyed);
   }
-  is("an app's payload with a key can be made of a case", s_keyed, true);
+  is("an app's payload with a key can be made of a case", keyed > 0, true);
   for (int i = 0; i < SK_CASES_N; i++) {
     static SkPayload q;
     static SkReading r2;
