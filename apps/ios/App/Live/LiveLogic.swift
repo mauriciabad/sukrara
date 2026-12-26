@@ -312,7 +312,6 @@ final class LiveLogic: Logic {
         case .pump(let now):
             pump = now
             // it may come just before the reading of the same answer, and moves what iOS rings by itself (*Where Alerts Ring*)
-            if readingsToCome > 0 { holdPlan() }
             tell(.pump(pump))
         case .pumpUse(let now): tell(.pumpUse(now))
         case .pumpAlarms(let now):
