@@ -263,10 +263,7 @@ struct PumpRingsTests {
             (new.rings, new.ringsPump) = (rings, pump.rawValue)
             let what = try #require(Quieter.from(old, to: new, alarmsAllowed: true))
             #expect(what.losses.isEmpty && !what.allOff && what.lowWaits == nil)
-            // a file brings it too
-            let asked = AlertsDraft.Asked(of: what, before: old, rules: new)
-            #expect(asked.by == .rings)
-            return Words.text(asked)
+            return Words.text(AlertsDraft.Asked(by: .rings, what: what, before: old, rules: new))
         }
         let read = try text(.miniMed)
         #expect(read.contains("without a sound") && read.contains("a very low") == false && read.contains("A very low"))

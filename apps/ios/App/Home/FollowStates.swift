@@ -12,34 +12,31 @@ struct WaitingView: View {
     @State private var problem: Problem?
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                PersonPicture(name: who.name, picture: model.link.picture, side: 84).padding(.bottom, 10)
-                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(line).foregroundStyle(.secondary)
-                if let code {
-                    Text("If \(Words.person(who)) asks for a code")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 16)
-                    Text(verbatim: code)
-                        .font(.title.monospacedDigit().weight(.semibold))
-                        .speechSpellsOutCharacters()
-                }
-                Button("Cancel Request") { isAsking = true }
-                    .quietButton()
-                    .padding(.top, 24)
-                    .confirmationDialog("Cancel the request?", isPresented: $isAsking, titleVisibility: .visible) {
-                        Button("Cancel Request", role: .destructive) {
-                            Task { problem = await model.stopFollowing() }
-                        }
-                        Button("Keep Waiting", role: .cancel) {}
-                    }
+        VStack(spacing: 8) {
+            PersonPicture(name: who.name, picture: model.link.picture, side: 84).padding(.bottom, 10)
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(line).foregroundStyle(.secondary)
+            if let code {
+                Text("If \(Words.person(who)) asks for a code")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 16)
+                Text(verbatim: code)
+                    .font(.title.monospacedDigit().weight(.semibold))
+                    .speechSpellsOutCharacters()
             }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 36)
+            Button("Cancel Request") { isAsking = true }
+                .quietButton()
+                .padding(.top, 24)
+                .confirmationDialog("Cancel the request?", isPresented: $isAsking, titleVisibility: .visible) {
+                    Button("Cancel Request", role: .destructive) {
+                        Task { problem = await model.stopFollowing() }
+                    }
+                    Button("Keep Waiting", role: .cancel) {}
+                }
         }
-        .defaultScrollAnchor(.center, for: .alignment)
-        .waitingFileBelow()
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 36)
+        .scrollsOverWaitingFile()
         .toolbarVisibility(.hidden, for: .navigationBar)
         .problemAlert($problem)
     }
@@ -90,7 +87,7 @@ struct FollowEndedView: View {
             }
             .mainButton()
         }
-        .waitingFileBelow()
+        .scrollsOverWaitingFile()
         .toolbarVisibility(.hidden, for: .navigationBar)
         .problemAlert($problem)
     }

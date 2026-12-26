@@ -71,6 +71,50 @@
         }
       }
     },
+    "%@: Later" : {
+      "comment" : "An alert and what becomes of it: Low: Later",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: más tarde"
+          }
+        }
+      }
+    },
+    "%@: No Alarm" : {
+      "comment" : "An alert and what becomes of it: Very Low at Night: No Alarm",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin alarma"
+          }
+        }
+      }
+    },
+    "%@: No Sound" : {
+      "comment" : "An alert and what becomes of it: Very Low: No Sound",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin sonido"
+          }
+        }
+      }
+    },
+    "%@: Off" : {
+      "comment" : "An alert and what becomes of it: Very Low at Night: Off",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: desactivada"
+          }
+        }
+      }
+    },
     "%@: answered on %@" : {
       "localizations" : {
         "es" : {
@@ -207,6 +251,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alarmas de la bomba de quien sigues"
+          }
+        }
+      }
+    },
+    "All Alerts: Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas: desactivadas"
           }
         }
       }
@@ -611,6 +665,26 @@
         }
       }
     },
+    "From when you or they turn alerts on again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde que tú o esa persona volváis a activar las alertas."
+          }
+        }
+      }
+    },
+    "From when you turn alerts on again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde que vuelvas a activar las alertas."
+          }
+        }
+      }
+    },
     "GMI, glucose management indicator: an estimate of HbA1c." : {
       "localizations" : {
         "es" : {
@@ -951,6 +1025,17 @@
         }
       }
     },
+    "Off" : {
+      "comment" : "Night Alerts: Off. Several, so a plural in Spanish",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivadas"
+          }
+        }
+      }
+    },
     "On" : {
       "localizations" : {
         "es" : {
@@ -977,6 +1062,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El día que toca"
+          }
+        }
+      }
+    },
+    "Once" : {
+      "comment" : "How often an alert comes, at the start of a line: Once",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez"
           }
         }
       }

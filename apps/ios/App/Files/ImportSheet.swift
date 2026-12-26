@@ -9,6 +9,7 @@ import SwiftUI
 /// stays. On the app's page and on every sheet of the app; the uppermost shows it.
 struct TakesFiles: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     @State private var place = UUID()
     @State private var shown: ImportRun?
 
@@ -40,7 +41,8 @@ struct TakesFiles: ViewModifier {
                     })
             ) { run in
                 NavigationStack { ImportPage(run: run).navigationBarTitleDisplayMode(.inline) }
-                    .presentationDetents([.medium, .large])
+                    // the largest text: half a sheet would hold one alert of three
+                    .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
                     // not the glass of a half sheet: the page under it would show between these words
                     .presentationBackground(Color(uiColor: .systemGroupedBackground))
                     .id(run.id)
@@ -110,26 +112,37 @@ private struct WaitingFileBlock: View {
     }
 }
 
-/// The same under a page that is no list.
-private struct WaitingFileBar: ViewModifier {
+/// The same on a page that is no list, which scrolls here: under it, or with the largest text after it, for there it would
+/// lie over half of the page.
+private struct WaitingFileBelow: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom) {
-            if let desk = model.fileDesk, let run = desk.waiting {
-                WaitingFileBlock(run: run, desk: desk)
-                    .padding(WaitingFileBlock.insets)
-                    .background(Color.group, in: .rect(cornerRadius: 26))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+        ScrollView {
+            VStack(spacing: 32) {
+                content
+                if size.isAccessibilitySize { block }
             }
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .safeAreaInset(edge: .bottom) { if !size.isAccessibilitySize { block } }
+    }
+
+    @ViewBuilder private var block: some View {
+        if let desk = model.fileDesk, let run = desk.waiting {
+            WaitingFileBlock(run: run, desk: desk)
+                .padding(WaitingFileBlock.insets)
+                .background(Color.group, in: .rect(cornerRadius: 26))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
         }
     }
 }
 
 extension View {
-    /// Shows below what waits (`WaitingFile`).
-    func waitingFileBelow() -> some View { modifier(WaitingFileBar()) }
+    /// Makes the page scroll, and shows below what waits (`WaitingFile`).
+    func scrollsOverWaitingFile() -> some View { modifier(WaitingFileBelow()) }
 }
 
 /// What an import adds, or added.
@@ -300,8 +313,9 @@ private struct ImportPage: View {
 
     private func settings(_ found: SettingsFile.Found) -> some View {
         List {
+            let quieter = model.quieter(with: found.settings)
             // first of all, and not under a list of alerts that a half sheet cuts
-            QuieterRows(what: model.quieter(with: found.settings), unit: found.settings.look.unit)
+            QuieterRows(what: quieter, unit: found.settings.look.unit)
             if model.reachesFollowers(found.settings) {
                 Section {
                     Label {
@@ -318,16 +332,18 @@ private struct ImportPage: View {
             if found.hasAlerts {
                 Section {
                     let now = model.fileDesk?.settings ?? found.settings
-                    ForEach(AlertKind.asListed, id: \.self) { kind in
-                        change(Words.alert(kind), level(kind, now, found.settings), level(kind, found.settings))
-                    }
+                    let alerts = FiledAlert.all(now.alerts, to: found.settings.alerts, found.settings.look.unit)
+                    ForEach(alerts.prefix(AlertKind.asListed.count), content: change)
+                    let night = [now, found.settings].map { Words.night($0.alerts.night, until: nil) }
                     change(
-                        String(localized: "Night Alerts"), Words.night(now.alerts.night, until: nil),
-                        Words.night(found.settings.alerts.night, until: nil))
+                        FiledAlert(
+                            name: String(localized: "Night Alerts"), then: night[1],
+                            now: night[0] == night[1] ? nil : night[0]))
+                    ForEach(alerts.dropFirst(AlertKind.asListed.count), content: change)
                 } header: {
                     if run.isStandard { Text(.history("The Standard Alerts")) } else { Text("Alerts from the File") }
                 } footer: {
-                    if model.alerts.settingsFromThem {
+                    if quieter.isByTheirs {
                         Text(
                             "This iPhone goes on with their levels, repeats and night, and these wait. How an alert rings here, and all of No Readings, is the file's from then on."
                         )
@@ -358,19 +374,13 @@ private struct ImportPage: View {
     }
 
     /// An alert as in the file, and how it is now where that is something else.
-    private func change(_ name: String, _ now: String, _ new: String) -> some View {
+    private func change(_ alert: FiledAlert) -> some View {
         LabeledContent {
-            Text(verbatim: new).foregroundStyle(now == new ? .secondary : .primary)
+            Text(verbatim: alert.then).foregroundStyle(alert.now == nil ? .secondary : .primary)
         } label: {
-            Text(verbatim: name)
-            if now != new { Text("Now: \(now)") }
+            Text(verbatim: alert.name)
+            if let now = alert.now { Text("Now: \(now)") }
         }
-    }
-
-    /// In the unit of `shown`: the file's, for what is now too.
-    private func level(_ kind: AlertKind, _ settings: OwnSettings, _ shown: OwnSettings? = nil) -> String {
-        guard settings.alerts.on, settings.alerts[kind].on else { return String(localized: "Off") }
-        return Words.level(kind, settings.alerts[kind].threshold, (shown ?? settings).look.unit)
     }
 
     private func done(_ title: LocalizedStringKey, _ text: String) -> some View {
@@ -392,17 +402,15 @@ private struct ImportPage: View {
 private struct QuieterRows: View {
     let what: QuieterFile
     let unit: GlucoseUnit
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         if what.asked != nil || !what.ways.isEmpty {
             Section {
-                if let asked = what.asked {
-                    let words = Words.file(asked)
+                // one for each alert, by its name: read before *Use*, which a half sheet shows too
+                ForEach(what.asked.map(Words.file) ?? [], id: \.title) { line in
                     Label {
-                        // which alert it is about: the line alone doesn't say it
-                        Text(verbatim: words.title).fontWeight(.semibold)
-                        Text(verbatim: words.text)
+                        Text(verbatim: line.title).fontWeight(.semibold)
+                        Text(verbatim: line.text)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.low)
                     }
@@ -418,7 +426,7 @@ private struct QuieterRows: View {
             } header: {
                 if later == what.later.first { Text("Quieter Later") }
             } footer: {
-                Text(verbatim: Words.when(later.when, inTheirs: model.alerts.settingsFromThem))
+                Text(verbatim: Words.when(later.when, inTheirs: what.isByTheirs))
             }
         }
     }
@@ -426,12 +434,14 @@ private struct QuieterRows: View {
     private func rows(_ ways: [QuieterWay]) -> some View {
         ForEach(ways, id: \.self) { way in
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: Words.name(way))
+                Text(verbatim: Words.name(way)).fontWeight(.semibold)
                 let change = Words.change(way, unit)
-                Text(verbatim: change.then)
-                if let now = change.now { Text("Now: \(now)").foregroundStyle(.secondary) }
+                Group {
+                    Text(verbatim: change.then)
+                    if let now = change.now { Text("Now: \(now)").foregroundStyle(.secondary) }
+                }
+                .font(.subheadline)
             }
-            .font(.subheadline)
             .accessibilityElement(children: .combine)
         }
     }

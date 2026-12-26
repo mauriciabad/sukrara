@@ -97,13 +97,14 @@ struct SettingsFileTests {
             }
         }
 
-        var title: String {
+        /// A line each, by the alert's name.
+        var titles: [String] {
             switch self {
-            case .allOff: "Turn off all alerts?"
-            case .veryLowNoAlarm: "Stop the very low alarm?"
-            case .noSound: "No sound for a very low and no readings?"
-            case .noReadingsOff: "Turn off the no readings alert?"
-            case .noReadingsNoAlarm: "Stop the no readings alarm?"
+            case .allOff: ["All Alerts: Off"]
+            case .veryLowNoAlarm: ["Very Low: No Alarm"]
+            case .noSound: ["Very Low: No Sound", "No Readings: No Sound"]
+            case .noReadingsOff: ["No Readings: Off"]
+            case .noReadingsNoAlarm: ["No Readings: No Alarm"]
             }
         }
     }
@@ -117,7 +118,7 @@ struct SettingsFileTests {
         let before = world.logic.alerts.settings
         let found = try await opened(try file { silence(&$0.alerts) }, model)
         let asked = model.quieter(with: found.settings).asked
-        #expect(asked.map { Words.file($0).title } == silence.title)
+        #expect(asked.map { Words.file($0).map(\.title) } == silence.titles)
         await model.shownFile?.takeSettings()
         // what was said is what holds now
         let now = world.logic.alerts.settings
@@ -166,7 +167,7 @@ struct SettingsFileTests {
                 let who = atNight ? "\(name) at Night" : "\(name) by Day"
                 #expect(said { $0[kind, atNight: atNight].threshold += quieter }.map { $0.hasPrefix(who) } == [true])
                 let rarer = said { $0[kind, atNight: atNight].repeatMin = 0 }
-                #expect(rarer == ["\(who): once, now \(Words.repeats(short: old[kind].repeatMin))"])
+                #expect(rarer == ["\(who): Once, now \(Words.repeats(short: old[kind].repeatMin, isFirst: true))"])
                 #expect(said { $0[kind, atNight: atNight].repeatMin += 1 }.count == 1)
                 if old[kind].alarm {
                     let shown = said { $0[kind, atNight: atNight].alarm = false }
@@ -415,8 +416,11 @@ struct SettingsFileTests {
         #expect(found.settings.alerts == expected)
         #expect(found.stays == ["alerts.rings"])
         // and what of it is quieter is named before
-        let named = model.quieter(with: found.settings).ways.map(\.what)
-        #expect(named.contains(.waits(.low)) && named.contains(.sensorEnded))
+        let quieter = model.quieter(with: found.settings)
+        let named = quieter.ways.map(\.what)
+        #expect(named.contains(.sensorEnded))
+        // by its own line, and not a second time under it
+        #expect(quieter.asked.map { Words.file($0).map(\.title) } == ["Low: Later"] && !named.contains(.waits(.low)))
         #expect(named.contains(.pumpAlarms(Self.loud.pump)))
     }
 

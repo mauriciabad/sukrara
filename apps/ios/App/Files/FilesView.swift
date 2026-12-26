@@ -102,7 +102,7 @@ struct FilesView: View {
                 localized:
                     "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)), and what you changed since goes."
             ),
-            quieter.asked.map { Words.file($0) }.map { "\($0.title) \($0.text)" },
+            quieter.asked.map { Words.file($0).map { "\($0.title). \($0.text)" }.joined(separator: "\n") },
             names.isEmpty
                 ? nil : String(localized: "Quieter then: \(Set(names).sorted().formatted(.list(type: .and)))."),
             desk.old.map(model.reachesFollowers) == true ? followers.map { "\($0.title). \($0.text)" } : nil,

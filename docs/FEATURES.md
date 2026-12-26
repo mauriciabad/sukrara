@@ -6865,7 +6865,7 @@ clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a pers
 - **Where Alerts Ring** and **High That Won't Come Down**: contracts/alerts/SPEC.md §2 "Alert sources" and §9, by the same
   timelines as every app. Home asks the first one once a pump shows beside one's own glucose. Until somebody answers, Sukrara's
   switch is on. **A low that gets quieter by it is asked first** (`Quieter.lowsByPump`): *No sound for lows and highs?*, and *No alarm for a
-  low?* where one that rang like an alarm would come as a notification beside the pump; also when a settings file brings it. The
+  low?* where one that rang like an alarm would come as a notification beside the pump; no settings file brings it. The
   question and the page say who rings then, by this pump and these alerts. With a sensor this iPhone reads itself **no pump gets
   the glucose, so none can ring for it**: the row is greyed with that reason, home doesn't ask, and an earlier answer is gone. While
   only the pump rings for a low, its own page, *Sound* and *Try It* say so, and *Only on Your Watch* leaves it out. **In doubt Sukrara rings**: the answer counts only about one's own glucose, for the pump it was given about,
@@ -6940,20 +6940,22 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
 - **Settings file**, Android's own (`contracts/settings/settings-file.json`), from an iPhone to another or to and from Android: alerts with
   *Fine-Tuning*, ranges, unit, graph, metrics, the Live Activity's own, the sensor's reminders and countdown, the infusion sets and their
-  reminders, how pens' doses are taken, the upload intervals. Before *Use* it lists every alert's level, with how it is now where that
-  differs, and **Setting by Setting** (`FiledSettings`): *What Changes* with each new value and the one of now, *The Same as Before*, and
+  reminders, how pens' doses are taken, the upload intervals. Before *Use* it lists every alert's level and, where they differ, how often
+  and how it comes, with what is now (`FiledAlert`: *55 mg/dL or less · Notification*, *Now: Alarm*), one that changes only at night on a line of
+  its own; and **Setting by Setting** (`FiledSettings`): *What Changes* with each new value and the one of now, *The Same as Before*, and
   *Left Out* with the reason: each phone's own (source, accounts, who follows, where alerts ring, the calendar, widgets), what only
   Android has, a value that can't be, another version's. After *Use* the same lists say what was done.
 - **Reset All Settings** brings the standard ones the same way: all they change is said first, then *Reset*, *Undo*, and *Put Back* for 30 days.
-- **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
-  low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
+- **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet has a red line for each alert
+  that keeps a person safe and gets quieter, its title the alert and what becomes of it, never a question: *Very Low: No Alarm*, *No Readings at
+  Night: Off*, *Low: Later*, *All Alerts: Off*. With the largest text it opens whole, not as half a sheet. Under them is every other alert that gets quieter,
   by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
   mutes and fewer reminders of the sensor's end, which come with alerts off too. An alert that takes the place of a milder one and is softer is
   said as well: at 50 a low rang like an alarm, and *Very Low*, now on, is a notification. It compares what would be in force, so it holds on a
   **follower's** iPhone too: with *Settings From* the followed person their levels, repeats and night go on and the file's wait, but how an alert
   rings, whether any does and all of *No Readings* are this iPhone's, and the file's from *Use* on.
-- **What gets quieter only later is said too** (*Quieter Later*): once something is turned on that is off with these settings (all alerts, Night
-  Alerts, one alert), which on a follower's iPhone the followed person does without anything being touched here, and once a follower goes by this
+- **What gets quieter only later is said too** (*Quieter Later*): once something is turned on that is off with these settings (all alerts:
+  *From when you turn alerts on again*; Night Alerts, one alert), which on a follower's iPhone the followed person does without anything being touched here, and once a follower goes by this
   iPhone's own settings. `QuieterFileTests` changes every value there is in the alerts' settings, alone, and compares what the sheet says
   with what the rules ring; one that is added later fails it until somebody decides. *Put Back* names what gets quieter by it, now or later. Not
   said: *No Readings* told sooner than 15 minutes after the last reading takes the place of a very low that would have repeated until then.

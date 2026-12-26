@@ -243,7 +243,8 @@ struct QuieterFileTests {
         new.sensorEnd.set([])
         #expect(quieter().ways.map(\.what) == [.fewerReminders])
         new.alerts[.low].threshold = 60
-        #expect(quieter().later.map(\.when) == [.turnedOn])
+        // that low is as it was before until the alerts are turned on again: with the night or another alert it has nothing to do
+        #expect(quieter().later.map(\.when) == [.alertsOn])
         #expect(quieter().later.first?.ways.map(Words.name) == ["Low"])
     }
 }

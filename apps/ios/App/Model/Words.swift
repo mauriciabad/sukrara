@@ -187,15 +187,21 @@ nonisolated enum Words {
 
     /// "22:00–7:00", "On now · until 7:00", "Off"; "Never apply" when they end as they start.
     static func night(_ night: NightSettings, until: Date?) -> String {
-        guard night.on else { return String(localized: "Off") }
+        // Night Alerts are several: in Spanish that is another word than an alert's
+        guard night.on else { return String(localized: .history("Off")) }
         if night.isNever { return String(localized: "Never apply") }
         if let until { return String(localized: "On now · until \(Clock.time(until))") }
         return "\(time(ofDay: night.from))–\(time(ofDay: night.to))"
     }
 
-    /// "Every 5 min", "Once".
-    static func repeats(short minutes: Int) -> String {
-        minutes > 0 ? String(localized: "every \(Durations.text(minutes))") : String(localized: "once")
+    /// "every 5 min", "once"; `isFirst`: it begins the line, "Every 5 min", "Once".
+    static func repeats(short minutes: Int, isFirst: Bool = false) -> String {
+        switch (minutes > 0, isFirst) {
+        case (true, false): String(localized: "every \(Durations.text(minutes))")
+        case (true, true): String(localized: "Every \(Durations.text(minutes))")
+        case (false, false): String(localized: "once")
+        case (false, true): String(localized: .history("Once"))
+        }
     }
 
     static func reach(_ reach: Reach) -> String {
@@ -414,13 +420,48 @@ nonisolated enum Words {
         }
     }
 
-    /// What a settings file, or the settings from before it, makes quieter: which alert, and how it comes then.
-    static func file(_ asked: AlertsDraft.Asked) -> (title: String, text: String) {
-        (
-            title(asked),
-            asked.what.allOff
-                ? String(localized: "With these settings alerts are off: this iPhone won't ring.") : text(asked)
-        )
+    /// What a settings file, or the settings from before it, makes quieter of what keeps a person safe: one line each, its
+    /// title the alert and what becomes of it. No question, as a page of Settings has: what answers it is *Use*.
+    static func file(_ asked: AlertsDraft.Asked) -> [(title: String, text: String)] {
+        if asked.what.allOff {
+            return [
+                (
+                    String(localized: .history("All Alerts: Off")),
+                    String(localized: "With these settings alerts are off: this iPhone won't ring.")
+                )
+            ]
+        }
+        var lines = asked.what.losses.map { loss in
+            (
+                title(alert(loss.kind, loss.when), loss.to),
+                // the title says when
+                (loss.to == .notification ? asNotification(.always) : nil) ?? text([loss.kind], loss.when, loss.to)
+            )
+        }
+        if let lows = asked.what.lowsByPump {
+            lines.append((title(alert(.low), lows), byPump(asked).joined(separator: " ")))
+        }
+        if let waits = lowWaits(asked) { lines.append((String(localized: .history("\(alert(.low)): Later")), waits)) }
+        return lines
+    }
+
+    /// "Very Low at Night: No Alarm".
+    private static func title(_ alert: String, _ to: Reach) -> String {
+        switch to {
+        case .off: String(localized: .history("\(alert): Off"))
+        case .silent: String(localized: .history("\(alert): No Sound"))
+        case .notification, .alarm: String(localized: .history("\(alert): No Alarm"))
+        }
+    }
+
+    /// "Low", "Low by Day", "Low at Night", "Low, 21:00–22:00".
+    static func alert(_ kind: AlertKind, _ when: Quieter.When) -> String {
+        switch when {
+        case .always: alert(kind)
+        case .day: String(localized: "\(alert(kind)) by Day")
+        case .night: alertAtNight(kind)
+        case .hours(let from, let to): "\(alert(kind)), \(time(ofDay: from))–\(time(ofDay: to))"
+        }
     }
 
     /// The settings of a file, or those from before it, are told to whoever follows you, as every change is. `areOn`: any
@@ -440,6 +481,8 @@ nonisolated enum Words {
     /// From when the rest gets quieter. `inTheirs`: this iPhone goes by the followed person's settings.
     static func when(_ later: QuieterFile.Later.When, inTheirs: Bool) -> String {
         switch later {
+        case .alertsOn where inTheirs: String(localized: .history("From when you or they turn alerts on again."))
+        case .alertsOn: String(localized: .history("From when you turn alerts on again."))
         case .turnedOn where inTheirs:
             String(localized: "From when you or they turn on Night Alerts, or an alert that is off.")
         case .turnedOn: String(localized: "From when you turn on Night Alerts, or an alert that is off.")
@@ -451,10 +494,7 @@ nonisolated enum Words {
     /// "Low at Night", "Mute Lows After Carbs", "Sensor End".
     @MainActor static func name(_ way: QuieterWay) -> String {
         switch way.what {
-        case .alert(let kind, .always): alert(kind)
-        case .alert(let kind, .day): String(localized: "\(alert(kind)) by Day")
-        case .alert(let kind, .night): alertAtNight(kind)
-        case .alert(let kind, .hours(let from, let to)): "\(alert(kind)), \(time(ofDay: from))–\(time(ofDay: to))"
+        case .alert(let kind, let when): alert(kind, when)
         case .mute(let mute): title(mute)
         case .fewerReminders, .remindersWait: String(localized: "Sensor End")
         case .noAnswer(toFollowers: true): String(localized: .sharing("Tell My Followers"))
@@ -483,12 +523,12 @@ nonisolated enum Words {
     /// How it is, or will be: "Below 60 mg/dL · every 30 min".
     @MainActor private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String
     {
-        parts.map { part in
+        parts.enumerated().map { i, part in
             switch (part, way.what) {
             case (.instead(let kind), _): alert(kind)
             case (.reach(let it), _): reach(it)
             case (.level(let it), .alert(let kind, _)): level(kind, it, unit)
-            case (.repeats(let minutes), _): repeats(short: minutes)
+            case (.repeats(let minutes), _): repeats(short: minutes, isFirst: i == 0)
             case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
             // where the range begins that glucose must be back in
             case (.level(let it), .mute): String(localized: "Below \(levelValue(.high, it, unit))")
