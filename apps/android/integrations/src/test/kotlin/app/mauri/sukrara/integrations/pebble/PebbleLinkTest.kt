@@ -74,6 +74,9 @@ class PebbleLinkTest {
     private val lines = mutableListOf<String>()
     private var locked = true
     private var otherWatch = false
+
+    /** When whose glucose this phone shows last changed (epoch ms). */
+    private var cameAt = 0L
     private val treatments = InMemoryTreatmentsRepository()
 
     /** The notifications given to the watch after all. */
@@ -152,7 +155,7 @@ class PebbleLinkTest {
             d,
             { lines += it },
             entries,
-            WatchKey(secure, clock, SecretName.PEBBLE_WATCH),
+            WatchKey(secure, clock, SecretName.PEBBLE_WATCH, cameAt = { cameAt }),
             memory = memory,
             locked = { locked },
             otherWatch = { otherWatch },
@@ -378,6 +381,30 @@ class PebbleLinkTest {
             opens(link, PebbleApp.App.id, watch = "w2")
             assertEquals(setOf("w1", "w2"), pebble.got.map { it.watch }.toSet())
             assertTrue("whole", lines.none { "without" in it })
+        }
+
+    /** The watch learns whose glucose it is and the key that signs for them in one message; until then it can write nothing. */
+    @Test
+    fun whatAWatchKeptForThePersonBeforeIsNotTakenAndTheNextGlucoseBringsAnotherKey() =
+        runTest {
+            val link = link()
+            opens(link, PebbleApp.App.id)
+
+            fun keys() = pebble.got.mapNotNull { it.parts[PebblePlan.KEY_PAYLOAD] }.map(WatchKey::hex)
+            val before = WatchKey(secure, clock, SecretName.PEBBLE_WATCH).get()!!
+            assertTrue(WatchKey.hex(before) in keys().last())
+            cameAt = clock.now().toEpochMilli()
+            val dose = entry(UUID.randomUUID().toString(), 0, "4.5", clock.now().epochSecond - 60, before, sent = clock.now().epochSecond)
+            assertTrue(link.message(PebblePhoneApp.Gravel, PebbleApp.App.id, "w1", mapOf(PebblePlan.KEY_REQUEST to dose)))
+            wait(1)
+            val answers = pebble.got.mapNotNull { it.parts[PebblePlan.KEY_ANSWER] }.map { PebblePlan.answers[it[1].toInt()] }
+            assertEquals(listOf("sig"), answers)
+            assertTrue(entries.stored.isEmpty() && entries.late.isEmpty())
+            glucose.value = glucose.value.copy(latest = Reading(clock.now(), 140, null, SourceId.LibreLinkUp))
+            wait(5)
+            val theirs = WatchKey(secure, clock, SecretName.PEBBLE_WATCH, cameAt = { cameAt }).get()!!
+            assertFalse(before.contentEquals(theirs))
+            assertTrue(WatchKey.hex(theirs) in keys().last())
         }
 
     /** The phone's list is for every make of watch; its notification opens the page of this one. */

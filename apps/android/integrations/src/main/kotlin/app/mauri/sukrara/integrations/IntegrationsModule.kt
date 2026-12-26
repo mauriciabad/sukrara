@@ -167,6 +167,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.time.Instant
 
@@ -325,6 +327,8 @@ class IntegrationsModule(
     pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> = emptyFlow(),
     /** false = a change of whose glucose isn't finished: the stores still hold the person's before (#402). */
     settled: Flow<Boolean> = flowOf(true),
+    /** When whose glucose this phone shows last changed (epoch ms), 0 = never: what a watch kept from before is told by it. */
+    private val cameAt: suspend () -> Long = { 0 },
     /** false = the phone's storage refuses what comes now (full, failing). */
     stores: suspend () -> Boolean = { true },
 ) {
@@ -631,6 +635,12 @@ class IntegrationsModule(
             if (open) pump.onStart { emit(none) } else flowOf(none)
         }
 
+    /** Held by each write of a watch while it is worked on ([WatchKey.turn]). */
+    private val watchTurn = Mutex()
+
+    /** What one make of watch signs its writes with, a new one for each person whose glucose this phone shows. */
+    private fun watchKey(name: String) = WatchKey(secure, clock, name, cameAt, watchTurn)
+
     /**
      * Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback
      * (docs/43, docs/47). The watch app signs what it writes with a [WatchKey], once this phone gives it one.
@@ -648,7 +658,7 @@ class IntegrationsModule(
             sensor = sensor,
             entries = watchEntries,
             // no key yet, as in every version so far: a Garmin watch logs and mutes once Connect IQ has the watch app that says what
-            // waited for the key (#429). Opened in a commit of its own then: WatchKey(secure, clock)
+            // waited for the key (#429). Opened in a commit of its own then: watchKey(SecretName.WATCH_KEY)
             key = null,
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
@@ -691,7 +701,7 @@ class IntegrationsModule(
             dispatchers.io,
             log,
             entries = watchEntries,
-            key = WatchKey(secure, clock, SecretName.PEBBLE_WATCH),
+            key = watchKey(SecretName.PEBBLE_WATCH),
             alerts = alertControls,
             memory = pebbleMemory,
             locked = phoneLocked,
@@ -819,8 +829,9 @@ class IntegrationsModule(
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
         libreView.leavePerson()
-        // what a watch sent too late for that person: a tap would log it as the new one's
-        watchSettings?.forget(null)
+        // what a watch sent too late for that person: a tap would log it as the new one's. What it sends from now on is signed with a key
+        // of theirs ([watchKey]); a write under way is waited for, so it goes with the log it went into
+        watchTurn.withLock { watchSettings?.forget(null) }
     }
 
     /**

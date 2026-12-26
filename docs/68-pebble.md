@@ -71,6 +71,7 @@ those already in use. Writing to the plugins' makers or to Core Devices is the o
 - **Gravel hides the watch's serial number** in one direction and gives it in the other, so the link never depends on the two being equal.
 - **The key its entries and mutes are signed with is a Pebble's own** (`pebble-watch-key`): when a key was made says what a watch had kept waiting for it (payload README *What
   waited for a key*), so Garmin's is never made or given by the Pebble link, nor the other way round.
+- **Whose glucose changes, so does that key** (payload README *Another person's glucose*): what a watch kept for the person before is never logged, listed or done as a mute for the new one.
 - **Both Pebble apps can't be installed together** **C**: they declare the same provider. The choice exists in Sukrara all the same.
 
 **The door.** `PebbleListener`, where the Pebble app brings what a watch sends, is open to every app on the phone: no permission would do better **C**. PebbleKit's own

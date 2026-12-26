@@ -60,6 +60,27 @@ class WristRingPostTest {
         assertEquals("nor the page again", null, up.fullScreenIntent)
     }
 
+    /** The watch comes back after a reading: what it is given then has its own buttons, as the ring had. */
+    @Test
+    fun aRingGivenBackAfterAReadingHasTheWatchsButtons() {
+        val n =
+            AlertNotifier(
+                ctx,
+                locked = { true },
+                watchReads = { true },
+                wrist = WristRings { _, _ -> true },
+            )
+
+        fun onTheWatch() = Notification.WearableExtender(up).actions.map { it.title.toString() }
+        n.show(low, AlertSettings(), false, null, 0, now)
+        val rung = onTheWatch()
+        assertEquals(listOf("Mute 30 min", "Mute 1 h", "Remind less"), rung)
+        n.show(low, AlertSettings(), true, null, 0, now + 60)
+        assertTrue(n.toWatch(AlertKind.LOW))
+        assertFalse(phoneOnly)
+        assertEquals(rung, onTheWatch())
+    }
+
     @Test
     fun aRingItDoesntTakeAndAPostWithoutSoundAreAsEver() {
         takes = false

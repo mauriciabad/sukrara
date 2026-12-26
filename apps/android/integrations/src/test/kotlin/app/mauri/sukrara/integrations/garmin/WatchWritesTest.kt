@@ -67,7 +67,7 @@ class WatchWritesTest {
     /** The fixtures' key as this phone keeps it, made at [since] (epoch s). */
     private fun key(since: Long): WatchKey {
         val secure = InMemorySecureStore()
-        runBlocking { secure.write(WatchKey.NAME, bytes + ByteBuffer.allocate(8).putLong(since).array()) }
+        runBlocking { secure.write(WatchKey.NAME, bytes + ByteBuffer.allocate(16).putLong(since).array()) }
         return WatchKey(secure, clock)
     }
 
@@ -266,7 +266,7 @@ class WatchWritesTest {
         val id = answer.getValue("id").jsonPrimitive.content
         port.outcome = WatchLogged.Stored(treatment(answer.getValue("e").jsonObject, id)!!)
         val secure = Refusing(null)
-        runBlocking { secure.write(WatchKey.NAME, bytes + ByteBuffer.allocate(8).putLong(made).array()) }
+        runBlocking { secure.write(WatchKey.NAME, bytes + ByteBuffer.allocate(16).putLong(made).array()) }
         secure.why = SecretUnreadableException(WatchKey.NAME, transient = true, cause = null)
         val writes = WatchWrites(WatchKey(secure, clock), port, null, clock, log = { SentLog.line(it) })
         assertEquals("503 Service Unavailable", writes.answer(request(WatchWrites.ENTRIES, c)).status)
