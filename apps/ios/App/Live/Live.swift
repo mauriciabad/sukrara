@@ -200,6 +200,7 @@ final class Live {
                 let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
                 _ = await atMost(PhoneCenter.patience) { await IPhoneRings.shared.add(request) }
             })
+        WatchLink.shared.watchOpensOn = { [weak logic] in await logic?.hear(watchOpensOn: $0) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
         let closed = ClosedNotice(system: IPhoneRings.shared)
         logic.readsAgain = { closed.readsAgain() }

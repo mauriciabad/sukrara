@@ -22,6 +22,8 @@ nonisolated struct WatchFeed: Sendable {
         var log = ""
         /// How the alerts stand, whenever it was said.
         var bell: WatchBell?
+        /// The first page chosen on this iPhone: a watch that is away has it as soon as it is back.
+        var opensOn: WatchOpensOn?
     }
 
     /// How the watch stands, as iOS says it.

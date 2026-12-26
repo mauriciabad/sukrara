@@ -7301,11 +7301,16 @@ pressed. **Nothing rings from the watch app**, and no alert waits for it. Wearer
 
 **Seen so far**, on pictures of simulators of 42 and 49 mm: the overview, the report and the treatments in their states, English and Spanish,
 and the large and round complications. **Written, not seen yet**: the graph on its own with the crown (it hung on its first pictures; cured since,
-not looked at again), the wrist down, the largest text, corner and one line, anything of the pump. Nothing of it ran on a real watch, nor
+not looked at again), the wrist down, the largest text, corner and one line, anything of the pump, the number as the first page, logging, an alert's look, the bell and its answers. Nothing of it ran on a real watch, nor
 with an iPhone beside it.
 
-- **It opens on the overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
+- **It opens on the overview or the number**, as chosen on the iPhone ([Apple Watch](#apple-watch-iphone)). The overview is the standard.
+- **The overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
   (`CardSurface.watchApp`), on black, the graph's words at their largest. A followed person's name stands at the top.
+- **The number**, for who wants little data (`CardSurface.watchNumber`): the value as large as the watch is wide, its range and trend in
+  words (*High, rising*), and three hours without labels or treatments; the range's colour is behind it from the top. An old value has
+  neither words nor colour. What asks for something stays: *Eat carbs*, *Muted*, the ended sensor. Everything behind it is as from the
+  overview, in the same order: who wants more for once turns the crown, or taps the graph for the whole one with your *Time shown*.
 - **One turn of the crown: the report** for 1, 7, 14 or 90 days, counted on the iPhone over all it keeps, again every half hour. **Another
   turn: the last 24 hours' treatments.**
 - **A tap on the graph opens it on its own**, where the crown goes back in time, a tap of the wrist at each reading: the value read then,
@@ -7366,7 +7371,7 @@ with an iPhone beside it.
 
 **States and exits**: nothing came yet: *Waiting for your iPhone*, fills by itself. The iPhone was restarted: *Unlock your iPhone once*.
 Nobody's glucose: *No glucose yet*, with where to choose it. Another version: which of the two to update. Old, or no reading: as the card
-says it, and *Your iPhone isn't near* under it when it doesn't answer. Low, high, muted: the card's pill. *An alert up* → *Repeat
+says it, and *Your iPhone isn't near* under it when it doesn't answer. Both first pages have all of these. Low, high, muted: the card's pill. *An alert up* → *Repeat
 Less* or *Mute* under it or at the bell. *Muted* (one side or all) → *Unmute* or *Change Time* at the bell; *quiet after carbs or insulin* →
 *Alert Me Anyway*; *repeats less* → *Repeat as Usual*. *Pressed, and the iPhone hasn't answered* → *Not muted yet* with *Cancel*, there and at
 the top of the bell's page; the bell has a dot meanwhile. *Not done* → why, with *Try Again*. *All alerts off* → on again on the iPhone.
@@ -7380,6 +7385,28 @@ why. Another version: what was pressed waits, and the page says what to update. 
 first one's log is on nobody else's card. Back in time: *Now*, the back button, by itself after a minute without a
 touch or when the card asks for carbs or insulin. VoiceOver: the card in a sentence, *Go Back in Time* as its action, the graph's page
 moved with a swipe up or down.
+
+## Apple Watch (iPhone)
+
+*Settings › Apple Watch* (`AppleWatchView`; row `appleWatch`). In a build without the watch app its row stands greyed under *Not in This
+Version Yet*.
+
+- **How the watch stands** (`WatchState`, from the one `WCSession`): *Paired* or not, whether Sukrara is on it, and the *Last Update*: when it
+  last surely got something. That is an answer to what it asked, or a message that waited for it and that iOS says arrived; what goes
+  straight to the open app isn't confirmed, and doesn't count. Under it, what to do next, if anything.
+- **Opens On** (schema `watch.opensOn`; `overview` until chosen): *Overview* or *Number*, each as the watch draws it (`FirstCard`, the same code), with
+  *Example data* or your own.
+- **Why it is chosen on the iPhone alone**: it is chosen once, by looking at both, and only the iPhone has room to show them side by side. With
+  one place to choose, the watch and the iPhone can't disagree, and the watch needs no settings page.
+- **How it gets there**: with the next message, sent at once (`WatchFeed.Stand`). A watch that is away has it as soon as it is back: only the newest
+  message waits, and each has it. The watch keeps it beside the message (`WatchBox.opensOn`).
+- **An iPhone set up anew** hasn't chosen yet: its messages say nothing of it, so the watch stays as it was, and tells the iPhone when it next
+  asks, which takes it over. It is in the settings file too, once chosen; *Reset All Settings* brings the overview back.
+- It is this iPhone's own, also while following someone.
+
+**States and exits**: no watch paired: the page opens, *Opens On* is greyed with *Needs an Apple Watch paired with this iPhone*, and it says
+where to pair one. Paired without Sukrara: how to install it. Nothing came yet: *Open Sukrara on your watch*. iOS hasn't answered: the
+values stay empty, nothing is claimed. Any choice is undone by the other one.
 
 ## Sensor reminders and countdowns
 

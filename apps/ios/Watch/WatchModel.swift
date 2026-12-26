@@ -21,6 +21,8 @@ final class WatchModel {
 
     private(set) var read: WatchMessage.Read?
     private(set) var phone = Phone.fine
+    /// The first page.
+    private(set) var opensOn = WatchOpensOn.overview
     var page = WatchPage.overview
     /// The graph's own page is open.
     var looksBack = false
@@ -57,6 +59,7 @@ final class WatchModel {
     init(box: WatchBox) {
         self.box = box
         read = box.read()
+        opensOn = box.opensOn ?? .overview
         let line = PhoneLine()
         self.line = line
         post = WatchPost(file: WatchOutboxFile(folder: box.folder), line: line)
@@ -80,6 +83,7 @@ final class WatchModel {
             post = example.post
             tapped = example.tapped
             read = example.read
+            if case .message(let m) = read { opensOn = m.opensOn ?? .overview }
             phone = example == .away || example == .kept ? .away : .fine
             isPicture = true
         }
@@ -165,7 +169,7 @@ final class WatchModel {
     func look() async {
         guard let line else { return }
         async let sent: Void = post.send()
-        phone = await line.ask()
+        phone = await line.ask(opensOn: box.opensOn)
         await sent
     }
 
@@ -181,6 +185,7 @@ final class WatchModel {
     private func take(_ data: Data, _ what: AgeNote.What) {
         guard box.keep(data) else { return }
         read = box.read()
+        opensOn = box.opensOn ?? .overview
         if let message { post.hear(message, atOnce: what != .queue) }
         phone = .fine
         AgeNote.app(box).add(what, reading: reading)

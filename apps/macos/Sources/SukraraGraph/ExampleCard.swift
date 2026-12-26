@@ -268,6 +268,16 @@ public enum ExampleCard {
             alerts: alerts, now: TimeInterval(now), pump: pump)
     }
 
+    /// The example's day as a place of its own takes it (the Apple Watch's page on the iPhone).
+    public static func snapshot(
+        pump: Bool, config: GraphConfig, unit: GlucoseUnit, quiet: Quiet, words: CardWords = .current
+    ) -> WidgetSnapshot {
+        WidgetSnapshot(
+            writtenAt: TimeInterval(now), data: data(.card(pump: pump), quiet: quiet, words: words), config: config,
+            unit: unit
+        ).light()
+    }
+
     private static func dose(_ id: String, _ k: String, _ a: Double, _ ago: Int64, _ n: String = "") -> GraphMark {
         GraphMark(t: TimeInterval(now - ago), k: k, a: a, n: n, id: id)
     }

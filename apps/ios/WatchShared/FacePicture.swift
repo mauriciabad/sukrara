@@ -20,11 +20,12 @@ extension WidgetSnapshot {
     }
 }
 
-/// One part of the renderer's card in a box of its own, on black. `isTinted`: the face has one colour, which it takes.
+/// One part of the renderer's card in a box of its own, for black. `isTinted`: the face has one colour, which it takes.
 struct FacePicture: View {
     let card: WidgetSnapshot
     let data: CardData
     let part: CardPart
+    var surface = CardSurface.watchFace
     var isTinted = false
     @Environment(\.displayScale) private var scale
 
@@ -33,7 +34,7 @@ struct FacePicture: View {
             let room = GlucoseCard.overflowRoom
             if place.size.width > 0, place.size.height > 0,
                 let image = GlucoseCard.image(
-                    surface: .watchFace, size: place.size, config: card.config, data: data, unit: card.unit, dark: true,
+                    surface: surface, size: place.size, config: card.config, data: data, unit: card.unit, dark: true,
                     tinted: isTinted, scale: scale, overflow: room, part: part)
             {
                 Image(decorative: image, scale: scale)

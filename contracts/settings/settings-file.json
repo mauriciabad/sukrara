@@ -3,6 +3,7 @@
   "The settings file (Android's Settings › Import and export, the iPhone's too): one JSON file, 'kind' sukrara-settings, 'v' 1, 'settings' by",
   "Android's store and key of each setting (settings.json), whichever app writes it: so each takes the other's. An app applies what it has",
   "through the checks of reading it, keeps what the file doesn't have, and says how many it had no place for (an iPhone: which). Numbers are mg/dL.",
+  "What only an iPhone has (watch.opensOn) is in the store 'iphone' by its key there, once somebody chose it; Android counts it as having no place.",
   "'kept': the settings an iPhone keeps too that are never in the file, as Android's SettingsTransfer.KEPT says with the reasons.",
   "Of the alerts 'rings' and 'ringsPump' (where the alarms of a pump ring) are each phone's own: no file changes them. By whose",
   "settings a follower alerts ('source') stays as it is on an iPhone; Android takes the file's.",

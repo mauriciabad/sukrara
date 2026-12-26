@@ -2593,6 +2593,8 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
 docs/FEATURES.md, the sections that end in *(iPhone)*. In development. On an iPhone beside another phone that keeps the alarm; made-up data
 only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 
+- [ ] Settings › Apple Watch, *Opens On* › *Number*, with a real watch: open, it changes at once; switched off meanwhile, once it is on again;
+      it stays after a restart of either. *Last Update* moves.
 - [ ] First start: each page can be left and come back to; refusing notifications, alarms or Bluetooth is said, with the way to iPhone's
       Settings.
 - [ ] A Libre 3 taken over from another phone: the other phone's app stops, the first value comes, the minutes before are filled.

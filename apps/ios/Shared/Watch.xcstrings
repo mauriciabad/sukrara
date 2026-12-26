@@ -1,12 +1,32 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A watch that isn't near changes when it is again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el reloj no está cerca, cambia cuando vuelva a estarlo."
+          }
+        }
+      }
+    },
     "All your alerts ring like an alarm" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todas tus alertas suenan como una alarma"
+          }
+        }
+      }
+    },
+    "Apple Watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch"
           }
         }
       }
@@ -31,12 +51,113 @@
         }
       }
     },
+    "Example data" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de ejemplo"
+          }
+        }
+      }
+    },
+    "In the Watch app on this iPhone, scroll down to Sukrara and tap Install." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la app Watch de este iPhone, baja hasta Sukrara y toca Instalar."
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalada"
+          }
+        }
+      }
+    },
+    "Last Update" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última actualización"
+          }
+        }
+      }
+    },
     "Lock your iPhone and wait. With your watch on, it comes only there." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloquea el iPhone y espera. Con el reloj puesto, llega solo a él."
+          }
+        }
+      }
+    },
+    "Needs an Apple Watch paired with this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un Apple Watch emparejado con este iPhone"
+          }
+        }
+      }
+    },
+    "none" : {
+      "comment" : "No alert, as in “At night: none”.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ninguna"
+          }
+        }
+      }
+    },
+    "None Paired" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno emparejado"
+          }
+        }
+      }
+    },
+    "Not Installed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin instalar"
+          }
+        }
+      }
+    },
+    "Nothing Yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada aún"
+          }
+        }
+      }
+    },
+    "Number" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número"
           }
         }
       }
@@ -91,12 +212,92 @@
         }
       }
     },
+    "Open Sukrara on your watch. It fills by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara en el reloj. Se llena sola."
+          }
+        }
+      }
+    },
+    "Opens On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al abrir"
+          }
+        }
+      }
+    },
+    "Overview" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista general"
+          }
+        }
+      }
+    },
+    "Pair one in the Watch app on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empareja uno en la app Watch de este iPhone."
+          }
+        }
+      }
+    },
+    "Paired" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emparejado"
+          }
+        }
+      }
+    },
+    "Sukrara on It" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara en él"
+          }
+        }
+      }
+    },
     "Try an alarm below with your watch on: some people report that their iPhone made no sound." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prueba una alarma aquí abajo con el reloj puesto: hay quien cuenta que su iPhone no sonó."
+          }
+        }
+      }
+    },
+    "Watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reloj"
+          }
+        }
+      }
+    },
+    "What Sukrara opens on there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con qué se abre Sukrara ahí"
           }
         }
       }
@@ -111,6 +312,16 @@
         }
       }
     },
+    "With both, a turn of the crown brings your report and your treatments, and a tap on the graph opens it large." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En ambas, un giro de la corona lleva a tu informe y a tus tratamientos, y un toque en la gráfica la abre en grande."
+          }
+        }
+      }
+    },
     "With Your Apple Watch On" : {
       "localizations" : {
         "es" : {
@@ -121,13 +332,22 @@
         }
       }
     },
-    "none" : {
-      "comment" : "No alert, as in “At night: none”.",
+    "Your glucose large, its range in words and the last 3 hours" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ninguna"
+            "value" : "Tu glucosa en grande, su rango en palabras y las últimas 3 horas"
+          }
+        }
+      }
+    },
+    "Your glucose, one metric, the graph and what you logged" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa, una métrica, la gráfica y lo que has registrado"
           }
         }
       }

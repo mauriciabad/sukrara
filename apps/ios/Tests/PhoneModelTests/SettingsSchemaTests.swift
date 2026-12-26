@@ -78,10 +78,18 @@ struct SettingsSchemaTests {
         let config = try #require(stored["config"] as? [String: Any])
         let bands = try #require(config["bands"] as? [String: Any])
         let rows = try places("look")
-        #expect(rows.count == 51)
+        #expect(rows.count == 52)
         for row in rows {
             // said once somebody chooses it, and then by whose glucose it is
             if row.id == "source.sensorLook" { continue }
+            // nothing until somebody chooses: the watch keeps what it has then
+            if row.id == "watch.opensOn" {
+                #expect(stored[row.key] == nil && row.preset as? String == WatchOpensOn.overview.rawValue)
+                var chosen = LookFacts()
+                chosen.watchOpensOn = .number
+                #expect(try object(try JSONEncoder().encode(chosen))[row.key] as? String == "number")
+                continue
+            }
             // kept in the card's own way: what every file says of it starts as the schema says
             if let text = LookText.all.first(where: { $0.id == row.id }) {
                 #expect(row.preset == nil || text.read(GraphConfig()) == "\(row.preset ?? "")", "\(row.id)")

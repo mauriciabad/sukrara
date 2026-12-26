@@ -36,8 +36,10 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
     }
 
     /// Asks for what stands now: that starts Sukrara on an iPhone that is near, too.
-    func ask() async -> WatchModel.Phone {
-        switch await tell(["ask": WatchMessage.version], for: WatchMessage.key) {
+    func ask(opensOn: WatchOpensOn?) async -> WatchModel.Phone {
+        var question: [String: any Sendable] = ["ask": WatchMessage.version]
+        question[WatchMessage.opensOnKey] = opensOn?.rawValue
+        switch await tell(question, for: WatchMessage.key) {
         case .away: return .away
         case .locked: return .locked
         case .answer(let data):

@@ -383,6 +383,8 @@ enum DefaultAlertRules {
                                     ]
                                 // the registered sizes are the graph's: beside the value in the large complication, or alone
                                 case .watchFace: [(.value, CGSize(width: 78, height: 69)), (.graph, size)]
+                                // the smallest value, over the graph
+                                case .watchNumber: [(.value, CGSize(width: size.width, height: 66)), (.graph, size)]
                                 // the value of a small one, beside the graph
                                 case .activitySmall: [(.value, CGSize(width: 69, height: 54)), (.graph, size)]
                                 default: [(.all, size)]

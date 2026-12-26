@@ -92,6 +92,35 @@ import Testing
         #expect(value.all("slot").isEmpty)
     }
 
+    /// Little data: the number and its line, and nothing that A has beside them; its range is in the words, so not on the picture too.
+    @Test func theNumberPageHasTheNumberAndThreeHours() throws {
+        #expect(GlucoseCard.chartSpan(surface: .watchNumber, config: GraphConfig()) == 3 * 3600)
+        var high = Self.data(last: 214)
+        high.sensor = SensorInfo(start: Self.now - 86_400, end: Self.now + 86_400, warmupEnd: Self.now - 80_000)
+        let value = try laid(.watchNumber, high, part: .value, size: CGSize(width: 195, height: 90))
+        #expect(value.first("value.number")?.info == "214")
+        #expect(value.all("slot").isEmpty && value.first("value.range") == nil)
+        let graph = try laid(.watchNumber, high, part: .graph, size: CGSize(width: 195, height: 60))
+        #expect(graph.first("chart.plot") != nil)
+        #expect(!graph.elements.contains { $0.name.hasPrefix("chart.mark") || $0.name.contains("sensor") })
+        // the number is larger than on the overview
+        let size = { (l: CardLayout) in l.first("value.number")?.box?.height ?? 0 }
+        #expect(size(value) > 1.3 * size(try laid(.watchApp, high)))
+    }
+
+    @Test func theRangeAndTheTrendInWords() {
+        func words(_ data: CardData, _ w: CardWords = .en) -> String? {
+            GlucoseCard.rangeAndTrend(data, config: GraphConfig(), words: w)
+        }
+        #expect(words(Self.data()) == "In range, steady")
+        #expect(words(Self.data(last: 214)) == "High, steady")
+        #expect(words(Self.data(last: 64), .es) == "Baja, estable")
+        // an old value has no range any more, and none has none
+        #expect(words(Self.data(ago: 480)) == nil)
+        #expect(words(Self.data(ago: 1500)) == nil)
+        #expect(words(CardData(readings: [], now: Self.now)) == nil)
+    }
+
     @Test func aDayAtEveryFiveMinutesKeepsTheNewest() {
         let minutes = (0..<1440).map { GraphReading(t: Double($0) * 60, v: 100) }
         let few = minutes.thinned(from: 0, every: 300)
