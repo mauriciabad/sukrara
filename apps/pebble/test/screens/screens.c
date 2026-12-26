@@ -198,7 +198,10 @@ void screens_timer_off(AppTimer *timer) {
 void screens_click(ButtonId b, ClickHandler f) { window_single_click_subscribe(b, f); }
 void screens_long(ButtonId b, uint16_t ms, ClickHandler f, ClickHandler up) { window_long_click_subscribe(b, ms, f, up); }
 void screens_raw(ButtonId b, ClickHandler down, ClickHandler up, void *context) { window_raw_click_subscribe(b, down, up, context); }
-static void ready(void *context) { APP_LOG(APP_LOG_LEVEL_INFO, "scene %d ready", s.scene); }
+static void ready(void *context) {
+  layer_mark_dirty(window_get_root_layer(window_stack_get_top_window())); // screens.py waits for a drawing after this
+  APP_LOG(APP_LOG_LEVEL_INFO, "scene %d ready", s.scene);
+}
 #endif
 
 // ---- the texts: which one leaves the screen, the circle, or runs under a timeline event ----
