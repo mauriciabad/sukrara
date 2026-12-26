@@ -214,7 +214,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         guard openingAgain == nil else { return }
         let wait = tries == 0 ? 1 : StoreFiles.lookEvery
         // the first tries come also with the app in the background; iOS gives half a minute at most
-        let release: @Sendable () -> Void = tries < 3 ? hold("source") : {}
+        let release = tries < 3 ? hold("source") : nil
         tries += 1
         openingAgain = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
@@ -223,7 +223,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
                 openAgain()
                 await opening?.value
             }
-            release()
+            release?()
         }
     }
 
