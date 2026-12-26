@@ -5,6 +5,7 @@ package app.mauri.sukrara.core.model
 
 import java.time.Duration
 import java.time.Instant
+import kotlin.concurrent.Volatile
 
 /**
  * This device's time, put right by the readings that come from elsewhere (#396; contracts/sources/clock.json, the Mac's
@@ -104,7 +105,7 @@ class HeardClock(
             // earlier than it should be: late, or the clock that was ahead is right again
             else -> {
                 val before = doubt
-                val again = before != null && at > before.at && Duration.between(before.by(here), at).abs() <= AGREES
+                val again = before != null && at > before.at && near(before.by(here), at, AGREES)
                 if (again && (live || at > here - TOLD)) set(at) else doubt = mark(at)
             }
         }
@@ -145,7 +146,8 @@ class HeardClock(
     private fun near(
         a: Instant,
         b: Instant,
-    ) = Duration.between(a, b).abs() <= TOLERANCE
+        by: Duration = TOLERANCE,
+    ) = a <= b + by && b <= a + by
 
     companion object {
         /** Two right clocks differ by less (the alert rules' `CLOCK_BACK_TOLERANCE_S`). */
