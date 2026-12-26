@@ -337,7 +337,8 @@ final class LiveLogic: Logic {
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
         case .forgotten(let id):
-            await fileDesk?.forgotten(id)
+            // not in the line: it can wait for CareLink's 90 days, which ask what is here in this line, and no reading would be heard any more
+            Task { [fileDesk] in await fileDesk?.forgotten(id) }
             guard id != history?.id else { break }
             files.forget(id)
             if id == state.past { await dropPast() }

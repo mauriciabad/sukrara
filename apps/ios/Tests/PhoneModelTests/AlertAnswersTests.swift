@@ -176,11 +176,15 @@ import Testing
         #expect(p.ios.sounded.count == 2)
     }
 
-    /// iOS rang it by its plan, and starts Sukrara for the answer, or only wakes it.
-    @Test(arguments: [open, treatment, less, mute], [(6, true), (6, false), (12, true), (12, false)])
-    func whatIOSRangEndsWithTheAnswer(_ action: String, _ how: (Int, Bool)) async {
-        let (away, isEnded) = how
+    /// iOS rang it by its plan, and starts Sukrara for the answer, or only wakes it. The real one is heard a turn later.
+    @Test(
+        arguments: [open, treatment, less, mute],
+        [6, 12].flatMap { away in [(away, true, true), (away, true, false), (away, false, true), (away, false, false)] }
+    )
+    func whatIOSRangEndsWithTheAnswer(_ action: String, _ how: (Int, Bool, Bool)) async {
+        let (away, isEnded, answersLater) = how
         let p = await low()
+        p.ios.answersLater = answersLater
         await p.stopAlarm()
         // its repeats ring until No Readings takes the low's place
         p.sleep(away * 60)
@@ -191,10 +195,12 @@ import Testing
     }
 
     /// More than one alarm of the plan rings by now.
-    @Test(arguments: [open, treatment, less, mute]) func allThatIOSRangEndWithTheAnswer(_ action: String) async {
+    @Test(arguments: [open, treatment, less, mute], [true, false])
+    func allThatIOSRangEndWithTheAnswer(_ action: String, answersLater: Bool) async {
         var settings = AlertSettings()
         settings[.noData].alarm = true
         let p = await Pocket(settings)
+        p.ios.answersLater = answersLater
         await p.read(120)
         p.sleep(2 * 60 * 60)
         #expect(p.ios.ringing.count > 1)
