@@ -84,7 +84,7 @@ class Call internal constructor(private val way: Way, private val request: Reque
         fun clearTimeout() = Unit
     }
 
-    private fun ask(answer: (Got) -> Unit) = way.ask(request.method, request.url, request.headers, request.body?.text, answer)
+    private fun ask(answer: (Got) -> Unit) = way.ask(request.method, request.address, request.headers, request.body?.text, answer)
 
     private fun response(got: Got): Response {
         got.failure?.let { throw it }
@@ -100,10 +100,12 @@ interface Callback {
 
 class Request private constructor(
     internal val method: String,
-    internal val url: String,
+    internal val address: String,
     internal val headers: Map<String, String>,
     internal val body: RequestBody?,
 ) {
+    val url: HttpUrl get() = checkNotNull(HttpUrl.of(address))
+
     class Builder {
         private var url = ""
         private var method = "GET"

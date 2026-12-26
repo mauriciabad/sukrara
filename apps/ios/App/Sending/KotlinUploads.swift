@@ -146,6 +146,7 @@
             let isToken = if case .token = NightscoutAuth.of(secret) { true } else { false }
             return await news.answer { engine.connect(site: site, secret: secret, isToken: isToken, answer: $0) }
         }
+        func test() async -> Answer { await news.answer { engine.test(answer: $0) } }
         func set(on: Bool) async -> Answer { await news.answer { engine.turn(on: on, answer: $0) } }
         func set(sends: NightscoutUploadFacts.Choice) async -> Answer {
             await news.answer {

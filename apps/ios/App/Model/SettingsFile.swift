@@ -11,8 +11,13 @@ nonisolated struct OwnSettings: Codable, Equatable, Sendable {
     var look = LookFacts()
     var alerts = AlertSettings()
     var sensorEnd = SensorEndSettings()
+    /// *Automatic Detection* of the insulin pens, and what is set about the pump.
+    var pens = PenSettings()
+    var pump = KeptPumpCare()
     /// *Upload Interval* of sharing, in minutes; nil = this isn't about it, and it stays.
     var uploadsEvery: Int?
+    /// The same of LibreView.
+    var libreViewEvery: Double?
 }
 
 /// The settings as a file: Android's own (`SettingsTransfer`, contracts/settings/settings-file.json), so that either
@@ -32,11 +37,18 @@ nonisolated enum SettingsFile {
         /// The file as it was: read over the settings of another moment it gives others (`FileDesk.again`).
         var file: Data
         var settings: OwnSettings
-        /// How many settings it has for this iPhone.
-        var count = 0
-        /// Those of things this iPhone doesn't have.
-        var unused = 0
-        var hasAlerts = false
+        /// What it has for this iPhone, by the ids of the schema.
+        var used: [String] = []
+        /// What it has for this iPhone with a value that can't be.
+        var broken: [String] = []
+        /// What stays as it is: things only Android has, and what is each phone's own (`FiledSettings.Area`).
+        var stays: [String] = []
+        /// What is no setting of this version.
+        var unknown = 0
+
+        var count: Int { used.count }
+        var unused: Int { broken.count + stays.count + unknown }
+        var hasAlerts: Bool { used.contains(SettingsFile.alerts) }
     }
 
     /// The card's settings, by their ids in the schema.
@@ -45,6 +57,7 @@ nonisolated enum SettingsFile {
         ("graph.band.tight", \.config.bands.tight), ("graph.band.high", \.config.bands.high),
         ("graph.band.veryHigh", \.config.bands.veryHigh), ("graph.band.extremelyHigh", \.config.bands.extremelyHigh),
         ("graph.hours", \.config.hours), ("graph.gridHours", \.config.gridHours),
+        ("sensor.countdownHours", \.config.countdownHours),
     ]
     private static let switches: [(id: String, at: WritableKeyPath<LookFacts, Bool> & Sendable)] = [
         ("graph.ringMarks", \.config.ringMarks), ("graph.side", \.config.side), ("graph.last", \.config.lastOn),
@@ -55,15 +68,31 @@ nonisolated enum SettingsFile {
     private static let placeCount = "graph.metricsCount.place"
     private static let placeSensor = "graph.sensorTime.place"
     private static let unit = "general.unit"
-    private static let alerts = "alerts.on"
+    fileprivate static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
     private static let uploads = "sharing.nostrInterval"
+    private static let libreView = "apps.libreviewInterval"
+    private static let pens: [(id: String, at: WritableKeyPath<PenSettings, Double> & Sendable)] = [
+        ("pens.primeBelow", \.primeBelow), ("pens.primeBefore", \.primeBefore), ("pens.cluster", \.cluster),
+        ("pens.pending", \.pending), ("pens.offer", \.offer), ("pens.match", \.match),
+        ("pens.matchUnits", \.matchUnits), ("pens.matchShare", \.matchShare),
+    ]
+    private static let sets = "pump.sets"
+    private static let setReminders = "pump.setReminders"
+    private static let clockPrompt = "pump.clockPrompt"
+    private static let clockApart = "pump.clockApartMin"
 
     /// The schema's rows the file carries from here: every one an iPhone has a place for is among them, or is named in
     /// the contract as staying.
     static var ids: Set<String> {
-        Set(numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id))
-            .union([unit, alerts, sensorEnd, uploads, placeHours, placeCount, placeSensor])
+        Set(
+            numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id) + pens.map(\.id)
+        )
+        .union([
+            unit, alerts, sensorEnd, uploads, libreView, placeHours, placeCount, placeSensor, sets, setReminders,
+            clockPrompt,
+            clockApart,
+        ])
     }
 
     /// `store`, `key` in the file.
@@ -73,6 +102,20 @@ nonisolated enum SettingsFile {
         // a setting of several places has a key for each
         return parts.count == 2 ? (parts[0], String(parts[1].prefix { $0 != "," })) : nil
     }
+
+    /// The schema's id of each `store:key` that Android writes. Of a setting of several places the first is the Live Activity's; the
+    /// others are the widgets'.
+    private static let byPlace: [String: String] = {
+        var all: [String: String] = [:]
+        for row in SettingsSpec.settings {
+            let parts = row.android.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { continue }
+            for (n, key) in parts[1].split(separator: ",").enumerated() {
+                all["\(parts[0]):\(key)"] = n > 0 && row.id.hasSuffix(".place") ? "widget.overrides" : row.id
+            }
+        }
+        return all
+    }()
 
     static func name(_ day: Date, _ zone: TimeZone = .current) -> String {
         "sukrara-settings-\(day.formatted(Date.ISO8601FormatStyle(timeZone: zone).year().month().day())).json"
@@ -93,6 +136,14 @@ nonisolated enum SettingsFile {
         put(placeHours, settings.look.place.hours ?? 0)
         put(placeCount, settings.look.place.slots.map(String.init) ?? "same")
         put(placeSensor, settings.look.place.sensor.map { $0 ? "on" : "off" } ?? "same")
+        if let every = settings.libreViewEvery { put(libreView, every) }
+        for one in pens { put(one.id, settings.pens[keyPath: one.at]) }
+        // "" = none, as Android keeps it
+        let theirs = SetConfig(settings.pump.sets).json
+        put(sets, theirs.isEmpty ? "" : try JSONSerialization.jsonObject(with: Data(theirs.utf8)))
+        put(setReminders, try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.pump.reminders)))
+        put(clockPrompt, settings.pump.clockPrompt)
+        put(clockApart, settings.pump.clockApartMin)
         put(alerts, try JSONSerialization.jsonObject(with: settings.alerts.encoded()))
         put(sensorEnd, try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.sensorEnd)))
         let root: [String: Any] = ["kind": kind, "v": version, "app": app, "settings": stores]
@@ -109,79 +160,142 @@ nonisolated enum SettingsFile {
         var found = Found(file: data, settings: now)
         func value(_ id: String) -> Any? { place(id).flatMap { (stores[$0.store] as? [String: Any])?[$0.key] } }
 
+        /// Takes what the file has for `id`, if it is something this can be.
+        func take(_ id: String, _ take: (Any) -> Bool) {
+            guard let said = value(id) else { return }
+            if take(said) { found.used.append(id) } else { found.broken.append(id) }
+        }
+        // a switch is a number too for JSONSerialization
+        func number(_ said: Any) -> Double? { (said as? NSNumber).flatMap { $0.isSwitch ? nil : $0.doubleValue } }
+        func isOn(_ said: Any) -> Bool? { (said as? NSNumber).flatMap { $0.isSwitch ? $0.boolValue : nil } }
+        func format(_ id: String) -> NumberSpec? {
+            SettingsSpec.settings.first { $0.id == id }?.number.flatMap { SettingsSpec.numbers[$0] }
+        }
+
+        take(alerts) { said in
+            guard let said = said as? [String: Any], !said.isEmpty,
+                let theirs = try? JSONSerialization.data(withJSONObject: said),
+                let read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
+            else { return false }
+            found.settings.alerts = keeping(now.alerts, in: read)
+            if read != found.settings.alerts { found.stays.append("alerts.rings") }
+            return true
+        }
+        take(sensorEnd) { said in
+            guard let said = said as? [String: Any] else { return false }
+            found.settings.sensorEnd = reminders(said, over: now.sensorEnd)
+            return true
+        }
+        take(unit) { said in
+            guard let unit = (said as? String).flatMap(GlucoseUnit.init(rawValue:)) else { return false }
+            found.settings.look.unit = unit
+            return true
+        }
         for one in numbers {
-            // a switch is a number too for JSONSerialization
-            guard let said = value(one.id) as? NSNumber, !said.isSwitch,
-                let format = SettingsSpec.settings.first(where: { $0.id == one.id })?.number.flatMap({
-                    SettingsSpec.numbers[$0]
-                })
-            else { continue }
-            found.settings.look[keyPath: one.at] = Int(format.coerce(said.doubleValue).rounded())
-            found.count += 1
+            take(one.id) { said in
+                guard let said = number(said), let format = format(one.id) else { return false }
+                found.settings.look[keyPath: one.at] = Int(format.coerce(said).rounded())
+                return true
+            }
         }
         for one in switches {
-            guard let said = value(one.id) as? NSNumber, said.isSwitch else { continue }
-            found.settings.look[keyPath: one.at] = said.boolValue
-            found.count += 1
+            take(one.id) { said in
+                guard let on = isOn(said) else { return false }
+                found.settings.look[keyPath: one.at] = on
+                return true
+            }
         }
         for one in LookText.all {
-            guard let said = value(one.id) as? String, one.take(&found.settings.look.config, said) else {
-                continue
-            }
-            found.count += 1
+            take(one.id) { ($0 as? String).map { one.take(&found.settings.look.config, $0) } ?? false }
         }
         for one in LookHours.all {
-            guard let said = value(one.id) as? NSNumber, !said.isSwitch else { continue }
-            one.take(&found.settings.look.config, said.doubleValue)
-            found.count += 1
+            take(one.id) { said in
+                guard let said = number(said) else { return false }
+                one.take(&found.settings.look.config, said)
+                return true
+            }
         }
-        if let said = (value(unit) as? String).flatMap(GlucoseUnit.init(rawValue:)) {
-            found.settings.look.unit = said
-            found.count += 1
-        }
-        if let said = value(placeHours) as? NSNumber, !said.isSwitch {
-            let hours = Int(SettingsSpec.placeHours.coerce(said.doubleValue).rounded())
+        take(placeHours) { said in
+            guard let said = number(said) else { return false }
+            let hours = Int(SettingsSpec.placeHours.coerce(said).rounded())
             found.settings.look.place.hours = hours == 0 ? nil : min(hours, ActivityCard.mostHours)
-            found.count += 1
+            return true
         }
-        if let said = value(placeCount) as? String, said == "same" || Int(said).map((0...3).contains) == true {
+        take(placeCount) { said in
+            guard let said = said as? String, said == "same" || Int(said).map((0...3).contains) == true else {
+                return false
+            }
             found.settings.look.place.slots = Int(said)
-            found.count += 1
+            return true
         }
-        if let said = value(placeSensor) as? String, ["same", "on", "off"].contains(said) {
+        take(placeSensor) { said in
+            guard let said = said as? String, ["same", "on", "off"].contains(said) else { return false }
             found.settings.look.place.sensor = said == "same" ? nil : said == "on"
-            found.count += 1
+            return true
         }
-        if let said = value(uploads) as? NSNumber, !said.isSwitch {
-            found.settings.uploadsEvery = Int(SettingsSpec.nostrInterval.coerce(said.doubleValue))
-            found.count += 1
+        take(sets) { said in
+            // a set that can't be is left out, as in what is kept (`KeptPumpCare.checked`)
+            if said as? String == "" {
+                found.settings.pump.sets = []
+                return true
+            }
+            guard said is [Any], let theirs = try? JSONSerialization.data(withJSONObject: said) else { return false }
+            found.settings.pump.sets = SetConfig(json: String(decoding: theirs, as: UTF8.self)).sets
+            return true
         }
-        if let said = value(alerts) as? [String: Any], !said.isEmpty,
-            let theirs = try? JSONSerialization.data(withJSONObject: said),
-            let read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
-        {
-            found.settings.alerts = keeping(now.alerts, in: read)
-            found.count += 1
-            found.hasAlerts = true
+        take(setReminders) { said in
+            guard let said = said as? [String: Any] else { return false }
+            found.settings.pump.reminders = reminders(ofASet: said)
+            return true
         }
-        if let said = value(sensorEnd) as? [String: Any] {
-            found.settings.sensorEnd = reminders(said, over: now.sensorEnd)
-            found.count += 1
+        take(clockPrompt) { said in
+            guard let on = isOn(said) else { return false }
+            found.settings.pump.clockPrompt = on
+            return true
         }
-        let all = stores.values.reduce(0) { $0 + (($1 as? [String: Any])?.count ?? 0) }
-        found.unused = max(0, all - found.count)
+        take(clockApart) { said in
+            guard let said = number(said) else { return false }
+            found.settings.pump.clockApartMin = Int(SettingsSpec.clockApart.coerce(said).rounded())
+            return true
+        }
+        for one in pens {
+            take(one.id) { said in
+                guard let said = number(said), let format = format(one.id) else { return false }
+                found.settings.pens[keyPath: one.at] = format.coerce(said)
+                return true
+            }
+        }
+        take(uploads) { said in
+            guard let said = number(said) else { return false }
+            found.settings.uploadsEvery = Int(SettingsSpec.nostrInterval.coerce(said))
+            return true
+        }
+        take(libreView) { said in
+            guard let said = number(said) else { return false }
+            found.settings.libreViewEvery = SettingsSpec.libreViewInterval.coerce(said)
+            return true
+        }
+
+        for (store, all) in stores {
+            for key in (all as? [String: Any] ?? [:]).keys {
+                guard let id = byPlace["\(store):\(key)"] else {
+                    found.unknown += 1
+                    continue
+                }
+                if !found.used.contains(id), !found.broken.contains(id), !found.stays.contains(id) {
+                    found.stays.append(id)
+                }
+            }
+        }
+        found.stays.sort()
         return found
     }
 
-    /// `new` with what no file changes as it is `now`: by whose settings a follower alerts, where the alarms ring, and
-    /// what an iPhone has no page for (the schema's rows without an iPhone's place). Nobody could see there that an
-    /// alert waits or stays away, nor turn it back.
+    /// `new` with what no file changes as it is `now`: by whose settings a follower alerts, and where the alarms ring. All the rest
+    /// has its page here, and the sheet names it before it holds (`FiledSettings`, `QuieterFile`).
     static func keeping(_ now: AlertSettings, in new: AlertSettings) -> AlertSettings {
         var new = new
         (new.source, new.rings, new.ringsPump) = (now.source, now.rings, now.ringsPump)
-        // how long a low near its level waits is chosen on its own page: nobody would see that a file changed it
-        (new.persistence, new.notificationActions) = (now.persistence, now.notificationActions)
-        (new.pump, new.sensorEnded, new.highCheck) = (now.pump, now.sensorEnded, now.highCheck)
         return new
     }
 
@@ -203,6 +317,22 @@ nonisolated enum SettingsFile {
             }
         }
         return true
+    }
+
+    /// Android's shape too (`SetReminderSettings`): what isn't said there is the standard.
+    private static func reminders(ofASet said: [String: Any]) -> SetReminders {
+        var new = SetReminders()
+        if let on = said["on"] as? Bool { new.on = on }
+        if let daily = said["daily"] as? Bool { new.daily = daily }
+        if let list = said["reminders"] as? [[String: Any]] {
+            new.set(
+                list.filter { $0["hours"] == nil }.compactMap { one in
+                    let days = one["days"] as? Int ?? 0, minute = one["minute"] as? Int ?? SetReminders.Reminder.evening
+                    return (0...Int(SettingsSpec.reminderDays.max)).contains(days) && (0..<1440).contains(minute)
+                        ? .init(days: days, minute: minute) : nil
+                })
+        }
+        return new
     }
 
     /// Android's shape has the same names, and some more.

@@ -408,6 +408,14 @@ nonisolated enum Words {
         case .fewerReminders, .remindersWait: String(localized: "Sensor End")
         case .noAnswer(toFollowers: true): String(localized: .sharing("Tell My Followers"))
         case .noAnswer(toFollowers: false): String(localized: .sharing("Tell Me When They Don't Answer"))
+        case .waits(.low): String(localized: .settings("Low Alerts Wait"))
+        case .waits(.high): String(localized: .settings("High Alerts Wait"))
+        case .waits: ""
+        case .bounces: String(localized: .settings("Ignore Bounces Within"))
+        case .sensorEnded: String(localized: .history("Sensor Ended"))
+        case .pumpAlarms(let gone):
+            gone.sorted { $0.rawValue < $1.rawValue }.map(AlertText.preferred().pumpHeadline).formatted(
+                .list(type: .and))
         }
     }
 
@@ -416,7 +424,8 @@ nonisolated enum Words {
         switch way.what {
         case .fewerReminders: (String(localized: "Fewer reminders"), nil)
         case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
-        case .alert, .mute, .noAnswer: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
+        case .alert, .mute, .noAnswer, .waits, .bounces, .sensorEnded, .pumpAlarms:
+            (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
         }
     }
 
@@ -431,7 +440,10 @@ nonisolated enum Words {
             case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
             // where the range begins that glucose must be back in
             case (.level(let it), .mute): String(localized: "Below \(levelValue(.high, it, unit))")
-            case (.told(after: nil), _): String(localized: "Off")
+            case (.told(after: nil), _), (.wait(0), _), (.isOn(false), _): String(localized: "Off")
+            case (.isOn(true), _): String(localized: .history("On"))
+            case (.wait(let minutes), _): Durations.text(minutes)
+            case (.margin(let mgdl), _): "\(unit.cardText(mgdl)) \(unit.symbol)"  // card-ok: a setting's number
             case (.told(let minutes?), .noAnswer(toFollowers: true)): noAnswer(after: minutes)
             case (.told, _): String(localized: "On")
             case (.level, _), (.mute, _): ""

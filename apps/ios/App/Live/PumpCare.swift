@@ -194,6 +194,8 @@ final class PumpCare {
     func set(reminders: SetReminders) async -> Answer { await keep { $0.reminders = reminders } }
     func set(clockPrompt on: Bool) async -> Answer { await keep { $0.clockPrompt = on } }
     func set(clockApartMin minutes: Int) async -> Answer { await keep { $0.clockApartMin = minutes } }
+    /// All of it, of a settings file.
+    func set(_ new: KeptPumpCare) async -> Answer { await keep { $0 = new.checked } }
 
     private func keep(_ change: (inout KeptPumpCare) -> Void) async -> Answer {
         guard isLoaded else { return .failure(.notStored) }

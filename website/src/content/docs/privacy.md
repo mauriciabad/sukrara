@@ -192,10 +192,11 @@ Apple Health on your iPhone, and only those you allow on Apple's own sheet. It r
 them, and Apple may keep them in your iCloud if you use Health there. They stay in Health when you turn this off; delete them there. If you
 follow somebody, nothing of theirs is written.
 
-Test versions can also send your sensor's glucose to LibreView (Settings › Share with Apps › LibreView). It is off until you turn it on
-and sign in. What goes, to Abbott: your LibreView e-mail and password when it signs in; then glucose readings with their times (and so
-your time zone) and trend, the sensor's start and number, a device ID made from your e-mail, and the name and date of birth your
-LibreView account already has. No insulin, carbs or notes. Your e-mail and password are in the iPhone's keychain, for this iPhone only,
+Test versions can also send your glucose, insulin, carbs and notes to LibreView (Settings › Share with Apps › LibreView). It is off until
+you turn it on and sign in. What goes, to Abbott: your LibreView e-mail and password when it signs in; then the glucose of a sensor this
+iPhone reads, with its times (and so your time zone) and trend, the sensor's start and number, the insulin, carbs and notes you log, a
+device ID made from your e-mail, and the name and date of birth your LibreView account already has. While the Libre app reads your sensor
+only the insulin, carbs and notes go, with a random device ID. You choose which of them are sent. Your e-mail and password are in the iPhone's keychain, for this iPhone only,
 until you tap *Sign Out*; what LibreView has stays in your account there.
 
 ## Sukrara for Garmin

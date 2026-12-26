@@ -40,6 +40,9 @@ struct FilesView: View {
                 Section {
                     Button("Import Settings", systemImage: "square.and.arrow.down") { pick([.json, .plainText]) }
                     SettingsExportRow(desk: desk)
+                    Button(.history("Reset All Settings"), systemImage: "arrow.counterclockwise") {
+                        Task { await desk.openStandard() }
+                    }
                     if let before = desk.before {
                         Button("Put Back the Settings from Before", systemImage: "arrow.uturn.backward") {
                             asksBack = true

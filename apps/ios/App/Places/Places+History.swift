@@ -10,6 +10,7 @@ import SwiftUI
 enum HistoryPlaces: Places {
     static var finds: [SettingsPage: [LocalizedStringResource]] {
         [
+            .files: [.history("Reset All Settings")],
             .alerts: [.history("Last 24 Hours"), .history("Sensor Ended")],
             .sensor: [
                 .history("Add Sensor End to Calendar"), .history("Countdown Starts"), .history("Your Night"),

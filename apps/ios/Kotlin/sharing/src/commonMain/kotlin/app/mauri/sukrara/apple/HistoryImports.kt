@@ -123,11 +123,12 @@ class HistoryImports(
     log: (String) -> Unit,
     private val tell: (ImportNow) -> Unit,
 ) {
+    private val zoneNow = zone
     private val clock =
         object : Clock {
             override fun now(): Instant = Instant.ofEpochMilli(nowMs())
 
-            override val zone: ZoneId get() = ZoneId.of(zone())
+            override val zone: ZoneId get() = ZoneId.of(zoneNow())
         }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Survived.report("import", e) })
     private val store = AskedStore(place)

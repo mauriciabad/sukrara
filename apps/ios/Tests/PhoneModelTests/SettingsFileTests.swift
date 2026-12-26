@@ -393,8 +393,8 @@ struct SettingsFileTests {
         #expect(model.shownFile == nil && model.fileDesk?.isAside == true)
     }
 
-    /// What an iPhone has no page for could never be seen there, nor turned back: no file changes it.
-    @Test func whatHasNoPageHereStays() async throws {
+    /// Each phone's own: where the alarms ring, and by whose settings a follower alerts. The rest has its page here and comes along.
+    @Test func whereAlarmsRingStays() async throws {
         let model = try await app()
         let found = try await opened(
             try file {
@@ -409,7 +409,15 @@ struct SettingsFileTests {
         var expected = Self.loud
         expected.source = found.settings.alerts.source
         expected[.high].threshold = 200
+        expected.persistence.lowMin = 15
+        (expected.pump, expected.sensorEnded, expected.highCheck) = ([], false, false)
+        expected.notificationActions.muteMin = 120
         #expect(found.settings.alerts == expected)
+        #expect(found.stays == ["alerts.rings"])
+        // and what of it is quieter is named before
+        let named = model.quieter(with: found.settings).ways.map(\.what)
+        #expect(named.contains(.waits(.low)) && named.contains(.sensorEnded))
+        #expect(named.contains(.pumpAlarms(Self.loud.pump)))
     }
 
     /// Whether a very low without an answer is told, here and to the followers, has a page: a file changes it, and says so before.

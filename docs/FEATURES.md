@@ -6554,14 +6554,23 @@ version* → which side has to update.
 ## LibreView upload (iPhone)
 
 Settings › Share with Apps › LibreView (`apps/ios/App/Settings/LibreViewUploadView`), for whoever reads their own Libre 3 with this
-iPhone. It is Android's own uploader ([LibreView upload](#libreview-upload)), its Kotlin files compiled for the iPhone (`LibreViewSending`,
-`KotlinLibreView`), handed the sensor's words by the hub (`LiveLibreView`). **For test versions first**, and not yet tried on a real
-iPhone or with a real account.
+iPhone, or whose own glucose comes from LibreLinkUp. It is Android's own uploader ([LibreView upload](#libreview-upload)), its Kotlin files
+compiled for the iPhone (`LibreViewSending`, `KotlinLibreView`), handed the sensor's words and the log by the hub (`LiveLibreView`,
+`LibreViewLog`). **Not yet tried on a real iPhone or with a real account**: only against made-up LibreViews. Whether a build speaks with
+the real one is one flag, `SUKRARA_LIBREVIEW` in `Config/App.xcconfig`, now `NO`: the row is greyed (*Not in this version yet*).
 
-- **What goes up**: the sensor's own 5-minute values and its live one, by their own numbers (over 400 too, none for a *Low*), and the
-  sensor's start. Never Sukrara's minutes, nothing of the warm-up, and no insulin, carbs or notes yet. **Only of a sensor that this iPhone
-  reads for its own person** (#402): with an account, a site, another Sukrara or somebody else's sensor nothing goes, and when the
-  glucose turns into somebody else's what still waited is deleted.
+- **What goes up**, each part from the moment it is chosen (*What Is Sent*: *Glucose*, *Insulin, Carbs and Notes*, both on at first): the
+  sensor's own 5-minute values and its live one, by their own numbers (over 400 too, none for a *Low*), and the sensor's start; never
+  Sukrara's minutes, nothing of the warm-up. Insulin, carbs and notes logged here go at once, a change or a deletion puts LibreView's
+  right; none that a site or a pump gave, none imported, and a pen's dose only once its injection is over. **Only one's own** (#402):
+  with a site, another Sukrara or somebody else's sensor or account nothing goes, and when the glucose turns into somebody else's what
+  still waited is deleted. The log is asked of the open history alone.
+- **Beside the Libre app** (LibreLinkUp is your source, so the Libre app uploads the glucose; [docs/45](45-libreview-two-uploaders.md)):
+  only insulin, carbs and notes go, as the app that it isn't, by Android's guard (`LvIdentity.mayUse`): a sign-in as the app that uploads would
+  end its upload. Which one it is LibreLinkUp says at each answer (`LluGraph.deviceType`); it is never kept, and until it is said, or when it
+  is one nobody has tried, nobody signs in and the switch is greyed (*LibreLinkUp doesn't say which Libre app you use*). The page names the
+  device the clinic finds them under, and says to log each in one app only. If the Libre app stops uploading right after a sign-in of ours,
+  Sukrara stops too (Android's `LvWatchdog`), and the page and home say so.
 - **Nothing waits for it.** A reading is judged, rung and stored before LibreView hears of it; no answer from LibreView holds an
   alert, a reading, the sensor's connection or iPhone's time. Each value of the sensor wakes Sukrara, with the iPhone locked too, and an
   upload that is due goes then; what doesn't fit goes with a later one. Nothing rings because of LibreView.
@@ -6574,14 +6583,20 @@ iPhone or with a real account.
 - **What a build may reach** (`LibreViewPlace`, asked at every request): a release build on an iPhone LibreView itself, https only and no
   redirect; a debug build, a simulator and made-up glucose only a made-up LibreView on the same computer (`LIBREVIEW_URL`), else none:
   the row is greyed then.
-- **Said**: the row in Settings and the one in Share with Apps say how it does (*last sent at 10:05*). Home says nothing.
-- **Not here**: treatments, sending beside the Libre app, the hand-over from it without a question, one sign-in for sensor and upload (#177).
+- **Said**: the row in Settings and the one in Share with Apps say how it does (*last sent at 10:05*). Home has a quiet word, with *Hide* and
+  *Show*, when LibreView gets no glucose for hours, when earlier glucose waits, and when the Libre app stopped. LibreView refused an entry:
+  under *Insulin, Carbs and Notes*; glucose goes on.
+- **Not here**: Android's small cloud beside each treatment, the hand-over from the Libre app without a question (this iPhone asks: *Take
+  Over*), one sign-in for sensor and upload (#177). What was logged without internet and still waits doesn't go once another source is chosen.
 
 **States and exits**: *Off* → the switch: without an account it asks for one first, and ✕ leaves it off; with a wrong password it stays on
 that page. *On* → the switch, *Upload Every* 5, 15 or 60 min, *Sign Out* (asked first, and off then; LibreView keeps what it has).
 *Another device uploads to this account* → *Take Over* (asked first, says who stops) or the switch. *Earlier glucose waits*, on top where
 *Take Over* was → *Send Earlier Glucose* (asked first, says that LibreView would count twice what it has already), or
-leave it: the row stays. *LibreView no longer takes the password*, *Your LibreView account is missing* → *Sign In Again*, *Sign In*, or the
+leave it: the row stays. *Another device sends as FreeStyle LibreLink* (beside the Libre app) → *Take Over* (asked first, says that the Libre
+app goes on). *The Libre app stopped sending your glucose* → signed in there again, *Send Again* (asked first), or the switch. *What Is Sent*
+→ each its own switch; *Glucose* is greyed beside the Libre app (*The Libre app sends it*). *LibreView refused the last ones* → an entry added
+or changed. *LibreView no longer takes the password*, *Your LibreView account is missing* → *Sign In Again*, *Sign In*, or the
 switch. *The last upload failed*, *no glucose sent since …* (no internet, maintenance, LibreView slow or refusing) → by itself, or the switch. *No
 sensor of your own here* → greyed with the reason and, without any sensor, *Scan Your Sensor*; one that was on can still be turned off, and
 *Sign Out* works.
@@ -6871,9 +6886,13 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   goes and the way back is in *Import and Export*.
 - **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
-- **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
-  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and
-  lists every alert's level, with how it is now where that differs.
+- **Settings file**, Android's own (`contracts/settings/settings-file.json`), from an iPhone to another or to and from Android: alerts with
+  *Fine-Tuning*, ranges, unit, graph, metrics, the Live Activity's own, the sensor's reminders and countdown, the infusion sets and their
+  reminders, how pens' doses are taken, the upload intervals. Before *Use* it lists every alert's level, with how it is now where that
+  differs, and **Setting by Setting** (`FiledSettings`): *What Changes* with each new value and the one of now, *The Same as Before*, and
+  *Left Out* with the reason: each phone's own (source, accounts, who follows, where alerts ring, the calendar, widgets), what only
+  Android has, a value that can't be, another version's. After *Use* the same lists say what was done.
+- **Reset All Settings** brings the standard ones the same way: all they change is said first, then *Reset*, *Undo*, and *Put Back* for 30 days.
 - **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
   low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
   by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
@@ -6889,14 +6908,14 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 - **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
   ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`); of a
   file with all alerts off, that their phones get no low or high either.
-- **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
-  for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
+- **What no file changes**: by whose settings a follower alerts, and where a pump's alarms ring. Longer waits near a level, *Sensor Ended* turned
+  off and alarms of a followed pump that are off with it are named with what gets quieter.
 - **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
 - **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
-  (PDF) to send, save or print, without a name. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
+  (PDF) to send, save or print, without a name. Home leads to it too, under the log. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
   grey, *No readings yet*.
 
-**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *Asking an account* → *Stop*
+**States and exits**: *Settings reset* → *Undo*, or *Put Back* as after a file. *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *Asking an account* → *Stop*
 offers what came until then; closing the sheet leaves nothing. *Tandem's page* → *Cancel*, or *Try Again* when it doesn't open. *What is new shown* →
 *Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
 rings) → *Show* or *Don't Import*, on home, in the first start and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back

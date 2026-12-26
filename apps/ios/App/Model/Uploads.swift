@@ -81,6 +81,8 @@ protocol NightscoutUpload: AnyObject {
     /// The site is asked first. Success = it took the token, which is in the Keychain now, and the upload is on. `.refused`: it
     /// doesn't take it; `.notFound`: there is no Nightscout at this address. Nothing was kept then. An empty `secret`: the kept one.
     func connect(site: String, secret: String) async -> Answer
+    /// The site is asked with what is kept of it; nothing changes.
+    func test() async -> Answer
     func set(on: Bool) async -> Answer
     func set(sends: NightscoutUploadFacts.Choice) async -> Answer
     func set(usesV3: Bool) async -> Answer
@@ -108,6 +110,7 @@ final class NoUploads: Uploads, NightscoutUpload, TidepoolUpload {
     var nightscout: any NightscoutUpload { self }
     var tidepool: any TidepoolUpload { self }
     func connect(site: String, secret: String) async -> Answer { .failure(.noLogic) }
+    func test() async -> Answer { .failure(.noLogic) }
     func set(on: Bool) async -> Answer { .failure(.noLogic) }
     func set(sends: NightscoutUploadFacts.Choice) async -> Answer { .failure(.noLogic) }
     func set(usesV3: Bool) async -> Answer { .failure(.noLogic) }

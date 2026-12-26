@@ -161,6 +161,26 @@
         }
       }
     },
+    "%lld of %lld on" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld activadas"
+          }
+        }
+      }
+    },
+    "%lld shown" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en pantalla"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "es" : {
@@ -177,6 +197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir el fin del sensor al calendario"
+          }
+        }
+      }
+    },
+    "Alarms of a Followed Pump" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarmas de la bomba de quien sigues"
           }
         }
       }
@@ -211,6 +241,86 @@
         }
       }
     },
+    "An iPhone has widgets and the Live Activity there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un iPhone tiene ahí widgets y la Actividad en directo."
+          }
+        }
+      }
+    },
+    "An iPhone reads a pen when you ask it to." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un iPhone lee una pluma cuando se lo pides."
+          }
+        }
+      }
+    },
+    "An order of your own" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un orden tuyo"
+          }
+        }
+      }
+    },
+    "Android Auto" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android Auto"
+          }
+        }
+      }
+    },
+    "Android's lock screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pantalla de bloqueo de Android"
+          }
+        }
+      }
+    },
+    "Apps on the Android phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps del móvil Android"
+          }
+        }
+      }
+    },
+    "As by day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como de día"
+          }
+        }
+      }
+    },
+    "Ask About the Infusion Set at a Long High" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar por el set de infusión si la glucosa sigue alta"
+          }
+        }
+      }
+    },
     "Asking %@…" : {
       "localizations" : {
         "es" : {
@@ -241,12 +351,32 @@
         }
       }
     },
+    "Before: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes: %@"
+          }
+        }
+      }
+    },
     "Calendar" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calendario"
+          }
+        }
+      }
+    },
+    "CarPlay has the widget and the Live Activity." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarPlay tiene el widget y la Actividad en directo."
           }
         }
       }
@@ -291,6 +421,16 @@
         }
       }
     },
+    "Colours of the Ring" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores del anillo"
+          }
+        }
+      }
+    },
     "Connect and import again. Nothing was added." : {
       "localizations" : {
         "es" : {
@@ -331,6 +471,16 @@
         }
       }
     },
+    "Each phone's own" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Propios de cada móvil"
+          }
+        }
+      }
+    },
     "Elsewhere" : {
       "localizations" : {
         "es" : {
@@ -361,12 +511,42 @@
         }
       }
     },
+    "Every Day Once It Is Late" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada día si se retrasa"
+          }
+        }
+      }
+    },
+    "Every reading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada lectura"
+          }
+        }
+      }
+    },
     "Everything your account has" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo lo que tiene tu cuenta"
+          }
+        }
+      }
+    },
+    "For 30 days you can put them back in Settings › Import and Export too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante 30 días también puedes volver a los de antes en Ajustes › Importar y exportar."
           }
         }
       }
@@ -411,6 +591,16 @@
         }
       }
     },
+    "From another version" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De otra versión"
+          }
+        }
+      }
+    },
     "GMI, glucose management indicator: an estimate of HbA1c." : {
       "localizations" : {
         "es" : {
@@ -427,6 +617,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glucosa, insulina, carbohidratos, notas y el historial de una bomba, hasta el primer día de la cuenta. Años enteros tardan unos minutos: deja Sukrara abierta. Ves lo nuevo antes de que se añada nada."
+          }
+        }
+      }
+    },
+    "How Android lets alerts through" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo deja pasar Android las alertas"
+          }
+        }
+      }
+    },
+    "How Android reads pens" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo lee Android las plumas"
           }
         }
       }
@@ -461,6 +671,16 @@
         }
       }
     },
+    "Infusion set reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios del set de infusión"
+          }
+        }
+      }
+    },
     "Is there a calendar on this iPhone? Turn it on again to try once more." : {
       "localizations" : {
         "es" : {
@@ -491,12 +711,52 @@
         }
       }
     },
+    "Its line, colours and scale: not in the iPhone app yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su línea, colores y escala: aún no están en la app de iPhone."
+          }
+        }
+      }
+    },
     "Last 24 Hours" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Últimas 24 horas"
+          }
+        }
+      }
+    },
+    "Left Out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que no se usa"
+          }
+        }
+      }
+    },
+    "More of the graph" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de la gráfica"
+          }
+        }
+      }
+    },
+    "More of the pump" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de la bomba"
           }
         }
       }
@@ -591,6 +851,16 @@
         }
       }
     },
+    "None" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno"
+          }
+        }
+      }
+    },
     "Not Signed In" : {
       "localizations" : {
         "es" : {
@@ -631,6 +901,16 @@
         }
       }
     },
+    "Nothing changes: all of it is so already." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada cambia: todo está ya así."
+          }
+        }
+      }
+    },
     "Nothing was added: Sukrara can't tell what time the pump's clock showed, and guessing could add everything twice. Import a file that reaches until today." : {
       "localizations" : {
         "es" : {
@@ -651,12 +931,42 @@
         }
       }
     },
+    "Now: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora: %@"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
     "On the Card" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En la tarjeta"
+          }
+        }
+      }
+    },
+    "On the day it is due" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El día que toca"
           }
         }
       }
@@ -751,6 +1061,36 @@
         }
       }
     },
+    "Reset" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer"
+          }
+        }
+      }
+    },
+    "Reset All Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer todos los ajustes"
+          }
+        }
+      }
+    },
+    "Same as the app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como en la app"
+          }
+        }
+      }
+    },
     "Save the file, then choose it here." : {
       "localizations" : {
         "es" : {
@@ -771,6 +1111,16 @@
         }
       }
     },
+    "Sensor Ended, Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor finalizado, de nuevo"
+          }
+        }
+      }
+    },
     "Sensor end reminders" : {
       "localizations" : {
         "es" : {
@@ -787,6 +1137,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Termina el sensor"
+          }
+        }
+      }
+    },
+    "Setting by Setting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajuste por ajuste"
+          }
+        }
+      }
+    },
+    "Settings › Alert Reliability says what iPhone lets through." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes › Fiabilidad de las alertas dice lo que el iPhone deja pasar."
           }
         }
       }
@@ -821,12 +1191,42 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estándar"
+          }
+        }
+      }
+    },
+    "Standard Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes estándar"
+          }
+        }
+      }
+    },
     "Started on %@. Added by Sukrara, which can't change it afterwards: delete it if you change the sensor before." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezó el %@. Lo añadió Sukrara, que no puede cambiarlo después: elimínalo si cambias el sensor antes."
+          }
+        }
+      }
+    },
+    "Status bar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra de estado"
           }
         }
       }
@@ -851,12 +1251,42 @@
         }
       }
     },
+    "The App Store updates Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La App Store actualiza Sukrara."
+          }
+        }
+      }
+    },
     "The Pump's Own History" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El historial de la bomba"
+          }
+        }
+      }
+    },
+    "The Same as Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Igual que antes"
+          }
+        }
+      }
+    },
+    "The Standard Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas estándar"
           }
         }
       }
@@ -891,6 +1321,16 @@
         }
       }
     },
+    "The pump's, the set's and the insulin's numbers beside it: not in the iPhone app yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los números de la bomba, del set y de la insulina al lado: aún no están en la app de iPhone."
+          }
+        }
+      }
+    },
     "The sensor's days left turn into a ring that runs out, wherever the card shows them." : {
       "localizations" : {
         "es" : {
@@ -901,12 +1341,42 @@
         }
       }
     },
+    "They get glucose from Sukrara on that phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reciben la glucosa de Sukrara en ese móvil."
+          }
+        }
+      }
+    },
+    "They stay as they are here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí se quedan como están."
+          }
+        }
+      }
+    },
     "This Sensor" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este sensor"
+          }
+        }
+      }
+    },
+    "This Sukrara doesn't know them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Sukrara no los conoce."
           }
         }
       }
@@ -951,12 +1421,72 @@
         }
       }
     },
+    "Unit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidad"
+          }
+        }
+      }
+    },
     "United States" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estados Unidos"
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizaciones"
+          }
+        }
+      }
+    },
+    "Upload Interval of LibreView" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo de envío a LibreView"
+          }
+        }
+      }
+    },
+    "Upload Interval of Sharing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo de envío al compartir"
+          }
+        }
+      }
+    },
+    "What Changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ha cambiado"
+          }
+        }
+      }
+    },
+    "What Changes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que cambia"
           }
         }
       }
@@ -991,12 +1521,32 @@
         }
       }
     },
+    "Where glucose comes from, accounts, who follows, where alerts ring, the calendar and the widgets are chosen on each phone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De dónde viene la glucosa, las cuentas, quién sigue, dónde suenan las alertas, el calendario y los widgets se eligen en cada móvil."
+          }
+        }
+      }
+    },
     "While CareLink is your source, its last 90 days come by themselves. Other days, or another pump's, come with this file." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mientras CareLink es tu fuente, sus últimos 90 días llegan solos. Otros días, o los de otra bomba, llegan con este archivo."
+          }
+        }
+      }
+    },
+    "With a value that can't be" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con un valor imposible"
           }
         }
       }
@@ -1027,6 +1577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu cuenta de Tandem"
+          }
+        }
+      }
+    },
+    "iPhone lets no app write in its status bar." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone no deja que ninguna app escriba en su barra de estado."
           }
         }
       }

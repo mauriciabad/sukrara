@@ -63,23 +63,8 @@ struct GraphTreatmentsView: View {
         }
     }
 
-    private static func name(kind: String) -> LocalizedStringResource {
-        switch kind {
-        case "rapid": .settings("Rapid Insulin")
-        case "long": .settings("Long-Acting Insulin")
-        case "carbs": .settings("Carbs")
-        default: .settings("Notes")
-        }
-    }
-
-    private static func name(part: String) -> LocalizedStringResource {
-        switch part {
-        case "point": .settings("Mark")
-        case "line": .settings("Mute Line")
-        case "amount": .settings("Amount")
-        default: .settings("How Long Ago")
-        }
-    }
+    private static func name(kind: String) -> LocalizedStringResource { GraphWords.name(kind: kind) }
+    private static func name(part: String) -> LocalizedStringResource { GraphWords.name(part: part) }
 }
 
 /// Settings › Graph › Lines Across the Graph: dashed lines at values of one's own.
