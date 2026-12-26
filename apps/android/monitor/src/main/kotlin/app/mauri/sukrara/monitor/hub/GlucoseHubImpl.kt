@@ -529,7 +529,12 @@ class GlucoseHubImpl(
         val now = clock.now()
         val from = now - WINDOW
         // a reading dated after now is never the newest: it would look fresh until its time comes
-        val recent = stored.filter { !it.t.isBefore(from) && (EarlierClock.stampedHere(it.source) || !it.t.isAfter(now + FUTURE_TOLERANCE)) }
+        val recent =
+            stored.filter {
+                !it.t.isBefore(
+                    from,
+                ) && (EarlierClock.stampedHere(it.source) || !it.t.isAfter(now + FUTURE_TOLERANCE))
+            }
         mutableState.update { it.copy(latest = recent.lastOrNull(), recent = recent) }
     }
 

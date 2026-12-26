@@ -304,7 +304,7 @@ class StreamFollower(
         if (state.status == FollowStatus.Revoked) return FollowResult.Ignored("revoked")
         val gk = ev.tag("gk") ?: return FollowResult.Ignored("no-gk")
         val author = ev.pubkey
-        val epoch = state.epochs[gk] ?: return unknownEpoch(ev, gk, now)
+        val epoch = state.epochs[gk] ?: return unknownEpoch(ev, gk, told)
         val sid = state.sid ?: return FollowResult.Ignored("no-sid")
         val now = if (author in state.devices) heard(ev.createdAt, ev.kind == Wire.KIND_LIVE) ?: told else told
         return when (ev.kind) {

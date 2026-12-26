@@ -22,8 +22,8 @@ import android.text.style.StrikethroughSpan
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
-import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.CardStatus
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets

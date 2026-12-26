@@ -21,8 +21,6 @@ import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
-import java.time.Duration
-import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -40,6 +38,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Duration
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GlucoseHubTest {
@@ -309,19 +309,38 @@ class GlucoseHubTest {
                 runCurrent()
             }
 
-            fun age() = Duration.between(hub.state.value.latest?.t, time.now()).toMinutes()
+            fun age() =
+                Duration
+                    .between(
+                        hub.state.value.latest
+                            ?.t,
+                        time.now(),
+                    ).toMinutes()
             reads(120, 0)
             pass(1)
             clock.advance(Duration.ofMinutes(-30))
             hub.onClockChanged()
             runCurrent()
             assertEquals(1, age())
-            assertEquals(false, hub.state.value.clockBehind?.dropped)
+            assertEquals(
+                false,
+                hub.state.value.clockBehind
+                    ?.dropped,
+            )
             pass(4)
             assertEquals("no newer one: it grows old", 5, age())
             reads(62, 5)
-            assertEquals("a low is taken in", 62 to 0L, hub.state.value.latest?.mgdl to age())
-            assertEquals(Duration.ofMinutes(30), hub.state.value.clockBehind?.ahead)
+            assertEquals(
+                "a low is taken in",
+                62 to 0L,
+                hub.state.value.latest
+                    ?.mgdl to age(),
+            )
+            assertEquals(
+                Duration.ofMinutes(30),
+                hub.state.value.clockBehind
+                    ?.ahead,
+            )
 
             // set right again
             clock.advance(Duration.ofMinutes(30))
@@ -338,7 +357,15 @@ class GlucoseHubTest {
             val time = HeardClock(clock) { 0 }
             val hub = hub(time)
             runCurrent()
-            assertEquals(10, Duration.between(hub.state.value.latest?.t, time.now()).toMinutes())
+            assertEquals(
+                10,
+                Duration
+                    .between(
+                        hub.state.value.latest
+                            ?.t,
+                        time.now(),
+                    ).toMinutes(),
+            )
         }
 
     @Test

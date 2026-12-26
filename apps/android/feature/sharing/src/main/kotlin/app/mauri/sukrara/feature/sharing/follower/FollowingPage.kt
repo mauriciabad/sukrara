@@ -38,7 +38,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.SystemClock
@@ -68,6 +67,7 @@ import app.mauri.sukrara.share.ble.AndroidNearbyCentral
 import app.mauri.sukrara.share.ble.NearbyStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.launch
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The Following page's view model: the follower state and Stop following (the leave questions, then the leave). */
 class FollowingViewModel(
@@ -148,6 +148,7 @@ fun FollowingPage(
         modifier = modifier,
         links = links,
         embedded = embedded,
+        clock = viewModel.clock,
     )
     leaving?.let { facts ->
         LeaveLinkDialog(
@@ -187,6 +188,7 @@ fun FollowingContent(
     links: @Composable () -> Unit = {},
     /** Inside a scrolling page (Settings › Source): no scroll of its own. */
     embedded: Boolean = false,
+    clock: Clock = SystemClock,
 ) {
     val someone = stringResource(R.string.sh_join_someone)
     val name = Profile.shownName((state as? FollowState.Following)?.wearer?.name.orEmpty()).ifEmpty { someone }
@@ -269,7 +271,7 @@ fun FollowingContent(
                                 } else {
                                     stringResource(
                                         R.string.sh_following_last_heard,
-                                        agoText(heard, viewModel.clock.now()),
+                                        agoText(heard, clock.now()),
                                     )
                                 },
                                 style = MaterialTheme.typography.bodyLarge,

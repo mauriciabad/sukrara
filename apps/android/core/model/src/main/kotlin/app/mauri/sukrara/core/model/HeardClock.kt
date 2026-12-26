@@ -81,7 +81,11 @@ class HeardClock(
 
             // nothing is known better than that this device's clock is right
             now == here -> {
-                if (near(at, here)) set(here) else if (was == null || at > was.by(here)) set(at)
+                if (near(at, here)) {
+                    set(here)
+                } else if (was == null || at > was.by(here)) {
+                    set(at)
+                }
             }
 
             near(at, now) || (server != null && near(server, now)) -> {
@@ -99,7 +103,11 @@ class HeardClock(
 
     override fun stored(newest: Instant) {
         val here = device.now()
-        if (mark == null && newest > here + TOLERANCE && newest < here + KEPT) mark = Mark(newest + UNKNOWN_AGE, here, elapsed(), guess = true)
+        if (mark == null && newest > here + TOLERANCE &&
+            newest < here + KEPT
+        ) {
+            mark = Mark(newest + UNKNOWN_AGE, here, elapsed(), guess = true)
+        }
     }
 
     override fun forget() {
