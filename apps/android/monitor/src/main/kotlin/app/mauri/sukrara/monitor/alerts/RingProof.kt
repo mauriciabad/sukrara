@@ -9,6 +9,9 @@ import android.os.VibrationEffect
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.notify.SoundGap
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
 /** What a ring is to sound like, by the choices of the person, read right before it is posted. */
@@ -155,11 +158,14 @@ class RingProof(
         /** Only a line on the notification that another alert rings by: Android plays nothing for it. */
         val line: Boolean = false,
     ) {
-        /** Since when somebody else does, without a break. */
-        var since: Long? = null
+        /** Who else sounds like it now, each since when. */
+        var since: Map<Any, Long> = emptyMap()
 
-        /** How long that has to go on (ms), known once somebody does. */
+        /** How long one of them has to go on (ms), known from the first look on. */
         var enough: Long? = null
+
+        /** When the one began that did: Android plays the ring, also once that sound is over. */
+        var began: Long? = null
     }
 
     /** Sukrara's own ring: the last one, on its way, playing or heard to its end. */
@@ -436,7 +442,7 @@ class RingProof(
         // a normal ring ends here, and nothing else is asked. One that wasn't posted in time is never Android's: its sound is cut off
         val watched = facts.sounds && seen != null && !line && ring.due.posted
         if (watched && sounded(seen, from + SOON_MS, end)) return byAndroid(ring, facts, all, "rang")
-        val why = if (questions.runOr(false) { phone.inCall() }) Silencer.CALL else others.runOr(null) { phone.silencer() }
+        val why = silencer(seen.takeIf { watched })
         if (watched && sounded(seen, from + patience(facts, why), end)) return byAndroid(ring, facts, all, "rang")
         end()?.let { return it }
         if (seen != null && sharesTheLast(seen, all)) return SHARED
@@ -474,8 +480,7 @@ class RingProof(
             }
         val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
         return when (outcome(mine, all)) {
-            // meanwhile the person stopped it, Android's own came after all, or another alert took its place. Whether it was stopped comes
-            // first: Sukrara's own player, let go in that moment, may still be the new sound that passes for Android's
+            // meanwhile the person stopped it (that comes first), Android's own came after all, or another alert took its place
             null -> {
                 val by = mine.stopped
                 end() ?: when {
@@ -582,8 +587,9 @@ class RingProof(
     private fun heard(
         slot: String,
         facts: RingFacts,
+        at: Long = clock(),
     ) {
-        synchronized(this) { last = Heard(slot, facts, clock(), since = beganAt[slot] ?: clock()) }
+        synchronized(this) { last = Heard(slot, facts, at, since = beganAt[slot] ?: clock()) }
     }
 
     /**
@@ -616,15 +622,30 @@ class RingProof(
         all: List<DueRing>,
         how: String,
     ): Rang {
+        // one that nothing asked for was listened to: it is heard since it began, not since that was over
+        val began = ring.seen?.began ?: clock()
         synchronized(this) {
-            val sound = theirs?.takeIf { it.at >= ring.since } ?: (ring.seen?.since ?: clock()).let { Theirs(at = it, from = it) }
+            val sound = theirs?.takeIf { it.at >= ring.since } ?: Theirs(at = began, from = began)
             val closed = closedAt[ring.due.slot] ?: Long.MIN_VALUE
             if (stopped(ring.due.slot, ring.since) == CLOSED && closed < sound.from + ENOUGH_MS) return CLOSED
             theirs = sound
             sound.slots += all.map { it.slot }
         }
-        heard(ring.due.slot, facts)
+        heard(ring.due.slot, facts, at = began)
         return Rang(Rang.By.ANDROID, "$how (${facts.phone})")
+    }
+
+    /**
+     * Why Android may play nothing. The ring [seen] is listened to meanwhile: another app answers, which may have to start for it (up to
+     * 0.5 s), and Android's sound begins just then. A start that nobody saw leaves too little of a short one to tell it from a beep.
+     */
+    private suspend fun silencer(seen: Expected?): Silencer? {
+        if (questions.runOr(false) { phone.inCall() }) return Silencer.CALL
+        return coroutineScope {
+            val why = async(start = CoroutineStart.UNDISPATCHED) { others.runOr(null) { phone.silencer() } }
+            while (seen != null && !why.isCompleted && !signOf(seen)) delay(STEP_MS)
+            why.await()
+        }
     }
 
     /** How long Android's sound may take, when [why] says that none is likely to come or nothing does. */
@@ -650,7 +671,7 @@ class RingProof(
     ): Boolean {
         while (true) {
             if (signOf(seen)) return true
-            if (end() != null || clock() >= until + (if (seen.since == null) 0 else ENOUGH_MS)) return false
+            if (end() != null || clock() >= until + (if (seen.since.isEmpty()) 0 else ENOUGH_MS)) return false
             delay(STEP_MS)
         }
     }
@@ -670,22 +691,20 @@ class RingProof(
      */
     private suspend fun signOf(seen: Expected): Boolean {
         val facts = seen.facts
-        if (synchronized(this) { askedAt[facts.kind]?.let { it >= seen.at } == true }) return true
+        if (seen.began != null || synchronized(this) { askedAt[facts.kind]?.let { it >= seen.at } == true }) return true
         if (facts.asksUs || ownComes(seen)) return false
-        val now = questions.runOr(null) { phone.playing(facts) } ?: return false
-        val at = clock()
-        seen.before = seen.before intersect now
-        if (now.size == seen.before.size) {
-            seen.since = null
-            return false
-        }
-        val since = seen.since ?: at.also { seen.since = it }
+        // before the first look: later, a slow answer would hide the end of a short sound
         val enough =
             seen.enough ?: run {
                 val length = files.runOr(null) { phone.length(facts) } ?: BEEP_MS
                 (minOf(length, ENOUGH_MS) - 2 * STEP_MS).also { seen.enough = it }
             }
-        return at - since >= enough
+        val now = questions.runOr(null) { phone.playing(facts) } ?: return false
+        val at = clock()
+        seen.before = seen.before intersect now
+        seen.since = now.filter { it !in seen.before }.associateWith { seen.since[it] ?: at }
+        seen.began = seen.since.values.minOrNull()?.takeIf { at - it >= enough }
+        return seen.began != null
     }
 
     companion object {

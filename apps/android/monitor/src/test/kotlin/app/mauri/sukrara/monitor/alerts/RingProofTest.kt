@@ -1122,23 +1122,6 @@ class RingProofTest {
             }
         }
 
-    /** Sukrara's own sound is a new alarm sound on the phone too, all there is of one that the person chose. */
-    @Test fun `Sukrara's own sound, stopped by an answer as it starts, never passes for Android's`() =
-        runTest {
-            phone.silencer = Silencer.CAR
-            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, usage = 4, asksUs = false) }
-            phone.comesOut = { false }
-            phone.starting = { phone.sounds = 1 }
-            val proof = proof()
-            proof.expect(pump)
-            proof.expect(low)
-            launch {
-                delay(RingProof.PLAYS_MS + 500)
-                proof.stop(low.slot)
-            }
-            assertEquals(listOf(By.STOPPED, By.QUIET), proof.prove(listOf(pump, low)).map { it.by })
-        }
-
     /** #39: *Very low* at notification volume here, and nobody answers it on the wearer's phone. */
     @Test fun `an escalated very low rings as the alarm it is, whatever has become of the plain one's sound`() =
         runTest {

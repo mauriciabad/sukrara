@@ -7,6 +7,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.UserManager
@@ -31,8 +32,14 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 
 /**
@@ -136,6 +143,15 @@ class AlertSoundFilesTest {
 
     private fun file(text: String) = File.createTempFile("sound", ".ogg", ctx.cacheDir).apply { writeText(text) }
 
+    /** Android's settings with these [copies] of the phone's sounds. */
+    private fun androidKeeps(copies: Map<String, File>): Files {
+        val settings = Robolectric.buildContentProvider(Files::class.java).create(Settings.AUTHORITY).get()
+        settings.files = copies
+        // a copy's address names the user too
+        ShadowContentResolver.registerProviderInternal("0@${Settings.AUTHORITY}", settings)
+        return settings
+    }
+
     /**
      * What System UI gets for a low with [pack] chosen, before the first unlock (the one way to choose without the whole app), and in which
      * order Android's settings were asked and [AlertSoundProvider.asked] was. [kept]: the copy of the phone's sound in Android's settings,
@@ -149,10 +165,7 @@ class AlertSoundFilesTest {
     ): Pair<AssetFileDescriptor?, List<String>> {
         shadowOf(ctx.getSystemService(UserManager::class.java)).setUserUnlocked(false)
         LockedBootStore.of(ctx).write(LockedBootPlan(monitoring = true, sound = pack))
-        val settings = Robolectric.buildContentProvider(Files::class.java).create(Settings.AUTHORITY).get()
-        settings.files = listOfNotNull(kept?.let { "notification_sound_cache" to it }).toMap()
-        // the copy's address names the user too
-        ShadowContentResolver.registerProviderInternal("0@${Settings.AUTHORITY}", settings)
+        val settings = androidKeeps(listOfNotNull(kept?.let { "notification_sound_cache" to it }).toMap())
         val media = Robolectric.buildContentProvider(Files::class.java).create(MediaStore.AUTHORITY).get()
         media.files = listOfNotNull(sound?.let { "7" to it }).toMap()
         val address = sound?.let { "content://${MediaStore.AUTHORITY}/internal/audio/media/7" }
@@ -205,6 +218,48 @@ class AlertSoundFilesTest {
 
     @Test fun everyAlertHasASoundOfSukrarasOwn() {
         for (kind in AlertKind.entries) assertNotNull("$kind", AlertSoundFiles.of(AlertSoundPicker.first(kind)))
+    }
+
+    /** Of a file whose text is its length in ms. */
+    @Implements(MediaMetadataRetriever::class)
+    class Lengths : ShadowMediaMetadataRetriever() {
+        private var ms: String? = null
+
+        @Implementation
+        protected override fun setDataSource(fd: FileDescriptor, offset: Long, length: Long) {
+            ms = FileInputStream(fd).readNBytes(length.toInt()).decodeToString()
+        }
+
+        @Implementation
+        protected override fun setDataSource(context: Context, uri: Uri) {
+            ms = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+        }
+
+        @Implementation
+        protected override fun extractMetadata(key: Int) = ms.takeIf { key == MediaMetadataRetriever.METADATA_KEY_DURATION }
+    }
+
+    /** #431: a chosen sound counts as heard by its length. Unknown, a short one would ring twice; in another unit, a beep pass for it. */
+    @Config(shadows = [Lengths::class])
+    @Test fun theLengthOfASoundChosenInAndroidsSettingsIsRead() {
+        val phone = AndroidRingPhone(ctx)
+
+        fun length(sound: Uri) =
+            runCatching { phone.length(RingFacts(AlertKind.LOW, alarm = false, sound = sound, asksUs = false)) }.getOrNull()
+
+        val media = Robolectric.buildContentProvider(Files::class.java).create(MediaStore.AUTHORITY).get()
+        media.files = mapOf("7" to file("361"), "8" to file("0"))
+        val tone = Uri.parse("content://${MediaStore.AUTHORITY}/internal/audio/media/7")
+        androidKeeps(mapOf("notification_sound_cache" to file("788"), "alarm_alert_cache" to file("2070")))
+        assertEquals("Default notification sound", 788L, length(Settings.System.DEFAULT_NOTIFICATION_URI))
+        assertEquals("Default alarm sound", 2_070L, length(Settings.System.DEFAULT_ALARM_ALERT_URI))
+        assertEquals("a tone of the phone", 361L, length(tone))
+        assertNull("one that doesn't say", length(Uri.parse("content://${MediaStore.AUTHORITY}/internal/audio/media/8")))
+        assertNull("one that is gone", length(Uri.parse("content://${MediaStore.AUTHORITY}/internal/audio/media/9")))
+        androidKeeps(emptyMap())
+        assertNull("the phone's is None", length(Settings.System.DEFAULT_NOTIFICATION_URI))
+        Settings.System.putString(ctx.contentResolver, Settings.System.NOTIFICATION_SOUND, tone.toString())
+        assertEquals("without Android's copy", 361L, length(Settings.System.DEFAULT_NOTIFICATION_URI))
     }
 
     @Test fun theProviderOnlyReads() {

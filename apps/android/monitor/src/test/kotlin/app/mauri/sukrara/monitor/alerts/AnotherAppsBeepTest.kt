@@ -209,6 +209,104 @@ class AnotherAppsBeepTest {
             assertEquals(emptyList<Any>(), phone.played)
         }
 
+    /** Android Auto says whether a car is connected, and may have to start for it: 0.4 s after the 0.6 s that a normal ring gets. */
+    private object Slow : AndroidCalls {
+        override val stuck = false
+
+        override suspend fun <T> run(
+            late: () -> Unit,
+            block: () -> T,
+        ): T {
+            delay(400)
+            return block()
+        }
+    }
+
+    @Test fun `the sound the person chose is heard once also where it begins while another app is asked about a car`() =
+        runTest {
+            chosenInAndroidsSettings()
+            for (alert in alerts) {
+                for (lasts in listOf(300L, 500L, 900L, 1_300L)) {
+                    phone.length = lasts
+                    for (at in 500L..1_100L step 25) {
+                        val proof = RingProof(phone, clock = { currentTime }, others = Slow)
+                        proof.expect(alert)
+                        launch {
+                            delay(at)
+                            phone.sounds = 1
+                            delay(lasts)
+                            phone.sounds = 0
+                        }
+                        val rang = proof.prove(listOf(alert)).single()
+                        assertEquals("${alert.kind}, $lasts ms long, $at ms after the post: ${rang.words}", By.ANDROID, rang.by)
+                        delay(60_000)
+                    }
+                }
+            }
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** Each a player of its own, and no look falls between two. */
+    @Test fun `short sounds one right after the other aren't one long one`() =
+        runTest {
+            chosenInAndroidsSettings()
+            phone.length = 4_000
+            for (alert in alerts) {
+                phone.played.clear()
+                val proof = proof()
+                proof.expect(alert)
+                val beeps =
+                    launch {
+                        repeat(9) {
+                            phone.players = setOf(it)
+                            delay(700)
+                        }
+                        phone.players = emptySet()
+                    }
+                ours(alert, proof.prove(listOf(alert)).single(), "${alert.kind}")
+                beeps.join()
+                delay(60_000)
+            }
+        }
+
+    /** A *Very low* with a sound of Android's settings sounds, and Android withholds *No data*, which comes once that is known. */
+    @Test fun `a milder alert after the first second of a sound the person chose has to be heard itself`() =
+        runTest {
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, asksUs = kind != AlertKind.VERY_LOW, usage = if (alarm) 4 else 10) }
+            val (veryLow, _, noData) = alerts
+            phone.length = 8_000
+            val proof = proof()
+            proof.expect(veryLow)
+            launch {
+                delay(900)
+                phone.sounds = 1
+                delay(8_000)
+                phone.sounds = 0
+            }
+            assertEquals(By.ANDROID, proof.prove(listOf(veryLow)).single().by)
+            proof.expect(noData)
+            ours(noData, proof.prove(listOf(noData)).single(), "No data")
+        }
+
+    @Test fun `once Sukrara's own sound for another alert has failed, the one the person chose is heard once`() =
+        runTest {
+            chosenInAndroidsSettings()
+            phone.works = false
+            val proof = proof()
+            val falling = DueRing("rate", AlertKind.FALLING_FAST, alarm = false)
+            proof.expect(falling)
+            assertEquals(By.NOBODY, proof.prove(listOf(falling)).single().by)
+            phone.works = true
+            val veryLow = alerts.first()
+            proof.expect(veryLow)
+            launch {
+                delay(900)
+                phone.sounds = 1
+            }
+            assertEquals(By.ANDROID, proof.prove(listOf(veryLow)).single().by)
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
     /** #377: *Falling fast* waits for Sukrara's own sound, which a slow phone lets out only as the *Very low* is posted. */
     @Test fun `Sukrara's own late sound for another alert isn't the one the person chose`() =
         runTest {
