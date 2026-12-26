@@ -664,6 +664,7 @@ private final class KeptState: AlertStateStoring {
         await p.launch()
         await p.read(60)
         #expect(p.ios.idsInIOS == Set(p.book.book?.planned.keys.map { $0 } ?? []))
+        await p.read(120)
         p.ios.sounded = []
         for _ in 0..<24 {
             p.sleep(300)

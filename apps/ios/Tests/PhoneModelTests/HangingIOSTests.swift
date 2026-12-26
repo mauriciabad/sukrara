@@ -154,11 +154,27 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
     var toCome: [UNNotificationRequest] = []
     var shown: Set<String> = []
     var isAllowed = true
+    /// It has what it is given, and says so, only at `catchesUp`; until then it answers by what it had.
+    var isBehind = false
+    private var late: [() -> Void] = []
+    func catchesUp() {
+        lock.withLock {
+            isBehind = false
+            late.forEach { $0() }
+            late = []
+        }
+    }
     /// The removals that never came back.
     private(set) var hanging: [[String]] = []
     private(set) var most = 0
 
     func add(_ request: UNNotificationRequest, _ done: @escaping @Sendable ((any Error)?) -> Void) {
+        nonisolated(unsafe) let request = request
+        let isLate = lock.withLock {
+            if isBehind { late.append { [self] in add(request, done) } }
+            return isBehind
+        }
+        guard !isLate else { return }
         let error: (any Error)? = lock.withLock {
             guard isAllowed else { return MadeUpIOS.Refused() }
             guard request.trigger != nil else {
@@ -198,12 +214,12 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
 @MainActor @Suite struct SeatsTests {
     private let file = FileManager.default.temporaryDirectory.appending(path: "seats-\(UUID().uuidString).json")
 
-    private func note(_ id: String) -> UNNotificationRequest {
+    private func note(_ id: String, in seconds: TimeInterval = 600) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = id
         return UNNotificationRequest(
             identifier: id, content: content,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false))
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
     }
 
     /// 48 rings move on with each reading for a day, and a reminder given at its start is still there: iOS never has more than it keeps,
@@ -298,6 +314,52 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
         #expect(ios.rings == ["a", "b"])
         after.takeAway(["a"])
         #expect(ios.rings == ["b"])
+    }
+
+    /// iOS says what waits by a state from before the last one it was given: that one keeps its seat, where another ring or none was. The other
+    /// takes nothing with it, and it can be taken away itself.
+    @Test(arguments: [true, false]) func anAnswerFromBeforeChangesNothing(isInPlace: Bool) async throws {
+        let ios = MadeUpNotes()
+        let seats = Seats(center: ios, file: nil)
+        _ = await seats.add([note("a")], inPlaceOf: [])
+        if !isInPlace {
+            seats.takeAway(["a"])
+            // iOS has said that it has the empty one
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        ios.isBehind = true
+        let given = Task.immediate { await seats.add([note("b")], inPlaceOf: isInPlace ? ["a"] : []) }
+        #expect(await seats.waiting().map(\.identifier) == (isInPlace ? ["a"] : []))
+        seats.takeAway(["a"])
+        ios.catchesUp()
+        _ = await given.value
+        #expect(ios.rings == ["b"])
+        #expect(await seats.waiting().map(\.identifier) == ["b"])
+        ios.isBehind = true
+        let again = Task.immediate { await seats.add([note("c")], inPlaceOf: ["b"]) }
+        _ = await seats.waiting()
+        seats.takeAway(["c"])
+        ios.catchesUp()
+        _ = await again.value
+        #expect(ios.rings.isEmpty)
+    }
+
+    /// One rings while iOS is still to take it away, and its seat is the next one's already: it doesn't stay on the Lock Screen. But what is
+    /// there once the next one's time has come may be that one: it stays.
+    @Test(arguments: [true, false]) func whatRangBeforeItWentGoes(isNextDue: Bool) async throws {
+        let ios = MadeUpNotes()
+        let seats = Seats(center: ios, file: nil)
+        _ = await seats.add([note("a")], inPlaceOf: [])
+        try await Task.sleep(for: .milliseconds(100))
+        ios.isBehind = true
+        seats.takeAway(["a"])
+        ios.fire("a")
+        #expect(ios.shown.count == 1)
+        let next = Task.immediate { await seats.add([note("b", in: isNextDue ? 0.01 : 600)], inPlaceOf: []) }
+        try await Task.sleep(for: .milliseconds(100))
+        ios.catchesUp()
+        _ = await next.value
+        #expect(ios.rings == ["b"] && ios.shown.count == (isNextDue ? 1 : 0))
     }
 
     /// *Unlock your iPhone* comes then, as the app ends: it stands in no ring's place, none stands in its later, and after the unlock it

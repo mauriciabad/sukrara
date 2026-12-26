@@ -48,6 +48,8 @@ nonisolated final class Seats: @unchecked Sendable {
     private var saved: Kept
     /// When each seat was given to somebody last, by this count: an older answer of iOS says nothing of it.
     private var changed: [String: Int] = [:]
+    /// The seats whose last change iOS hasn't said it has: what it answers of those may be from before.
+    private var unheard: Set<String> = []
     private var count = 0
 
     init(center: any NoteCenter, file: URL?, ends: Set<String> = []) {
@@ -66,9 +68,12 @@ nonisolated final class Seats: @unchecked Sendable {
         guard !requests.isEmpty else { return [] }
         let answers = Answers(requests.count)
         var before: [Int: (seat: String, whose: String?)] = [:]
+        let given = Date()
         await withCheckedContinuation { all in
             lock.withLock {
                 var old = old.filter { kept.taken[$0] != nil }
+                // what was there goes, and iOS hasn't said yet that it did
+                let going = unheard.intersection(kept.free)
                 let seated = requests.enumerated().map { i, request in
                     guard request.trigger != nil else { return request }
                     let id = request.identifier
@@ -83,7 +88,15 @@ nonisolated final class Seats: @unchecked Sendable {
                 let left = old
                 let now = count
                 for (i, request) in seated.enumerated() {
+                    let change = changed[request.identifier]
                     center.add(request) { [self] error in
+                        heard(request.identifier, change)
+                        // it rang before iOS had the empty one. Not once this one's time has come: then it may be this one
+                        if error == nil, going.contains(request.identifier),
+                            Date() < given.addingTimeInterval(Self.seconds(to: request))
+                        {
+                            center.removeDelivered([request.identifier])
+                        }
                         guard answers.take(error, of: i) else { return }
                         if answers.all.allSatisfy({ $0 == nil }) { takeAway(left, givenUntil: now) }
                         all.resume()
@@ -143,12 +156,13 @@ nonisolated final class Seats: @unchecked Sendable {
 
     /// Those still to come, by their own ids. What iOS says of the seats is what counts from now on.
     func waiting() async -> [UNNotificationRequest] {
-        let asked = lock.withLock { count }
+        let (asked, open) = lock.withLock { (count, unheard) }
         let all = await center.pending()
         return lock.withLock {
             let there = Set(all.map(\.identifier))
+            let isSaidNow = { [self] (seat: String) in changed[seat, default: 0] <= asked && !open.contains(seat) }
             // the file may be behind (the storage was full, the iPhone lost power): a seat has one ring, the one iOS names
-            for request in all where changed[request.identifier, default: 0] <= asked {
+            for request in all where isSaidNow(request.identifier) {
                 let ring = Self.ring(of: request)
                 for (id, its) in kept.taken where its == request.identifier && id != ring { kept.taken[id] = nil }
             }
@@ -160,7 +174,7 @@ nonisolated final class Seats: @unchecked Sendable {
                     rings.append(
                         UNNotificationRequest(identifier: ring, content: request.content, trigger: request.trigger))
                 }
-                guard changed[seat, default: 0] <= asked else { continue }
+                guard isSaidNow(seat) else { continue }
                 if ring.isEmpty {
                     free(seat)
                 } else if let other = kept.taken[ring], other != seat, there.contains(other) {
@@ -180,21 +194,34 @@ nonisolated final class Seats: @unchecked Sendable {
         request.content.userInfo[ringKey] as? String ?? request.identifier
     }
 
+    private static func seconds(to request: UNNotificationRequest) -> TimeInterval {
+        (request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval ?? 0
+    }
+
     /// None is ever named like one before, also when the file couldn't be read or written: iOS may still have a ring under that one.
     private func newSeat() -> String { Self.name + UUID().uuidString }
 
-    private func sit(_ request: UNNotificationRequest, _ seat: String) -> UNNotificationRequest {
+    @discardableResult private func change(_ seat: String) -> Int {
         count += 1
         changed[seat] = count
+        unheard.insert(seat)
+        return count
+    }
+
+    /// iOS has it, or refused it.
+    private func heard(_ seat: String, _ change: Int?) {
+        lock.withLock { if changed[seat] == change { unheard.remove(seat) } }
+    }
+
+    private func sit(_ request: UNNotificationRequest, _ seat: String) -> UNNotificationRequest {
+        change(seat)
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return request }
         content.userInfo[Self.ringKey] = request.identifier
         return UNNotificationRequest(identifier: seat, content: content, trigger: request.trigger)
     }
 
     private func empty(_ seat: String) {
-        count += 1
-        changed[seat] = count
-        let mine = count
+        let mine = change(seat)
         free(seat)
         let content = UNMutableNotificationContent()
         // iOS refuses one without any words
@@ -206,6 +233,7 @@ nonisolated final class Seats: @unchecked Sendable {
                 identifier: seat, content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: Self.never, repeats: false))
         ) { [self] error in
+            heard(seat, mine)
             guard error != nil else {
                 // what was there may have rung before iOS had this one
                 return lock.withLock { if changed[seat] == mine { center.removeDelivered([seat]) } }
