@@ -12,6 +12,7 @@ extern bool watch_far;                // the phone is out of reach
 extern uint8_t watch_out[256];        // the newest request
 extern uint16_t watch_out_n;
 
+extern bool watch_tight;              // no memory for a second payload beside the kept one
 extern int watch_room;                // how many more new values the storage takes; -1 = any
 
 typedef struct {
