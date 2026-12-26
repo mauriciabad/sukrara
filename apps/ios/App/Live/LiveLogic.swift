@@ -16,6 +16,9 @@ final class LiveLogic: Logic {
     /// The rules, for whoever answers the notifications.
     let alerts: AlertController
 
+    /// The infusion set, its reminders, the pump's clock, and what the rules know of the pump.
+    let pumpCare: PumpCare?
+
     // What isn't private here is for the packages' parts too (`HubPart`). Only the hub changes it.
     let desk: any Desk
     let files: LiveFiles
@@ -45,7 +48,8 @@ final class LiveLogic: Logic {
     private let shelf: ImportShelf
     private var imported = ImportShelf.Shown()
     private var importsLook: (count: Int, work: Task<Void, Never>?) = (0, nil)
-    private(set) lazy var fileDesk: FileDesk? = FileDesk(self, shelf, before: files.settingsBefore, clock: clock)
+    private(set) lazy var fileDesk: FileDesk? = FileDesk(
+        self, shelf, before: files.settingsBefore, clock: clock)
     private(set) var sensor: SensorInfo?
     private(set) var why = WhyFacts()
     /// What *No data* says of it.
@@ -115,7 +119,8 @@ final class LiveLogic: Logic {
         cloud: any IdentityKeeping = NoCloud(),
         uploads: LiveLibreView.Engine? = nil,
         hold: @escaping (String) -> @Sendable () -> Void = { _ in {} },
-        followersWake: @escaping () -> any WakeScheduling = { TaskWake() }
+        followersWake: @escaping () -> any WakeScheduling = { TaskWake() },
+        pumpRules: (any PumpCareRules)? = nil
     ) {
         files.prepare()
         (self.zone, self.hold, makesWake) = (zone, hold, followersWake)
@@ -132,15 +137,19 @@ final class LiveLogic: Logic {
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
         own = files.loadAlertSettings()
+        let pumpCare = PumpCare(
+            kept: files.pump(clock), memory: files.pumpCare(clock), rules: pumpRules, clock: clock,
+            zone: zone)
+        self.pumpCare = pumpCare
         alerts = AlertController(
-            settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
+            settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier,
+            wake: wake,
             zone: zone,
             wearersOwn: state.source.person != .theirs)
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         alerts.asksSource = state.source.mustBeAsked
         clock.hears(!state.source.mustBeAsked)
-        // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
-        alerts.setPumpSet(nil)
+        alerts.ringsHold = { [weak pumpCare] in pumpCare?.holds($0) ?? false }
         if let shares {
             share = LiveShare(
                 engine: shares.engine, log: HubLog(self), secrets: shares.secrets, cloud: cloud,
@@ -156,6 +165,11 @@ final class LiveLogic: Logic {
             upload = LiveLibreView(
                 engine: uploads, hold: hold, resend: { [weak self] in self?.desk.resend(from: $0) },
                 telling: { [weak self] in self?.tell(.libreView($0)) })
+        }
+        pumpCare.log = { [weak self] in await self?.log($0) ?? .failure(.notStored) }
+        pumpCare.changed = { [weak self] in
+            self?.lookAtPump()
+            self?.tellOutside()
         }
         alerts.beside = { [weak self] in self?.tellFollowersRules($0) }
     }
@@ -202,11 +216,13 @@ final class LiveLogic: Logic {
     private func resume() async {
         ownLook = await lookFile.load() ?? LookFacts()
         sensorEnd = await sensorEndFile.load() ?? SensorEndSettings()
+        await pumpCare?.load()
         tell(.look(look))
         tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
         if let id = state.history {
             await open(id)
+            lookAtPump()
         } else {
             share?.end()
             await openPast()
@@ -289,7 +305,9 @@ final class LiveLogic: Logic {
         case .pump(let now):
             pump = now
             tell(.pump(pump))
-        case .pumpUse(let now): tell(.pumpUse(now))
+        case .pumpUse(let now):
+            tell(.pumpUse(now))
+            lookAtPump()
         case .pumpAlarms(let now):
             alerts.setPumpFollowing(state.source.isLinked)
             alerts.pumpAlarms(now)
@@ -396,6 +414,7 @@ final class LiveLogic: Logic {
         tellHistory()
         lookAtImports()
         tell(.pump(pump))
+        lookAtPump()
     }
 
     /// Reads what the forgotten sensor left, to be shown.
@@ -403,7 +422,8 @@ final class LiveLogic: Logic {
         guard let id = state.past, state.source.lacksSensor else { return }
         let files = await files.open(id, clock)
         let now = clock.now
-        let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        let stored =
+            (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
         var shown = Readings()
         shown.stampedHere = true
         shown.trend = look.config.usedTrend
@@ -422,7 +442,8 @@ final class LiveLogic: Logic {
     private func open(_ id: String) async {
         let files = await files.open(id, clock)
         let now = clock.now
-        let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        let stored =
+            (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
         history = (id, files)
         sensor = files.log.sensor
         answered = files.log.answered
@@ -460,8 +481,11 @@ final class LiveLogic: Logic {
             // again after a scan, the rules know themselves what was up at it)
             let age = now.timeIntervalSince(newest.t)
             let isNow =
-                kind == .sensor && age <= 15 * 60 && (goesOn || alerts.resumesSource || age < alerts.noDataAfter)
-            if goesOn || isNow { alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow) }
+                kind == .sensor && age <= 15 * 60
+                && (goesOn || alerts.resumesSource || age < alerts.noDataAfter)
+            if goesOn || isNow {
+                alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
+            }
         }
         planNow()
     }
@@ -492,7 +516,10 @@ final class LiveLogic: Logic {
 
     private func add(_ new: [Reading]) async {
         guard let history else { return }
-        if state.source.isLinked, wearer == nil { return early += new }
+        if state.source.isLinked, wearer == nil {
+            early += new
+            return
+        }
         await lookAtClock()
         if !new.isEmpty { unheard?.hasTold = true }
         let before = readings.newest
@@ -520,13 +547,16 @@ final class LiveLogic: Logic {
     /// It has answered, and all that it knows this iPhone had kept (an account, a site or a person chosen again): only old readings
     /// come, so no data counts from the last of them and not from the choice (SPEC §1, #354). Nothing else rings about it.
     private func hearNothingNewer() {
-        guard let unheard, unheard.hasTold, let answered, answered >= unheard.since, let newest = readings.newest else {
+        guard let unheard, unheard.hasTold, let answered, answered >= unheard.since,
+            let newest = readings.newest
+        else {
             return
         }
         self.unheard = nil
         // a followed Sukrara says that it is there and what it read in messages of their own, in any order
         alerts.reading(
-            newest, stale: readings.graph.last?.stale, answered: false, mayCome: state.source.kind == .sukrara)
+            newest, stale: readings.graph.last?.stale, answered: false,
+            mayCome: state.source.kind == .sukrara)
     }
 
     /// This iPhone's clock was set back: the readings stamped before are left out, so that the next one is the newest.
@@ -592,7 +622,9 @@ final class LiveLogic: Logic {
 
     /// The rules that run with `own` as the person's own settings.
     private func used(_ own: AlertSettings) -> AlertSettings {
-        own.inUse(from: state.source.isLinked && own.source == .wearer ? .wearer : .custom, wearer: theirSettings)
+        own.inUse(
+            from: state.source.isLinked && own.source == .wearer ? .wearer : .custom,
+            wearer: theirSettings)
     }
 
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
@@ -620,10 +652,61 @@ final class LiveLogic: Logic {
         applySensorEnd()
     }
 
+    /// The pump, the set or whose they are may have changed: after the glucose's alerts, never in front of one.
+    private func lookAtPump() {
+        guard let pumpCare else { return }
+        let night = alerts.settings.night
+        pumpCare.look(
+            .init(
+                history: history?.id, isTheirs: state.source.person == .theirs,
+                isLinked: state.source.isLinked,
+                glucose: state.source.kind, pump: pump, changes: log.entries.filter { $0.k == .site },
+                night: Night(from: night.from, to: night.to), use: pumpCare.now.use))
+        if let set = pumpCare.checklist { alerts.setPumpSet(set) }
+        if pumpCare.isAboutAnother(own) {
+            line.add { [weak self] in await self?.forgetRings() }
+        }
+    }
+
+    /// Which pump is in use, as somebody said or as its source says it.
+    func take(_ use: PumpCare.PumpUse) {
+        pumpCare?.take(use)
+        lookAtPump()
+    }
+
+    /// iOS may have started the app for just this answer: what was kept is read first.
+    @discardableResult
+    func answerPump(_ answer: PumpAnswer) async -> Answer {
+        await settled()
+        let done = await pumpCare?.answer(answer) ?? .failure(.noLogic)
+        await settled()
+        return done
+    }
+
+    /// *Turn Off* on the high's checklist: this iPhone's own switch, whosever levels are in force.
+    func turnHighCheckOff() async {
+        var new = alerts.settings
+        new.highCheck = false
+        _ = await set(alerts: new)
+    }
+
+    /// *Where should your alerts ring?* was answered about another pump: every alert rings as set, and it is asked again.
+    private func forgetRings() async {
+        guard pumpCare?.isAboutAnother(own) == true else { return }
+        (own.rings, own.ringsPump) = ([], "")
+        // refused by the disk it doesn't hold all the same (`ringsHold`), and goes with the next look
+        try? files.save(own)
+        applySettings()
+        tellAlerts()
+        tellOutsideAfterAll()
+    }
+
     private func tellSensor() {
         // one that had ended before this source was set up says nothing of now
         var known = sensor
-        if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
+        if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 {
+            known = nil
+        }
         let window = known.map {
             SensorWindow(
                 start: Date(timeIntervalSince1970: $0.start), end: Date(timeIntervalSince1970: $0.end),
@@ -651,7 +734,9 @@ final class LiveLogic: Logic {
         // their night isn't known yet: one that is held until the morning would ring at every start
         if state.source.isLinked, wearer == nil, own.source == .wearer { return }
         var known = sensor
-        if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
+        if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 {
+            known = nil
+        }
         let said: Int64? =
             switch sensorWord {
             case .holds: .max
@@ -676,7 +761,9 @@ final class LiveLogic: Logic {
                 case .rapid: .rapidInsulin
                 case .long, .note, .site: nil
                 }
-            return kind.map { AlertTreatment(kind: $0, at: Date(timeIntervalSince1970: TimeInterval(entry.t))) }
+            return kind.map {
+                AlertTreatment(kind: $0, at: Date(timeIntervalSince1970: TimeInterval(entry.t)))
+            }
         }
     }
 
@@ -700,7 +787,8 @@ final class LiveLogic: Logic {
     private static func facts(of kept: KeptLog) -> LogFacts {
         let given = Set(kept.given.map(\.id))
         return LogFacts(
-            entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
+            entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) },
+            locks: kept.locks)
     }
 
     private var live: [Treatment] { log.entries.filter { !$0.del } }
@@ -731,8 +819,12 @@ final class LiveLogic: Logic {
         if let answer = await logImported(entries) { return answer }
         return await line.answer(.failure(.notStored)) { [weak self] in
             guard let self, let history else { return .failure(.notStored) }
-            if entries.contains(where: { history.files.log.locks[$0.id] != nil }) { return .failure(.notAllowed) }
-            let mine = entries.map { SharedEntry(treatment: $0, creator: history.files.log.writers?[$0.id]?.creator) }
+            if entries.contains(where: { history.files.log.locks[$0.id] != nil }) {
+                return .failure(.notAllowed)
+            }
+            let mine = entries.map {
+                SharedEntry(treatment: $0, creator: history.files.log.writers?[$0.id]?.creator)
+            }
             // a site may take long to answer: what came before is told outside by then
             tellOutsideIfDue()
             if let answer = await desk.log(entries) {
@@ -770,7 +862,9 @@ final class LiveLogic: Logic {
         return .success(())
     }
 
-    func mute(_ side: AlertSide, minutes: Int) async -> Answer { perform(.mute(side, minutes: minutes)) }
+    func mute(_ side: AlertSide, minutes: Int) async -> Answer {
+        perform(.mute(side, minutes: minutes))
+    }
     func unmute(_ side: AlertSide) async -> Answer { perform(.unmute(side)) }
     func repeatLess(_ side: AlertSide) async -> Answer { perform(.remindLess(side)) }
     func repeatAsUsual(_ side: AlertSide) async -> Answer { perform(.remindAsUsual(side)) }
@@ -802,6 +896,7 @@ final class LiveLogic: Logic {
         do { try files.save(mine) } catch { return .failure(.notStored) }
         own = mine
         applySettings()
+        lookAtPump()
         tellAlerts()
         tellOutside()
         return .success(())
@@ -842,7 +937,9 @@ final class LiveLogic: Logic {
     private let noSharing = NoSharing()
 
     /// Read by this iPhone, of its own person. What comes from another Sukrara goes out from there.
-    private static func isOwn(_ source: SourceFacts) -> Bool { source.person == .yours && source.kind != .sukrara }
+    private static func isOwn(_ source: SourceFacts) -> Bool {
+        source.person == .yours && source.kind != .sukrara
+    }
     /// The glucose that is open is this iPhone's own person's, read here: only then may it go to a site, an app or anybody (#402).
     var goesOut: Bool { history != nil && state.isOwn == true && Self.isOwn(state.source) }
 
@@ -860,7 +957,8 @@ final class LiveLogic: Logic {
         share.sensor(sensor)
         shareSettings()
         let theirs = FollowersAlerts(
-            of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts, clock: clock,
+            of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts,
+            clock: clock,
             wake: makesWake(), zone: zone
         ) { [weak share] in share?.alert($0) }
         followersAlerts = theirs
@@ -939,7 +1037,9 @@ final class LiveLogic: Logic {
         init(_ hub: LiveLogic) { self.hub = hub }
 
         @MainActor func changed(in history: String, since: Date) async -> [SharedEntry] {
-            hub?.shared(in: history).filter { Double($0.treatment.u) >= since.timeIntervalSince1970 * 1000 } ?? []
+            hub?.shared(in: history).filter {
+                Double($0.treatment.u) >= since.timeIntervalSince1970 * 1000
+            } ?? []
         }
 
         @MainActor func find(_ id: String, in history: String) async -> SharedEntry? {
@@ -949,9 +1049,12 @@ final class LiveLogic: Logic {
         @MainActor func store(_ entry: SharedEntry, in history: String) async -> Bool {
             guard let hub else { return false }
             return await hub.line.answer(false) { [weak hub] in
-                guard let hub, hub.history?.id == history, hub.share?.history == history else { return false }
+                guard let hub, hub.history?.id == history, hub.share?.history == history else {
+                    return false
+                }
                 let old = hub.shared(in: history).first { $0.treatment.id == entry.treatment.id }?.treatment
-                guard TreatmentMerge.winner(old, entry.treatment) == entry.treatment, old != entry.treatment else {
+                guard TreatmentMerge.winner(old, entry.treatment) == entry.treatment, old != entry.treatment
+                else {
                     return false
                 }
                 // a site that keeps the log gets it as what is logged here
@@ -971,8 +1074,12 @@ final class LiveLogic: Logic {
     var accounts: any Accounts { desk.accounts }
     var pumps: any Pumps { desk.pumps }
 
-    func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { await told(desk.choose(person, kind)) }
-    func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { await told(desk.lookUp(invite: invite)) }
+    func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
+        await told(desk.choose(person, kind))
+    }
+    func lookUp(invite: String) async -> Result<InviteFacts, Refusal> {
+        await told(desk.lookUp(invite: invite))
+    }
     func open(invite: String) async -> Answer {
         // it may have started the app: the desk begins once what was kept is read
         await settled()
@@ -1003,7 +1110,8 @@ final class LiveLogic: Logic {
             alerts.monitoringEnded(
                 String(
                     localized:
-                        "This iPhone gets no readings, and nothing here warns you of a low, until you scan a sensor."))
+                        "This iPhone gets no readings, and nothing here warns you of a low, until you scan a sensor."
+                ))
         }
         return answer
     }
@@ -1028,7 +1136,8 @@ final class LiveLogic: Logic {
     /// Somebody's glucose is read here and may ring: closed, that ends, and they have to know. Not without a source or a sensor, after the
     /// sensor's end or once another app has it (opening Sukrara brings neither back), or with the alerts turned off.
     var isCountedOn: Bool {
-        history != nil && !state.source.lacksSensor && ![.sensorEnded, .sensorTaken].contains(why.state)
+        history != nil && !state.source.lacksSensor
+            && ![.sensorEnded, .sensorTaken].contains(why.state)
             && alerts.settings.on
     }
 
@@ -1118,6 +1227,7 @@ final class LiveLogic: Logic {
     /// All that came so far is handled and on the disk.
     func settled() async {
         repeat { await line.answer(()) {} } while line.isBusy
+        await pumpCare?.settled()
     }
 
     // MARK: telling
@@ -1170,17 +1280,23 @@ final class LiveLogic: Logic {
     func readings(of id: String, from: Date, to: Date) async -> [GraphReading] {
         guard let files = await files(of: id) else { return [] }
         // a trend is worked out from the readings before it
-        let stored = (try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to)) ?? []
+        let stored =
+            (try? await files.readings.load(from: from.addingTimeInterval(-Readings.context), to: to))
+            ?? []
         let own = await Readings.worked(stored, from: from, files.log.earlier, look.config.usedTrend)
         guard isOwn else { return own }
         let imported = await shelf.readings(from: from.addingTimeInterval(-Readings.context), to: to)
         guard !imported.isEmpty else { return own }
-        return ImportRules.joined(own, await Readings.worked(imported, from: from, nil, look.config.usedTrend)) { $0.t }
+        return ImportRules.joined(
+            own, await Readings.worked(imported, from: from, nil, look.config.usedTrend)
+        ) { $0.t }
     }
 
     func oldestReading(of id: String) async -> Date? {
         guard let files = await files(of: id) else { return nil }
-        return [try? await files.readings.oldest(), isOwn ? await shelf.oldest() : nil].compactMap { $0 }.min()
+        return [try? await files.readings.oldest(), isOwn ? await shelf.oldest() : nil].compactMap {
+            $0
+        }.min()
     }
 
     // MARK: files
@@ -1216,7 +1332,9 @@ final class LiveLogic: Logic {
         let (from, trend) = (clock.now.addingTimeInterval(-Readings.span), look.config.usedTrend)
         let work = Task { [weak self, shelf] in
             let found = await shelf.shown(beside: own.entries, from: from, trend)
-            guard let self, importsLook.count == count, !(found.isEmpty && imported.isEmpty) else { return }
+            guard let self, importsLook.count == count, !(found.isEmpty && imported.isEmpty) else {
+                return
+            }
             imported = found
             tellReadings()
             tell(.treatments(shownLog))
@@ -1238,7 +1356,9 @@ final class LiveLogic: Logic {
 
     /// Entries that came from files are changed where they are; nil = these didn't.
     private func logImported(_ entries: [Treatment]) async -> Answer? {
-        guard isOwn, !imported.entries.isEmpty, let answer = await shelf.log(entries) else { return nil }
+        guard isOwn, !imported.entries.isEmpty, let answer = await shelf.log(entries) else {
+            return nil
+        }
         lookAtImports()
         await importsShown()
         return answer
@@ -1270,6 +1390,7 @@ final class LiveLogic: Logic {
 
     private func tellLog() {
         applyLog()
+        lookAtPump()
         tell(.treatments(shownLog))
         // one of them may be a copy of what came now
         if !imported.entries.isEmpty { lookAtImports() }
@@ -1278,7 +1399,8 @@ final class LiveLogic: Logic {
     private func tellAlerts() {
         let now = clock.now
         var facts = AlertFacts(
-            alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20), shown: look.config.lastShown,
+            alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20),
+            shown: look.config.lastShown,
             now: now)
         facts.nightGoesByDay = alerts.mirroring && !own.night.isSet
         guard facts != toldAlerts else { return }
@@ -1305,10 +1427,12 @@ final class LiveLogic: Logic {
             card: .of(
                 readings: past == nil ? shownReadings : readings.graph,
                 treatments: past == nil ? shownLog.entries.filter { !$0.del } : live, sensor: sensor,
-                alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
+                alerts: toldAlerts?.card ?? .none, why: why, pump: pump,
+                params: pumpCare?.params(look.config) ?? PumpParams(), now: clock.now),
             newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
             sensor: state.source.readsSensor && why.state != .sensorTaken ? sensor : nil,
             sensorEnd: sensorEnd, night: (own.night.from, own.night.to),
+            pumpCare: pumpCare?.telling() ?? .unchanged,
             ownSensor: state.source.readsSensor)
         outside.show(facts)
         parts.shown(facts)
@@ -1383,5 +1507,7 @@ extension SourceKind {
 
 extension SensorInfo {
     /// Its end, planned or said, is behind it.
-    nonisolated fileprivate func isOver(at now: Date) -> Bool { min(end, endedAt ?? end) <= now.timeIntervalSince1970 }
+    nonisolated fileprivate func isOver(at now: Date) -> Bool {
+        min(end, endedAt ?? end) <= now.timeIntervalSince1970
+    }
 }

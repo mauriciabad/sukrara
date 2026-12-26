@@ -58,7 +58,7 @@ final class LiveWorld {
             desk: desk, files: files, notifier: notifier, outside: outside,
             clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files), cloud: cloud,
             uploads: uploads(files),
-            hold: { _ in held.take() }, followersWake: { followersWake })
+            hold: { _ in held.take() }, followersWake: { followersWake }, pumpRules: SimplePumpRules())
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.

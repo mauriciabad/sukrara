@@ -14,6 +14,12 @@
       "apps/macos/Sources/SukraraApp/Panel/ChartEase.swift",
       "apps/macos/Sources/SukraraApp/Panel/ChartScroll.swift",
       "apps/macos/Sources/SukraraApp/Identity/AvatarDrawing.swift", "apps/macos/Sources/SukraraApp/System/Log.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Pump/PumpPageText.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Sets/SetTypeLook.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Sets/SetWords.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/AlertSourcesText.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/PumpSays.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/PumpWords.swift",
       "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
       "apps/macos/Tests/AppTests/AlertPost.swift"
     ]

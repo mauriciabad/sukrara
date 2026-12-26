@@ -27,7 +27,7 @@ enum Moment: Hashable {
 
 /// *Add Treatment* and *Edit Treatment*: a sheet as high as its rows, so that the glucose stays in sight. What the
 /// fields keep, the limits and the entries they make are `TreatmentForm`'s, the same as every app's.
-struct TreatmentEditor: View {
+struct AmountsEditor: View {
     let job: TreatmentJob
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

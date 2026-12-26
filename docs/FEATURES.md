@@ -6637,8 +6637,8 @@ from the other phone, and the two ways to have it ring again (it follows you, or
   ([below](#night-alerts-automatic-mute-and-sounds-iphone)). ***Fine-Tuning***: how long a low or a high near its level waits and the
   bounce that is no new alert (theirs while *Settings From* is the followed person), how long *Mute* lasts, how often *Repeat Less*
   repeats, and when both end; *Reset Fine-Tuning* asks first. A longer wait before a low asks first too (*Alert later for a low?*, with whether a very low waits as well), here and when the
-  followed person's settings bring it. A settings file changes none of them. The question after a high that won't come down never comes: this
-  iPhone knows no infusion set.
+  followed person's settings bring it. A settings file changes none of them. *Where Alerts Ring* and *High That Won't Come Down*
+  ([below](#insulin-pump-iphone)) are for who wears a pump.
 - **The card's pages** (`CardPages`) have the person's own card on top, as home draws it, and change it at once; a change that
   couldn't be kept goes back with the reason. **Readings**: the unit, and where each of the six ranges begins, from round numbers
   that keep them in order. **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph*, *Sensor Time Left*.
@@ -6647,9 +6647,8 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Share with Apps**: [LibreView](#libreview-upload-iphone), and greyed what a later version brings: Nightscout, Tidepool.
-- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Backup, Advanced,
-  Guides; Sharing and Share with Apps in a build that can't send. A Nightscout site's or a followed person's pump shows
-  on the card without it.
+- **Not in This Version Yet**, the last group, greyed: How You Appear, Backup, Advanced, Guides; Sharing and Share with Apps in a
+  build that can't send.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
 
@@ -6692,6 +6691,39 @@ licences of all it links in About › *Licenses*, and a privacy manifest that sa
 [docs/20](20-publishing.md#iphone-the-app-store-what-its-version-needs-draft-2026-12-26). Nothing was submitted.
 
 **States and exits**: none of its own.
+
+## Insulin pump (iPhone)
+
+What [Insulin pump](#insulin-pump-both-apps) says holds, with the Mac's Swift (`App/Mac`) and, for the reminders and the pump's
+clock, Android's Kotlin (`SetCareRules`). The hub's `PumpCare` keeps what a person sets (`live/pump.json`) and remembers
+(`live/pump-care.json`); `PumpCarePlan` says what is told, `PumpNotices` gives it to iOS after every alert of the glucose.
+
+- **Settings › Insulin Pump** (`PumpView`): its name and what it does now, *Active Insulin* with what it counts, how old that is
+  and from where; *Infusion Set*, *Reservoir*, *Pump Battery*; *Where Alerts Ring* and *High That Won't Come Down*; *Pump's
+  Clock*; *Mode Names*. Active insulin as a graph, the mode and the status line are on home's card.
+- **Settings › Infusion Set** (`SetView`): the set worn with its drawing, its days left and the day it is due, as the card
+  counts them; *Log Change…* (now or earlier, never later than now; which set; *Next change*); *Last Change*, a tap corrects or
+  deletes it; *My Infusion Sets*, each with the days it lasts them; *Add Infusion Set*, the pump's own first, every brand's,
+  a search and a *Custom Set*. A set logged has the log's *Undo*.
+- **Reminders**: on the due day at 20:00 and every day after it until it is changed, or up to six of one's own. iOS gets the next
+  six ahead, so they come with Sukrara asleep. *Log Change*, *Snooze 1 h* (never ending in the night) and *Turn Off* on each; a tap opens the page.
+  Home says a change that is due too. **A new reservoir** asks once whether the set was changed with it: as a notification, on home and
+  on the set's page. **The pump's clock**, 30 min or more off this iPhone's, is told once for each pair of times, without a sound
+  (only CareLink tells it).
+- **Where Alerts Ring** and **High That Won't Come Down**: contracts/alerts/SPEC.md §2 "Alert sources" and §9, by the same
+  timelines as every app. Home asks the first one once a pump shows beside one's own glucose.
+- **The log** names the set of a change, says a pump's bolus as the pump does (*2.1 of 4u*, *2u now, 1u over 2 h*) and has its
+  automatic doses in stretches of their own: never treatments, they quiet nothing.
+
+**States and exits**: *No pump* → everything in its place, greyed, *Needs an insulin pump*. *No set yet* → *Add Infusion Set*. *Late* →
+*Log Change…*, on home, on the notification or on the page. *A set nobody knows the days of* → said once, *Choose your infusion set*.
+*Reminders off* → their switch. *Snoozed* → comes back in an hour, or goes with a change. *A new reservoir asked about* →
+either answer, a set change logged, or 12 h. *The clocks differ* → set the pump's; swiped away it stays on the pump's page; *Turn Off* →
+*Tell Me When It Differs*. *The rings chosen* → the same three switches; another pump, or its data old, and every alert rings as set.
+*Not Now* on home → for good for this pump; the row in Settings › Alerts stays. *Following someone* → their sets, reminders and rings are on
+their phone, greyed with that reason; *Log Change…* where they let you add treatments. *A build without Android's Kotlin* → reminders and clock greyed.
+
+Tests: `PumpCareTests`, `KotlinPumpCareTests`, `TimelineTests` (prompts, sources, pump).
 
 ## Import, export and report (iPhone)
 

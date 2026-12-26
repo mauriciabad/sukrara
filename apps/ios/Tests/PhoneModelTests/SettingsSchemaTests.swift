@@ -100,6 +100,14 @@ struct SettingsSchemaTests {
         for row in try places("settings") { #expect(stored[row.key] != nil, "\(row.id)") }
     }
 
+    @Test func pump() throws {
+        let stored = try object(try JSONEncoder().encode(KeptPumpCare()))
+        #expect(Set(try places("pump").map(\.key)) == Set(stored.keys))
+        for row in try places("pump") where row.preset != nil && row.id != "pump.sets" {
+            #expect("\(try #require(stored[row.key]))" == "\(try #require(row.preset))", "\(row.id)")
+        }
+    }
+
     @Test func source() throws {
         var choice = SourceChoice()
         choice.current = .init(person: .yours, kind: .nightscout)

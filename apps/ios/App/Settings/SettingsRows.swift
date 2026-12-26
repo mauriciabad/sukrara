@@ -16,9 +16,9 @@ enum SettingsPage: String, Hashable, CaseIterable {
         case .sharing: shares
         case .apps: uploads
         case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
-            .report, .files:
+            .report, .files, .pump, .set:
             true
-        case .profile, .pens, .pump, .set, .backup, .advanced, .guides, .help: false
+        case .profile, .pens, .backup, .advanced, .guides, .help: false
         }
     }
 }

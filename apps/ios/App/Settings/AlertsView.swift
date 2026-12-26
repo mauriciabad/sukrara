@@ -57,6 +57,7 @@ private struct AlertsList: View {
             }
             NoAnswerRows(draft: draft)
             AutomaticMuteRows(title: "Automatic Mute", rules: draft.rules)
+            PumpWearerRows()
             Section("Sounds") {
                 NavigationLink(value: AlertsPage.sound(nil)) {
                     LabeledContent("Sound Pack") { Text(verbatim: Words.sound(draft.rules.sounds.pack)) }

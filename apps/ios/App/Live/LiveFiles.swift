@@ -98,6 +98,13 @@ nonisolated struct LiveFiles: Sendable {
         JSONFileStore(url: file("sensor-end.json"), clock: clock)
     }
 
+    func pump(_ clock: any TimeSource) -> JSONFileStore<KeptPumpCare> {
+        JSONFileStore(url: file("pump.json"), clock: clock)
+    }
+    func pumpCare(_ clock: any TimeSource) -> JSONFileStore<PumpCareMemory> {
+        JSONFileStore(url: file("pump-care.json"), clock: clock)
+    }
+
     /// A folder's name says whose it is, and can hold any id (an address, a key).
     static func folderName(_ history: String) -> String {
         let hash = SHA256.hash(data: Data(history.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
