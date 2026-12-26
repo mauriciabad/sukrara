@@ -79,7 +79,7 @@ static class UpdateRows
             Value = GeneralPane.VersionText(model.Version, model.Distribution, model.Build),
         };
         SettingsRow[] other = host.Other is { IsInstalled: true } too
-            ? [new NoticeRow(new NoticeContent(too.AlsoInstalled)
+            ? [new NoticeRow(new NoticeContent(too.AlsoInstalled(too.Number))
             {
                 Buttons = [new Act(L10n.T("Installed apps…"), () => host.OpenLink(InstalledApps))],
             })] : [];
