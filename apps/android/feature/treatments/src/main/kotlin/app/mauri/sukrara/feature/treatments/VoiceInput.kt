@@ -508,7 +508,11 @@ class VoiceInput(
 
         // *5* and *cinco* are the same amount; any other word is its letters
         fun meaning(word: String): Any =
-            TreatmentSentence.read("$word ${language.rapid}", language.id, at).treatments.singleOrNull()?.amount ?: word.lowercase()
+            TreatmentSentence
+                .read("$word ${language.rapid}", language.id, at)
+                .treatments
+                .singleOrNull()
+                ?.amount ?: word.lowercase()
         val heard = first.words.pieces()
         val stuck = heard.size - unclear.words.pieces().size
         val all = heard.map(::meaning)

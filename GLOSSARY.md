@@ -177,7 +177,7 @@ _Avoid_: event, entry · evento, entrada, anotación
 
 **Add by voice** · Añadir por voz:
 Saying a treatment: the microphone of the treatment form fills it in, and *Save* is a press. Its button to begin is *Speak* · *Hablar*.
-_Avoid_: dictate · dictar, listen · escuchar
+_Avoid_: dictate, listen · dictar, escuchar
 
 **Rapid insulin** · Insulina rápida:
 Insulin for meals and corrections. Short: **rapid** · **rápida**.

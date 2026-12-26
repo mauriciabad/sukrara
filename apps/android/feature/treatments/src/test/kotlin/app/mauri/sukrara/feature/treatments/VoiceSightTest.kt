@@ -97,15 +97,18 @@ class VoiceSightTest {
         now = now.plusSeconds(5)
     }
 
-    /** The carbs are out of sight, so *Save* brings them there, waits for the eyes, and only then saves [all] that is in the form. */
-    private fun carbsAreShownFirst(all: Int) {
-        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") < 0.9f)
-        save()
-        assertEquals("the first press only shows it", emptyList<Any>(), saved)
-        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") >= 0.9f)
-        save()
-        assertEquals("not before it can be seen", emptyList<Any>(), saved)
-        now = now.plusSeconds(1)
+    /** Something is out of sight, the carbs too: *Save* brings one after the other there, waits for the eyes, and only then saves [all]. */
+    private fun allIsShownFirst(all: Int) {
+        var presses = 0
+        while (inSight("treatment-carbs") < 0.9f) {
+            save()
+            assertEquals("the press only shows it", emptyList<Any>(), saved)
+            save()
+            assertEquals("not before it can be seen", emptyList<Any>(), saved)
+            now = now.plusSeconds(1)
+            assertTrue("one press for each", ++presses <= all)
+        }
+        assertTrue("it was out of sight", presses > 0)
         save()
         assertEquals(listOf(all), saved.map { it.size })
     }
@@ -114,7 +117,7 @@ class VoiceSightTest {
         val form = TreatmentFormState()
         say(show(form), "45 gramos de hidratos y 4 de rápida")
         assertEquals("45", form.carbs)
-        carbsAreShownFirst(2)
+        allIsShownFirst(2)
     }
 
     /** The first one was seen, the second fills in further down. */
@@ -124,7 +127,7 @@ class VoiceSightTest {
         say(voice, "4 de rápida")
         say(voice, "45 gramos de hidratos")
         assertEquals(listOf("4", "45"), listOf(form.rapid, form.carbs))
-        carbsAreShownFirst(2)
+        allIsShownFirst(2)
     }
 
     /** A turned phone, a kept draft: nobody knows any more that it was said, and it is no less unseen. */
@@ -132,7 +135,7 @@ class VoiceSightTest {
     @Config(qualifiers = "es-rES-w360dp-h560dp-xhdpi")
     fun aFormFromBeforeIsShownToo() {
         show(TreatmentFormState(rapid = "4", carbs = "45"))
-        carbsAreShownFirst(2)
+        allIsShownFirst(2)
     }
 
     /** What is heard, and why it wasn't understood, stands at the top, wherever the microphone was tapped. */

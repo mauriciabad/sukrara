@@ -265,7 +265,13 @@ class VoiceInputTest {
                 assertEquals(sentence, false to false, host.listening.last())
             }
             say(v, "100 gramos de pasta y 6 de rápida")
-            assertEquals("pasta y 6 de rápida", v.result!!.said!!.unclear!!.words)
+            assertEquals(
+                "pasta y 6 de rápida",
+                v.result!!
+                    .said!!
+                    .unclear!!
+                    .words,
+            )
         }
 
     @Test fun aLaterReadingHelpsOnlyWhereANumberWasMisheard() =

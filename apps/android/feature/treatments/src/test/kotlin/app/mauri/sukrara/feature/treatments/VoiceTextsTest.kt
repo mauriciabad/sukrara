@@ -89,9 +89,22 @@ class VoiceTextsTest {
     @Test fun everyOrderToSaveThatIsUnderstoodIsAnswered() {
         val others =
             setOf(
-                "por favor", "porfa", "gracias", "vale", "ya está", "y ya está",
-                "si us plau", "sisplau", "gràcies", "val", "ja està", "i ja està",
-                "please", "thanks", "thank you", "that's it",
+                "por favor",
+                "porfa",
+                "gracias",
+                "vale",
+                "ya está",
+                "y ya está",
+                "si us plau",
+                "sisplau",
+                "gràcies",
+                "val",
+                "ja està",
+                "i ja està",
+                "please",
+                "thanks",
+                "thank you",
+                "that's it",
             )
         for (language in VoiceLanguage.entries) {
             val words = Json.parseToJsonElement(Contracts.file("assistants/sentences/${language.id}.json").readText()).jsonObject

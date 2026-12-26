@@ -190,7 +190,8 @@ class VoiceGallery {
                             val voice = remember { voice(shot, form, scopes) }
                             TreatmentDialogContent(
                                 form = form,
-                                focus = TreatmentKind.RapidInsulin,
+                                // spoken to, no field has the cursor
+                                focus = TreatmentKind.RapidInsulin.takeIf { voice.result == null && !voice.listening },
                                 zone = ZoneOffset.UTC,
                                 now = { shot.now },
                                 onSave = { _, _ -> },
