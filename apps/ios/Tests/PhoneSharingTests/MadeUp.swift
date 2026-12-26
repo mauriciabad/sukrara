@@ -239,10 +239,10 @@ func treatment(_ id: String, _ amount: Double, _ kind: Treatment.Kind = .rapid, 
 struct NotInTime: Error { let what: String }
 
 /// Waits up to 20 s for it.
-func until(_ what: String, got: () async -> String = { "" }, _ holds: () async -> Bool) async throws {
+func until(_ what: String, got: () async -> String = { "" }, _ holds: () async throws -> Bool) async throws {
     let end = ContinuousClock.now + .seconds(20)
     while ContinuousClock.now < end {
-        if await holds() { return }
+        if try await holds() { return }
         try await Task.sleep(for: .milliseconds(50))
     }
     let had = await got()
