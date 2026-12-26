@@ -22,7 +22,8 @@ struct FilesView: View {
                     Button("Import History", systemImage: "square.and.arrow.down") {
                         pick([.commaSeparatedText, .plainText])
                     }
-                    .greyedInList(why(model.importRefusal))
+                    .greyedInList(.imports(model.importRefusal))
+                    ImportPlaceRows()
                     NavigationLink {
                         ExportView(desk: desk)
                     } label: {
@@ -115,13 +116,6 @@ struct FilesView: View {
         Task { if case .failure(let why) = await work() { problem = Problem(doing: .settings, why: why) } }
     }
 
-    private func why(_ refusal: ImportRefusal?) -> Greyed? {
-        switch refusal {
-        case .theirs: .unless(false, "Their history comes from them")
-        case .noSource: .unless(false, "Choose where the glucose comes from first")
-        default: nil
-        }
-    }
 }
 
 /// One import: what it brought, and the way to take it out again.

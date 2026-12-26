@@ -26,6 +26,7 @@ nonisolated struct Arrives: Equatable, Sendable {
         case .sensor: say(.sensor, glucose)
         case .careLink: say(.careLink, glucose)
         case .libreLinkUp, .dexcomShare, .nightscout: say(.account, glucose)
+        case .lanJuggluco: say(.juggluco, glucose)
         case .sukrara:
             state.otherSource = (link.status?.src).flatMap(FlowSource.init(rawValue:))
             // their phone is there, and what it reads gives nothing

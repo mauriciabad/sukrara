@@ -14,7 +14,7 @@ val android = "../../../android"
 /** Of these modules only these files: the uploads and what they stand on (the rest is Android's screens, database and System UI). */
 val picked =
     mapOf(
-        "core/data" to listOf("libreview/LibreViewLogin", "secure/SecretName").map { "app/mauri/sukrara/core/data/$it" },
+        "core/data" to listOf("history/HistoryFill", "libreview/LibreViewLogin", "secure/SecretName").map { "app/mauri/sukrara/core/data/$it" },
         "core/designsystem" to listOf("app/mauri/sukrara/designsystem/errors/UserErrors"),
         "core/graph" to listOf("app/mauri/sukrara/graph/TrendAngle"),
         "integrations" to
@@ -23,6 +23,9 @@ val picked =
                 "libreview/LibreViewPayload", "libreview/LibreViewQueue", "libreview/LibreViewUploader", "libreview/LibreViewWatchdog",
                 "nightscout/NsClient", "nightscout/NsConfig", "nightscout/NsDocs", "nightscout/NightscoutQueue", "nightscout/NightscoutUploader",
                 "nightscout/site/NightscoutSite", "tidepool/TidepoolClient", "tidepool/TidepoolData", "tidepool/TidepoolQueue", "tidepool/TidepoolUploader",
+                // the import of a history: CareLink's file, Tidepool, Tandem Source (LibreView's file is Swift's)
+                "history/CareLinkCsv", "history/CareLinkProgress", "history/CareLinkPumpRows", "history/FileClock", "history/FileDates", "history/HistoryCsv",
+                "history/HistoryImporter", "history/ImportText", "history/TandemHistory", "history/TandemSource", "history/TidepoolHistory",
             ).map { "app/mauri/sukrara/integrations/$it" },
         // when a set's reminders come, and what the pump's clock says
         "monitor" to listOf("PumpClock", "SetCarePlan").map { "app/mauri/sukrara/monitor/pumpcare/$it" },

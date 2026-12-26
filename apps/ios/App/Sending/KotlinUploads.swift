@@ -171,7 +171,8 @@
 
     /// `TidepoolEngine` by Android's own uploader.
     final class KotlinTidepool: TidepoolEngine {
-        private let engine: TidepoolSending
+        /// The import of a history asks with its session too (`KotlinHistory`).
+        let engine: TidepoolSending
         private let news: Newest<TidepoolFacts>
 
         init(

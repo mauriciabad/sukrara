@@ -136,6 +136,11 @@ class TreeMap<K, V> : AbstractMutableMap<K, V>() {
         fun clear() = list.subList(0, from(to, true)).clear()
     }
 
+    fun firstEntry(): Map.Entry<K, V>? = list.firstOrNull()
+
+    /** Takes it out. */
+    fun pollFirstEntry(): Map.Entry<K, V>? = list.removeFirstOrNull()
+
     fun lastKey(): K = list.lastOrNull()?.key ?: throw NoSuchElementException()
 
     fun lastEntry(): Map.Entry<K, V>? = list.lastOrNull()

@@ -234,4 +234,12 @@ nonisolated struct PenChoices: Equatable, Sendable {
     var answers: [String: PenAnswer] = [:]
     /// The small doses that wait, when one of them was an injection: which were priming.
     var waiting: Set<String>?
+    /// The meal's carbs, in the same write as the doses: both are in the log then, or neither.
+    var carbs: Carbs?
+
+    struct Carbs: Equatable, Sendable {
+        var grams: Double
+        /// The injection's time.
+        var t: Int64
+    }
 }
