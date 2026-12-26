@@ -1,5 +1,5 @@
 {
-  "about": "The plugin's listing in Pebble's store, as the watch app's (../../app/store/listing.json). A plugin has no screenshots, and the store takes its category from the file.",
+  "about": "The plugin's listing in Pebble's store, as the watch app's (../../app/store/listing.json). A plugin has no screenshots and one banner, banner.png; the store takes its category from the file.",
   "title": "Sukrara glucose",
   "website": "https://sukrara.mauri.app/pebble/",
   "source": "https://github.com/mauriciabad/sukrara",

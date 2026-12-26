@@ -1,5 +1,5 @@
 {
-  "about": "The watch app's listing in Pebble's store (docs/20-publishing.md › Pebble's store). description.txt is its text, plain; the store has one language. 'images' has icon-80.png, icon-144.png, <watch>_<name>.png for each name of 'screenshots' (in this order, at most 5 a watch, a watch without a page has no picture of it) and, if there is one, banner.png (720 × 320). Each version sends its notes and screenshots by itself; name, text, category, icons and banner are changed by hand in the dashboard. tools/release/pebble_store.py checks it all. 'screenshots' and 'banner' are drawn by apps/pebble/tools/pictures.py from the watches' own pictures. On the first Pebble a name stands for its one page (ONE there).",
+  "about": "The watch app's listing in Pebble's store (docs/20-publishing.md › Pebble's store). description.txt is its text, plain; the store has one language. 'images' has icon-80.png, icon-144.png, <watch>_banner.png (720 × 320) and <watch>_<name>.gif, or .png for one that stands still, for each name of 'screenshots', in this order and at most 5; the watches in 'screenshotsOn' have a list of their own: on the first Pebble the app is one page. Each version sends its notes and screenshots by itself; name, text, category, icons and banners are changed by hand in the dashboard. tools/release/pebble_store.py checks it all. Banners and screenshots: assets/brand/sukrara/pebble/render.py, from the watches' own pictures.",
   "title": "Sukrara",
   "category": "Health & Fitness",
   "website": "https://sukrara.mauri.app/pebble/",
@@ -11,24 +11,19 @@
   },
   "images": "assets/brand/sukrara/pebble/app",
   "screenshots": [
-    "now",
-    "graph-12",
-    "amount-rapid",
-    "alert-low",
-    "range"
+    "tour",
+    "log",
+    "alert",
+    "ranges",
+    "night"
   ],
-  "banner": {
-    "title": "Sukrara",
-    "line": "Your glucose,\nlogging and alerts\non your wrist",
-    "screens": [
-      [
-        "emery",
-        "now"
-      ],
-      [
-        "gabbro",
-        "amount-rapid"
-      ]
+  "screenshotsOn": {
+    "aplite": [
+      "day",
+      "hours",
+      "ranges",
+      "alert",
+      "night"
     ]
   }
 }

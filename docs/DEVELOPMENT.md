@@ -484,8 +484,8 @@ The `images` check fails on a new or changed picture that isn't WebP where `allo
 **300 KB** (`IMG_BUDGET` in `tools/check/check.py`) where `img_budget` says so (docs/img, website/src/assets,
 assets/brand); both messages give the command. Over the budget even near-lossless: crop it or scale it down (a phone
 screenshot at 1080 px wide is plenty). Exceptions are `img_webp_ok` / `img_budget_ok` entries with the reason: the
-Connect IQ store's uploads (`docs/img/*/store/ciq`: PNG / JPEG as the store asks), the stores' badges and other
-projects' logos as their owners give them. The generated pictures (`tools/watchface/build.mjs`, `app-build.mjs`) are
+Connect IQ store's uploads (`docs/img/*/store/ciq`: PNG / JPEG as the store asks), the GIFs of Pebble's store
+(`assets/brand/sukrara/pebble`: a whole day on a face), the stores' badges and other projects' logos as their owners give them. The generated pictures (`tools/watchface/build.mjs`, `app-build.mjs`) are
 written as lossless WebP by the generators themselves (`tools/watchface/webp.mjs`).
 
 ## Debug and test code
