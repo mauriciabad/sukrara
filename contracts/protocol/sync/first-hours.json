@@ -1,0 +1,343 @@
+{
+    "v": 1,
+    "about": "The hours of the last day as somebody is let in. `sent`: [hours ago, created_at - now] of each, in the order a wearer's phone sends them again when it had sent them in this second already. `runs`: what a follower that had no source rings, by the hour that comes first. Made by Android FirstHoursTest (-Psukrara.regen=true); read by it and Mac FirstHoursTests.",
+    "now": 1792088160,
+    "sid": "74767bf125c92e2efb705d29cb173f5bafda20bce46bf81e1a0a603e854c913a",
+    "follower": "F",
+    "identity": "cf4e0f449b84d73112efdb97730e0aff75b213b2ef9e0947177a0c1f9139e972",
+    "keys": {
+        "I": {
+            "sec": "49c56efe45711db397cc7aae0bf6b5a0de5f2bbe65e4272f2acd29f514111409",
+            "pub": "cf4e0f449b84d73112efdb97730e0aff75b213b2ef9e0947177a0c1f9139e972"
+        },
+        "D": {
+            "sec": "1f517459ffeec1872c8ed3db3b9b944533f4d67f411070ed8e979c0a8f32dc6a",
+            "pub": "8b73bfc4b780b4d3dbecad27f579ce54fd2f46c5db1663d530a560b6a182e974"
+        },
+        "G1": {
+            "sec": "37beb56c0fb3f501b7fe8bab3ce768956c2ec4fcc0bcbb9bbdec8a5e80fd71d8",
+            "pub": "82ad7d84c0d8dc12a706a416d37512e5f2daaead9ab3ad201bbe4f6434234c6a"
+        },
+        "F": {
+            "sec": "1d7252c5c2323b79cab7e9cb2dbe8f6724d98f23ab50e52e23ce359098389387",
+            "pub": "441dfd2506793cad7f56836950b48b1ea3b4ddc312fa951626ee4162a1970994"
+        }
+    },
+    "sent": [
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            0
+        ],
+        [
+            2,
+            -1
+        ],
+        [
+            3,
+            -2
+        ],
+        [
+            4,
+            -3
+        ],
+        [
+            5,
+            -4
+        ],
+        [
+            6,
+            -5
+        ],
+        [
+            7,
+            -6
+        ],
+        [
+            8,
+            -7
+        ],
+        [
+            9,
+            -8
+        ],
+        [
+            10,
+            -9
+        ],
+        [
+            11,
+            -10
+        ],
+        [
+            12,
+            -11
+        ],
+        [
+            13,
+            -12
+        ],
+        [
+            14,
+            -13
+        ],
+        [
+            15,
+            -14
+        ],
+        [
+            16,
+            -15
+        ],
+        [
+            17,
+            -16
+        ],
+        [
+            18,
+            -17
+        ],
+        [
+            19,
+            -18
+        ],
+        [
+            20,
+            -19
+        ],
+        [
+            21,
+            -20
+        ],
+        [
+            22,
+            -21
+        ],
+        [
+            23,
+            -22
+        ],
+        [
+            24,
+            -23
+        ]
+    ],
+    "events": {
+        "key": {
+            "id": "65897ba5c1db85b69e2393496836539a0f88665c3ffcd5db352202c51bcb7772",
+            "pubkey": "b14da77e964d09fdab2efb9bc71ae0782e1d736a576a842dca45b16c053f8714",
+            "created_at": 1798134275,
+            "kind": 1059,
+            "tags": [
+                [
+                    "expiration",
+                    "1794680160"
+                ],
+                [
+                    "p",
+                    "441dfd2506793cad7f56836950b48b1ea3b4ddc312fa951626ee4162a1970994"
+                ]
+            ],
+            "content": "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",
+            "sig": "3d8ba55ab8a668eefaca7203287074dd874cf8598b825cb299b6cef1906af538bc57c5f61fb63016a526b8f963eae657bd62e69644cc288983b853f1224a48e6"
+        },
+        "roster": {
+            "id": "309ef64a8ab3da4224989157590cf6faa9f1b43a2beb1cbc7287278ca39ebddb",
+            "pubkey": "cf4e0f449b84d73112efdb97730e0aff75b213b2ef9e0947177a0c1f9139e972",
+            "created_at": 1792088159,
+            "kind": 30078,
+            "tags": [
+                [
+                    "d",
+                    "011e14378379a46c5944f25e5f183239"
+                ],
+                [
+                    "gk",
+                    "a10d4e6e"
+                ],
+                [
+                    "expiration",
+                    "1794680159"
+                ]
+            ],
+            "content": "AuOGKEagCyg/fXsn0Dt8WMCXxEV/mdEM5SRHdjL32shhRbnh/NNnl5OdhBVer+EDVqNt8HHdIzArrFZ5cGl8YKfYTJuXVqO8ApxhNT8mIhixqulCbLcSyN2qbDWUWeQ3pyvn/sFLvssmg5snW28bEphGi6J9V432rJP9z6u/KAy+kDWUV9/belqyKqiWQK7fpTGqV/Attvi2GBxxEDHEZEqa8p5hy9/Sq+rlOEmC+VQ/ZdSEvfvoFPWCopctjdcqmWkBIyw/T6M2B5f64jG/hCrZsslpo6nIaSmzG1kYQSxa4Vs=",
+            "sig": "b5611b11a71938b063935c594b711dd56161835432c325b217256b7dd3c4aa5c69a822338c4f10bbba7c768b5411b50803507ad79ea03b8536d1787c113885f3"
+        },
+        "hour-0": {
+            "id": "852a927c92c03d618f95da6669fe3af514a4f7b75d0b45c0c8cd50e1c9c5fd27",
+            "pubkey": "8b73bfc4b780b4d3dbecad27f579ce54fd2f46c5db1663d530a560b6a182e974",
+            "created_at": 1792088160,
+            "kind": 30078,
+            "tags": [
+                [
+                    "d",
+                    "75ce26656f29b396094a28527dbc8afd"
+                ],
+                [
+                    "c",
+                    "3b2ded6fa7fb47f8ada8366ec5f6f426"
+                ],
+                [
+                    "gk",
+                    "a10d4e6e"
+                ],
+                [
+                    "expiration",
+                    "1792692000"
+                ]
+            ],
+            "content": "At7bGSXflrsk0csr1ItUxyvi4nNVnfXi/zPtSDXtGLYZSyOjy55r4UCAJKXPmBevFjCPhFnZRFlRhtFFcZmPvkanVsfRFXsQI0na9XFd+MdtXjL7cqBp7bb4BQPmRYIpExYRxXQtvh5SGyw0ZUy4wAVyoRDVDPjbdm7K677DyliyCnRmrPLb4GKGMnic86TD3a1xzNbat9ud3vSnAsjMtnbqsQ==",
+            "sig": "9d51e3863f3c4eb1f010b931d65bc3a458a7599086748177f8f4f5a1904fb398a616f7322b9d84901c55b27f78a192300a062d932cbcddfbe18a9d98153ac6f6"
+        },
+        "hour-1": {
+            "id": "68db44a81d626ed96f5a5a18a4d1cf9f5a8380a089e91ac0f700e4289968ed5c",
+            "pubkey": "8b73bfc4b780b4d3dbecad27f579ce54fd2f46c5db1663d530a560b6a182e974",
+            "created_at": 1792088159,
+            "kind": 30078,
+            "tags": [
+                [
+                    "d",
+                    "c24cfd2db2d4cb5168cdf5aff6b48eb7"
+                ],
+                [
+                    "c",
+                    "3b2ded6fa7fb47f8ada8366ec5f6f426"
+                ],
+                [
+                    "gk",
+                    "a10d4e6e"
+                ],
+                [
+                    "expiration",
+                    "1792688400"
+                ]
+            ],
+            "content": "AmeYCc2vYnqe2HeLpToummJ3HZEHpYV4Yd6aZTGiHzdMlbbMaOg0sl/wxMwqrFjyquKt2Q6EtBpMysrLV9SJe3Po66nAA/Hqf1INoABPJK5LpdbTA9BOQwGlSjRjAjL1vG7hGwtFKkKdh/rqP3LF0mea8akYK7DAlmu4FkQog+gz6TmHkcSI+G+N/uCgmepb33KM6hKuydyc7jI0nhYj22JpdA==",
+            "sig": "656bd7d2ec0954124e7c77f32fc9c372a91d366f0fb597b33299f93525d1246044999fd0be92be5af2ae028dbd18bda25ebd37ab43cb94798c93c20982b7788d"
+        },
+        "hour-2": {
+            "id": "2356d5cdc480fe0ddc8724337d26d16e38b9a5f8293c8cfd6523868bd636e940",
+            "pubkey": "8b73bfc4b780b4d3dbecad27f579ce54fd2f46c5db1663d530a560b6a182e974",
+            "created_at": 1792088158,
+            "kind": 30078,
+            "tags": [
+                [
+                    "d",
+                    "8cc596dac0261c481c810e07476b8d27"
+                ],
+                [
+                    "c",
+                    "3b2ded6fa7fb47f8ada8366ec5f6f426"
+                ],
+                [
+                    "gk",
+                    "a10d4e6e"
+                ],
+                [
+                    "expiration",
+                    "1792684800"
+                ]
+            ],
+            "content": "AmcdMnvScdJAbPbcl2dxwPP28kUmy4FhdfOKcZJS0z9UWQu9txwT2kFYzmy1Em7XRX2Q0GiROppb2lxkkBCXfk5JFuVXaIV6DC8ni/rRwvqbHHGFKZhr1lwmF5dmADWjDgKGJHPAunMDvntgr4WHsVrg/Bm2k0f0mXcF1dLvgAN1IwaW+Xd+djJWAmrHLqVGr2YlSPIxk3+RHRrGpF+xZn93vQ==",
+            "sig": "4f744ed8b2fc7f3a73c9b69950a13bdd5d14a2940fee0b56b88278a7daac74f8c51144f617ab5a659216951255b6b0b56e6f52ac98c573c5ff911b97576d4e36"
+        },
+        "hour-3": {
+            "id": "f0e6c937348d00a6a863cee61c5e5ac316e68521c5c863439496e715095a785e",
+            "pubkey": "8b73bfc4b780b4d3dbecad27f579ce54fd2f46c5db1663d530a560b6a182e974",
+            "created_at": 1792088157,
+            "kind": 30078,
+            "tags": [
+                [
+                    "d",
+                    "3de6cadda729c7dcf59cc1bf681ad958"
+                ],
+                [
+                    "c",
+                    "3b2ded6fa7fb47f8ada8366ec5f6f426"
+                ],
+                [
+                    "gk",
+                    "a10d4e6e"
+                ],
+                [
+                    "expiration",
+                    "1792681200"
+                ]
+            ],
+            "content": "AtDoCW4AczOv7GFJixRrRqRs3uVVOyYZG6ICJj17GlQABzXu+KNJosBdCZ/RK9h11e+/3AZQmXaRDXfe29mYlkn7IRxxVi3JGd6y7ss9XhvhyG4TT3F1kCNsNE/vhvwo4XWI8joW0EeZFHokEOHmZ3PLqX4w8Q+2HUCcWWYCzYlRUzyUHuZBmLpOCM+oUup1nf5upmuwzyhGs66Aam3cMEAVig==",
+            "sig": "6a99d77d329b8f82df4b1e845b06e33bd6b132a343163ab456b6c1ee0222d42b8cea78b35e69593023e23da8d2621e1161fc94879b81e43a8144c5590209c8dd"
+        },
+        "hour-4": {
+            "id": "9866318a9c169578371684b8e484bbab3876e08ac7eea9067833991ef0670575",
+            "pubkey": "8b73bfc4b780b4d3dbecad27f579ce54fd2f46c5db1663d530a560b6a182e974",
+            "created_at": 1792088156,
+            "kind": 30078,
+            "tags": [
+                [
+                    "d",
+                    "affede84b6ebd3292bf93c56607d9a19"
+                ],
+                [
+                    "c",
+                    "3b2ded6fa7fb47f8ada8366ec5f6f426"
+                ],
+                [
+                    "gk",
+                    "a10d4e6e"
+                ],
+                [
+                    "expiration",
+                    "1792677600"
+                ]
+            ],
+            "content": "ApYswVOnwBJCQzDZedUBR9PNvTnWLaTE5ypgC1asT9NLu9ubegjmVvXo0OLzIMjKARCXoeWLt803B6iluzojBgEC9DMBUb/lHBg/Q1mxHnnRQ4KBcburEoIuqm+vMCcP5MjCyxcprOULLbY9R7YK1Qq+Jj+Oefb+vR7FTsAQipDFcFWkYIUDagZZ5eU4kNz1bJCu131LOcIozWfvzIpUfYs5lg==",
+            "sig": "1cb125adbe5687f3ad4cbd971d595259bf06a0ed2695d7676ed2e4ceab6447919044e693d7dad7205e851dfc2f47bd898f58f1132c5f327ee622560d1daf7ac3"
+        }
+    },
+    "runs": [
+        {
+            "name": "the newest hour first, as they are sent",
+            "order": [
+                "key",
+                "roster",
+                "hour-0",
+                "hour-1",
+                "hour-2",
+                "hour-3",
+                "hour-4"
+            ],
+            "rings": []
+        },
+        {
+            "name": "the oldest first, as relays handed them out when all had one time",
+            "order": [
+                "key",
+                "roster",
+                "hour-4",
+                "hour-3",
+                "hour-2",
+                "hour-1",
+                "hour-0"
+            ],
+            "rings": [
+                "no_data"
+            ]
+        },
+        {
+            "name": "their phone has been silent for hours",
+            "order": [
+                "key",
+                "roster",
+                "hour-2",
+                "hour-3",
+                "hour-4"
+            ],
+            "rings": [
+                "no_data"
+            ]
+        }
+    ]
+}

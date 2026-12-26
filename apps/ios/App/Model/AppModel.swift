@@ -72,7 +72,7 @@ final class AppModel {
     /// The links of the invites that wait, to show one again.
     var inviteLinks: [SentInvite.ID: URL] { sharing?.links ?? [:] }
     /// The notification about someone who asks was tapped: home goes to it once it is known.
-    var opensSharing = false
+    var opensSharing = false { didSet { if opensSharing { fileDesk?.stepAside() } } }
     /// Who asks is told outside the app too, but not the one that a page in front shows (`shown`).
     @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ shown: Set<FollowRequest.ID>) -> Void)?
     /// A link opened Sukrara, so a person tapped: it answers a very low for the followers.
@@ -90,9 +90,9 @@ final class AppModel {
     private(set) var past: LogChange?
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
-    var answersAlert: TreatmentKind?
+    var answersAlert: TreatmentKind? { didSet { if answersAlert != nil { fileDesk?.stepAside() } } }
     /// *Forget This Sensor* was chosen on one: home asks, as wherever else it is chosen.
-    var asksToForgetSensor = false
+    var asksToForgetSensor = false { didSet { if asksToForgetSensor { fileDesk?.stepAside() } } }
 
     /// A link was opened, and what it leads to isn't known yet or couldn't be used.
     private var opening: OpenedInvite?
@@ -120,6 +120,23 @@ final class AppModel {
     }
 
     var now: Date { clock() }
+    /// The history and the settings as files.
+    var fileDesk: FileDesk? { logic.fileDesk }
+    /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
+    /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
+    func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
+    /// Why no history can be imported now; nil = it can. Told anew when the source changes.
+    var importRefusal: ImportRefusal? {
+        _ = (source, glucose)
+        return fileDesk?.refusal
+    }
+    /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
+    var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
+    /// The alerts that ring and that nobody has answered.
+    private var ringing: Set<AlertKind> {
+        let isMuted = alerts.muteAll.map { !$0.isOver(at: now) } ?? false
+        return alerts.rules.on && !isMuted ? Set(alerts.active.map(\.kind)) : []
+    }
 
     private func take(_ fact: Fact) {
         switch fact {
@@ -128,6 +145,7 @@ final class AppModel {
         case .readings(let it):
             readings = it
             graph.take(it, of: glucose.history)
+        case .olderReadings: graph.olderChanged()
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
         case .treatments(let it):
@@ -137,7 +155,10 @@ final class AppModel {
             // deleted or changed since, here or on another device: there is nothing left to take back
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
             if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
-        case .alerts(let it): alerts = it
+        case .alerts(let it):
+            let before = ringing
+            alerts = it
+            if !ringing.isSubset(of: before) { fileDesk?.stepAside() }
         case .link(let it): link = it
         case .source(let it): source = it
         case .accounts(let it): accounts = it
@@ -296,6 +317,32 @@ final class AppModel {
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
     /// The rules this iPhone would alert by with `alerts` set.
     func inForce(_ alerts: AlertSettings) -> AlertSettings { logic.inForce(alerts) }
+    /// All that `new`, a file's settings or those from before one, makes quieter on this iPhone, now and later.
+    func quieter(with new: OwnSettings) -> QuieterFile {
+        guard let desk = fileDesk else { return QuieterFile() }
+        let (rules, then, own) = (alerts.rules, desk.inForce(new), desk.settings)
+        let asked = Quieter.from(rules, to: then, alarmsAllowed: phone.alarms != .denied)
+            .map { AlertsDraft.Asked(of: $0, before: rules, rules: then) }
+        // all of them off: there is no more to say
+        guard asked?.what.allOff != true else { return QuieterFile(asked: asked) }
+        let ways = QuieterWay.all(rules, to: then).compactMap { $0.without(asked?.what) }
+        return QuieterFile(
+            asked: asked,
+            ways: ways + QuieterWay.all(own.sensorEnd, to: new.sensorEnd)
+                + QuieterWay.all(own.alerts.night, to: new.alerts.night),
+            later: alerts.settingsFromThem
+                ? QuieterWay.all(own.alerts, to: new.alerts)
+                    .compactMap { $0.without(asked?.what) }.filter { !ways.contains($0) } : [])
+    }
+    /// `new` changes what the phones of your followers alert by: of those who chose your settings.
+    func reachesFollowers(_ new: OwnSettings) -> Bool {
+        guard let desk = fileDesk, let sharing, !sharing.followers.isEmpty else { return false }
+        return switch sharing.state {
+        // the switch is off: they get them with everything else, at *On*
+        case .sharing, .elsewhere: desk.settings.alerts.asFollowed != new.alerts.asFollowed
+        case .starting, .notYours, .never, .unreadable: false
+        }
+    }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
@@ -318,6 +365,7 @@ final class AppModel {
     func open(_ url: URL) {
         tellsOpened?()
         guard url.isInvite else { return }
+        fileDesk?.stepAside()
         // tapped twice: its page is there, and what was typed on it stays
         if case .found(let shown)? = openedInvite, shown.link.inviteCode == url.absoluteString.inviteCode { return }
         lookUp?.cancel()

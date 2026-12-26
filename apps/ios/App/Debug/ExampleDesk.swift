@@ -13,7 +13,7 @@
     ///
     /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
     /// libreLinkUp`: as if from there, so asked and not heard; `-kind sukrara`: as if from Ana's phone, with `-theirNight 1` her
-    /// night alerts on. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
+    /// night alerts on, with `-asks 1` still waiting for her yes. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
     /// (`ExampleWake`), also with the app asleep, as a sensor would.
     final class ExampleDesk: Desk {
         private var tell: (SourceNews) -> Void = { _ in }
@@ -42,6 +42,10 @@
         private func begin(since: Date?) {
             sending?.cancel()
             guard source.kind != nil, source.kind != .sensor || source.pairing == .paired else {
+                return tell(.history(nil))
+            }
+            if source.kind == .sukrara, UserDefaults.standard.bool(forKey: "asks") {
+                tell(.link(LinkFacts(state: .requested(code: "4821"), name: "Ana")))
                 return tell(.history(nil))
             }
             tell(.history("example"))

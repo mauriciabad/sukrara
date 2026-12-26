@@ -57,6 +57,7 @@ final class GraphLook {
     /// What was asked for reaches this far back.
     @ObservationIgnored private var askedFrom: TimeInterval?
     @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var askingOldest: Task<Void, Never>?
     @ObservationIgnored private var history: String?
     @ObservationIgnored private var notchAt: TimeInterval?
     /// What `moment` was made of, for `readAgain`: the time touched, which may be beside the reading's, and how much time a
@@ -100,13 +101,7 @@ final class GraphLook {
             forget()
             reset()
             held = []
-            if let history {
-                Task { [weak self, oldestStored] in
-                    let first = await oldestStored(history)
-                    guard let self, self.history == history else { return }
-                    oldest = first?.timeIntervalSince1970
-                }
-            }
+            askOldest()
         }
         guard readings != held else { return }
         // the newest one may be the same: days read afterwards count in the averages too
@@ -130,6 +125,16 @@ final class GraphLook {
         readAgain()
     }
 
+    private func askOldest() {
+        askingOldest?.cancel()
+        guard let history else { return }
+        askingOldest = Task { [weak self, oldestStored] in
+            let first = await oldestStored(history)
+            guard let self, !Task.isCancelled else { return }
+            oldest = first?.timeIntervalSince1970
+        }
+    }
+
     private func forget() {
         letGoOfOlder()
         (oldest, counted) = (nil, nil)
@@ -144,6 +149,13 @@ final class GraphLook {
     func trendChanged() {
         reset()
         letGoOfOlder()
+    }
+
+    /// Files brought older readings, or took them away: what was read of them goes, and how far back they reach is asked anew.
+    func olderChanged() {
+        reset()
+        letGoOfOlder()
+        askOldest()
     }
 
     /// Reads on from the store when the window comes near to what isn't here yet: a week at a time, or up to the window.

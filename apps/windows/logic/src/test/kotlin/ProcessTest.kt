@@ -502,6 +502,21 @@ class ProcessTest {
             staysQuiet(server)
         }
 
+    /** For the tests themselves: a sign-in is at times answered after their low has rung, and that ring is still there for who waits for it. */
+    @Test fun aQuestionNeverReadsPastARing() =
+        FakeLibreLinkUp().use { server ->
+            server.mgdl = 60
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                val end = System.nanoTime() + 90_000_000_000
+                while (p.got.none { g -> (g.m as? Ring)?.isLow() == true } && System.nanoTime() < end) Thread.sleep(20)
+                assertNull(p.ask { Opened(it) })
+                p.await("the ring from before the question", 1) { it is Ring && it.isLow() }
+                assertNull("and only once", p.awaitOrNull(1) { it is Ring && it.isLow() })
+            }
+        }
+
     /** The PC was said to sleep and never did, or nobody says that it woke: a low rings all the same. */
     @Test fun aSleepThatNeverCame() =
         FakeLibreLinkUp().use { server ->
@@ -535,13 +550,19 @@ class ProcessTest {
         return n
     }
 
+    /** Of the numbering that goes out now. While a damaged history comes back it is sent anew again and again, each time from none. */
     private fun LogicProcess.rows() = got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.sumOf { it.list.size } }
 
     /** Waits until there are so many readings: ms since the start. */
     private fun LogicProcess.all(least: Int): Long {
         val end = System.nanoTime() + PATIENCE_S * 1_000_000_000
-        while (rows() < least && System.nanoTime() < end) Thread.sleep(100)
-        return (System.nanoTime() - began) / 1_000_000
+        while (true) {
+            // once: asked again it may be none, as they go out anew
+            val now = rows()
+            if (now >= least) return (System.nanoTime() - began) / 1_000_000
+            check(System.nanoTime() < end) { "$now readings, not $least, after $PATIENCE_S s; ${files()}; its log: ${log()}" }
+            Thread.sleep(100)
+        }
     }
 
     @Test fun ninetyDaysThenDamaged() {
@@ -554,7 +575,6 @@ class ProcessTest {
             println("90 DAYS: ready with 14 after ${p.ms(ready)} ms, ${p.rows()} rows; longest silence ${p.longestSilence(ready)}")
             assertTrue("90 days: ${p.longestSilence(ready)}", p.longestSilence(ready).ms < LogicProcess.WITHOUT_A_LINE_MS)
             println("90 DAYS: all ${p.all(n - 1_500)} ms after the start, ${p.rows()} rows")
-            assertTrue("${p.rows()} of $n", p.rows() > n - 1_500)
             println("MEMORY, 90 days sent: ${p.memory()}")
             Thread.sleep(12_000)
             println("MEMORY, 12 s later: ${p.memory()}")
@@ -585,8 +605,10 @@ class ProcessTest {
         val all = p.all(n - 3_000)
         println("$what: ${p.rows()} of $n rows back $all ms after the start; ${File(dir, "histories/1").list()?.sorted()}")
         assertEquals(listOf(Damaged("readings")), p.got.map { it.m }.filterIsInstance<Damaged>())
-        assertTrue("${p.rows()} of $n", p.rows() > n - 3_000)
         Thread.sleep(11_000) // noted as done, and some beats
+        p.all(n - 3_000) // sent for the last time, and all there
+        val noted = p.files().orEmpty().filter { it.endsWith("-owed") }.map { File(dir, "histories/1/$it-done").takeIf(File::exists)?.readText()?.toInt() }
+        assertTrue("noted as done: $noted, ${p.files()}", noted.all { it != null && it > n - 3_000 })
         val beats = p.got.filter { it.at > ready.at && it.m is Beat }.map { it.at }
         println("$what, BEATS: at most ${beats.zipWithNext { a, b -> b - a }.maxOrNull()?.div(1_000_000)} ms apart meanwhile")
         assertNull(p.ask { Quit(it) })

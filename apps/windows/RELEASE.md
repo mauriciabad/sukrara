@@ -13,10 +13,27 @@ every source the Mac reads, and be woken by it.
 
 *Who*: **W** the Windows session · **L** the logic's (iOS session, Kotlin) · **R** the release session · **Owner** only they can.
 
+## For the owner's yes: not before the first release
+
+Asked on 2026-12-26. The owner in the Windows session, about 01:45, when told that this yes and the restart were what was needed: "you can publish whevever you need. you can
+restart the laprop yourself when you want and i will open back this session". The release session asks for their word in its own chat too before it publishes. The website says
+each of the points (`/windows/` › *Not tried yet*, *What it can't do*).
+
+1. **The Microsoft Store's version with the widgets** comes after the website's: the owner uploads it, and Microsoft's look can take days. The owner said on
+   2026-12-25 that the widgets belong to the first release, so this changes their word.
+2. **Real accounts** of LibreLinkUp, Dexcom Share, Nightscout, CareLink and EasyView, and Juggluco with a real phone. All were walked here with made-up servers.
+3. **An invite's QR code** with a real camera. The link and nearby do the same.
+4. **Windows 10 and ARM**: GitHub's machine builds both installers, and nobody has either PC.
+5. **Narrator by ear and a second screen.** Every button has its name in words.
+6. **A real very low heard on the PC.** Made-up ones rang until answered; nobody makes a real one for it.
+7. **The rest by hand**: another sound output, an update that doesn't open, Explorer ended, *Pair nearby* with a real phone and the internet off. Each has its tests.
+
+Not in this list, so still before the release: the restart, last night beside the phone, the release session's look, and the download tried as anyone would.
+
 ## 1. It does what the Mac does
 
 - [x] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 2026-12-25, 100 %: the check `twins` fails for a new one
-      that isn't listed.
+      that isn't listed. 99 % since 2026-12-26: `Moment.swift` came with the iPhone, which alone uses it; for the Mac and Windows it is planned (#407).
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
@@ -36,7 +53,8 @@ every source the Mac reads, and be woken by it.
         elsewhere (said so), a carer's account with two people, one of them chosen, signed out
   - [x] Medtrum EasyView's pump. In its windows, 2026-12-25, beside Dexcom's glucose: a wrong password, several people, not shown until it is said whose it
         is, somebody else's (never shown), the same person's, away, signed out
-  - [ ] Following a phone nearby, over Bluetooth
+  - [ ] Following a phone nearby, over Bluetooth. 2026-12-26, with the owner's own phone, followed by its invite: connected by itself, and the panel says
+        *Las lecturas llegan por Bluetooth desde su móvil, cerca*. Left: *Pair nearby* in its windows, away and back, and readings with the internet off
   - [x] Juggluco on the home network. In its windows, 2026-12-25: found, its secret asked for and never sent to another phone, another person's phone, gone
         and back, forgotten. The address stayed the old one's after a change: cured
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. CareLink among them: which authority
@@ -107,7 +125,11 @@ every source the Mac reads, and be woken by it.
       in the owner's own Sukrara there, nowhere else. *R, when the phone can be read; or the owner.*
 - [ ] **One real alert on the PC beside the phone's**: its time, its kind, its sound and its end. Whenever one comes by itself; nobody makes a low for it. *Owner and
       W* (the log says times and kinds only).
-- [ ] **One restart of that PC**, in the morning, ten minutes with the owner there (asked for by the iOS session, once). It answers everything that only a restart can:
+- [x] **One restart of that PC**, ten minutes with the owner there (asked for by the iOS session, once). It answers everything that only a restart can.
+      2026-12-26: down at 01:51:32, started at 01:52:14, signed in at 01:52:38. The owner's Sukrara (0.0.3) opened by itself 62 s after the sign-in, as Windows lets such programs
+      wait; it had all of 2499 readings and 169 treatments, the last of the minute the PC went down; it followed live again with the reading of 01:54, seen at 01:54:33, and
+      *may have stopped* waited for 02:16. No crash told, no notification, no ring. Open: 01:52 and 01:53, when the PC was off, had no reading a minute later; to be looked at beside the
+      phone. The trial's own two (3, 4 and what of 2 is theirs) belong to the Store's version. What was asked:
   1. *Before*: the log's alerts of the night, times and kinds only, before anything else. Is *Start with Windows* on in the owner's own Sukrara, and does it follow? Version 1 of
      the trial's package registered, its start turned on, updated to 2 (`morning-restart.ps1 -Before`). The Widgets board's programs since when.
   2. *Right after signing in*: the owner's Sukrara opens by itself, after how many seconds; the trial's too, in version 2; which of the trial's two watches when both
@@ -179,14 +201,14 @@ every source the Mac reads, and be woken by it.
       Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
       English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other.
       Text at 200 % and *Negro en alto contraste* on that PC (the owner's OK), and back: Home, Treatments, Report, Alerts and one of them, Add treatment, the panel.
-      Cured: cut words in the menu and in settings rows, the unit beside a dose, and dark digits on the black taskbar and graph. Left: Narrator itself, a light
-      contrast theme, a second screen.
+      Cured: cut words in the menu and in settings rows, the unit beside a dose, and dark digits on the black taskbar and graph. Left: Narrator itself, a second
+      screen. 2026-12-26: *Desierto*, a light contrast theme, on Home, the panel and Alerts: all of it legible.
 - [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
       dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
       pump's own dose logged nothing more.
       With a real mouse's moves: the glucose's words, its click, a second one, one elsewhere and Esc; dragged off the taskbar and back; the overview's
-      Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. A film in full screen: it goes, and comes back. Left: a second screen, a
-      taskbar that hides, Explorer ended, another scale, Narrator, contrast, the source's part over the real logic.
+      Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. A film in full screen: it goes, and comes back. 2026-12-26: a taskbar that hides: the glucose goes with it and
+      comes back in its place (it stood on the weather for a moment: cured). Left: a second screen, Explorer ended, another scale, Narrator, the source's part over the real logic.
 
 ## 5. It is out, and everything says so
 
@@ -194,7 +216,8 @@ every source the Mac reads, and be woken by it.
       released. No page says *Coming to Windows*. *W.*
       2026-12-25: `/windows/` read against the app in both languages: following by link, QR code or Bluetooth, every source, no phone needed, a Dexcom
       without an Android phone. Left: read once more as published, with the last pictures.
-- [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
+- [x] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.* 2026-12-26: the README names Windows wherever it does what the Mac does
+      (6b274f9f3); the rest was written with each change, as the checks ask. `release.py` makes 0.1.0 of `changes/windows-first.md`, which was read against the app.
 - [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
       2026-12-25: all of them, up to 013858203: `git diff origin/next windows-app -- apps/android apps/macos contracts/alerts` is empty.
@@ -205,12 +228,15 @@ every source the Mac reads, and be woken by it.
 - [x] **The release's own job on GitHub**, tried for real: run 51841024616 (2026-12-25, 6 minutes) took a commit made like a release's, version 0.0.2, from
       `next`'s 7ccc44afe: Microsoft's Java fetched and checked, the logic built for a release and started once, the installers and updates of x64 and arm64 built
       and checked, 575 MB in all. Nothing was signed or published, and the branch is gone. *W.*
-- [ ] **The release session's look** at what was tested. *R.*
+      Once more on exactly 9e2d9af1d, what 0.1.0 is to be made of: run 51868874060 (2026-12-26, 7 minutes), version 0.0.4, every step green, 576 MB.
+- [x] **The release session's look** at what was tested. *R.*
       Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
       update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a
       real install here, by its link: with no `current`, an empty one, and a new version without its program, Sukrara was open again within 8 s each
       time, whole. Before `windows-app` goes on `next`, *R* wants the logic's green run and the release's trial with the logic in it (5: size,
       minutes, arm64). A second copy of the update key: the owner keeps one since 2026-12-25 (3).
+      2026-12-26, *R*: "the release session's look is done: yes". It read all of windows-before-release, windows-first-trial and windows-after-trial; two outside reviews,
+      their findings settled; the full check of 9e2d9af1d green in every job (run 51865884283), and the release job's trial on it (run 51868874060).
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
 - [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
 

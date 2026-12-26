@@ -1,6 +1,8 @@
 # 59 — Sukrara on iPhone and Apple Watch: the plan
 
-*Second version, 2026-12-24 evening, after an independent review and the owner's answers. Nothing of it is on `next`. The reasons and links are in
+**Where the app stands today: [`apps/ios/README.md`](../apps/ios/README.md) and [#425](https://github.com/mauriciabad/sukrara/issues/425).** This is the plan it began with.
+
+*Second version, 2026-12-24 evening, after an independent review and the owner's answers. Nothing of it was on `next` then. The reasons and links are in
 [60 sensors](60-apple-sensors.md), [61 places](61-apple-surfaces.md), [62 background, alerts, followers, publishing](62-apple-background.md),
 [63 shared code](63-shared-code.md), [64 feature parity](64-feature-parity.md). This page says what is built, in which order, and when a step is done.
 Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they join the repo with F1).*
@@ -108,6 +110,22 @@ Sleep Focus, Low Power, after a restart; every state has a way out. Until then t
 | **B2** | Sharing as the wearer, Bluetooth nearby, the warning when a very low isn't answered | sharing module |
 | **B3** | Cloud sources (they say that alerts can come late), pump data, uploads, Apple Health, import, export | sources module |
 | **B4** | Insulin pens | pens module |
+
+**Import, export, report and settings file, from the person's life** (B3, `docs/FEATURES.md` "Import, export and report (iPhone)"):
+
+1. A new phone: the history and the settings come along without typing.
+2. Years of LibreView come in once, never twice.
+3. The wrong file goes again whole, a year later too.
+4. Nothing imported rings, or keeps quiet what should.
+5. A doctor gets one page, on paper or by mail.
+6. A clinic or Tidepool gets the CSV it knows.
+7. A parent sends it by AirDrop from the sofa.
+8. No name is in any file.
+9. The alert levels of a file are seen before they count, and the old ones come back.
+10. A long file never holds the glucose or an alert back.
+
+Out for now: LibreView's own page inside the app, Tidepool, CareLink and Tandem (accounts and pumps the iPhone doesn't have yet), several files at
+once, *Reset all settings*, AGP (#202).
 
 **Before B1 reaches anyone else's phone**: the owner's decision on Abbott's certificate and key (docs/60, decision 1), whether it ships in the app or is fetched, and legal advice.
 **Done when**: seven nights beside Android; what a swipe, a restart, Airplane Mode and Bluetooth off do is known, shown and told.

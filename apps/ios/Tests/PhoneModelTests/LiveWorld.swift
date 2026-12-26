@@ -27,21 +27,28 @@ final class LiveWorld {
     /// How often the app asked iOS for time, and how many pieces it hasn't given back.
     let held = Held()
 
-    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000), shares: @escaping Shares = { _ in nil }) {
+    /// What the widgets and the Live Activity get, for the tests that look there.
+    private let outside: (any Outside)?
+
+    init(
+        at now: Date = Date(timeIntervalSince1970: 1_800_000_000), outside: (any Outside)? = nil,
+        shares: @escaping Shares = { _ in nil }
+    ) {
         clock = FakeClock(now, steady: true)
+        self.outside = outside
         self.shares = shares
-        logic = Self.make(desk, clock, notifier, wake, home, shares, followersWake, held)
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
     private static func make(
-        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL, _ shares: Shares,
-        _ followersWake: HandWake, _ held: Held
+        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL,
+        _ outside: (any Outside)?, _ shares: Shares, _ followersWake: HandWake, _ held: Held
     ) -> LiveLogic {
         let files = LiveFiles(paths: SukraraPaths(home: home))
         return LiveLogic(
-            desk: desk, files: files, notifier: notifier, outside: nil,
+            desk: desk, files: files, notifier: notifier, outside: outside,
             clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files),
             hold: { _ in held.take() }, followersWake: { followersWake })
     }
@@ -68,7 +75,7 @@ final class LiveWorld {
         wake = HandWake()
         seen = Seen()
         followersWake = HandWake()
-        logic = Self.make(desk, clock, notifier, wake, home, shares, followersWake, held)
+        logic = Self.make(desk, clock, notifier, wake, home, outside, shares, followersWake, held)
     }
 
     func tell(_ news: SourceNews) async { await tell([news]) }
@@ -101,6 +108,11 @@ final class LiveWorld {
     var readingsFolder: URL {
         SukraraPaths(home: home).appSupport.appending(
             path: "live/histories/" + LiveFiles.folderName("me"), directoryHint: .isDirectory)
+    }
+
+    /// Where what came from files is.
+    var imports: URL {
+        SukraraPaths(home: home).appSupport.appending(path: "live/imports", directoryHint: .isDirectory)
     }
 
     /// As a full disk does.
@@ -153,7 +165,7 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look, .sensorEnd, .accounts: break
+        case .pump, .look, .sensorEnd, .accounts, .olderReadings: break
         case .sharing(let it): sharing = it
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
@@ -161,6 +173,15 @@ final class Seen {
         case .source(let it): source = it
         case .ready: isReady = true
         }
+    }
+}
+
+final class ShownOutside: Outside {
+    private(set) var last: OutsideFacts?
+    var told: (OutsideFacts) -> Void = { _ in }
+    func show(_ facts: OutsideFacts) {
+        last = facts
+        told(facts)
     }
 }
 

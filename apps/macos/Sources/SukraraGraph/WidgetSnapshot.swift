@@ -53,14 +53,16 @@ public struct WidgetSnapshot: Sendable, Codable, Equatable {
 }
 
 extension WidgetSnapshot {
-    /// The same card with the readings it draws: the last day, or the graph's hours. The longer rings are counted over
-    /// all of them first. An iPhone gives a widget 30 MB, and a month of a reading a minute takes more only to be read.
+    /// The same card with the readings and the treatments it draws: the last day, or the graph's hours. The longer rings are
+    /// counted over all of them first. An iPhone gives a widget 30 MB, and a month of a reading a minute takes more only to be
+    /// read; so do years of treatments, which an import brings.
     public func light() -> WidgetSnapshot {
         var s = self
         if s.data.slots == nil { s.data.slots = SlotNumbers.of(data.readings, now: data.now, configs: [config]) }
         let from = data.now - TimeInterval(max(config.hours, 24) + 1) * 3600
         let latest = data.latest
         s.data.readings = data.readings.filter { $0.t >= from || $0 == latest }
+        s.data.marks = data.marks.filter { $0.t >= from }
         return s
     }
 
