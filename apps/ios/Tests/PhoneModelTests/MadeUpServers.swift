@@ -96,14 +96,15 @@ final class MadeUpServers {
 
     /// `reads`: seconds that the Keychain takes for each item, as at a start while the iPhone is busy.
     func desk(
-        sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock(), reads: TimeInterval = 0
+        sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock(), reads: TimeInterval = 0,
+        hold: @escaping (String) -> @Sendable () -> Void = { _ in {} }
     ) -> SourceDesk {
         SourceDesk(
             places: .fake(
                 host: "127.0.0.1", home: home, secrets: SlowSecrets(kept: secrets, reads: reads),
                 libreLinkUp: port(.libreLinkUp),
                 dexcomShare: port(.dexcomShare), careLink: port(.careLink), easyView: port(.easyView),
-                relay: port(.relay), juggluco: port(.juggluco))!, sensor: sensor, clock: clock)
+                relay: port(.relay), juggluco: port(.juggluco))!, sensor: sensor, clock: clock, hold: hold)
     }
 }
 

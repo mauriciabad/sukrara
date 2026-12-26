@@ -119,6 +119,39 @@ struct UnreadFilesTests {
         #expect(!theirs.hasUnread, "once more after it was read, then no more")
     }
 
+    /// Neither the hub nor the desk knows at the start what is read. The hub's file comes back first: their glucose shows and *No Readings*
+    /// counts, also if the desk goes on saying nothing; and the desk's word later is about the same person: what was muted stays muted,
+    /// and the low that is up doesn't ring anew.
+    @Test(arguments: [false, true]) func theSamePersonIsNoOtherOne(_ deskSaysIt: Bool) async throws {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(60)
+        _ = await world.logic.mute(.high, minutes: 480)
+        let quiets = world.seen.alerts.quiets
+        #expect(world.notifier.rang.contains("low") && !quiets.isEmpty)
+        let file = live(world).appending(path: "source.json")
+        try lock([file], true)
+        world.endAndMakeAgain()
+        let seen = world.seen
+        world.logic.start { seen.take($0) }
+        await world.logic.settled()
+        #expect(world.seen.values.isEmpty)
+        try lock([file], false)
+        world.clock.advance(by: 11)
+        let rang = world.notifier.rang
+        await world.logic.lookAgain()
+        #expect(world.seen.values == [60] && world.seen.isReady)
+        if deskSaysIt {
+            await world.tell([
+                .source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me"),
+            ])
+            #expect(world.seen.values == [60])
+        }
+        #expect(world.notifier.rang == rang && world.seen.alerts.quiets == quiets)
+        await world.pass(minutes: 30)
+        #expect(world.notifier.rang.contains("no_data"))
+    }
+
     // MARK: whether it goes to followers
 
     private let engines = HandEngines()
