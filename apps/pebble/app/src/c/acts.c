@@ -175,7 +175,7 @@ void screen_pen(void) {
   strcpy(amount, amount_text(st.it.k, st.it.pen_a));
   snprintf(b, sizeof b, ROUND && !BIG ? T(YOUR_PEN_LOGGED_S_AT_S_SHORT) : T(YOUR_PEN_LOGGED_S_AT_S), amount, clock_text(st.it.pen_t));
   int h = ROUND ? (BIG ? 46 : 34) : BIG ? 54 : 42, top = ROUND ? CY - (BIG ? 14 : 12) : H - 2 * h;
-  int font = UP(FT); // the same for both
+  int font = ROUND ? FH : UP(FT); // the same for both
   for (int i = 0; i < 2; i++) {
     font = fitf(i ? T(ANOTHER_DOSE_LOG_IT) : T(SAME_DOSE_SKIP_IT), font, ROUND ? room(top + i * h + h / 2) - 8 : W - (BIG ? 18 : 12));
   }

@@ -50,6 +50,7 @@ static const char *const s_words[][2] = {
     {"Thu", "jue"},
     {"Fri", "vie"},
     {"Sat", "sáb"},
+#if SK_PROFILES & 2 || defined SK_ONE_PAGE
     {"Phone out of reach", "Sin el móvil"},
     {"last %d h", "últimas %d h"},
     {"Waiting for your phone", "Esperando a tu móvil"},
@@ -59,6 +60,7 @@ static const char *const s_words[][2] = {
     {"Update Sukrara on your phone", "Actualiza Sukrara en tu móvil"},
     {"This app is newer", "Esta app es más nueva"},
     {"Sukrara on your phone is newer", "Sukrara en tu móvil es más nueva"},
+#endif
 #if SK_PROFILES & 2
     {"%s not logged yet", "%s sin registrar"},
     {"%d not logged yet", "%d sin registrar"},

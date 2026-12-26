@@ -39,7 +39,8 @@ KOTLIN = "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integratio
 OUT_CASES = PAYLOAD + "packed-cases.json"
 PLUGIN = "apps/pebble/plugin/gen/contract.js"
 WORDS = "apps/pebble/words.json"  # {English: Spanish}: every word of the app and the faces
-APP_WORDS = "%s not logged yet"  # from here on they are the app's alone: the faces and the first Pebble have no room for them
+ONE_WORDS = "Phone out of reach"  # from here on they are the app's alone: the faces have no room for them
+APP_WORDS = "%s not logged yet"  # and from here on not the first Pebble's, whose app has one page
 PROFILES = ["face", "app", "field"]
 HEADER = ("Sukrara — https://github.com/mauriciabad/sukrara", "Copyright (C) 2026 Maurici Abad",
           "SPDX-License-Identifier: GPL-3.0-or-later")
@@ -1296,18 +1297,19 @@ def c_words(read):
     twice = {n for n in names if names.count(n) > 1}
     if twice:
         raise SystemExit("words.json: %s twice, once letters and digits alone are left" % ", ".join(sorted(twice)))
-    app = list(w).index(APP_WORDS)  # not there for who doesn't have them, so that using one is an error of the compiler
+    one, app = list(w).index(ONE_WORDS), list(w).index(APP_WORDS)  # not there for who doesn't have them: using one is an error of the compiler
     row = lambda k, v: "    {%s, %s}," % (cstr(re.sub(r" \([^()]*\)$", "", k)), cstr(v))
     rows = [row(k, v) for k, v in w.items()]
-    only = lambda lines: ["#if SK_PROFILES & 2", *lines, "#endif"]
+    only = lambda lines, more="": ["#if SK_PROFILES & 2" + more, *lines, "#endif"]
+    page = " || defined SK_ONE_PAGE"
     return c_header(["// words.json, in the watch's language: Spanish when it is set to it, else English"]
-                    + wrap("enum { ", names[:app], ",") + only(wrap("  ", names[app:], ",")) + ["};"]
+                    + wrap("enum { ", names[:one], ",") + only(wrap("  ", names[one:app], ","), page) + only(wrap("  ", names[app:], ",")) + ["};"]
                     + ["const char *sk_word(int w);", "// whether that is Spanish", "bool sk_spanish(void);"]) \
         .replace("#pragma once\n", "#pragma once\n#include <stdbool.h>\n\n#include \"sk_payload.h\"\n"), \
         "".join("// %s\n" % h for h in HEADER) + "// " + NOTE + "\n" + "\n".join([
             '#include "sk_words.h"', "", "#include <pebble.h>", "",
             "static const char *const s_words[][2] = {",
-            *rows[:app], *only(rows[app:]),
+            *rows[:one], *only(rows[one:app], page), *only(rows[app:]),
             "};",
             'bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), "es", 2); }',
             "const char *sk_word(int w) { return s_words[w][sk_spanish()]; }", ""])

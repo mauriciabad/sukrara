@@ -56,16 +56,16 @@ int parts_fit(Part *p, int n, int font, int room, int most) {
       break;
     }
   }
-  char *rest;
   while (partsw(p, n, font) > most) {
     if (font > G14) {
       font -= font > G14B ? 2 : 1;
     } else if (n > 1) {
       leave_out(&p[--n]);
-    } else if ((rest = strstr(p->t, ", "))) { // "Highs, 2h 5m": whose mute it is stays
+    } else { // "Highs, 2h 5m": whose mute it is stays. Not strstr: the C library's takes 1 KB of the watch
+      char *rest = strchr(p->t, ',');
+      while (rest && rest[1] != ' ') rest = strchr(rest + 1, ',');
+      if (!rest) break;
       *rest = 0;
-    } else {
-      break;
     }
   }
   return font;

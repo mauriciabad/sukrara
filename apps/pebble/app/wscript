@@ -31,7 +31,7 @@ def build(ctx):
         # here and not as flags: waf follows the headers to pebble.h, which waits for the generated resource header
         ctx.env.append_value('INCLUDES', [ctx.path.find_dir(d).abspath() for d in ('src/c/shared', 'src/c/gen')])
         if platform == 'aplite':  # 24 KB for everything: the linker leaves out what only it can see that nobody uses
-            ctx.env.append_value('CFLAGS', ['-flto'])
+            ctx.env.append_value('CFLAGS', ['-flto', '-DSK_ONE_PAGE'])  # and it has the words of an app with one page (gen/sk_words.h)
         if os.environ.get('SK_SCREENS'):  # apps/pebble/test/screens
             ctx.env.append_value('INCLUDES', [ctx.path.find_dir('src/c').abspath()])  # screens.h, which build.sh wrote into each file
         elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
