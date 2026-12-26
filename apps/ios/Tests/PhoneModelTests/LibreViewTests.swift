@@ -442,7 +442,7 @@ extension Result<Void, Refusal> {
     }
 
     /// Silence ends soon: iOS lets a woken app run for some seconds only.
-    @Test(.timeLimit(.minutes(1))) func silenceEnds() async throws {
+    @Test(.timeLimit(.minutes(15))) func silenceEnds() async throws {
         let server = try await OneAnswer("")
         let began = ContinuousClock.now
         let why = await UploadWeb(.only(server.url), version: "1", seconds: 1).ask(

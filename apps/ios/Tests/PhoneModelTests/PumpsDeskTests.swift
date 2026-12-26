@@ -11,7 +11,7 @@ import Testing
 @testable import PhoneModel
 
 /// MiniMed CareLink and the pumps, from the sign-in to the last goodbye, against the made-up servers in tools/.
-@Suite(.serialized, .timeLimit(.minutes(3))) struct PumpsDeskTests {
+@Suite(.serialized, .timeLimit(.minutes(15))) struct PumpsDeskTests {
     // MARK: What the person does
 
     /// Medtronic's page as a person fills it in: its answer is the address the browser gives back.

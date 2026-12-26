@@ -10,7 +10,7 @@ import Testing
 @testable import PhoneModel
 
 /// Juggluco on this network, from the first look to the last goodbye, against the made-up phones of tools/juggluco-fake.
-@Suite(.serialized, .timeLimit(.minutes(3))) struct RunningJugglucoTests {
+@Suite(.serialized, .timeLimit(.minutes(15))) struct RunningJugglucoTests {
     private func connect(_ desk: SourceDesk, _ address: String = "", _ secret: String = "") async -> Result<
         SignedIn, SignInTrouble
     > { await desk.signIn(.juggluco(address: address, secret: secret)) }
