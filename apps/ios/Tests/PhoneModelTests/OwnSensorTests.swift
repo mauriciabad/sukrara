@@ -132,8 +132,9 @@ import Testing
     @Test func forgottenItStaysForgotten() async {
         let world = World(isPaired: false)
         #expect(await world.own.pair(.dexcomG7).isDone)
+        world.libre.did = []
         await world.own.forget()
-        #expect(world.other.did.last == "forget" && !world.libre.did.contains("forget"))
+        #expect(world.other.did.last == "forget" && world.libre.did.isEmpty)
         #expect(world.own.family == nil && !world.own.isPaired)
         world.open()
         #expect(world.own.family == nil && !world.own.isPaired && OwnSensor.kept(in: world.folder) == nil)
@@ -143,7 +144,7 @@ import Testing
     @Test func theDeskSaysWhoseReadingsTheyAre() async {
         let servers = MadeUpServers()
         let (libre, other, told) = (OneOfTwo(), OneOfTwo(), Told())
-        libre.isPaired = true
+        libre.during = { libre.isPaired = true }
         let folder = URL.temporaryDirectory.appending(path: "own-" + UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let desk = servers.desk(sensor: OwnSensor(libre: libre, other: other, folder: folder))
@@ -151,6 +152,7 @@ import Testing
         desk.begin(told, newest: { $0 == "sensor-own" ? newest : nil })
         #expect(await told.until { !$0.histories.isEmpty })
         #expect(await desk.choose(.yours, .sensor).isDone)
+        _ = await desk.scanSensor()
         #expect(await told.until { $0.history == "sensor-own" && $0.source.otherSensor == nil })
         #expect(await desk.pair(.dexcomG7Long).isDone)
         #expect(await told.until { $0.history == "sensor-dexcom-g7" })
