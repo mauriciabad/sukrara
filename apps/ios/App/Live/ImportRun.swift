@@ -14,7 +14,7 @@ final class ImportRun: Identifiable {
         case asks(KeptImport)
         case added(KeptImport)
         case asksSettings(SettingsFile.Found)
-        case tookSettings(Int)
+        case tookSettings(FiledSettings)
         case refused(ImportRefusal)
         /// Taken back, or nothing was wanted: the sheet closes.
         case over
@@ -29,6 +29,8 @@ final class ImportRun: Identifiable {
     let name: String
     /// An account's history, not a file's: what came until *Stop* can be added.
     let source: ImportSource?
+    /// They are the standard's, which no file brought (`FileDesk.openStandard`).
+    let isStandard: Bool
 
     @ObservationIgnored private let desk: FileDesk
     @ObservationIgnored private let file: URL?
@@ -37,13 +39,15 @@ final class ImportRun: Identifiable {
     @ObservationIgnored private var waiting: ImportShelf.Waiting?
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    init(_ file: URL, _ desk: FileDesk) {
+    init(_ file: URL, _ desk: FileDesk, isStandard: Bool = false) {
         (self.file, fetching, self.desk) = (file, nil, desk)
+        self.isStandard = isStandard
         (name, source) = (file.lastPathComponent, nil)
     }
 
     init(_ fetching: Fetching, _ desk: FileDesk) {
         (file, self.fetching, self.desk) = (nil, fetching, desk)
+        isStandard = false
         (name, source) = (FileWords.title(fetching.source), fetching.source)
         stage = .reading(nil)
     }
@@ -125,9 +129,11 @@ final class ImportRun: Identifiable {
         guard case .asksSettings(let found) = stage, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
+        // as it is said in the sheet, before nothing of it is another's any more
+        let filed = desk.filed(found)
         switch await desk.take(found) {
         case .success:
-            stage = .tookSettings(found.count)
+            stage = .tookSettings(filed)
             desk.finished(self)
         case .failure: isNotStored = true
         }

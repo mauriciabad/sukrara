@@ -103,6 +103,13 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         /// Of a very low that nobody answers: one's own followers hear later or not at all, or this iPhone doesn't of the followed
         /// person's.
         case noAnswer(toFollowers: Bool)
+        /// Lows, or highs, near their level come later.
+        case waits(AlertSide)
+        /// More of a move back into range is taken for none.
+        case bounces
+        case sensorEnded
+        /// Alarms of a followed person's pump.
+        case pumpAlarms(Set<PumpAlertKind>)
     }
 
     enum Part: Hashable, Sendable {
@@ -116,6 +123,10 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         case mute(minutes: Double?)
         /// Minutes without an answer; nil = nobody is told.
         case told(after: Int?)
+        /// Minutes; 0 = none.
+        case wait(Int)
+        case margin(Int)
+        case isOn(Bool)
     }
 
     var what: What
@@ -155,7 +166,30 @@ nonisolated struct QuieterWay: Hashable, Sendable {
         let day = Day(old.night, new.night)
         let alerts = order.flatMap { ways($0, old, new, day) }
         return alerts + AutomaticMute.allCases.compactMap { way($0, old, new) }
-            + ways(old.escalation, to: new.escalation)
+            + ways(old.escalation, to: new.escalation) + rest(old, to: new)
+    }
+
+    /// What no alert has of its own.
+    private static func rest(_ old: AlertSettings, to new: AlertSettings) -> [QuieterWay] {
+        var ways: [QuieterWay] = []
+        func wait(_ what: What, _ at: KeyPath<PersistenceSettings, Int>) {
+            let (before, after) = (old.persistence[keyPath: at], new.persistence[keyPath: at])
+            if after > before { ways.append(.init(what: what, now: [.wait(before)], then: [.wait(after)])) }
+        }
+        wait(.waits(.low), \.lowMin)
+        wait(.waits(.high), \.highMin)
+        if new.persistence.marginMgdl > old.persistence.marginMgdl {
+            ways.append(
+                .init(
+                    what: .bounces, now: [.margin(old.persistence.marginMgdl)],
+                    then: [.margin(new.persistence.marginMgdl)]))
+        }
+        if old.sensorEnded, !new.sensorEnded {
+            ways.append(.init(what: .sensorEnded, now: [.isOn(true)], then: [.isOn(false)]))
+        }
+        let gone = old.pump.subtracting(new.pump)
+        if !gone.isEmpty { ways.append(.init(what: .pumpAlarms(gone), now: [.isOn(true)], then: [.isOn(false)])) }
+        return ways
     }
 
     private static func ways(_ old: EscalationSettings, to new: EscalationSettings) -> [QuieterWay] {
