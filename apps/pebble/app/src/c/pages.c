@@ -299,12 +299,18 @@ void screen_averages(void) {
 #endif
 
 // ---- nothing to show, or not all of it
+#ifdef PBL_PLATFORM_APLITE
+#define SOLID GCompOpAssign // its software knows no transparency
+#else
+#define SOLID GCompOpSet
+#endif
+
 static SCREEN logo(int x, int y) {
   GBitmap *b = gbitmap_create_with_resource(RESOURCE_ID_SETUP_ICON);
   if (!b) return;
   GRect r = gbitmap_get_bounds(b);
   r.origin = GPoint(x - r.size.w / 2, y + 32 - r.size.h / 2);
-  graphics_context_set_compositing_mode(kit.g, GCompOpSet);
+  graphics_context_set_compositing_mode(kit.g, SOLID);
   graphics_draw_bitmap_in_rect(kit.g, b, r);
   gbitmap_destroy(b);
 }

@@ -59,8 +59,17 @@
           "type": "bitmap",
           "name": "SETUP_ICON",
           "file": "images/setup_bw.png",
+          "memoryFormat": "1Bit",
           "targetPlatforms": [
-            "aplite",
+            "aplite"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "SETUP_ICON",
+          "file": "images/setup_bw.png",
+          "spaceOptimization": "memory",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -69,6 +78,7 @@
           "type": "bitmap",
           "name": "SETUP_ICON",
           "file": "images/setup_64.png",
+          "spaceOptimization": "memory",
           "targetPlatforms": [
             "basalt",
             "chalk"
@@ -78,6 +88,7 @@
           "type": "bitmap",
           "name": "SETUP_ICON",
           "file": "images/setup_84.png",
+          "spaceOptimization": "memory",
           "targetPlatforms": [
             "emery",
             "gabbro"

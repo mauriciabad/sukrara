@@ -177,25 +177,8 @@ static void ready(void *context) {
 
 // ---- the texts: which one leaves the screen, the circle, or runs under a timeline event ----
 
-static struct {
-  char t[16];
-  GFont font;
-  GRect box;
-  GTextOverflowMode overflow;
-  GTextAlignment at;
-} s_text[24];
-static int s_texts;
-
-void screens_text(GContext *g, const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a) {
-  if (s_texts < (int)ARRAY_LENGTH(s_text)) {
-    strncpy(s_text[s_texts].t, t, sizeof s_text->t - 1);
-    s_text[s_texts].font = font;
-    s_text[s_texts].box = box;
-    s_text[s_texts].overflow = overflow;
-    s_text[s_texts++].at = at;
-  }
-  graphics_draw_text(g, t, font, box, overflow, at, a);
-}
+static GRect s_screen; // of the layer that is drawn
+static int s_free;     // the height a timeline event leaves
 
 static int half_at(int y, int h) {
   int r = h / 2, d = y - r, q = r * r - d * d, x = 0;
@@ -203,35 +186,34 @@ static int half_at(int y, int h) {
   return x;
 }
 
-static void cut(GRect screen, int free) {
+// as it is drawn, not kept: it goes less deep than the drawing itself
+static __attribute__((noinline)) void cut(const char *t, GFont font, GRect b, GTextOverflowMode overflow, GTextAlignment at) {
   static const char *const own[] = {FONT_KEY_GOTHIC_14, FONT_KEY_GOTHIC_14_BOLD, FONT_KEY_GOTHIC_18, FONT_KEY_GOTHIC_18_BOLD,
                                     FONT_KEY_GOTHIC_24, FONT_KEY_GOTHIC_24_BOLD, FONT_KEY_GOTHIC_28, FONT_KEY_GOTHIC_28_BOLD};
   static const int8_t middle[] = {10, 10, 12, 12, 17, 17, 19, 19}, third[] = {4, 4, 6, 6, 8, 8, 9, 9};
-  for (int i = 0; i < s_texts; i++) {
-    int k = 0;
-    while (k < 8 && fonts_get_system_font(own[k]) != s_text[i].font) k++;
-    GRect b = s_text[i].box;
-    // the text itself, not its box: longer texts than kept here are wrapped ones, whose width is the box's
-    int w = s_text[i].overflow == GTextOverflowModeFill && strlen(s_text[i].t) < 15
-                ? graphics_text_layout_get_content_size(s_text[i].t, s_text[i].font, GRect(0, 0, 600, 200), GTextOverflowModeFill, GTextAlignmentLeft).w
-                : b.size.w;
-    int x = b.origin.x + (s_text[i].at == GTextAlignmentLeft ? 0 : s_text[i].at == GTextAlignmentCenter ? (b.size.w - w) / 2 : b.size.w - w);
-    int from = 0, y1 = 0;
-    if (k < 8) {
-      int y0 = b.origin.y + middle[k] - third[k];
-      y1 = b.origin.y + middle[k] + third[k];
+  int k = 0;
+  while (k < 8 && fonts_get_system_font(own[k]) != font) k++;
+  // the text itself, not its box: a wrapped one is as wide as that
+  int w = overflow == GTextOverflowModeFill ? graphics_text_layout_get_content_size(t, font, GRect(0, 0, 600, 200), GTextOverflowModeFill, GTextAlignmentLeft).w : b.size.w;
+  int x = b.origin.x + (at == GTextAlignmentLeft ? 0 : at == GTextAlignmentCenter ? (b.size.w - w) / 2 : b.size.w - w);
+  int from = 0, y1 = 0;
+  if (k < 8) {
+    y1 = b.origin.y + middle[k] + third[k];
 #ifdef PBL_ROUND
-      int a = half_at(y0, screen.size.h), c = half_at(y1, screen.size.h);
-      from = screen.size.w / 2 - (a < c ? a : c);
+    int a = half_at(b.origin.y + middle[k] - third[k], s_screen.size.h), c = half_at(y1, s_screen.size.h);
+    from = s_screen.size.w / 2 - (a < c ? a : c);
 #else
-      (void)y0;
-      (void)half_at;
+    (void)half_at;
 #endif
-    }
-    if (x < from || x + w > screen.size.w - from || y1 > free) {
-      APP_LOG(APP_LOG_LEVEL_INFO, "scene %d CUT %s: %d to %d, down to %d", s.scene, s_text[i].t, x, x + w, y1);
-    }
   }
+  if (x < from || x + w > s_screen.size.w - from || y1 > s_free) {
+    APP_LOG(APP_LOG_LEVEL_INFO, "scene %d CUT %.20s: %d to %d, down to %d", s.scene, t, x, x + w, y1);
+  }
+}
+
+void screens_text(GContext *g, const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a) {
+  cut(t, font, box, overflow, at);
+  graphics_draw_text(g, t, font, box, overflow, at, a);
 }
 
 // ---- around the app's own ----
@@ -243,14 +225,15 @@ static struct {
 static int s_layers;
 
 static void update(Layer *layer, GContext *g) {
-  s_texts = 0;
+  s_screen = layer_get_bounds(layer);
+  s_screen.origin = GPointZero;
+  s_free = layer_get_unobstructed_bounds(layer).size.h;
   int i = 0;
   while (s_layer[i].layer != layer) i++;
   fill();
   s_layer[i].f(layer, g);
   int u = used();
   took();
-  cut(layer_get_bounds(layer), layer_get_unobstructed_bounds(layer).size.h);
   APP_LOG(APP_LOG_LEVEL_INFO, "scene %d drawn, stack %d of %d, buttons %d, memory %d", s.scene, u, STACK, s_deep, s_taken);
 }
 
