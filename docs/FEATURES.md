@@ -658,6 +658,7 @@ runs. *A history of its own* → *OK*. Everything but Windows' own notifications
 - **Both versions on one PC** (`OtherVersion`): one runs at a time. Opening the other asks *Use this Sukrara from now on?*: yes, and the one that ran quits, starts with Windows no more,
   and its history, settings and sign-ins come along; no, and its window opens. The first time, with the other one not running, it asks *Bring your history along?* If both start
   with Windows, the one used last watches. A `sukrara:` link is opened by whichever runs. Settings › General says that the other is installed too.
+  What the other one left with Windows (*Sukrara may have stopped*, an update's notice, an old alert in the list) goes once the one that is open watches, and not before: until then it is so.
 
 **States and exits**: *An update waits* → *Install…* → *Close and update* / *Later*; put off, it is said again the next day. *With an alert up* → it waits, or *Later*. *The Store doesn't answer*,
 *doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *It matters* (the notification) → a click opens the

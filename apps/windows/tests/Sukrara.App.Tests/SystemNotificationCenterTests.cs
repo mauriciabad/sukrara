@@ -12,7 +12,7 @@ namespace Sukrara.App.Tests;
 /// ever shown: the only notice is for tomorrow, and goes at once.</summary>
 public sealed class SystemNotificationCenterTests : IDisposable
 {
-    const string Name = "app.mauri.sukrara.tests", Notice = "a-notice";
+    const string Name = "app.mauri.sukrara.tests", Notice = "a-notice", TheOther = Name + ".other";
 
     readonly string folder = Directory.CreateTempSubdirectory("sukrara-notices-").FullName;
     readonly Action<Log.Entry>? sink = Log.Sink;
@@ -26,12 +26,13 @@ public sealed class SystemNotificationCenterTests : IDisposable
     public void Dispose()
     {
         Log.Sink = sink;
-        foreach (var left in Waiting()) Theirs.RemoveFromSchedule(left);
+        foreach (var name in (string[])[Name, TheOther])
+            foreach (var left in Waiting(name)) Theirs(name).RemoveFromSchedule(left);
         Directory.Delete(folder, recursive: true);
     }
 
-    static ToastNotifier Theirs => ToastNotificationManager.CreateToastNotifier(Name);
-    static IReadOnlyList<ScheduledToastNotification> Waiting() => Theirs.GetScheduledToastNotifications();
+    static ToastNotifier Theirs(string name) => ToastNotificationManager.CreateToastNotifier(name);
+    static IReadOnlyList<ScheduledToastNotification> Waiting(string name = Name) => Theirs(name).GetScheduledToastNotifications();
 
     [Theory]
     [InlineData(Native.WM_TIMECHANGE, 0, 0)]
@@ -53,6 +54,26 @@ public sealed class SystemNotificationCenterTests : IDisposable
         app.Send(message, w, l, Take);
         Assert.Empty(Waiting());
         Assert.Equal(outside, Said());
+    }
+
+    /// <summary>The website's Sukrara and the Microsoft Store's each have a name with Windows: whichever watches takes away what the other
+    /// left waiting, whatever it was, and keeps its own. (That Windows lets a package do it too only an installed one can show.)</summary>
+    [Fact]
+    public void WhatWaitsUnderAnotherNameGoesAndOnesOwnStays()
+    {
+        void LeaveThere(string name, string tag)
+        {
+            var notice = new Windows.Data.Xml.Dom.XmlDocument();
+            notice.LoadXml("<toast><visual><binding template='ToastGeneric'><text>INVENTED</text></binding></visual><audio silent='true'/></toast>");
+            Theirs(name).AddToSchedule(new ScheduledToastNotification(notice, DateTimeOffset.Now.AddDays(1)) { Tag = tag, SuppressPopup = true });
+        }
+        try { LeaveThere(TheOther, Notice); }
+        catch (Exception e) { Assert.Skip($"this PC takes no notice: {e.Message}"); }
+        LeaveThere(TheOther, "another-notice");
+        LeaveThere(Name, Notice);
+        Assert.Equal((2, 1), (Waiting(TheOther).Count, Waiting().Count));
+        SystemNotificationCenter.TakeAllOf(TheOther);
+        Assert.Equal((0, 1), (Waiting(TheOther).Count, Waiting().Count));
     }
 
     static string? Leave(SystemNotificationCenter center)

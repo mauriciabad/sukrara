@@ -35,6 +35,26 @@ sealed class OtherVersion(Distribution version, string localAppData)
         ? File.Exists(Path.Combine(localAppData, SukraraIDs.AppID, "current", "Sukrara.exe"))
         : Directory.Exists(Path.Combine(localAppData, "Packages", SukraraIDs.PackageFamily));
 
+    /// <summary>What Windows knows it by in its notifications.</summary>
+    string AppID => version == Distribution.Store ? SukraraIDs.AppID : SukraraIDs.PackageAppID;
+
+    /// <summary>What the other one left with Windows goes once this one watches. Ended from outside, or closed for an update it never
+    /// came back from, it left a notice that nobody is watching (<see cref="LastWord"/>, <see cref="UpdateNotice"/>). That is so
+    /// until this one does, and false from then on; the other one, which no longer runs, can't take it back.</summary>
+    /// <param name="watches">Whether this run does (<see cref="UpdateNotice.Watches"/>).</param>
+    /// <param name="takeAllOf">Takes away what the app of that name left.</param>
+    public async Task TakeNotices(
+        Func<bool> watches, Action<string> takeAllOf, Func<double, CancellationToken, Task> sleep, CancellationToken stop)
+    {
+        // never used, it left nothing
+        if (!File.Exists(theirs.Settings)) return;
+        while (!watches()) await sleep(Look, stop);
+        takeAllOf(AppID);
+    }
+
+    /// <summary>How often (s) it is looked whether this one watches.</summary>
+    const double Look = 5;
+
     /// <summary>When the Sukrara of <paramref name="data"/> last ran: the last line of its log, before this run writes its
     /// first.</summary>
     public static DateTimeOffset LastUsed(SukraraPaths data)

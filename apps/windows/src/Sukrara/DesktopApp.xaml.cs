@@ -21,6 +21,7 @@ public sealed partial class DesktopApp : Application
     readonly AppServices services;
     readonly AppDelegate app;
     readonly SingleInstance only;
+    readonly DateTimeOffset began = DateTimeOffset.Now;
     /// <summary>The links to open, the one that started the app first.</summary>
     readonly LinkInbox links = new();
     TrayIcon tray = null!;
@@ -121,6 +122,9 @@ public sealed partial class DesktopApp : Application
             answer => queue.TryEnqueue(() => answer()), Open,
             () => OtherVersion.StartsNoMore(services.LoginItem, app.Model.Settings), Quit);
         app.DidFinishLaunching();
+        if (services.Notifications != null && OtherVersion.Of(model.Plan) is { } other)
+            MainActor.Start(stop => other.TakeNotices(
+                () => UpdateNotice.Watches(model, began), SystemNotificationCenter.TakeAllOf, Sleep.For, stop));
         windows.Welcome();
         foreach (var link in links.Launched()) windows.Coordinator.Open(link);
         if (model.Plan.Services.Allows(Service.Links)) SetTaskbarList(queue, tries: 3);

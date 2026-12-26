@@ -143,6 +143,30 @@ public sealed class OtherVersionTests : IDisposable
         Assert.Contains(L10n.T("Sukrara from the Microsoft Store"), toWebsite.TakesOver.Text);
     }
 
+    /// <summary>The other one was ended from outside, and Windows holds its <i>Sukrara may have stopped</i>. That is so until this one
+    /// watches: not when it opens, nor while it still waits for glucose.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatTheOtherLeftWithWindowsGoesOnceThisOneWatches(bool theStores)
+    {
+        var (theirs, name) = theStores ? (website, SukraraIDs.AppID) : (store, SukraraIDs.PackageAppID);
+        var other = new OtherVersion(theStores ? Distribution.Store : Distribution.Github, local);
+        var (looks, taken) = (0, new List<string>());
+        Task Opened() => other.TakeNotices(() => looks == 3, taken.Add, (_, _) =>
+        {
+            Assert.Empty(taken);
+            looks++;
+            return Task.CompletedTask;
+        }, TestContext.Current.CancellationToken);
+        // it was never used, and left nothing
+        await Opened();
+        Assert.Equal((0, 0), (looks, taken.Count));
+        Used(theirs, "theirs");
+        await Opened();
+        Assert.Equal((3, name), (looks, Assert.Single(taken)));
+    }
+
     sealed class Startup(LoginItem.Status status) : LoginService
     {
         public LoginItem.Status Status { get; private set; } = status;

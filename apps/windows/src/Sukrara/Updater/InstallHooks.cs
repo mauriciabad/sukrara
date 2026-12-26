@@ -4,7 +4,6 @@
 using System.ComponentModel;
 using Sukrara.App;
 using Sukrara.Core;
-using Windows.UI.Notifications;
 
 namespace Sukrara.Desktop;
 
@@ -24,7 +23,8 @@ static class InstallHooks
         if (args[0] != "--veloapp-uninstall") return 0;
         var paths = SukraraPaths.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Removed(
-            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices, clicks,
+            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister,
+            () => SystemNotificationCenter.TakeAllOf(SukraraIDs.AppID), clicks,
             () => TaskbarList.Remove(TaskbarList.Told(paths)), () => AskAgain(paths));
         TheData(paths, DeletesToo, StaysThere);
         return 0;
@@ -106,13 +106,6 @@ static class InstallHooks
     {
         if (File.Exists(paths.Settings))
             SetupFlow.AskAgain(new FileSettingsStore(paths.Settings), SetupFlow.Step.OpenAtLogin);
-    }
-
-    static void NoNotices()
-    {
-        var notifier = ToastNotificationManager.CreateToastNotifier(SukraraIDs.AppID);
-        foreach (var waiting in notifier.GetScheduledToastNotifications()) notifier.RemoveFromSchedule(waiting);
-        ToastNotificationManager.History.Clear(SukraraIDs.AppID);
     }
 
     static void Attempt(string failed, Action step)

@@ -185,6 +185,22 @@ sealed class SystemNotificationCenter : NotificationPosting
         }
     }
 
+    /// <summary>Takes away all that the Sukrara which Windows knows as <paramref name="app"/> left: what waits, then what came. Only
+    /// for one that doesn't run.
+    /// <para>Also from a package, where <paramref name="app"/> is the website's version. Microsoft's reference wants an app of the same
+    /// package there; Microsoft's own account of programs that became packages has Windows take any name from them
+    /// (<see href="https://learn.microsoft.com/archive/blogs/tiles_and_toasts/how-to-ensure-your-toast-notifications-continue-to-work-when-converting-your-win32-app-into-a-windows-store-app-using-project-centennial">2016</see>).
+    /// Refused, it is in the log, and the notice comes as it would have.</para></summary>
+    public static void TakeAllOf(string app)
+    {
+        Try($"what waits for {app} stays", () =>
+        {
+            var theirs = ToastNotificationManager.CreateToastNotifier(app);
+            foreach (var waits in theirs.GetScheduledToastNotifications()) theirs.RemoveFromSchedule(waits);
+        });
+        Try($"what came from {app} stays", () => ToastNotificationManager.History.Clear(app));
+    }
+
     /// <summary>For what isn't worth an alert's failure: a notification too many.</summary>
     static void Try(string what, Action body)
     {
