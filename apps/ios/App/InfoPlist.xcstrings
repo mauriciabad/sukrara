@@ -19,6 +19,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara usa la cámara para escanear el código QR de una invitación." } }
       }
     },
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara writes your glucose, insulin and carbs into Health, for the apps you let read them there." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara escribe tu glucosa, tu insulina y tus hidratos en Salud, para las apps a las que dejes leerlos allí." } }
+      }
+    },
     "NFCReaderUsageDescription" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Sukrara scans your glucose sensor to start reading it." } },

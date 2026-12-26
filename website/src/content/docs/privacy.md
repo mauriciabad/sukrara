@@ -178,6 +178,11 @@ can mirror, and the name you type. Before you allow the first person, and once n
 sent; the relays then see only your invites, the list of followers and a backup of it, all encrypted, and your IP address.
 The keys, the followers and the links of unused invites are in the iPhone's keychain, for this iPhone only.
 
+If you turn on *Write to Apple Health* (Settings › Apple Health, off until you do), Sukrara writes your glucose, insulin and carbs into
+Apple Health on your iPhone, and only those you allow on Apple's own sheet. It reads nothing there. The apps you allow in Health can read
+them, and Apple may keep them in your iCloud if you use Health there. They stay in Health when you turn this off; delete them there. If you
+follow somebody, nothing of theirs is written.
+
 ## Sukrara for Garmin
 
 The watch face, the watch app and the data field get what they show only from Sukrara for Android on the phone the

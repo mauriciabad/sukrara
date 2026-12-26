@@ -2613,6 +2613,10 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
 - [ ] Settings › Readings, Graph, Metrics: a change shows on the page's own card at once and on home; while their settings apply all
       but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
+- [ ] Settings › Apple Health: turned on, Apple's sheet comes; with all three allowed, Health shows Sukrara's glucose once a minute for 30
+      days, the insulin as bolus or basal and the carbs. A treatment changed and one deleted in Sukrara follow there. Off and on again:
+      nothing twice. Locked for ten minutes, unlocked: the minutes are there. Only carbs allowed: the page says what isn't. Nothing
+      allowed: it stays off, and *Open Health* opens Health.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
       Lock Screen's round and rectangular widget, by day, over a light and a dark wallpaper, and with Always On.

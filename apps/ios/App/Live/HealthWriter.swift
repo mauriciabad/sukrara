@@ -51,19 +51,19 @@ final class HealthWriter {
     var isInFront = false
 
     init(
-        store: any HealthStoring, files: (state: URL, log: URL), clock: any TimeSource, own: @escaping () -> HealthOwn?,
+        store: any HealthStoring, files: (state: JSONFileStore<KeptHealth>, log: JSONFileStore<KeptHealthLog>),
+        clock: any TimeSource, own: @escaping () -> HealthOwn?,
         telling tell: @escaping (HealthFacts) -> Void
     ) {
         (self.store, self.clock, self.own, self.tell) = (store, clock, own, tell)
-        stateFile = JSONFileStore(url: files.state, clock: clock)
-        logFile = JSONFileStore(url: files.log, clock: clock)
+        (stateFile, logFile) = files
     }
 
+    /// Only reads its files: what Health says is waited for by nobody.
     func begin() async {
         state = await stateFile.load() ?? KeptHealth()
         log = await logFile.load() ?? KeptHealthLog()
-        await update()
-        look()
+        run()
     }
 
     // MARK: what the hub says
@@ -76,9 +76,16 @@ final class HealthWriter {
         look()
     }
 
-    /// Something may have to go in, or Health may allow something else by now. Comes back at once.
-    func look() {
-        guard state.isOn else { return }
+    /// Something may have to go in. Comes back at once.
+    func look() { if state.isOn { run() } }
+
+    /// The person may come back from Health, where what it allows is changed.
+    func cameToFront() {
+        isInFront = true
+        run()
+    }
+
+    private func run() {
         isDue = true
         guard work == nil else { return }
         // behind everything of the alerts
@@ -89,12 +96,6 @@ final class HealthWriter {
             }
             self?.work = nil
         }
-    }
-
-    /// What the page shows, read again: the person may come back from Health.
-    func lookAtPermission() {
-        Task { await update() }
-        look()
     }
 
     /// All that was due then has been tried.
@@ -154,7 +155,7 @@ final class HealthWriter {
 
     private func pass() async {
         await update()
-        guard let own = own(), !facts.allowed.isEmpty, mayTry else { return }
+        guard state.isOn, let own = own(), !facts.allowed.isEmpty, mayTry else { return }
         do throws(HealthRefusal) {
             try await writeLog(own)
             if facts.allowed.contains(.glucose) { try await writeGlucose(own) }

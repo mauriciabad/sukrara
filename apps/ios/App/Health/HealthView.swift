@@ -1,0 +1,102 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SwiftUI
+import UIKit
+
+/// Settings › Apple Health: whether your glucose, insulin and carbs go in, what of them, and the way to Health, where they are allowed,
+/// seen and deleted.
+struct HealthView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var problem: Problem?
+
+    var body: some View {
+        EveryMinute { now in
+            List {
+                if let facts = model.doors.health.facts {
+                    let lock = model.source.healthLock
+                    if let need = Words.healthNeed(facts, lock) { allow(need) }
+                    theSwitch(facts, lock, now)
+                    if facts.isOn, lock == nil, !facts.allowed.isEmpty { kinds(facts, now) }
+                }
+                Section {
+                    Button {
+                        openHealth()
+                    } label: {
+                        Text(.health("Open Health"))
+                    }
+                } footer: {
+                    Text(
+                        .health(
+                            "When you turn it on, your last 30 days go in first. What you change or delete in Sukrara changes in Health too. LO and HI have no number and stay out.\n\nTurn it off and nothing more goes in. What is there stays until you delete it in Health."
+                        ))
+                }
+            }
+        }
+        .navigationTitle(Text(.health("Apple Health")))
+        .navigationBarTitleDisplayMode(.inline)
+        .problemAlert($problem)
+    }
+
+    /// Only Health can change it: iOS asks each thing once.
+    private func allow(_ need: LocalizedStringResource) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(need).font(.headline)
+                Text(.health("In Health, tap your picture, then Apps, then Sukrara, and turn on what may go in."))
+            }
+            .accessibilityElement(children: .combine)
+            Button {
+                openHealth()
+            } label: {
+                Text(.health("Open Health"))
+            }
+        }
+    }
+
+    private func theSwitch(_ facts: HealthFacts, _ lock: HealthLock?, _ now: Date) -> some View {
+        Section {
+            AskedToggle(isOn: facts.isOn, problem: $problem) { isOn in
+                switch await model.doors.health.set(on: isOn) {
+                case .success, .failure(.notAllowed): nil  // the page says it
+                case .failure(let why): Problem(doing: .settings, why: why)
+                }
+            } label: {
+                Text(.health("Write to Apple Health"))
+                if let line = Words.underHealthSwitch(facts, lock, now: now) { Text(verbatim: line) }
+            }
+            // off it can always be turned
+            .greyed(facts.isOn ? nil : why(facts, lock))
+        } footer: {
+            Text(.health("Your glucose, insulin and carbs, for the Health app and the apps you let read them there."))
+        }
+    }
+
+    private func why(_ facts: HealthFacts, _ lock: HealthLock?) -> Greyed? {
+        if let lock { return Greyed(reason: Words.why(lock)) }
+        return .unless(!facts.isBlocked, .health("This iPhone is managed, and lets no app use Health"))
+    }
+
+    private func kinds(_ facts: HealthFacts, _ now: Date) -> some View {
+        Section {
+            ForEach(HealthKind.allCases, id: \.self) { kind in
+                LabeledContent {
+                    Text(verbatim: Words.health(facts, kind, now: now))
+                } label: {
+                    Text(Words.name(kind))
+                }
+            }
+        } header: {
+            Text(.health("Last Written"))
+        }
+    }
+
+    private func openHealth() {
+        // Health has no documented address; where this one leads nowhere, Sukrara's page in Settings
+        guard let health = URL(string: "x-apple-health://") else { return }
+        openURL(health) { isOpen in
+            if !isOpen, let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+        }
+    }
+}

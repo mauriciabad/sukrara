@@ -233,7 +233,8 @@ struct HealthTests {
         #expect(world.writer.facts.state == .refused)
         // allowed in Health since: the note goes, and the switch is the person's
         world.store.now = [.glucose]
-        await world.writer.begin()
+        world.writer.cameToFront()
+        await world.writer.settled()
         #expect(world.writer.facts.state == .off)
     }
 
@@ -337,7 +338,7 @@ private final class HealthWorld {
 
     private func make() {
         writer = HealthWriter(
-            store: store, files: (folder.appending(path: "health.json"), folder.appending(path: "health-log.json")),
+            store: store, files: (JSONFileStore(url: file("health")), JSONFileStore(url: file("health-log"))),
             clock: clock,
             own: { [unowned self] in
                 isOwn
@@ -362,10 +363,10 @@ private final class HealthWorld {
         await writer.settled()
     }
 
+    private func file(_ name: String) -> URL { folder.appending(path: "\(name).json", directoryHint: .notDirectory) }
+
     func forgetAll() {
-        for name in ["health.json", "health-log.json"] {
-            try? FileManager.default.removeItem(at: folder.appending(path: name))
-        }
+        for name in ["health", "health-log"] { try? FileManager.default.removeItem(at: file(name)) }
     }
 
     func put(_ new: Reading...) {
