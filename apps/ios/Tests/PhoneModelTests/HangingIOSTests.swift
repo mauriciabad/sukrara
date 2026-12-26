@@ -244,19 +244,28 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
         #expect(ios.rings == ["a", "b"])
     }
 
-    /// *Unlock your iPhone* comes then, as the app ends: it stands in no ring's place, and after the unlock it goes from the Lock Screen.
-    @Test func whatIsGivenAtTheEndTakesNoSeat() async {
+    /// *Unlock your iPhone* comes then, as the app ends: it stands in no ring's place, none stands in its later, and after the unlock it
+    /// goes, shown or not yet.
+    @Test(arguments: [true, false]) func whatIsGivenAtTheEndTakesNoSeat(isShown: Bool) async {
         let ios = MadeUpNotes()
         defer { try? FileManager.default.removeItem(at: file) }
-        let before = Seats(center: ios, file: file)
+        func seats(_ file: URL?) -> Seats { Seats(center: ios, file: file, ends: ["unlock"]) }
+        let before = seats(file)
         _ = await before.add([note("a"), note("b"), note("c")], inPlaceOf: [])
         before.takeAway(["b"])
-        Seats(center: ios, file: nil).addAtTheEnd(note("unlock")) {}
-        #expect(ios.rings == ["a", "c"] && ios.toCome.contains { $0.content.title == "unlock" })
-        ios.fire("unlock")
-        #expect(ios.shown.count == 1)
-        Seats(center: ios, file: file).takeAway(["unlock"])
-        #expect(ios.shown.isEmpty && ios.rings == ["a", "c"])
+        for ring in ["d", "e"] {
+            let rings = ios.rings
+            seats(nil).addAtTheEnd(note("unlock")) {}
+            #expect(ios.rings == rings && ios.toCome.contains { $0.content.title == "unlock" })
+            if isShown { ios.fire("unlock") }
+            #expect(ios.shown.count == (isShown ? 1 : 0))
+            let after = seats(file)
+            after.takeAway(["unlock"])
+            #expect(ios.shown.isEmpty && !ios.toCome.contains { $0.content.title == "unlock" } && ios.rings == rings)
+            _ = await after.waiting()
+            _ = await after.add([note(ring)], inPlaceOf: [])
+        }
+        #expect(ios.rings == ["a", "c", "d", "e"])
     }
 
     /// Notifications are off: only then is iOS asked to remove, elsewhere. It never answers, and what comes later isn't what it removes.

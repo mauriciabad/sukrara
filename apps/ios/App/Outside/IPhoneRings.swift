@@ -18,7 +18,8 @@ final class IPhoneRings: SystemRings {
     private init() {
         seats = Seats(
             center: center,
-            file: SourcePlaces.atLaunch.paths.appSupport.appending(path: "seats.json", directoryHint: .notDirectory))
+            file: SourcePlaces.atLaunch.paths.appSupport.appending(path: "seats.json", directoryHint: .notDirectory),
+            ends: [ClosedNotice.id, LockedStart.id])
     }
 
     /// The app's own notifications.

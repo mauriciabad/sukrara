@@ -94,7 +94,8 @@ final class MadeUpIOS: SystemRings {
 
     // MARK: the real `Seats` between Sukrara and this iPhone
 
-    /// `SUKRARA_SEATS=1 swift test`: in every test. Without it only where a test says so.
+    /// `SUKRARA_SEATS=1 swift test`: in every test. Without it only where a test says so. One can't hold then:
+    /// `theNewPlanComesBeforeTheOldOneGoes` waits for a removal, and with seats each new ring takes an old one's place instead.
     nonisolated static let isSeated = ProcessInfo.processInfo.environment["SUKRARA_SEATS"] != nil
     private var seats: Seats?
     private var desk: Desk?
@@ -108,7 +109,9 @@ final class MadeUpIOS: SystemRings {
         desk?.ios = nil
         let desk = Desk()
         desk.ios = self
-        (self.desk, seatsFile, seats) = (desk, file, Seats(center: desk, file: file))
+        (self.desk, seatsFile, seats) = (
+            desk, file, Seats(center: desk, file: file, ends: [ClosedNotice.id, LockedStart.id])
+        )
     }
     isolated deinit { if let seatsFile { try? FileManager.default.removeItem(at: seatsFile) } }
 
