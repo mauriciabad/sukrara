@@ -108,6 +108,8 @@ enum SentenceRules {
         #"question"#: #"q"#,
         #"other day"#: #"Y"#,
         #"other"#: #"X"#,
+        #"remove"#: #"d"#,
+        #"remove all"#: #"a"#,
     ]
     static let article: String = #"1(?=[^&,TEDPV])"#
     static let edits: [String] = [
@@ -115,8 +117,12 @@ enum SentenceRules {
         #"(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N))(?![GQ]|o?C)"#,
         #"(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])"#,
         #"(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)$"#,
+        #"(?<=[b=])o?(?:Io?)?[RLC](?<drop>,?zo?(?:Io?)?[RLC])$"#,
+        #"(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!,=b]+o?(?:Io?)?[RLC][,V]*$)"#,
     ]
-    static let correction: String = #"(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*[=b]?~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"#
+    static let correction: String = #"(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"#
+    static let removes: String = #"[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&V]+|$)"#
+    static let renames: String = #"(?:(?=.*[zs!b=])[,&zs!=bV]*|!o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*"#
     static let tiles: [Tile] = [
         (#"rapid"#, #"NU?[of]?(?:Io?)?R"#),
         (#"rapid"#, #"NU?[of]?Ro?I(?![o,]?N)"#),
@@ -150,7 +156,7 @@ enum SentenceRules {
     ]
     static let vetoes: [Veto] = [
         (#"question"#, #"q|^[^TEDV]*f~?N(?:[GQ]|o?C)"#, #"all"#),
-        (#"correction"#, #"[s!]|(?<!M)b"#, #"all"#),
+        (#"correction"#, #"[s!da]|(?<!M)b"#, #"all"#),
         (#"denied"#, #"z"#, #"all"#),
         (#"plan"#, #"p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)"#, #""#),
         (#"food_weight"#, #"NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)"#, #""#),
@@ -218,6 +224,7 @@ enum SentenceRules {
             (#"(#\d+) con #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\S)|$)"#, #"$1.5"#),
         ],
         words: [
+            #"remove"#: #"quita quitame quitalo quitala borra borrame borralo borrala elimina eliminalo eliminala"#,
             #"unit"#: #"unidad unidades unid uds ud u ui iu"#,
             #"rapid"#: #"rapida rapidas rapido ultrarrapida ultrarapida ultrarrapidas bolo bolos bolus prandial"#,
             #"long"#: #"lenta lentas lento basal basales"#,
@@ -252,6 +259,7 @@ enum SentenceRules {
             #"half"#: #"medio media"#,
         ],
         phrases: [
+            (#"remove all"#, #"(?:{remove}) todo"#, 0),
             (#"planEat"#, #"(?:que )?(?:me |nos |ya )?(?:voy|vamos) a (?:comer|cenar|desayunar|merendar|almorzar|zampar|tomar|beber)(?:me|nos)?"#, 0),
             (#"ago"#, #"hace (?:unos |unas |como |casi )?(?<minutes>{n}) (?:minutos?|min)"#, 0),
             (#"ago"#, #"hace (?:unas |como |casi )?(?<hours>{n}) (?:horas?|h) y media(?! unidad| racion)"#, 30),
@@ -357,6 +365,7 @@ enum SentenceRules {
             (#"(#\d+) amb #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\S)|$)"#, #"$1.5"#),
         ],
         words: [
+            #"remove"#: #"treu treume treula esborra esborram esborrala elimina"#,
             #"unit"#: #"unitat unitats uts u ui"#,
             #"rapid"#: #"rapida rapides rapid ultrarapida bol bols bolo bolus prandial"#,
             #"long"#: #"lenta lentes lent basal basals"#,
@@ -391,6 +400,7 @@ enum SentenceRules {
             #"half"#: #"mig mitja"#,
         ],
         phrases: [
+            (#"remove all"#, #"(?:{remove})(?: ho)? tot"#, 0),
             (#"planEat"#, #"(?:que )?(?:em |me |ja )?(?:vaig|anem) a (?:menjar|sopar|dinar|esmorzar|berenar|prendre|beure)(?: me)?"#, 0),
             (#"ago"#, #"fa (?:uns |unes |com |gairebe )?(?<minutes>{n}) (?:minuts?|min)"#, 0),
             (#"ago"#, #"fa (?:unes |com |gairebe )?(?<hours>{n}) (?:hora|hores|h) i mitja(?! unitat| racio)"#, 30),
@@ -482,6 +492,7 @@ enum SentenceRules {
             (#"(\d+):30(?= (?:(?:{unit}|{rapid}|{long}|{insulin})|of (?:{rapid}|{long}|{insulin}))(?!\S))"#, #"#$1.5"#),
         ],
         words: [
+            #"remove"#: #"remove delete cancel erase"#,
             #"unit"#: #"unit units u iu"#,
             #"rapid"#: #"rapid fast quick bolus boluses mealtime"#,
             #"long"#: #"long basal background"#,
@@ -514,6 +525,7 @@ enum SentenceRules {
             #"half"#: #"half"#,
         ],
         phrases: [
+            (#"remove all"#, #"(?:{remove}|clear) (?:everything|all|all of it)"#, 0),
             (#"ago"#, #"(?:about |around |like )?(?:@ )?half (?:@ )?hour ago"#, 30),
             (#"ago"#, #"(?:about |around |like )?(?<minutes>{n}) (?:minutes?|mins?) ago"#, 0),
             (#"ago"#, #"(?:about |around |like )?(?<hours>{n}) (?:hours?|h|hrs?) and (?:@ )?half ago"#, 30),

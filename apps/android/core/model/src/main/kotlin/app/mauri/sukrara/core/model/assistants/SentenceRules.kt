@@ -116,6 +116,8 @@ internal object SentenceRules {
             "question" to "q",
             "other day" to "Y",
             "other" to "X",
+            "remove" to "d",
+            "remove all" to "a",
         )
     val article =
         "1(?=[^&,TEDPV])"
@@ -125,9 +127,15 @@ internal object SentenceRules {
             "(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N))(?![GQ]|o?C)",
             "(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
             "(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)\$",
+            "(?<=[b=])o?(?:Io?)?[RLC](?<drop>,?zo?(?:Io?)?[RLC])\$",
+            "(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!,=b]+o?(?:Io?)?[RLC][,V]*\$)",
         )
     val correction =
-        "(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*[=b]?~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"
+        "(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*"
+    val removes =
+        "[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&V]+|\$)"
+    val renames =
+        "(?:(?=.*[zs!b=])[,&zs!=bV]*|!o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*"
     val tiles =
         listOf(
             Tile("rapid", "NU?[of]?(?:Io?)?R"),
@@ -163,7 +171,7 @@ internal object SentenceRules {
     val vetoes =
         listOf(
             Veto("question", "q|^[^TEDV]*f~?N(?:[GQ]|o?C)", "all"),
-            Veto("correction", "[s!]|(?<!M)b", "all"),
+            Veto("correction", "[s!da]|(?<!M)b", "all"),
             Veto("denied", "z", "all"),
             Veto("plan", "p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)", ""),
             Veto("food_weight", "NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)", ""),
@@ -232,6 +240,7 @@ internal object SentenceRules {
                 Swap("(#\\d+) con #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\\S)|\$)", "\$1.5"),
             ),
             words = mapOf(
+                "remove" to "quita quitame quitalo quitala borra borrame borralo borrala elimina eliminalo eliminala",
                 "unit" to "unidad unidades unid uds ud u ui iu",
                 "rapid" to "rapida rapidas rapido ultrarrapida ultrarapida ultrarrapidas bolo bolos bolus prandial",
                 "long" to "lenta lentas lento basal basales",
@@ -266,6 +275,7 @@ internal object SentenceRules {
                 "half" to "medio media",
             ),
             phrases = listOf(
+                Phrase("remove all", "(?:{remove}) todo", 0),
                 Phrase("planEat", "(?:que )?(?:me |nos |ya )?(?:voy|vamos) a (?:comer|cenar|desayunar|merendar|almorzar|zampar|tomar|beber)(?:me|nos)?", 0),
                 Phrase("ago", "hace (?:unos |unas |como |casi )?(?<minutes>{n}) (?:minutos?|min)", 0),
                 Phrase("ago", "hace (?:unas |como |casi )?(?<hours>{n}) (?:horas?|h) y media(?! unidad| racion)", 30),
@@ -373,6 +383,7 @@ internal object SentenceRules {
                 Swap("(#\\d+) amb #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\\S)|\$)", "\$1.5"),
             ),
             words = mapOf(
+                "remove" to "treu treume treula esborra esborram esborrala elimina",
                 "unit" to "unitat unitats uts u ui",
                 "rapid" to "rapida rapides rapid ultrarapida bol bols bolo bolus prandial",
                 "long" to "lenta lentes lent basal basals",
@@ -407,6 +418,7 @@ internal object SentenceRules {
                 "half" to "mig mitja",
             ),
             phrases = listOf(
+                Phrase("remove all", "(?:{remove})(?: ho)? tot", 0),
                 Phrase("planEat", "(?:que )?(?:em |me |ja )?(?:vaig|anem) a (?:menjar|sopar|dinar|esmorzar|berenar|prendre|beure)(?: me)?", 0),
                 Phrase("ago", "fa (?:uns |unes |com |gairebe )?(?<minutes>{n}) (?:minuts?|min)", 0),
                 Phrase("ago", "fa (?:unes |com |gairebe )?(?<hours>{n}) (?:hora|hores|h) i mitja(?! unitat| racio)", 30),
@@ -500,6 +512,7 @@ internal object SentenceRules {
                 Swap("(\\d+):30(?= (?:(?:{unit}|{rapid}|{long}|{insulin})|of (?:{rapid}|{long}|{insulin}))(?!\\S))", "#\$1.5"),
             ),
             words = mapOf(
+                "remove" to "remove delete cancel erase",
                 "unit" to "unit units u iu",
                 "rapid" to "rapid fast quick bolus boluses mealtime",
                 "long" to "long basal background",
@@ -532,6 +545,7 @@ internal object SentenceRules {
                 "half" to "half",
             ),
             phrases = listOf(
+                Phrase("remove all", "(?:{remove}|clear) (?:everything|all|all of it)", 0),
                 Phrase("ago", "(?:about |around |like )?(?:@ )?half (?:@ )?hour ago", 30),
                 Phrase("ago", "(?:about |around |like )?(?<minutes>{n}) (?:minutes?|mins?) ago", 0),
                 Phrase("ago", "(?:about |around |like )?(?<hours>{n}) (?:hours?|h|hrs?) and (?:@ )?half ago", 30),

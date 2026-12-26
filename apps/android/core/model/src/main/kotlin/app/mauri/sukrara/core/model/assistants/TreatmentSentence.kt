@@ -15,12 +15,14 @@ import kotlin.math.max
 
 /** What a sentence said ([TreatmentSentence.read]). */
 data class Said(
-    /** What was understood, in the order it was said, at most one per kind: what a form is filled in with. */
+    /** What was understood, in the order it was said, at most one per kind: a form sets these kinds, and leaves the others as they are. */
     val treatments: List<SaidTreatment>,
     /** Null: every word was explained and nothing is odd. Only then may a sentence ever be logged without the person seeing the form. */
     val unclear: Unclear?,
-    /** The amounts take the place of what was said or logged before (*no, eran 9*). */
+    /** It is about what was there before (*no, eran 9*, *quita la rápida*). A treatment without a time keeps the one the form has. */
     val corrects: Boolean = false,
+    /** The kinds the form empties first: *no, 18 de lenta* over 18 of rapid takes the rapid away. */
+    val removes: Set<TreatmentKind> = emptySet(),
 )
 
 data class SaidTreatment(
@@ -66,6 +68,7 @@ enum class Why(val id: String) {
     FoodWeight("food_weight"),
     Each("each"),
     Twice("twice"),
+    SameAmount("same_amount"),
     Limit("limit"),
     Time("time"),
     Unknown("unknown"),
@@ -93,7 +96,7 @@ object TreatmentSentence {
 
     /**
      * [language]: one of [LANGUAGES], with a region or not (`es-ES`). [before]: what the form holds or was logged last, which *no, eran 9*
-     * corrects.
+     * corrects; without it there is nothing to correct.
      */
     fun read(
         text: String,
@@ -130,6 +133,8 @@ private val NUMBER = Regex(SentenceRules.number)
 private val ARTICLE = Regex(SentenceRules.article)
 private val EDITS = SentenceRules.edits.map(::Regex)
 private val CORRECTION = Regex(SentenceRules.correction)
+private val REMOVES = Regex(SentenceRules.removes)
+private val RENAMES = Regex(SentenceRules.renames)
 private val TILES = SentenceRules.tiles.map { it.kind to Regex(it.pattern) }
 private val VETOES = SentenceRules.vetoes.map { it to Regex(it.pattern) }
 
@@ -154,15 +159,17 @@ private class SentenceReader(code: String) {
     init {
         val byClass = classes.entries.groupBy({ it.value }, { it.key }).mapValues { it.value.joinToString("|") }
         val named = listOf("rapid", "long", "insulin", "carbs", "grams", "ration", "unit").mapNotNull(byClass::get).joinToString("|")
-        macros = mapOf(
-            "n" to "(?:#\\d[\\d.]*(?!\\S)|@)",
-            "g" to "#\\d[\\d.]*(?!\\S)",
-            "h" to "(?:#\\d[\\d.]*(?!\\S)|@|\\d+[:.]\\d\\d)",
-            "part" to rules.part,
-            "moving" to rules.moving,
-            // the number before it is no amount: no unit or kind follows, or one with a number of its own
-            "free" to "(?! (?:(?:${byClass["of"]}) )?(?:$named)(?!\\S)(?! #))",
-        ) + byClass
+        val own =
+            mapOf(
+                "n" to "(?:#\\d[\\d.]*(?!\\S)|@)",
+                "g" to "#\\d[\\d.]*(?!\\S)",
+                "h" to "(?:#\\d[\\d.]*(?!\\S)|@|\\d+[:.]\\d\\d)",
+                "part" to rules.part,
+                "moving" to rules.moving,
+                // the number before it is no amount: no unit or kind follows, or one with a number of its own
+                "free" to "(?! (?:(?:${byClass["of"]}) )?(?:$named)(?!\\S)(?! #))",
+            )
+        macros = byClass + own
         rewrite = rules.rewrite.map { whole(it.from) to it.to }
         amounts = rules.amounts.map { whole(it.from) to it.to }
         phrases = (rules.phrases + SentenceRules.phrases).map { it to whole(it.pattern) }
@@ -294,8 +301,10 @@ private class SentenceReading(
     private val said: String,
     private val now: LocalDateTime,
     private val usual: UsualAmounts,
-    private val before: List<SaidTreatment>,
+    before: List<SaidTreatment>,
 ) {
+    /** What the form still holds. */
+    private var form = before
     private var tokens = reader.tokens(said)
     private val letters get() = tokens.letters()
     private var unclear: Unclear? = null
@@ -305,13 +314,34 @@ private class SentenceReading(
     }
 
     fun result(): Said {
+        val nothingBefore = form.isEmpty()
         EDITS.forEach(::edit)
-        val corrects = CORRECTION.matches(letters)
-        if (corrects) tokens = tokens.filter { it.letter !in "zs!=btV" }
-        val s = letters
+        val removed = removed() ?: return cantTell()
+        form = form.filter { it.kind !in removed }
+        if (removed.isNotEmpty() && tokens.isEmpty()) return Said(emptyList(), null, true, removed)
+        if (!nothingBefore) RENAMES.matchEntire(letters)?.let { return renamed(it) }
+        val amounts = CORRECTION.matches(letters)
+        if (amounts) tokens = tokens.filter { it.letter !in "zs!=btV" }
+        val treatments = treatments(letters, amounts)
+        val corrects = amounts || removed.isNotEmpty()
+        if (corrects && nothingBefore) unclear(Why.Correction)
+        if (!corrects && isTheOthers(treatments)) unclear(Why.SameAmount)
+        if (!corrects || nothingBefore) return Said(treatments, unclearOr(treatments), corrects)
+        // a correction is taken whole or not at all
+        val replaced = if (amounts) replaced(treatments) else emptySet()
+        if (replaced == null || unclear != null) return cantTell()
+        return Said(treatments, unclearOr(treatments), true, removed + replaced - treatments.map { it.kind }.toSet())
+    }
+
+    private fun cantTell() = Said(emptyList(), unclear ?: Unclear(Why.Correction), true)
+
+    private fun unclearOr(treatments: List<SaidTreatment>) = unclear ?: Unclear(Why.Odd).takeIf { treatments.any { it.odd != null } }
+
+    private fun treatments(s: String, corrects: Boolean): List<SaidTreatment> {
         if (s.none { it in "N1qzpY" }) {
             val strange = '?' in s
-            unclear(if (strange) Why.Unknown else if (s.any { it in "RLICGQ" }) Why.NoAmount else Why.Nothing, own { it in if (strange) "?" else "RLICGQ" })
+            val about = if (strange) "?" else "RLICGQ"
+            unclear(if (strange) Why.Unknown else if (s.any { it in about }) Why.NoAmount else Why.Nothing, own { it in about })
         }
         var leaves = ""
         for ((veto, regex) in VETOES) {
@@ -321,20 +351,75 @@ private class SentenceReading(
         }
         val way = lay(s, corrects)
         if (way.gaps.isNotEmpty() || way.sure != way.maybe) {
-            val left = way.gaps + (way.maybe - way.sure).map { it.at }
+            val left = (way.gaps + (way.maybe - way.sure).map { it.at }).sorted()
             val c = left.map { s[it] }
-            unclear(if ('N' in c || '1' in c) Why.Kind else if (c.any { it in "RLICGQ" }) Why.NoAmount else Why.Unknown, left.sorted().joinToString(" ") { own(it..it) })
+            val why = if ('N' in c || '1' in c) Why.Kind else if (c.any { it in "RLICGQ" }) Why.NoAmount else Why.Unknown
+            unclear(why, left.joinToString(" ") { own(it..it) })
         }
         val entries = way.sure.sortedBy { it.at }
         val times = times(s, entries)
-        val found = if (leaves == "all") emptyList() else entries.mapNotNull { e -> treatment(e, s, times[e]) }.filter { leaves != "carbs" || it.kind != TreatmentKind.Carbs }
-        val twice = found.groupBy { it.kind }.filterValues { it.size > 1 }.keys
-        if (twice.isNotEmpty()) unclear(Why.Twice)
-        val treatments = found.filter { it.kind !in twice }
-        if (corrects && before.isEmpty()) unclear(Why.Correction)
-        if (treatments.isEmpty()) unclear(Why.Nothing)
-        if (treatments.any { it.odd != null }) unclear(Why.Odd)
-        return Said(treatments, unclear, corrects)
+        if (leaves == "all") return emptyList()
+        val found = entries.mapNotNull { treatment(it, s, times[it]) }.filter { leaves != "carbs" || it.kind != TreatmentKind.Carbs }
+        val out = found.filter { t -> found.count { it.kind == t.kind } == 1 }
+        if (out.size < found.size) unclear(Why.Twice)
+        if (out.isEmpty()) unclear(Why.Nothing)
+        return out
+    }
+
+    /** *Quita la rápida*, *borra los 9*, *quita todo*, at the start: the kinds it takes from the form; null = can't tell. */
+    private fun removed(): Set<TreatmentKind>? {
+        val m = REMOVES.matchAt(letters, 0) ?: return emptySet()
+        val kind = REMOVES.group(m, "kind")?.value
+        val amount = REMOVES.group(m, "amount")?.let { tokens[it.range.first].value }
+        val all = REMOVES.group(m, "all") != null
+        val gone = form.filter { (kind == null || isKind(it.kind, kind)) && (amount == null || it.amount == amount) }
+        if (gone.isEmpty() || gone.size > 1 && !all) return null
+        tokens = tokens.drop(m.value.length)
+        return gone.map { it.kind }.toSet()
+    }
+
+    private fun isKind(kind: TreatmentKind, letter: String) =
+        when (kind) {
+            TreatmentKind.RapidInsulin -> letter in "RI"
+            TreatmentKind.LongInsulin -> letter in "LI"
+            else -> letter == "C"
+        }
+
+    /** *No, de lenta*: the same amount, of the other kind. */
+    private fun renamed(m: MatchResult): Said {
+        val kind = KINDS.first { isKind(it, RENAMES.group(m, "kind")!!.value) }
+        val from = RENAMES.group(m, "from")?.value
+        val others = form.filter { it.kind != kind && (from == null || isKind(it.kind, from)) }
+        val was = (if (kind == TreatmentKind.Carbs) others else others.filter { isInsulin(it.kind) }.ifEmpty { others }).singleOrNull()
+        if (was == null || form.any { it.kind == kind }) return cantTell()
+        val said = treatment(kind, was.amount, most(kind))?.takeIf { it.amount == was.amount } ?: return cantTell()
+        return Said(listOf(said), unclearOr(listOf(said)), true, setOf(was.kind))
+    }
+
+    /** The kinds of the form that [said] takes the place of, when it doesn't name them; null = can't tell, so nothing changes. */
+    private fun replaced(said: List<SaidTreatment>): Set<TreatmentKind>? {
+        val (again, kept) = form.partition { f -> said.any { it.kind == f.kind } }
+        if (kept.isEmpty()) return emptySet()
+        // what was put right is what another one holds: both can't be true
+        val moved = said.filter { s -> again.any { it.kind == s.kind && it.amount != s.amount } && kept.any { it.amount == s.amount } }
+        if (moved.isNotEmpty()) return null
+        return said.filter { s -> again.none { it.kind == s.kind } }.fold(emptySet<TreatmentKind>()) { out, new ->
+            val same = kept.filter { it.amount == new.amount && it.kind !in out }
+            when {
+                same.size == 1 -> out + same.single().kind
+                same.isEmpty() && again.any { it.amount == new.amount } -> out
+                form.size == 1 && said.size == 1 && isInsulin(new.kind) && isInsulin(kept.single().kind) -> setOf(kept.single().kind)
+                else -> return null
+            }
+        }
+    }
+
+    private fun isInsulin(kind: TreatmentKind) = kind != TreatmentKind.Carbs
+
+    /** The form holds this very amount of the other insulin, and the sentence doesn't say that it corrects it. */
+    private fun isTheOthers(said: List<SaidTreatment>): Boolean {
+        val kept = form.filter { f -> isInsulin(f.kind) && said.none { it.kind == f.kind } }
+        return said.any { isInsulin(it.kind) && it.amount in kept.map(SaidTreatment::amount) }
     }
 
     /** *10, no, perdón, 12*: the second amount takes the first one's place. */
@@ -366,7 +451,8 @@ private class SentenceReading(
                 add(i + m.value.length, if (kind.isEmpty()) null else Entry(s.indexOf('N', i), kind, 'Q' in m.value))
             }
             val best = options.filter { it.cost == options.minOf(Way::cost) }
-            ways[i] = Way(best[0].cost, best.map { it.sure }.reduce(Set<Entry>::intersect), best.flatMap { it.maybe }.toSet(), best.flatMap { it.gaps }.toSet())
+            val sure = best.map { it.sure }.reduce(Set<Entry>::intersect)
+            ways[i] = Way(best[0].cost, sure, best.flatMap { it.maybe }.toSet(), best.flatMap { it.gaps }.toSet())
         }
         return ways[0]!!
     }
@@ -403,26 +489,34 @@ private class SentenceReading(
             when (e.name) {
                 "long" -> TreatmentKind.LongInsulin
                 "carbs" -> TreatmentKind.Carbs
-                "before" -> before.singleOrNull()?.kind ?: return null.also { unclear(Why.Correction, own(e.at..e.at)) }
+                "before" -> form.singleOrNull()?.kind ?: return null.also { unclear(Why.Correction, own(e.at..e.at)) }
                 else -> TreatmentKind.RapidInsulin
             }
-        val carbs = kind == TreatmentKind.Carbs
-        val amount = if (carbs) floor(value + 0.5) else floor(value * 10 + 0.5) / 10
-        if (amount <= 0 || value > if (carbs) SentenceRules.carbs else SentenceRules.insulin) {
-            return null.also { unclear(Why.Limit, own(e.at..e.at)) }
-        }
-        if (e.name in setOf("insulin", "bare") && isUsual(usual.long, amount) && !isUsual(usual.rapid, amount)) {
+        val said = treatment(kind, value, if (e.name == "bare") SentenceRules.oddBareInsulin else most(kind, bareGrams(e.at, s)))
+        if (said == null) unclear(Why.Limit, own(e.at..e.at))
+        if (said != null && e.name in setOf("insulin", "bare") && isUsual(usual.long, said.amount) && !isUsual(usual.rapid, said.amount)) {
             return null.also { unclear(Why.Kind, own(e.at..e.at)) }
         }
-        val most =
-            when {
-                e.name == "bare" -> SentenceRules.oddBareInsulin
-                kind == TreatmentKind.RapidInsulin -> SentenceRules.oddRapid
-                kind == TreatmentKind.LongInsulin -> SentenceRules.insulin
-                s.getOrNull(e.at + 1) == 'G' && s.getOrNull(e.at + 2) !in setOf('C', 'o') -> SentenceRules.oddBareGrams
-                else -> SentenceRules.oddCarbs
-            }
-        return SaidTreatment(kind, amount, time?.let(::time), odd(kind, amount) ?: OddAmount.Far.takeIf { amount > most })
+        return said?.copy(time = time?.let(::time))
+    }
+
+    /** *45 gramos*, without a word of what. */
+    private fun bareGrams(at: Int, s: String) = s.getOrNull(at + 1) == 'G' && s.getOrNull(at + 2) !in setOf('C', 'o')
+
+    /** What nobody is likely to take at once. */
+    private fun most(kind: TreatmentKind, bareGrams: Boolean = false) =
+        when (kind) {
+            TreatmentKind.RapidInsulin -> SentenceRules.oddRapid
+            TreatmentKind.LongInsulin -> SentenceRules.insulin
+            else -> if (bareGrams) SentenceRules.oddBareGrams else SentenceRules.oddCarbs
+        }
+
+    /** As the form rounds and limits it; null = not possible. */
+    private fun treatment(kind: TreatmentKind, value: Double, most: Double): SaidTreatment? {
+        val carbs = kind == TreatmentKind.Carbs
+        val amount = if (carbs) floor(value + 0.5) else floor(value * 10 + 0.5) / 10
+        if (amount <= 0 || value > if (carbs) SentenceRules.carbs else SentenceRules.insulin) return null
+        return SaidTreatment(kind, amount, odd = odd(kind, amount) ?: OddAmount.Far.takeIf { amount > most })
     }
 
     private fun isUsual(known: List<Double>, amount: Double) =
@@ -481,5 +575,6 @@ private class SentenceReading(
 
     private companion object {
         const val HALF_DAY = 720
+        val KINDS = listOf(TreatmentKind.RapidInsulin, TreatmentKind.LongInsulin, TreatmentKind.Carbs)
     }
 }

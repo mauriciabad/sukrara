@@ -10,7 +10,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -28,11 +27,12 @@ class TreatmentSentenceTest {
 
     private val kinds = mapOf("rapid" to TreatmentKind.RapidInsulin, "long" to TreatmentKind.LongInsulin, "carbs" to TreatmentKind.Carbs)
 
-    private fun cases(doc: JsonObject) = doc.getValue("sets").jsonArray.flatMap { it.jsonObject.getValue("cases").jsonArray }.map { it.jsonObject }
+    private fun cases(doc: JsonObject) =
+        doc.getValue("sets").jsonArray.flatMap { it.jsonObject.getValue("cases").jsonArray }.map { it.jsonObject }
 
     private fun read(doc: JsonObject, c: JsonObject): Said {
         fun amounts(key: String) = c["usual"]?.jsonObject?.get(key)?.jsonArray?.map { it.jsonPrimitive.double }.orEmpty()
-        val before = (c["before"] ?: doc["before"].takeIf { "corrects" in c })?.jsonArray.orEmpty()
+        val before = c["before"]?.jsonArray.orEmpty()
         return TreatmentSentence.read(
             c.text("t")!!,
             c.text("l")!!,
@@ -53,9 +53,35 @@ class TreatmentSentenceTest {
         return kinds.entries.first { it.value == s.kind }.key + " " + s.amount + time
     }
 
-    private fun wanted(e: JsonArray) = e.map { it.jsonArray }.map { x -> (listOf(x[0].jsonPrimitive.content, x[1].jsonPrimitive.double) + x.drop(2).map { it.jsonPrimitive.content }).joinToString(" ") }
+    private fun wanted(e: JsonArray) =
+        e.map { it.jsonArray }.map { x ->
+            val amount = x[1].jsonPrimitive.double
+            (listOf(x[0].jsonPrimitive.content, amount) + x.drop(2).map { it.jsonPrimitive.content }).joinToString(" ")
+        }
 
-    private fun got(said: Said, doc: JsonObject, c: JsonObject) = LocalDateTime.parse(c.text("now") ?: doc.text("now")).let { now -> said.treatments.map { written(it, now) } }
+    private fun got(said: Said, doc: JsonObject, c: JsonObject): List<String> {
+        val now = LocalDateTime.parse(c.text("now") ?: doc.text("now"))
+        return said.treatments.map { written(it, now) }
+    }
+
+    /** Clear, and exactly the treatments of the case. */
+    private fun isRight(said: Said, doc: JsonObject, c: JsonObject): Boolean {
+        val e = c.getValue("e")
+        return said.unclear == null && e is JsonArray && got(said, doc, c) == wanted(e) && said.corrects == ("corrects" in c)
+    }
+
+    /** All of what came back, in the words of a case. */
+    private fun full(said: Said, doc: JsonObject, c: JsonObject): List<Any?> {
+        fun name(kind: TreatmentKind) = kinds.entries.first { it.value == kind }.key
+        val odd = said.treatments.filter { it.odd != null }.associate { name(it.kind) to it.odd!!.id }
+        return listOf(got(said, doc, c), said.unclear?.why?.id, said.corrects, said.removes.map(::name).sorted(), odd)
+    }
+
+    private fun wantedInFull(c: JsonObject): List<Any?> {
+        val removes = c["removes"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
+        val odd = c["odd"]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content }
+        return listOf(wanted(c.getValue("e").jsonArray), c.text("why"), "corrects" in c, removes, odd)
+    }
 
     @Test
     fun `every sentence of the sets says what its case says`() {
@@ -63,9 +89,8 @@ class TreatmentSentenceTest {
         val wrong =
             cases(doc).mapNotNull { c ->
                 val said = read(doc, c)
-                val e = c.getValue("e")
-                val right = if (e is JsonPrimitive || "asks" in c) said.unclear != null else said.unclear == null && got(said, doc, c) == wanted(e.jsonArray) && said.corrects == ("corrects" in c)
-                if (right) null else "${c.text("l")} ${c.text("t")}: $said, not $e"
+                val right = if (c["e"] is JsonPrimitive || "asks" in c) said.unclear != null else isRight(said, doc, c)
+                if (right) null else "$c: $said"
             }
         assertEquals("", wrong.joinToString("\n"))
     }
@@ -76,12 +101,8 @@ class TreatmentSentenceTest {
         val wrong =
             cases(doc).mapNotNull { c ->
                 val said = read(doc, c)
-                val odd = c["odd"]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content }
-                val right =
-                    got(said, doc, c) == wanted(c.getValue("e").jsonArray) && said.unclear?.why?.id == c.text("why") &&
-                        (c.text("words") == null || said.unclear?.words == c.text("words")) && said.corrects == (c["corrects"]?.jsonPrimitive?.boolean ?: false) &&
-                        said.treatments.filter { it.odd != null }.associate { t -> kinds.entries.first { it.value == t.kind }.key to t.odd!!.id } == odd
-                if (right) null else "${c.text("l")} ${c.text("t")}: $said"
+                val right = full(said, doc, c) == wantedInFull(c) && ("words" !in c || said.unclear?.words == c.text("words"))
+                if (right) null else "$c: $said"
             }
         assertEquals("", wrong.joinToString("\n"))
     }
@@ -94,8 +115,7 @@ class TreatmentSentenceTest {
         for (c in cases(doc)) {
             val said = read(doc, c)
             if (said.unclear != null) continue
-            val e = c.getValue("e")
-            assertTrue("${c.text("t")}: $said, not $e", e is JsonArray && got(said, doc, c) == wanted(e) && said.corrects == ("corrects" in c))
+            assertTrue("$c: $said", isRight(said, doc, c))
             right.merge(c.text("l")!!, 1, Int::plus)
         }
         val reads = doc.getValue("reads").jsonObject.mapValues { it.value.jsonPrimitive.int }

@@ -41,6 +41,7 @@
   ["(#\\d+) amb #5(?= (?:{unit}|de (?:{rapid}|{long}|{insulin}))(?!\\S)|$)", "$1.5"]
  ],
  "words": {
+  "remove": "treu treume treula esborra esborram esborrala elimina",
   "unit": "unitat unitats uts u ui",
   "rapid": "rapida rapides rapid ultrarapida bol bols bolo bolus prandial",
   "long": "lenta lentes lent basal basals",
@@ -75,6 +76,7 @@
   "half": "mig mitja"
  },
  "phrases": [
+  ["remove all", "(?:{remove})(?: ho)? tot"],
   ["planEat", "(?:que )?(?:em |me |ja )?(?:vaig|anem) a (?:menjar|sopar|dinar|esmorzar|berenar|prendre|beure)(?: me)?"],
   ["ago", "fa (?:uns |unes |com |gairebe )?(?<minutes>{n}) (?:minuts?|min)"],
   ["ago", "fa (?:unes |com |gairebe )?(?<hours>{n}) (?:hora|hores|h) i mitja(?! unitat| racio)", 30],

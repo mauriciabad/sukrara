@@ -30,15 +30,19 @@
   ["rapid", "novo rapid"],
   ["skip", "{n} (?:mgdl|mmol|mmoll|mg)"]
  ],
- "letters": {"half": "H", "unit": "U", "rapid": "R", "long": "L", "insulin": "I", "carbs": "C", "grams": "G", "ration": "Q", "took": "T", "take": "P", "ate": "E", "had": "D", "log": "V", "of": "o", "for": "f", "with": "w", "to": "t", "and": "&", "is": "=", "was": "b", "sorry": "s", "fix": "!", "no": "z", "about": "~", "food": "F", "sugar": "S", "meal": "M", "aux": "x", "ago": "A", "clock": "K", "when": "W", "planEat": "e", "plan": "p", "question": "q", "other day": "Y", "other": "X"},
+ "letters": {"half": "H", "unit": "U", "rapid": "R", "long": "L", "insulin": "I", "carbs": "C", "grams": "G", "ration": "Q", "took": "T", "take": "P", "ate": "E", "had": "D", "log": "V", "of": "o", "for": "f", "with": "w", "to": "t", "and": "&", "is": "=", "was": "b", "sorry": "s", "fix": "!", "no": "z", "about": "~", "food": "F", "sugar": "S", "meal": "M", "aux": "x", "ago": "A", "clock": "K", "when": "W", "planEat": "e", "plan": "p", "question": "q", "other day": "Y", "other": "X", "remove": "d", "remove all": "a"},
  "article": "1(?=[^&,TEDPV])",
  "edits": [
   "(?<![TP])(?<to>N)(?<drop>,?(?:z,?)*[s!][zs!,=b]*(?<from>N))(?=[GQ]|o?C)",
   "(?<to>N)(?<drop>U?,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N))(?![GQ]|o?C)",
   "(?<to>N)[UGQ]?(?:o?[RLICGQ])+(?<drop>,?(?:(?:z,?)*[s!][zs!,=b]*|z,)(?<from>N)U?)(?!o?[RLICGQ])",
-  "(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)$"
+  "(?<=[b=])N[UGQ]?(?:o?[RLICGQ])?(?<drop>,?zN)$",
+  "(?<=[b=])o?(?:Io?)?[RLC](?<drop>,?zo?(?:Io?)?[RLC])$",
+  "(?<=z)(?<drop>[b=]?o?(?:Io?)?[RLC],?)(?=[&,]?[zs!,=b]+o?(?:Io?)?[RLC][,V]*$)"
  ],
- "correction": "(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*[=b]?~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*",
+ "correction": "(?=[^N]*[zs!b])[zs!,&=bV]*(?:o?[RLICGQ])*[zs!,&=btV]*~?N[UGQ]?(?:o?[RLICGQ])*(?:[,&]+(?:o?[RLICGQ])*~?N[UGQ]?(?:o?[RLICGQ])*)?[,V]*",
+ "removes": "[,&zsV]*(?:(?<all>a)|d(?<amount>N)?[UGQ]?o?(?:Io?(?=[RL]))?(?<kind>[RLCI])?)(?:[,&V]+|$)",
+ "renames": "(?:(?=.*[zs!b=])[,&zs!=bV]*|!o?(?<from>[RLC])[tf])o?(?:Io?(?=[RL]))?(?<kind>[RLC])[,V]*",
  "tiles": [
   ["rapid", "NU?[of]?(?:Io?)?R"],
   ["rapid", "NU?[of]?Ro?I(?![o,]?N)"],
@@ -72,7 +76,7 @@
  ],
  "vetoes": [
   ["question", "q|^[^TEDV]*f~?N(?:[GQ]|o?C)", "all"],
-  ["correction", "[s!]|(?<!M)b", "all"],
+  ["correction", "[s!da]|(?<!M)b", "all"],
   ["denied", "z", "all"],
   ["plan", "p|P.*[KW]|[KW].*P|e.*N(?:[GQ]|o?C)", ""],
   ["food_weight", "NG(?:o(?![CS])[FM?X]?|F)|[FS?]oNG(?!o?C)", ""],
