@@ -40,8 +40,8 @@ static partial class ParentProcess
         get
         {
             try { return Path.GetFileName(Arguments()[0]).Equals(StopKeeper.HelperName, StringComparison.OrdinalIgnoreCase); }
-            // without a parent to ask, it wasn't: the helper waits until it knows that Sukrara opened
-            catch (Exception e) when (e is Win32Exception or InvalidOperationException or IndexOutOfRangeException) { return false; }
+            // without a parent to ask, it wasn't: the helper waits until it knows that Sukrara opened. Whatever Windows answers, it ends no start
+            catch (Exception) { return false; }
         }
     }
 

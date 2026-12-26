@@ -38,6 +38,9 @@ sealed class SingleInstance : IDisposable
         /// <summary>It has a source that should bring readings (<see cref="OtherVersion.IsSetUp"/>): without one it takes nobody's place
         /// at a sign-in, or nobody would alert.</summary>
         public bool IsSetUp { get; init; } = true;
+        /// <summary>It has all that the other version has. For 0.1.4 alone, which takes the time of use in <see cref="Is.LastUsed"/> for that, and
+        /// else asks before weeks of its own are replaced. Since then each keeps it with its data (<see cref="OtherVersion.HasAllOfThis"/>).</summary>
+        public bool HasItAll { get; init; }
         /// <summary>Whether Windows starts a version that can't say so itself.</summary>
         public Func<bool>? StartsWithWindows { get; init; }
         /// <summary>Closes the version that runs as this process, as its own menu does.</summary>
@@ -61,8 +64,9 @@ sealed class SingleInstance : IDisposable
     readonly EventWaitHandle ready, quitting, updating;
     /// <summary>The other version is told to give its place up.</summary>
     readonly EventWaitHandle giveUp;
-    /// <summary>Which process it is: its number, and when it started; its version, when it was last used before this run, whether it started
-    /// with Windows once it gives up its place, and when it was chosen in this run. The first versions of the website write only the first two
+    /// <summary>Which process it is: its number, and when it started; its version, 0.1.4's word for when it was last used
+    /// (<see cref="Newcomer.HasItAll"/>), whether it started with Windows once it gives up its place, and when it was last used before this run,
+    /// or chosen in it. The first versions of the website write only the first two
     /// (<see cref="Said"/>).</summary>
     readonly MemoryMappedFile who;
     /// <summary>The link the asking launch was to open: its length in bytes, then UTF-8. It goes as soon as it is read, for
@@ -78,10 +82,9 @@ sealed class SingleInstance : IDisposable
     public bool? TookOver { get; private set; }
 
     /// <summary>The person chose this one: it is the one used last, whatever starts after it.</summary>
-    public void IsUsedNow() => Write(Is.Chosen, DateTimeOffset.UtcNow.UtcTicks);
+    public void IsUsedNow() => Write(Is.Used, DateTimeOffset.UtcNow.UtcTicks);
 
-    /// <summary>What the other version had came over. For 0.1.4 alone, which reads the time of use as "all of mine is in that one", and
-    /// else asks before it is replaced; since then each keeps it with its data (<see cref="OtherVersion.HasAllOfThis"/>).</summary>
+    /// <summary>What the other version had came over (<see cref="Newcomer.HasItAll"/>).</summary>
     public void HasItAll() => Write(Is.LastUsed, DateTimeOffset.UtcNow.UtcTicks);
 
     /// <summary>What the Sukrara of <paramref name="data"/> is known by on this PC: its folder decides.</summary>
@@ -148,15 +151,16 @@ sealed class SingleInstance : IDisposable
         Write(Is.Id, process.Id);
         Write(Is.Started, process.StartTime.ToFileTimeUtc());
         Write(Is.Version, (long)me.Version);
-        Write(Is.LastUsed, me.LastUsed.UtcTicks);
+        Write(Is.LastUsed, me.HasItAll ? me.LastUsed.UtcTicks : 0);
         Write(Is.StartedWithWindows, 0);
-        Write(Is.Chosen, 0);
         Write(Is.SaidBy, Read(Is.Started));
+        Write(Is.Used, me.LastUsed.UtcTicks);
+        Write(Is.SaidMoreBy, Read(Is.Started));
         return true;
     }
 
     /// <summary>The numbers in <see cref="who"/>, in their places.</summary>
-    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, Chosen, All }
+    enum Is { Id, Started, Version, LastUsed, StartedWithWindows, SaidBy, Used, SaidMoreBy, All }
 
     /// <summary>The one whose place is taken knows that there are two versions.</summary>
     bool knowsOfTwo;
@@ -167,10 +171,8 @@ sealed class SingleInstance : IDisposable
     /// <summary>0 = it didn't say: the website's, and nobody knows when it was used.</summary>
     long Said(Is what) => KnowsOfTwo ? Read(what) : 0;
 
-    /// <summary>When the one that runs was last used, or chosen since it started. 0.1.4 doesn't say the second: what stands there is from before
-    /// its start.</summary>
-    long ItsLastUse => Math.Max(Said(Is.LastUsed),
-        Read(Is.Chosen) is var chosen && chosen >= DateTime.FromFileTimeUtc(Math.Max(0, Read(Is.Started))).Ticks ? Said(Is.Chosen) : 0);
+    /// <summary>When the one that runs was last used, or chosen since it started.</summary>
+    long ItsLastUse => Read(Is.SaidMoreBy) == Read(Is.Started) ? Read(Is.Used) : Said(Is.LastUsed);
 
     /// <summary>The one that runs is the other version.</summary>
     bool IsTheOther => Said(Is.Version) != (long)me.Version;

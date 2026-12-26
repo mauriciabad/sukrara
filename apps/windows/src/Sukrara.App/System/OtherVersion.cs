@@ -22,7 +22,7 @@ sealed class OtherVersion(Distribution version, string localAppData)
 
     /// <summary>What says something of the other one alone: its log, its updates, how it ended, what it told Windows.</summary>
     static readonly string[] itsOwn =
-        ["Logs", "updates.json", NotUsedSince, CameOver, @"Data\crash", @"Data\taskbar-entries.txt", @"Data\alert-pictures", @"Data\notification-icon.png"];
+        ["Logs", "updates.json", NotUsedSince, CameOver, LeftThere, @"Data\crash", @"Data\taskbar-entries.txt", @"Data\alert-pictures", @"Data\notification-icon.png"];
 
     /// <summary>Written while this one runs though the person used the other one last, and nobody has answered yet: when they last used this
     /// one. Its own log would say "now", and at its next start it would watch with its old settings without a word.</summary>
@@ -32,6 +32,10 @@ sealed class OtherVersion(Distribution version, string localAppData)
     /// still its last, nothing is there that isn't here. What the times of use say isn't enough: both may have been used after it, each
     /// without the other.</summary>
     internal const string CameOver = @"Data\came-over.txt";
+
+    /// <summary>Written like <see cref="CameOver"/> when the person left it where it is. The website's version leaves its data when it is
+    /// uninstalled, and then this one is the only way to it: they are asked once.</summary>
+    internal const string LeftThere = @"Data\left-there.txt";
 
     /// <summary>The sign-in that only one may have (the logic's <c>SecretName.CARELINK_SOURCE</c>).</summary>
     internal const string CareLink = @"logic\files\secure\careLinkSource.bin";
@@ -104,6 +108,9 @@ sealed class OtherVersion(Distribution version, string localAppData)
     /// one has may be nowhere else, if only what was logged while it stood in for the other. Asked before this run writes its log.</summary>
     public bool HasAllOfThis => IsNew || Moment(theirs, CameOver) == LastOpen(ours);
 
+    /// <summary>The same the other way round: nothing is there that isn't here.</summary>
+    public bool HasAllOfTheOther => Moment(ours, CameOver) == LastOpen(theirs);
+
     /// <summary>A source is set up in this one that should bring readings. Only then is it the one that a sign-in leaves in charge: one that
     /// somebody only opened once would take the place of the one that alerts, and nobody would.</summary>
     public bool IsSetUp => SetUp(ours);
@@ -154,8 +161,10 @@ sealed class OtherVersion(Distribution version, string localAppData)
     public Alone WhenAlone(DateTimeOffset lastUsed, bool byHand)
     {
         if (IsWaiting) return byHand ? Alone.AsksToBring : Alone.Brings;
-        if (!File.Exists(theirs.Settings) || !SetUp(theirs) || LastUsed(theirs) <= lastUsed) return Alone.GoesOn;
-        if (byHand) return Alone.AsksWhich;
+        if (!File.Exists(theirs.Settings) || !SetUp(theirs) || HasAllOfTheOther) return Alone.GoesOn;
+        var older = LastUsed(theirs) > lastUsed;
+        if (byHand && (older || !IsInstalled && Moment(ours, LeftThere) != LastOpen(theirs))) return Alone.AsksWhich;
+        if (!older) return Alone.GoesOn;
         // what a package starts carries its identity, so the Store's version can't start the website's
         return version == Distribution.Github && IsInstalled ? Alone.LetsIn : Alone.Tells;
     }
@@ -196,6 +205,9 @@ sealed class OtherVersion(Distribution version, string localAppData)
             StoreFiles.Attempt("what this version had stays beside its place", () => StoreFiles.Move(Before, ours.Root));
             lastUsed = LastUsed(ours);
         }
+        // or before or after them
+        if (Directory.Exists(ours.Root))
+            foreach (var beside in Beside(ours)) StoreFiles.Attempt("a part of a copy stays", () => StoreFiles.Remove(beside));
         var alone = place.TookOver != null ? Alone.GoesOn : WhenAlone(lastUsed, byHand);
         if (brings || alone == Alone.Brings || alone == Alone.AsksToBring && talk.Asks(ComesAlong, false)
             || alone == Alone.AsksWhich && talk.Asks(TakesItsHistory, true))
@@ -204,6 +216,8 @@ sealed class OtherVersion(Distribution version, string localAppData)
             if (BringOver(asksToStart: place.TookOver != true && alone != Alone.Brings)) place.HasItAll();
             else talk.Fails(StaysThere);
         }
+        else if (alone == Alone.AsksWhich)
+            StoreFiles.Attempt("it is asked once more", () => Keep(LastOpen(theirs), ours.Root, LeftThere));
         var standsIn = alone is Alone.LetsIn or Alone.Tells;
         StandsIn(standsIn ? lastUsed : null);
         // also where the PC went off before it was done
@@ -300,7 +314,7 @@ sealed class OtherVersion(Distribution version, string localAppData)
         if (new FileInfo(Path.Combine(coming, CareLink)) is not { Exists: true, Length: 0 }) return;
         if (new FileInfo(Path.Combine(ours.Root, CareLink)) is not { Exists: true, Length: > 0 }) return;
         foreach (var part in (string[])[CareLink, CareLinkKey])
-            if (File.Exists(Path.Combine(ours.Root, part))) File.Copy(Path.Combine(ours.Root, part), Path.Combine(coming, part), overwrite: true);
+            if (File.Exists(Path.Combine(ours.Root, part))) CopyFile(Path.Combine(ours.Root, part), Path.Combine(coming, part));
     }
 
     /// <summary>CareLink gives a new key for each one used: used by both, it ends the sign-in for both. So the version that is left has an empty
@@ -326,12 +340,17 @@ sealed class OtherVersion(Distribution version, string localAppData)
                 continue;
             var there = Path.Combine(to, name);
             Directory.CreateDirectory(Path.GetDirectoryName(there)!);
-            // on the disk before what this version had goes: a PC that goes off then would leave empty files
-            using var its = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var written = new FileStream(there, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            its.CopyTo(written);
-            written.Flush(flushToDisk: true);
+            CopyFile(file, there);
         }
+    }
+
+    /// <summary>On the disk before what this version had goes: a PC that goes off then would leave empty files.</summary>
+    static void CopyFile(string from, string to)
+    {
+        using var its = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var written = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None);
+        its.CopyTo(written);
+        written.Flush(flushToDisk: true);
     }
 
     /// <summary>The other version takes this one's place: it starts with Windows no more, and its setup asks for that again should
@@ -394,12 +413,12 @@ sealed class OtherVersion(Distribution version, string localAppData)
     /// <param name="lastUsed">When this one was last used.</param>
     public (string Title, string Text) WasUsedLast(DateTimeOffset lastUsed)
     {
-        var now = L10n.F($"{Its} was used after this one, and has its own history, settings and sign-ins. This one is monitoring now, with its settings of {SourceDates.Moment(lastUsed)}.");
+        var now = L10n.F($"{Its} was used after this one, and has its own history, settings and sign-ins. This one is open now, with its settings of {SourceDates.Moment(lastUsed)}.");
         if (LogicLast.Load(ours)?.MuteAllUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds()) now += " " + L10n.T("All its alerts are muted.");
         return (
             L10n.T("This isn't the Sukrara you used last"),
             now + SignInAgain + "\n\n" + (IsInstalled ? L10n.T("To go on with the other, open it.")
-                : L10n.T("The other is no longer installed, but its history is still on this PC: to bring it along, quit this one and open it again."))
+                : L10n.T("The other is no longer installed, but its history is still on this PC: to bring it along, choose Quit Sukrara in its icon's menu and open it again."))
             + "\n\n" + L10n.T("Go on with this one from now on? If you say no, it asks again the next time it starts."));
     }
 
@@ -408,7 +427,7 @@ sealed class OtherVersion(Distribution version, string localAppData)
         L10n.T("Sukrara won't start with Windows"),
         login.State is LoginItem.Status.OffInWindows or LoginItem.Status.NeedsApproval
             ? L10n.T("It's switched off in Windows' startup apps. Switch it on, or Sukrara won't start after a restart and nothing alerts you.")
-            : L10n.F($"Windows doesn't allow it: {login.LastError}. Open Sukrara yourself after each restart, or nothing alerts you."));
+            : L10n.F($"Open Sukrara yourself after each restart, or nothing alerts you. The reason: {login.LastError}"));
 
     /// <summary>Said when it couldn't.</summary>
     public (string Title, string Text) StaysThere => (

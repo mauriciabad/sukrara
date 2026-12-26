@@ -290,11 +290,11 @@ public class SingleInstanceTests
     /// started with Windows until then (null = it took nobody's place).</summary>
     Task<(bool Runs, bool? TookOver)> LaunchTheOther(
         Func<bool>? person = null, bool atSignIn = false, DateTimeOffset lastUsed = default, string? link = null,
-        FirstVersion? first = null, bool setUp = true) =>
+        FirstVersion? first = null, bool setUp = true, double turn = 0.3) =>
         Elsewhere(() =>
         {
             using var claim = SingleInstance.Claim(
-                data, () => throw new InvalidOperationException("nobody was to be asked that"), link, quick,
+                data, () => throw new InvalidOperationException("nobody was to be asked that"), link, quick with { Answer = turn },
                 _ => throw new InvalidOperationException("nothing was to be ended"),
                 new(Distribution.Store, atSignIn, lastUsed, itStartsNoMore =>
                 {
@@ -369,11 +369,11 @@ public class SingleInstanceTests
         chosen.Claim.IsUsedNow();
         Assert.Equal((false, null), await LaunchTheOther(atSignIn: true, lastUsed: today));
         Assert.Empty(opened);
-        // 0.1.4 reads the time of use as "all of mine is in that one": it changes only once that is so
+        // 0.1.4 reads the time of use as "all of mine is in that one": it is told only once that is so
         using (var who = MemoryMappedFile.OpenExisting($@"Local\{SingleInstance.NameOf(data)}.who"))
         using (var view = who.CreateViewAccessor())
         {
-            Assert.Equal(yesterday.UtcTicks, view.ReadInt64(3 * sizeof(long)));
+            Assert.Equal(0, view.ReadInt64(3 * sizeof(long)));
             chosen.Claim.HasItAll();
             Assert.True(view.ReadInt64(3 * sizeof(long)) > yesterday.UtcTicks);
         }
@@ -384,7 +384,7 @@ public class SingleInstanceTests
     [Fact]
     public async Task TwoStartsOfTheOtherVersionAskOnce()
     {
-        Website(startsWithWindows: true, lastUsed: yesterday, quitsAfter: 100);
+        Website(startsWithWindows: true, lastUsed: yesterday, quitsAfter: 500);
         using var asked = new ManualResetEventSlim();
         var first = Elsewhere(() => new Running(data, new(Distribution.Store, LastUsed: today, TakesOver: _ =>
         {
@@ -393,7 +393,8 @@ public class SingleInstanceTests
             return true;
         })));
         asked.Wait(Stop);
-        var (second, third) = (LaunchTheOther(), LaunchTheOther(atSignIn: true, lastUsed: DateTimeOffset.UtcNow.AddDays(1)));
+        var (second, third) = (
+            LaunchTheOther(turn: 10), LaunchTheOther(atSignIn: true, lastUsed: DateTimeOffset.UtcNow.AddDays(1), turn: 10));
         (await first).Claim.WhenAsked(turn => turn(), _ => { });
         Assert.Equal(((false, null), (false, null)), (await second, await third));
         Assert.Equal(1, questions);

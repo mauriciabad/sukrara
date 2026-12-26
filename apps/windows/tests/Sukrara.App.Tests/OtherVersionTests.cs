@@ -117,6 +117,7 @@ public sealed class OtherVersionTests : IDisposable
         var other = new OtherVersion(theStores ? Distribution.Store : Distribution.Github, local);
         var (before, now) = (DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(-1));
         OtherVersion.Alone Opened(bool byHand) => other.WhenAlone(OtherVersion.LastUsed(mine), byHand);
+        Install();
         void Both(OtherVersion.Alone byHand, OtherVersion.Alone byWindows) => Assert.Equal((byHand, byWindows), (Opened(true), Opened(false)));
 
         // the only one
@@ -220,7 +221,7 @@ public sealed class OtherVersionTests : IDisposable
         start.Startable = start.StartsItself = false;
         Assert.Equal([said], await start.Opened(byHand: false));
         // whoever opens it is asked, as if it had never stood in
-        Assert.Equal(["is used now", asksWhich], (await start.Opened(byHand: true)));
+        Assert.Equal(["is used now", asksWhich], await start.Opened(byHand: true));
         LastUsed(mine, DateTimeOffset.UtcNow.AddDays(-2));
         // yes: it is the one they use now
         start.Yes = true;
@@ -236,7 +237,7 @@ public sealed class OtherVersionTests : IDisposable
         var start = new Start(new OtherVersion(Distribution.Store, local), store) { StartsItself = false };
         var (muted, miniMed, open, gone) = (
             L10n.T("All its alerts are muted."), L10n.T("In this one, MiniMed has to be signed in again."), L10n.T("To go on with the other, open it."),
-            L10n.T("The other is no longer installed, but its history is still on this PC: to bring it along, quit this one and open it again."));
+            L10n.T("The other is no longer installed, but its history is still on this PC: to bring it along, choose Quit Sukrara in its icon's menu and open it again."));
         LastUsed(store, DateTimeOffset.UtcNow.AddDays(-2));
         LastUsed(website, DateTimeOffset.UtcNow.AddDays(-1));
         Install();
@@ -252,6 +253,26 @@ public sealed class OtherVersionTests : IDisposable
         // and it can: opened again by hand it asks
         Assert.Equal(["is used now", asksWhich], await start.Opened(byHand: true));
         Assert.EndsWith(miniMed, start.LastText);
+    }
+
+    /// <summary>The website's version leaves its data when it is uninstalled, and the Store's is then the only way to it: a yes to the box at a
+    /// sign-in doesn't take that way. They are asked once, when somebody opens it.</summary>
+    [Fact]
+    public async Task TheHistoryOfOneThatIsGoneIsOfferedOnce()
+    {
+        LastUsed(store, DateTimeOffset.UtcNow.AddDays(-2));
+        LastUsed(website, DateTimeOffset.UtcNow.AddDays(-1));
+        var start = new Start(new OtherVersion(Distribution.Store, local), store) { Yes = true };
+        Assert.Equal([said, "is used now"], await start.Opened(byHand: false));
+        Assert.Empty(await start.Opened(byHand: false));
+        start.Yes = false;
+        Assert.Equal(["is used now", asksWhich], await start.Opened(byHand: true));
+        Assert.Equal(["is used now"], await start.Opened(byHand: true));
+        // it was installed again and used
+        LastUsed(website, DateTimeOffset.UtcNow.AddHours(-1));
+        start.Yes = true;
+        Assert.Equal(["is used now", asksWhich, "has it all"], await start.Opened(byHand: true));
+        Assert.Equal(["is used now"], await start.Opened(byHand: true));
     }
 
     /// <summary>The place is theirs before the question: Windows may start the other one while it stands there, and that one would undo the
@@ -308,6 +329,10 @@ public sealed class OtherVersionTests : IDisposable
         Write(Path.Combine(store.Root + ".coming", "settings.json"), "half");
         Assert.Equal(["has it all"], await start.Opened(byHand: false));
         Assert.Equal("it", File.ReadAllText(store.Settings));
+        // the rest of one that was cut short goes at the next start
+        Write(Path.Combine(store.Root + ".coming", "settings.json"), "half");
+        await start.Opened(byHand: false);
+        Assert.All(OtherVersion.Beside(store), beside => Assert.False(Directory.Exists(beside)));
         // a later one, between its two moves: what this one had is beside its place
         LastUsed(store, DateTimeOffset.UtcNow.AddDays(1));
         Write(store.Settings, "mine");
@@ -371,10 +396,13 @@ public sealed class OtherVersionTests : IDisposable
         Assert.True(toStore.HasAllOfThis);
         Assert.False(toWebsite.HasAllOfThis);
         // written while the PC's clock was a year ahead: it says nothing of today
-        File.SetLastWriteTimeUtc(Path.Combine(store.Logs, "sukrara.log"), DateTime.UtcNow.AddYears(1));
-        Assert.True(toWebsite.BringOver());
-        File.SetLastWriteTimeUtc(Path.Combine(store.Logs, "sukrara.log"), DateTime.UtcNow);
+        Write(Path.Combine(website.Root, OtherVersion.CameOver), DateTimeOffset.UtcNow.AddYears(1).ToString("O"));
         Assert.False(toStore.HasAllOfThis);
+        // and where nothing is in the other that isn't here, its last use may well be a year ahead: there is nothing to choose
+        LastUsed(website, DateTimeOffset.UtcNow.AddYears(1));
+        Assert.True(toStore.BringOver());
+        LastUsed(store, DateTimeOffset.UtcNow);
+        Assert.Equal(OtherVersion.Alone.GoesOn, toStore.WhenAlone(OtherVersion.LastUsed(store), byHand: true));
     }
 
     [Fact]

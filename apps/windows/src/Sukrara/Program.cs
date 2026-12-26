@@ -45,7 +45,7 @@ static class Program
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
                 LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
-                { IsSetUp = other?.IsSetUp != false, StartsWithWindows = () => RunKey.StartsTheWebsites });
+                { IsSetUp = other?.IsSetUp != false, HasItAll = other?.HasAllOfTheOther == true, StartsWithWindows = () => RunKey.StartsTheWebsites });
             if (only is null)
             {
                 // the running Sukrara opens its window, or the link, instead. The other version monitors: the helper has nothing left to open
