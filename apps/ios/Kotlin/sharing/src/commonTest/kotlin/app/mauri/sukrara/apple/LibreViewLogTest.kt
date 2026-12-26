@@ -222,6 +222,19 @@ class LibreViewLogTest {
             assertEquals(0, site.log.size)
         }
 
+    /** The same person's glucose from somewhere else: what was logged and still waits stays here, and so does what comes. */
+    @Test
+    fun withAnotherSourceTheLogStaysHere() =
+        run {
+            on()
+            site.isThere = false
+            phone.logs(1, TreatmentKind.RapidInsulin, 4.5)
+            phone.sending.noSensor(another = false)
+            site.isThere = true
+            phone.logs(2, TreatmentKind.RapidInsulin, 8.0)
+            assertEquals(0, site.log.size)
+        }
+
     /** The Libre app has the sensor and uploads it; its person has the treatments sent beside it. */
     private suspend fun theLibreApp(type: Int = 40068, app: String = LIBRE3) {
         site.apps.getValue(app).active = THEIRS
