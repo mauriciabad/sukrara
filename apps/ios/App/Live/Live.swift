@@ -36,7 +36,7 @@ final class Live {
             exit(0)
         }
         if let line = locked.unlocked() { Libre3Source.log.add(line) }
-        let desk = SourceDesk(places: places, sensor: Libre3Source())
+        let desk = SourceDesk(places: places, sensor: Libre3Source(), hold: { ThisApp.time.take($0) })
         if places.isMadeUp {
             // made-up glucose never leaves the app: no widget, no Live Activity, no alert, and followers only over the made-up
             // relay of this computer

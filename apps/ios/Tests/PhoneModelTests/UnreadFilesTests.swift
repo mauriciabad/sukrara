@@ -119,12 +119,48 @@ struct UnreadFilesTests {
         #expect(!theirs.hasUnread, "once more after it was read, then no more")
     }
 
+    /// Neither the hub nor the desk knows at the start what is read. The hub's file comes back first: their glucose shows and *No Readings*
+    /// counts, also if the desk goes on saying nothing; and the desk's word later is about the same person: what was muted stays muted,
+    /// and the low that is up doesn't ring anew.
+    @Test(arguments: [false, true]) func theSamePersonIsNoOtherOne(_ deskSaysIt: Bool) async throws {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(60)
+        _ = await world.logic.mute(.high, minutes: 480)
+        let quiets = world.seen.alerts.quiets
+        #expect(world.notifier.rang.contains("low") && !quiets.isEmpty)
+        let file = live(world).appending(path: "source.json")
+        try lock([file], true)
+        world.endAndMakeAgain()
+        let seen = world.seen
+        world.logic.start { seen.take($0) }
+        await world.logic.settled()
+        #expect(world.seen.values.isEmpty)
+        try lock([file], false)
+        world.clock.advance(by: 11)
+        let rang = world.notifier.rang
+        await world.logic.lookAgain()
+        #expect(world.seen.values == [60] && world.seen.isReady)
+        if deskSaysIt {
+            await world.tell([
+                .source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me"),
+            ])
+            #expect(world.seen.values == [60])
+        }
+        #expect(world.notifier.rang == rang && world.seen.alerts.quiets == quiets)
+        await world.pass(minutes: 30)
+        #expect(world.notifier.rang.contains("no_data"))
+    }
+
     // MARK: whether it goes to followers
 
     private let engines = HandEngines()
 
     /// Berta follows, sharing is `isOn`, then the app is ended and `source.json` can't be read, or is `damaged`; the app starts again.
-    private func shares(_ isOn: Bool, hasCopy: Bool, damaged: Bool = false) async throws -> (LiveWorld, URL) {
+    /// `older`: what the Keychain has instead, for it refused the last choice.
+    private func shares(
+        _ isOn: Bool, hasCopy: Bool, damaged: Bool = false, older: KeptSharing? = nil
+    ) async throws -> (LiveWorld, URL) {
         let world = LiveWorld(shares: engines.shares)
         await world.start()
         engines.isFollowed()
@@ -133,6 +169,7 @@ struct UnreadFilesTests {
         await world.reading(100, minutesAgo: 9)
         let file = live(world).appending(path: "source.json")
         if !hasCopy { for one in LiveShare.accounts { engines.secrets.delete(account: one) } }
+        if let older { LiveShare.keepCopy(older, in: engines.secrets) }
         if damaged { try Data("{broken".utf8).write(to: file) } else { try lock([file], true) }
         await starts(world)
         return (world, file)
@@ -246,11 +283,9 @@ struct UnreadFilesTests {
 
     /// The Keychain refused the last choice: the file has it, and counts once it can be read. What the person says meanwhile does more.
     @Test(arguments: [false, true]) func anOlderCopyDoesntBeatTheFile(_ saysItMeanwhile: Bool) async throws {
-        let (world, file) = try await shares(false, hasCopy: true)
         var older = KeptSharing()
         older.name = "Ana"
-        LiveShare.keepCopy(older, in: engines.secrets)
-        await starts(world)
+        let (world, file) = try await shares(false, hasCopy: true, older: older)
         #expect(switched == ["goes on on Ana"])
         if saysItMeanwhile { #expect(await world.logic.sharing.set(on: true).isDone) }
         try lock([file], false)

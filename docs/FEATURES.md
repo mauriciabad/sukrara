@@ -1617,6 +1617,9 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   (`<file>.meanwhile-<unix s>`), also over a restart. The file is tried again every 10 s or more while Sukrara uses it, and at each start; then the two become
   one: every reading and entry of both, a deletion stays one, and where they differ what came later counts. The alerts start with
   nothing muted then, and a *Mute* from before doesn't come back by itself: an alert may ring once more, none is silent.
+  The iPhone's `source.json` says what is read: without it no source runs, so it is tried again after 1 s and then every 10 s,
+  also with Sukrara closed for as long as iOS lets it run, and what iOS was given for *No Readings* stays. Whoever is read then is the
+  same person as before: their mutes hold.
   What the person took away stays away: signed out, or a followed person's pump, also when the file held it. **Whom Juggluco on the
   network belongs to** (`reads.json`) is read from the folders meanwhile (`KeptHistory.inUse`): the same person goes on, and a Juggluco
   whose readings aren't theirs is asked about, one answered with *Cancel* once more. If the folders can't say it either, no Juggluco is

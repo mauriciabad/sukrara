@@ -23,6 +23,56 @@ import Testing
         return (desk, told)
     }
 
+    /// The file that says what is read can't be read as iOS starts the app (#426): it is tried again by itself, with nobody opening
+    /// Sukrara, the person hears of it if it lasts, and nothing is written over it meanwhile.
+    @Test func whatIsReadStartsOnceItsFileCanBeRead() async throws {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        sensor.isPaired = true
+        let (before, _) = await chosen(servers, sensor)
+        await before.end()
+        let support = SukraraPaths(home: servers.home).appSupport
+        let file = support.appending(path: "source.json", directoryHint: .notDirectory)
+        let kept = try Data(contentsOf: file)
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: on ? 0 : 0o644], ofItemAtPath: file.path)
+        }
+        try lock(true)
+        let (next, told, held) = (HandSensor(), Told(), Held())
+        next.isPaired = true
+        let desk = servers.desk(sensor: next, hold: { held.take(for: $0) })
+        desk.begin(told)
+        // the first look and the one a second later
+        #expect(await told.until { _ in held.taken(for: "source") == 2 })
+        #expect(!desk.isOpen && !next.isStarted && told.histories.isEmpty)
+        #expect(
+            UnreadFiles.shared.lasting(in: support, now: .now.addingTimeInterval(301)).map(\.file) == ["source.json"])
+        #expect(!(await desk.choose(.yours, .sensor).isDone))
+        try lock(false)
+        #expect(try Data(contentsOf: file) == kept)
+        #expect(await told.until { $0.history == "sensor-own" && next.isStarted })
+        #expect(told.source.kind == .sensor && told.histories == ["sensor-own"])
+        #expect(await told.until { _ in held.open(for: "source") == 0 })
+        #expect(UnreadFiles.shared.lasting(in: support, now: .distantFuture).isEmpty)
+        await desk.end()
+    }
+
+    /// A damaged one, or a later version's: nothing is chosen, and what it had isn't lost.
+    @Test func aDamagedChoiceIsCopiedAside() async throws {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let support = SukraraPaths(home: servers.home).appSupport
+        let file = support.appending(path: "source.json", directoryHint: .notDirectory)
+        let damaged = Data("{broken".utf8)
+        try StoreFiles.write(damaged, to: file)
+        let (desk, told) = (servers.desk(sensor: sensor), Told())
+        desk.begin(told)
+        #expect(await told.until { !$0.histories.isEmpty })
+        let copies = try FileManager.default.contentsOfDirectory(at: support, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("source.json.corrupt-") }
+        #expect(try copies.map { try Data(contentsOf: $0) } == [damaged])
+        #expect(await desk.choose(.yours, .sensor).isDone)
+        await desk.end()
+    }
+
     @Test func whatTheSensorSaysDuringItsFirstScanIsKept() async {
         let (servers, sensor) = (MadeUpServers(), HandSensor())
         let (desk, told) = await chosen(servers, sensor)
