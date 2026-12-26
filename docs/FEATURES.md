@@ -596,7 +596,8 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   field's name, *Lenta · hace 1 h*, where TalkBack reads it with the amount; where the name doesn't fit, the fields stand one under the other. One
   *Save* stores each at its own time, one *Undo* takes both back, and *Highs quiet for…* counts from the rapid insulin's own. Where one of them is of now
   the button says *Now*. ***Ahora* is now, whatever time the form has**: beside a dose an hour ago the field says *Hidratos · ahora*, and *no, ahora* puts the button
-  back to *Now*. What is said without a time takes the form's, on the button, as what is typed does. A time that was yesterday's has its day: *he cenado 60
+  back to *Now*. What is said without a time after such a sentence, or over a kept draft, is of now too: the hour was said of something else,
+  and goes with it (*quita la lenta*). A time set by hand is for whatever comes next. With two times each amount says its own (*Rápida · ahora*). A time that was yesterday's has its day: *he cenado 60
   gramos a las 9*, said at 8:30 am, is *Ayer 21:00*, also in a field (*Hidratos · ayer 21:00*). *Bórralo todo* takes the time away too. A correction moves
   only its field, an amount changed by hand keeps its time, and so does a form kept over the lock screen. **The time button is for all**: another
   time there, or the same one again, ends the fields' own; they are seen to lose it (the tint) and TalkBack hears *10 min ago, for all of them*. If the

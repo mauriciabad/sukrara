@@ -175,6 +175,12 @@ class TreatmentFormState(
      */
     internal val own = mutableStateMapOf<TreatmentKind, Moment>()
 
+    /** The time on the button that came with what is in the form (a sentence, a kept draft), not from the person's hand. */
+    internal var saidMoment: Moment? = null
+
+    /** So it isn't for what comes next: *18 de lenta hace una hora*, then *5 de rápida*, which is now. */
+    internal val isTimeOfOthers: Boolean get() = moment != Moment.Now && moment == saidMoment
+
     /** The form's time when [own] was filled in. */
     private var ownBeside: Moment? = null
 
@@ -186,6 +192,7 @@ class TreatmentFormState(
 
     /** One time for all once another one stands on the time button, or the same was [picked] again; true = some had their own. */
     internal fun oneTime(picked: Boolean): Boolean {
+        if (picked) saidMoment = null
         if (own.isEmpty() || (!picked && moment == ownBeside)) return false
         own.clear()
         return true
@@ -271,6 +278,7 @@ class TreatmentFormState(
         carbs = other.carbs
         note = other.note
         moment = other.moment
+        saidMoment = other.saidMoment
         ownTimes(other.own.toMap())
     }
 
@@ -287,6 +295,7 @@ class TreatmentFormState(
             siteType,
             ArrayList(start),
             ArrayList(own.map { (kind, m) -> arrayListOf(kind.name, with(MomentState.Saver) { SAVED.save(MomentState(m)) }) }),
+            isTimeOfOthers,
         )
 
     companion object {
@@ -315,6 +324,7 @@ class TreatmentFormState(
                         TreatmentKind.valueOf(kind as String) to MomentState.Saver.restore(m!!)!!.moment
                     },
                 )
+                if (it[10] as Boolean) form.saidMoment = form.moment
             }
 
         /**
@@ -859,9 +869,11 @@ private fun AmountFields(
 ) {
     val editing = form.editing
     if (editing == TreatmentKind.Note) return
-    // *Lenta · hace 1 h*: where TalkBack reads it with the amount
+    // *Lenta · hace 1 h*: where TalkBack reads it with the amount. With two times each amount says its own, *Rápida · ahora* too
+    val amounts = form.amounts()
     val name: @Composable (TreatmentKind, Int) -> String = { kind, id ->
-        listOfNotNull(stringResource(id), ownTime(form, kind, zone, now)).joinToString(" · ")
+        val shared = form.moment.takeIf { form.own.isNotEmpty() && kind in amounts }
+        listOfNotNull(stringResource(id), ownTime(form, kind, zone, now, shared)).joinToString(" · ")
     }
     val rapid = name(TreatmentKind.RapidInsulin, R.string.treatment_rapid)
     val long = name(TreatmentKind.LongInsulin, R.string.treatment_long)

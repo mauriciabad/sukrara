@@ -45,6 +45,8 @@ data class TreatmentDraft(
         TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone)).also { form ->
             val own = ownMs.map { (kind, ms) -> TreatmentKind.valueOf(kind) to Moment.of(Instant.ofEpochMilli(ms), zone) }
             form.ownTimes(own.toMap())
+            // hours old by now: not the time of what is added to it by voice
+            form.saidMoment = form.moment
         }
 
     companion object {

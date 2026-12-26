@@ -400,16 +400,59 @@ class VoiceInputTest {
             assertTrue(v.result!!.moved)
         }
 
-    /** Without a time it is as typed: the form's, on the button in sight. Nobody guesses whether *y 45 gramos* was an hour ago too. */
-    @Test fun whatIsSaidWithoutATimeTakesTheForms() =
+    /** The hour was said of the rapid insulin: what comes after it without a time is of now, and its field says so. */
+    @Test fun whatIsSaidAfterAnothersTimeHappensNow() =
         runTest {
             val v = voice()
             say(v, "6 de rápida hace una hora")
             say(v, "y 45 gramos de hidratos")
             assertEquals(listOf("6", "", "45"), amounts)
-            assertEquals(Moment.Ago(60), form.moment)
-            assertTrue(form.own.isEmpty())
+            assertEquals(Moment.Ago(60) to mapOf(TreatmentKind.Carbs to Moment.Now), form.moment to form.own.toMap())
             assertFalse(v.result!!.moved)
+        }
+
+    /** *18 de lenta hace una hora*, *5 de rápida*, *no, 6 de rápida*: the correction is of the one of now. */
+    @Test fun aCorrectionOfWhatIsOfNowStaysNow() =
+        runTest {
+            val v = voice()
+            say(v, "18 de lenta hace una hora")
+            say(v, "5 de rápida")
+            say(v, "no, 6 de rápida")
+            assertEquals(listOf("6", "18", ""), amounts)
+            assertEquals(Moment.Ago(60) to mapOf(TreatmentKind.RapidInsulin to Moment.Now), form.moment to form.own.toMap())
+        }
+
+    /** What it corrects keeps its hour, what it adds is of now. */
+    @Test fun aCorrectionThatAddsSomethingGivesItNoOldTime() =
+        runTest {
+            val v = voice()
+            say(v, "5 de rápida hace una hora")
+            say(v, "no, 6 de rápida y 30 gramos")
+            assertEquals(listOf("6", "", "30"), amounts)
+            assertEquals(Moment.Ago(60) to mapOf(TreatmentKind.Carbs to Moment.Now), form.moment to form.own.toMap())
+        }
+
+    /** The hour goes with what it was said of. */
+    @Test fun takenAwayTheTimeGoesWithIt() =
+        runTest {
+            val v = voice()
+            say(v, "18 de lenta hace una hora")
+            say(v, "5 de rápida")
+            say(v, "quita la lenta")
+            assertEquals(listOf("5", "", ""), amounts)
+            assertEquals(Moment.Now to emptyMap<TreatmentKind, Moment>(), form.moment to form.own.toMap())
+        }
+
+    /** Three hours old: what is said over it now isn't of then, also after the phone was turned. */
+    @Test fun aKeptDraftsTimeIsNotForWhatIsSaidOverIt() =
+        runTest {
+            val then = Instant.parse("2026-06-15T14:00:00Z")
+            val kept = TreatmentDraft("6", "", "", "", atMs = then.toEpochMilli(), keptMs = then.toEpochMilli()).form(ZoneOffset.UTC)
+            @Suppress("UNCHECKED_CAST")
+            form.fill(TreatmentFormState.restored(kept.saved()))
+            say(voice(), "45 gramos de hidratos")
+            assertEquals(then, form.at(TreatmentKind.RapidInsulin, now, ZoneOffset.UTC))
+            assertEquals(now, form.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
         }
 
     /** The button is for what is typed next, so it says *Now* whichever of the two was said first. */
@@ -474,7 +517,9 @@ class VoiceInputTest {
     @Test fun theTimePickedByHandIsForWhatIsSaidNext() =
         runTest {
             form.moment = Moment.Ago(20)
-            say(voice(), "6 de rápida")
+            val v = voice()
+            say(v, "6 de rápida")
+            say(v, "y 45 gramos de hidratos")
             assertEquals(Moment.Ago(20), form.moment)
             assertTrue(form.own.isEmpty())
         }

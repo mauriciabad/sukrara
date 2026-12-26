@@ -684,15 +684,17 @@ internal fun TreatmentFormState.said(): List<SaidTreatment> =
     amounts().map { (kind, amount) -> SaidTreatment(kind, amount, (own[kind] ?: moment).said()) }
 
 /**
- * What was understood goes in: what a correction takes away first ([Said.removes]: *no, 18 de lenta* over 18 of rapid), then each
- * amount in its field. A time that was said is the form's when the sentence is about all that is in it, else its treatment's own
- * ([TreatmentFormState.own]). Without one it happens at the form's, as what is typed does. The rest stays.
+ * What was understood goes in: what a correction takes away first ([Said.removes]: *no, 18 de lenta* over 18 of rapid), then each amount
+ * in its field, each at its time: the one that was said; else the one it had; else, new here, now where the form's time was said of
+ * something else ([TreatmentFormState.isTimeOfOthers]), or the one the person has set. The form's button says the time of all where they
+ * have one, and *Now* where a sentence about all of them gave them several; the others say theirs at their field.
  */
 internal fun TreatmentFormState.take(
     said: Said?,
     locale: Locale,
 ) {
     if (said == null || (said.treatments.isEmpty() && said.removes.isEmpty())) return
+    val times = amounts().keys.associateWith { own[it] ?: moment }.toMutableMap()
     val put = { kind: TreatmentKind, text: String ->
         when (kind) {
             TreatmentKind.RapidInsulin -> rapid = text
@@ -701,24 +703,30 @@ internal fun TreatmentFormState.take(
             else -> Unit
         }
     }
-    said.removes.forEach { put(it, "") }
-    said.treatments.forEach { put(it.kind, TreatmentForm.amountText(it.amount, locale)) }
-    val times = own.toMutableMap()
-    times -= said.removes
-    // what a field that was emptied by hand left behind isn't the next one's
-    if (!said.corrects) times -= said.treatments.map { it.kind }.toSet()
-    val spoken = said.treatments.mapNotNull { t -> t.time?.let { t.kind to it.moment() } }.toMap()
-    val isAll = amounts().keys.all { kind -> said.treatments.any { it.kind == kind } }
-    // the button says *Now* when one of them is of now, whichever was said first, and when nothing is left
-    val button = if (Moment.Now in spoken.values || amounts().isEmpty()) Moment.Now else spoken.values.firstOrNull()
-    if (isAll && button != null) {
+    said.removes.forEach {
+        put(it, "")
+        times -= it
+    }
+    said.treatments.forEach { t ->
+        put(t.kind, TreatmentForm.amountText(t.amount, locale))
+        times[t.kind] = t.time?.moment() ?: times[t.kind] ?: if (isTimeOfOthers) Moment.Now else moment
+    }
+    val all = times.values.toSet()
+    val isAboutAll = said.treatments.any { it.time != null } && said.treatments.map { it.kind }.containsAll(times.keys)
+    val button =
+        when {
+            all.isEmpty() -> if (isTimeOfOthers) Moment.Now else moment
+            all.size == 1 -> all.single()
+            isAboutAll -> if (Moment.Now in all) Moment.Now else times.getValue(said.treatments.first().kind)
+            else -> moment
+        }
+    if (button != moment) {
         moment = button
+        saidMoment = button
         time.calendar = false
         time.typing = false
-        times.clear()
     }
-    times += spoken
-    ownTimes(times.filterValues { it != moment })
+    ownTimes(times.filterValues { it != button })
 }
 
 private fun SaidTime.moment(): Moment =
