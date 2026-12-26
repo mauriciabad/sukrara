@@ -3,706 +3,313 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// What a sentence said (`TreatmentSentence.read`).
-public struct Said: Equatable, Sendable {
-    /// What was understood, in the order it was said, at most one per kind: a form sets these kinds, and leaves the others
-    /// as they are.
-    public var treatments: [SaidTreatment]
-    /// nil: every word was explained and nothing is odd. Only then may a sentence ever be logged without the person
-    /// seeing the form.
-    public var unclear: Unclear?
-    /// It is about what was there before (*no, eran 9*, *quita la rápida*). A treatment without a time keeps the one the
-    /// form has.
-    public var corrects = false
-    /// The kinds the form empties first: *no, 18 de lenta* over 18 of rapid takes the rapid away.
-    public var removes: Set<Treatment.Kind> = []
-}
-
-public struct SaidTreatment: Equatable, Sendable {
-    /// Rapid, long or carbs.
-    public var kind: Treatment.Kind
-    /// Units to 0.1 or whole grams, within the treatment form's limits.
-    public var amount: Double
-    /// When it happened, as the form holds it: `.ago` or `.at`; nil = not said, so now.
-    public var time: TreatmentForm.When.Pick?
-    /// Not what this person usually logs: to be looked at.
-    public var odd: OddAmount?
-
-    public init(kind: Treatment.Kind, amount: Double, time: TreatmentForm.When.Pick? = nil, odd: OddAmount? = nil) {
-        self.kind = kind
-        self.amount = amount
-        self.time = time
-        self.odd = odd
-    }
-}
-
-public enum OddAmount: String, CaseIterable, Sendable {
-    case far
-    case otherInsulin = "other_insulin"
-}
-
-/// Why a sentence isn't clear as a whole, and the `words` of it that this is about (empty: all of it).
-public struct Unclear: Equatable, Sendable {
-    public var why: Why
-    public var words = ""
-}
-
-/// Raw value: its texts in contracts/assistants/sentences/texts.json.
-public enum Why: String, CaseIterable, Sendable {
-    case nothing, question, denied, plan, correction, kind
-    case noAmount = "no_amount"
-    case foodWeight = "food_weight"
-    case each, twice
-    case sameAmount = "same_amount"
-    case limit, time, unknown, odd
-}
-
-/// The amounts this person logged in the last 30 days, in any order; empty = not known.
-public struct UsualAmounts: Equatable, Sendable {
-    public var rapid: [Double], long: [Double], carbs: [Double]
-
-    public init(rapid: [Double] = [], long: [Double] = [], carbs: [Double] = []) {
-        self.rapid = rapid
-        self.long = long
-        self.carbs = carbs
-    }
-}
-
-/// What a person said (*me he puesto 9 y 16 de lenta*) → treatments, by the rules of contracts/assistants (README).
-/// Android and Windows run the same in Kotlin. A sentence is written as letters, one a word (*T N & N o L*), and laid out
-/// with tiles: a word that no tile covers makes the whole unclear, never a guess.
+/// What a person said (*18 de lenta y 4 de rápida*) → treatments, by the commands of contracts/assistants (README).
+/// Android and Windows run the same in Kotlin.
 public enum TreatmentSentence {
     /// The languages it reads: the one the recogniser listened in, not the app's.
     public static let languages: Set<String> = ["es", "ca", "en"]
 
     private static let maxLength = 400
-    private static let es = SentenceReader(SentenceRules.es)
-    private static let ca = SentenceReader(SentenceRules.ca)
-    private static let en = SentenceReader(SentenceRules.en)
+    private static let grammars = [
+        "es": SentenceGrammar(SentenceRules.es), "ca": SentenceGrammar(SentenceRules.ca),
+        "en": SentenceGrammar(SentenceRules.en),
+    ]
 
-    /// `language`: one of `languages`, with a region or not (`es-ES`). `before`: what the form holds or was logged last,
-    /// which *no, eran 9* corrects; without it there is nothing to correct.
+    /// `language`: one of `languages`, with a region or not (`es-ES`). `before`: what the form holds, which *no, 9
+    /// unidades* corrects.
     public static func read(
         _ text: String, language: String, now: Date = .now, zone: TimeZone = .current,
         usual: UsualAmounts = UsualAmounts(), before: [SaidTreatment] = []
     ) -> Said {
         let code = String(language.lowercased().prefix { $0 != "-" && $0 != "_" })
-        guard let reader = ["es": es, "ca": ca, "en": en][code], text.utf16.count <= maxLength else {
-            return Said(treatments: [], unclear: Unclear(why: .unknown))
+        guard let grammar = grammars[code], text.utf16.count <= maxLength else {
+            return Said(unclear: Unclear(why: .unknown))
         }
-        var reading = SentenceReading(reader, text, now: now, zone: zone, usual: usual, before: before)
-        return reading.result()
-    }
-}
-
-/// A pattern of the rules, which Android's Kotlin reads the same way.
-private struct Pattern: Sendable {
-    struct Match {
-        let range: NSRange
-        let text: NSString
-        let result: NSTextCheckingResult
-        let pattern: String
-
-        var end: Int { range.location + range.length }
-        var string: String { text.substring(with: range) }
-
-        /// The range of a named group; nil when this pattern has none, or it took no part.
-        func group(_ name: String) -> NSRange? {
-            guard pattern.contains("(?<\(name)>") else { return nil }
-            let r = result.range(withName: name)
-            return r.location == NSNotFound ? nil : r
-        }
-
-        func string(_ name: String) -> String? { group(name).map(text.substring(with:)) }
-    }
-
-    let pattern: String
-    private let regex: NSRegularExpression
-
-    init(_ pattern: String) {
-        self.pattern = pattern
-        // the rules are code: every pattern is compiled by the tests
-        regex = try! NSRegularExpression(pattern: pattern)  // swiftlint:disable:this force_try
-    }
-
-    /// The first match from `from` on, or only one that starts there (`here`); what stands around it counts.
-    func find(_ text: NSString, from: Int = 0, here: Bool = false) -> Match? {
-        var options: NSRegularExpression.MatchingOptions = [.withTransparentBounds, .withoutAnchoringBounds]
-        if here { options.insert(.anchored) }
-        let range = NSRange(location: from, length: text.length - from)
-        return regex.firstMatch(in: text as String, options: options, range: range)
-            .map { Match(range: $0.range, text: text, result: $0, pattern: pattern) }
-    }
-
-    func matches(_ s: String) -> Bool {
-        let t = s as NSString
-        return find(t, here: true)?.range.length == t.length
-    }
-
-    func replace(_ s: String, _ template: String) -> String {
-        regex.stringByReplacingMatches(
-            in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: template)
-    }
-}
-
-/// One word or phrase: its letter, a number's or a time's value, how it was written.
-private struct Token {
-    let letter: Character
-    var value = 0.0
-    var text: String
-    /// Which half of the day a clock time says.
-    var part = ""
-}
-
-private func plain(_ text: String) -> String {
-    String(
-        String.UnicodeScalarView(
-            text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars
-                .filter { $0.properties.generalCategory != .nonspacingMark }))
-}
-
-private func letters(_ tokens: [Token]) -> String { String(tokens.map(\.letter)) }
-
-private enum Compiled {
-    static let marks = SentenceRules.marks.map { (Pattern($0.from), $0.to) }
-    static let number = Pattern(SentenceRules.number)
-    static let article = Pattern(SentenceRules.article)
-    static let edits = SentenceRules.edits.map(Pattern.init)
-    static let correction = Pattern("(?:\(SentenceRules.correction))$")
-    static let removes = Pattern(SentenceRules.removes)
-    static let renames = Pattern("(?:\(SentenceRules.renames))$")
-    static let tiles = SentenceRules.tiles.map { ($0.kind, Pattern($0.pattern)) }
-    static let vetoes = SentenceRules.vetoes.map { ($0, Pattern($0.pattern)) }
-    static let macro = Pattern("\\{([a-z]+)\\}")
-}
-
-/// One language's words and phrases, compiled.
-private struct SentenceReader: Sendable {
-    private static let parts = ["am", "morning", "pm", "night", "noon"]
-    /// Words of the longest number: *ciento cuarenta y cinco*.
-    private static let longest = 6
-
-    /// word → class; the language's own over the common ones.
-    private let classes: [String: String]
-    private let rewrite: [(Pattern, String)]
-    private let amounts: [(Pattern, String)]
-    private let phrases: [(what: String, add: Int, pattern: Pattern)]
-    private let numbers: [String: Int]
-    private let one: Set<String>
-
-    init(_ rules: SentenceRules.Language) {
-        var classes: [String: String] = [:]
-        for list in [SentenceRules.words, rules.words] {
-            for (name, words) in list { for w in words.split(separator: " ") { classes[String(w)] = name } }
-        }
-        self.classes = classes
-        let byClass = Dictionary(grouping: classes.keys.sorted(), by: { classes[$0]! }).mapValues {
-            $0.joined(separator: "|")
-        }
-        let named = ["rapid", "long", "insulin", "carbs", "grams", "ration", "unit"].compactMap { byClass[$0] }.joined(
-            separator: "|")
-        let macros = byClass.merging([
-            "n": #"(?:#\d[\d.]*(?!\S)|@)"#, "g": #"#\d[\d.]*(?!\S)"#, "h": #"(?:#\d[\d.]*(?!\S)|@|\d+[:.]\d\d)"#,
-            "part": rules.part, "moving": rules.moving,
-            // the number before it is no amount: no unit or kind follows, or one with a number of its own
-            "free": #"(?! (?:(?:\#(byClass["of"] ?? "")) )?(?:\#(named))(?!\S)(?! #))"#,
-        ]) { $1 }
-        func whole(_ pattern: String) -> Pattern {
-            var out = pattern
-            while let m = Compiled.macro.find(out as NSString) {
-                let name = String(m.string.dropFirst().dropLast())
-                out = (out as NSString).replacingCharacters(in: m.range, with: macros[name] ?? "(?!)")
-            }
-            return Pattern(#"(?<!\S)(?:\#(out))(?!\S)"#)
-        }
-        rewrite = rules.rewrite.map { (whole($0.from), $0.to) }
-        amounts = rules.amounts.map { (whole($0.from), $0.to) }
-        phrases = (rules.phrases + SentenceRules.phrases).map { ($0.what, $0.add, whole($0.pattern)) }
-        one = Set(rules.one)
-
-        func join(_ words: String...) -> String { words.filter { !$0.isEmpty }.joined(separator: " ") }
-        var small = rules.also
-        for (i, w) in rules.small.split(separator: " ").enumerated() { small[String(w)] = i }
-        var below = small
-        for (ten, v) in rules.tens {
-            if !ten.contains(" ") { below[ten] = v }
-            for (word, i) in small where 1...9 ~= i { below[join(ten, rules.tensJoin, word)] = v + i }
-        }
-        var numbers = below
-        for (hundred, v) in rules.hundreds {
-            numbers[hundred] = v
-            for (word, i) in below where i > 0 {
-                numbers[join(hundred, word)] = v + i
-                numbers[join(hundred, rules.hundredsJoin, word)] = v + i
+        let pieces = SentenceGrammar.pieces(
+            text.replacingOccurrences(of: SentenceRules.spaces, with: " ", options: .regularExpression))
+        // each word with the piece it was written in; commas only between words
+        var words: [(word: String, piece: Int)] = []
+        for (i, piece) in pieces.enumerated() {
+            for word in SentenceGrammar.words(piece) where word != "," || (words.last?.word ?? ",") != "," {
+                words.append((word, i))
             }
         }
-        self.numbers = numbers
+        if words.last?.word == "," { words.removeLast() }
+        if words.isEmpty { return Said(unclear: Unclear(why: .nothing)) }
+
+        let (readings, stuck) = grammar.read(words.map(\.word))
+        let reader = SentenceReader(now: now, zone: zone, usual: usual, before: before)
+        // *la lenta treinta y dos unidades* isn't 30 and two units. Any other second way to read it may be what was meant, so it
+        // asks: *lantus twenty five minutes ago* has no amount
+        let commands = readings.map(Command.init), whole = commands.filter(\.isWhole)
+        let all = (whole.isEmpty ? commands : whole).map(reader.said)
+        if let why = Why.allCases.first(where: { why in why != .odd && all.contains { $0.unclear?.why == why } }) {
+            return Said(unclear: Unclear(why: why))
+        }
+        if let said = all.first, all.allSatisfy({ $0 == said }) { return said }
+        let from = all.isEmpty && stuck < words.count ? words[stuck].piece : 0
+        return Said(unclear: Unclear(why: .unknown, words: pieces[from...].joined(separator: " ")))
+    }
+}
+
+/// What the notes of a command add up to ({ } in contracts/assistants/sentences/common.json).
+private struct Command {
+    typealias Hours = Range<Double>
+
+    /// `what`: a kind; `units` or `bare` when only the amount was said. `meal`: *he cenado*, it was at that time of the day.
+    var doses: [(what: String, amount: Double?, odd: OddAmount?, meal: Hours?)] = []
+    /// None, one for all, or one for each dose. `hour`: of a clock time (-1: it has none); nil = minutes ago. `within`: *de la tarde*.
+    var times: [(minutes: Double, hour: Double?, within: Hours?)] = []
+    /// *Acabo de*: now, unless a time is said.
+    var isNow = false
+    var corrects = false
+    /// *Cambia la lenta a 6* is about the long-acting, *no, 6 de lenta* about whatever was heard.
+    var changes = false
+    /// A kind, `insulin`, `it` or `all`.
+    var removes: String?
+    /// *He comido 45 gramos y me he puesto 5 de rápida*: one time isn't for both.
+    var hasTwoVerbs = false
+
+    /// Each amount has a kind of its own, else a number was cut in two; *9 unidades* are rapid when nothing but carbs is beside them.
+    /// And one time isn't for two verbs.
+    var isWhole: Bool {
+        let kinds = Set(doses.map(\.what))
+        return kinds.count == doses.count && !(hasTwoVerbs && times.count == 1 && times[0].minutes > 0)
+            && (doses.count < 2
+                || !kinds.contains("bare") && (!kinds.contains("units") || kinds == ["units", "carbs"]))
     }
 
-    func tokens(_ text: String) -> [Token] {
-        func with(_ s: String, _ rules: [(Pattern, String)]) -> String { rules.reduce(s) { $1.0.replace($0, $1.1) } }
-        func words(_ s: String) -> [String] { s.split(whereSeparator: \.isWhitespace).map(String.init) }
-        let spaced = words(with(plain(text), Compiled.marks)).joined(separator: " ")
-        let out = named(
-            with(numbered(words(with(spaced, rewrite).replacingOccurrences(of: "'", with: ""))), amounts) as NSString)
-        let s = letters(out) as NSString
-        return out.enumerated().filter { Compiled.article.find(s, from: $0.offset, here: true) == nil }.map(\.element)
-    }
-
-    /// *cuarenta y cinco* and *45* → `#45`; an article alone, which may be a one → `@`.
-    private func numbered(_ words: [String]) -> String {
-        var out: [String] = []
-        var i = 0
-        while i < words.count {
-            let word = words[i]
-            let lone = one.contains(word) || Compiled.number.matches(word)
-            func phrase(_ n: Int) -> String { words[i..<i + n].joined(separator: " ") }
-            let length = (1...min(Self.longest, words.count - i)).reversed().first {
-                $0 == 1 && lone || numbers[phrase($0)] != nil
-            }
-            if let length, length > 1 || !lone {
-                out.append("#\(numbers[phrase(length)]!)")
+    init(_ notes: [String]) {
+        var sum: Double?, what = "", odd: OddAmount?, hour: Double?, within: Hours?
+        for note in notes {
+            let hours = note.components(separatedBy: "to").compactMap(Double.init)
+            if hours.count == 2 {
+                within = hours[0]..<hours[1]
+            } else if let number = Double(note) {
+                sum = (sum ?? 0) + number
+            } else if note.first == "x", let times = Double(note.dropFirst()) {
+                hour = sum
+                sum = (sum ?? 0) * times
+            } else if note == "dose" {
+                // *it was 3* may have been *it was at 3*
+                doses.append((what, sum, odd == .kind && what != "bare" ? nil : odd, within))
+                (sum, what, odd, within) = (nil, "", nil, nil)
+            } else if note == "meal" {
+                doses[doses.count - 1].meal = within ?? doses[doses.count - 1].meal
+                within = nil
+            } else if note == "ago" || note == "clock" {
+                times.append((sum ?? 0, note == "ago" ? nil : hour ?? -1, within))
+                (sum, within) = (nil, nil)
+            } else if note == "remove" {
+                (removes, what) = (what, "")
+            } else if note == "fix" || note == "change" {
+                (corrects, changes) = (true, note == "change")
+            } else if note == "now" {
+                isNow = true
+            } else if note == "verb" {
+                hasTwoVerbs = hasTwoVerbs || !doses.isEmpty
+            } else if let mark = OddAmount(rawValue: note) {
+                odd = mark
             } else {
-                out.append(length == nil ? word : one.contains(word) ? "@" : "#\(word)")
-            }
-            i += length ?? 1
-        }
-        return out.joined(separator: " ")
-    }
-
-    /// Phrases first (the one that starts first, then the longest), then words.
-    private func named(_ text: NSString) -> [Token] {
-        var out: [Token] = []
-        var from = 0
-        while from < text.length {
-            var best: (what: String, add: Int, match: Pattern.Match)?
-            for p in phrases {
-                guard let m = p.pattern.find(text, from: from) else { continue }
-                if let b = best?.match, (m.range.location, -m.end) >= (b.range.location, -b.end) { continue }
-                best = (p.what, p.add, m)
-            }
-            words(
-                text.substring(
-                    with: NSRange(location: from, length: (best?.match.range.location ?? text.length) - from)), &out)
-            guard let best else { break }
-            if let l = letter(best.what) {
-                out.append(
-                    Token(letter: l, value: time(best.match, best.add), text: best.match.string, part: part(best.match))
-                )
-            }
-            from = best.match.end
-        }
-        return out
-    }
-
-    private func words(_ text: String, _ out: inout [Token]) {
-        for w in text.split(separator: " ").map(String.init) {
-            if w.hasPrefix("#") {
-                out.append(Token(letter: "N", value: Double(w.dropFirst()) ?? 0, text: String(w.dropFirst())))
-            } else if w == "@" {
-                out.append(Token(letter: "1", value: 1, text: "1"))
-            } else if w == "," {
-                if let last = out.last, last.letter != "," { out.append(Token(letter: ",", text: ",")) }
-            } else if let l = classes[w].map(letter) ?? "?" {
-                out.append(Token(letter: l, text: w))
+                what = note
             }
         }
-    }
-
-    /// nil: says nothing (a filler, what the glucose was).
-    private func letter(_ name: String) -> Character? { SentenceRules.letters[name].map(Character.init) }
-
-    private func time(_ m: Pattern.Match, _ add: Int) -> Double {
-        func number(_ name: String) -> Double {
-            guard let s = m.string(name) else { return 0 }
-            if s == "@" { return 1 }
-            if s.hasPrefix("#") { return Double(s.dropFirst()) ?? 0 }
-            let clock = s.split { $0 == ":" || $0 == "." }.compactMap { Double($0) }
-            return clock[0] + clock[1] / 60
-        }
-        return (number("hours") * 60 + number("quarters") * 15 + number("minutes") - number("less") + Double(add))
-            .rounded()
-    }
-
-    /// Which half of the day a clock time says: *de la noche*, or written as `09:00`.
-    private func part(_ m: Pattern.Match) -> String {
-        if let p = Self.parts.first(where: { m.group($0) != nil }) { return p }
-        return (m.string("hours") ?? "").drop { $0 == "#" }.hasPrefix("0") ? "24" : ""
     }
 }
 
-/// An amount at token `at` and what a tile calls it: a kind, *insulin* (units, no kind), *bare* (only a number) or *before*.
-private struct Entry: Hashable {
-    let at: Int
-    let name: String
-    let tenfold: Bool
-}
+private struct SentenceReader {
+    let now: Date
+    let zone: TimeZone
+    let usual: UsualAmounts
+    let before: [SaidTreatment]
 
-/// The best ways to lay the rest of a sentence: what all of them have, what any has, and the words that some leave over.
-private struct Way {
-    var cost = 0
-    var sure: Set<Entry> = []
-    var maybe: Set<Entry> = []
-    var gaps: Set<Int> = []
-}
-
-private struct SentenceReading {
-    private static let halfDay = 720
-
-    private var tokens: [Token]
-    private let said: String
-    private let now: Date
-    private let zone: TimeZone
-    private let usual: UsualAmounts
-    /// What the form still holds.
-    private var form: [SaidTreatment]
-    private var unclear: Unclear?
-
-    init(
-        _ reader: SentenceReader, _ said: String, now: Date, zone: TimeZone, usual: UsualAmounts,
-        before: [SaidTreatment]
-    ) {
-        tokens = reader.tokens(said)
-        self.said = said
-        self.now = now
-        self.zone = zone
-        self.usual = usual
-        form = before
-    }
-
-    private mutating func unclear(_ why: Why, _ words: String = "") {
-        if unclear == nil { unclear = Unclear(why: why, words: words) }
-    }
-
-    mutating func result() -> Said {
-        let nothingBefore = form.isEmpty
-        Compiled.edits.forEach { edit($0) }
-        guard let removed = removed() else { return cantTell() }
-        form.removeAll { removed.contains($0.kind) }
-        if !removed.isEmpty && tokens.isEmpty { return Said(treatments: [], corrects: true, removes: removed) }
-        if !nothingBefore, let m = Compiled.renames.find(letters(tokens) as NSString, here: true) { return renamed(m) }
-        let amounts = Compiled.correction.matches(letters(tokens))
-        if amounts { tokens.removeAll { "zs!=btV".contains($0.letter) } }
-        let treatments = treatments(Array(letters(tokens)), corrects: amounts)
-        let corrects = amounts || !removed.isEmpty
-        if corrects && nothingBefore { unclear(.correction) }
-        if !corrects && isTheOthers(treatments) { unclear(.sameAmount) }
-        if !corrects || nothingBefore {
-            return Said(treatments: treatments, unclear: unclearOr(treatments), corrects: corrects)
+    func said(_ command: Command) -> Said {
+        func not(_ why: Why) -> Said { Said(unclear: Unclear(why: why)) }
+        var form = before, out = Said(corrects: command.corrects || command.removes != nil)
+        if let what = command.removes {
+            let gone = form.map(\.kind).filter {
+                [$0.rawValue, "it", "all"].contains(what) || what == "insulin" && $0 != .carbs
+            }
+            guard gone.count == 1 || what == "all" && !gone.isEmpty else { return not(.correction) }
+            out.removes = Set(gone)
+            form.removeAll { gone.contains($0.kind) }
         }
-        // a correction is taken whole or not at all
-        guard let replaced = amounts ? replaced(treatments) : [], unclear == nil else { return cantTell() }
-        return Said(
-            treatments: treatments, unclear: unclearOr(treatments), corrects: true,
-            removes: removed.union(replaced).subtracting(treatments.map(\.kind)))
-    }
+        if command.corrects && form.isEmpty { return not(.correction) }
 
-    private func cantTell() -> Said {
-        Said(treatments: [], unclear: unclear ?? Unclear(why: .correction), corrects: true)
-    }
+        let count = command.doses.count, insulin = form.filter { $0.kind != .carbs }
+        // *no, de lenta* corrects what was heard; anywhere else a kind alone lacks its amount
+        let isKindOnly = command.corrects && count == 1 && command.doses[0].amount == nil
+        if !isKindOnly && command.isWhole && command.doses.contains(where: { $0.amount == nil }) {
+            return not(.noAmount)
+        }
+        for dose in command.doses {
+            // *no, 9 unidades* is of the insulin that is there
+            let there = dose.what == "bare" ? form : insulin
+            let old = command.corrects && there.count == 1 ? there[0] : nil
+            let named = Treatment.Kind(rawValue: dose.what)
+            let isRapid = dose.what == "units" && !command.corrects && command.isWhole
+            guard let kind = named ?? old?.kind ?? (isRapid ? .rapid : nil) else {
+                return not(command.corrects ? .correction : .kind)
+            }
+            guard let amount = dose.amount ?? old?.amount, amount > 0 else {
+                return not(command.corrects ? .correction : .noAmount)
+            }
+            let odd = isKindOnly ? .amount : kind == .carbs && dose.what == "bare" ? dose.odd ?? .few : dose.odd
+            guard var said = treatment(kind, amount, odd) else { return not(.limit) }
+            if named == nil, kind != .carbs, !isSure(&said, form, command.corrects) { return not(.kind) }
+            if isRapid && count > 1 && said.odd == nil { said.odd = .kind }
 
-    private func unclearOr(_ treatments: [SaidTreatment]) -> Unclear? {
-        unclear ?? (treatments.contains { $0.odd != nil } ? Unclear(why: .odd) : nil)
-    }
+            let isThere = form.contains { $0.kind == kind }
+            if out.treatments.contains(where: { $0.kind == kind }) || isThere && !command.corrects {
+                return not(.twice)
+            }
+            if command.corrects && !isThere {
+                // the kind was heard wrong: it is the amount of the other one. Else all that is there is said again
+                if count == 1, kind != .carbs, !command.changes, let old, old.amount == said.amount {
+                    out.removes.insert(old.kind)
+                    said.time = old.time
+                } else if !form.allSatisfy({ f in command.doses.contains { $0.what == f.kind.rawValue } }) {
+                    return not(.correction)
+                }
+            }
+            out.treatments.append(said)
+        }
+        // *no 9 de rápida* over that very amount denies it; the same amount elsewhere may be the one that is meant
+        let kinds = Set(out.treatments.map(\.kind))
+        let same = form.filter { f in
+            !out.removes.contains(f.kind)
+                && out.treatments.contains { $0.amount == f.amount && ($0.kind == f.kind || !kinds.contains(f.kind)) }
+        }
+        if !same.isEmpty { return not(command.corrects ? .correction : .sameAmount) }
 
-    private mutating func treatments(_ s: [Character], corrects: Bool) -> [SaidTreatment] {
-        func any(_ of: String, in s: [Character]) -> Bool { s.contains { of.contains($0) } }
-        if !any("N1qzpY", in: s) {
-            let strange = s.contains("?")
-            let about = strange ? "?" : "RLICGQ"
-            unclear(
-                strange ? .unknown : any(about, in: s) ? .noAmount : .nothing,
-                tokens.filter { about.contains($0.letter) }.map { own($0.text) }.joined(separator: " "))
+        let meals = command.doses.map(\.meal), isEach = command.times.count == count
+        var times = command.times.indices.map { i in
+            pick(command.times[i], (isEach ? [meals[i]] : meals).compactMap { $0 })
         }
-        var leaves = ""
-        for (veto, pattern) in Compiled.vetoes {
-            guard let m = pattern.find(String(s) as NSString) else { continue }
-            unclear(Why(rawValue: veto.why)!, own(m.range.location..<m.end))
-            if leaves.isEmpty { leaves = veto.leaves }
+        guard !times.contains(nil),
+            isEach || times.isEmpty || times == [.now] || times.count == 1 && !command.hasTwoVerbs,
+            !times.isEmpty || meals.allSatisfy({ $0.map { isWithin($0, minuteNow) } ?? true }),
+            // *acabo de comer 45 gramos y 6 de rápida hace media hora*: now, or half an hour ago?
+            !command.isNow || count < 2 || times.count != 1 || times == [.now], !isHalfOpen(command, times)
+        else { return not(.time) }
+        if times.isEmpty && command.isNow { times = [.now] }
+        if command.corrects && count == 0 {
+            // *no, hace una hora* over two that each have their own time: which?
+            guard form.allSatisfy({ ($0.time ?? .now) == (form[0].time ?? .now) }) else { return not(.correction) }
+            out.treatments = form.map { SaidTreatment(kind: $0.kind, amount: $0.amount) }
         }
-        let way = lay(s, corrects: corrects)
-        if !way.gaps.isEmpty || way.sure != way.maybe {
-            let left = way.gaps.union(way.maybe.subtracting(way.sure).map(\.at)).sorted()
-            let c = left.map { s[$0] }
-            unclear(
-                any("N1", in: c) ? .kind : any("RLICGQ", in: c) ? .noAmount : .unknown,
-                left.map { own($0..<$0 + 1) }.joined(separator: " "))
+        for i in out.treatments.indices where !times.isEmpty {
+            out.treatments[i].time = times[times.count > 1 ? i : 0]
         }
-        let entries = way.sure.sorted { $0.at < $1.at }
-        let times = times(s, entries)
-        if leaves == "all" { return [] }
-        var found: [SaidTreatment] = []
-        for e in entries {
-            if let t = treatment(e, s, times[e]), leaves != "carbs" || t.kind != .carbs { found.append(t) }
-        }
-        let out = found.filter { t in found.filter { $0.kind == t.kind }.count == 1 }
-        if out.count < found.count { unclear(.twice) }
-        if out.isEmpty { unclear(.nothing) }
+        if out.treatments.contains(where: { $0.odd != nil }) { out.unclear = Unclear(why: .odd) }
         return out
     }
 
-    /// *Quita la rápida*, *borra los 9*, *quita todo*, at the start of the sentence: the kinds it takes from the form;
-    /// nil = can't tell.
-    private mutating func removed() -> Set<Treatment.Kind>? {
-        guard let m = Compiled.removes.find(letters(tokens) as NSString, here: true) else { return [] }
-        let letter = m.string("kind")
-        let amount = m.group("amount").map { tokens[$0.location].value }
-        let gone = form.filter { t in
-            (letter.map { Self.isKind(t.kind, $0) } ?? true) && (amount == nil || t.amount == amount)
-        }
-        guard !gone.isEmpty, gone.count == 1 || m.group("all") != nil else { return nil }
-        tokens.removeFirst(m.range.length)
-        return Set(gone.map(\.kind))
-    }
+    // MARK: Amounts
 
-    private static func isKind(_ kind: Treatment.Kind, _ letter: String) -> Bool {
-        (kind == .rapid ? "RI" : kind == .long ? "LI" : "C").contains(letter)
-    }
-
-    /// *No, de lenta*: the same amount, of the other kind.
-    private mutating func renamed(_ m: Pattern.Match) -> Said {
-        guard let letter = m.string("kind"),
-            let kind = [Treatment.Kind.rapid, .long, .carbs].first(where: { Self.isKind($0, letter) }),
-            !form.contains(where: { $0.kind == kind })
-        else { return cantTell() }
-        let from = m.string("from")
-        let others = form.filter { o in from.map { Self.isKind(o.kind, $0) } ?? true }
-        let insulin = others.filter { $0.kind != .carbs }
-        let was = kind == .carbs || insulin.isEmpty ? others : insulin
-        guard was.count == 1, let said = treatment(kind, was[0].amount, most: most(kind)), said.amount == was[0].amount
-        else { return cantTell() }
-        return Said(treatments: [said], unclear: unclearOr([said]), corrects: true, removes: [was[0].kind])
-    }
-
-    /// The kinds of the form that `said` takes the place of, when it doesn't name them; nil = can't tell, so nothing
-    /// changes.
-    private func replaced(_ said: [SaidTreatment]) -> Set<Treatment.Kind>? {
-        let again = form.filter { f in said.contains { $0.kind == f.kind } }
-        let kept = form.filter { f in !said.contains { $0.kind == f.kind } }
-        if kept.isEmpty { return [] }
-        // what was put right is what another one holds: both can't be true
-        let moved = said.contains { s in
-            again.contains { $0.kind == s.kind && $0.amount != s.amount } && kept.contains { $0.amount == s.amount }
-        }
-        if moved { return nil }
-        var out: Set<Treatment.Kind> = []
-        for new in said where !again.contains(where: { $0.kind == new.kind }) {
-            let same = kept.filter { $0.amount == new.amount && !out.contains($0.kind) }
-            if same.count == 1 {
-                out.insert(same[0].kind)
-            } else if same.isEmpty && again.contains(where: { $0.amount == new.amount }) {
-                continue
-            } else if form.count == 1 && said.count == 1 && new.kind != .carbs && kept[0].kind != .carbs {
-                out.insert(kept[0].kind)
-            } else {
-                return nil
-            }
-        }
-        return out
-    }
-
-    /// The form holds this very amount of the other insulin, and the sentence doesn't say that it corrects it.
-    private func isTheOthers(_ said: [SaidTreatment]) -> Bool {
-        let kept = form.filter { f in f.kind != .carbs && !said.contains { $0.kind == f.kind } }.map(\.amount)
-        return said.contains { $0.kind != .carbs && kept.contains($0.amount) }
-    }
-
-    /// *10, no, perdón, 12*: the second amount takes the first one's place.
-    private mutating func edit(_ pattern: Pattern) {
-        while let m = pattern.find(letters(tokens) as NSString), let drop = m.group("drop") {
-            if let from = m.group("from"), let to = m.group("to") { tokens[to.location] = tokens[from.location] }
-            tokens.removeSubrange(drop.location..<drop.location + drop.length)
-        }
-    }
-
-    /// From the end to the start: at each word every tile that fits, or the word left over, which costs.
-    private func lay(_ s: [Character], corrects: Bool) -> Way {
-        let text = String(s) as NSString
-        var ways = [Way](repeating: Way(), count: s.count + 1)
-        for i in s.indices.reversed() {
-            var options: [Way] = []
-            func add(_ next: Int, _ entry: Entry? = nil, gap: Bool = false) {
-                var w = ways[next]
-                if let entry {
-                    w.sure.insert(entry)
-                    w.maybe.insert(entry)
-                }
-                if gap {
-                    w.cost += 1
-                    w.gaps.insert(i)
-                }
-                options.append(w)
-            }
-            add(i + 1, gap: true)
-            if corrects && s[i] == "N" && s.count(where: { $0 == "N" }) == 1 {
-                add(i + 1, Entry(at: i, name: "before", tenfold: false))
-            }
-            for (kind, pattern) in Compiled.tiles {
-                guard let m = pattern.find(text, from: i, here: true), m.range.length > 0 else { continue }
-                let number = s[i...].firstIndex(of: "N") ?? i
-                add(m.end, kind.isEmpty ? nil : Entry(at: number, name: kind, tenfold: m.string.contains("Q")))
-            }
-            let least = options.map(\.cost).min() ?? 0
-            let best = options.filter { $0.cost == least }
-            ways[i] = best.dropFirst().reduce(best[0]) {
-                Way(
-                    cost: least, sure: $0.sure.intersection($1.sure), maybe: $0.maybe.union($1.maybe),
-                    gaps: $0.gaps.union($1.gaps))
-            }
-        }
-        return ways[0]
-    }
-
-    /// *Hace 20 minutos* at the start is about what follows, at the end about what was just said; in the middle an *and*
-    /// decides.
-    private mutating func times(_ s: [Character], _ entries: [Entry]) -> [Entry: Token] {
-        var out: [Entry: Token] = [:]
-        let at = s.indices.filter { "AK".contains(s[$0]) }
-        func verb(_ from: Int, _ to: Int) -> Bool { s[from..<to].contains { "TEDP".contains($0) } }
-        for p in at {
-            let later = at.first { $0 > p } ?? s.count
-            let past = entries.filter { $0.at < p }
-            let next = entries.filter { $0.at > p && $0.at < later }
-            var mine: [Entry]
-            if past.isEmpty {
-                mine = next
-            } else if next.isEmpty {
-                let last = past[past.count - 1]
-                mine = Array(past.reversed().prefix { out[$0] == nil && !verb($0.at, last.at) })
-                if mine.count < past.count, out[past[past.count - mine.count - 1]] == nil {
-                    unclear(.time, own(p..<p + 1))
-                }
-                if mine.isEmpty { mine = [last] }
-            } else if "&,".contains(s[p + 1]) && verb(p, next[0].at) {
-                mine = [past[past.count - 1]]
-            } else if s[p - 1] == "&" || verb(past[past.count - 1].at, p) {
-                mine = next
-            } else {
-                mine = []
-                unclear(.time, own(p..<p + 1))
-            }
-            for e in mine where out.updateValue(tokens[p], forKey: e) != nil { unclear(.time, own(p..<p + 1)) }
-        }
-        return out
-    }
-
-    private mutating func treatment(_ e: Entry, _ s: [Character], _ time: Token?) -> SaidTreatment? {
-        let value = tokens[e.at].value * (e.tenfold ? 10 : 1)
-        let kind: Treatment.Kind
-        switch e.name {
-        case "long": kind = .long
-        case "carbs": kind = .carbs
-        case "before":
-            guard form.count == 1 else {
-                unclear(.correction, own(e.at..<e.at + 1))
-                return nil
-            }
-            kind = form[0].kind
-        default: kind = .rapid
-        }
-        func after(_ n: Int) -> Character { e.at + n < s.count ? s[e.at + n] : " " }
-        // *45 gramos*, without a word of what
-        let bareGrams = after(1) == "G" && !"Co".contains(after(2))
-        let most = e.name == "bare" ? SentenceRules.oddBareInsulin : most(kind, bareGrams: bareGrams)
-        guard var said = treatment(kind, value, most: most) else {
-            unclear(.limit, own(e.at..<e.at + 1))
-            return nil
-        }
-        if ["insulin", "bare"].contains(e.name), isUsual(usual.long, said.amount), !isUsual(usual.rapid, said.amount) {
-            unclear(.kind, own(e.at..<e.at + 1))
-            return nil
-        }
-        said.time = time.flatMap { self.time($0) }
-        return said
-    }
-
-    /// What nobody is likely to take at once.
-    private func most(_ kind: Treatment.Kind, bareGrams: Bool = false) -> Double {
-        switch kind {
-        case .rapid: SentenceRules.oddRapid
-        case .long: SentenceRules.insulin
-        default: bareGrams ? SentenceRules.oddBareGrams : SentenceRules.oddCarbs
-        }
-    }
-
-    /// As the form rounds and limits it; nil = not possible.
-    private func treatment(_ kind: Treatment.Kind, _ value: Double, most: Double) -> SaidTreatment? {
+    /// As the form rounds and limits it; nil = too much.
+    private func treatment(_ kind: Treatment.Kind, _ value: Double, _ odd: OddAmount?) -> SaidTreatment? {
         let amount = kind == .carbs ? (value + 0.5).rounded(.down) : (value * 10 + 0.5).rounded(.down) / 10
-        guard amount > 0, value <= (kind == .carbs ? SentenceRules.carbs : SentenceRules.insulin) else { return nil }
-        return SaidTreatment(kind: kind, amount: amount, odd: odd(kind, amount) ?? (amount > most ? .far : nil))
+        guard value <= (kind == .carbs ? SentenceRules.carbs : SentenceRules.insulin) else { return nil }
+        let isEnough = odd == .few && amount >= SentenceRules.oddFew
+        return SaidTreatment(kind: kind, amount: amount, odd: self.odd(kind, amount) ?? (isEnough ? nil : odd))
     }
 
-    private func isUsual(_ known: [Double], _ amount: Double) -> Bool {
-        Double(known.count) >= SentenceRules.oddUsualNeeds
-            && known.contains { abs($0 - amount) <= $0 * SentenceRules.oddUsualSame }
+    private func known(_ kind: Treatment.Kind) -> [Double] {
+        kind == .rapid ? usual.rapid : kind == .long ? usual.long : usual.carbs
     }
 
+    /// Unlike what they usually take, or a lot while that isn't known.
     private func odd(_ kind: Treatment.Kind, _ amount: Double) -> OddAmount? {
-        let known = kind == .long ? usual.long : kind == .carbs ? usual.carbs : usual.rapid
-        guard Double(known.count) >= SentenceRules.oddUsualNeeds, let top = known.max() else { return nil }
-        let far: Bool
-        if kind == .long {
-            far = known.allSatisfy {
-                abs($0 - amount) > max(SentenceRules.oddUsualLongMore, $0 * SentenceRules.oddUsualLongShare)
-            }
-        } else {
-            let more = kind == .carbs ? SentenceRules.oddUsualCarbsMore : SentenceRules.oddUsualRapidMore
-            far = amount > max(top * SentenceRules.oddUsualTimes, top + more)
+        typealias R = SentenceRules
+        // while only the other insulin is known, that one says how much is a lot
+        let most =
+            kind == .carbs
+            ? R.oddCarbs
+            : kind == .rapid
+                ? min(R.oddRapid, usual.long.max() ?? R.oddRapid)
+                : min(R.oddLong, (usual.rapid.max() ?? 99) * R.oddLongTimes)
+        let isTheirs = known(kind).contains {
+            let more =
+                kind == .carbs ? R.oddUsualCarbsMore : $0 < R.oddUsualSmall ? R.oddUsualSmallMore : R.oddUsualMore
+            return kind == .long ? isNear($0, amount, more) : amount <= max($0 * R.oddUsualTimes, $0 + more)
         }
-        let other = kind == .long ? usual.rapid : kind == .rapid ? usual.long : []
-        return !far ? nil : isUsual(other, amount) ? .otherInsulin : .far
+        if isTheirs { return nil }
+        if isOthers(kind, amount) { return .otherInsulin }
+        return isKnown(kind) || amount > most ? .far : nil
     }
 
-    private mutating func time(_ t: Token) -> TreatmentForm.When.Pick? {
-        if t.letter == "A" {
-            if t.value > SentenceRules.minutesAgo {
-                unclear(.time, own(t.text))
-                return nil
-            }
-            return t.value > 0 ? .ago(Int(t.value)) : nil
-        }
-        let day = 2 * Self.halfDay
-        func floorMod(_ a: Int, _ b: Int) -> Int { ((a % b) + b) % b }
-        let value = Int(t.value)
-        let half = floorMod(value, Self.halfDay)
-        // both halves of the day unless it says which one; the latest that has been
-        let minutes: [Int]
-        switch t.part {
-        case "am": minutes = [half]
-        case "morning": minutes = [value < Self.halfDay ? half : half + Self.halfDay]
-        case "pm": minutes = [half + Self.halfDay]
-        case "night": minutes = [half < Self.halfDay / 2 ? half : half + Self.halfDay]
-        case "noon": minutes = [half < Self.halfDay / 2 ? half + Self.halfDay : half]
-        case "24": minutes = [floorMod(value, day)]
-        default: minutes = value >= Self.halfDay + 60 ? [value % day] : [half, half + Self.halfDay]
-        }
+    /// The long-acting is about the same every day, so one is enough.
+    private func isKnown(_ kind: Treatment.Kind) -> Bool {
+        Double(known(kind).count) >= (kind == .long ? SentenceRules.oddUsualNeedsLong : SentenceRules.oddUsualNeeds)
+    }
+
+    /// About what they take of the other insulin.
+    private func isOthers(_ kind: Treatment.Kind, _ amount: Double) -> Bool {
+        kind == .rapid && usual.long.contains { isNear($0, amount) }
+            || kind == .long && usual.rapid.contains { abs($0 - amount) <= max(1, $0 * SentenceRules.oddUsualSame) }
+    }
+
+    /// About this dose of the long-acting.
+    private func isNear(_ long: Double, _ amount: Double, _ more: Double = SentenceRules.oddUsualMore) -> Bool {
+        abs(long - amount) <= max(more, long * SentenceRules.oddUsualLongShare)
+    }
+
+    /// An amount without its kind may be what was heard of *9 unidades de Toujeo*, so it has to fit. While nobody knows what
+    /// this person takes of both, it is to be looked at.
+    private func isSure(_ t: inout SaidTreatment, _ form: [SaidTreatment], _ corrects: Bool) -> Bool {
+        let isKnown = isKnown(t.kind), kind = corrects ? t.kind : .long
+        let isNearForm = form.contains { $0.kind == kind && isNear($0.amount, t.amount) }
+        // a correction is near what it corrects, anything else isn't near the long-acting that is there
+        if isOthers(t.kind, t.amount) || t.odd == .far && (isKnown || !corrects || !isNearForm) { return false }
+        if !corrects && isNearForm { return false }
+        let isBothKnown = isKnown && (corrects || !usual.takesLong || !usual.long.isEmpty)
+        if !isBothKnown && t.odd == nil { t.odd = .kind }
+        return true
+    }
+
+    // MARK: Times
+
+    private var minuteNow: Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let c = calendar.dateComponents([.hour, .minute], from: now)
-        let present = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-        let ago = minutes.map { floorMod(present - $0, day) }.min() ?? 0
-        let most = minutes.count > 1 ? SentenceRules.clockHours : SentenceRules.clockHoursNamed
-        if Double(ago) > most * 60 {
-            unclear(.time, own(t.text))
-            return nil
+        return c.hour! * 60 + c.minute!
+    }
+
+    /// Minutes from one time of the day to the next that is the other.
+    private func from(_ a: Int, to b: Int) -> Int { ((b - a) % 1440 + 1440) % 1440 }
+
+    private func isWithin(_ hours: Command.Hours, _ minute: Int) -> Bool {
+        Double(from(Int(hours.lowerBound) * 60, to: minute)) < (hours.upperBound - hours.lowerBound) * 60
+    }
+
+    /// *He cenado a las 9 y 18 de lenta a las 8*, said at 8:30 am: two hours of the clock far apart, and one may be of the other half
+    /// of the day.
+    private func isHalfOpen(_ command: Command, _ times: [TreatmentForm.When.Pick?]) -> Bool {
+        let agos = times.compactMap { if case .at(_, let minute)? = $0 { from(minute, to: minuteNow) } else { nil } }
+        let isOpen = zip(command.times, command.doses).contains { time, dose in
+            time.within == nil && dose.meal == nil && 1...12 ~= time.hour ?? 0
         }
+        return isOpen && Double((agos.max() ?? 0) - (agos.min() ?? 0)) > 60 * SentenceRules.clockHours
+    }
+
+    /// The last time a clock showed it, in the part of the day that was said or that is the meal's; nil = too long ago to be sure.
+    private func pick(
+        _ time: (minutes: Double, hour: Double?, within: Command.Hours?), _ meals: [Command.Hours]
+    ) -> TreatmentForm.When.Pick? {
+        let minutes = Int(time.minutes.rounded())
+        guard let hour = time.hour else {
+            return !(0...SentenceRules.minutesAgo ~= time.minutes) ? nil : minutes == 0 ? .now : .ago(minutes)
+        }
+        guard 0..<1440 ~= minutes, hour >= 0, hour == hour.rounded() else { return nil }
+        // both halves of the day, unless it says which one
+        let isOne = hour == 0 || hour > 12, within = time.within.map { [$0] } ?? (isOne ? [] : meals)
+        let ways = (isOne ? [minutes] : [minutes % 720, minutes % 720 + 720])
+            .filter { minute in within.allSatisfy { isWithin($0, minute) } }
+        let most = ways.count > 1 ? SentenceRules.clockHours : SentenceRules.clockHoursNamed
+        guard let ago = ways.map({ from($0, to: minuteNow) }).min(), Double(ago) <= 60 * most else { return nil }
         let today = TreatmentForm.Day(now, zone: zone)
-        return .at(ago > present ? today.adding(-1, zone: zone) : today, minute: floorMod(present - ago, day))
-    }
-
-    private func own(_ range: Range<Int>) -> String {
-        range.filter(tokens.indices.contains).map { own(tokens[$0].text) }.joined(separator: " ")
-    }
-
-    /// A token's words as the person wrote them, accents too.
-    private func own(_ text: String) -> String {
-        let spaced = Pattern("[\\s;:!?¡¿]+|[.,](?!\\d)").replace(said, " ")
-        let written = Dictionary(
-            spaced.split(separator: " ").map {
-                (plain(String($0)).replacingOccurrences(of: ",", with: "."), String($0))
-            },
-            uniquingKeysWith: { $1 })
-        return text.split(separator: " ").filter { $0 != "@" && $0 != "," }
-            .map { $0.drop { $0 == "#" } }.map { written[String($0)] ?? String($0) }.joined(separator: " ")
+        return .at(ago > minuteNow ? today.adding(-1, zone: zone) : today, minute: from(ago, to: minuteNow))
     }
 }

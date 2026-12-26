@@ -132,6 +132,15 @@
       }
     },
     {
+      "name": "assistants",
+      "level": "fail",
+      "why": "What a person said is read by the same commands everywhere (contracts/assistants): Android :core:model TreatmentSentence and Mac SukraraCore TreatmentSentence give the same answer to every case",
+      "sides": {
+        "android": ["apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/assistants/*"],
+        "mac": ["apps/macos/Sources/SukraraCore/Assistants/*Sentence*.swift"]
+      }
+    },
+    {
       "name": "strings",
       "level": "fail",
       "why": "Every English string has its Spain-Spanish twin in the same module (StringsParityTest)",

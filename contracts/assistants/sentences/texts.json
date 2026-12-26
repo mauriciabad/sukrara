@@ -1,32 +1,31 @@
 {
- "about": "What an app says when a sentence isn't clear as a whole (`why`) or an amount isn't what this person usually logs (`odd`, at that amount's field). Every app shows these, in its own strings; a test holds them to this file. A text never asks what the next sentence can't answer: it says what to say, whole. {words}: the person's own words it is about. {sentence}, {carbs}: the `examples` in the language that is LISTENED to, whatever the app's own is; the engines read each of them. {amount}: the amount with its unit; {kind}, {other}: its kind and the other insulin, from `kinds`. What was understood is filled in all the same, except for question, denied and a correction nobody can place.",
+ "about": "What an app says when a sentence isn't one of the commands (`why`: nothing was filled in) or an amount deserves a second look (`odd`: it was, and is marked at its field). Every app shows these, in its own strings; a test holds them to this file. A text never asks what the next sentence can't answer. {words}: from the first of the person's own words that nobody understood; all of them when it isn't one word. {sentence}: the example in the language that is LISTENED to, whatever the app's own is; the engines read each of them. {amount}: the amount with its unit; {kind}, {other}: its kind and the other insulin, from `kinds`, for a warning may stand or be read far from its field. The *no* of a correction is the same word in the three languages.",
  "examples": {
-  "sentence": {"es": "4 de rápida y 45 gramos de hidratos", "ca": "4 de ràpida i 45 grams d'hidrats", "en": "4 rapid and 45 grams of carbs"},
-  "carbs": {"es": "45 gramos de hidratos", "ca": "45 grams d'hidrats", "en": "45 grams of carbs"}
+  "sentence": {"es": "4 de rápida y 45 gramos de hidratos", "ca": "4 de ràpida i 45 grams d'hidrats", "en": "4 rapid and 45 grams of carbs"}
  },
  "kinds": {
   "rapid": {"en": "rapid", "es": "rápida"},
-  "long": {"en": "long-acting", "es": "lenta"}
+  "long": {"en": "long-acting", "es": "lenta"},
+  "carbs": {"en": "carbs", "es": "hidratos"}
  },
  "why": {
   "nothing": {"en": "No treatment heard. Say, for example: “{sentence}”", "es": "No se ha oído ningún tratamiento. Di, por ejemplo: «{sentence}»"},
-  "question": {"en": "That sounds like a question. Say what you took", "es": "Eso parece una pregunta. Di qué te has puesto o qué has comido"},
-  "denied": {"en": "There was a “no” in it. Say only what you took", "es": "Había un «no» en la frase. Di solo lo que te has puesto o has comido"},
-  "plan": {"en": "That sounds like something you haven't taken yet. Save it once you have", "es": "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"},
-  "correction": {"en": "Not clear what to correct. Say all of it again, or change it by hand", "es": "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"},
-  "kind": {"en": "“{words}” of what? Say the amount and the kind together: “{sentence}”", "es": "¿«{words}» de qué? Di la cantidad y el tipo juntos: «{sentence}»"},
-  "no_amount": {"en": "“{words}”: the amount is missing. Say both together: “{sentence}”", "es": "«{words}»: falta la cantidad. Di las dos cosas juntas: «{sentence}»"},
-  "food_weight": {"en": "“{words}” is what the food weighs. Say its carbs: “{carbs}”", "es": "«{words}» es lo que pesa la comida. Di sus hidratos: «{carbs}»"},
-  "each": {"en": "“{words}”: each, or all of it? Say the total: “{carbs}”", "es": "«{words}»: ¿cada uno o todo junto? Di el total: «{carbs}»"},
-  "twice": {"en": "Two amounts of the same kind. Say the total", "es": "Dos cantidades del mismo tipo. Di el total"},
-  "same_amount": {"en": "The other insulin has that same amount. If you took only one, remove the other", "es": "La otra insulina tiene esa misma cantidad. Si solo te has puesto una, quita la otra"},
-  "limit": {"en": "“{words}” is more than can be saved", "es": "«{words}» es más de lo que se puede guardar"},
-  "time": {"en": "Not clear when it was. Check the time", "es": "No está claro cuándo fue. Comprueba la hora"},
-  "unknown": {"en": "Not understood: “{words}”. Check the amounts", "es": "No se ha entendido: «{words}». Comprueba las cantidades"},
+  "unknown": {"en": "Not understood: “{words}”. Say, for example: “{sentence}”", "es": "No se ha entendido: «{words}». Di, por ejemplo: «{sentence}»"},
+  "kind": {"en": "Of what? Say each amount with its kind: “{sentence}”", "es": "¿De qué? Di cada cantidad con su tipo: «{sentence}»"},
+  "no_amount": {"en": "How much? Say each kind with its amount: “{sentence}”", "es": "¿Cuánto? Di cada tipo con su cantidad: «{sentence}»"},
+  "twice": {"en": "Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”", "es": "Dos cantidades del mismo tipo. Di el total. Para cambiar la del formulario, empieza por «no»"},
+  "same_amount": {"en": "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in", "es": "El formulario tiene esa misma cantidad de otra cosa. Para cambiar de qué es, empieza por «no». Si son las dos, escríbela"},
+  "correction": {"en": "Not clear what to correct. Change it by hand", "es": "No está claro qué corregir. Cámbialo a mano"},
+  "limit": {"en": "That's more than can be saved", "es": "Es más de lo que se puede guardar"},
+  "time": {"en": "Not clear when it was. Say only what it was, “{sentence}”, and set the time by hand", "es": "No está claro cuándo fue. Di solo qué ha sido, «{sentence}», y pon la hora a mano"},
   "odd": {"en": "Check the amount", "es": "Comprueba la cantidad"}
  },
  "odd": {
-  "far": {"en": "Not your usual amount", "es": "No es tu cantidad habitual"},
-  "other_insulin": {"en": "{amount} of {kind}? That's what you usually take of {other}", "es": "¿{amount} de {kind}? Es lo que sueles ponerte de {other}"}
+  "far": {"en": "{amount} of {kind}? You haven't logged an amount like that lately", "es": "¿{amount} de {kind}? No has registrado una cantidad así últimamente"},
+  "other_insulin": {"en": "{amount} of {kind}? That's what you usually take of {other}", "es": "¿{amount} de {kind}? Es lo que sueles ponerte de {other}"},
+  "kind": {"en": "{amount} of {kind}? Only the amount was said", "es": "¿{amount} de {kind}? Solo se ha dicho la cantidad"},
+  "amount": {"en": "Still {amount}? Only the kind was said", "es": "¿Siguen siendo {amount}? Solo se ha dicho el tipo"},
+  "half": {"en": "Is it {amount}? It was heard as a time", "es": "¿Son {amount}? Se ha oído como una hora"},
+  "few": {"en": "Only {amount}? If you meant portions of 10 g, change it", "es": "¿Solo {amount}? Si eran raciones de 10 g, cámbialo"}
  }
 }

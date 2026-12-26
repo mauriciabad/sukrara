@@ -1,5 +1,7 @@
 # Investigation 69: assistants
 
+**What came into Sukrara is a list of whole commands instead: [contracts/assistants](../../contracts/assistants/README.md)**, and why: [docs/69](../../docs/69-assistants.md#in-sukrara). What follows is as it was in the research.
+
 Throwaway prototypes for [docs/69](../../docs/69-assistants.md) (issue #200). Nothing here is part of Sukrara. Every sentence is made up and every
 voice is synthetic: **no health data, no real person**.
 
