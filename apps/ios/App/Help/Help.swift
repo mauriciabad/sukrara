@@ -45,11 +45,14 @@ enum Help {
         var names: [String?] = [model.glucose.name, model.link.name, model.link.me, model.sharing?.name]
         if let sharing = model.sharing {
             names += sharing.followers.map(\.name) + sharing.left.map(\.name) + sharing.lost
+            names += sharing.past.map(\.name)
             names += sharing.requests.flatMap { [$0.name, $0.label] } + sharing.invites.map(\.label)
         }
         for account in model.accounts.known.values {
             names += [account.login, URL(string: account.login)?.host()] + account.people.map(\.name)
         }
+        // read here before, and still kept
+        names += model.accounts.kept.map(\.name)
         return Set(names.compactMap(\.self))
     }
 
