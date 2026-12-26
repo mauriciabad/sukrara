@@ -33,7 +33,7 @@
   "remove": "remove delete cancel erase",
   "unit": "unit units u iu",
   "rapid": "rapid fast quick bolus boluses mealtime",
-  "long": "long basal background",
+  "long": "long basal background basil",
   "insulin": "insulin correction corrections",
   "grams": "gram grams gr g",
   "carbs": "carb carbs carbohydrate carbohydrates",
@@ -54,7 +54,7 @@
   "meal": "dinner lunch breakfast tea snack supper brunch dessert meal",
   "food": "slice slices piece pieces bowl plate glass juice pizza pasta rice bread toast cookie cookies biscuit biscuits sandwich apple banana fruit yogurt milk coke burger burgers fries tacos sweets candy chocolate cake cereal beer lentils beans salad soup pie noodles potato potatoes curry sushi kebab taco egg eggs meat chicken fish ham cheese coffee smoothie soda orange pear grapes melon strawberries oats porridge croissant donut doughnut muffin popcorn honey jam nuts bar gel crisps chips pancakes pancake waffle ice cream",
   "aux": "have has",
-  "other": "if or past less fewer instead usually normally always when almost maybe perhaps think guess without husband wife mother father mum mom dad brother sister friend partner boyfriend girlfriend dog cat while night morning afternoon evening protein fat fiber fibre alcohol weight later",
+  "other": "if or past less fewer instead usually normally always when almost maybe perhaps think guess without husband wife mother father mum mom dad brother sister friend partner boyfriend girlfriend dog cat while night morning afternoon evening protein fat fiber fibre alcohol weight later take",
   "plan": "will shall need want going gonna tomorrow tonight inject injecting taking next",
   "question": "how what which should could would why",
   "other day": "yesterday ago hour hours minute minutes min mins second week day days",
@@ -89,7 +89,8 @@
   ["skip", "to correct(?: (?:@ )?(?:high|low|{g}{free}))?(?= ,|$)|to (?:my |the )(?:son|daughter|kid)"],
   ["is", "(?:has|have) been|ended up being|came to"],
   ["skip", "so far|as usual|as always|by the way|in total|in sukrara|for @ (?:low|hypo)|i (?:am|was) (?:low|high)|jot down|make @ note"],
-  ["fix", "i meant|meant|(?:make|scratch) (?:that|it)|(?:correct|change)(?: that| it)?|my (?:mistake|bad)|i made @ mistake|i misspoke|(?:that|it) should (?:be|have been)"],
+  ["change", "(?:correct|change)(?: that| it)?"],
+  ["fix", "i meant|meant|(?:make|scratch) (?:that|it)|my (?:mistake|bad)|i made @ mistake|i misspoke|(?:that|it) should (?:be|have been)"],
   ["sorry", "hang on|hold on"],
   ["question", "(?:did|have|had|do|am|can|could) i"],
   ["took", "put in(?= {n})"],
@@ -98,6 +99,6 @@
   ["long", "long acting|slow acting|long lasting"],
   ["rapid", "(?:rapid|fast|quick|short) acting"]
  ],
- "part": "(?: (?:in the )?(?:(?<am>am|a m|morning)|(?<pm>pm|p m|evening|afternoon)|(?<noon>noon))| at (?<night>night)| o'?clock)?",
+ "part": "(?: (?:(?:in the|this) )?(?:(?<am>am|a m|morning)|(?<pm>pm|p m|evening|afternoon)|(?<noon>noon))| at (?<night>night)| o'?clock)?",
  "moving": "(?: and (?:rising|falling|dropping|stable|steady|going (?:up|down))(?: fast| slowly)?)?"
 }
