@@ -32,6 +32,7 @@ let package = Package(
             exclude: ["Live/Live.swift"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
+                "Outside/LookNotice.swift", "Outside/LockedStart.swift",
                 "Outside/SensorNotices.swift",
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",

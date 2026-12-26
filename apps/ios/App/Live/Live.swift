@@ -21,7 +21,12 @@ final class Live {
         isMadeUp = places.isMadeUp
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
-        if files.isLocked { exit(0) }
+        let locked = LockedStart(paths: files.paths, system: IPhoneRings())
+        if files.isLocked {
+            locked.startedLocked()
+            exit(0)
+        }
+        if let line = locked.unlocked() { Libre3Source.log.add(line) }
         let desk = SourceDesk(places: places, sensor: Libre3Source())
         if places.isMadeUp {
             // made-up glucose never leaves the app: no widget, no Live Activity, no alert, and followers only over the made-up
@@ -37,10 +42,11 @@ final class Live {
                 shares: Self.sharing(files, places.secrets, isMadeUp: false))
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
+            OutsideTheApp.shared.beforeUnlock = locked
         }
         BackgroundLook.start(
             { [logic] isIdle in
-                let came = await isIdle ? logic.wakeWhileIdle() : logic.wake()
+                let came = await LooksKeeper.shared.whileLooking { await isIdle ? logic.wakeWhileIdle() : logic.wake() }
                 // asleep again in a moment, unless the person opened it meanwhile
                 if UIApplication.shared.applicationState == .background { await logic.wentAway() }
                 return came

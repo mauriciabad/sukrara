@@ -6208,8 +6208,8 @@ sources are the Mac's own packages: what the sections above say of them holds he
 
 - **One question a page** (`StartView`), with iOS's own way back: whose glucose, where from, silent mode, permissions, and with a
   sensor the scan and the levels, which nobody else is shown.
-- ***Whose glucose will Sukrara show?*** *Yours*: *Sukrara reads your sensor*, LibreLinkUp, Dexcom Share, Nightscout or *Another
-  Sukrara* (your other phone); MiniMed CareLink is greyed, *Not in this version yet*. *Someone else's*: their invite, or one of
+- ***Whose glucose will Sukrara show?*** *Yours*: *Sukrara reads your sensor*, LibreLinkUp, Dexcom Share, Nightscout,
+  [Juggluco](#juggluco-on-this-network-iphone) or *Another Sukrara* (your other phone); MiniMed CareLink is greyed, *Not in this version yet*. *Someone else's*: their invite, or one of
   the same accounts.
 - ***Should a low ring in silent mode too?***: *Ring Like an Alarm* or *Stay Silent*, neither picked beforehand; *Continue* is
   greyed until one is. Very low and No Readings have a switch each, on from the start. The unit is chosen here.
@@ -6324,6 +6324,31 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
 *Don't Change*, or *Cancel Request* for an invite. *In trouble* → its button here, *Go to Source* on home. *Kept of someone no
 longer read* (*Also Kept on This iPhone*) → shown again when that person is read, or *Delete* (asked first, for good). So are
 the readings of this iPhone's own sensor, once another source is read.
+
+## Juggluco on this network (iPhone)
+
+Juggluco runs on Android phones only; the iPhone reads its web server over the Wi-Fi both are on (`JugglucoLive`, `JugglucoPage`;
+schema `source.kind` lanJuggluco), as [the Mac does](#juggluco-on-this-network-mac): the same reader (`SukraraShare/Lan`), so how it
+is found, what is kept, two sensors at once and *Another Juggluco* are as there. Seen on the simulator against `tools/juggluco-fake`; no real
+Juggluco tried, and iOS's question neither (the simulator has none).
+
+- **Connect Juggluco** (from the first start, *Change Source*, and its *Address* row): what to turn on in Juggluco, an *Address*
+  (empty = found by itself) and its *API Secret*, both optional. *Connect* looks once with nothing kept; only what has answered is
+  kept, the secret in the Keychain. *Juggluco has no reading yet* → *Use It Anyway*.
+- **iOS asks whether Sukrara may find devices on the network** at that first look, and fails it while its question is up: once
+  it is answered Sukrara looks again by itself. Refused → *Sukrara may not use the local network*, with *Open Settings*.
+- **Unencrypted, so only at home**: only to addresses of a home network, only over Wi-Fi or this iPhone's own hotspot, never over
+  the phone company's (`allowsCellularAccess` off). The page says it.
+- **Away from that Wi-Fi nothing comes**, and the page says so, beside *Alerts come only while Sukrara is open*. Back on a Wi-Fi it
+  looks at once. Home says *Juggluco isn't on this network* once readings are missing for 15 min; No Readings rings as for
+  [every source that must be asked](#alerts-outside-the-app-iphone).
+- **With an address typed**, another person's Juggluco there is asked about just the same: Settings › Source has *Answer…*.
+
+**States and exits**: *Not connected* → *Connect*, or back. *Not found*, *refuses the API secret*, *not an address on your
+network* → an alert says what helps, the page stays. *May not use the local network* → *Open Settings*. *Works*, *Late*, *Nothing new
+from Juggluco* → *Try Again*, *Change Source*, *Disconnect* (asked first; the readings stay, under *Also Kept on This iPhone*).
+*Isn't on this network* → by itself, *Try Again*, or another address in its row. *Another Juggluco answers* → *Answer…*: *Same
+Person*, *Someone Else*, or *Cancel* (nothing of it is read). *Reads two sensors* → *Use the Other Now* (asked first), or by itself.
 
 ## Following (iPhone)
 
@@ -6683,6 +6708,12 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
     without a network. **Not seen yet**: the simulator has none.
 - **With an account, a site or another Sukrara** nothing wakes the app: iOS lets it look some 20 min apart at best, never in Low
   Power Mode or without Background App Refresh. No Readings isn't planned ahead then and rings only with Sukrara open.
+  - **How often iOS really lets it look** is in Alert Reliability (`Looks`, `LooksSection`): how many times in the last 24 hours, and the
+    longest it went without, the time Sukrara was open left out. iOS says it nowhere, and it differs from iPhone to iPhone.
+  - ***Say When It Hasn't Looked*** (there; *Off*, 1, 2, 4 or 8 h; schema `general.sayUnlooked`; off until the person turns it on): a
+    notification without a sound that doesn't light the screen, *Sukrara hasn't looked for 2 h · Ana's last glucose is from 5:21 PM. Until you
+    open it no alert rings here* (`LookNotice`). iOS has it before Sukrara sleeps, every look puts it off, and it goes with the
+    next one. It is no alert, for nobody knows how the glucose is, and never says a value.
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed**
   → only what rings like an alarm rings. **In a Focus** alarms and Time Sensitive notifications come through, the rest waits.
   **After a restart of the iPhone** Sukrara reads nothing before the first unlock and ends itself. **After an update of the
@@ -6700,8 +6731,27 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 notification, or the end of the alert. *A notification up* → its answers, or swipe it away: it stays away until its next ring.
 *Muted from it* → *Unmute* on the note, home, or its end. *Test alarm* → *Cancel*, or *Stop* once it rings. *Something iOS holds
 back* → Alert Reliability › *Open Settings*. *Sukrara swiped away* → open it, from the banner, No Readings, the Live Activity or its icon.
-*Sukrara asleep or ended by iOS, with an account* → open it; **no notification says that it stopped looking**, only an old value on the
-Live Activity or a widget.
+*Sukrara asleep or ended by iOS, with an account* → open it; an old value on the Live Activity or a widget says so, and a notification
+only with *Say When It Hasn't Looked*. *It hasn't looked for 2 h* → open it, or by itself with the next look.
+
+## Before the first unlock (iPhone)
+
+After a restart (an update in the night, an empty battery) everything Sukrara keeps is locked until the iPhone is unlocked once. **It
+reads no sensor and warns of no low until then**, unlike [Android](#before-the-first-unlock-android).
+
+- **What rings is what iOS was given before the restart**: No Readings 20 min after the last reading, then every hour, with *Open
+  Sukrara near the sensor*. Not seen yet: that iOS rings it before the unlock too.
+- **If iOS starts Sukrara all the same** (`LockedStart`; Apple says it doesn't, other glucose apps saw it), a notification without a sound says
+  what helps, once per restart: *Unlock your iPhone to get readings again · It restarted. Until you unlock it Sukrara can't read your sensor or
+  warn you of a low.* Only on an iPhone that reads a sensor and may ring. Then the app ends itself: an unreadable file must
+  never pass for an empty one.
+- One small file stays readable for that (`before-unlock.json`): whether to say it, and when iOS started Sukrara. No glucose, no name,
+  no key. The Sensor Log then says how often it was started, the first and the last time: that decides whether monitoring before the
+  unlock can be built here.
+- **After the unlock** iOS starts it again with the sensor's next call (TN3115); opening it does so at once.
+
+**States and exits**: *Restarted, not unlocked* → unlock it: the notice goes and reading goes on with the sensor's next call, or by opening
+Sukrara. *The notice swiped away* → it stays away until the next restart.
 
 ## Live Activity and widgets (iPhone)
 

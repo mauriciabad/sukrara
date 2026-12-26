@@ -196,7 +196,12 @@ struct ReliabilityView: View {
                     }
                 }
             }
-            if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
+            if model.source.mustBeAsked {
+                LateNote()
+                LooksSection()
+            } else if model.source.readsSensor {
+                KeepOpenNote()
+            }
             TryAlertSection(kind: .veryLow, isAlarm: true, rules: model.alerts.rules)
             Section {
                 Button("Open Settings") {

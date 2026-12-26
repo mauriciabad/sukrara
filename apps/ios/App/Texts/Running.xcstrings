@@ -1,12 +1,72 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@'s last glucose is from %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última glucosa de %1$@ es de las %2$@."
+          }
+        }
+      }
+    },
+    "%lld times" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld time"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld times"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vez"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld veces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "API Secret" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Secreto de la API"
+          }
+        }
+      }
+    },
+    "After %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras %@"
           }
         }
       }
@@ -121,6 +181,16 @@
         }
       }
     },
+    "It restarted. Until you unlock it Sukrara can't read your sensor or warn you of a low." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha reiniciado. Hasta que lo desbloquees, Sukrara no puede leer tu sensor ni avisarte de una baja."
+          }
+        }
+      }
+    },
     "Its Address and API Secret" : {
       "localizations" : {
         "es" : {
@@ -167,6 +237,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Juggluco rechaza el secreto de la API"
+          }
+        }
+      }
+    },
+    "Longest Without" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El rato más largo sin mirar"
+          }
+        }
+      }
+    },
+    "Looked by Itself" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha mirado por su cuenta"
           }
         }
       }
@@ -241,12 +331,32 @@
         }
       }
     },
+    "Say When It Hasn't Looked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decir cuándo no ha mirado"
+          }
+        }
+      }
+    },
     "Someone Else" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra persona"
+          }
+        }
+      }
+    },
+    "Sukrara hasn't looked for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara lleva %@ sin mirar"
           }
         }
       }
@@ -291,6 +401,16 @@
         }
       }
     },
+    "The last glucose is from %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última glucosa es de las %@."
+          }
+        }
+      }
+    },
     "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling Fast and Rising Fast." : {
       "localizations" : {
         "es" : {
@@ -307,6 +427,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe el que está puesto en Juggluco › Ajustes › Servidor web."
+          }
+        }
+      }
+    },
+    "Unlock your iPhone to get readings again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea el iPhone para volver a tener lecturas"
+          }
+        }
+      }
+    },
+    "Until you open it no alert rings here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que la abras no suena aquí ninguna alerta."
           }
         }
       }
@@ -337,6 +477,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar el otro ya"
+          }
+        }
+      }
+    },
+    "While Sukrara Is Closed, Last 24 Hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Sukrara cerrada, últimas 24 horas"
+          }
+        }
+      }
+    },
+    "iPhone alone decides when Sukrara may look. The message has no sound, and doesn't know how the glucose is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el iPhone decide cuándo puede mirar Sukrara. El mensaje no suena, y no sabe cómo está la glucosa."
           }
         }
       }

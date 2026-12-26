@@ -13,7 +13,7 @@
         case sharing, follower, invite, inviteCode, request, sharedName
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
-        case juggluco, jugglucoRefused, jugglucoOther, jugglucoTwo
+        case juggluco, jugglucoRefused, jugglucoOther, jugglucoTwo, looks
         case files, imported, importing, importingSettings, importingOther, export, report
 
         static var atLaunch: DebugPage? {
@@ -41,7 +41,7 @@
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
-                .jugglucoRefused, .jugglucoOther, .jugglucoTwo,
+                .jugglucoRefused, .jugglucoOther, .jugglucoTwo, .looks,
                 .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
             }
@@ -72,6 +72,15 @@
                     NavigationStack { JugglucoPage(whose: .yours, trouble: .juggluco(.networkRefused)) {} }
                 case .jugglucoOther: juggluco("other")
                 case .jugglucoTwo: juggluco("two")
+                case .looks:
+                    NavigationStack {
+                        List {
+                            LateNote()
+                            LooksSection(keeper: .example)
+                        }
+                        .navigationTitle("Alert Reliability")
+                        .navigationBarTitleDisplayMode(.inline)
+                    }
                 case .sensor: NavigationStack { SensorView() }
                 case .readings: NavigationStack { ReadingsView() }
                 case .graph: NavigationStack { GraphView() }

@@ -30,6 +30,8 @@ final class OutsideTheApp: Outside {
         notices.hold = { ThisApp.time.take("sensor end") }
         return notices
     }()
+    /// Keeps what a restart of the iPhone needs to know.
+    var beforeUnlock: LockedStart?
     private var last: OutsideFacts?
     private var reloaded: (at: Date, state: String) = (.distantPast, "")
     /// The widgets' file: iOS can take seconds to say where it is.
@@ -146,6 +148,8 @@ final class OutsideTheApp: Outside {
             notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
             let snapshot = snapshot(facts)
             handToWidgets(facts, snapshot, isInFront: inFront)
+            await LooksKeeper.shared.told(facts)
+            beforeUnlock?.stands(facts)
             let picture = snapshot.flatMap { ActivityPicture($0.data, isFirst: facts.why.isFirst) }
             let state = picture.flatMap { picture in
                 snapshot.flatMap { GlucoseActivity.state($0, at: picture.at, needsOpenApp: facts.why.needsOpenApp) }
