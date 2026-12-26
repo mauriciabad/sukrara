@@ -434,6 +434,24 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.ringing.isEmpty && p.ios.sounded.count == before)
     }
 
+    /// iOS rang it by its plan with Sukrara asleep, a repeat or the very low itself, and a reading of the same low comes while nobody has
+    /// stopped it: it rings on, until it is answered or the low is over.
+    @Test(arguments: [5, 45, 120]) func anAlarmOfThePlanRingsOnWhenTheNextReadingComes(after seconds: Int) async {
+        let p = await Pocket()
+        await p.read(45)
+        p.sleep(60)
+        await p.stopAlarm()
+        p.sleep(4 * 60 + seconds)
+        #expect(p.ios.ringing.values.map(\.title) == ["Very low"], "\(p.ios.sounded)")
+        for mgdl in [44, 43, 43] {
+            await p.read(mgdl)
+            #expect(p.ios.ringing.values.map(\.title) == ["Very low"] && p.shown == ["Very low"], "\(mgdl)")
+            p.sleep(35)
+        }
+        await p.read(110)
+        #expect(p.ios.ringing.isEmpty && p.shown.isEmpty)
+    }
+
     /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on
     /// behind the question. The alert itself stays until the yes.
     @Test func anAlarmDoesntRingOnBehindTheQuestion() async {
