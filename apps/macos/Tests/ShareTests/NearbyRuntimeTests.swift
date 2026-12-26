@@ -130,7 +130,7 @@ final class FakeNearby: NearbyTransport {
         let h = RuntimeHarness(now: v.now, hub: FakeRelayHub(stored: []))
         let nearby = FakeNearby()
         let runtime = runtime(h, nearby, stays: true)
-        let offerer = try Offerer()
+        let offerer = try Offerer(NostrSDKCrypto())
         _ = try await joinNearby(h, nearby, runtime, offerer)
         nearby.takes()
         let phone = UUID()
