@@ -2657,6 +2657,12 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
       too; off again: it goes there at once.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+- [ ] With an Apple Watch on, no app of ours on it: the Smart Stack has the glucose, with its time; how many minutes it is behind the iPhone,
+      over a day; the iPhone out of reach for 10 minutes: the value is struck through; after its 8 hours it says to open Sukrara. In a car
+      (or Xcode's CarPlay simulator) the Dashboard has the same, wide and tall.
+- [ ] Alert Reliability with a watch paired lists the alerts that only the watch gets, and without one says nothing of it. Then, iPhone
+      locked, the watch on: *Try It in 10 Seconds* comes only to the wrist; *Try an Alarm in 10 Seconds* sounds on the iPhone and taps the
+      wrist, and *Stop* on either ends both.
 
 ## Q29 Website
 

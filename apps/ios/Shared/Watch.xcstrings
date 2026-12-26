@@ -51,6 +51,16 @@
         }
       }
     },
+    "On your watch it's at the top of the Smart Stack: the glucose, its arrow, its time and the graph." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el reloj está arriba en el grupo inteligente: la glucosa, su flecha, su hora y la gráfica."
+          }
+        }
+      }
+    },
     "Only on Your Watch" : {
       "localizations" : {
         "es" : {

@@ -54,3 +54,19 @@ struct WatchSection: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// In Settings › Live Activity, only for who has an Apple Watch: it is there too, and by itself.
+struct WatchPlaceSection: View {
+    var body: some View {
+        if WatchPaired.shared.isPaired == true {
+            Section {
+                Text(
+                    .watch(
+                        "On your watch it's at the top of the Smart Stack: the glucose, its arrow, its time and the graph."
+                    ))
+            } header: {
+                Text(verbatim: "Apple Watch")
+            }
+        }
+    }
+}
