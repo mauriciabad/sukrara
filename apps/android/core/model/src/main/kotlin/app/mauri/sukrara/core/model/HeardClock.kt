@@ -206,7 +206,7 @@ class TakenAhead(
         val mgdl: Int,
     )
 
-    private val came = sortedMapOf<Instant, Came>()
+    private val came = mutableMapOf<Instant, Came>()
     private var seen = clock.takenBack
 
     /** The times of those left out. */
@@ -224,7 +224,7 @@ class TakenAhead(
             if (r.t > latest) came[r.t] = Came(ms, r.mgdl) else came.remove(r.t)
             out = out - r.t
         }
-        if (came.size > MOST) came.keys.take(came.size - MOST + 60).forEach { came.remove(it) }
+        if (came.size > MOST) came.keys.sorted().take(came.size - MOST + 60).forEach { came.remove(it) }
         val turned = clock.takenBack != seen
         seen = clock.takenBack
         if (!turned && out.isEmpty()) return out != before
