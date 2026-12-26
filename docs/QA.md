@@ -757,6 +757,9 @@ over nothing:
       `adb logcat -s Sukrara.nfc Sukrara.direct` shows the patch info and the pairing. A Libre 1 / 2 / 2 Plus (or any
       other NfcV tag) shows *Libre 2 sensors aren't supported* / *Not supported*, and logcat shows
       `Libre 1/2 chip: not supported, nothing sent` with no command lines.
+- [ ] The sensor scanned again after *No data* rang (#416; by hand only if it happens, the rule itself is `NoDataAfterChangeTest`): it goes from
+      the shade at the scan without a sound, and comes 20 min after the scan if the sensor stays silent, not at its hour. Muted before
+      the scan it stays muted.
 - [ ] A new Libre 3 without a known LibreView receiver ID: *Sign in to LibreView*, nothing sent; after the
       sign-in the next tap starts it (logcat `patch info … state=1`, then the pairing).
 - [ ] Issue #177, one LibreView account (emulator, a throwaway LibreView account, never the owner's): sign in once

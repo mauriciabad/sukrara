@@ -114,7 +114,7 @@ class AlertRestartEveryStepTest {
         private val rig = AlertRig(clock, saved)
         val shade = Shade(rig.presenter) { rig.elapsed ?: t0 }
         private var runtime = rig.runtime(presenter = shade)
-        private var started = clock.now()
+        private var source = AlertInput.Source(t0)
         private var newest: Reading? = null
 
         /** The scenario's time -> what stands then. */
@@ -133,11 +133,16 @@ class AlertRestartEveryStepTest {
         }
 
         private suspend fun feed() {
-            if (!feeds) return
-            runtime.onState(
-                rig.wearerState(latest = null).copy(latest = newest, recent = listOfNotNull(newest), monitoringStartedAt = started),
-            )
+            if (feeds) runtime.onState(stateWith(newest))
         }
+
+        private fun stateWith(r: Reading?) =
+            rig.wearerState(latest = null).copy(
+                latest = r,
+                recent = listOfNotNull(r),
+                monitoringStartedAt = source.startedAt?.let(Instant::ofEpochSecond),
+                startedAnew = source.anew,
+            )
 
         /** The process dies and starts again over what it saved; gives what the driver must know of it: never its silent shows. */
         private suspend fun dieAndStart(): List<AlertEffect> {
@@ -159,7 +164,7 @@ class AlertRestartEveryStepTest {
                 when (input) {
                     is AlertInput.Settings -> rig.store.setSettings(input.settings)
                     is AlertInput.Treatments -> rig.treatments.value = treatmentsOf(input.doses)
-                    is AlertInput.Source -> started = Instant.ofEpochSecond(input.startedAt ?: t)
+                    is AlertInput.Source -> source = input
                     is AlertInput.Reading -> newest = readingOf(input.reading)
                     else -> Unit
                 }
@@ -193,7 +198,7 @@ class AlertRestartEveryStepTest {
             runBlocking {
                 at(t, elapsed)
                 val r = rig.reading(mgdl, Instant.ofEpochSecond(at)).copy(source = SourceId("import-file"))
-                runtime.onState(rig.wearerState(latest = null).copy(latest = r, recent = listOf(r), monitoringStartedAt = started))
+                runtime.onState(stateWith(r))
                 dieAndStart()
                 look()
             }

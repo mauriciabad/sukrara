@@ -151,10 +151,10 @@ class AlertRuntime(
     private var sensorId: String? = null
 
     /**
-     * When monitoring started (epoch s) as last given to the machine (it keeps its own copy): no data counts from it
-     * until the source delivers a reading, also with none ever.
+     * When monitoring started as last given to the machine (it keeps its own copy): no data counts from it until the source
+     * delivers a reading, also with none ever.
      */
-    private var sourceStart: Long? = null
+    private var sourceStart = AlertInput.Source(null)
 
     /** [sourceStart] as the hub said it: another start in the same second is another one. */
     private var hubStart: Instant? = null
@@ -480,7 +480,7 @@ class AlertRuntime(
         role = null
         monitoring = false
         sensor = null
-        sourceStart = null
+        sourceStart = AlertInput.Source(null)
         hubStart = null
         fedReading = null
         failed.clear()
@@ -718,9 +718,10 @@ class AlertRuntime(
         val reading = state.latest?.let { AlertInput.Reading(readingOf(it), delivered = state.delivered && newest != before) }
         holding = reading != null && newest != fedReading
         // before no data turns on: it counts from the source's start, never from an older source's last reading
-        if (started != sourceStart) {
-            sourceStart = started
-            run(AlertInput.Source(started), now)
+        val start = AlertInput.Source(started, anew = state.startedAnew)
+        if (start != sourceStart) {
+            sourceStart = start
+            run(start, now)
         }
         if (r != role || monitoringNow != monitoring) {
             monitoring = monitoringNow
@@ -1057,7 +1058,7 @@ class AlertRuntime(
                 is AlertInput.Settings -> own = input.settings
                 is AlertInput.Treatments -> doses = input.doses
                 is AlertInput.Sensor -> sensor = input.sensor
-                is AlertInput.Source -> sourceStart = input.startedAt
+                is AlertInput.Source -> sourceStart = input
                 is AlertInput.Reading -> if (latest.let { it == null || input.reading.t >= it.t }) latest = input.reading
                 else -> Unit
             }
@@ -1192,8 +1193,8 @@ class AlertRuntime(
         fedReading = (first?.reading ?: saved?.local?.last)?.let { it.t to it.mgdl }
         val reading = first?.let { m.handle(it, now, elapsed()) }.orEmpty()
         // a machine that starts without a saved state of its role (a new role) learns when monitoring started
-        val fresh = saved?.role != alertRole && sourceStart != null
-        val source = if (fresh) m.handle(AlertInput.Source(sourceStart), now, elapsed()) else emptyList()
+        val fresh = saved?.role != alertRole && sourceStart.startedAt != null
+        val source = if (fresh) m.handle(sourceStart, now, elapsed()) else emptyList()
         return applyAndSave(m, effects + reading + source, now)
     }
 
@@ -2332,6 +2333,7 @@ internal data class AlertFeed(
     val role: AlertSide?,
     val wearerName: String?,
     val monitoringStartedAt: Instant?,
+    val startedAnew: Boolean,
     val sensor: SensorState,
     val latest: Reading?,
     /** The source in use brought [latest]: the one before it left a reading that is no news of this one. */
@@ -2351,6 +2353,7 @@ internal data class AlertFeed(
                 s.spec?.let(AlertSide::of),
                 s.name,
                 s.monitoringStartedAt,
+                s.startedAnew,
                 s.sensor,
                 own,
                 own?.let { GlucoseHubImpl.comesFrom(it, s.spec) } ?: false,

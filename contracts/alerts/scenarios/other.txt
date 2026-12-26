@@ -297,6 +297,76 @@ scenario Another person's source whose phone is off: only old readings come, and
 61                       => No glucose data
 62
 
+scenario The sensor scanned again with No data up: it goes, and rings 20 min after the scan if nothing comes  # #416
+  0  glucose 120
+  1  sensor off
+ 20                       => No glucose data
+ 30  sensor scanned       => clear no_data   # paired again, and still silent: another phone has it, or it is out of reach
+ 50                       => No glucose data   # not at 80, an hour after the last one
+110                       => No glucose data
+115  sensor on            => clear no_data
+116
+
+scenario Scanned again before No data is due, or for the second time: it counts from the last scan  # #416
+ 0  glucose 120
+ 1  sensor off
+19  sensor scanned
+30  sensor scanned
+50                       => No glucose data
+51
+
+scenario Scanned again, the sensor hands over what it had from before the scan: only a reading taken since then counts  # #416
+ 0  glucose 120
+ 1  sensor off
+20                       => No glucose data
+25  sensor scanned       => clear no_data
+26  glucose 118 age 17, sensor on   # taken at 9: newer than the last one, and older than the scan; nothing rings at 29
+27  sensor off
+40  glucose 119, sensor on
+41  sensor off
+60                       => No glucose data
+61
+
+scenario Scanned again while No data is muted: the Mute lasts as long as it was set for  # #416
+ 0  glucose 120
+ 1  sensor off
+20                       => No glucose data
+25  mute no_data 60      => clear no_data
+30  sensor scanned
+85                       => No glucose data
+86
+
+scenario Scanned again, No data's Remind less stays  # #416
+settings no_data.repeat=10
+ 0  glucose 120
+ 1  sensor off
+20                       => No glucose data
+21  relax no_data
+25  sensor scanned       => clear no_data
+45                       => No glucose data
+75                       => No glucose data
+76
+
+scenario Scanned again in a very low: it rings until No data takes its place, that long after the scan  # #416
+settings no_data=10
+ 0  glucose 50           => Very low glucose
+ 1  sensor off
+ 3  sensor scanned
+ 5                       => Very low glucose
+10                       => Very low glucose
+13                       => clear very_low; No glucose data
+14
+
+scenario A very low that No data had taken the place of doesn't come back with a scan  # #416
+settings no_data=10
+ 0  glucose 50           => Very low glucose
+ 1  sensor off
+ 5                       => Very low glucose
+10                       => clear very_low; No glucose data
+12  sensor scanned       => clear no_data
+22                       => No glucose data
+23
+
 scenario Import history never puts off No data: it counts from the source's own readings (#324)
  0  glucose 120
  1  sensor off

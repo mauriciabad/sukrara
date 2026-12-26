@@ -54,6 +54,14 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   *No glucose data · No reading yet* 20 min later (after a new sensor's warm-up and its 15 min grace). A new source
   never rings at once because of an older one's last reading. Removing the sensor, changing the role or stopping
   following ends it.
+- **After every scan *No data* counts from the scan** (#416, Android and iPhone; SPEC §1 "The same source started anew by hand",
+  scenarios `other.txt`): a scan that paired, of the same sensor again or of another in its place, is a new start, also while
+  the sensor was the source already. Until then on Android it went on in the rhythm of before, up to an hour after its last ring, and
+  a sensor that ran already, scanned in the place of one that had ended, rang at the scan. A *No data* that is up goes at the scan
+  without a sound, and comes again after the person's own minutes (20) if the sensor has brought no reading taken since: what it hands over
+  from before the scan doesn't count. *Mute*, *Mute all* and *Remind less* stay, a low that is up goes on until *No data* takes its place, and
+  one that *No data* had replaced doesn't come back. A scan that fails changes nothing. Android: `GlucoseHubImpl.sensorScanned`, noted before the
+  sensor starts over with its new pairing, also for a sensor whose code is scanned or typed; kept over a restart. A Mac and a PC read no sensor.
 - **Whatever order the steps come in** (#354, Android): once something is set up to read and it runs, no data counts, also
   when what started over came after the source had started (whose glucose changed, another person's site or account in
   the same source, a sign-in into a source chosen before it, *Keep following*). The start, a sign-in and the 15-minute

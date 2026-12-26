@@ -355,6 +355,32 @@ class AlertMachineTest {
         assertTrue(out.last() is AlertEffect.Schedule)
     }
 
+    /**
+     * #416: the hub tells when the sensor was scanned again after every restart. Told again it is the same scan, also when the phone's
+     * clock was set back since, which moved the time kept here: the *No data* that rang after it stays in its rhythm.
+     */
+    @Test fun aScanToldAgainAfterARestartIsKnown() {
+        for (back in listOf(0L, 3600L)) {
+            val m = machine()
+            m.start(null, null, null, t0, t0)
+            m.handle(AlertInput.Reading(AlertReading(t0, 120)), t0, t0)
+            val scan = AlertInput.Source(t0 + 600, anew = true)
+            m.handle(scan, t0 + 600, t0 + 600)
+            assertEquals(listOf(AlertKind.NO_DATA), m.handle(AlertInput.Tick, t0 + 1800, t0 + 1800).fires())
+            m.handle(AlertInput.Tick, t0 + 2400 - back, t0 + 2400)
+            val again = machine()
+            again.start(AlertStateCodec.decode(AlertStateCodec.encode(m.snapshot())), null, null, t0 + 2460 - back, t0 + 2460)
+            again.handle(scan, t0 + 2460 - back, t0 + 2460)
+            assertEquals(
+                "$back",
+                t0 + 1800 - back,
+                again.engine
+                    .episodes()[AlertGroup.NO_DATA]
+                    ?.firedAt,
+            )
+        }
+    }
+
     @Test fun followerWithAlertsOffShowsNothingAndClearsWhatShowed() {
         val f = machine(AlertRole.FOLLOWER_MIRROR)
         f.start(null, null, null, t0)

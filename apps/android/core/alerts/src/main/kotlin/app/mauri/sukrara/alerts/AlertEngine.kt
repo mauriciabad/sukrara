@@ -75,6 +75,15 @@ class AlertEngine(
     private var sourceDelivered = false
 
     /**
+     * Since the source was set up anew by hand ([sourceStarted]) no reading taken after it has come: one from before is no first
+     * one, however late it comes, and that no data is over says nothing against a Mute on it.
+     */
+    private var sourceAnew = false
+
+    /** The last start of that kind as it was told, never moved with the clock: told again after a restart it is known. 0 = none. */
+    private var anewAt = 0L
+
+    /**
      * No data fell due while nobody could hear the source ([slept]): it is asked first (SPEC §1 "A source that must be asked").
      * null = nothing to wait for; always so on a phone that reads its own sensor.
      */
@@ -158,6 +167,8 @@ class AlertEngine(
             recent = recent,
             sourceStart = sourceStart,
             sourceDelivered = sourceDelivered,
+            sourceAnew = sourceAnew,
+            anewAt = anewAt,
             asking = asking,
         )
 
@@ -185,6 +196,8 @@ class AlertEngine(
         muteAllUntil = m.muteAllUntil
         sourceStart = m.sourceStart
         sourceDelivered = m.sourceDelivered
+        sourceAnew = m.sourceAnew
+        anewAt = m.anewAt
         asking = m.asking
         recent = m.recent.sortedBy { it.t }
         seed(m.last)
@@ -281,7 +294,11 @@ class AlertEngine(
         recent = Recent.keep(recent, at)
         val was = last
         if (was != null && was.t == at.t && was.mgdl != at.mgdl && !milder(at, was, inForce(s, now), now)) last = at else seed(at)
-        if (delivered) sourceDelivered = true
+        // set up anew it may hand over what it had from before that (a sensor's last values): no first reading of it
+        if (delivered && (!sourceAnew || at.t >= sourceStart)) {
+            sourceDelivered = true
+            sourceAnew = false
+        }
     }
 
     /** [r] would alert less than [was], taken at the same time: no level kind, or a milder one of the same side. */
@@ -291,12 +308,23 @@ class AlertEngine(
         return has.side == had.side && has.severity < had.severity
     }
 
-    /** The reading source started at [at] (null = none any more; the start already known changes nothing). */
-    fun sourceStarted(at: Long?) {
-        if ((at ?: 0) != sourceStart) {
-            sourceStart = at ?: 0
-            sourceDelivered = false
-        }
+    /**
+     * The reading source started at [at] (null = none any more; the start already known changes nothing). [anew]: the person set it up
+     * again then, for the same glucose (its sensor was scanned): a no data from before it is over with its rhythm, and the next
+     * counts from it. Every Mute and every other alert stay (SPEC §1 "The same source started anew by hand").
+     */
+    fun sourceStarted(at: Long?, anew: Boolean = false) {
+        val start = at ?: 0
+        val again = anew && start != anewAt
+        if (start == sourceStart && !again) return
+        sourceStart = start
+        sourceDelivered = false
+        sourceAnew = again
+        if (!again) return
+        anewAt = start
+        asking = null
+        // over at once, not after its hold time: its next ring would come in the rhythm of before
+        episodes[AlertGroup.NO_DATA]?.lastIn = 0
     }
 
     /**
@@ -346,9 +374,11 @@ class AlertEngine(
         // one that is up stays up; only its next ring waits ([step])
         val noData = noDataRule.on && silent && !sensorSilent(now) && (!waits || noDataUp(s, now))
         // once no data holds, the last reading is no longer now: the level and rate alerts go (no data's own alert
-        // says the last value and its time; SPEC §1 "Showing an alert")
-        val level = if (noData) null else Rules.levelOf(r, s, now)
-        val rateKind = if (noData) null else Rules.rateOf(r, s, now)
+        // says the last value and its time; SPEC §1 "Showing an alert"), and a source set up anew doesn't bring them back. One that
+        // it hadn't taken the place of by then goes on until it does
+        val past = noData || (sourceAnew && noDataRule.on && r != null && sourceStart - r.t >= noDataAfter(s))
+        val level = if (past) null else Rules.levelOf(r, s, now)
+        val rateKind = if (past) null else Rules.rateOf(r, s, now)
         for (side in snoozes.keys.toList()) {
             val sn = snoozes.getValue(side)
             if (sn.until in 1..now) {
@@ -358,11 +388,12 @@ class AlertEngine(
                 putSnooze(side, sn.copy(until = 0))
             }
             val cur = snoozes[side] ?: continue
-            if (!fresh && side != Side.NO_DATA) continue // nothing new to judge the margin by
+            // nothing new to judge the margin by; and that no data is over by a scan ([sourceAnew]) is no sign that readings are back
+            if (!fresh && side != Side.NO_DATA) continue
             val back =
                 when (side) {
                     Side.LOW, Side.HIGH -> r != null && Rules.backBy(side, r, s) == true
-                    Side.NO_DATA -> !noData
+                    Side.NO_DATA -> if (sourceAnew && !noData) continue else !noData
                     else -> if (r?.held == null) continue else rateKind?.side != side // not held: can't tell
                 }
             if (!back) {
@@ -384,7 +415,7 @@ class AlertEngine(
         // due, its hold not running down, a Mute holds). One without any trend (a LO / HI) also takes its notification
         // away: at a LO the very low is the message, a "falling 3 mg/dL/min" left up beside it misleads (#127, SPEC §1)
         when {
-            !fresh || noData || r?.held != null -> step(AlertGroup.RATE, rateKind, s, d, now, out)
+            !fresh || past || r?.held != null -> step(AlertGroup.RATE, rateKind, s, d, now, out)
             r?.rate == null -> episodes[AlertGroup.RATE]?.let { hide(it, now, out) }
             else -> Unit // a trend not held for 5 min yet (after a gap or a LO / HI): nothing changes
         }

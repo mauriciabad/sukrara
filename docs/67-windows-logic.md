@@ -462,7 +462,8 @@ counts as asleep, for this process stood still too.
 
 **Tested** (`tests/Sukrara.App.Tests/Logic*Tests.cs`, the logic a real program at the other end of a real pipe, `tests/Sukrara.LogicStandIn`): every message; the
 guard's cases; all the timelines the C# rules know once, a sample with the rules started anew after each instant, and three with the process
-killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
+killed after each. The timelines in which somebody scans a sensor (`sensor scanned`, #416) are a phone's and aren't played here: a PC reads
+none, and no message tells its rules of a scan. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
 logic for it: a program, or the folder that has `logic\` in it.
 
 **Once beside the app on a real PC** (2026-12-25; x64, 8 GB, Windows 11; the Kotlin's build of 8a0cea97a, no source, no server but this PC): it is

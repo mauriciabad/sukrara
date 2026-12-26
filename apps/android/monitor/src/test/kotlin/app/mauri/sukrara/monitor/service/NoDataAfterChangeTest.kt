@@ -412,6 +412,95 @@ class NoDataAfterChangeTest {
 
     // endregion
 
+    // region the sensor is scanned again (#416, SPEC §1 "The same source started anew by hand")
+
+    /** [NfcPairing][app.mauri.sukrara.sensor.pairing.NfcPairing]: the scan is noted, then the source starts over with the new pairing. */
+    private suspend fun Phone.scans() {
+        hub.sensorScanned()
+        runtime.tick() // whatever looks in between
+        sources.getValue(SourceKind.Sensor).run {
+            status.value = SourceStatus.NotStarted
+            sensor.value = SensorState.Active(clock.now() + Duration.ofDays(10))
+            status.value = SourceStatus.Connecting
+        }
+    }
+
+    /** Silent for less than it takes, just after it rang, late in its hour, and for a day: it counts from the scan. */
+    @Test
+    fun `scanned again it counts from the scan, whatever rang before`() =
+        runTest {
+            for (silent in listOf(3, 19, 25, 70, 1440)) {
+                val phone = reading(yours(SourceKind.Sensor))
+                phone.minutes(silent - 1)
+                assertEquals("silent for $silent min", silent >= 20, phone.rang.isNotEmpty())
+                phone.quietly("the scan after $silent min") {
+                    scans()
+                    start()
+                }
+                phone.ringsFromNow("scanned after $silent min")
+            }
+        }
+
+    @Test
+    fun `scanned again and again, each scan counts, and the first reading ends it`() =
+        runTest {
+            val phone = reading(yours(SourceKind.Sensor))
+            phone.minutes(30)
+            repeat(3) {
+                phone.quietly("scan $it") { scans() }
+                phone.neverRings("after scan $it", 15)
+            }
+            phone.quietly("a reading") { reads() }
+            phone.ringsFromNow("the reading")
+        }
+
+    /** The one before had ended, so nothing rang since; the next one runs already, started by another app. */
+    @Test
+    fun `a running sensor scanned after one that ended never rings at the scan`() =
+        runTest {
+            val phone = reading(yours(SourceKind.Sensor))
+            phone.source.sensor.value = SensorState.Ended
+            phone.neverRings("ended", 300)
+            phone.quietly("the scan") {
+                scans()
+                start()
+            }
+            phone.ringsFromNow("the next sensor")
+        }
+
+    @Test
+    fun `scanned with another source in use, or after it was forgotten, the rhythm of before is over too`() =
+        runTest {
+            val online = reading(yours(SourceKind.LibreLinkUp))
+            online.minutes(30)
+            assertEquals(1, online.rang.size)
+            online.quietly("the scan") {
+                scans()
+                spec.value = yours(SourceKind.Sensor) // SensorUiModule.onPaired
+                runCurrent()
+                start()
+            }
+            online.ringsFromNow("the sensor in its place")
+
+            val phone = reading(yours(SourceKind.Sensor))
+            phone.minutes(30)
+            phone.readiness = Readiness.Nothing
+            phone.source.status.value = SourceStatus.NotStarted
+            phone.source.sensor.value = SensorState.None
+            runCurrent()
+            phone.hub.resetMonitoring(fence = true) // SensorSettingsBridge.forget
+            runCurrent()
+            phone.neverRings("forgotten", 5)
+            phone.readiness = Readiness.Ready
+            phone.quietly("the scan") {
+                scans()
+                start()
+            }
+            phone.ringsFromNow("scanned after it was forgotten")
+        }
+
+    // endregion
+
     // region it must not ring
 
     @Test
