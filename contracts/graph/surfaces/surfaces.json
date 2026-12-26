@@ -575,6 +575,31 @@
         "entry": "AppModel.spokenGlucose (GlucoseCard.accessibilityLabel)",
         "what": "Read Glucose Aloud (the control): THE glucose sentence with its age and the pill's words, the one the Mac says for its menu bar's value",
         "files": ["apps/ios/App/Live/SpokenGlucose.swift"]
+      },
+      {
+        "id": "trend-preview",
+        "kind": "glyph",
+        "entry": "TrendArrowPage (TrendPreview.look)",
+        "what": "Settings › Readings › Trend Arrow: an example or the newest value with its arrow, and the same arrow beside each look: the Mac's own file, which the app compiles through apps/ios/App/Mac",
+        "files": ["apps/macos/Sources/SukraraApp/Windows/Settings/TrendPreview.swift"]
+      },
+      {
+        "id": "guide",
+        "kind": "card",
+        "entry": "GuidePage (GuidePicture, Guide.image)",
+        "parts": ["value", "slots", "graph"],
+        "size": "the Mac's pictures (contracts/guide), all drawn smaller by the same share where a row is narrower than the graph's 328",
+        "sizes": [[328, 132]],
+        "files": ["apps/macos/Sources/SukraraApp/Windows/Guide/GuidePicture.swift"]
+      },
+      {
+        "id": "settings-example",
+        "kind": "card",
+        "entry": "LookPreview (ExamplePicture, ExampleCard.image)",
+        "parts": ["all"],
+        "size": "the card's pages (Settings › Readings, Graph, Metrics): the panel's card 340 x 196 as wide as its row; with the same style its header alone, 300 wide, and one metric 64 x 64 as a row's picture",
+        "sizes": [[340, 196]],
+        "files": ["apps/macos/Sources/SukraraApp/Windows/Settings/ExamplePicture.swift"]
       }
     ]
   },
@@ -735,7 +760,7 @@
         "entry": "TrendPreview.look",
         "what": "Settings › General › Trend arrow's live preview (#204): the newest value and its arrow as the card shows them, the arrow turning with a spring, and where the trend came from",
         "files": [
-          "apps/macos/Sources/SukraraApp/Windows/Settings/TrendArrowSection.swift"
+          "apps/macos/Sources/SukraraApp/Windows/Settings/TrendPreview.swift"
         ]
       },
       {
@@ -755,7 +780,7 @@
           ]
         ],
         "files": [
-          "apps/macos/Sources/SukraraApp/Windows/Guide/GuideView.swift"
+          "apps/macos/Sources/SukraraApp/Windows/Guide/GuidePicture.swift"
         ]
       },
       {
@@ -773,7 +798,7 @@
           ]
         ],
         "files": [
-          "apps/macos/Sources/SukraraApp/Windows/Settings/SettingsPreview.swift"
+          "apps/macos/Sources/SukraraApp/Windows/Settings/ExamplePicture.swift"
         ]
       },
       {

@@ -59,7 +59,7 @@ final class LiveLogic: Logic {
     private(set) var pump = PumpState.none
     private(set) var link = LinkFacts()
     /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
-    var look: LookFacts { LookFacts(unit: ownLook.unit, config: theirLook ?? ownLook.config) }
+    var look: LookFacts { ownLook.shown(as: theirLook) }
     private var ownLook = LookFacts()
     private var sensorEnd = SensorEndSettings()
     private var theirLook: GraphConfig?
@@ -903,8 +903,8 @@ final class LiveLogic: Logic {
     }
 
     func set(look new: LookFacts) async -> Answer {
-        // the card's look is the followed person's while it shows: only the unit is chosen here
-        let mine = LookFacts(unit: new.unit, config: theirLook == nil ? new.config : ownLook.config)
+        // the card's look is the followed person's while it shows
+        let mine = ownLook.with(new, while: theirLook)
         do { try await lookFile.save(mine) } catch { return .failure(.notStored) }
         ownLook = mine
         lookChanged()

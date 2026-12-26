@@ -1,10 +1,18 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import SukraraCore
 import SukraraGraph
 import SwiftUI
+
+// The iPhone's app is built from this file too.
+#if canImport(AppKit)
+    import AppKit
+    private typealias InkFont = NSFont
+#else
+    import UIKit
+    private typealias InkFont = UIFont
+#endif
 
 /// How the glucose and the pump reach Sukrara, as a small map (#315; Android's `FlowLine`): the sensor and the pump at the
 /// left, Sukrara where the ways meet. `picture` is `FlowMap`'s, from what the app knows; where everything stands is
@@ -25,6 +33,9 @@ struct FlowLine: View {
     /// The system's small label size, with the text size of the window.
     @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 11
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if !os(macOS)
+        @Environment(\.scenePhase) private var phase
+    #endif
     @State private var before: FlowPicture?
     @State private var progress = 1.0
     /// When the drops left; nil = the map rests, and nothing is drawn anew.
@@ -70,9 +81,14 @@ struct FlowLine: View {
         }
         .onScrollVisibilityChange(threshold: 0.01) { onScreen = $0 }
         .background {
-            // told while the window is being built, when no state may change
-            if !still { WindowVisibility { seen in Task { inWindow = seen } } }
+            #if os(macOS)
+                // told while the window is being built, when no state may change
+                if !still { WindowVisibility { seen in Task { inWindow = seen } } }
+            #endif
         }
+        #if !os(macOS)
+            .onChange(of: phase, initial: true) { inWindow = phase == .active }
+        #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(FlowTexts.says(picture))
         .onChange(of: picture) { old, _ in change(from: old) }
@@ -120,7 +136,7 @@ struct FlowLine: View {
     /// The names' font, measured as it is drawn.
     struct Ink: FlowInk {
         let size: CGFloat
-        private var font: NSFont { .systemFont(ofSize: size, weight: .medium) }
+        private var font: InkFont { .systemFont(ofSize: size, weight: .medium) }
         var lineHeight: Double { (size * 1.36).rounded() }
         func width(_ text: String) -> Double {
             (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
@@ -474,11 +490,20 @@ private struct FlowCircle: View {
                     .font(.system(size: 9))
                     .foregroundStyle(.primary)
                     .frame(width: 16, height: 16)
-                    .background(Circle().fill(Color(nsColor: .controlBackgroundColor)))
+                    .background(Circle().fill(Self.ground))
                     .offset(x: spot.radius * 0.75, y: spot.radius * 0.72)
             }
         }
         .frame(width: side, height: side)
+    }
+
+    /// What the map stands on.
+    private static var ground: Color {
+        #if os(macOS)
+            Color(nsColor: .controlBackgroundColor)
+        #else
+            Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
     }
 
     @ViewBuilder private var glyph: some View {

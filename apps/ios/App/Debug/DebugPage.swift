@@ -17,6 +17,8 @@
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
         case pump, set, rings, addSet, setChange, pumpLog
         case files, imported, importing, importingSettings, importingOther, export, report
+        case guide, trendArrow, metric, pumpStatus, lastTreatment, metricsShown, metricsOrder, ring,
+            chooseSensor
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -46,7 +48,10 @@
                 .sharing, .follower, .invite, .inviteCode, .request,
                 .apps, .libreView, .libreViewSignIn,
                 .pump, .set, .rings, .addSet, .setChange, .pumpLog,
-                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
+                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report,
+                .guide, .trendArrow, .metric, .pumpStatus, .lastTreatment, .metricsShown, .metricsOrder,
+                .ring,
+                .chooseSensor:
                 nil
             }
         }
@@ -127,6 +132,15 @@
                 case .files, .imported, .importing, .importingSettings, .importingOther: ExampleFiles(page: page)
                 case .export: NavigationStack { if let desk = model.fileDesk { ExportView(desk: desk) } }
                 case .report: NavigationStack { ReportPage() }
+                case .guide: NavigationStack { GuidePage() }
+                case .trendArrow: NavigationStack { TrendArrowPage() }
+                case .metric: NavigationStack { MetricPage(slot: .second) }
+                case .pumpStatus: NavigationStack { PumpStatusPage() }
+                case .lastTreatment: NavigationStack { LastTreatmentPage() }
+                case .metricsShown: NavigationStack { MetricsShownPage() }
+                case .metricsOrder: NavigationStack { MetricsOrderPage() }
+                case .ring: NavigationStack { RingPage() }
+                case .chooseSensor: NavigationStack { ChooseSensorPage() }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }

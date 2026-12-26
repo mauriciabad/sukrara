@@ -16,9 +16,9 @@ enum SettingsPage: String, Hashable, CaseIterable {
         case .sharing: shares
         case .apps: uploads
         case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
-            .report, .files, .pump, .set:
+            .report, .files, .pump, .set, .guides:
             true
-        case .profile, .pens, .backup, .advanced, .guides, .help: false
+        case .profile, .pens, .backup, .advanced, .help: false
         }
     }
 }
@@ -123,13 +123,16 @@ struct SettingsRow: Identifiable {
             ],
             [
                 SettingsRow(
-                    page: .readings, title: "Readings", line: "Unit, ranges", mark: .own("dia-range"),
+                    page: .readings, title: "Readings",
+                    line: LocalizedStringResource("Unit, trend arrow, ranges", table: "Look"),
+                    mark: .own("dia-range"),
                     colour: .tileGreen),
                 SettingsRow(
                     page: .graph, title: "Graph", line: "Time shown, lines",
                     mark: .symbol("chart.xyaxis.line"), colour: .tileTeal),
                 SettingsRow(
-                    page: .metrics, title: "Metrics", line: "How many, last treatment, rewards",
+                    page: .metrics, title: "Metrics",
+                    line: LocalizedStringResource("Which ones, how many, rewards", table: "Look"),
                     mark: .own("metric-main"), colour: .tileNavy),
                 SettingsRow(
                     page: .report, title: "Glucose Report", line: "1 to 90 days, to share or print",
@@ -176,7 +179,10 @@ struct SettingsRow: Identifiable {
                     page: .advanced, title: "Advanced", line: "Relays, recent activity, statistics",
                     mark: .symbol("ellipsis"), colour: .tileGrey),
                 SettingsRow(
-                    page: .guides, title: "Guides", line: "Learn what everything means", mark: .symbol("book.fill"),
+                    page: .guides, title: LocalizedStringResource("Graph and Metrics", table: "Look"),
+                    line: LocalizedStringResource(
+                        "Your glucose, and everything beside it and on the graph", table: "Look"),
+                    mark: .symbol("book.fill"),
                     colour: .tileOrange),
                 SettingsRow(
                     page: .help, title: "Help and Feedback", line: "Report a problem, ideas, symbols",

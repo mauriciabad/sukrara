@@ -20,7 +20,16 @@
       "apps/macos/Sources/SukraraApp/Windows/Settings/AlertSourcesText.swift",
       "apps/macos/Sources/SukraraApp/Windows/Settings/PumpSays.swift",
       "apps/macos/Sources/SukraraApp/Windows/Settings/PumpWords.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Flow/FlowLine.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Flow/FlowTexts.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Guide/GuidePicture.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Guide/GuideText.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/ExamplePicture.swift",
       "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/MetricChoices.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/PumpWords.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/RingOrder.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/TrendPreview.swift",
       "apps/macos/Tests/AppTests/AlertPost.swift"
     ]
   },
