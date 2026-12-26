@@ -62,6 +62,7 @@ void view_update(void) {
   view.other = d->any && p->v != SK_VERSION;
   view.line_n = view.foot_n = 0;
   view.out = false;
+  view.loud = 0;
   sk_reading(&view.r, p, d->skew, time(NULL));
   view.rings = pb_ring_kinds();
   view.value = d->any && value_now(&view.v, p, &view.r);
@@ -78,15 +79,21 @@ void view_update(void) {
     view.line_n = status(view.line, p, &view.r, view.rings);
   }
 #if SK_PROFILES & 2
-  if (waiting()) return;
+  if (waiting()) {
+    view.loud = LOUD_WAITS;
+    return;
+  }
 #endif
   if (!connection_service_peek_pebble_app_connection()) {
     part(view.foot, &view.foot_n, BIG ? I_NOPHONE : -1, -1, T(PHONE_OUT_OF_REACH));
+    view.loud = LOUD_AWAY;
   } else if (view.any && !view.other) {
     view.foot_n = since(view.foot, &view.r);
 #if SK_PROFILES & 2
-    if (view.foot_n && view.foot[0].mark >= 0 && p->ranges_n && p->ranges[0].on) { // beside the last treatment
+    if (view.foot_n == 2 && view.foot[0].mark >= 0) { // the last treatment: how long ago
+      strcpy(view.foot[0].t, view.foot[1].t);
       view.foot_n = 1;
+      if (!p->ranges_n || !p->ranges[0].on) return;
       part(view.foot, &view.foot_n, I_TIR, -1, with_n("%d%%", p->ranges[0].pct));
     }
 #endif

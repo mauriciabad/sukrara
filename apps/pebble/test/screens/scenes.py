@@ -152,6 +152,7 @@ LONGER = [(300, 88), (360, 96), (420, 72), (450, 61), (480, 78), (560, 120), (64
           (1180, 228), (1260, 160), (1500, 118)]
 THE_DAY = [(446, CARBS, 15), (640, RAPID, 5), (648, CARBS, 40), (880, LONG, 14), (1085, RAPID, 6), (1120, CARBS, 60)]
 KINDS = ["very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"]  # as gen/sk_payload.h counts them
+GONE = dict(v=152, age=90)  # what the curve had then
 STORED, PEN, OFF, DONE = 10, 9, 8, 14  # what the phone answers (gen/sk_contract.h)
 HELD = 900  # ms: a hold that has logged
 USUAL = {"rapid": {"last": 4.5, "usual": [4.5, 6.0], "q": {"side": "high", "min": 60}}, "long": {"last": 14.0, "usual": [14.0], "q": None},
@@ -206,7 +207,7 @@ def app():
     out = [App("now" + n, **x) for n, x in (
         ("", {}), ("-high", HIGH), ("-low", LOW), ("-verylow", VERY_LOW), ("-veryhigh", VERY_HIGH), ("-xh", EXTREME), ("-lo", LO), ("-hi", HI),
         ("-late", dict(v=128, deg=-4, age=3)), ("-latelow", dict(age=3, **LOW)), ("-fall", FALLING), ("-treated", TREATED), ("-old", dict(far=True, **OLD)),
-        ("-none", NONE), ("-warm", dict(v=None, sensor=WARMING)), ("-ended", dict(v=104, age=90, sensor=ENDED)), ("-allmuted", dict(st=ALL_MUTED)),
+        ("-none", GONE), ("-warm", dict(v=None, sensor=WARMING)), ("-ended", dict(sensor=ENDED, **GONE)), ("-allmuted", dict(st=ALL_MUTED)),
         ("-allmuted-low", dict(st=ALL_MUTED, **LOW)), ("-pump", dict(pump=PUMP)), ("-pumpold", dict(pump=PUMP_OLD)),
         ("-mmol-es", dict(mmol=True, es=True, **EXTREME)), ("-treated-es", dict(es=True, **TREATED)), ("-night", dict(night=True)),
         ("-low-night", dict(night=True, **LOW)), ("-verylow-night", dict(night=True, **VERY_LOW)), ("-veryhigh-night", dict(night=True, **VERY_HIGH)),
@@ -219,7 +220,7 @@ def app():
     for hours, keys in ((3, "D"), (6, "DS"), (12, "DSS"), (24, "DSSS")):
         out.append(App("graph-%d" % hours, Step(0, keys), **HIGH))
     out += [App("graph-12-night", Step(0, "DSS"), night=True), App("graph-12-mmol-es", Step(0, "DSS"), mmol=True, es=True), App("graph-6-low", Step(0, "DS"), **LOW),
-            App("graph-3-verylow", Step(0, "D"), **VERY_LOW), App("graph-12-old", Step(0, "DSS"), **OLD), App("graph-12-none", Step(0, "DSS"), **NONE),
+            App("graph-3-verylow", Step(0, "D"), **VERY_LOW), App("graph-12-old", Step(0, "DSS"), **OLD), App("graph-12-none", Step(0, "DSS"), **GONE),
             App("graph-12-xh-es", Step(0, "DSS"), mmol=True, es=True, **EXTREME), App("graph-12-twelve", Step(0, "DSS"), twelve=True)]
     out += [App("range", Step(0, "DD"), goals=247 - 8), App("range-night", Step(0, "DD"), night=True, goals=247 - 8),
             App("range-es", Step(0, "DD"), es=True, goals=247 - 8), App("avg", Step(0, "DDD")), App("avg-mmol-es", Step(0, "DDD"), mmol=True, es=True)]
@@ -258,7 +259,7 @@ def app():
         ("high", high),
         ("veryhigh", dict(rings=["very_high"], **VERY_HIGH)), ("xh", dict(rings=["extremely_high"], **EXTREME)), ("fall", dict(rings=["falling_fast"], **FALLING)),
         ("rise", dict(rings=["rising_fast"], **RISING)), ("lo", dict(rings=["very_low"], **LO)), ("hi", dict(rings=["extremely_high"], **HI)),
-        ("none", dict(rings=["no_data"], **NONE)), ("low-es", dict(es=True, **low)), ("fall-es", dict(rings=["falling_fast"], es=True, **FALLING)),
+        ("none", dict(rings=["no_data"], **GONE)), ("low-es", dict(es=True, **low)), ("fall-es", dict(rings=["falling_fast"], es=True, **FALLING)),
         ("verylow-es-mmol", dict(rings=["very_low"], es=True, mmol=True, **VERY_LOW)), ("xh-es-mmol", dict(rings=["extremely_high"], es=True, mmol=True, **EXTREME)),
         ("low-night", dict(night=True, **low)), ("fall-night", dict(rings=["falling_fast"], night=True, **FALLING)))]
     out += [App("alert-list", Step(1100, "S"), **low), App("alert-list-less", Step(1100, "S"), relaxed=True, **low), App("alert-list-high-es", Step(1100, "S"), es=True, **high),

@@ -18,6 +18,7 @@
 #undef window_raw_click_subscribe
 #undef malloc
 #undef preferred_content_size
+#undef launch_reason
 
 #include "sk_payload.h"
 #if SK_PROFILES & 2
@@ -64,6 +65,7 @@ const char *screens_locale(void) { return s.flags & SPANISH ? "es_ES" : "en_US";
 bool screens_24h(void) { return !(s.flags & TWELVE); }
 bool screens_quiet(void) { return s.flags & NIGHT; }
 bool screens_near(void) { return !(s.flags & FAR); }
+AppLaunchReason screens_reason(void) { return APP_LAUNCH_USER; } // the test opens it over the phone's link
 PreferredContentSize screens_size(void) { return s.flags & LARGE ? PreferredContentSizeExtraLarge : PreferredContentSizeMedium; }
 
 // ---- the stack: it ends where the app's own memory begins. It is filled before, and what stays filled was never used ----

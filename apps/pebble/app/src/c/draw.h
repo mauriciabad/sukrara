@@ -37,11 +37,13 @@ typedef struct {
   Value v;
   Part line[PARTS], foot[PARTS];
   uint8_t line_n, foot_n;
+  uint8_t loud;    // what stands at the bottom has to be seen: LOUD_…
   bool out;        // out of range, and current
   int16_t hist[SK_PROFILES & 2 ? 220 : 40];
   uint8_t hist_n;
   uint16_t rings;
 } View;
+enum { LOUD_AWAY = 1, LOUD_WAITS }; // the phone is out of reach, something waits for it
 enum { V_VALUE, V_WAITING, V_NO_SENSOR, V_NONE, V_WARMING, V_ENDED };
 extern View view;
 void view_update(void);

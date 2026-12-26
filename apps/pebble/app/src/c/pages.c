@@ -51,7 +51,7 @@ static SCREEN warming(int y) {
 // what stands at the bottom: something that waits, the phone out of reach, the pump, the last treatment with today's time in range
 static SCREEN foot(int y) {
 #ifdef PBL_PLATFORM_APLITE
-  if (!view.foot_n || view.foot[0].icon != I_NOPHONE) { // what Up and Down do
+  if (!view.loud) { // what Up and Down do
     txt(FB, with_n(T(LAST_D_H), g_hours), CX, y, AT_MIDDLE, INK);
     icon(I_UP, 12, y, 9, INK, PAPER);
     icon(I_DOWN, W - 12, y, 9, INK, PAPER);
@@ -69,7 +69,7 @@ static SCREEN foot(int y) {
     }
   }
 #endif
-  parts(view.foot, view.foot_n, CX, y, AT_MIDDLE, room(y), view.foot_n == 1 ? FT : FB, INK, PAPER, true);
+  parts(view.foot, view.foot_n, CX, y, AT_MIDDLE, room(y), view.loud ? FT : FB, INK, PAPER, true);
 }
 
 void screen_now(void) {
@@ -80,7 +80,7 @@ void screen_now(void) {
     top = ROUND ? (BIG ? 50 : 34) : BIG ? 40 : 28;
     end = top + (BIG ? 66 : 46);
   }
-  bool high = ROUND && !BIG && view.foot_n == 1; // a longer line stands where the circle is wider
+  bool high = ROUND && !BIG && view.loud == LOUD_WAITS; // a longer line stands where the circle is wider
   int graph_end = ROUND ? (BIG ? 208 : high ? 136 : 143) : H - (BIG ? 27 : 21), foot_y = ROUND ? (BIG ? 222 : high ? 148 : 154) : H - (BIG ? 13 : 10);
   value_ground(end);
   if (view.state == V_WARMING) {
@@ -331,7 +331,7 @@ void screen_page(void) {
     title = waits ? T(WAITING_FOR_YOUR_PHONE) : T(NO_SENSOR_YET);
     text = waits ? T(SUKRARA_FOR_ANDROID_SENDS_YOUR_GLUCOSE_HERE) : T(SET_UP_SUKRARA_ON_YOUR_PHONE);
     logo(CX, y);
-    y += 64 + (BIG ? 16 : 10);
+    y += 64 + (BIG ? 22 : 10);
   }
 #ifndef PBL_PLATFORM_APLITE
   nub(view.other ? I_PLUS : view.state == V_WAITING ? I_QR : I_RETRY);
