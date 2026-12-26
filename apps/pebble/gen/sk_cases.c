@@ -1193,9 +1193,18 @@ static const uint8_t A62[] = {1, 14, 231, 200, 42, 86, 27, 123, 74, 131, 152, 15
 static const uint8_t Q63[] = {1, 3, 248, 217, 59, 103, 44, 140, 75, 148, 137, 170, 213, 114, 35, 52, 69, 98, 96, 214, 250, 106, 1, 0, 0, 16, 144, 250, 106, 146, 14, 122,
     24, 205, 177, 67, 36, 199, 77, 177, 119, 20, 38, 151, 117, 247, 48, 168, 95, 33, 108, 54, 184, 205, 199, 13, 54, 194, 69, 13, 229};
 static const uint8_t A63[] = {1, 7, 248, 217, 59, 103, 44, 140, 75, 148, 137, 170, 213, 114, 35, 52, 69, 98};
-static const uint8_t Q64[] = {0, 3, 26, 75, 140, 125, 94, 111, 74, 113, 140, 141, 158, 15, 26, 43, 60, 77, 96, 214, 250, 106, 0, 0, 30, 0, 0, 0, 0, 149, 78, 43,
+static const uint8_t Q64[] = {1, 3, 10, 148, 179, 120, 61, 157, 76, 181, 154, 187, 230, 87, 248, 177, 178, 195, 96, 214, 250, 106, 0, 1, 30, 76, 214, 250, 106, 181, 210, 21,
+    240, 180, 172, 19, 58, 7, 175, 145, 208, 29, 174, 200, 12, 37, 116, 83, 230, 79, 124, 135, 4, 164, 61, 233, 153, 52, 16, 239, 92};
+static const uint8_t A64[] = {1, 7, 10, 148, 179, 120, 61, 157, 76, 181, 154, 187, 230, 87, 248, 177, 178, 195};
+static const uint8_t Q65[] = {1, 3, 27, 165, 196, 137, 78, 174, 77, 198, 139, 204, 247, 104, 169, 194, 195, 212, 96, 214, 250, 106, 2, 2, 0, 76, 214, 250, 106, 179, 243, 228,
+    159, 34, 245, 242, 83, 104, 85, 48, 26, 122, 61, 5, 6, 20, 69, 41, 126, 18, 208, 108, 78, 31, 190, 34, 207, 210, 188, 34, 37};
+static const uint8_t A65[] = {1, 7, 27, 165, 196, 137, 78, 174, 77, 198, 139, 204, 247, 104, 169, 194, 195, 212};
+static const uint8_t Q66[] = {1, 3, 44, 182, 213, 154, 95, 191, 78, 215, 156, 221, 8, 121, 186, 211, 212, 229, 96, 214, 250, 106, 0, 1, 15, 95, 214, 250, 106, 154, 167, 89,
+    19, 241, 23, 230, 111, 26, 17, 180, 250, 124, 75, 165, 3, 216, 30, 20, 127, 88, 69, 23, 223, 178, 150, 141, 137, 71, 60, 139, 48};
+static const uint8_t A66[] = {1, 14, 44, 182, 213, 154, 95, 191, 78, 215, 156, 221, 8, 121, 186, 211, 212, 229};
+static const uint8_t Q67[] = {0, 3, 26, 75, 140, 125, 94, 111, 74, 113, 140, 141, 158, 15, 26, 43, 60, 77, 96, 214, 250, 106, 0, 0, 30, 0, 0, 0, 0, 149, 78, 43,
     248, 108, 86, 123, 171, 122, 119, 212, 110, 32, 37, 56, 191, 87, 249, 71, 251, 86, 7, 22, 200, 106, 254, 79, 223, 68, 149, 172, 193};
-static const uint8_t A64[] = {1, 0, 26, 75, 140, 125, 94, 111, 74, 113, 140, 141, 158, 15, 26, 43, 60, 77};
+static const uint8_t A67[] = {1, 0, 26, 75, 140, 125, 94, 111, 74, 113, 140, 141, 158, 15, 26, 43, 60, 77};
 const SkWrite SK_WRITES[] = {
     {"rapid insulin a minute ago: stored, answered with its id", SK_ASK_ENTRY, "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b", "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b|rapid|4.5|1794823716|1794823776|0|0", "4.5", 1794823716, 1794823776, 0, 0, 0, 0, 0, 0, 0, true, Q0, A0, 65, 28},
     {"carbs 15 min ago as a form body (makeWebRequest's default): stored", SK_ASK_ENTRY, "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c", "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c|carbs|30|1794822876|1794823776|0|0", "30", 1794822876, 1794823776, 0, 2, 0, 0, 0, 0, 0, true, Q1, A1, 64, 28},
@@ -1228,7 +1237,7 @@ const SkWrite SK_WRITES[] = {
     {"Undo of rapid insulin the watch logged 30 s ago: deleted through the phone's own delete", SK_ASK_UNDO, "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e", "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 0, true, Q30, A30, 54, 18},
     {"the same as a form body (makeWebRequest's default): done", SK_ASK_UNDO, "9f2a4c3d-5e6b-4c7d-8e8f-1a2b3c4d5e6f", "9f2a4c3d-5e6b-4c7d-8e8f-1a2b3c4d5e6f|1794823771", NULL, 0, 1794823771, 0, 0, 0, 0, 0, 0, 0, true, Q31, A31, 54, 18},
     {"a retry whose answer was lost, or an entry deleted on the phone meanwhile: gone, nothing changes", SK_ASK_UNDO, "a03b5d4e-6f7c-4d8e-9f90-2b3c4d5e6f70", "a03b5d4e-6f7c-4d8e-9f90-2b3c4d5e6f70|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 0, true, Q32, A32, 54, 18},
-    {"an id the log doesn't have (never reached the phone): unknown, nothing changes", SK_ASK_UNDO, "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081", "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 0, true, Q33, A33, 54, 18},
+    {"an id the log doesn't have (taken back on the watch before it reached the phone): unknown, and nothing with it is ever logged", SK_ASK_UNDO, "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081", "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 0, true, Q33, A33, 54, 18},
     {"the phone's own entry (not logged from the watch): foreign, refused", SK_ASK_UNDO, "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 0, true, Q34, A34, 54, 18},
     {"a bad signature (another app on the phone, or an old key): nothing changes", SK_ASK_UNDO, "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e", "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 0, false, Q35, A35, 54, 18},
     {"an old send time (sent 15 min ago, or the watch clock 15 min behind): nothing changes, the answer has the phone's clock", SK_ASK_UNDO, "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e", "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e|1794822876", NULL, 0, 1794822876, 0, 0, 0, 0, 0, 0, 0, true, Q36, A36, 54, 22},
@@ -1256,7 +1265,10 @@ const SkWrite SK_WRITES[] = {
     {"Unmute, pressed 3 h ago with the phone away: done, it brings alerts back", SK_ASK_MUTE, "d6b71945-0a6a-4972-8788-b35001122340", "d6b71945-0a6a-4972-8788-b35001122340|unmute|low|0|1794823776|1794812976", NULL, 0, 1794823776, 1794812976, 0, 0, 0, 1, 1, 0, true, Q61, A61, 61, 18},
     {"Remind as usual, pressed 3 h ago: done", SK_ASK_MUTE, "e7c82a56-1b7b-4a83-9899-c46112233451", "e7c82a56-1b7b-4a83-9899-c46112233451|usual|low|0|1794823776|1794812976", NULL, 0, 1794823776, 1794812976, 0, 0, 0, 3, 1, 0, true, Q62, A62, 61, 18},
     {"Unmute, pressed 5 h ago, before this phone had its key: not done", SK_ASK_MUTE, "f8d93b67-2c8c-4b94-89aa-d57223344562", "f8d93b67-2c8c-4b94-89aa-d57223344562|unmute|all|0|1794823776|1794805776", NULL, 0, 1794823776, 1794805776, 0, 0, 0, 1, 0, 0, true, Q63, A63, 61, 18},
-    {"Mute all from a watch app of version 4: nothing done, the phone answers with its own version (the watch app is the one to update)", SK_ASK_MUTE, "1a4b8c7d-5e6f-4a71-8c8d-9e0f1a2b3c4d", "1a4b8c7d-5e6f-4a71-8c8d-9e0f1a2b3c4d|mute|all|30|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 30, false, Q64, A64, 61, 18},
+    {"the low side muted 20 s ago, on its way when it was taken back on the watch: its Unmute of 2 s ago came first (above), so it isn't done", SK_ASK_MUTE, "0a94b378-3d9d-4cb5-9abb-e657f8b1b2c3", "0a94b378-3d9d-4cb5-9abb-e657f8b1b2c3|mute|low|30|1794823776|1794823756", NULL, 0, 1794823776, 1794823756, 0, 0, 0, 0, 1, 30, true, Q64, A64, 61, 18},
+    {"Remind less on the high side, pressed 20 s ago, after the Remind as usual of 2 s ago (above): not done", SK_ASK_MUTE, "1ba5c489-4eae-4dc6-8bcc-f768a9c2c3d4", "1ba5c489-4eae-4dc6-8bcc-f768a9c2c3d4|less|high|0|1794823776|1794823756", NULL, 0, 1794823776, 1794823756, 0, 0, 0, 2, 2, 0, true, Q65, A65, 61, 18},
+    {"the low side muted again, pressed after that Unmute: done", SK_ASK_MUTE, "2cb6d59a-5fbf-4ed7-9cdd-0879bad3d4e5", "2cb6d59a-5fbf-4ed7-9cdd-0879bad3d4e5|mute|low|15|1794823776|1794823775", NULL, 0, 1794823776, 1794823775, 0, 0, 0, 0, 1, 15, true, Q66, A66, 61, 18},
+    {"Mute all from a watch app of version 4: nothing done, the phone answers with its own version (the watch app is the one to update)", SK_ASK_MUTE, "1a4b8c7d-5e6f-4a71-8c8d-9e0f1a2b3c4d", "1a4b8c7d-5e6f-4a71-8c8d-9e0f1a2b3c4d|mute|all|30|1794823776", NULL, 0, 1794823776, 0, 0, 0, 0, 0, 0, 30, false, Q67, A67, 61, 18},
 };
-const uint16_t SK_WRITES_N = 60;
+const uint16_t SK_WRITES_N = 63;
 const char SK_CASE_KEY[] = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";

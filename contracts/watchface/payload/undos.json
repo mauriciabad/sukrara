@@ -1,5 +1,5 @@
 {
-  "about": "Undo from the watch (README 'Undo from the watch'): each case is a POST to /sukrara/undo ('body', every value a string; 'encoding' as entries.json) at the phone's clock 'now' with entries.json's key, on a phone whose log has 'stored' ('w' = logged from the watch, 'del' = deleted); 'phone' as entries.json (whether it takes entries: default yes). 'signed' = the text the HMAC-SHA256 covers; 'answer' = the JSON the phone answers (HTTP 200); 'deletes' = the id of the entry the phone's own delete removes, or null (nothing changes). Each case starts from 'stored'. Run by WatchWritesTest (Android :integrations, the endpoint) and WatchEntryTest (:feature:treatments, the phone's delete path). Every body has 'v' = the watch app's payload version, not signed (none = 5); another version is answered r: v with the phone's, nothing else read (README 'Versions').",
+  "about": "Undo from the watch (README 'Undo from the watch'): each case is a POST to /sukrara/undo ('body', every value a string; 'encoding' as entries.json) at the phone's clock 'now' with entries.json's key, on a phone whose log has 'stored' ('w' = logged from the watch, 'del' = deleted); 'phone' as entries.json (whether it takes entries: default yes). 'signed' = the text the HMAC-SHA256 covers; 'answer' = the JSON the phone answers (HTTP 200); 'deletes' = the id of the entry the phone's own delete removes, or null (nothing changes); 'then' = a POST to /sukrara/entries that the same phone gets after it. Each case starts from 'stored'. Run by WatchWritesTest (Android :integrations, the endpoint) and WatchEntryTest (:feature:treatments, the phone's delete path). Every body has 'v' = the watch app's payload version, not signed (none = 5); another version is answered r: v with the phone's, nothing else read (README 'Versions').",
   "now": 1794823776,
   "stored": [
     {"id": "8e1f3b2c-4d5a-4b6c-9d7e-0f1a2b3c4d5e", "k": "rapid", "a": 4.5, "t": 1794823746, "w": true},
@@ -33,12 +33,19 @@
       "deletes": null
     },
     {
-      "name": "an id the log doesn't have (never reached the phone): unknown, nothing changes",
+      "name": "an id the log doesn't have (taken back on the watch before it reached the phone): unknown, and nothing with it is ever logged",
       "encoding": "json",
       "body": {"v": "7", "id": "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081", "s": "1794823776", "mac": "ea57d1eaef4cfe7c4a83217b4e43db716d8676337c8305b62f22e42550527dfb"},
       "signed": "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081|1794823776",
       "answer": {"id": "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081", "r": "unknown"},
-      "deletes": null
+      "deletes": null,
+      "then": {
+        "name": "the entry itself, on its way when it was taken back, comes after its undo: known as deleted, never logged",
+        "encoding": "json",
+        "body": {"v": "7", "id": "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081", "k": "carbs", "a": "5", "t": "1794823056", "s": "1794823776", "f": "0", "late": "0", "mac": "7bc5cb20dd86bd0714b0a1fe7432b3c7c0b5d0c5a11f546391fc6b53f226492b"},
+        "signed": "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081|carbs|5|1794823056|1794823776|0|0",
+        "answer": {"id": "b14c6e5f-7081-4e9f-a0a1-3c4d5e6f7081", "r": "known", "e": null}
+      }
     },
     {
       "name": "the phone's own entry (not logged from the watch): foreign, refused",

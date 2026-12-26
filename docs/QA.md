@@ -434,6 +434,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
       reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
       / *16*.
+- [ ] *System sound* (#433): chosen for all alerts, then for one: *Play sound* and *Send a test alert* play the phone's notification sound,
+      and an alert does, once. The same after another phone notification sound was chosen in Android's settings, and with that one at *None*: Sukrara's own.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
@@ -1743,6 +1745,10 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] **What you log and mute reaches the phone** (#429; a real phone and watch, `adb logcat -s Sukrara.Garmin` beside them). Until
       this was fixed it never had, and only a real pair shows it:
       - before the update, on the watch: log 1 g of carbs and press *Mute alerts › Until I unmute*; both say *Waiting for the phone*.
+      - **5 g logged on the watch before the update** (the owner's own, 26 December, about 11 am; both apps from before): install the new watch app first. Page 1 says *5g not logged
+        yet* over the glucose; the tap opens *5g carbs · 11:…*, how long it has waited, *Log it on your phone: can't be sent yet*, *Send now* greyed (so it stays with every phone version that gives no key yet). Leave it there and update the phone to the version that gives it. Within a minute of
+        the next reading page 1's line is gone, the watch says *Not logged*, and the phone *Not logged from your watch* with the 5 g at that time. **They must be listed, not logged**: home's list and
+        its graph have none at that time, and active insulin and the quiet after carbs don't change. *Log* there: once, at its own time. (After a day it can only be removed.)
       - Update the phone alone, and don't touch the watch: within a minute of the next reading the log says *watch entry: When* and
         *watch mute all: doesn't say when it was pressed, not done*; the watch's *Waiting for the phone* goes; **no alert is muted**
         (home, the watch's pill); *Not logged from your watch* is up without a sound, and its tap opens the Garmin page with the carbs
@@ -1753,9 +1759,17 @@ watch; the watch shows the real value: check it against the phone, never photogr
       - A key on its way: remove the new watch app and install it again, open it the moment it is there and log 1 g of carbs: *Logged*, or, when
         that came before the first message with the key, *Not logged* on the watch and in the phone's list. Never logged and listed both.
       - Log 1 g of carbs on the watch: *Logged*, and in home's list within seconds; *Undo* takes it away on both. With the phone's
-        Bluetooth off for 15 minutes: *Saved on the watch*, then logged at its own time.
+        Bluetooth off for 15 minutes: *Not logged yet*, then logged at its own time.
+      - **What waits** (SPEC §6.1), the phone's Bluetooth off: log 5 g of carbs. *Not logged yet* with *Send now* and *Undo*; leave it alone for 10 s: page 1, *5g not logged yet* over
+        the value. START: the same words over the list, the first kind selected. UP and START: its page. *Send now*: *Sending*, and back. BACK, Bluetooth on, open it again: it turns into *Logged* by itself,
+        and home has it once, at its own time.
+      - The same with *Undo* instead: *Undone*, no line any more. Bluetooth on: nothing arrives, also 10 minutes later.
+      - On its way: Bluetooth on, Sukrara on the phone force-stopped, log 5 g: *No answer: open Sukrara on your phone*. *Undo*: *Not undone yet* or *Undone*. Open Sukrara: the line goes within 5 minutes, at
+        once with *Send now*, and home has no 5 g (or has had it for a moment; never after the line went).
+      - Two entries and *Mute lows › 30 min* with Bluetooth off: *3 not sent yet*; the list has three rows with their times. The mute's page: *Lows still ring until your phone is near*, *Waits … to …* 10
+        minutes later. *Undo* it: the other two stay. In Spanish: *3 sin enviar*, *Aún sin silenciar*, *Las bajas aún suenan: falta tu móvil*; no word cut.
       - *Mute alerts* with the watch app from before: *Not sent*. With the new one: *Alerts muted*, the phone's pill too; *Unmute*
-        ends it. With the phone's Bluetooth off: *Waiting for the phone*; 15 minutes later on again: nothing is muted.
+        ends it. With the phone's Bluetooth off: *Not muted yet*; 15 minutes later on again: nothing is muted.
       - On Garmin's notification of a low, *Mute lows 30m* (the new app): *Lows muted for 30 min* only after the phone did it, with a short
         buzz, long enough to read before the app closes; with the phone's Bluetooth off, *Waiting for the phone* after 8 s.
       - Restart the phone, unlock it, log again: *Logged* (the same key).
@@ -2695,6 +2709,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
 - [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
       alerts by them; what was imported before never shows on their phone.
+- [ ] Used on the iPhone of somebody who follows, *Settings From* the followed person: the sheet says what gets quieter now, and under *Quieter
+      Later* what does once they turn on Night Alerts; they do, and it is so. A file whose own level alerts at once: no *A file is waiting*.
 - [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
       and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one

@@ -1404,10 +1404,14 @@ class AppGraph(
             maintenanceAhead = { w -> MaintenanceNotice.post(app, w.start, w.end) },
             // Sukrara on the watch logs through the phone's own Add treatment (the treatments module is built later)
             watchEntries =
-                WatchTreatments({ treatments }) { e ->
-                    val kept = integrations.watchSettings
-                    if (kept?.keep(e) == true) NotLoggedNotice.show(app, kept.notLogged.first(), clock.now())
-                },
+                WatchTreatments(
+                    treatments = { treatments },
+                    late = { e ->
+                        val kept = integrations.watchSettings
+                        if (kept?.keep(e) == true) NotLoggedNotice.show(app, kept.notLogged.first(), clock.now())
+                    },
+                    forget = { id -> integrations.watchSettings?.forget(id) },
+                ),
             // and mutes through the alert runtime's own actions, the ones `st` reports
             alertControls =
                 object : AlertControls {

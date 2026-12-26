@@ -6,19 +6,24 @@ import Toybox.Communications;
 import Toybox.Cryptography;
 import Toybox.Lang;
 import Toybox.StringUtil;
+import Toybox.System;
 import Toybox.Time;
 
 // THE OUTBOX (contracts/watchface/payload README "Entries from the watch", "Mute from the watch"): every entry and mute
 // the person confirms waits in storage with the watch's own id until the phone answers for it; sent from the foreground
 // at once and from the background on every run (a callback there isn't guaranteed: the outbox, not the callback, is the
-// truth). Each try is signed with the key only Garmin Connect's push carries.
+// truth). Each try is signed with the key only Garmin Connect's push carries. The person can take one back while it waits (back).
 (:background)
 module Outbox {
     const STORE = "sukOutbox";
     const KEY = "sukKey"; // the phone's signing key, hex (push only; never sent back, never shown)
     const LEAD = "sukLead"; // the phone's clock minus the watch's, s (signed)
     const SENT = "sukSent"; // when the phone last stored one (watch clock): "Sent"
-    const NOTE = "sukNote"; // what the person should hear about at the next look: {r, k, at}
+    const NOTE = "sukNote"; // what became of the last ones that left: [their id, the phone's word], the newest last (said)
+    // The ids of what the person took back while it waited (back), the newest last. The background may be about to send that very one,
+    // in a process of its own: it marks it as tried first and looks here then (sendNext), and back() writes here first and looks for
+    // the mark then, so one of the two always sees the other.
+    const BACK = "sukBack";
     // The entries that left without being logged, until the person has seen it here (SPEC §6 "Not logged"), the newest last:
     // [k, a, at (watch clock), its id's first 8 characters, r: why]
     const LOST = "sukLost";
@@ -36,7 +41,10 @@ module Outbox {
     const MUTE_LATE_S = 600;
 
     var _done as Method? = null;
-    var _sending as String? = null;
+    var _sending as String? = null; // the id of what is on its way, its `w`, since when, and whether it is its first try
+    var _w as String? = null;
+    var _since as Number = 0;
+    var _first as Boolean = false;
     var _clockTries as Number = 0;
 
     function items() as Array<Dictionary> {
@@ -247,8 +255,16 @@ module Outbox {
     // sent: a write needs one delivered push.
     function flush(done as Method?) as Void {
         _done = done;
+        if (busy()) {
+            return; // what goes now takes the rest along, and says when it is through
+        }
         _clockTries = 0;
         sendNext();
+    }
+
+    // whether something is on its way (given up after half a minute without a callback)
+    function busy() as Boolean {
+        return _sending != null && System.getTimer() - _since < 30000;
     }
 
     function sendNext() as Void {
@@ -259,6 +275,20 @@ module Outbox {
             return;
         }
         _sending = it.get("id") as String;
+        _w = it.get("w") as String;
+        _since = System.getTimer();
+        _first = it.get("tr") == null;
+        if (_first) {
+            tried(true);
+        }
+        if (!"u".equals(_w) && array(BACK).indexOf(_sending) >= 0) {
+            var list = items();
+            list.remove(find(list, _sending));
+            save(list);
+            _sending = null;
+            sendNext();
+            return;
+        }
         var s = Time.now().value() + lead();
         var w = it.get("w");
         Communications.makeWebRequest("m".equals(w) ? MUTE : "u".equals(w) ? UNDO : ENTRIES, params(it, s, k), {
@@ -266,6 +296,26 @@ module Outbox {
             :headers => {"Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON},
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         }, new Lang.Method(Outbox, :onAnswer));
+    }
+
+    // the one on its way was sent: from here on the phone may have it, whatever the watch hears (`tr`). Not [on]: it surely didn't
+    // arrive, or the phone said that it didn't take it
+    function tried(on as Boolean) as Void {
+        var list = items();
+        var it = find(list, _sending);
+        if (it != null && it.get("w").equals(_w)) {
+            if (on) {
+                it.put("tr", 1);
+            } else {
+                it.remove("tr");
+            }
+            save(list);
+        }
+    }
+
+    function array(key as String) as Array {
+        var l = Application.Storage.getValue(key);
+        return l instanceof Array ? l : [] as Array;
     }
 
     function onAnswer(code as Number, data as Dictionary or String or Null) as Void {
@@ -288,17 +338,28 @@ module Outbox {
 
     // THE ANSWER RULE: the phone's answer [data] (HTTP [code]) for the item [id] at the watch time [now]; true = go on
     // with the next item. README's tables: stored / known / done (an undo's gone too)
-    // leave the outbox; an undo's unknown / foreign drop it; sig waits for a key; clock takes the
+    // leave the outbox; an undo's unknown (it never arrived) is as done, foreign drops it; sig waits for a key; clock takes the
     // phone's now and goes again (twice at most per flush); pen waits for the person; id / kind / amount / when / off /
     // action / bad drop it, and an entry they drop is said to be Not logged (LOST); v (the phone speaks another version)
     // keeps it until a payload of this version comes; anything else (no phone, a timeout) keeps it.
+    // About one that the person took back meanwhile nothing more is said: its undo goes next.
     function answer(id, code as Number, data, now as Number) as Boolean {
+        // -104 no phone, -101 a full queue, -102 too large: Garmin didn't send it
+        var r = code == 200 && data instanceof Dictionary ? data.get("r") : null;
+        if (_first && (code == -104 || code == -101 || code == -102 || ["sig", "clock", "v", "pen"].indexOf(r) >= 0)) {
+            tried(false);
+        }
         var list = items();
         var it = id != null ? find(list, id) : null;
-        if (it == null || code != 200 || !(data instanceof Dictionary) || !id.equals(data.get("id"))) {
+        if (it == null) {
+            return r != null && id != null && id.equals((data as Dictionary).get("id"));
+        }
+        if (code != 200 || !(data instanceof Dictionary) || !id.equals(data.get("id"))) {
             return false;
         }
-        var r = data.get("r");
+        if (_w != null && !it.get("w").equals(_w)) {
+            return true;
+        }
         if ("v".equals(r)) {
             // the phone speaks another version: it waits (Waiting: update Sukrara) until a payload of this one comes
             it.put("st", "v");
@@ -332,10 +393,10 @@ module Outbox {
         if ("stored".equals(r)) {
             Application.Storage.setValue(SENT, now);
             tell("stored", it, now);
-        } else if ("gone".equals(r) && "u".equals(it.get("w"))) {
-            tell("done", it, now); // deleted already: as done
-        } else if ("known".equals(r) || "done".equals(r) || "when".equals(r) || "off".equals(r) || "e".equals(it.get("w"))) {
-            tell(r as String, it, now);
+        } else if ("u".equals(it.get("w")) && ("gone".equals(r) || "unknown".equals(r))) {
+            tell("done", it, now); // deleted already, or never there: as done
+        } else {
+            tell(r instanceof String ? r : "bad", it, now);
         }
         return true;
     }
@@ -343,23 +404,18 @@ module Outbox {
     function tell(r as String, it as Dictionary, now as Number) as Void {
         // an entry that isn't in the log: said until it is seen, whether or not somebody looks now
         if ("e".equals(it.get("w")) && !"stored".equals(r) && !"known".equals(r) && !"pen".equals(r)) {
-            var l = lost();
+            var l = array(LOST);
             l.add([it.get("k"), it.get("a"), (taken(it).toNumber() as Number) - lead(), (it.get("id") as String).substring(0, 8), r]);
             Application.Storage.setValue(LOST, l.size() > MAX ? l.slice(l.size() - MAX, null) : l);
         }
-        Application.Storage.setValue(NOTE, {"r" => r, "w" => it.get("w"), "k" => it.get("k"), "do" => it.get("do"),
-            "id" => it.get("id"), "at" => now});
-    }
-
-    // the entries that weren't logged and nobody has seen yet (LOST)
-    function lost() as Array {
-        var l = Application.Storage.getValue(LOST);
-        return l instanceof Array ? l : [] as Array;
+        var n = array(NOTE);
+        n.add([it.get("id"), r]);
+        Application.Storage.setValue(NOTE, n.size() > 6 ? n.slice(-6, null) : n);
     }
 
     // of those, the ones in [ids] (their first 8 characters) need no saying any more: seen, or in the log
     function found(ids as Array) as Void {
-        var l = lost();
+        var l = array(LOST);
         var n = l.size();
         for (var i = n - 1; i >= 0; i--) {
             if (ids.indexOf((l[i] as Array)[3]) >= 0) {
@@ -390,9 +446,65 @@ module Outbox {
             "c" => Time.now().value()};
     }
 
-    // Undo of the entry [id] the watch logged (README "Undo from the watch"): sent only once the entry left the outbox
-    function undo(id as String) as Dictionary {
-        return {"w" => "u", "id" => id, "st" => "new", "c" => Time.now().value()};
+    // Undo of the entry [id] the watch logged (README "Undo from the watch"): sent only once the entry left the outbox. What it was
+    // ([k], [a] as the phone stores it, [at]) is for the screens: only the id goes
+    function undo(id as String, k, a, at) as Dictionary {
+        return {"w" => "u", "id" => id, "k" => k, "a" => a, "at" => at, "st" => "new", "c" => Time.now().value()};
+    }
+
+    const LEFT = 0; // it wasn't here any more: the phone has answered
+    const OUT = 1; // gone for good: it was never sent
+    const GOES = 2; // it may have arrived: its undo, or its opposite, goes in its place
+    const MAYBE = 3; // what brings alerts back: the phone may have done it, and nothing brings the old mute's time back
+
+    // The person takes back [id] while it waits (SPEC §6.1, README "Taking back what waits"): [what became of it, the id of what
+    // goes instead]. It never arrives later: what was never sent is dropped here, what was is undone on the phone.
+    function back(id as String) as Array {
+        var it = find(items(), id);
+        if (it == null) {
+            return [LEFT, null];
+        }
+        // written before the outbox is read again (BACK)
+        var b = array(BACK);
+        b.add(id);
+        Application.Storage.setValue(BACK, b.size() > 12 ? b.slice(-12, null) : b);
+        var list = items();
+        it = find(list, id);
+        if (it == null) {
+            return [LEFT, null];
+        }
+        list.remove(it);
+        var act = it.get("do");
+        var go = null;
+        if (it.get("tr") != null) {
+            if ("e".equals(it.get("w"))) {
+                go = undo(id, it.get("k"), it.get("a"), (taken(it).toNumber() as Number) - lead());
+            } else if ("mute".equals(act) || "less".equals(act)) {
+                go = mute("mute".equals(act) ? "unmute" : "usual", it.get("side") as String, 0);
+            }
+        }
+        if (go != null) {
+            go.put("b", 1);
+            list.add(go);
+        }
+        save(list);
+        return [go != null ? GOES : it.get("tr") != null ? MAYBE : OUT, go != null ? go.get("id") : null];
+    }
+
+    // the phone's word for [id], one of the last that left the outbox (tell), else null
+    function said(id as String) as String? {
+        var n = array(NOTE);
+        for (var i = n.size() - 1; i >= 0; i--) {
+            if (id.equals((n[i] as Array)[0])) {
+                return (n[i] as Array)[1] as String;
+            }
+        }
+        return null;
+    }
+
+    // the entries that weren't logged and nobody has seen yet (LOST)
+    function lost() as Array {
+        return array(LOST);
     }
 
     function add(item as Dictionary) as Void {
@@ -472,7 +584,10 @@ module Outbox {
         Application.Storage.deleteValue(SENT);
         Application.Storage.deleteValue(NOTE);
         Application.Storage.deleteValue(LOST);
+        Application.Storage.deleteValue(BACK);
         _sending = null;
+        _w = null;
+        _first = false;
         _done = null;
         _clockTries = 0;
     }

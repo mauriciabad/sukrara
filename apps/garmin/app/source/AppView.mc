@@ -18,6 +18,7 @@ class AppView extends WatchUi.View {
     var page as Number = 0; // the pages: 0 the widget, 1 the numbers
     var days as Number = 14; // the numbers' period (switchable here, never saved)
     var sel as Number = 0; // the list's selection
+    var under as Number = 0; // the list of what waits ("waits"): the views to pop with it once nothing waits any more
     var notSetUp as Boolean = false; // waiting for the phone: it never sent anything (SPEC §4.3)
     var upd as String? = null; // a payload of another version: the app to update (AppData.update), its page in place of the pages
     var opened as Number? = null; // when Open on phone was pressed (System.getTimer)
@@ -153,14 +154,22 @@ class AppView extends WatchUi.View {
         var g = new AppG();
         if (notSetUp) {
             AppScreens.setup(g, opened != null);
+        } else if (kind.equals("waits")) {
+            var rs = AppWait.rows(d.now);
+            sel = sel < rs.size() ? sel : rs.size() > 0 ? rs.size() - 1 : 0;
+            AppWait.list(g, rs, sel);
         } else if (upd != null && !kind.equals("list")) {
             AppScreens.update(g, d, opened != null);
         } else if (kind.equals("list")) {
-            AppLists.actions(g, d, sel);
+            var wait = AppWait.line(d.now);
+            if (sel >= AppLists.rows(d).size() + (wait != null ? 1 : 0)) {
+                sel = 0; // what waited, and was selected, has gone
+            }
+            AppLists.actions(g, d, sel, wait);
         } else if (page == 1) {
             AppScreens.appNums(g, d, days);
         } else {
-            AppScreens.appA(g, d);
+            AppScreens.appA(g, d, AppWait.line(d.now));
         }
         return g;
     }
@@ -287,6 +296,10 @@ class AppDelegate extends TapDelegate {
                 view.refresh();
                 return true;
             }
+        } else if (AppWait.hit(x, y, true) && AppWait.items(Time.now().value()).size() > 0) {
+            // what waits for the phone, in the clock's place
+            AppNav.waits(1);
+            return true;
         }
         select();
         return true;

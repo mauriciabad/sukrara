@@ -24,7 +24,8 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 |---|---|---|---|
 | Glance | the Sukrara watch app (glance + app + background + 4 complications) | `S.glance` | The glance |
 | App: page 1 (the widget), page 2 (numbers) | same | `S.appA`, `S.appNums` | The app |
-| One list (log kinds + mute), amount, hold to log, sending, logged, queued, not logged | same | `S.actions`, `S.logAmount`, `S.logConfirm`, `S.logSending`, `S.logDone`, `S.logQueued`, `S.logLost` | Logging |
+| One list (log kinds + mute), amount, hold to log, sending, logged, not logged | same | `S.actions`, `S.logAmount`, `S.logConfirm`, `S.logSending`, `S.logDone`, `S.logLost` | Logging |
+| What waits for the phone (§6.1): page 1's line, the list's row, one of them, the list of them | same | `S.appA`, `S.actions` (`wait`), `S.waits`, `S.waitList` | — |
 | Mute: lengths, muted (undo), unmute / change time | same | `S.muteLengths`, `S.muteDone`, `S.muted` | Mute |
 | Alerts: Garmin's notification, the app's alert, remind less | same | `S.wake`, `S.alert`, `S.remindDone` | Alerts |
 | Data field: whole / half / band / quarter / cap, its own alert | a separate data-field app | `S.df1` … `S.df4small` (any class: `S.dfSlot`, §14.4), `S.dfAlert` | Data field |
@@ -71,7 +72,7 @@ On every screen a tap acts on what it lands on (a chip, a row, a button, a chevr
 BehaviorDelegate sends a tap to onSelect first, so the app tells START, whose key press comes first, from a tap).
 
 ### 4.1 Page 1: the widget (`S.appA`)
-- Top: the clock (tiny, soft). The value + arrow (Atkinson 88) between the card's first two places: right = the main
+- Top: the clock (tiny, soft), or what waits for the phone in its place (§6.1). The value + arrow (Atkinson 88) between the card's first two places: right = the main
   metric's ring (never dimmed, on the glance too: the payload's `dim` is for the places after it, as on the phone; #250);
   left = the next in the card's priority: the last treatment (§8, never dimmed; its time in xtiny) when there is one,
   else the second metric (dimmed). Rings r 25, stroke 6, no period label, number 22 (Atkinson).
@@ -163,7 +164,8 @@ watch never decides it (payload `log.order`).
 - **The same kind in the last 15 min** is said first, in the high colour ("4.5u 3 min ago").
 - **Sending** (`S.logSending`) until the phone has it → **Logged** (`S.logDone`): check, "Logged 4.5u rapid", the quiet
   line, *Undo* for 10 s (START; a ring counts down).
-- **Phone out of reach** (`S.logQueued`): OPEN (§11.1).
+- **Phone out of reach**: *Not logged yet* (§6.1), after 8 s without an answer or at once when Garmin has no phone; by itself it closes to page 1 after 10 s,
+  where the line is.
 - **The phone's question** (*Already logged by your pen?*) about an entry it got while nobody looked, or one left with BACK: the
   glance says *The phone has a question*, and the app asks it when it opens on page 1, until it is answered (after an alert that
   rings; never over what a notification's action or the Log complication opened it for).
@@ -174,6 +176,40 @@ watch never decides it (payload `log.order`).
   once when the person is looking, else the glance says *Not logged* and the app shows it over page 1 when it opens (after the
   phone's question). It stays until a press (START, BACK, a tap), and with it the glance's line goes; that goes by itself once the
   person has logged it from the phone's list, or it would be logged once more. No buzz, no notification: the phone has one, silent.
+
+### 6.1 What waits for the phone
+
+The owner, 26 December 2026: "in the garmin app i dont have any way to see the pending treatments (would be useful if we know they dont always work
+instantly)". An entry, a mute or an *Undo* the phone hasn't answered is seen where a person looks, with what it is, since when it waits and what they
+can do. It is the *Muted* page's layout (§7) and the list's rows, with the Pebble app's words
+([`../pebble/SPEC.md`](../pebble/SPEC.md) "What waits for the phone").
+
+- **Page 1**: in the clock's place, the kind's mark and *5g not logged yet* (xtiny, ink); a mute *Not muted yet* with the crossed bell, *Undo* *Not undone yet*;
+  several *2 not logged yet*, with a mute among them *3 not sent yet*. Also while a pill is up: the low that asks for carbs doesn't know about the
+  ones that wait. Where it doesn't fit: *5g waiting*, then *5g* with the crossed phone. A tap opens it. The glance keeps its words (§3).
+- **The one list**: the same words in the title's place, on a card when selected. The other rows keep their places and the first kind stays selected (START twice still
+  logs); UP from it, DOWN from the last row or a tap reach this one.
+- **One of them** (`S.waits`): the crossed phone; *Not logged yet* / *Not muted yet* / *Not unmuted yet* / *Not undone yet* / *Not sent yet* (medium); what and
+  when in the kind's colour, *5g carbs · 11:02* (tiny; its day once it is a day old); *Waiting for 12 min*, for what silences *Waits 11:02 to 11:12* (§7's 10 minutes);
+  two buttons, **Send now** and **Undo**; under them what makes it go (xtiny). Opening it tries at once, and it turns into *Logged* (or the phone's question, or *Not
+  logged*) while the person looks, also when the background sent it.
+
+| When | Under the buttons |
+|---|---|
+| the phone is away | *Goes by itself when your phone is near*; a mute *Lows still ring until your phone is near*; an undo *Still logged until your phone is near* |
+| Garmin has the phone, and Sukrara didn't answer | *No answer: open Sukrara on your phone* |
+| no key yet, or another phone's (#429) | *Log it on your phone: can't be sent yet* (a mute: *Do it on your phone …*); **Send now** greyed. It is never logged by itself (§13.1) |
+| another version (§4.4) | *Update Sukrara on your phone* / *Update this app*; **Send now** greyed |
+| an undo of what may have arrived (below) | *May be on your phone: undone when near* |
+
+- **Undo while it waits** takes it back for good: *Undone*, and it can never arrive afterwards (payload README *Taking back what waits*). When Garmin may have carried it already,
+  its undo goes to the phone instead, at once: *Undone* once the phone says so, else *Not undone yet* waits in its place, with *Send now* only. When it has just
+  arrived, the page is *Logged* with its own *Undo*. A mute that may have arrived is followed by *Unmute*; *Unmute* itself has no way back then: *Your phone may
+  have done it*.
+- **Two or more** (`S.waitList`): *Waiting*, a row each, the oldest first (*5g carbs* · 11:02), four at once, a chevron where more are above or below. After one is done with, back
+  here; after the last one, page 1.
+- **The same kind in the last 15 min** (§6) counts one that waits: the phone's messages don't have it yet.
+- BACK leaves it waiting.
 
 ## 7. Mute, alerts
 
@@ -206,7 +242,7 @@ watch never decides it (payload `log.order`).
   extremely high: the whole screen in the band's colour, everything white (Aura's very-low block); otherwise a 10 px
   ring in the colour. Treatment opens the amount on that kind with the usual amounts.
 - **An old press never silences** (#429; payload README *Mute from the watch*): *Mute* and *Remind less* wait 10 minutes at most for
-  a phone out of reach (*Waiting for the phone*), then they leave the outbox and the alerts go on; *Unmute* and *Remind as usual*
+  a phone out of reach (*Not muted yet*, §6.1), then they leave the outbox and the alerts go on; *Unmute* and *Remind as usual*
   wait on, as entries do, unless the person muted on the phone since. The phone holds the watch to it.
 - **Remind less** (`S.remindDone`): "Lows: remind less · Reminders every 30 min", *Undo* 10 s.
 - Copy is informational (Garmin's store rule): it says what is happening, never promises more.
@@ -296,9 +332,10 @@ The phone tells the watches apart by the payload's `w` (push only), which the ap
 
 Waiting for the phone (§4.3) → *Open on phone* (*Look at your phone*, 5 s) / BACK; it leaves by itself on the
 phone's first message. Glance → select → the app. App page 1 ↔ page 2 (UP / DOWN, swipe); BACK leaves the app. START → the one list → a kind →
-amount → hold to log (let go: back to the amount; BACK: the list) → logged (*Undo* 10 s), OPEN (phone away) or not logged
-(§6; at once, or the glance's *Not logged* → open the app; START, BACK or a tap: seen, gone from both). The list's
-*Mute alerts* → a length → muted (*Undo* 10 s); *Muted* → *Unmute* / *Change time* / BACK. Garmin's notification →
+amount → hold to log (let go: back to the amount; BACK: the list) → logged (*Undo* 10 s), *Not logged yet* (§6.1: *Send now*, *Undo*, BACK: it waits on;
+untouched, page 1 after 10 s) or not logged (§6; at once, or the glance's *Not logged* → open the app; START, BACK or a tap: seen, gone from both). The list's
+*Mute alerts* → a length → muted (*Undo* 10 s) or *Not muted yet* (§6.1); page 1's line or the list's first row → what waits: one of them, or the list of them →
+one (*Send now* / *Undo* / BACK); *Muted* → *Unmute* / *Change time* / BACK. Garmin's notification →
 open (the app's alert) / Treatment (the amount) / Remind less / Mute (toast, close) / dismiss. The app's alert → Treatment / Remind less ↔ Remind as
 usual / Mute (lengths) / BACK (the alert stays on the phone). Data field: no input; its alert dismisses as Garmin's do.
 Another version (§4.4) → *Open on phone* (*Look at your phone*, 5 s) / BACK; it leaves by itself at the first payload
@@ -309,7 +346,7 @@ when it is unlinked, its data is lost, or (the state) when it ends; old data is 
 
 Decided (the owner, 2026-11-22):
 1. **Logging with the phone out of reach**: the watch keeps the entry with its own time and sends it when the phone is
-   back (`S.logQueued`, "Waiting for the phone"); the phone's same-kind check runs when it arrives. That is for what is logged:
+   back (`S.waits`, *Not logged yet*); the phone's same-kind check runs when it arrives. That is for what is logged:
    a mute doesn't wait (§7). And for a watch that can sign what it sends, which is every one that has had a message with the phone's key: an
    entry that waited for that key, also with the phone at hand, isn't logged by itself (#429, payload README *What waited for a
    key*); the phone lists it and the watch says *Not logged* (§6).

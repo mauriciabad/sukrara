@@ -539,6 +539,38 @@ struct FilesTests {
         #expect(world.seen.values.count == 22 && world.seen.log.entries.count == 1)
     }
 
+    /// The same with the days further back that somebody had looked at in the graph: gone with the others, and there again.
+    @Test func theirGraphHasNoneOfItEither() async throws {
+        let mine = SourceFacts(person: .yours, kind: .libreLinkUp)
+        let model = AppModel(
+            logic: world.logic, phone: UnconnectedPhone(), clock: { [clock = world.clock] in clock.now })
+        await world.logic.settled()
+        await world.tell([.source(mine), .history("account")])
+        await world.reading(100)
+        let desk = try #require(model.fileDesk)
+        let day = 1440
+        try await desk.add(try await desk.read(try libreView(from: 60 * day, to: 60 * day - 100)) { _ in }).get()
+        let now = world.clock.now.timeIntervalSince1970
+        func first() async throws -> TimeInterval {
+            // asked of the store beside everything else
+            try await Task.sleep(for: .milliseconds(300))
+            return (now - model.graph.first(now: now)) / 86_400
+        }
+        #expect(try await first() > 59)
+        let reach = GraphReach(first: model.graph.first(now: now), now: now, usual: 3 * 3600, left: 0, width: 300)
+        model.graph.show(now - 59.9 * 86_400, reach)
+        for _ in 0..<200 where model.graph.older.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!model.graph.older.isEmpty)
+
+        await world.tell([
+            .source(SourceFacts(person: .theirs, kind: .libreLinkUp)), .history("account"),
+        ])
+        #expect(try await first() < 1)
+        #expect(model.graph.older.isEmpty)
+        await world.tell([.source(mine), .history("account")])
+        #expect(try await first() > 59)
+    }
+
     /// Nothing of a file goes to a follower, neither readings nor treatments: not when it is added, not when an entry of it
     /// is changed, not when the app starts again. The format can't say that they are from a file (contracts/alerts/SPEC.md).
     @Test func followersGetNothingOfIt() async throws {

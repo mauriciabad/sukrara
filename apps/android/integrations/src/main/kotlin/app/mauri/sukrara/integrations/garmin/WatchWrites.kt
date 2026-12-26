@@ -100,7 +100,10 @@ interface WatchEntries {
     /** [e] was answered [WatchLogged.When]: the watch lets it go, so the phone keeps it and tells the person ([NotLogged]). */
     suspend fun notLogged(e: WatchEntry) = Unit
 
-    /** The watch's *Undo* of entry [id]: only an entry it logged, through the phone's own delete. */
+    /**
+     * The watch's *Undo* of entry [id]: only an entry it logged, through the phone's own delete. One that isn't in the log was taken
+     * back before it got there, so it leaves what the phone kept of it too ([notLogged]).
+     */
     suspend fun undo(id: String): WatchUndone
 
     /** What THE kinds' order is decided from now, as the phone's Add treatment decides it (the payload's `log.order`). */
@@ -252,6 +255,19 @@ class WatchWrites(
     private val doneMutes = LinkedHashMap<String, Long>()
 
     /**
+     * What the watch took back before it was here (an *Undo* of an id that isn't in the log), by id, in the last [DAY_S]: an entry can
+     * still be on its way then, and one with that id is never logged. A try counts for [CLOCK_S] at most ([checked]), so memory is
+     * enough.
+     */
+    private val takenBack = LinkedHashMap<String, Long>()
+
+    /**
+     * When the newest *Unmute* and *Remind as usual* of each side that this phone did were pressed. The watch takes a mute back with
+     * them, and the mute itself can come after: pressed before, it isn't done.
+     */
+    private val broughtBack = HashMap<String, Long>()
+
+    /**
      * The answer to [req]; what the phone couldn't do (its key couldn't be read, its storage failed, no time) is none, and the
      * watch keeps the write.
      */
@@ -291,11 +307,14 @@ class WatchWrites(
         val kind = KINDS[k] ?: return ok(id, "kind")
         val at = t.toLongOrNull()?.let(Instant::ofEpochSecond) ?: return ok(id, "when")
         val e = WatchEntry(id, kind, a, at, force == "1", takenSince(late))
-        val done = lock.withLock { entries.add(e) }
+        val done =
+            lock.withLock {
+                if (id in takenBack) return@withLock WatchLogged.Known(null)
+                // the phone keeps it before the watch hears that it may let it go; one from the future (a wrong clock) as of now
+                entries.add(e).also { if (it == WatchLogged.When) entries.notLogged(e.copy(at = minOf(at, clock.now()))) }
+            }
         // ids and outcomes only, never an amount or the key
         log("watch entry: ${done.javaClass.simpleName}")
-        // the phone keeps it before the watch hears that it may let it go; one from the future (a wrong clock) as of now
-        if (done == WatchLogged.When) entries.notLogged(e.copy(at = minOf(at, clock.now())))
         return when (done) {
             is WatchLogged.Stored -> ok(id, "stored", "e" to entryJson(done.treatment))
             is WatchLogged.Known -> ok(id, "known", "e" to (done.treatment?.let(::entryJson) ?: JsonNull))
@@ -327,7 +346,12 @@ class WatchWrites(
         val mac = f["mac"] ?: return BAD
         checked(id, listOf(id, s), s, mac)?.let { return it }
         if (!UUID_V4.matches(id)) return ok(id, "id")
-        val done = lock.withLock { entries.undo(id) }
+        val done =
+            lock.withLock {
+                val now = clock.now().epochSecond
+                takenBack.entries.removeAll { now - it.value > DAY_S }
+                entries.undo(id).also { if (it == WatchUndone.Unknown) takenBack[id] = now }
+            }
         log("watch undo: ${done.r}")
         return ok(id, done.r)
     }
@@ -374,6 +398,11 @@ class WatchWrites(
                 log("watch $act $side: muted on this phone since it was pressed, not done")
                 return@withLock ok(id, "when")
             }
+            val back = BRINGS_BACK[act]
+            if (back != null && checkNotNull(pressed).toLong() < (broughtBack["$back $side"] ?: 0L)) {
+                log("watch $act $side: taken back on the watch since it was pressed, not done")
+                return@withLock ok(id, "when")
+            }
             // the alert runtime's own actions, the ones the notification and home offer
             when {
                 act == "unmute" && side == "all" -> controls.unmuteAll()
@@ -384,6 +413,7 @@ class WatchWrites(
                 else -> controls.mute(side, minutes!!)
             }
             doneMutes[id] = now
+            if (act in BRING_BACK) broughtBack["$act $side"] = maxOf(broughtBack["$act $side"] ?: 0L, checkNotNull(pressed).toLong())
             log("watch $act $side ${minutes ?: 0} min")
             ok(id, "done")
         }
@@ -497,6 +527,9 @@ class WatchWrites(
         val MUTE_MINUTES = setOf(15, 30, 60, 120, 0)
         val SIDES = setOf("all", "low", "high")
         private val BRING_BACK = setOf("unmute", "usual")
+
+        /** What takes each back. */
+        private val BRINGS_BACK = mapOf("mute" to "unmute", "less" to "usual")
 
         private const val TIMEOUT_MS = 4_000L
 

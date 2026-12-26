@@ -495,17 +495,25 @@ Added:
 - **The watch says *Not logged*** until it has been seen, on the glance and as the app opens. Its *Waiting for the phone* just went, which
   reads as *arrived*. The words fit every screen class in English and Spanish (`app-build.mjs --check`, the glance's row at 248 units), and the glance has no less room than
   before: what only the app's screens call left `Outbox`'s background part, which the glance loads too (Descent Mk3 43, release: 49 044 →
-  48 917 B of code and data, the background 28 898 → 28 558).
+  48 917 B of code and data, the background 28 898 → 28 558; with what marks and takes back what waits, below, 49 530 and 29 171).
 - **A mute says when it was pressed** (`c`, signed): nothing in one from the watch apps before says whether it is a second or a
   month old, so those are answered `when` (*Not sent*). *Mute* and *Remind less* count for 10 minutes, *Unmute* and *Remind as
   usual* for a day.
 - **The watch says *muted* only once it is.** The actions on Garmin's notification showed their toast (*Lows muted for 30 min*) before the
   phone answered, so with 0.20.0 a mute looks done while the alerts go on, before this and after it. Its own mute screens wait for
   the answer. So the watch app goes out before the phone's.
+- **What waits is seen, and can be sent or taken back** (26 December, after the owner logged 5 g on his watch and found neither where it was nor what to do): page 1's line, the
+  one list's first row, a page with *Send now* and *Undo* (SPEC §6.1). *Saved on the watch*, which came once and closed by itself, went.
+- **What is taken back never arrives.** Two processes of the watch share the outbox, and Garmin Connect may carry an entry whose answer never comes. So the watch marks each before it sends it,
+  an *Undo* of a marked one goes to the phone, and the phone remembers the ids it was told to forget (payload README "Taking back what waits").
 - A key that can't be had is said in the log and on the Garmin page; a phone that couldn't store an entry gives no answer, so
   the watch keeps it (it was answered *the phone takes no entries now*, which let the dose go).
 
 Discarded, and why:
+- **Dropping what is taken back on the watch alone**: right for what was never sent, and untrue for the rest: the phone may have logged it seconds before.
+- **Always sending an *Undo***, also of what was never sent: with the phone away, something the person had just thrown away would go on waiting.
+- **The waiting row first and selected in the one list**, as on the Pebble: there it is a list to scroll. Here START twice is how the first kind is logged, and it must not turn into something else.
+- **Telling a phone that gives no key from one whose key is late**: the watch can't, and for the person it is the same: log it on the phone.
 - **Taking a mute from the watch apps out there when it comes alone or some time after the key**: they send the oldest first
   and say nothing about time or about which watch it is, so a second watch out of a drawer would mute the alerts with an old
   press. No rule about when a mute arrives can tell, only the watch can.

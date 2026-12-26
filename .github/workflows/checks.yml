@@ -518,9 +518,10 @@ jobs:
     if: needs.changes.outputs.garmin == 'true'
     runs-on: ubuntu-latest
     # The SDK's Linux simulator links WebKitGTK 4.0, which Ubuntu ships up to 22.04: that image, on the current runner.
-    # From Amazon's mirror of Docker's official images (the same digest): Docker Hub refuses GitHub's runners at times
-    # (429, a failed sign-in), and a job's own image can't fall back to another registry.
-    container: public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+    # From Google's mirror of Docker's official images (the same digest, so the same bytes): Docker Hub refuses GitHub's
+    # runners at times (429, a failed sign-in), Amazon's mirror limits what an address may fetch in an hour ("Data limit
+    # exceeded", four times on 2026-12-26), and a job's own image can't fall back to another registry.
+    container: mirror.gcr.io/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
     timeout-minutes: 30
     outputs:
       devices: ${{ steps.sdk.outputs.devices-json }}
@@ -612,7 +613,7 @@ jobs:
     needs: garmin
     if: github.event_name == 'workflow_dispatch' && inputs.full && needs.garmin.result == 'success' && needs.garmin.outputs.devices != ''
     runs-on: ubuntu-latest
-    container: public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+    container: mirror.gcr.io/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
     timeout-minutes: 180
     strategy:
       fail-fast: false
