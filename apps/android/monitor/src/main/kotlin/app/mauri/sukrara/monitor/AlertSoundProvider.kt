@@ -32,8 +32,8 @@ import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
  * (#160; the alert settings are device-protected), and otherwise the locked-boot alarm's from [LockedBootStore].
  *
  * It never blocks System UI's binder thread (#44): the sound settings are the module's cached [AlertsModule.sounds]
- * (the defaults until the store first answered), the file is a direct `R.raw` reference ([AlertSoundFiles]), and any
- * mode but `r` is refused.
+ * (the defaults until the store first answered), the file is a direct `R.raw` reference ([AlertSoundFiles]; the phone's own
+ * sound: one question to Android's settings, and to its media only where they keep no copy), and any mode but `r` is refused.
  */
 class AlertSoundProvider : ContentProvider() {
     /** Tells [app.mauri.sukrara.monitor.alerts.RingProof] that Android sounds an alert; false = it gets no sound. */
@@ -57,25 +57,21 @@ class AlertSoundProvider : ContentProvider() {
                     SoundSettings()
                 }
         val picker = module?.soundPicker ?: AlertSoundPicker()
-        // a file that can't be opened falls back to the system sound, and a phone without one to Sukrara's, never to silence
+        // one that can't be opened, or a phone that has none, falls back to Sukrara's own sound for the alert, never to silence
         val file =
-            open(ctx, picker.pick(kind, sounds, System.currentTimeMillis()))
-                ?: open(ctx, AlertSoundPicker.SYSTEM)
-                ?: open(ctx, AlertSoundPicker.first(kind))
+            open(ctx, picker.pick(kind, sounds, System.currentTimeMillis())) ?: open(ctx, AlertSoundPicker.first(kind)) ?: return null
         // Android sounds this alert: said only with the sound in hand, or nobody would sound it (RingProof). And not where Sukrara, which
         // reads its own sound here too, just did
-        if (file != null && callingPackage == ANDROIDS_PLAYER && !asked(kind)) {
-            file.close()
-            return null
-        }
-        return file
+        if (callingPackage != ANDROIDS_PLAYER || asked(kind)) return file
+        file.close()
+        return null
     }
 
     private fun open(ctx: Context, name: String): AssetFileDescriptor? =
         if (name == AlertSoundPicker.SYSTEM) {
             openPhonesOwnSound(ctx, Settings.System.DEFAULT_NOTIFICATION_URI)
         } else {
-            AlertSoundFiles.of(name)?.let { ctx.resources.openRawResourceFd(it) }
+            AlertSoundFiles.of(name)?.let { runCatching { ctx.resources.openRawResourceFd(it) }.getOrNull() }
         }
 
     override fun getType(uri: Uri) = "audio/ogg"

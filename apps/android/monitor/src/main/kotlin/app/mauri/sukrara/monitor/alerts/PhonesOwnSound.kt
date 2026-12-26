@@ -18,9 +18,17 @@ internal fun openPhonesOwnSound(
     ctx: Context,
     default: Uri,
 ): AssetFileDescriptor? =
-    runCatching { RingtoneManager.openDefaultRingtoneUri(ctx, default) }.getOrNull()
-        ?: runCatching {
+    sound { RingtoneManager.openDefaultRingtoneUri(ctx, default) }
+        ?: sound {
             RingtoneManager
                 .getActualDefaultRingtoneUri(ctx, RingtoneManager.getDefaultType(default))
                 ?.let { ctx.contentResolver.openAssetFileDescriptor(it, "r") }
-        }.getOrNull()
+        }
+
+/** What [open]s and has something in it: the copy is empty where the phone was full as its sound was chosen. */
+private fun sound(open: () -> AssetFileDescriptor?): AssetFileDescriptor? {
+    val file = runCatching(open).getOrNull() ?: return null
+    if (file.length != 0L) return file
+    file.close()
+    return null
+}

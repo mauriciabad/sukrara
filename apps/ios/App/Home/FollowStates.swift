@@ -39,6 +39,7 @@ struct WaitingView: View {
             .padding(.horizontal, 36)
         }
         .defaultScrollAnchor(.center, for: .alignment)
+        .waitingFileBelow()
         .toolbarVisibility(.hidden, for: .navigationBar)
         .problemAlert($problem)
     }
@@ -89,6 +90,7 @@ struct FollowEndedView: View {
             }
             .mainButton()
         }
+        .waitingFileBelow()
         .toolbarVisibility(.hidden, for: .navigationBar)
         .problemAlert($problem)
     }

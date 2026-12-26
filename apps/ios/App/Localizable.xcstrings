@@ -10556,6 +10556,46 @@
           }
         }
       }
+    },
+    "Your followers get no low or high alerts either" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tus seguidores tampoco les llegan alertas de baja ni de alta"
+          }
+        }
+      }
+    },
+    "A phone that uses your settings won't ring for them from then on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un móvil que use tus ajustes no sonará por ellas a partir de entonces."
+          }
+        }
+      }
+    },
+    "From when you turn on Night Alerts, or an alert that is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde que actives Alertas de noche o una alerta que esté desactivada."
+          }
+        }
+      }
+    },
+    "From when you or they turn on Night Alerts, or an alert that is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde que tú o esa persona activéis Alertas de noche o una alerta que esté desactivada."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
