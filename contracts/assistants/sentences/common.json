@@ -14,7 +14,7 @@
  "places": {
   "command": "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
 
-  "tell": "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
+  "tell": "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [[<join>] ([<took>] <dose> | [<ate>] <food>)] [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | [<first> [<join>]] <took> <dose> <join> <amountless> <bare-hour> {clock})",
   "list": "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
   "timed": "<when> [<then>] <one> | <one> [,] <when> | <took> <when> [,] (<dose> | <dose-last> | <units>) | <ate> <when> [,] <food> | <just> (<dose> | <dose-last>) {0} {ago}",
   "one": "<first> | <last>",
@@ -24,7 +24,7 @@
   "amountless": "[<the>] (<insulin> | <carbs> {carbs}) {dose}",
   "join": "[,] <and> | ,",
 
-  "dose": "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
+  "dose": "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <bolus-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
   "dose-last": "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
   "units": "([<some>] (<amount> <unit> | <counted>) [<of> <any-insulin>] | [<some>] <amount> <of> <any-insulin> | <any-insulin> [,] (<amount> <unit> | <counted>) | <correction> <amount>) {units} {dose}",
   "insulin": "[<any-insulin>] (<rapid> {rapid} | <long> {long}) | <any-insulin> <fast> {rapid}",

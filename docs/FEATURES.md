@@ -538,7 +538,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
   by hand is for whatever comes next. One that isn't today's says its day (*he cenado 60 gramos a las 9*, said at 8:30 am: *Yesterday 21:00*).
 - **All or nothing: a sentence is one of the known commands word for word** (`contracts/assistants`, the same in every app), or it fills in nothing: the form is as it was before it, and the sentence stays in its field, to be put right by
   hand, with why and what to say under it (*Not understood: “Tokio”. Say, for example: “4 de rápida y 45 gramos de hidratos”*, the example in the language spoken). A question, a plan or a *no* is no command. An amount far from what they logged in the
-  last 30 days, their usual one of the other insulin, or one without its kind (*45 gramos y 6 unidades*) is filled in with a warning that names it; who uses a pump takes no long-acting insulin, so their *6 unidades* isn't marked for that. A warning stays until that
+  last 30 days, their usual one of the other insulin, or one without its kind (*6 unidades*, while it isn't known what they take of both insulins) is filled in with a warning that names it. Who uses a pump takes no long-acting insulin, so for them only the rapid one has to be known. A warning stays until that
   amount is changed, whatever else is typed or said. Nothing is asked while they are still speaking, and the first *Save* after it only shows what is asked.
 - The sentence can be typed or put right in the same line, also without a microphone; whether it is understood is said once no key was pressed for a second, or at *Save*. Typing in any field ends the listening: a hand always wins
   over the voice, and what half a sentence had filled in stays with it.
