@@ -38,6 +38,7 @@ import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.model.WristRings
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
@@ -107,6 +108,10 @@ class AlertsModule(
     diagLog: (String) -> Unit = {},
     /** The diagnostic log too: what rang, by whom and how loud the phone was ([Rang]), and what the person answered. */
     private val logEvent: (String) -> Unit = {},
+    /** Sukrara's own app on a Pebble, which says a ring where it is open (docs/68 "One ring, one way"). */
+    wrist: WristRings = WristRings.None,
+    /** The alerts go to a Pebble: they have to be notifications of their own, for when its own app isn't open. */
+    onPebble: Flow<Boolean> = flowOf(false),
     /** Whether this phone can add entries now (the quick treatment dialog opens): an alert offers *Treatment*. */
     canLogTreatments: () -> Boolean = { false },
     /**
@@ -214,6 +219,7 @@ class AlertsModule(
                     ?.staleS
             },
             onLockScreen = { lockScreenNow.value == true },
+            wrist = wrist,
         )
 
     /** Settings' sound preview and *Send a test alert*. */
@@ -222,11 +228,12 @@ class AlertsModule(
             scope.launch { notifier.prove(listOf(test)).forEach { logEvent("test alert, ${test.kind.wire}: ${it.words}") } }
         }
 
-    /** *Separate alert notifications* now (off until the store answered: the glucose notification carries the alert). */
+    /**
+     * *Separate alert notifications* now (off until the store answered: the glucose notification carries the alert), or a Pebble
+     * gets the alerts ([onPebble]): no watch gets the glucose notification.
+     */
     private val separateNow =
-        alertSettings
-            .flow(SurfaceSettings.SeparateAlerts)
-            .keptReading("separate alerts") { false }
+        combine(alertSettings.flow(SurfaceSettings.SeparateAlerts).keptReading("separate alerts") { false }, onPebble) { a, b -> a || b }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     /**

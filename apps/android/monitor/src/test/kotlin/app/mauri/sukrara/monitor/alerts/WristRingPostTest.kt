@@ -1,0 +1,88 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertReading
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.core.model.WristRings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** One ring, one way to the watch (docs/68): what [AlertNotifier] posts when Sukrara's own app there takes it, and when it gives it back. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class WristRingPostTest {
+    private val ctx: Context = ApplicationProvider.getApplicationContext()
+    private val nm = ctx.getSystemService(NotificationManager::class.java)
+    private val asked = mutableListOf<Pair<String, Boolean>>()
+    private var takes = true
+    private var locked = true
+    private val notifier =
+        AlertNotifier(
+            ctx,
+            locked = { locked },
+            wrist =
+                WristRings { kind, l ->
+                    asked += kind to l
+                    takes
+                },
+        )
+    private val now = 1_763_000_000L
+    private val low = Firing(AlertKind.LOW, "e", 1, AlertReading(now, 62, -1.0), 70.0, now)
+
+    private val up: Notification get() = nm.activeNotifications.single { it.id == AlertNotifier.idOf(low.kind.group) }.notification
+    private val phoneOnly get() = up.flags and Notification.FLAG_LOCAL_ONLY != 0
+
+    private fun ring(silent: Boolean = false) = notifier.show(low, AlertSettings(), silent, null, 0, now)
+
+    @Test
+    fun aRingTheWatchsAppTakesIsForThePhoneOnlyAndComesBackWithoutASound() {
+        ring()
+        assertTrue(phoneOnly)
+        val title = up.extras.getCharSequence(Notification.EXTRA_TITLE)
+        assertTrue(notifier.toWatch(AlertKind.LOW))
+        assertFalse(phoneOnly)
+        assertEquals("the same alert", title, up.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals("no second sound here", Notification.GROUP_ALERT_SUMMARY, up.groupAlertBehavior)
+        assertEquals("nor the page again", null, up.fullScreenIntent)
+    }
+
+    @Test
+    fun aRingItDoesntTakeAndAPostWithoutSoundAreAsEver() {
+        takes = false
+        ring()
+        assertFalse(phoneOnly)
+        locked = false
+        ring()
+        assertEquals(listOf("low" to true, "low" to false), asked)
+        ring(silent = true)
+        assertEquals("only a ring asks", 2, asked.size)
+    }
+
+    @Test
+    fun oneThatIsOverIsNotBroughtBack() {
+        ring()
+        nm.cancelAll()
+        assertFalse(notifier.toWatch(AlertKind.LOW))
+        assertEquals(0, nm.activeNotifications.size)
+    }
+
+    @Test
+    fun aFaultThereNeverStopsTheRing() {
+        val n = AlertNotifier(ctx, locked = { true }, wrist = WristRings { _, _ -> error("x") })
+        n.show(low, AlertSettings(), false, null, 0, now)
+        assertFalse(phoneOnly)
+    }
+}

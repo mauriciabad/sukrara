@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.WristRings
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.designsystem.alerts.AlertWords
 import app.mauri.sukrara.designsystem.alerts.MuteText
@@ -94,6 +95,8 @@ class AlertNotifier(
     private val onLockScreen: () -> Boolean = { true },
     /** Whether the phone is locked or its screen off now. */
     private val locked: () -> Boolean = { PhoneLock.now(ctx) },
+    /** Sukrara's own app on a watch that also gets the notifications: it says a ring there, or the notification does. */
+    private val wrist: WristRings = WristRings.None,
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -152,7 +155,7 @@ class AlertNotifier(
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
         if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
-        post(kind.group, b.build(), part.channel)
+        post(kind.group, b.build().alsoOnWatch(kind, silent), part.channel)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang()
     }
@@ -335,7 +338,7 @@ class AlertNotifier(
         who?.let(b::setSubText)
         if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
         if (!silent) expect(kind.group.wire, channel, kind, alarm)
-        post(kind.group, b.build(), channel)
+        post(kind.group, b.build().alsoOnWatch(kind, silent), channel)
         if (!silent) runCatching { rang() }
     }
 
@@ -533,6 +536,34 @@ class AlertNotifier(
         if (channelsReady) return
         AlertChannels.ensure(ctx)
         channelsReady = true
+    }
+
+    /** A ring that Sukrara's own app on the watch takes ([wrist]) is a notification for this phone only. */
+    private fun Notification.alsoOnWatch(
+        kind: AlertKind,
+        silent: Boolean,
+    ) = apply {
+        if (!silent && runCatching { wrist.takes(kind.wire, runCatching(locked).getOrDefault(true)) }.getOrDefault(false)) {
+            flags = flags or Notification.FLAG_LOCAL_ONLY
+        }
+    }
+
+    /**
+     * Sukrara's app on the watch didn't say [kind] after all: the notification that is up goes to the watch, without a sound or
+     * a page here, whatever the glucose has done to its text since. False: it is no longer up (swiped, answered, over).
+     */
+    fun toWatch(kind: AlertKind): Boolean {
+        val id = idOf(kind.group)
+        val up = nm.activeNotifications.firstOrNull { it.id == id }?.notification ?: return false
+        val n =
+            Notification.Builder
+                .recoverBuilder(ctx, up)
+                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setFullScreenIntent(null, false)
+                .build()
+        n.flags = n.flags and Notification.FLAG_LOCAL_ONLY.inv()
+        NotificationGroups.postAlert(ctx, id, n, up.channelId)
+        return true
     }
 
     private fun post(id: Int, n: Notification, channelId: String) {

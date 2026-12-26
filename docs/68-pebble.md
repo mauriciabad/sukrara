@@ -62,6 +62,20 @@ those already in use. Writing to the plugins' makers or to Core Devices is the o
 - **No JavaScript in our app or face.** Then nothing of ours in the Pebble app can go online, and the text of our
   messages never reaches its log (with JavaScript it does, and a log can go out with a crash report).
 
+**Built** (2026-12-26, Android `:integrations` `pebble`):
+- **Our own few calls, not the library** **C**. The wire is one call each way with a bundle; the library is Apache-2.0 and fits F-Droid, but it picks the
+  Pebble app itself, keeps that choice in DataStore (one more dependency, with Kermit), and has no place to check a certificate where a message comes in.
+  Sukrara does the same for Garmin Connect.
+- **What costs battery**: only an open face or app is sent to, a minute's reading at most each minute. A closed one, one out of reach or one not allowed
+  waits for that to change, which Android tells us; only a send without an answer is tried again, after 15 s, then up to every 2 min.
+- **Gravel hides the watch's serial number** in one direction and gives it in the other, so the link never depends on the two being equal.
+- **Both Pebble apps can't be installed together** **C**: they declare the same provider. The choice exists in Sukrara all the same.
+
+**The Pebble app's certificate.** Gravel's is in F-Droid's own index: `ffb5bd16…08d5d2`. **Pebble's own app has no sure source**: Core Devices publishes it only
+on Google Play and names its certificate nowhere (`repebble.com/.well-known/assetlinks.json` is an empty list). APKMirror, which isn't theirs, shows
+`e16246184f6fc8f7a3f27314a43c300854556d11acf5956008a4df4ffe61c39d` ("O=Core Devices") on several versions. Until it is read from a phone that has the app from Google Play
+(`adb shell pm path coredevices.coreapp`, `adb pull`, `apksigner verify --print-certs`), **Sukrara doesn't talk to that app**: one line in `PebblePhoneApp` and one in `pebble.json`.
+
 **iPhone:** no companion link today: the phone app's own source says PebbleKit iOS doesn't work through it, and since
 PebbleOS 4.48 the watch refuses other apps' Bluetooth services ([#3342](https://github.com/coredevices/PebbleOS/issues/3342)). What is left is mirrored notifications and
 JavaScript, whose timers were measured 4 to 8 minutes late in the background (**R**, [forum](https://forum.repebble.com/t/1557)). Looked at again once
@@ -96,6 +110,41 @@ All **C**, from the firmware and the phone app. On Garmin a background or a face
 - A notification that comes while the watch is out of reach is dropped, not sent later: Sukrara posts it again when the
   watch is back and the alert still stands.
 - On the charger, mirrored notifications don't vibrate.
+
+### One ring, one way
+
+What the link does with each ring of the phone (Android `PebbleLink.takes`; every line is a test of the same name in `PebbleLinkTest`,
+against a stand-in for the Pebble app written from its source). The phone always rings as it would without a watch. "The notification"
+is the phone's own, which the Pebble app mirrors: until Sukrara's face or app has answered, it is marked for this phone only, and if
+the answer doesn't come it is posted again without that mark and without a sound.
+
+| | When the phone rings | The watch gets it from |
+|---|---|---|
+| 1 | Locked, our face or app is open | our face or app, once |
+| 2 | The same alert rings again | the same, once for each ring |
+| 3 | Something else is open | the notification |
+| 4 | In the person's hand (unlocked) | nothing: contracts/alerts "On the wrist" |
+| 5 | The face closes before the message reaches it | the notification, at once |
+| 6 | The face closes between buzzing and its answer | **both**: nobody can know, and a second buzz is better than none |
+| 7 | No answer in 10 s, watch busy, not allowed, Pebble app killed | the notification, at most 20 s later |
+| 8 | No watch in reach | whatever is open on it when it comes back, if the alert still stands unseen; never twice |
+| 9 | The watch goes out of reach with the ring on its way | as 8 |
+| 10 | As 8, but over, muted or seen meanwhile | nothing |
+| 11 | Two watches, our face on one of them | the notification, on both; our face says it only when every watch can |
+| 12 | *Sukrara opens on the watch* is on | our app, opened; the notification if it hasn't asked for its data in 8 s |
+| 13 | Our face never heard from, another watch app reads the notifications, or alerts on the Pebble off | the notification, as without the link |
+| 14 | A second ring with the first on its way | each by its own line |
+| 15 | Android ends Sukrara with a ring on its way | decided again at the next start |
+| 16 | Unlocked while the ring is on its way | nothing more |
+| 17 | The notification fails and its plain stand-in is posted | the same way, one buzz |
+| 18 | The watch comes and goes while a ring waits for it | as 8, once it stays |
+
+- **The answer proves the buzz** **C**: the firmware confirms a message only after the app's callback has run (`app_message_inbox_receive`), and our
+  watch code buzzes in that callback. So the buzz is asked for in the message itself (`RING`), never worked out from a new kind in the payload:
+  a face opened after a notification shows the alert and stays quiet.
+- **While the link gives alerts, they are notifications of their own** also with *Separate alert notifications* off: the Pebble app leaves out the glucose notification.
+- **Not covered**: a watch that is out of reach while the Pebble app still thinks it is connected loses the notification, as any other app's; the
+  next ring comes through. An alert that rings only once has no next one.
 
 ### Sukrara's alerts on a Pebble today
 
