@@ -8470,9 +8470,7 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   on this Mac*, and comes back with *Someone Else* once only the first phone answers) or *Cancel*. Until then nothing of
   it is read, the panel says *Another Juggluco answers on this network* → *Answer…*, and *No data* counts as always. One of theirs with no reading of the last 15 min (an old phone still on the Wi-Fi) is read only while no other answers: Sukrara looks at the network again every 5 min, reads another of theirs that has readings, or asks about one that isn't. The
   question opens with Settings › Source, setup's Juggluco step or *Answer…* there; after *Cancel* only with *Answer…*. A history from before the names were kept is known by its readings.
-  A Juggluco with no reading yet can't be told apart and is read as before. One that doesn't name its sensors is read only while none of
-  theirs has a name; else it is *Another Juggluco*, which never asks by itself, and *Same Person* holds until the app starts again or the network changes.
-  An API secret that was refused is tried again with *Try Again*, a new secret or another network.
+  One that Sukrara can't tell is *Another Juggluco* too, which never asks by itself. After *Juggluco refused the API secret*: *Try Again*.
 - Monitoring starts at the first successful connection; from then on a lost Juggluco keeps monitoring and the no-data
   alert rings if it doesn't come back. Before that, the panel says why nothing is shown (*looking for Juggluco on this
   network*, *Juggluco wasn't found on this network*, *can't reach Juggluco at …*, *Juggluco refused the API secret*,
