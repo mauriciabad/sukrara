@@ -78,21 +78,24 @@ def main():
     for _, udid, _ in devices:
         simctl("bootstatus", udid, "-b", timeout=600)
         simctl("install", udid, app)
-    size_now = {}
     for spec in pages.split():
         name, scene, page, looks, args = parse(spec)
         shots = []
         for size, udid, _ in devices:
             for look in looks:
-                text = "accessibility-extra-extra-extra-large" if look == "ax" else "large"
-                if size_now.get(udid) != text:
-                    simctl("ui", udid, "content_size", text, check=False)
-                    size_now[udid] = text
                 words = ["-scene", scene, "-page", page] + args
-                words += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"] if look == "es" else []
+                words += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"] if look == "es" else ["-text", "ax"] if look == "ax" else []
                 path = os.path.join(folder, "full", f"{name}-{size}-{look}.png")
+                pid = 0
                 try:
-                    pid = simctl("launch", "--terminate-running-process", udid, BUNDLE, *words).rpartition(":")[2].strip()
+                    for n in (1, 2, 3):  # a watch that is still putting the last one away says no
+                        said = subprocess.run(["xcrun", "simctl", "launch", udid, BUNDLE, *words], capture_output=True, text=True, timeout=90)
+                        if said.returncode == 0:
+                            pid = int(said.stdout.rpartition(":")[2])
+                            break
+                        time.sleep(4 * n)
+                    else:
+                        raise OSError("not started: " + said.stderr[-300:])
                     before, began = None, time.time()
                     time.sleep(2.5)
                     while time.time() - began < 12:
@@ -102,11 +105,17 @@ def main():
                             break
                         before = now
                         time.sleep(0.8)
-                    os.kill(int(pid), 0)
+                    os.kill(pid, 0)
+                    if page.startswith("graph"):  # it hung here once: where the time goes
+                        subprocess.run(["sample", str(pid), "1", "-file", path[:-4] + ".sample.txt"], capture_output=True, timeout=60)
                     shots.append((f"{size} {LOOKS[look]}", path))
                 except (OSError, ValueError, subprocess.SubprocessError) as e:
                     bad += 1
                     print(f"{name} {size} {look}: {e} {getattr(e, 'stderr', '') or ''}"[:500])
+                finally:
+                    if pid:  # at once: one that hangs would hold up the next
+                        subprocess.run(["kill", "-9", str(pid)], capture_output=True)
+                        time.sleep(0.7)
         if shots:
             pictures = [(w, Image.open(p).convert("RGB")) for w, p in shots]
             top, gap = 20, 10

@@ -145,7 +145,7 @@ private struct Graph: View {
                     Text(verbatim: text.value).strikethrough(text.isOld)
                     if let arrow = text.arrow { Text(verbatim: arrow).font(.system(size: 14, weight: .bold)) }
                     Spacer(minLength: 4)
-                    Text(verbatim: text.time).font(.system(size: 14)).foregroundStyle(.secondary)
+                    Text(verbatim: text.time).font(.system(size: 14)).foregroundStyle(Color.secondary)
                 }
                 .font(.system(size: 18, weight: .bold, design: .rounded))
                 .foregroundStyle(text.colour(isTinted))
@@ -196,15 +196,15 @@ private struct Round: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: -size * 0.03) {
                     if let arrow = text.arrow {
-                        Text(verbatim: arrow).font(.system(size: size * 0.24, weight: .bold)).widgetAccentable()
+                        Text(verbatim: arrow).font(.system(size: size * 0.19, weight: .bold)).widgetAccentable()
                     }
                     Text(verbatim: text.value)
-                        .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
+                        .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
                         .strikethrough(text.isOld)
                         .padding(.horizontal, size * 0.06)
                     Text(verbatim: text.shortTime)
-                        .font(.system(size: size * 0.25, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .font(.system(size: size * 0.21, weight: .medium))
+                        .foregroundStyle(Color.primary)
                         .padding(.horizontal, size * 0.16)
                 }
                 .foregroundStyle(text.colour(isTinted))
@@ -251,16 +251,16 @@ private struct DoseRound: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
                     Image(systemName: "arrowtriangle.down.fill")
-                        .font(.system(size: size * 0.22))
+                        .font(.system(size: size * 0.2))
                         .foregroundStyle(
                             isTinted ? .primary : Color(cgColor: GlucoseCard.treatmentColor("rapid", dark: true))
                         )
                         .widgetAccentable()
                     Text(verbatim: dose?.amount ?? GlucoseCard.noValueText)
-                        .font(.system(size: size * 0.32, weight: .semibold))
+                        .font(.system(size: size * 0.31, weight: .semibold))
                         .padding(.horizontal, size * 0.06)
                     if let dose {
-                        Text(verbatim: dose.since).font(.system(size: size * 0.24)).padding(.horizontal, size * 0.12)
+                        Text(verbatim: dose.since).font(.system(size: size * 0.21)).padding(.horizontal, size * 0.12)
                     }
                 }
                 .lineLimit(1)

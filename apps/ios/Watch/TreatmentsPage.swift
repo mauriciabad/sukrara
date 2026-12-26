@@ -32,8 +32,7 @@ struct TreatmentsPage: View {
                 if marks.isEmpty { Text("Nothing logged").foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle("Last 24 hours")
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(Text("Last 24 hours"))
         .containerBackground(.black, for: .tabView)
     }
 

@@ -34,7 +34,7 @@ struct GraphPage: View {
     private var readings: [GraphReading] { card.data.readings }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: isDimmed ? 60 : 5)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: isDimmed ? 60 : 5)) { time in
             let data = card.data(at: time.date)
             let look = GraphWindow(
                 readings: readings, marks: card.data.marks, back: Int(back.rounded()), hours: hours, now: data.now)

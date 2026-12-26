@@ -13,7 +13,7 @@ struct ReportPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
+            VStack(spacing: 5) {
                 HStack(spacing: 4) {
                     ForEach(WatchMessage.periods, id: \.self) { period in
                         Button {
@@ -37,8 +37,7 @@ struct ReportPage: View {
             }
             .scenePadding(.horizontal)
         }
-        .navigationTitle("Report")
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(Text("Report"))
         .containerBackground(.black, for: .tabView)
     }
 }
@@ -63,18 +62,21 @@ private struct ReportNumbers: View {
             .frame(height: 13)
             .clipShape(.capsule)
             .accessibilityHidden(true)
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 line("Above range", .above, .high)
                 line("In range", .target, .tight)
                 line("Below range", .below, .low)
             }
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout())
+            // each as wide as it needs: "variabilidad" beside "GMI"
+            let isLarge = typeSize.isAccessibilitySize
+            let layout = isLarge ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
             layout {
                 number(report.average.short, "average")
+                if !isLarge { Spacer(minLength: 0) }
                 number(report.gmi.short, "GMI")
+                if !isLarge { Spacer(minLength: 0) }
                 number(report.cv.short, "variability")
             }
-            .padding(.top, 2)
             if report.lowCoverage {
                 Text("Readings for \(report.coverage) % of the time").font(.caption2).foregroundStyle(.secondary)
             }
@@ -86,7 +88,7 @@ private struct ReportNumbers: View {
             Text(name).font(.body)
             Spacer(minLength: 4)
             Text(verbatim: (report.rows.first { $0.kind == kind }?.share ?? "0") + "%")
-                .font(.system(.title3, design: .rounded).weight(.semibold))
+                .font(.system(.body, design: .rounded).weight(.semibold))
                 .foregroundStyle(Color(cgColor: GlucoseReport.color(band, dark: true)))
         }
         .accessibilityElement(children: .combine)
@@ -100,7 +102,6 @@ private struct ReportNumbers: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 }

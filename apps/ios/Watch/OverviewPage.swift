@@ -13,7 +13,7 @@ struct OverviewPage: View {
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: isDimmed ? 60 : 5)) { time in
+        TimelineView(.periodic(from: PageClock.began, by: isDimmed ? 60 : 5)) { time in
             VStack(alignment: .leading, spacing: 4) {
                 if redaction.contains(.privacy) {
                     Text("Glucose hidden").font(.headline).foregroundStyle(.secondary)
@@ -35,9 +35,10 @@ struct OverviewPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        // without a name the title's line is free
+        .padding(.top, card.name == nil ? -18 : 0)
         .scenePadding(.horizontal)
-        .navigationTitle(card.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .pageName(Text(verbatim: card.name ?? ""))
         .containerBackground(.black, for: .tabView)
     }
 
