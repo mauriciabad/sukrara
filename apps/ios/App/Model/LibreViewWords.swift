@@ -103,7 +103,10 @@ extension Words {
     static func lock(_ why: UploadLock) -> LocalizedStringResource {
         switch why {
         case .theirs: "Only your own glucose can be sent"
-        case .libreApp: .sending("LibreLinkUp doesn't say which Libre app you use")
+        case .libreApp:
+            .sending(
+                "LibreLinkUp doesn't say which Libre app you use. Sukrara can send once it does, or once this iPhone reads your sensor."
+            )
         case .otherSource, .noSensor: "Needs a sensor read by this iPhone"
         }
     }

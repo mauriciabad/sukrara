@@ -108,7 +108,7 @@ private struct StatisticsSection: View {
     var body: some View {
         Section {
             LabeledContent {
-                if let stored { Text(stored.readings, format: .number) } else { ProgressView() }
+                if let stored { Text(verbatim: FileWords.count(stored.readings)) } else { ProgressView() }
             } label: {
                 Text(.settings("Readings on This iPhone"))
                 if let since = stored?.since {

@@ -309,7 +309,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ u de insulina lenta"
+            "value" : "%@u de insulina lenta"
           }
         }
       }
@@ -319,7 +319,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ u de insulina rápida"
+            "value" : "%@u de insulina rápida"
           }
         }
       }
@@ -4369,7 +4369,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No sonar"
+            "value" : "No sonar en modo silencio"
           }
         }
       }
@@ -5339,7 +5339,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta 100 u de insulina y 500 g de hidratos"
+            "value" : "Hasta 100u de insulina y 500 g de hidratos"
           }
         }
       }

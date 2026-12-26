@@ -351,12 +351,12 @@
         }
       }
     },
-    "LibreLinkUp doesn't say which Libre app you use" : {
+    "LibreLinkUp doesn't say which Libre app you use. Sukrara can send once it does, or once this iPhone reads your sensor." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LibreLinkUp no dice qué app Libre usas"
+            "value" : "LibreLinkUp no dice qué app Libre usas. Sukrara podrá enviar cuando lo diga, o cuando este iPhone lea tu sensor."
           }
         }
       }

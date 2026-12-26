@@ -120,7 +120,10 @@ import Testing
     @Test func aLibreAppNobodyKnows() {
         let unknown = facts(.unknownApp, reads: false)
         #expect(unknown.lock(theirApp) == .libreApp && unknown.need == nil)
-        #expect(Words.uploadNote(unknown, theirApp, now: now) == "LibreLinkUp doesn't say which Libre app you use")
+        #expect(
+            Words.uploadNote(unknown, theirApp, now: now)
+                == "LibreLinkUp doesn't say which Libre app you use. Sukrara can send once it does, or once this iPhone reads your sensor."
+        )
         #expect(Words.upload(unknown, now: now) == "nothing is sent now")
     }
 

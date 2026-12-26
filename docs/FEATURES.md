@@ -6559,7 +6559,7 @@ the real one is one flag, `SUKRARA_LIBREVIEW` in `Config/App.xcconfig`, now `NO`
 - **Beside the Libre app** (LibreLinkUp is your source, so the Libre app uploads the glucose; [docs/45](45-libreview-two-uploaders.md)):
   only insulin, carbs and notes go, as the app that it isn't, by Android's guard (`LvIdentity.mayUse`): a sign-in as the app that uploads would
   end its upload. Which one it is LibreLinkUp says at each answer (`LluGraph.deviceType`); it is never kept, and until it is said, or when it
-  is one nobody has tried, nobody signs in and the switch is greyed (*LibreLinkUp doesn't say which Libre app you use*). The page names the
+  is one nobody has tried, nobody signs in and the switch is greyed (*LibreLinkUp doesn't say which Libre app you use*, and what it waits for). The page names the
   device the clinic finds them under, and says to log each in one app only. If the Libre app stops uploading right after a sign-in of ours,
   Sukrara stops too (Android's `LvWatchdog`), and the page and home say so.
 - **Nothing waits for it.** A reading is judged, rung and stored before LibreView hears of it; no answer from LibreView holds an
