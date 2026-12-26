@@ -366,6 +366,13 @@ normal notification and says a Focus can hold it back.
     the channel's sound and vibration itself, once, by the choices it read right before the post (channel, Do Not Disturb,
     silent mode, volume, Sukrara's notifications). Android's sound after all: Sukrara's stops; and Android gets none for 10 s
     after Sukrara's was heard to its end.
+  - **The asking counts only with the sound in hand (#433, 26 December 2026).** For *System sound* `AlertSoundProvider` opened
+    `content://settings/system/notification_sound`, which Android opens for no app
+    ([`SettingsProvider.openFile`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java)),
+    and had told `RingProof` before that System UI asked. So since 0.12.0 every such alert that Android played only vibrated, and since 0.27.0 it counted as rung
+    too: 32 of 32 on emulators with Android 14 to 17, while *Play sound* in the settings played it (`MediaPlayer` knows that address). Now the
+    copy that Android keeps is opened (`openPhonesOwnSound`: there before the first unlock too), else (none, or an empty one) the sound itself, and where the phone's
+    notification sound is *None* Sukrara's own plays: an alert with no sound at all has its own choice, *No sound*. *Play sound* does the same.
   - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:

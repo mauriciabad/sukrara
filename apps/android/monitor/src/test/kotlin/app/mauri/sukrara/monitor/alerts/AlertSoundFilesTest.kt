@@ -3,11 +3,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.UserManager
+import android.provider.MediaStore
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.SoundSettings
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.monitor.AlertSoundProvider
+import app.mauri.sukrara.monitor.lockedboot.LockedBootPlan
+import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -18,6 +29,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowContentResolver
+import java.io.File
+import java.io.FileNotFoundException
 
 /**
  * #44: every alert sound is a direct `R.raw` reference, and System UI's player can only read them. The table holds
@@ -69,6 +83,105 @@ class AlertSoundFilesTest {
         shadowOf(provider).setCallingPackage("com.android.systemui")
         assertNull("RingProof says no", provider.openAssetFile(uri, "r"))
         assertEquals(listOf(AlertKind.LOW), asked)
+    }
+
+    /** Android's settings or its media: open the [files] they have by the last part of the address, and refuse any other. */
+    class Files : ContentProvider() {
+        var files = emptyMap<String, File>()
+        val opened = mutableListOf<String>()
+
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            val name = uri.lastPathSegment.orEmpty()
+            opened += name
+            return ParcelFileDescriptor.open(files[name] ?: throw FileNotFoundException(name), ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+
+        override fun onCreate() = true
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?) = null
+
+        override fun getType(uri: Uri) = null
+
+        override fun insert(uri: Uri, values: ContentValues?) = null
+
+        override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
+    }
+
+    private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
+
+    private fun file(text: String) = File.createTempFile("sound", ".ogg", ctx.cacheDir).apply { writeText(text) }
+
+    /**
+     * What System UI gets for a low with [pack] chosen, before the first unlock (the one way to choose without the whole app), and in which
+     * order Android's settings were asked and [AlertSoundProvider.asked] was. [kept]: the copy of the phone's sound in Android's settings,
+     * [sound]: the sound itself.
+     */
+    private fun given(
+        pack: String,
+        kept: File? = null,
+        sound: File? = null,
+        plays: Boolean = true,
+    ): Pair<AssetFileDescriptor?, List<String>> {
+        shadowOf(ctx.getSystemService(UserManager::class.java)).setUserUnlocked(false)
+        LockedBootStore.of(ctx).write(LockedBootPlan(monitoring = true, sound = pack))
+        val settings = Robolectric.buildContentProvider(Files::class.java).create(Settings.AUTHORITY).get()
+        settings.files = listOfNotNull(kept?.let { "notification_sound_cache" to it }).toMap()
+        // the copy's address names the user too
+        ShadowContentResolver.registerProviderInternal("0@${Settings.AUTHORITY}", settings)
+        val media = Robolectric.buildContentProvider(Files::class.java).create(MediaStore.AUTHORITY).get()
+        media.files = listOfNotNull(sound?.let { "7" to it }).toMap()
+        val address = sound?.let { "content://${MediaStore.AUTHORITY}/internal/audio/media/7" }
+        Settings.System.putString(ctx.contentResolver, Settings.System.NOTIFICATION_SOUND, address)
+        val provider = Robolectric.setupContentProvider(AlertSoundProvider::class.java, "test.alertsound")
+        shadowOf(provider).setCallingPackage(AlertSoundProvider.ANDROIDS_PLAYER)
+        provider.asked = {
+            settings.opened += "asked"
+            plays
+        }
+        return provider.openAssetFile(Uri.parse("content://test.alertsound/${AlertKind.LOW.wire}"), "r") to settings.opened
+    }
+
+    private fun AssetFileDescriptor?.text() = this!!.createInputStream().use { it.readBytes().decodeToString() }
+
+    private fun ownSound(name: String) = ctx.resources.openRawResourceFd(AlertSoundFiles.of(name)!!).use { it.length }
+
+    /** #433: Android opens no default sound by its address, so the alerts only vibrated, and counted as rung. */
+    @Test fun systemSoundIsThePhonesOwn() {
+        val (file, steps) = given(AlertSoundPicker.SYSTEM, kept = file("the copy"), sound = file("the sound"))
+        assertEquals("the copy", file.text())
+        assertEquals("it counts as played once the sound is there", listOf("notification_sound_cache", "asked"), steps)
+        assertNull("RingProof says no", given(AlertSoundPicker.SYSTEM, kept = file("the copy"), plays = false).first)
+        assertThrows("as Android does", FileNotFoundException::class.java) {
+            ctx.contentResolver.openAssetFileDescriptor(Settings.System.DEFAULT_NOTIFICATION_URI, "r")
+        }
+    }
+
+    @Test fun withoutACopyOrWithAnEmptyOneItIsTheSoundItself() {
+        for (kept in listOf(null, file(""))) {
+            val (file, steps) = given(AlertSoundPicker.SYSTEM, kept, sound = file("the sound"))
+            assertEquals("the sound", file.text())
+            assertEquals("asked", steps.last())
+        }
+    }
+
+    @Test fun whereThePhoneHasNoSoundSystemSoundIsSukrarasOwn() {
+        for (sound in listOf(null, file(""))) {
+            val (file, steps) = given(AlertSoundPicker.SYSTEM, sound = sound)
+            assertEquals(ownSound(AlertSoundPicker.first(AlertKind.LOW)), file!!.length)
+            assertEquals("asked", steps.last())
+        }
+    }
+
+    @Test fun noSoundStaysSilent() {
+        val (file, steps) = given(AlertSoundPicker.NONE, kept = file("the copy"))
+        assertEquals(ownSound(AlertSoundPicker.SILENCE), file!!.length)
+        assertEquals("the phone's own isn't looked for", listOf("asked"), steps)
+    }
+
+    @Test fun everyAlertHasASoundOfSukrarasOwn() {
+        for (kind in AlertKind.entries) assertNotNull("$kind", AlertSoundFiles.of(AlertSoundPicker.first(kind)))
     }
 
     @Test fun theProviderOnlyReads() {

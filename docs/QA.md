@@ -434,6 +434,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
       reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
       / *16*.
+- [ ] *System sound* (#433): chosen for all alerts, then for one: *Play sound* and *Send a test alert* play the phone's notification sound,
+      and an alert does, once. The same after another phone notification sound was chosen in Android's settings, and with that one at *None*: Sukrara's own.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
@@ -485,6 +487,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`mSoundNotificationKey` = an alert's id, 1001 or up; never *Sensor ready*'s). In
       the shade *High glucose* never inside a bundle with *Sensor ready*; a real alert (`SYNTHETIC --ei cycle 135`) is
       removed with its group's summary once the curve is back in range (`--ei cycle 0`).
+- [ ] Two alerts in one moment (#427; emulator, the phone locked, its screen off): *No data* up (`SYNTHETIC --ei level 110 --ez frozen true`,
+      then the clock 40 min on), then `SYNTHETIC --ei level 45`: the page opens, and `dumpsys notification` lists 1001 beside the summary
+      1000 for the ring's 10 s. The same with *Separate alert notifications* on: 1001 stays up. Back in range (`--ei level 110`): neither
+      1000 nor any alert is left. `logcat -b events -s notification_cancel` never gives an alert the reason 12 (its group's summary was removed).
 - [ ] What stays on screen (#195, emulator, `SYNTHETIC --ei cycle 135`, a slow low): the alert's value follows the
       card without sound with every change of the value (`dumpsys notification --noredact`: the level alert's
       `android.text` matches the glucose notification's value, no new `mSoundNotificationKey`); stop the readings (`SYNTHETIC
@@ -2674,6 +2680,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
 - [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
       alerts by them; what was imported before never shows on their phone.
+- [ ] Used on the iPhone of somebody who follows, *Settings From* the followed person: the sheet says what gets quieter now, and under *Quieter
+      Later* what does once they turn on Night Alerts; they do, and it is so. A file whose own level alerts at once: no *A file is waiting*.
 - [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
       and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one

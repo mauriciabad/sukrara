@@ -301,6 +301,10 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **The screens know one door**: `Logic` (`App/Model/Logic.swift`): facts go up (`AppModel`), what the person did goes down. Behind
   it stands `LiveLogic` (`App/Live`), the hub: whose glucose it is, readings, log, alert rules, settings, and what is told outside.
   Android's Kotlin core may take its place behind the same door ([63-shared-code.md](63-shared-code.md)).
+- **Parts** of the app that don't edit those files have a place of their own in each: `App/Live/LiveLogic+<Name>.swift` (`HubPart`: what
+  the hub tells it, its own state and files), `App/Model/Logic+<Name>.swift` (`model.doors.<name>`: what the screens see and ask),
+  `App/Places/Places+<Name>.swift` (rows of Settings and what its search finds, cards of home, steps of the first start) and
+  `App/Texts/<Name>.xcstrings` (its words, `.<name>("…")`; `TextTablesTests`). What the tests run lies in a folder of `App/Live` or `App/Model`.
 - **Sockets** (`App/Live/Ports.swift`): `LiveSource` (one source of glucose; `App/Sources`), `SensorSource` (the sensor this iPhone
   reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
   decides nothing about alerts.
