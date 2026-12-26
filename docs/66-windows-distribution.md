@@ -286,7 +286,7 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   While it stands in like this, its own run doesn't count as use (`Data\not-used-since.txt`): until somebody has closed that box, each start does the same again, however often the PC restarts.
 - **Who opened it** the Store's version is told by Windows (the startup task). The website's sees it in how it was started: a shortcut's path stands in its `STARTUPINFO`
   ([`STARTF_TITLEISLINKNAME`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/ns-processthreadsapi-startupinfow), 2026-12-26). Looked at on the owner's PC that day: with it, what the Start menu, a shortcut and the taskbar
-  start; without it, what the `Run` key and the .exe itself do. A link, a clicked notification and the installer's first start (`VELOPACK_FIRSTRUN`) count as a person's too. **Discarded**: an argument in the `Run` key (`--at-sign-in`, in 0.1.3 on a PC with both). 0.1.0 and 0.1.1 refuse to start with one, so whoever went back to them with their
+  start; without it, what the `Run` key and the .exe itself do. A link, a clicked notification and the installer's first start (`VELOPACK_FIRSTRUN`) count as a person's too. **Discarded**: an argument in the `Run` key (`--at-sign-in`, in 0.1.4 on a PC with both). 0.1.0 and 0.1.1 refuse to start with one, so whoever went back to them with their
   installer would have had nobody watching after the next sign-in; and one that hadn't run since the Store's came had none, and would have watched alone with the older history. The next version takes it out again (`RunKey.Renew`).
 - **Each was used without the other**: a third question, *Replace this one's history?*, with *No* chosen, while the other one still watches. Until 2026-12-26 a yes to the first question put the older history
   over the newer one, which was deleted.
@@ -304,7 +304,7 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
 - **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is
   updated or uninstalled. The question says so. Without this, Sukrara would have said of one that works that it isn't responding, at every sign-in, and ended it by force.
   It says nothing of when it was used, so at a sign-in the Store's takes its place even where the person had gone back to it. **Left so**: it takes a 0.1.0 that was never updated and both starting with Windows.
-  Updated, it knows. So the version after 0.1.3 should come before the Store's is public.
+  Updated, it knows. So the version after 0.1.4 should come before the Store's is public.
 - Settings › General says that the other is installed too and which version it is, with *Installed apps…*: Windows' list has two Sukrara, told apart by that number, and with the Store's its history goes.
 
 ### With the first installed package, before anything else

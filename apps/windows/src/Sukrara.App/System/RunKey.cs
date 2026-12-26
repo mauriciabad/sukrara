@@ -39,7 +39,7 @@ sealed class RunKey(string program) : LoginService
 
     static bool Is(string? command, string ours) => string.Equals(command, ours, StringComparison.OrdinalIgnoreCase);
 
-    // 0.1.3 wrote one, where the Microsoft Store's version was installed too
+    // 0.1.4 wrote one, where the Microsoft Store's version was installed too
     bool IsOurs(string? command) => Is(command, Command) || Is(command, $"{Command} {LaunchPlan.AtSignIn}");
 
     /// <summary>What takes the place of <paramref name="command"/>, this copy's from before; null = nothing has to.</summary>

@@ -202,6 +202,7 @@ fun PebblePage(
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val site = stringResource(R.string.in_pebble_site)
     LifecycleResumeEffect(viewModel) {
         viewModel.look()
         onPauseOrDispose {}
@@ -212,7 +213,7 @@ fun PebblePage(
             viewModel::choose,
             context::openPebble,
             { context.getPebble(it) },
-            { context.openPage(Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.in_pebble_site)))) },
+            { context.openPage(Intent(Intent.ACTION_VIEW, Uri.parse(site))) },
             { context.openPage(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
             openAlerts,
             viewModel::answer,

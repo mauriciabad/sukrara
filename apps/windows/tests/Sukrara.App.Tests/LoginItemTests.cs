@@ -131,7 +131,7 @@ public class LoginItemTests
     // switched off in the Task Manager, or in Windows' settings
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", 0x03, 2)]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", 0x07, 2)]
-    // as this one writes it, and as 0.1.3 did above
+    // as this one writes it, and as 0.1.4 did above
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", null, 1)]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", 0x03, 2)]
     // another copy would start, not this one
@@ -142,7 +142,7 @@ public class LoginItemTests
             new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Of(command, approved is { } b ? [(byte)b, 0, 0, 0] : null));
 
     /// <summary>Without an argument, which 0.1.0 and 0.1.1 refuse to start with: whoever goes back to one of them has somebody watching after
-    /// the next sign-in. 0.1.3 wrote one on a PC with both versions. Only this copy's own entry is written anew.</summary>
+    /// the next sign-in. 0.1.4 wrote one on a PC with both versions. Only this copy's own entry is written anew.</summary>
     [Theory]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe""", null)]
     [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", @"""C:\Apps\Sukrara\Sukrara.exe""")]
