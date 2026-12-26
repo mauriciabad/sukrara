@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,6 +66,25 @@ class WatchSettingsTest {
                 .split(",")
         assertEquals(keys.toSet(), Json.parseToJsonElement(json).jsonObject.keys)
     }
+
+    /** #429: what a watch sent too late to be logged stays until the person logs it or removes it, and leaves the watches as they are. */
+    @Test
+    fun whatWasntLoggedIsKeptOnceTheNewestFirst() =
+        runBlocking {
+            val store = WatchSettingsStore(Memory(GarminWatches()))
+            store.set(7, own, "Descent Mk3i 43mm")
+            val a = NotLogged("a", "rapid", "4.5", 1_000)
+            val b = NotLogged("b", "carbs", "30", 2_000)
+            assertTrue(store.keep(a))
+            assertTrue(store.keep(b))
+            assertFalse("the watch missed the answer and sent it again", store.keep(a.copy(a = "9")))
+            assertEquals(listOf(b, a), store.notLogged.first())
+            store.forget("b")
+            assertEquals(listOf(a), store.notLogged.first())
+            store.forget(null)
+            assertEquals(emptyList<NotLogged>(), store.notLogged.first())
+            assertEquals(mapOf(7L to own), store.displays.first())
+        }
 
     @Test
     fun storedAndReadBackTheSame() =

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.garmin
 
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
+import app.mauri.sukrara.core.model.AlertNote
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
@@ -30,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -54,6 +56,9 @@ class WatchPayloadSource(
     /** A watch has the app, which alone gets the report's numbers. */
     private val hasApp: Flow<Boolean>,
 ) {
+    /** What the person did to the alerts on this phone lately: a mute that a watch kept is held against it ([WatchWrites]). */
+    suspend fun lately(): List<AlertNote> = glucose.first().alerts.lately
+
     @OptIn(ExperimentalCoroutinesApi::class)
     fun payloads(): Flow<Payloads> {
         val unit = settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of)

@@ -191,7 +191,7 @@ class PebbleMeetsWatchTest {
                 d,
                 {},
                 entries,
-                WatchKey(InMemorySecureStore()),
+                WatchKey(InMemorySecureStore(), clock),
                 alerts,
                 InMemoryStateStore(PebbleMemory()),
                 post = { kind -> posted.add(kind) },

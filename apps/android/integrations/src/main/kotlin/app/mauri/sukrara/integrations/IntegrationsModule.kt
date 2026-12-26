@@ -308,7 +308,7 @@ class IntegrationsModule(
     /** A LibreView maintenance window of the LibreLinkUp account's region begins in an hour: the app's heads-up. */
     maintenanceAhead: (MaintenanceWindow) -> Unit = {},
     /** The phone's own treatment entry, for entries from Sukrara on the watch (the treatments module's). */
-    watchEntries: WatchEntries = WatchEntries.None,
+    private val watchEntries: WatchEntries = WatchEntries.None,
     /** The alert runtime's actions, for mutes from Sukrara on the watch. */
     alertControls: AlertControls? = null,
     /** Each watch's own display settings for Sukrara on the watch (`apps.garmin.watch`). */
@@ -630,6 +630,9 @@ class IntegrationsModule(
             if (open) pump.onStart { emit(none) } else flowOf(none)
         }
 
+    /** What Sukrara on a watch signs with: one instance for every link, or two would each make a key of their own the first time. */
+    private val watchKey = WatchKey(secure, clock)
+
     /** Sukrara on Garmin watches (the face, the app, the data field): pushed through Garmin Connect, fetched and written on loopback (docs/43, docs/47). */
     val aura =
         GarminLink(
@@ -643,7 +646,7 @@ class IntegrationsModule(
             log,
             sensor = sensor,
             entries = watchEntries,
-            key = WatchKey(secure),
+            key = watchKey,
             alerts = alertControls,
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
@@ -685,7 +688,7 @@ class IntegrationsModule(
             dispatchers.io,
             log,
             entries = watchEntries,
-            key = WatchKey(secure),
+            key = watchKey,
             alerts = alertControls,
             memory = pebbleMemory,
             locked = phoneLocked,
@@ -802,7 +805,7 @@ class IntegrationsModule(
      * Another person's glucose from now on: an import under way ends before the history goes, and the sign-ins that stay
      * (LibreLinkUp's, CareLink's) read nothing until the person says whose they are, and Dexcom Share's, one person's by
      * nature, goes, [except] the source that reads the
-     * new person already. Call it before the delete.
+     * new person already; what wasn't logged from their watch goes too. Call it before the delete.
      */
     suspend fun leavePerson(except: SourceKind? = null) {
         history.leavePerson()
@@ -813,6 +816,8 @@ class IntegrationsModule(
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
         libreView.leavePerson()
+        // what a watch sent too late for that person: a tap would log it as the new one's
+        watchSettings?.forget(null)
     }
 
     /**
@@ -951,7 +956,7 @@ class IntegrationsModule(
         get() = viewModelFactory { initializer { PebbleViewModel(pebble, pebblePlugin, settings, context, dispatchers.io) } }
 
     val garminViewModels: ViewModelProvider.Factory
-        get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings) } }
+        get() = viewModelFactory { initializer { GarminViewModel(aura, xdrip, context, dispatchers.io, watchSettings, watchEntries) } }
 
     val xdripViewModels: ViewModelProvider.Factory
         get() = viewModelFactory { initializer { XdripViewModel(xdrip, context, dispatchers.io) } }

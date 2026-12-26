@@ -222,9 +222,9 @@ internal object PebblePlan {
     val requests =
         mapOf(
             0 to Request("ask", listOf("p" to Part.Word(profiles))),
-            1 to Request("entry", listOf("id" to Part.Uuid, "s" to Part.I32, "k" to Part.Word(listOf("rapid", "long", "carbs")), "t" to Part.I32, "f" to Part.Word(listOf("0", "1")), "a" to Part.Text(8), "mac" to Part.Hex(32))),
+            1 to Request("entry", listOf("id" to Part.Uuid, "s" to Part.I32, "k" to Part.Word(listOf("rapid", "long", "carbs")), "t" to Part.I32, "f" to Part.Word(listOf("0", "1")), "late" to Part.Word(listOf("0", "1")), "a" to Part.Text(8), "mac" to Part.Hex(32))),
             2 to Request("undo", listOf("id" to Part.Uuid, "s" to Part.I32, "mac" to Part.Hex(32))),
-            3 to Request("mute", listOf("id" to Part.Uuid, "s" to Part.I32, "do" to Part.Word(listOf("mute", "unmute", "less", "usual")), "side" to Part.Word(listOf("all", "low", "high")), "min" to Part.U8, "mac" to Part.Hex(32))),
+            3 to Request("mute", listOf("id" to Part.Uuid, "s" to Part.I32, "do" to Part.Word(listOf("mute", "unmute", "less", "usual")), "side" to Part.Word(listOf("all", "low", "high")), "min" to Part.U8, "c" to Part.I32, "mac" to Part.Hex(32))),
         )
 
     /** What the phone answers, by its place: `v` is always 0. */

@@ -59,8 +59,8 @@ typedef struct {
   const char *name;
   uint8_t what; // SK_ASK_…
   const char *id, *signed_, *a;
-  int32_t t, s;
-  uint8_t k, f, do_, side, min; // a word's place in packed.json's list
+  int32_t t, s, c; // when it was taken, sent, pressed: the phone's clock
+  uint8_t k, f, late, do_, side, min; // a word's place in packed.json's list
   bool sound; // its signature is the key's
   const uint8_t *request, *answer;
   uint8_t request_n, answer_n;

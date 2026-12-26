@@ -38,12 +38,15 @@ import app.mauri.sukrara.integrations.export.ExportContent
 import app.mauri.sukrara.integrations.export.ExportData
 import app.mauri.sukrara.integrations.export.ExportPeriod
 import app.mauri.sukrara.integrations.export.ExportUi
+import app.mauri.sukrara.integrations.garmin.AppLink
 import app.mauri.sukrara.integrations.garmin.GarminActions
+import app.mauri.sukrara.integrations.garmin.GarminApp
 import app.mauri.sukrara.integrations.garmin.GarminContent
 import app.mauri.sukrara.integrations.garmin.GarminLinkState
 import app.mauri.sukrara.integrations.garmin.GarminUi
 import app.mauri.sukrara.integrations.garmin.GarminWatch
 import app.mauri.sukrara.integrations.garmin.LinkReport
+import app.mauri.sukrara.integrations.garmin.NotLogged
 import app.mauri.sukrara.integrations.garmin.WatchPayload
 import app.mauri.sukrara.integrations.garmin.WatchProfile
 import app.mauri.sukrara.integrations.healthconnect.HcActions
@@ -161,6 +164,45 @@ class IntegrationsGallery {
             },
             // one watch with the face, current
             "garmin-sent" to { GarminContent(GarminUi(sent, XdripState.Off, listOf(gcm)), now, GarminActions()) },
+            // what the watch sent too late to be logged: two that still can be, one of over a day ago (#429)
+            "garmin-not-logged" to
+                {
+                    GarminContent(
+                        GarminUi(
+                            sent,
+                            notLogged =
+                                listOf(
+                                    NotLogged("a", "rapid", "4.5", (now - Duration.ofMinutes(50)).epochSecond),
+                                    NotLogged("b", "carbs", "30", (now - Duration.ofHours(14)).epochSecond),
+                                    NotLogged("c", "long", "14", (now - Duration.ofDays(9)).epochSecond),
+                                ),
+                        ),
+                        now,
+                        GarminActions(),
+                    )
+                },
+            // this phone has no key for the watch app: nothing logged or muted there is taken
+            "garmin-keyless" to
+                {
+                    GarminContent(
+                        GarminUi(
+                            sent.copy(
+                                watches =
+                                    listOf(
+                                        GarminWatch.of(
+                                            1,
+                                            "Descent Mk3i 43mm",
+                                            true,
+                                            GarminApp.entries.associate { it.id to AppLink(true, now - Duration.ofMinutes(1)) },
+                                        ),
+                                    ),
+                                keyless = true,
+                            ),
+                        ),
+                        now,
+                        GarminActions(),
+                    )
+                },
             // THE VERSION RULE: the face reads an older payload version (update it), or a newer one (update Sukrara)
             "garmin-update-watch" to
                 {

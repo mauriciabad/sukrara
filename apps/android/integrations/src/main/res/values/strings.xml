@@ -88,6 +88,30 @@
     <string name="in_garmin_app_kind">Glance and complications</string>
     <string name="in_garmin_app_in_use">asked this phone at %1$s</string>
     <string name="in_garmin_app_idle">hasn\'t asked this phone lately (it asks every 5 minutes)</string>
+    <!-- the watch app's row, before anything else, while this phone has no key for it to sign with; "Send" is the page's button (in_garmin_send_now) -->
+    <string name="in_garmin_app_keyless">Nothing you log or mute on it reaches this phone · tap Send to try again, or restart the phone</string>
+    <!-- after a mute came from a watch app too old to say when it was pressed -->
+    <string name="in_garmin_app_mute_update">Muting from it needs its newest version, in Connect IQ</string>
+    <!-- The entries a watch sent too late to be logged: a group on the Garmin page, and the title of the notification that opens it -->
+    <string name="in_garmin_late_group">Not logged from your watch</string>
+    <string name="in_garmin_late_footer">They reached this phone too late to be logged by themselves. Tap one to log it.</string>
+    <string name="in_garmin_late_rapid">%1$s rapid insulin</string>
+    <string name="in_garmin_late_long">%1$s long-acting insulin</string>
+    <string name="in_garmin_late_carbs">%1$s carbs</string>
+    <!-- %1$s = when it was taken: "3 Dec 20:41" -->
+    <string name="in_garmin_late_old">%1$s · over a day ago, too late to log it</string>
+    <string name="in_garmin_late_remove">Remove all</string>
+    <string name="in_garmin_late_remove_ask">Remove all?</string>
+    <string name="in_garmin_late_remove_text">None of them is logged, and your watch no longer has them.</string>
+    <!-- %1$s = "4.5u rapid insulin" -->
+    <string name="in_garmin_late_ask">Log %1$s?</string>
+    <!-- %1$s = when it was taken: "20:41" or "3 Dec 20:41" -->
+    <string name="in_garmin_late_ask_text">Time: %1$s. If you already logged it on this phone, it would count twice.</string>
+    <string name="in_garmin_late_log">Log</string>
+    <!-- When a pen logged the same insulin near it: Add treatment's own words (:feature:treatments treatment_pen_duplicate_*); %1$s = "4.5u", %2$s = "20:31" -->
+    <string name="in_garmin_late_pen">Already logged by your pen?</string>
+    <string name="in_garmin_late_pen_text">Your pen logged %1$s at %2$s.</string>
+    <string name="in_garmin_late_pen_log">Log anyway</string>
     <string name="in_garmin_field">Sukrara data field</string>
     <string name="in_garmin_field_idle">hasn\'t asked this phone lately (it asks during an activity)</string>
     <string name="in_garmin_aura_what">Your glucose, and how far out of range you are, at a glance</string>

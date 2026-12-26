@@ -3,14 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.garmin
 
+import app.mauri.sukrara.core.data.reasonOf
+import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.AlertControls
+import app.mauri.sukrara.core.model.AlertNote
+import app.mauri.sukrara.core.model.AlertNoteType
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -23,9 +29,11 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.net.URLDecoder
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -39,6 +47,8 @@ data class WatchEntry(
     val at: Instant,
     /** The person said *Log anyway* after [WatchLogged.Pen]. */
     val force: Boolean,
+    /** Since when one is taken ([WatchWrites.takenSince]): one from before it isn't logged ([WatchLogged.When]). */
+    val since: Instant,
 )
 
 /** What the phone's entry path did with a [WatchEntry]. */
@@ -87,6 +97,9 @@ interface WatchEntries {
 
     suspend fun add(e: WatchEntry): WatchLogged
 
+    /** [e] was answered [WatchLogged.When]: the watch lets it go, so the phone keeps it and tells the person ([NotLogged]). */
+    suspend fun notLogged(e: WatchEntry) = Unit
+
     /** The watch's *Undo* of entry [id]: only an entry it logged, through the phone's own delete. */
     suspend fun undo(id: String): WatchUndone
 
@@ -126,31 +139,83 @@ data class WatchQuiet(
 }
 
 /**
- * The key the watch signs its writes with: 32 random bytes made once on this phone and kept in the secure store,
- * pushed only to Sukrara's app (never the fetch, never a log line). Null while it can't be read: a stored key that
- * can't be opened is never replaced by a new one silently (the next read may work).
+ * The key the watch signs its writes with: 32 random bytes made once on this phone and kept in the secure store with the time
+ * they were made ([since]), pushed only to Sukrara's app (never the fetch, never a log line). Null while it can't be made or
+ * read, with what the store said in [error] (#429: it was swallowed, and no watch ever got a key). A store that is busy keeps
+ * the key it has: the next ask may work. One damaged for good is replaced, as nothing else is lost with it: the next push
+ * brings the new one.
  */
 class WatchKey(
     private val secure: SecureStore,
+    private val clock: Clock,
 ) {
+    private class Kept(
+        val key: ByteArray,
+        val since: Instant,
+    ) {
+        fun bytes(): ByteArray = key + ByteBuffer.allocate(Long.SIZE_BYTES).putLong(since.epochSecond).array()
+    }
+
     private val lock = Mutex()
 
-    @Volatile private var cached: ByteArray? = null
+    @Volatile private var kept: Kept? = null
 
-    suspend fun get(): ByteArray? {
-        cached?.let { return it }
+    /** Why there was no key the last time it was asked for ([reasonOf]: never a content); null = there was one. */
+    @Volatile var error: String? = null
+        private set
+
+    suspend fun get(): ByteArray? = kept()?.key
+
+    /**
+     * When this phone made it. What a watch kept from before has waited for a key that never came (a phone whose Sukrara made
+     * none, another phone, one restored), not for the phone to be near: it isn't taken (contracts/watchface/payload README
+     * "What waited for a key"). For what the watch doesn't say so of itself: a mute, and an entry of the watch apps before.
+     */
+    suspend fun since(): Instant? = kept()?.since
+
+    private suspend fun kept(): Kept? {
+        kept?.takeIf { it.since <= clock.now() }?.let { return it }
         return lock.withLock {
-            cached ?: runCatching {
-                secure.read(NAME) ?: ByteArray(SIZE).also {
-                    SecureRandom().nextBytes(it)
-                    secure.write(NAME, it)
-                }
-            }.getOrNull()?.also { cached = it }
+            try {
+                val now = clock.now().truncatedTo(ChronoUnit.SECONDS)
+                val had = kept ?: read()
+                val k =
+                    when {
+                        had == null -> Kept(ByteArray(SIZE).also { SecureRandom().nextBytes(it) }, now)
+
+                        // the phone's clock was ahead when it was made, and nothing would be taken until then
+                        had.since > now -> Kept(had.key, now)
+
+                        else -> had
+                    }
+                if (k !== had) secure.write(NAME, k.bytes())
+                kept = k
+                error = null
+                k
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = reasonOf(e)
+                null
+            }
         }
     }
 
+    /** The stored one, null when there is none (or none that will ever open again). */
+    private suspend fun read(): Kept? {
+        val b =
+            try {
+                secure.read(NAME)
+            } catch (e: SecretUnreadableException) {
+                if (e.transient) throw e
+                null
+            }
+        if (b == null || b.size != SIZE + Long.SIZE_BYTES) return null
+        return Kept(b.copyOf(SIZE), Instant.ofEpochSecond(ByteBuffer.wrap(b, SIZE, Long.SIZE_BYTES).long))
+    }
+
     companion object {
-        const val NAME = "garmin-watch-key"
+        const val NAME = SecretName.WATCH_KEY
         const val SIZE = 32
 
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
@@ -164,26 +229,42 @@ class WatchKey(
  * alert runtime's [alerts]); every answer about a write is a 200 with `{id, r, …}`.
  */
 class WatchWrites(
-    private val key: suspend () -> ByteArray?,
+    /** null = nothing is signed, nothing taken. */
+    private val key: WatchKey?,
     private val entries: WatchEntries,
     private val alerts: AlertControls?,
     private val clock: Clock,
     private val log: (String) -> Unit = {},
+    /** The alerts' recent history (*Lately*): what the person muted on this phone since a press on the watch. */
+    private val lately: suspend () -> List<AlertNote> = { emptyList() },
+    /** A mute came: whether it says when it was pressed. One that doesn't is never done: the watch app needs its update. */
+    private val dated: (Boolean) -> Unit = {},
 ) {
     private val lock = Mutex()
 
-    /** Mute actions already done (by id) in the last [CLOCK_S] × 2: a replay inside the send window does nothing. */
+    /** Mute actions already done (by id) in the last [DAY_S], as long as any of them counts: the same one again does nothing. */
     private val doneMutes = LinkedHashMap<String, Long>()
 
+    /**
+     * The answer to [req]; what the phone couldn't do (its key couldn't be read, its storage failed, no time) is none, and the
+     * watch keeps the write.
+     */
     fun answer(req: HttpRequest): HttpAnswer =
         runBlocking {
-            withTimeoutOrNull(TIMEOUT_MS) {
-                when (req.path) {
-                    ENTRIES -> entry(req)
-                    UNDO -> undo(req)
-                    MUTE -> mute(req)
-                    else -> HttpAnswer.NOT_FOUND
+            try {
+                withTimeoutOrNull(TIMEOUT_MS) {
+                    when (req.path) {
+                        ENTRIES -> entry(req)
+                        UNDO -> undo(req)
+                        MUTE -> mute(req)
+                        else -> HttpAnswer.NOT_FOUND
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("watch write failed: ${reasonOf(e)}, the watch keeps it")
+                null
             } ?: HttpAnswer("503 Service Unavailable", "{}")
         }
 
@@ -197,13 +278,18 @@ class WatchWrites(
         val s = f["s"] ?: return BAD
         val force = f["f"] ?: return BAD
         val mac = f["mac"] ?: return BAD
-        checked(id, listOf(id, k, a, t, s, force), s, mac)?.let { return it }
+        // the watch apps from before 26 December 2026 don't say whether it waited for the key
+        val late = f["late"]
+        checked(id, listOfNotNull(id, k, a, t, s, force, late), s, mac)?.let { return it }
         if (!UUID_V4.matches(id)) return ok(id, "id")
         val kind = KINDS[k] ?: return ok(id, "kind")
         val at = t.toLongOrNull()?.let(Instant::ofEpochSecond) ?: return ok(id, "when")
-        val done = lock.withLock { entries.add(WatchEntry(id, kind, a, at, force == "1")) }
+        val e = WatchEntry(id, kind, a, at, force == "1", takenSince(late))
+        val done = lock.withLock { entries.add(e) }
         // ids and outcomes only, never an amount or the key
         log("watch entry: ${done.javaClass.simpleName}")
+        // the phone keeps it before the watch hears that it may let it go; one from the future (a wrong clock) as of now
+        if (done == WatchLogged.When) entries.notLogged(e.copy(at = minOf(at, clock.now())))
         return when (done) {
             is WatchLogged.Stored -> ok(id, "stored", "e" to entryJson(done.treatment))
             is WatchLogged.Known -> ok(id, "known", "e" to (done.treatment?.let(::entryJson) ?: JsonNull))
@@ -213,6 +299,19 @@ class WatchWrites(
             WatchLogged.Off -> ok(id, "off")
         }
     }
+
+    /**
+     * Since when an entry is logged by itself, by what the watch says of it ([late]). "1": it waited there for the key, also after
+     * this phone had made it (Garmin Connect can hold a push back for hours), and the person, who saw that, may have logged it
+     * here: never. "0": the watch had the key when it was confirmed, so whatever it waited was for the phone to be near: always.
+     * Null, a watch app that doesn't say: since this phone made the key, which is all that is known.
+     */
+    private suspend fun takenSince(late: String?): Instant =
+        when (late) {
+            null -> checkNotNull(key?.since()) { "no key" }
+            "0" -> Instant.EPOCH
+            else -> Instant.MAX
+        }
 
     private suspend fun undo(req: HttpRequest): HttpAnswer {
         val f = fields(req) ?: return BAD
@@ -236,7 +335,9 @@ class WatchWrites(
         val min = f["min"] ?: return BAD
         val s = f["s"] ?: return BAD
         val mac = f["mac"] ?: return BAD
-        checked(id, listOf(id, act, side, min, s), s, mac)?.let { return it }
+        // the watch apps from before 26 December 2026 don't say when it was pressed
+        val pressed = f["c"]
+        checked(id, listOfNotNull(id, act, side, min, s, pressed), s, mac)?.let { return it }
         if (!UUID_V4.matches(id)) return ok(id, "id")
         val minutes = min.toIntOrNull()
         val valid =
@@ -253,11 +354,20 @@ class WatchWrites(
                     else -> false
                 }
         if (!valid) return ok(id, "action")
+        dated(pressed != null)
         val controls = alerts ?: return ok(id, "off")
         return lock.withLock {
             val now = clock.now().epochSecond
-            doneMutes.entries.removeAll { now - it.value > 2 * CLOCK_S }
+            doneMutes.entries.removeAll { now - it.value > DAY_S }
             if (id in doneMutes) return@withLock ok(id, "known")
+            if (!inTime(act, pressed?.toLongOrNull(), now)) {
+                log("watch $act $side: ${if (pressed == null) "doesn't say when it was pressed" else "pressed too long ago"}, not done")
+                return@withLock ok(id, "when")
+            }
+            if (silencedSince(act, side, pressed?.toLongOrNull())) {
+                log("watch $act $side: muted on this phone since it was pressed, not done")
+                return@withLock ok(id, "when")
+            }
             // the alert runtime's own actions, the ones the notification and home offer
             when {
                 act == "unmute" && side == "all" -> controls.unmuteAll()
@@ -274,6 +384,45 @@ class WatchWrites(
     }
 
     /**
+     * Whether an action [pressed] then may still be done [now]: the watch keeps what it couldn't send, and no alert is ever
+     * silenced by an old press. *Mute* and *Remind less* count for [MUTE_S], a moment without the phone; *Unmute* and *Remind as
+     * usual* bring alerts back, so they count for a day, as an entry does. None from before the phone had its key, and none
+     * that doesn't say when.
+     */
+    private suspend fun inTime(
+        act: String,
+        pressed: Long?,
+        now: Long,
+    ): Boolean {
+        val since = key?.since()?.epochSecond ?: return false
+        if (pressed == null || pressed < since || pressed > now + CLOCK_S) return false
+        return now - pressed <= if (act == "mute" || act == "less") MUTE_S else DAY_S
+    }
+
+    /**
+     * Whether the person silenced on this phone, after they pressed *Unmute* or *Remind as usual* on the watch ([act], [pressed]),
+     * what it would bring back: their later word counts, and nothing they muted since rings for an old press. Later by more than
+     * [CLOCK_S], as the watch only estimates this phone's clock: *Undo* right after a mute is never taken for older than it.
+     */
+    private suspend fun silencedSince(
+        act: String,
+        side: String,
+        pressed: Long?,
+    ): Boolean {
+        if (pressed == null || act !in BRING_BACK) return false
+        return lately().any { n ->
+            val same =
+                when (n.type) {
+                    AlertNoteType.AllMuted -> act == "unmute" && side == "all"
+                    AlertNoteType.Muted -> act == "unmute" && WatchPayload.sideOf(n.kind) == side
+                    AlertNoteType.RemindLess -> act == "usual" && WatchPayload.sideOf(n.kind) == side
+                    else -> false
+                }
+            same && n.at.epochSecond > pressed + CLOCK_S
+        }
+    }
+
+    /**
      * THE VERSION RULE, before anything else is read: a write of another version (its `v`; none =
      * [UNVERSIONED]) is answered `r: v` with this phone's version, and nothing else of it is read (the watch keeps it
      * until the versions match). Null = this version.
@@ -285,14 +434,17 @@ class WatchWrites(
         return ok(f["id"].orEmpty(), "v", "v" to JsonPrimitive(WatchPayload.VERSION))
     }
 
-    /** The signature and the send time: null when both hold, else the answer. */
+    /**
+     * The signature and the send time: null when both hold, else the answer. A key that can't be read now is no wrong signature:
+     * after `sig` the watch waits for another key, which never comes, so there is no answer then and it sends the write again.
+     */
     private suspend fun checked(
         id: String,
         signed: List<String>,
         s: String,
         mac: String,
     ): HttpAnswer? {
-        val k = key() ?: return ok(id, "sig")
+        val k = checkNotNull((key ?: return ok(id, "sig")).get()) { "no key" }
         if (!MessageDigest.isEqual(sign(k, signed).toByteArray(), mac.lowercase().toByteArray())) return ok(id, "sig")
         val now = clock.now().epochSecond
         val sent = s.toLongOrNull()
@@ -304,7 +456,7 @@ class WatchWrites(
         JsonObject(
             mapOf(
                 "t" to JsonPrimitive(t.at.epochSecond),
-                "k" to JsonPrimitive(KINDS.entries.first { it.value == t.kind }.key),
+                "k" to JsonPrimitive(word(t.kind)),
                 "a" to JsonPrimitive(t.amount),
             ),
         )
@@ -329,14 +481,25 @@ class WatchWrites(
         /** The send time may be this far from the phone's clock (s). */
         const val CLOCK_S = 300L
 
+        /** *Mute* and *Remind less* may be this old (s): one or two of the watch's own tries, 5 min apart. */
+        const val MUTE_S = 600L
+
+        /** *Unmute* and *Remind as usual* (s), and how far back an entry may be (the phone's Add treatment: 1439 min). */
+        const val DAY_S = 1439 * 60L
+
         /** The mute lengths the watch offers (minutes; 0 = until turned off). */
         val MUTE_MINUTES = setOf(15, 30, 60, 120, 0)
         val SIDES = setOf("all", "low", "high")
+        private val BRING_BACK = setOf("unmute", "usual")
 
         private const val TIMEOUT_MS = 4_000L
 
-        private val KINDS =
+        internal val KINDS =
             mapOf("rapid" to TreatmentKind.RapidInsulin, "long" to TreatmentKind.LongInsulin, "carbs" to TreatmentKind.Carbs)
+
+        /** The contract's word for [kind]. */
+        internal fun word(kind: TreatmentKind): String = KINDS.entries.first { it.value == kind }.key
+
         private val UUID_V4 = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
         private val BAD = HttpAnswer("400 Bad Request", """{"r":"bad"}""")
 

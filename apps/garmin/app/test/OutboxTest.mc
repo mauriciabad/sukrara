@@ -15,10 +15,16 @@ module OutboxCases {
         if (!body.hasKey("k") && !body.hasKey("do")) {
             return {"w" => "u", "id" => body.get("id"), "st" => "new", "c" => WriteCases.NOW}; // an undo
         }
-        var it = {"w" => mute ? "m" : "e", "id" => body.get("id"), "st" => "new", "c" => WriteCases.NOW};
+        // a mute's c is sent (the watch's clock is the phone's here); an entry's only says when it was confirmed
+        var c = body.get("c");
+        var it = {"w" => mute ? "m" : "e", "id" => body.get("id"), "st" => "new",
+            "c" => c instanceof String ? c.toNumber() : WriteCases.NOW};
         var fields = mute ? ["do", "side", "min"] : ["k", "a", "t", "f"];
         for (var i = 0; i < fields.size(); i++) {
             it.put(fields[i], body.get(fields[i]));
+        }
+        if ("1".equals(body.get("late"))) {
+            it.put("late", "1"); // it waited for its key (Outbox.received)
         }
         return it;
     }
@@ -68,6 +74,11 @@ function outboxSignsEveryCase(logger as Logger) as Boolean {
         var body = c.get("body") as Dictionary;
         // a write of another version (or of the builds before writes said one) is another app's, not this one's
         if (!SukraraFace.VERSION.toString().equals(body.get("v"))) {
+            continue;
+        }
+        // nor is a mute that doesn't say when it was pressed, or an entry that doesn't say whether it waited for its key
+        // (the builds before 26 December 2026)
+        if (body.hasKey("do") && !body.hasKey("c") || body.hasKey("k") && !body.hasKey("late")) {
             continue;
         }
         var it = OutboxCases.item(body, all[i][1] as Boolean);
@@ -132,14 +143,19 @@ function outboxEveryAnswer(logger as Logger) as Boolean {
         OutboxCases.start(it);
         Test.assertMessage(Outbox.answer(it.get("id"), 200, c.get("answer"), now), gone[i] + ": goes on");
         Test.assertEqualMessage(Outbox.items().size(), 0, gone[i] + ": leaves the outbox");
+        // logged, or kept to be said until somebody has seen that it wasn't
+        var lost = Outbox.wasLost(it.get("id") as String);
+        Test.assertEqualMessage(lost, i > 1, gone[i] + ": Not logged");
+        Test.assertEqualMessage("" + Sending.state(now), i > 1 ? "lost" : i == 0 ? "sent" : "null", gone[i] + ": what the glance says");
     }
-    var mgone = ["done", "known", "action", "id"];
+    var mgone = ["done", "known", "action", "id", "when"];
     for (var i = 0; i < mgone.size(); i++) {
         var c = OutboxCases.answered(m, mgone[i]);
         var it = OutboxCases.item(c.get("body") as Dictionary, true);
         OutboxCases.start(it);
         Outbox.answer(it.get("id"), 200, c.get("answer"), now);
         Test.assertEqualMessage(Outbox.items().size(), 0, "mute " + mgone[i] + ": leaves the outbox");
+        Test.assertEqualMessage(Outbox.lost().size(), 0, "mute " + mgone[i] + ": no dose");
     }
     // stored: Sent, and the person hears Logged
     var c = OutboxCases.answered(e, "stored");
@@ -257,7 +273,7 @@ function outboxIds(logger as Logger) as Boolean {
     Test.assertEqual(a.substring(8, 9) + a.substring(13, 14) + a.substring(18, 19) + a.substring(23, 24), "----");
     Outbox.received({"sent" => 1000 + 90}, 1000);
     var e = Outbox.entry("carbs", 45.0, 900);
-    Test.assertEqual(e.get("t"), "990");
+    Test.assertEqual(Outbox.taken(e), "990");
     Test.assertEqual(e.get("a"), "45");
     Outbox.reset();
     return true;
@@ -302,4 +318,274 @@ function outboxUndo(logger as Logger) as Boolean {
     Test.assertEqualMessage(sent.size(), 4, "v, id, s, mac");
     Outbox.reset();
     return true;
+}
+
+// what silences doesn't wait: 10 min without the phone and it leaves the outbox unsent, whatever build put it there;
+// an entry and what brings alerts back wait on
+(:test)
+function outboxNoOldMute(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var acts = ["mute", "less", "unmute", "usual"];
+    for (var i = 0; i < acts.size(); i++) {
+        var it = Outbox.mute(acts[i], "low", i == 0 ? 30 : 0);
+        it.put("c", now - 600);
+        OutboxCases.start(it);
+        Test.assertMessage(Outbox.next(now) != null, acts[i] + " after 10 min: goes");
+        var late = Outbox.next(now + 1);
+        var silences = i < 2;
+        Test.assertMessage((late == null) == silences, acts[i] + " a second later");
+        Test.assertEqualMessage(Outbox.items().size(), silences ? 0 : 1, acts[i] + " a second later: in the outbox");
+    }
+    var old = Outbox.entry("rapid", 4.5, now - 3600);
+    old.put("c", now - 3600);
+    OutboxCases.start(old);
+    Test.assertMessage(Outbox.next(now) != null, "an entry of an hour ago: goes");
+    Outbox.reset();
+    return true;
+}
+
+// a mute says muted only once the phone did it: while it waits and when it is refused, the watch says so (#429)
+(:test)
+function muteSaysWhatBecameOfIt(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var m = WriteCases.mutes();
+    var said = {"done" => null, "known" => null, "when" => Rez.Strings.NotSentShort, "action" => Rez.Strings.NotSentShort};
+    var rs = said.keys();
+    for (var i = 0; i < rs.size(); i++) {
+        var c = OutboxCases.answered(m, rs[i] as String);
+        var it = OutboxCases.item(c.get("body") as Dictionary, true);
+        OutboxCases.start(it);
+        var id = it.get("id") as String;
+        Test.assertMessage(AppMute.failed(id) == Rez.Strings.SendWait, rs[i] + ": waiting before the answer");
+        Outbox.answer(id, 200, c.get("answer"), now);
+        Test.assertMessage(AppMute.failed(id) == said.get(rs[i]), rs[i] + ": said after it");
+    }
+    Outbox.reset();
+    return true;
+}
+
+// a dose is logged when it was taken, also when it was confirmed while the watch had the phone's clock wrong: a message that
+// Garmin held back for 8 h had said it, until the phone's clock answer
+(:test)
+function outboxTimeByTheLeadOfNow(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    Outbox.reset();
+    Outbox.received({"sent" => now - 28800}, now);
+    var it = Outbox.entry("rapid", 4.5, now - 60);
+    Outbox.add(it);
+    Test.assertMessage(Outbox.answer(it.get("id"), 200, {"id" => it.get("id"), "r" => "clock", "now" => now}, now), "clock: again");
+    var sent = Outbox.params(Outbox.next(now) as Dictionary, now, WriteCases.KEY);
+    Test.assertEqualMessage(sent.get("t"), (now - 60).toString(), "a minute ago, not 8 h");
+    Test.assertMessage(Outbox.signed(it, "1").find("|" + (now - 60) + "|1|") != null, "and signed so");
+    // one that a build from before kept has its time already
+    Test.assertEqualMessage(Outbox.taken({"t" => "990"}), "990", "kept by the build before");
+    Outbox.reset();
+    return true;
+}
+
+// the phone asked about an entry while nobody looked (Already logged by your pen?): the app asks it when it opens
+(:test)
+function logAsksWhatThePhoneAsked(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var c = OutboxCases.answered(WriteCases.entries(), "pen");
+    var it = OutboxCases.item(c.get("body") as Dictionary, false);
+    OutboxCases.start(it);
+    Test.assertMessage(Outbox.asked() == null, "nothing asked yet");
+    Outbox.answer(it.get("id"), 200, c.get("answer"), now);
+    var asked = Outbox.asked() as Dictionary;
+    var v = new LogView(asked.get("k") as String, 1);
+    v.ask(asked);
+    Test.assertEqualMessage(v.state, "pen", "the question's screen");
+    Test.assertEqualMessage(v.id, it.get("id"), "about that entry");
+    Test.assertEqualMessage(v.at, ((c.get("body") as Dictionary).get("t") as String).toNumber(), "when it was taken");
+    Test.assertMessage(v.penText.length() > 0, "what the pen logged");
+    Test.assertEqualMessage(v.sel, 0, "Cancel first");
+    Outbox.pen(v.id as String, false);
+    Test.assertMessage(Outbox.asked() == null, "answered: not asked again");
+    Outbox.reset();
+    return true;
+}
+
+// an entry says that it waited for its key: the person saw Waiting for the phone with the phone there, and may have logged it
+// on it (README "What waited for a key"). Waiting for the phone to be near is no such wait, however long
+(:test)
+function outboxSaysWhatWaitedForItsKey(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var other = "ff" + WriteCases.KEY.substring(2, 64);
+    Outbox.reset();
+    // no key yet: the phone made one, and Garmin holds the push back. A fetch brings the glucose, never a key
+    var a = Outbox.entry("rapid", 4.5, now - 7200);
+    Outbox.add(a);
+    Outbox.add(Outbox.mute("unmute", "low", 0));
+    Outbox.received({"sent" => now - 3600}, now - 3600);
+    Test.assertEqualMessage(Outbox.late(Outbox.items()[0]), "0", "no key, nothing to say yet");
+    Outbox.received({"sent" => now, "key" => WriteCases.KEY}, now);
+    var sent = Outbox.params(Outbox.next(now) as Dictionary, now, WriteCases.KEY);
+    Test.assertEqualMessage(sent.get("id"), a.get("id"), "it goes with the key");
+    Test.assertEqualMessage(sent.get("late"), "1", "and says that it waited for it");
+    var text = Outbox.signed(Outbox.items()[0], "1");
+    Test.assertEqualMessage(text.substring(text.length() - 6, text.length()), "|1|0|1", "signed: s, f, late");
+    Test.assertMessage(!Outbox.params(Outbox.items()[1], now, WriteCases.KEY).hasKey("late"), "a mute says when, not that");
+    // with the key: 8 hours without the phone, and the pushes after it bring the same key
+    Outbox.save([] as Array<Dictionary>);
+    Outbox.add(Outbox.entry("rapid", 2.0, now - 28800));
+    Outbox.received({"sent" => now, "key" => WriteCases.KEY}, now);
+    Test.assertEqualMessage(Outbox.params(Outbox.next(now) as Dictionary, now, WriteCases.KEY).get("late"), "0", "the phone was away");
+    // another phone, or the same with a new key: what it couldn't check waited too
+    var it = Outbox.items()[0];
+    Outbox.answer(it.get("id"), 200, {"id" => it.get("id"), "r" => "sig"}, now);
+    Outbox.received({"sent" => now, "key" => other}, now);
+    Test.assertEqualMessage(Outbox.params(Outbox.next(now) as Dictionary, now, other).get("late"), "1", "a key it didn't have");
+    // the phone's question is answered now, by who sees it: no wait
+    Outbox.reset();
+    it = Outbox.entry("rapid", 4.0, now);
+    OutboxCases.start(it);
+    Outbox.answer(it.get("id"), 200, {"id" => it.get("id"), "r" => "pen", "pen" => {"t" => now, "a" => 4.0}}, now);
+    Outbox.received({"sent" => now, "key" => other}, now);
+    Outbox.pen(it.get("id") as String, true);
+    Test.assertEqualMessage(Outbox.params(Outbox.next(now) as Dictionary, now, other).get("late"), "0", "Log anyway");
+    Outbox.reset();
+    return true;
+}
+
+// what wasn't logged is said on the watch until somebody has seen it: the glance's line, then the app's screen, gone with a press
+(:test)
+function notLoggedIsSaidUntilSeen(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    Outbox.reset();
+    Outbox.received({"sent" => now + 30, "key" => WriteCases.KEY}, now);
+    var a = Outbox.entry("rapid", 4.5, now - 3600);
+    var b = Outbox.entry("carbs", 30.0, now - 1800);
+    var c = Outbox.entry("long", 14.0, now);
+    Outbox.add(a);
+    Outbox.add(b);
+    Outbox.add(c);
+    Outbox.answer(a.get("id"), 200, {"id" => a.get("id"), "r" => "when"}, now);
+    Test.assertEqualMessage(Sending.state(now), "lost", "before what still waits");
+    Outbox.answer(b.get("id"), 200, {"id" => b.get("id"), "r" => "off"}, now);
+    Outbox.answer(c.get("id"), 200, {"id" => c.get("id"), "r" => "stored", "e" => {}}, now);
+    Test.assertEqualMessage(Sending.state(now), "lost", "before Sent");
+    Test.assertMessage(!Outbox.wasLost(c.get("id") as String), "the third is in the log");
+    var l = Outbox.lost();
+    Test.assertEqualMessage(l.size(), 2, "both kept");
+    Test.assertEqualMessage(l[0][0] + " " + l[0][1] + " " + l[0][2], "rapid 4.5 " + (now - 3600), "what and when, on the watch's clock");
+    // the screen, as the app opens it: it stays until a press, one that is meant for it
+    var v = new LogView("carbs", 0);
+    v.notLogged();
+    Test.assertEqualMessage(v.state, "lost", "its screen");
+    v.seen();
+    Test.assertEqualMessage(Outbox.lost().size(), 2, "a press as it comes up isn't for it");
+    // one refused meanwhile, by the background, is still to be seen
+    Outbox.add(c);
+    Outbox.answer(c.get("id"), 200, {"id" => c.get("id"), "r" => "when"}, now);
+    v._t0 -= 1000;
+    v.back();
+    Test.assertEqualMessage(Outbox.lost().size(), 1, "seen: the two it said");
+    Test.assertMessage(Outbox.wasLost(c.get("id") as String), "not the one that came since");
+    // logged with a tap on the phone's list: the next message has it, and nobody is sent to log it again
+    Outbox.received({"sent" => now, "tx" => {"i" => ["0b6c1f5e"]}}, now);
+    Test.assertEqualMessage(Sending.state(now), "lost", "another entry's id: still said");
+    Outbox.received({"sent" => now, "tx" => {"i" => ["0b6c1f5e", (c.get("id") as String).substring(0, 8)]}}, now);
+    Test.assertEqualMessage(Sending.state(now), "sent", "the glance's line goes");
+    // more than the outbox holds: the oldest entry leaves it, and that is said too
+    Outbox.reset();
+    Outbox.add(a);
+    for (var i = 0; i < Outbox.MAX; i++) {
+        Outbox.add(Outbox.entry("carbs", 5.0, now));
+    }
+    Test.assertEqualMessage(Outbox.items().size(), Outbox.MAX, "full");
+    Test.assertMessage(Outbox.wasLost(a.get("id") as String), "the oldest made room");
+    Outbox.reset();
+    return true;
+}
+
+// what the phone answers while the person looks: Not logged, on the same screen; an entry the next message already shows (its
+// answer was lost) is Logged
+(:test)
+function logSaysWhatBecameOfTheEntry(logger as Logger) as Boolean {
+    var now = WriteCases.NOW;
+    var said = {"stored" => "done", "known" => "done", "when" => "lost", "off" => "lost", "amount" => "lost"};
+    var rs = said.keys();
+    for (var i = 0; i < rs.size(); i++) {
+        var c = OutboxCases.answered(WriteCases.entries(), rs[i] as String);
+        var it = OutboxCases.item(c.get("body") as Dictionary, false);
+        OutboxCases.start(it);
+        var v = new LogView("rapid", 0);
+        v.id = it.get("id") as String;
+        v.state = "sending";
+        Outbox.answer(it.get("id"), 200, c.get("answer"), now);
+        v.answered();
+        Test.assertEqualMessage(v.state, said.get(rs[i]), rs[i] + ": the screen");
+        v.stopTimer();
+    }
+    var e = Outbox.entry("rapid", 4.5, now);
+    OutboxCases.start(e);
+    var w = new LogView("rapid", 0);
+    w.id = e.get("id") as String;
+    w.state = "sending";
+    Outbox.received({"sent" => now, "tx" => {"i" => [(e.get("id") as String).substring(0, 8)]}}, now);
+    w.answered();
+    Test.assertEqualMessage(w.state, "done", "in the phone's log: Logged");
+    w.stopTimer();
+    Outbox.reset();
+    return true;
+}
+
+// the glance says Not logged whatever else it has to say (a pill, a late reading's time), inside its area and clear of the two
+// places: on this watch, with its fonts, in the narrowest area any watch has (248 units)
+(:test)
+function glanceSaysNotLogged(logger as Logger) as Boolean {
+    var ok = true;
+    var text = AppWords.s(Rez.Strings.NotLogged);
+    var all = SukraraFaceCases.app();
+    AppDrawApp.measurer();
+    AppDraw.glance = true;
+    AppDraw.once = false;
+    AppDraw.table = null;
+    AppDraw.scale(GlanceFontTable.GS);
+    var gw = AppDraw.gw;
+    AppDraw.gw = 248.0;
+    var drawn = 0;
+    for (var i = 0; i < all.size(); i++) {
+        var p = (all[i] as Dictionary).get("payload") as Dictionary;
+        var sent = p.get("sent") as Number;
+        for (var late = 0; late < 2; late++) {
+            Link.reset();
+            Outbox.reset();
+            Link.accept(p, sent);
+            Application.Storage.setValue(Outbox.LOST, [["rapid", "4.5", sent, "0b6c1f5e", "when"]]);
+            var d = AppInput.build(sent + late * 120, false);
+            if (d.g == null || d.noValue() || d.update != null) {
+                continue; // no reading to stand beside: the app says it
+            }
+            var g = new AppG();
+            AppParts.glance(g, d);
+            var found = false;
+            for (var j = 0; j < g.els.size(); j++) {
+                var e = g.els[j] as Array;
+                if ((e[0] as Number) == 5 && text.equals(e[3])) {
+                    found = true;
+                    var right = (e[1] as Numeric) + AppDraw.ww(text, AppDraw.GL);
+                    if (right > -83 + 248) {
+                        logger.error("case " + i + ": ends at " + right);
+                        ok = false;
+                    }
+                }
+            }
+            drawn += 1;
+            if (!found) {
+                logger.error("case " + i + ", " + (late * 2) + " min later: not there");
+                ok = false;
+            }
+        }
+    }
+    // its Spanish is wider: it has the row for itself where it needs it
+    Test.assertMessage(AppDraw.ww("No registrado", AppDraw.GL) <= 248, "the Spanish fits the row");
+    Test.assertMessage(drawn > 4, "some were drawn");
+    AppDraw.gw = gw;
+    AppDraw.release();
+    AppDraw.glance = false;
+    Outbox.reset();
+    Link.reset();
+    return ok;
 }

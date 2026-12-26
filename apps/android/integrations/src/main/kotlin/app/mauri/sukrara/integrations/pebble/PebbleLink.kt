@@ -167,7 +167,7 @@ class PebbleLink(
         payloadSource(
             _state.map { s -> s.watches.any { it.open == PebbleApp.App } }.distinctUntilChanged(),
         )
-    private val writes = WatchWrites({ key?.get() }, entries, alerts, clock, ::trace)
+    private val writes = WatchWrites(key, entries, alerts, clock, ::trace, source::lately)
 
     /**
      * The rings no watch is known to have, each [place]'s newest by its number: on their way ([saying]), or waiting for a watch

@@ -390,7 +390,7 @@ def request(m, what, body, version=None):
     o.u8(m["version"] if version is None else version)
     o.u8(r["n"])
     for f in r["fields"]:
-        k, t, v = f[0], f[1], body.get(f[0])
+        k, t, v = f[0], f[1], body.get(f[0], "0")  # of another version, and from before this field: nothing of it is read
         if isinstance(t, list):
             if v not in t:
                 return None
@@ -478,6 +478,8 @@ def packed_cases(read, m):
             v = int(c["body"]["v"]) if "v" in c["body"] else None
             if v is None:
                 continue  # a build from before writes said their version: no Pebble one
+            if v == m["payload"] and any(k not in c["body"] for k in r["signed"]):
+                continue  # a watch app from before a field was signed (`late`, `c`): every Pebble one says it
             q = request(m, what, c["body"], shift(m, v))
             a = answer(m, c["answer"]) if q else None
             out["writes"].append({"what": what, "i": i, "request": q and q.hex(), "answer": a and a.hex()})
@@ -1067,8 +1069,8 @@ def c_cases(read, m, packed, flat):
         "  const char *name;",
         "  uint8_t what; // SK_ASK_…",
         "  const char *id, *signed_, *a;",
-        "  int32_t t, s;",
-        "  uint8_t k, f, do_, side, min; // a word's place in packed.json's list",
+        "  int32_t t, s, c; // when it was taken, sent, pressed: the phone's clock",
+        "  uint8_t k, f, late, do_, side, min; // a word's place in packed.json's list",
         "  bool sound; // its signature is the key's",
         "  const uint8_t *request, *answer;",
         "  uint8_t request_n, answer_n;",
@@ -1153,7 +1155,7 @@ def c_cases(read, m, packed, flat):
     # the writes
     req = m["packed"]["requests"]
     of = {w: {f[0]: f[1] for f in r["fields"]} for w, r in req.items()}
-    place = lambda what, k, body: str(of[what][k].index(body[k])) if k in of[what] else "0"
+    place = lambda what, k, body: str(of[what][k].index(body.get(k, "0"))) if k in of[what] else "0"
     rows = []
     for i, x in enumerate(packed["writes"]):
         if not x["request"]:
@@ -1165,7 +1167,7 @@ def c_cases(read, m, packed, flat):
         out.append("static const uint8_t Q%d[] = %s;" % (i, cbytes(bytes.fromhex(x["request"]))))
         out.append("static const uint8_t A%d[] = %s;" % (i, cbytes(bytes.fromhex(x["answer"]))))
         rows.append([cstr(c["name"]), "SK_ASK_" + what.upper(), cstr(b["id"]), cstr(c["signed"]), cstr(b.get("a")), b.get("t", "0"), b["s"],
-                     place(what, "k", b), place(what, "f", b), place(what, "do", b), place(what, "side", b), b.get("min", "0"),
+                     b.get("c", "0"), place(what, "k", b), place(what, "f", b), place(what, "late", b), place(what, "do", b), place(what, "side", b), b.get("min", "0"),
                      "false" if c["answer"]["r"] == "sig" or b["v"] != str(m["payload"]) else "true",
                      "Q%d" % i, "A%d" % i, str(len(x["request"]) // 2), str(len(x["answer"]) // 2)])
     table("SkWrite", "SK_WRITES", rows)
