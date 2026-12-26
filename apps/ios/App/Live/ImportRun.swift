@@ -83,6 +83,7 @@ final class ImportRun: Identifiable {
         case .success:
             stage = .added(waiting.about)
             self.waiting = nil
+            desk.finished(self)
         // it still asks: with some room on the disk it can be added
         case .failure: isNotStored = true
         }
@@ -98,7 +99,9 @@ final class ImportRun: Identifiable {
         isBusy = true
         defer { isBusy = false }
         switch await desk.take(found) {
-        case .success: stage = .tookSettings(found.count)
+        case .success:
+            stage = .tookSettings(found.count)
+            desk.finished(self)
         case .failure: isNotStored = true
         }
     }

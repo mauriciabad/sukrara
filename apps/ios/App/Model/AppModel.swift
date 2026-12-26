@@ -132,11 +132,13 @@ final class AppModel {
     }
     /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
     var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
-    /// The alerts that ring and that nobody has answered.
+    /// The alerts that ring now: a quiet one doesn't.
     private var ringing: Set<AlertKind> {
-        let isMuted = alerts.muteAll.map { !$0.isOver(at: now) } ?? false
-        return alerts.rules.on && !isMuted ? Set(alerts.active.map(\.kind)) : []
+        guard alerts.rules.on, alerts.muteAll?.isOver(at: now) ?? true else { return [] }
+        return Set(alerts.active.map(\.kind).filter { alerts.quiet($0, at: now) == nil })
     }
+    /// `ringing` when the alerts were last told. Asked later it would be another: a mute ends by itself.
+    @ObservationIgnored private var rang: Set<AlertKind> = []
 
     private func take(_ fact: Fact) {
         switch fact {
@@ -156,9 +158,10 @@ final class AppModel {
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
             if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
         case .alerts(let it):
-            let before = ringing
             alerts = it
-            if !ringing.isSubset(of: before) { fileDesk?.stepAside() }
+            let before = rang
+            rang = ringing
+            if !rang.isSubset(of: before) { fileDesk?.stepAside() }
         case .link(let it): link = it
         case .source(let it): source = it
         case .accounts(let it): accounts = it
@@ -320,19 +323,10 @@ final class AppModel {
     /// All that `new`, a file's settings or those from before one, makes quieter on this iPhone, now and later.
     func quieter(with new: OwnSettings) -> QuieterFile {
         guard let desk = fileDesk else { return QuieterFile() }
-        let (rules, then, own) = (alerts.rules, desk.inForce(new), desk.settings)
-        let asked = Quieter.from(rules, to: then, alarmsAllowed: phone.alarms != .denied)
-            .map { AlertsDraft.Asked(of: $0, before: rules, rules: then) }
-        // all of them off: there is no more to say
-        guard asked?.what.allOff != true else { return QuieterFile(asked: asked) }
-        let ways = QuieterWay.all(rules, to: then).compactMap { $0.without(asked?.what) }
+        // the followed person's may change while it is read
+        _ = alerts
         return QuieterFile(
-            asked: asked,
-            ways: ways + QuieterWay.all(own.sensorEnd, to: new.sensorEnd)
-                + QuieterWay.all(own.alerts.night, to: new.alerts.night),
-            later: alerts.settingsFromThem
-                ? QuieterWay.all(own.alerts, to: new.alerts)
-                    .compactMap { $0.without(asked?.what) }.filter { !ways.contains($0) } : [])
+            from: desk.settings, to: new, alarmsAllowed: phone.alarms != .denied, inForce: desk.inForce)
     }
     /// `new` changes what the phones of your followers alert by: of those who chose your settings.
     func reachesFollowers(_ new: OwnSettings) -> Bool {

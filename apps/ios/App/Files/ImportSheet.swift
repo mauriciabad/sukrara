@@ -61,39 +61,73 @@ extension View {
     func takesFiles() -> some View { modifier(TakesFiles()) }
 }
 
-/// A file that waits because an alert rings: on home under the alerts, and where files are imported.
+/// A file that waits because an alert rings, or something was tapped outside the app: wherever the app may be then, and
+/// where files are imported.
 struct WaitingFile: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let desk = model.fileDesk, let run = desk.incoming, desk.isAside {
+        if let desk = model.fileDesk, let run = desk.waiting {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "doc").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("A file is waiting").font(.headline).accessibilityAddTraits(.isHeader)
-                            Text(verbatim: run.name).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    ButtonPair {
-                        Button {
-                            desk.close()
-                        } label: {
-                            WideLabel("Don't Import")
-                        }.blockButton()
-                        Button {
-                            desk.show()
-                        } label: {
-                            WideLabel("Show")
-                        }.blockButton()
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
-                .listRowBackground(Color.group)
+                WaitingFileBlock(run: run, desk: desk)
+                    .listRowInsets(WaitingFileBlock.insets)
+                    .listRowBackground(Color.group)
             }
         }
     }
+}
+
+private struct WaitingFileBlock: View {
+    let run: ImportRun
+    let desk: FileDesk
+
+    static let insets = EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "doc").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("A file is waiting").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: run.name).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            ButtonPair {
+                Button {
+                    desk.close()
+                } label: {
+                    WideLabel("Don't Import")
+                }.blockButton()
+                Button {
+                    desk.show()
+                } label: {
+                    WideLabel("Show")
+                }.blockButton()
+            }
+        }
+    }
+}
+
+/// The same under a page that is no list.
+private struct WaitingFileBar: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom) {
+            if let desk = model.fileDesk, let run = desk.waiting {
+                WaitingFileBlock(run: run, desk: desk)
+                    .padding(WaitingFileBlock.insets)
+                    .background(Color.group, in: .rect(cornerRadius: 26))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Shows below what waits (`WaitingFile`).
+    func waitingFileBelow() -> some View { modifier(WaitingFileBar()) }
 }
 
 /// What an import adds, or added.
@@ -214,8 +248,9 @@ private struct ImportPage: View {
             if model.reachesFollowers(found.settings) {
                 Section {
                     Label {
-                        Text(verbatim: Words.followersToo.title)
-                        Text(verbatim: Words.followersToo.text)
+                        let words = Words.followersToo(areOn: found.settings.alerts.on)
+                        Text(verbatim: words.title)
+                        Text(verbatim: words.text)
                     } icon: {
                         Image(systemName: "person.2")
                     }
@@ -287,6 +322,7 @@ private struct ImportPage: View {
 private struct QuieterRows: View {
     let what: QuieterFile
     let unit: GlucoseUnit
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         if what.asked != nil || !what.ways.isEmpty {
@@ -306,19 +342,19 @@ private struct QuieterRows: View {
                 Text("Quieter with These Settings")
             }
         }
-        if !what.later.isEmpty {
+        ForEach(what.later, id: \.when) { later in
             Section {
-                rows(what.later)
+                rows(later.ways)
             } header: {
-                Text("Quieter Later")
+                if later == what.later.first { Text("Quieter Later") }
             } footer: {
-                Text("From when you choose This iPhone in Settings From, or follow nobody.")
+                Text(verbatim: Words.when(later.when, inTheirs: model.alerts.settingsFromThem))
             }
         }
     }
 
     private func rows(_ ways: [QuieterWay]) -> some View {
-        ForEach(ways, id: \.what) { way in
+        ForEach(ways, id: \.self) { way in
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: Words.name(way))
                 let change = Words.change(way, unit)

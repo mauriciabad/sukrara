@@ -39,12 +39,9 @@ struct SettingsFileTests {
         await world.logic.settled()
         world.logic.cameToFront()
         if follows {
-            var snapshot = FollowerSnapshot.empty
-            snapshot.wearerSettings = MirroredSettings(
-                u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
             await world.tell([
                 .source(SourceFacts(person: .theirs, kind: .sukrara)), .history("Ana"),
-                .link(LinkFacts(state: .following)), .wearer(snapshot),
+                .link(LinkFacts(state: .following)), .wearer(self.hers(hers)),
             ])
         } else {
             await world.tell([.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me")])
@@ -52,6 +49,14 @@ struct SettingsFileTests {
         try await world.logic.set(alerts: own).get()
         await model.readPhone()
         return model
+    }
+
+    /// Ana's settings as they come from her phone.
+    private func hers(_ alerts: AlertSettings) -> FollowerSnapshot {
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"alerts":\#(String(decoding: alerts.encoded(), as: UTF8.self))}"#)
+        return snapshot
     }
 
     private func opened(_ data: Data, _ model: AppModel) async throws -> SettingsFile.Found {
@@ -225,7 +230,8 @@ struct SettingsFileTests {
             }, model)
         let quieter = model.quieter(with: found.settings)
         #expect(quieter.asked == nil && quieter.ways.isEmpty)
-        #expect(quieter.later.map(Words.name) == ["Very Low", "Low", "Mute Highs After Insulin"])
+        #expect(quieter.later.map(\.when) == [.ownSettings])
+        #expect(quieter.later.first?.ways.map(Words.name) == ["Very Low", "Low", "Mute Highs After Insulin"])
         await model.shownFile?.takeSettings()
         #expect(world.logic.alerts.settings == before)
         // and once its own apply they do, as was said
@@ -233,6 +239,33 @@ struct SettingsFileTests {
         own.source = .own
         try await world.logic.set(alerts: own).get()
         #expect(world.logic.alerts.settings[.low].threshold == 60)
+    }
+
+    /// How the two that keep a person safe come at night is this iPhone's own, also while its night is off: they are quieter
+    /// from the night on in which Ana turns hers on, and nothing is touched here then. The sheet says so before.
+    @Test func herNightComesLater() async throws {
+        let model = try await app(follows: true)
+        let before = world.logic.alerts.settings
+        let found = try await opened(
+            try file {
+                $0.alerts.changeNight(.veryLow) { $0.alarm = false }
+                $0.alerts.changeNight(.noData) { $0.on = false }
+            }, model)
+        #expect(!found.settings.alerts.night.on)
+        let quieter = model.quieter(with: found.settings)
+        #expect(quieter.asked == nil && quieter.ways.isEmpty)
+        #expect(quieter.later.map(\.when) == [.turnedOn])
+        #expect(quieter.later.first?.ways.map(Words.name) == ["Very Low at Night", "No Readings at Night"])
+        await model.shownFile?.takeSettings()
+        #expect(world.logic.alerts.settings[.veryLow] == before[.veryLow])
+
+        var night = AlertSettings()
+        night.turnNight(on: true)
+        await world.tell([.wearer(hers(night))])
+        let now = world.logic.alerts.settings
+        #expect(now.night.on)
+        #expect(now.reach(.veryLow, atNight: true, alarmsAllowed: true) == .notification)
+        #expect(now.reach(.noData, atNight: true, alarmsAllowed: true) == .off)
     }
 
     /// And Ana's next very low rings after such a file as before it; it is silent only after the one that said so.
@@ -288,6 +321,73 @@ struct SettingsFileTests {
         // somebody else's glucose is read here now: nothing goes out
         engines.isFollowed(.notYours)
         #expect(!model.reachesFollowers(found.settings))
+    }
+
+    /// All of them off: a phone that goes by your settings gets no low either. Its owner has touched nothing, so the sheet
+    /// says it here.
+    @Test func allOffIsAlsoOffForYourFollowers() async throws {
+        let model = try await app()
+        engines.isFollowed()
+        let off = try file { $0.alerts.on = false }
+        let found = try await opened(off, model)
+        #expect(model.reachesFollowers(found.settings))
+        #expect(
+            Words.followersToo(areOn: found.settings.alerts.on).title
+                == "Your followers get no low or high alerts either")
+        await world.reading(110)
+        await model.shownFile?.takeSettings()
+        engines.engine.clearLines()
+        await world.pass(minutes: 5)
+        await world.reading(50)
+        #expect(engines.engine.alerts.isEmpty && world.notifier.rang.isEmpty)
+        try await #require(model.fileDesk).putBack().get()
+        #expect(engines.engine.alerts.map(\.kind) == ["very_low"] && world.notifier.rang == ["very_low"])
+    }
+
+    /// The file's own low alerts at once: its settings are in use, so nothing is said to be waiting, and nothing offers
+    /// not to import it. The way back is there.
+    @Test(arguments: [75, 110]) func theFilesOwnAlertLeavesNoFileWaiting(glucose: Int) async throws {
+        let model = try await app()
+        await world.reading(glucose)
+        _ = try await opened(try file { $0.alerts[.low].threshold = 80 }, model)
+        await model.shownFile?.takeSettings()
+        let desk = try #require(model.fileDesk)
+        #expect(world.notifier.rang == (glucose == 75 ? ["low"] : []))
+        #expect(world.logic.alerts.settings[.low].threshold == 80 && desk.before != nil)
+        // without an alert the sheet stays, with its *Undo*
+        #expect((desk.incoming == nil) == (glucose == 75) && !desk.isAside)
+    }
+
+    /// An alert comes while the yes is being done: the sheet makes room, and *Don't Import* isn't offered for what is already
+    /// on its way.
+    @Test func whatIsBeingTakenIsNotWaiting() async throws {
+        let model = try await app()
+        await world.reading(110)
+        _ = try await opened(try file { $0.look.unit = .mmol }, model)
+        let desk = try #require(model.fileDesk)
+        let run = try #require(model.shownFile)
+        let taking = Task { await run.takeSettings() }
+        while !run.isBusy, !run.isDone { await Task.yield() }
+        #expect(run.isBusy)
+        desk.stepAside()
+        #expect(desk.isAside && desk.waiting == nil && model.shownFile == nil)
+        await taking.value
+        #expect(desk.incoming == nil && !desk.isAside && desk.settings.look.unit == .mmol)
+    }
+
+    /// Mute All ends by its time while a file is looked at: the low that rings then is not under it.
+    @Test func aMuteThatEndsMakesRoom() async throws {
+        let model = try await app()
+        #expect(await model.muteAll(.until(world.clock.now.addingTimeInterval(600))) == nil)
+        await world.reading(50)
+        _ = try await opened(try file { $0.look.unit = .mmol }, model)
+        #expect(model.shownFile != nil && world.notifier.rang.isEmpty, "nothing rings: it needn't wait")
+        await world.pass(minutes: 5)
+        await world.reading(50)
+        #expect(model.shownFile != nil)
+        await world.pass(minutes: 6)
+        #expect(world.notifier.rang == ["very_low"])
+        #expect(model.shownFile == nil && model.fileDesk?.isAside == true)
     }
 
     /// What an iPhone has no page for could never be seen there, nor turned back: no file changes it.
