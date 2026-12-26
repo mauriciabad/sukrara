@@ -24,6 +24,7 @@ typedef struct {
   uint8_t id[16];
   uint8_t k, f, late; // an entry (an undo: of which): SK_ENTRY_K_…; f: log it although the pen has one near; late: it waited for the key
   uint8_t act, side, min; // a mute: SK_MUTE_DO_…, SK_MUTE_SIDE_…, minutes
+  uint8_t unsure; // an undo: of an entry that the phone never answered for
   uint8_t sent; // it has gone out at least once: the phone may have it, though no answer came
   char amount[SK_AMOUNT_MOST + 1];
   // when it was taken and when it was confirmed, the watch's clock: the lead of the moment it goes makes them the phone's

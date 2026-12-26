@@ -112,7 +112,7 @@ const char *item_amount(const SkItem *it) {
 const char *not_done(const SkItem *it, bool yet) {
   static const uint8_t words[][2] = {{SK_W_NOT_LOGGED, SK_W_NOT_LOGGED_YET},   {SK_W_NOT_UNDONE, SK_W_NOT_UNDONE_YET}, // by SK_ASK_…, then
                                      {SK_W_NOT_MUTED, SK_W_NOT_MUTED_YET},     {SK_W_NOT_UNMUTED, SK_W_NOT_UNMUTED_YET}, // by SK_MUTE_DO_…
-                                     {SK_W_NOT_MUTED, SK_W_NOT_MUTED_YET},     {SK_W_NOT_UNMUTED, SK_W_NOT_UNMUTED_YET}};
+                                     {SK_W_NOTHING_HAS_CHANGED, SK_W_NOT_CHANGED_YET}, {SK_W_NOTHING_HAS_CHANGED, SK_W_NOT_CHANGED_YET}};
   return sk_word(words[it->what == SK_ASK_MUTE ? 2 + it->act : it->what - SK_ASK_ENTRY][yet]);
 }
 const char *not_done_row(const SkItem *it, bool yet) {

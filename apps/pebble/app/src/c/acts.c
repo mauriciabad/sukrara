@@ -16,6 +16,12 @@ static const char *until(int32_t t) {
   return with(c[0] == '1' && c[1] == ':' ? T(UNTIL_S_ONE) : T(UNTIL_S), c);
 }
 
+static const char *repeat(const SkItem *it) { return it->act == SK_MUTE_DO_LESS ? T(REPEAT_LESS) : T(REPEAT_AS_USUAL); }
+static const char *alert_word(void) {
+  uint8_t k = st_alert_kind();
+  return !view.value || k == SK_RING_K_NO_DATA ? T(NO_READINGS) : k == SK_RING_K_FALLING_FAST ? T(FALLING_FAST) : k == SK_RING_K_RISING_FAST ? T(RISING_FAST) : level_word(view.v.level, true);
+}
+
 // ---- the list and the rest of an alert
 typedef struct {
   int8_t icon, kind;
@@ -50,6 +56,10 @@ static __attribute__((noinline)) void line_of(const Row *r) {
       snprintf(l->text, sizeof l->text, "%s, %s", item_amount(it), clock_text(it->at));
       break;
     }
+    case ROW_ALERT:
+      l->icon = I_BELL;
+      title = alert_word();
+      break;
     case ROW_LOST:
     case ROW_WAITS: {
       bool yet = r->what == ROW_WAITS;
@@ -57,7 +67,7 @@ static __attribute__((noinline)) void line_of(const Row *r) {
       if (it->what == SK_ASK_ENTRY) {
         l->kind = it->k;
       } else {
-        l->icon = it->what == SK_ASK_UNDO ? I_UNDO : ends(it) ? I_BELL : I_OFF;
+        l->icon = it->what == SK_ASK_UNDO ? I_UNDO : ends(it) ? I_BELL : it->act == SK_MUTE_DO_LESS ? I_LESS : I_OFF;
       }
       title = not_done_row(it, yet);
       snprintf(l->text, sizeof l->text, !yet ? "%s" : BIG ? T(S_WAITS_FOR_THE_PHONE) : T(S_WAITING), clock_text(it->at));
@@ -134,7 +144,9 @@ static SCREEN rows_rect(int n, int sel, int top) {
   }
 }
 
-static void rows(int n, int sel, bool no_entries) {
+static void rows(int n, int sel) {
+  bool no_entries = false; // nothing is grey without its reason
+  for (int i = 0; i < n; i++) no_entries |= s_rows[i].off;
   if (!ROUND) {
     rows_rect(n, sel, no_entries ? (BIG ? 40 : 30) : 0);
     if (no_entries) para(FR, T(THIS_PHONE_CAN_T_ADD_TREATMENTS), BIG ? 10 : 6, BIG ? 8 : 6, W - 12, AT_LEFT, INK);
@@ -149,14 +161,12 @@ static void rows(int n, int sel, bool no_entries) {
 void screen_list(void) {
   int n = st_rows(s_rows);
   if (st.sel >= n) st.sel = n - 1; // one has left meanwhile
-  bool off = false;
-  for (int i = 0; i < n; i++) off |= s_rows[i].off;
-  rows(n, st.sel, off);
+  rows(n, st.sel);
 }
 void screen_rest(void) {
   int n = st_rest(s_rows);
   if (st.rest >= n) st.rest = n - 1;
-  rows(n, st.rest, false);
+  rows(n, st.rest);
 }
 
 void screen_pen(void) {
@@ -259,7 +269,7 @@ void screen_sending(void) {
   } else if (it->act == SK_MUTE_DO_MUTE) {
     t = of_side(it->side, SK_W_MUTING_ALL, SK_W_MUTING_LOWS, SK_W_MUTING_HIGHS);
   } else {
-    t = it->act == SK_MUTE_DO_UNMUTE ? T(UNMUTING) : it->act == SK_MUTE_DO_LESS ? T(REPEAT_LESS) : T(REPEAT_AS_USUAL);
+    t = it->act == SK_MUTE_DO_UNMUTE ? T(UNMUTING) : repeat(it);
   }
   int dots = BIG ? (ROUND ? 96 : 84) : ROUND ? 66 : 60, y = BIG ? (ROUND ? 140 : 128) : ROUND ? 100 : 94;
   for (int i = 0; i < 3; i++) disc(CX + (i - 1) * (BIG ? 26 : 19), dots, (g_dots % 3 == i ? 9 : 5) - (BIG ? 0 : 1), INK);
@@ -275,7 +285,7 @@ static struct {
 
 static __attribute__((noinline)) void answer(void) {
   const SkItem *it = &st.it;
-  bool mute = it->what == SK_ASK_MUTE, on = mute && ends(it);
+  bool mute = it->what == SK_ASK_MUTE, often = mute && it->act >= SK_MUTE_DO_LESS;
   s_a.ground = PAPER;
   s_a.ink = INK;
   s_a.nub = -1;
@@ -291,26 +301,29 @@ static __attribute__((noinline)) void answer(void) {
     static char b[40];
     snprintf(b, sizeof b, "%s, %s", mute ? of_side(it->side, SK_W_ALL, SK_W_LOWS, SK_W_HIGHS) : kind_with(it->k, item_amount(it)), clock_text(it->at));
     s_a.what = b;
-    s_a.more = it->what != SK_ASK_ENTRY ? T(NOTHING_HAS_CHANGED) : st.said == SK_SAID_OFF ? T(THIS_PHONE_CAN_T_ADD_TREATMENTS) : T(LOG_WHAT_S_MISSING_ON_YOUR_PHONE);
+    s_a.more = often ? repeat(it) : it->what != SK_ASK_ENTRY ? T(NOTHING_HAS_CHANGED) : st.said == SK_SAID_OFF ? T(THIS_PHONE_CAN_T_ADD_TREATMENTS) : T(LOG_WHAT_S_MISSING_ON_YOUR_PHONE);
     return;
   }
   if (st_top() == WAITS) {
     static char b[40];
-    bool update = it->wait == SK_WAIT_UPDATE;
-    s_a.icon = update ? I_PHONE : I_NOPHONE;
-    s_a.more = !update ? T(OPEN_THIS_APP_NEAR_YOUR_PHONE_TO_SEND_IT) : sk_update(pb_data()->version) == SK_UPDATE_APP ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
+    bool update = it->wait == SK_WAIT_UPDATE, near = pb_phone_near(), key = it->wait == SK_WAIT_KEY || !pb_outbox()->has_key;
+    s_a.icon = near ? I_PHONE : I_NOPHONE;
+    s_a.title = not_done(it, true);
+    // near and without the key that signs it, nothing they do here sends it: the phone brings that, and then has the word
+    s_a.more = !update ? (near && key ? T(WAITING_FOR_YOUR_PHONE) : T(OPEN_THIS_APP_NEAR_YOUR_PHONE_TO_SEND_IT)) : sk_update(pb_data()->version) == SK_UPDATE_APP ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
     if (it->what == SK_ASK_ENTRY) {
-      s_a.title = T(NOT_LOGGED_YET);
       snprintf(b, sizeof b, "%s, %s", kind_with(it->k, item_amount(it)), clock_text(it->at));
       s_a.what = b;
       s_a.nub = I_UNDO;
     } else if (!mute) {
-      s_a.title = T(NOT_UNDONE_YET);
-      s_a.what = with(T(S_IS_STILL_LOGGED), item_amount(it));
+      s_a.what = with(it->unsure ? T(S_MAY_BE_LOGGED) : T(S_IS_STILL_LOGGED), item_amount(it));
     } else {
-      s_a.title = on ? T(NOT_UNMUTED_YET) : T(NOT_MUTED_YET);
-      s_a.what = on ? T(THEY_STAY_MUTED) : of_side(it->side, SK_W_ALL_ALERTS_STILL_RING, SK_W_LOWS_STILL_RING, SK_W_HIGHS_STILL_RING);
-      if (!on) s_a.nub = I_UNDO;
+      uint8_t side;
+      int32_t to;
+      bool muted = st_mute(&side, &to) && (side == SK_MUTE_SIDE_ALL || side == it->side); // as it is now
+      if (muted && it->act == SK_MUTE_DO_MUTE) s_a.title = T(NOT_CHANGED_YET);
+      s_a.what = often ? repeat(it) : muted ? T(THEY_STAY_MUTED) : of_side(it->side, SK_W_ALL_ALERTS_STILL_RING, SK_W_LOWS_STILL_RING, SK_W_HIGHS_STILL_RING);
+      if (!ends(it)) s_a.nub = I_UNDO;
     }
     return;
   }
@@ -341,7 +354,7 @@ static __attribute__((noinline)) void answer(void) {
   } else {
     bool less = it->act == SK_MUTE_DO_LESS;
     s_a.icon = less ? I_LESS : I_BELL;
-    s_a.title = less ? T(REPEAT_LESS) : T(REPEAT_AS_USUAL);
+    s_a.title = repeat(it);
     s_a.what = it->side == SK_MUTE_SIDE_LOW ? T(LOWS) : T(HIGHS);
     if (less) {
       s_a.more = T(UNTIL_YOU_ARE_BACK_IN_RANGE);
@@ -476,7 +489,7 @@ void screen_alert(void) {
   p.icon = I_BELL;
   p.mark = -1;
   p.struck = 0;
-  const char *t = s_al.none || kind == SK_RING_K_NO_DATA ? T(NO_READINGS) : falling ? T(FALLING_FAST) : rising ? T(RISING_FAST) : level_word(view.v.level, true);
+  const char *t = alert_word();
   snprintf(p.t, sizeof p.t, "%s", t);
   parts(&p, 1, x, y, AT_MIDDLE, ROUND ? 2 * (x - CX + chord(y - 8)) - 14 : W - BAR - 8, FH, s_al.ink, s_al.ground, false);
   if (s_al.none) {

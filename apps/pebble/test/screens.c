@@ -349,6 +349,154 @@ static void not_done_is_said(void) {
   watch_goes(false);
 }
 
+// What waits is seen and taken back whatever else is missing: no payload, no source on the phone, another version
+static void whatever_is_missing(void) {
+  static const char *const pages[] = {"no payload", "no sensor", "another version"};
+  for (int page = 0; page < 3; page++) {
+    watch_empty();
+    watch_goes(false);
+    opens(false);
+    static uint8_t kept[SK_MESSAGE];
+    uint16_t kept_n = s_n;
+    memcpy(kept, s_p, s_n);
+    bool found = page != 1;
+    if (page == 2) { // the frozen part of the next version
+      s_p[0] = SK_VERSION + 1;
+      payload(NULL);
+      is("it says which to update", view.other || pb_data()->payload.v != SK_VERSION, true);
+    }
+    for (int i = 0; i < SK_CASES_N && !found; i++) {
+      static SkPayload q;
+      const SkCase *c = &SK_CASES[i];
+      if (c->profile != SK_PROFILE_APP) continue;
+      SkRead how = sk_read(c->b, c->n, c->profile, &q);
+      found = how == SK_OK && !q.g.on && q.sensor.s == SK_SENSOR_NONE;
+      if (!found) continue;
+      watch_clock = q.sent;
+      watch_gets((WatchPart[]){{SK_KEY_PAYLOAD, c->b, c->n}}, 1);
+      runs(50);
+    }
+    is(pages[page], found, true);
+    watch_goes(true);
+    int before = watch_asked;
+    presses("S");
+    if (page < 2) is("nothing waits: no list", st_top(), page ? NOW : QR);
+    is("nor a question out of reach", watch_asked, before);
+    presses(page == 1 ? "" : "B");
+    pb_send_entry(SK_ENTRY_K_CARBS, 50, watch_clock);
+    says("the page says what waits", "5g not logged yet");
+    presses("S");
+    ON("and Select opens the list", LIST);
+    says("with it", "5g not logged yet");
+    static Row r[ROWS_MOST];
+    if (page < 2) is("alone: there is nothing to choose from yet", st_rows(r), 1);
+    presses("S");
+    ON("its screen", WAITS);
+    presses("S");
+    is("taken back", st_top() == DONE && st.gone && !st_waits(), true);
+    presses("B");
+    if (page < 2) {
+      pb_send_entry(SK_ENTRY_K_CARBS, 50, watch_clock);
+      presses("S");
+      pb_send_cancel(pb_outbox()->items[0].id);
+      st_changed();
+      ON("a list whose last row has left closes", NOW);
+    }
+    memcpy(s_p, kept, s_n = kept_n);
+  }
+  watch_empty();
+  watch_goes(false);
+}
+
+// What waits says what is true of it
+static void true_words(void) {
+  static const struct {
+    uint8_t act;
+    const char *title, *what;
+  } mutes[] = {{SK_MUTE_DO_MUTE, "Not muted yet", "Lows still ring"},
+               {SK_MUTE_DO_UNMUTE, "Not unmuted yet", "Lows still ring"},
+               {SK_MUTE_DO_LESS, "Not changed yet", "Repeat less"},
+               {SK_MUTE_DO_USUAL, "Not changed yet", "Repeat as usual"}};
+  for (int i = 0; i < 4; i++) {
+    watch_empty();
+    watch_goes(true);
+    opens(false);
+    payload(NULL);
+    pb_send_mute(mutes[i].act, SK_MUTE_SIDE_LOW, i ? 0 : 30);
+    presses("S");
+    chooses(ROW_WAITS);
+    presses("S");
+    says("a mute that waits", mutes[i].title);
+    says("and how it is now", mutes[i].what);
+    says("out of reach: what sends it", "Open this app near your phone");
+    presses("B");
+  }
+
+  // the same while the phone has them muted
+  for (int act = SK_MUTE_DO_MUTE; act <= SK_MUTE_DO_UNMUTE; act++) {
+    watch_empty();
+    watch_goes(true);
+    opens(false);
+    payload(NULL);
+    ((PbData *)pb_data())->payload.st = (SkSt){SK_ST_PAUSED, SK_ST_SIDE_LOW, pb_data()->payload.sent + 600};
+    uint8_t side = 9;
+    int32_t until;
+    is("muted now", st_mute(&side, &until) && side == SK_MUTE_SIDE_LOW, true);
+    pb_send_mute(act, SK_MUTE_SIDE_LOW, act ? 0 : 60);
+    presses("S");
+    chooses(ROW_WAITS);
+    presses("S");
+    says("what waits while they are muted", act ? "Not unmuted yet" : "Not changed yet");
+    says("doesn't say that they ring", "They stay muted");
+    presses("B");
+  }
+
+  // the key that signs a dose hasn't come, with the phone right there
+  watch_empty();
+  watch_goes(false);
+  opens(false);
+  payload(NULL);
+  ((SkOutbox *)pb_outbox())->has_key = 0;
+  logs(SK_ENTRY_K_CARBS);
+  ON("without the key it isn't being sent", WAITS);
+  says("and it isn't the distance", "Waiting for your phone");
+  ((SkOutbox *)pb_outbox())->has_key = 1;
+  presses("BS");
+  chooses(ROW_WAITS);
+  presses("S");
+  ON("with it, it goes", SENDING);
+  answers(SK_SAID_SIG);
+  runs(50);
+  ON("another phone's key: at once", WAITS);
+  says("the same", "Waiting for your phone");
+  presses("B");
+
+  // an undo: of what the phone never answered for, and of what it has
+  watch_empty();
+  opens(false);
+  payload(NULL);
+  for (int stored = 0; stored < 2; stored++) {
+    logs(SK_ENTRY_K_CARBS);
+    if (stored) answers(SK_SAID_STORED);
+    runs(stored ? 50 : ANSWER_WITHIN_MS + 500);
+    presses("S");
+    runs(ANSWER_WITHIN_MS + 500);
+    says("an undo that waits", "Not undone yet");
+    says("and the dose", stored ? "is still logged" : "may be logged");
+    answers(SK_SAID_DONE);
+    presses("B");
+  }
+
+  // an alert's insulin on a phone that takes no entries
+  ((PbData *)pb_data())->payload.log.on = false;
+  st_rang(1 << SK_RING_K_HIGH);
+  runs(1100);
+  presses("S");
+  ON("the rest of the alert", REST);
+  says("grey has its reason", "This phone can't add treatments");
+  watch_empty();
+}
+
 // The first Pebble: every button ends what vibrates, and does its own thing
 static void one_page(void) {
   static const int buttons[] = {1, -1, 0};
@@ -493,6 +641,8 @@ int main(void) {
   lost_answers();
   not_done_is_said();
   one_page();
+  whatever_is_missing();
+  true_words();
   opens(false);
   payload(NULL);
 
@@ -536,6 +686,34 @@ int main(void) {
     presses("BB");
     is("and what they were at", st_top() == AMOUNT && st.tenths == a, true);
     presses("BBB");
+
+    // left, it is still on: the list leads back to it
+    st_rang(ring[0]);
+    runs(1100);
+    presses("B");
+    ON("left", NOW);
+    presses("S");
+    is("it stands first, and the row after it is chosen", row_of(ROW_ALERT) == 0 && st.sel == 1, true);
+    says("by its reason", "Very low");
+    presses("US");
+    ON("opened again", ALERT);
+    presses("SBB");
+    ON("the rest of it too, and back", LIST);
+    chooses(ROW_KIND);
+    static Row now[ROWS_MOST];
+    st_rows(now);
+    uint8_t kind = now[st.sel].i;
+    static uint8_t loud[SK_MESSAGE];
+    uint16_t loud_n = s_n;
+    memcpy(loud, s_p, s_n);
+    memcpy(s_p, calm, s_n = calm_n);
+    payload(NULL);
+    st_rows(now);
+    is("over: its row goes, the chosen kind stays chosen", row_of(ROW_ALERT) < 0 && now[st.sel].what == ROW_KIND && now[st.sel].i == kind, true);
+    memcpy(s_p, loud, s_n = loud_n);
+    watch_clock += 60;
+    payload(NULL);
+    presses("B");
 
     // rung again while they choose a dose from it: that dose is still there
     st_rang(ring[0]);

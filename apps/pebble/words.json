@@ -131,5 +131,7 @@
   "Another dose, log it": "Otra: registrar",
   "Falling": "Bajando",
   "Rising": "Subiendo",
-  "Steady": "Estable"
+  "Steady": "Estable",
+  "Not changed yet": "Aún sin cambiar",
+  "%s may be logged": "%s quizá registrada"
 }

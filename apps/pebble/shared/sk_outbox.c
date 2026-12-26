@@ -210,6 +210,7 @@ bool sk_outbox_cancel(SkOutbox *o, const uint8_t id[16], int32_t now, uint32_t s
   }
   if (it->what == SK_ASK_ENTRY) {
     it->what = SK_ASK_UNDO;
+    it->unsure = 1;
     if (it->wait == SK_WAIT_PERSON) it->wait = SK_WAIT_SEND;
   } else if (silences(it)) {
     it->act = it->act == SK_MUTE_DO_MUTE ? SK_MUTE_DO_UNMUTE : SK_MUTE_DO_USUAL;
