@@ -361,11 +361,46 @@ normal notification and says a Focus can hold it back.
   second, the cooldown, an app that records. The same request blocks an app's own sounds and vibrations of a notification's
   usage (`ZenModeHelper.applyRestrictions`); `USAGE_ALARM` gets through, and plays on the phone's speaker.
   - **`RingProof` is the one answer.** Every alert's sound is served by Sukrara (`AlertSoundProvider`), so System UI asking for
-    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone). For a sound the person
-    chose in Android's settings the sign is a new playback of its usage. No sign in 3 s (4 s for a chosen one; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
+    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone), and the only one (#431, below). For a
+    sound the person chose in Android's settings the sign is a new playback like it that outlasts a beep. No sign in 3 s (4 s for a chosen
+    one, and what has begun by then is listened to; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
     the channel's sound and vibration itself, once, by the choices it read right before the post (channel, Do Not Disturb,
     silent mode, volume, Sukrara's notifications). Android's sound after all: Sukrara's stops; and Android gets none for 10 s
     after Sukrara's was heard to its end.
+  - **Another app's beep is no alert (#431, 26 December 2026).** While an app listens through Google's recogniser Android withholds every
+    notification's sound, and the recogniser beeps as it starts and as it ends: an `AudioTrack` of `USAGE_NOTIFICATION_EVENT`, the usage of
+    an alert at notification volume, 0.3 to 0.7 s long, at any moment around the post (Android 14 and 16, Android's audio log). Until then
+    a new playback of the usage was proof for Sukrara's own sounds too, until System UI had asked once since the app's start, so that a
+    phone whose System UI never asks wouldn't ring twice. So the first alert after a start could stay silent, and with a sound chosen in
+    Android's settings any alert.
+    - *Sukrara's own sound:* only the asking counts, from the first ring on. Nothing is remembered: a phone where System UI asks needs no
+      memory for it, and one where it doesn't isn't known (AOSP 13 to 17 has one player,
+      [`NotificationPlayer`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/NotificationPlayer.java),
+      which opens the sound anew each time). There every alert would sound twice, some 2 s apart, which is heard and can be reported. Left out: to
+      remember that System UI asks (it changes nothing where an unknown phone is treated the same), and to learn that a phone never does
+      (what would teach it is a sound that nobody asked for, which is just what a beep beside a withheld alert is).
+    - *A sound chosen in Android's settings:* Android tells an app neither whose a playback is nor when a notification sounded. It tells
+      usage and content type, which are the channel's for Android's player (the recogniser's content type is music, the channel's
+      sonification); which playback is the same one as before (`AudioPlaybackConfiguration.equals`; on Android 13, where that also
+      compares the device, by its number in `toString`), and so how long it goes on. One counts
+      once it has gone on as long as the chosen sound lasts, or 1.4 s of a longer one; 0.9 s where Sukrara can't read the file. Sukrara goes
+      on listening while it asks Android Auto about a car, which takes up to 0.5 s just as Android's sound begins: not listened to, a sound
+      shorter than 1.9 s could ring twice. Guessed: that every app's beep is over by then; known are Google's. What still passes, and leaves
+      the alert silent: another app's sound with the same usage and content type that lasts as long, such as a clock's alarm beside a *Very
+      low*, or, where the chosen sound lasts only 0.3 to 0.7 s, a beep as long that says it is a notification's (Google's says music). What it
+      costs: a file of the person's own that is shorter than 0.9 s and that Sukrara can't read rings twice, by Android and 3 s later by
+      Sukrara; so can a short one on a phone so busy that Sukrara looks only about every 0.1 s, and any whose first 1.4 s the
+      person ends by opening the shade. The runtime waits up to 1.4 s longer for such a sound, and an answer in that time counts as given
+      before it sounded: another alert of the same moment then rings by itself within a minute.
+    - *Sukrara's own sound for an earlier alert*, which a slow phone lets out only now, is a new alarm sound as well and no sign either (#377). On
+      such a phone a chosen alarm sound that Android does play in that moment may not be seen, and then rings twice.
+    - *Measured* (emulators on GitHub, each alert read from Android's audio log; another app that listens and beeps as Google's recogniser
+      does, and that one itself; a sound of Sukrara's, *System sound*, and chosen ones): beside a beep Android withheld the alert, and without
+      this 21 of 21 stayed silent and counted as rung on Android 14, 19 of 21 on 16 and on 17 (at the other two the beep came too late to
+      count). With it none did: Sukrara's own sound came 3 to 4 s after the post. With nobody listening each is heard once, also a chosen one of
+      0.3 s while a stand-in for Android Auto takes 0.4 s to answer (Android 13, 14 and 16).
+    - *Not measured:* before the first unlock and *Vibrate only when unlocked* (tests alone; the emulators sound in spite of that setting),
+      how long a real Android Auto takes, other makers' phones, and the beeps of other recognisers.
   - **The asking counts only with the sound in hand (#433, 26 December 2026).** For *System sound* `AlertSoundProvider` opened
     `content://settings/system/notification_sound`, which Android opens for no app
     ([`SettingsProvider.openFile`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java)),

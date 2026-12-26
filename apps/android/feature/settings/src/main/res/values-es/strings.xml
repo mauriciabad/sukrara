@@ -119,6 +119,7 @@
     <string name="st_shuffle_summary">Un sonido distinto del paquete cada vez</string>
     <string name="st_notification_settings">Ajustes de notificaciones</string>
     <string name="st_alerts_separate">Notificaciones de alerta separadas</string>
+    <string name="st_alerts_separate_keywords">reloj, smartwatch, Wear OS, Galaxy Watch, Pebble, Gravel, Gadgetbridge</string>
     <string name="st_alerts_separate_on">Cada alerta es también una notificación propia, aparte de la de glucosa. Los relojes y otros dispositivos conectados solo reciben estas</string>
     <string name="st_alerts_separate_off">Las alertas suenan en la notificación de glucosa. Los relojes y otros dispositivos conectados no la reciben</string>
     <string name="st_alerts_separate_suggested">Hay una app de reloj en este móvil: actívalo para que tu reloj reciba las alertas</string>

@@ -224,7 +224,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       with its arrow, never *138 …*; a decimal that can't fit a third drops a ring instead.
 - [ ] Settings › Alerts › *Separate alert notifications* (its icon a bell with a plus): on →
       a separate alert beside the glucose notification (ids 1000+), which carries no alert; its summary suggests it with
-      a watch app installed. Real watch (when one is paired): the separate alert buzzes the watch.
+      a watch app installed (Pebble: Q8b). Real watch (when one is paired): the separate alert buzzes the watch.
 
 ## Q5b Root status bar in a full row
 
@@ -434,6 +434,11 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
       reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
       / *16*.
+- [ ] Another app listens (#431; a real phone, a text dictated to a note): `ALERTS --es kinds low` as the first alert after Sukrara started,
+      a second one, and one with a sound for the low picked in Android's settings: `logcat -s SukraraDebug` says `SUKRARA` 3 to 5 s later,
+      heard once. Nobody listens: `ANDROID` and heard once each time, also with a picked sound shorter than a second, *Default notification
+      sound* (Android's settings) and *System sound* (Sukrara's). Once on a Samsung and once on a Xiaomi. With Android's *Vibrate only when
+      unlocked* on and the phone in use, dictating: `SUKRARA`, heard once (the emulator's Android 16 and 17 sound all the same).
 - [ ] *System sound* (#433): chosen for all alerts, then for one: *Play sound* and *Send a test alert* play the phone's notification sound,
       and an alert does, once. The same after another phone notification sound was chosen in Android's settings, and with that one at *None*: Sukrara's own.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
@@ -634,6 +639,23 @@ a tap on it opens its dialog.
       values('minimed',946684800,'suspended','low')"`: opens at once, memory stays low.
 - [ ] `adb shell am crash app.mauri.sukrara`: monitoring is back by itself within a minute; `files/crash/crash-*.txt`
       (device-protected) has the crash.
+
+## Q8b Alerts on a Pebble
+
+A Pebble paired with Pebble's own app or Gravel, that app with *notification access* and its default settings; no Wear OS or Samsung watch app on
+the phone. A follower or synthetic data, never a made-up low on a phone somebody relies on.
+
+- [ ] Settings › Alerts: *Separate alert notifications* says "A watch app is on this phone: turn this on so your watch gets the alerts"; turned on, a
+      test alert reaches the watch.
+- [ ] A low of 20 minutes that moves (*Low* repeats every 5 min): the watch buzzes once for each ring of the phone and has one *Low* only; in
+      between, the phone's notification follows the glucose and the watch doesn't buzz. Count both. The same on a flat low.
+- [ ] On the watch: *Mute 30 min*, *Mute 1 h* and *Remind less*, none of which offers "Ok, Yes, No". *Mute 30 min*: the watch says "Muted", the alert
+      leaves it without another buzz, and *Lows muted* with **Unmute** is on the phone. *Dismiss*: gone on the phone too, back at the next ring.
+- [ ] Back in range, muted on the phone, swiped away on the phone: each takes it off the watch.
+- [ ] Out of reach over a ring, then back: the next ring arrives.
+- [ ] The same with Gadgetbridge (any watch), the phone's screen off (with it on Gadgetbridge sends nothing, unless told to): one buzz for each ring.
+- [ ] Two alerts on one reading (*Low* and *Falling fast*), a few times: both are up on the phone and on the watch.
+- [ ] A Wear OS watch, when one is paired: does an alert posted again with `FLAG_LOCAL_ONLY` stay on it? (docs/36 §15.3)
 
 ## Q9 Translations
 

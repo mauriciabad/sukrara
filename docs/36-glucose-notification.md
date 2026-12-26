@@ -1004,3 +1004,67 @@ lost at a glance), always two metrics (drops a ring for every value), a fixed wi
 (`INotificationManager` as uid 0 to set the channel MIN or off: it changes the person's own channel behind Android's
 settings, and MIN also takes the value off the lock screen); *Nothing* in setup (setup shouldn't send the person out to
 Android's settings; Settings has it).
+
+## 15. Round 8: a watch whose app reads the notifications (#417)
+
+A Pebble got hardly any of Sukrara's alerts, and with *Separate alert notifications* it would have got too many. Read in the source on 2026-12-26:
+[Pebble's app](https://github.com/coredevices/mobileapp) `e806799`, [Gravel](https://github.com/david-cant-code/pebble-app-degoogled) `3aa9861`,
+[Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) `7ecb66f`. **Not tried on a watch.**
+
+### 15.1 What these apps do
+
+| | Pebble, Gravel ([`NotificationHandler`](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/notification/NotificationHandler.kt), the same rules) | Gadgetbridge ([`NotificationListener`](https://codeberg.org/Freeyourgadget/Gadgetbridge/src/branch/master/app/src/main/java/nodomain/freeyourgadget/gadgetbridge/externalevents/NotificationListener.java)) |
+|---|---|---|
+| Ongoing | Left out | Left out |
+| Posted again, changed | A new one: it buzzes, the old one stays beside it | A new one if its time (`when`) is later than the last one's of the app |
+| Posted again, the same title and text | **Dropped, also when it rang on the phone** | As above: the text isn't looked at |
+| *Alert only once*, the group's silence | Not looked at | Not looked at |
+| The phone's screen is on | Sent (`alwaysSendNotifications`, on) | **Not sent** (`notifications_generic_whenscreenon`, off; a switch in the app and per app) |
+| For this phone only (`FLAG_LOCAL_ONLY`) | Left out (a switch in the app sends them, off) | Left out (a switch per app, off) |
+| Buttons | Those made for a watch (`WearableExtender`), else the phone's; one that takes text gets "Ok, Yes, No, Call me, Call you later" | The same choice |
+| Removed on the phone | Every copy goes from the watch | Goes, unless the last post was for this phone only; then with the next removal of any other, such as the group's summary |
+
+So a 40-minute low that moves buzzed a Pebble at nearly every reading, one copy each, while a flat one buzzed **once and never again**, however
+often the phone rang. #417 asked for a text that stays the same between rings: that alone would have made every low a flat one.
+
+One thing in #417 is too strong: an alarm that may open full screen is its own notification for 10 s also without the setting (§9), so a very low did reach the watch, for those 10 s.
+
+### 15.2 Added
+
+| What | How | Why this way |
+|---|---|---|
+| The suggestion | `WatchApps`: also Pebble, Gravel, microPebble and Gadgetbridge (its nightly builds, Bangle.js's) | Only apps known to leave out ongoing notifications. **Left out**: Garmin Connect (a person found in 2018 that one ongoing notification [arrives and another doesn't](https://forums.garmin.com/forum/into-sports/garmin-connect-mobile-application/garmin-connect-mobile-android/1295231-all-smart-notifications-turned-on-in-latest-update-4-2/page5), and Sukrara has its own Garmin link), Zepp, Mi Fitness, Huawei Health, Fitbit (nothing found either way), Pebble's app of 2016 (closed source). The setting works for them all, and its summary says that watches don't get the glucose notification |
+| When the rest applies | One of these apps has *notification access* now (`WatchReaders`; Android tells it to any app, no permission) | Installed isn't used. No other phone's posts change by a byte |
+| Posts without sound stay on the phone | `FLAG_LOCAL_ONLY` | Android's own word for it, and the one thing both apps look at. The phone's notification keeps following the glucose |
+| A ring is a new notification | The last one is removed right before | A repeat that says the same reaches the watch, and there is never a second copy. Android takes a removal and the post after it in order, on one thread (13, 16 and main: `NotificationManagerService.scheduleCancelNotification`), and tells the apps that read them so |
+| Two rings on one reading | The second says it 1 ms later, also after a restart of the app (what is still up carries the last time) | Gadgetbridge drops one that isn't later; the header's age doesn't show it |
+| A ring with an older time than the last one's (a pump alarm says when it began; the reading that ends *No data* is a minute or two old over the internet) | It says the last one's time and 1 ms, and the phone shows no time for it until the next post without sound | Gadgetbridge would drop it, that low too. A wrong age on the phone would be worse than none |
+| Buttons for the watch | `WearableExtender`: *Mute 30 min*, *Mute 1 h* (the person's length and the next longer), *Remind less* | One press each. Marked as a mute, so a Pebble answers "Muted" |
+| A mute | The alert is removed, its note is for the phone only | The note would buzz the watch that was just told to be quiet. A length picked on the phone's own notification: Android (15 on) [doesn't let an app remove it](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/notification/NotificationManagerService.java) until it is posted again, so the alert leaves the watch a second later |
+| Settings' search | *Pebble*, *watch*, *Gadgetbridge*… find the row | Its title says nothing of a watch |
+
+The long lows of `AlertsOnAWatchTest`, told to doubles of both apps written from the rules above: 40 minutes that move, 8 rings: **37 buzzes and
+up to 9 copies on a Pebble before, 8 and 1 now**, the phone showing each reading; 30 flat minutes: one buzz for each ring, where only the first came through.
+
+An alarm that repeats now opens over the lock screen each time on these phones, as it does without the setting: Android opens only a notification it adds.
+
+### 15.3 Considered and left out
+
+- **The same text between rings** (#417's own way): see above; it also takes the glucose of now from the phone. **The long text kept still
+  under a short one that moves**: works on a Pebble only, by a rule nobody promised, and Gadgetbridge goes by the time.
+- **A second notification for the watch**, beside one for the phone: two of the same alert in the shade.
+- **The same for Wear OS and Samsung.** What a Wear OS watch does with an alert posted again for the phone only
+  [isn't documented](https://developer.android.com/training/wearables/notifications/bridger): it may take it away. So with one of their apps
+  installed nothing changes, also beside a Pebble app. To lift that, try it on a paired Wear OS watch (still open since §9).
+- **The alert again when the watch comes back into reach** (#417's fourth point). Sukrara would have to know that the watch came back, and that it had missed the ring:
+  - Bluetooth's own connection broadcast needs *Nearby devices*, which a follower was never asked for, and comes on every short drop;
+  - Android can't say whether the watch took a notification, so each of those would buzz again for an alert the person already had;
+  - what Pebble's app tells other apps about its connection belongs to PebbleKit Android 2, the link of [the Pebble round](https://github.com/mauriciabad/sukrara/issues/201), which also gets an answer per watch. A second way to
+    know it would be thrown away with it.
+  Without it the wait is at most one repeat: 5 min for low, very low and extremely high, 10 for very high, 15 for high, 30 for falling and rising fast, 60 for no data, unless the
+  person changed it. Only an alert set to ring once never comes again.
+- **The muted note on the watch, with *Unmute***: there is no way to show it there without a buzz.
+
+### 15.4 To try on a watch
+
+QA.md Q8b: one buzz for each ring over a low, the buttons, a mute from the watch, and what is left there afterwards.
