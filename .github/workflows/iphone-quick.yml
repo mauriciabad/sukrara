@@ -1,0 +1,60 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The iPhone app's fast answer while it is being written: does a branch compile, do its near tests pass, what do these pages look like. It
+# decides nothing: Checks does. Each run is a Mac that stays up as long as somebody asks, everything compiled and the simulator started
+# (tools/ci/iphone-quick/worker.py; how one asks: docs/DEVELOPMENT.md, iPhone). Three at most, one per place. GitHub gives us five Macs at a time.
+# It lives on the branch `ios-quick` and is started there: no other branch needs anything of it.
+name: iPhone quick
+run-name: "iPhone quick, ${{ inputs.kind }}, place ${{ inputs.place }}"
+on:
+  workflow_dispatch:
+    inputs:
+      place:
+        type: choice
+        options: ["1", "2", "3"]
+        required: true
+      kind: # xcode-27 machines are few; macos-26 ones come at once, but their Xcode 26 can't read the app's project
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
+  push: # only so that GitHub knows the workflow, which isn't on the default branch
+    branches: [ios-quick]
+    paths: [.github/workflows/iphone-quick.yml]
+permissions:
+  contents: write # refs/quick/…: questions taken and answered, never a branch
+concurrency:
+  group: iphone-quick-${{ inputs.place || github.sha }}
+jobs:
+  mac:
+    if: inputs.place
+    runs-on: ${{ inputs.kind }}
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ inputs.kind == 'macos-26' && '26.6' || '27.1' }}.app/Contents/Developer
+      TAKES: ${{ inputs.kind == 'macos-26' && 'tests' || 'tests pictures' }}
+      NSUnbufferedIO: "YES"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: quick
+          persist-credentials: false # worker.py signs by itself
+          sparse-checkout: |
+            tools/ci/iphone-quick
+            apps/ios
+      # the packages the app links, as `iphone` in checks.yml keeps them
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('quick/apps/ios/Package.resolved') }}
+          restore-keys: swiftpm-iphone-
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with: # what an answer's pictures are uploaded with; only GitHub's own steps get it
+          script: |
+            for (const k of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL"]) core.exportVariable(k, process.env[k])
+      - name: Answers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          env -u GH_TOKEN -u ACTIONS_RUNTIME_TOKEN quick/tools/ci/iphone-quick/prepare.sh > "$RUNNER_TEMP/prepare.log" 2>&1 &
+          python3 -u quick/tools/ci/iphone-quick/worker.py; cat "$RUNNER_TEMP/prepare.log"

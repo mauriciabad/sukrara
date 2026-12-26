@@ -1,0 +1,135 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The iPhone app's fast answer while it is being written, for one branch: do the tests' package and the near tests pass
+# (`tests`), does the Debug app build and what do these pages look like (`pictures`). It decides nothing: Checks does.
+# Started by hand, on the branch `ios-quick`, for the commit named: so every run finds what the runs before it kept
+# (GitHub keeps caches apart per branch), and a branch needs nothing of this. docs/DEVELOPMENT.md, iPhone.
+name: iPhone quick
+run-name: "${{ inputs.branch }} · ${{ inputs.what }} · ${{ inputs.id }}"
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Whose run it is (a newer one of the same branch and kind cancels it)
+        required: true
+      commit:
+        description: The commit
+        required: true
+      what:
+        type: choice
+        options: [tests, pictures]
+        default: tests
+      filter:
+        description: Tests to run (a regular expression as for `swift test --filter`; "none" only compiles, "all" is all but the restarts)
+        default: none
+      pages:
+        description: Pages, with spaces between ([scene:]page[:looks][?argument=value&…]; "build" only builds)
+        default: build
+      kotlin:
+        description: With Android's sharing engine
+        type: boolean
+        default: false
+      keep:
+        description: Keep what it compiled for the runs after it, unless there is one for this state of the Mac's Swift
+        type: boolean
+        default: false
+      id:
+        description: Who asked
+        default: by hand
+  # only so that GitHub knows the workflow without it being on the default branch
+  push:
+    branches: [ios-quick]
+    paths: [.github/workflows/ios-quick.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ios-quick-${{ inputs.branch || github.sha }}-${{ inputs.what }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  NSUnbufferedIO: "YES"
+  KEPT: xcode-27.1-1 # another number throws away what was kept
+jobs:
+  tests:
+    if: inputs.what == 'tests'
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .quick
+          sparse-checkout: tools/ci/ios-quick
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      # what another run compiled: whatever is the same in this commit isn't compiled again
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: apps/ios/.build
+          key: ios-quick-tests-${{ env.KEPT }}-${{ hashFiles('apps/macos/Sources/**', 'apps/macos/Tests/SukraraTesting/**', 'apps/ios/Package.resolved') }}
+          restore-keys: ios-quick-tests-${{ env.KEPT }}-
+      - run: python3 .quick/tools/ci/ios-quick/same-times.py
+      - name: Tests
+        env:
+          FILTER: ${{ inputs.filter }}
+          KOTLIN: ${{ inputs.kotlin && '1' || '' }}
+        run: .quick/tools/ci/ios-quick/tests.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tests
+          path: ${{ runner.temp }}/out
+          retention-days: 2
+          overwrite: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.keep && steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: apps/ios/.build
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
+  pictures:
+    if: inputs.what == 'pictures'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .quick
+          sparse-checkout: tools/ci/ios-quick
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      # what another run compiled: whatever is the same in this commit isn't compiled again
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: compiled
+        with:
+          path: ~/quick-app
+          key: ios-quick-app-${{ env.KEPT }}-${{ hashFiles('apps/macos/Sources/**', 'apps/macos/Tests/SukraraTesting/**', 'apps/ios/Package.resolved') }}
+          restore-keys: ios-quick-app-${{ env.KEPT }}-
+      - run: python3 .quick/tools/ci/ios-quick/same-times.py
+      - name: The app and its pages
+        env:
+          PAGES: ${{ inputs.pages }}
+          KOTLIN: ${{ inputs.kotlin && '1' || '' }}
+        run: .quick/tools/ci/ios-quick/pictures.sh "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/out
+          retention-days: 2
+          overwrite: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.keep && steps.compiled.outputs.cache-hit != 'true'
+        with:
+          path: ~/quick-app
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
