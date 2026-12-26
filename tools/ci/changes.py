@@ -58,7 +58,7 @@ ANDROID_IN_WINDOWS = ["apps/android/" + m for m in (
     "gradle/")]
 # whom the walk of the sources asks (LogicSourceWalkTests), and the logic's own tests
 MADE_UP_SERVERS = ["tools/" + d + "/" for d in ("librelinkup-probe", "dexcom-share-fake", "nightscout-fake", "carelink-probe",
-                                                "easyview-fake", "juggluco-fake", "relay")]
+                                                "easyview-fake", "juggluco-fake", "tidepool-fake", "relay")]
 WINDOWS_TEXTS = ["apps/windows/" + f for f in ("CHANGELOG.md", "README.md", "PORTING.md", "PARITY.md", "RELEASE.md", "twins.json")]
 MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Package.swift", "Package.resolved", "Sources/SukraraCore/", "Sources/SukraraAlerts/", "Sources/SukraraGraph/",

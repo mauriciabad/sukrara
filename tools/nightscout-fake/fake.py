@@ -7,7 +7,7 @@
     python3 tools/nightscout-fake/fake.py [--port 8773]
 
 Listens on this computer's loopback only and answers the calls Sukrara makes (API v1 entries, treatments, devicestatus,
-profile/current; v2 the token exchange) in Nightscout's shapes (contracts/sources/nightscout). Two sites:
+profile/current; v2 the token exchange; what is uploaded to them) in Nightscout's shapes (contracts/sources/nightscout). Two sites:
 http://127.0.0.1:8773 and http://127.0.0.1:8773/other, another person's. The glucose is the debug SYNTHETIC source's
 curve (130 ± 85 mg/dL over 3 hours), a reading every 5 minutes; a closed loop on a Dana pump (AndroidAPS) with its
 microboluses and basal, one meal in the last hours, and a sensor started 3 days ago.
@@ -16,7 +16,7 @@ Tokens: `sukrara-0123456789abcdef` reads and writes, `reader-0123456789abcdef` o
 `made-up-secret`. Without one the site can be read as long as `open` is 1. Every request is logged, never a token.
 
 Change what it answers while it runs, `curl 'http://127.0.0.1:8773/_fake?key=value&…'` (`/_fake` alone shows them, with
-the requests counted and what was sent to it):
+the requests counted and what was sent to it: `log` its treatments, `sent` how often each entry of glucose came):
   open       1 = anyone can read it (Nightscout's default); 0 = only with a token
   read       ok | refused (the token was taken away) | ratelimit | down | notfound (some other website)
   glucose    off = no readings at all; on (default)
@@ -83,6 +83,11 @@ def entries(other: bool, since: float, until: float, count: int) -> list[dict]:
     return out
 
 
+def uploaded(other: bool, since: float, until: float) -> list[dict]:
+    """What was sent to it, one for each identifier as Nightscout keeps them."""
+    return [d for d in SENT[other].values() if since <= d["date"] / 1000 <= until]
+
+
 def doc(kind: str, t: float, **more) -> dict:
     made = str(uuid.uuid5(uuid.NAMESPACE_URL, f"fake-nightscout:{kind}:{int(t)}"))
     return {"_id": made.replace("-", "")[:24], "identifier": made, "eventType": kind, "created_at": iso(t),
@@ -105,6 +110,8 @@ def the_loop(since: float, until: float) -> list[dict]:
 
 
 # what people logged, per site
+SENT: dict[bool, dict[str, dict]] = {False: {}, True: {}}
+BATTERY: dict[bool, list[dict]] = {False: [], True: []}
 LOGGED: dict[bool, list[dict]] = {
     other: [
         doc("Meal Bolus", START - (5400 if other else 4200), insulin=3.0 if other else 4.5, carbs=30 if other else 45,
@@ -203,16 +210,27 @@ class Handler(BaseHTTPRequestHandler):
             for d in sent:
                 d.setdefault("_id", uuid.uuid4().hex[:24])
                 d["created_at"] = iso(epoch(d["created_at"]))
-            LOGGED[self.other] += sent
+            known = {d.get("identifier") for d in sent} - {None}
+            LOGGED[self.other] = [d for d in LOGGED[self.other] if d.get("identifier") not in known] + sent
             return self.answer(200, sent)
+        if self.command == "POST" and path.rstrip("/") == "/api/v1/entries":
+            for d in json.loads(body):
+                times = SENT[self.other].get(d["identifier"], {}).get("times", 0)
+                SENT[self.other][d["identifier"]] = {**d, "times": times + 1}
+            return self.answer(200, [])
+        if self.command == "POST" and path.rstrip("/") == "/api/v1/devicestatus":
+            BATTERY[self.other] += json.loads(body)
+            return self.answer(200, [])
         if self.command == "DELETE" and path.startswith("/api/v1/treatments/"):
             return self.answer(200, {"n": forget(path.rsplit("/", 1)[1]), "ok": 1})
         if self.command != "GET":
             return self.answer(405, "")
         if path == "/api/v1/entries/sgv.json":
             since = float(query.get("find[date][$gte]", "0")) / 1000
-            until = float(query.get("find[date][$lt]", "inf")) / 1000
-            return self.answer(200, entries(self.other, max(since, time.time() - 14 * 86400), until, count))
+            until = float(query.get("find[date][$lt]", query.get("find[date][$lte]", "inf"))) / 1000
+            mine = [{k: v for k, v in d.items() if k != "times"} for d in uploaded(self.other, since, until)]
+            made = entries(self.other, max(since, time.time() - 14 * 86400), until, count)
+            return self.answer(200, sorted(made + mine, key=lambda d: d["date"], reverse=True)[:count])
         if path == "/api/v1/treatments.json":
             now = time.time()
             # as Nightscout: four days back when the question has no time
@@ -220,7 +238,8 @@ class Handler(BaseHTTPRequestHandler):
             docs = list(LOGGED[self.other])
             if STATE["pump"] != "off":
                 docs += the_loop(max(since, now - 2 * 86400), newest_uploaded())
-            docs = [d for d in docs if epoch(d["created_at"]) >= since]
+            until = epoch(query["find[created_at][$lte]"]) if "find[created_at][$lte]" in query else math.inf
+            docs = [d for d in docs if since <= epoch(d["created_at"]) <= until]
             for key in ("eventType", "identifier"):
                 if f"find[{key}]" in query:
                     docs = [d for d in docs if d.get(key) == query[f"find[{key}]"]]
@@ -247,7 +266,10 @@ class Handler(BaseHTTPRequestHandler):
             if k == "stopped":
                 KEEP["stoppedAt"] = time.time() if v[0] == "1" else None
             STATE[k] = v[0]
-        return self.answer(200, {**STATE, "requests": KEEP["requests"], "log": LOGGED[False], "otherLog": LOGGED[True]})
+        return self.answer(200, {**STATE, "requests": KEEP["requests"], "log": LOGGED[False], "otherLog": LOGGED[True],
+                                 "sent": {str(d["date"]): d["times"] for d in SENT[False].values()},
+                                 "devices": sorted({d["device"] for d in SENT[False].values()}),
+                                 "battery": [d["uploader"]["battery"] for d in BATTERY[False]]})
 
 
 def forget(document: str) -> int:
