@@ -392,9 +392,11 @@ final class LiveLogic: Logic {
             // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
             // source's, is from before the app was opened: no data counts from it, nothing rings about it. Of a source that hasn't
             // delivered since it started, no data counts from that start: a sensor scanned again gets its 20 minutes
-            // (forgotten and scanned again, one that No Readings would have rung about by now is no longer of now)
+            // (forgotten and scanned again, one that No Readings would have rung about by now is no longer of now; Sukrara started
+            // again after a scan, the rules know themselves what was up at it)
             let age = now.timeIntervalSince(newest.t)
-            let isNow = kind == .sensor && age <= 15 * 60 && (goesOn || age < alerts.noDataAfter)
+            let isNow =
+                kind == .sensor && age <= 15 * 60 && (goesOn || alerts.resumesSource || age < alerts.noDataAfter)
             if goesOn || isNow { alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow) }
         }
     }

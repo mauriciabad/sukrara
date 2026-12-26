@@ -764,6 +764,47 @@ struct LiveLogicTests {
         #expect(world.notifier.lines.contains("-level"))
     }
 
+    /// iOS starts Sukrara again after the scan and before the first value, later than No Readings would have rung without the scan:
+    /// the very low that is up goes on in its rhythm all the same, in iOS's plan too.
+    @Test func scannedAgainAndEndedAVeryLowRingsOn() async {
+        var rules = AlertSettings()
+        rules[.noData].threshold = 10
+        let world = await silent(for: 8, last: 50, rules)
+        let low = world.clock.now.addingTimeInterval(-8 * 60)
+        await scannedAgain(world)
+        await world.pass(minutes: 3)
+        #expect(world.notifier.rang == ["very_low", "very_low", "very_low"])
+        world.endAndMakeAgain()
+        world.logic.alerts.plansAhead = true
+        await world.start()
+        #expect(world.notifier.rang.count == 3)
+        #expect(world.notifier.ahead.prefix(2).map(\.at) == [15, 18].map { low.addingTimeInterval($0 * 60) })
+        world.notifier.clearLines()
+        await world.pass(minutes: 5)
+        #expect(world.notifier.rang == ["very_low"])
+        await world.pass(minutes: 3)
+        #expect(world.notifier.rang == ["very_low", "no_data"])
+    }
+
+    /// The same once No Readings had taken its place: it doesn't come back with the scan, nor with the start after it.
+    @Test func scannedAgainAndEndedAVeryLowThatWasOverStaysOver() async {
+        var rules = AlertSettings()
+        rules[.noData].threshold = 10
+        let world = await silent(for: 12, last: 50, rules)
+        #expect(world.notifier.rang.last == "no_data")
+        await scannedAgain(world)
+        let scan = world.clock.now
+        await world.pass(minutes: 2)
+        world.notifier.clearLines()
+        world.endAndMakeAgain()
+        world.logic.alerts.plansAhead = true
+        await world.start()
+        #expect(world.notifier.lines.isEmpty && world.seen.alerts.active.isEmpty)
+        #expect(world.notifier.ahead.first?.at == scan.addingTimeInterval(10 * 60))
+        await world.pass(minutes: 9)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
     /// Forgotten and scanned again within 15 min, with No Readings under 15: the last reading of before never rings it, not for a
     /// moment before the scan's own word is told either.
     @Test(arguments: [120, 50]) func forgottenAndScannedWithinTheQuarter(last mgdl: Int) async {
