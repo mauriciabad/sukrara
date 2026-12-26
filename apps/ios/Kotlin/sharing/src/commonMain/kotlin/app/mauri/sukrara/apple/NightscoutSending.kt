@@ -4,6 +4,7 @@
 package app.mauri.sukrara.apple
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
@@ -14,6 +15,7 @@ import app.mauri.sukrara.integrations.nightscout.NsPageState
 import app.mauri.sukrara.integrations.nightscout.NsSaved
 import app.mauri.sukrara.integrations.nightscout.NsState
 import app.mauri.sukrara.integrations.nightscout.NsTestResult
+import app.mauri.sukrara.integrations.nightscout.site.NightscoutSite
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -59,7 +61,12 @@ class NightscoutSending internal constructor(
         this(web, files, secrets, histories, failed, tell, SystemClock)
 
     private val turns = Turns("nightscout")
-    private val whose = Whose(histories)
+
+    // what came from the site that is sent to doesn't go back there, also once something else is read
+    private val whose: Whose =
+        Whose(histories) {
+            it.kind == SourceKind.Nightscout.id && (it.site.isEmpty() || NightscoutSite.same(it.site, uploader.settingsFlow.first().url))
+        }
     private val state = KeptState(files, "nightscout-upload", NsState.serializer(), NsState())
     private val sensor = MutableStateFlow<CurrentSensor?>(null)
 
@@ -68,7 +75,7 @@ class NightscoutSending internal constructor(
     private val newest = MutableStateFlow(0L)
     private var battery: Pair<Int, Boolean>? = null
 
-    private val uploader =
+    private val uploader: NightscoutUploader =
         NightscoutUploader(
             KeptSettings(files, "sendingNightscout"),
             SwiftSecrets(secrets),
@@ -82,7 +89,8 @@ class NightscoutSending internal constructor(
             clock,
             Dispatchers.IO,
             failed,
-            sourceSite = source,
+            whose.hold,
+            source,
         )
 
     init {
@@ -91,11 +99,11 @@ class NightscoutSending internal constructor(
     }
 
     /** Whose glucose is open from here on ([Whose.opens]); null = nobody's. [site]: the Nightscout site it comes from, if it does. */
-    fun history(id: String?, isYours: Boolean, kind: String, reader: String, site: String?) =
+    fun history(id: String?, isYours: Boolean, kind: String, reader: String, site: String?, before: List<Earlier> = emptyList()) =
         turns.next {
             // before the history: the site must never get back what it gave
             source.value = site
-            whose.opens(id, isYours, kind, reader)
+            whose.opens(id, isYours, kind, reader, before)
             newest.value = 0
         }
 

@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@'s log" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de %@"
+          }
+        }
+      }
+    },
     "1 gram of carbs" : {
       "localizations" : {
         "es" : {
@@ -87,6 +97,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir tratamiento, que abre Sukrara"
+          }
+        }
+      }
+    },
+    "Ask Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta a Siri"
+          }
+        }
+      }
+    },
+    "Ask for past glucose or treatments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar glucosa o tratamientos pasados"
+          }
+        }
+      }
+    },
+    "Ask for your glucose now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar tu glucosa de ahora"
           }
         }
       }
@@ -181,6 +221,36 @@
         }
       }
     },
+    "How many grams of carbs?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuántos gramos de hidratos?"
+          }
+        }
+      }
+    },
+    "How many units of long-acting insulin?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuántas unidades de insulina lenta?"
+          }
+        }
+      }
+    },
+    "How many units of rapid insulin?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuántas unidades de insulina rápida?"
+          }
+        }
+      }
+    },
     "In iPhone's Settings, under Action Button, choose Controls or Shortcut." : {
       "localizations" : {
         "es" : {
@@ -267,6 +337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrar hidratos o insulina"
+          }
+        }
+      }
+    },
+    "Log with Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar con Siri"
           }
         }
       }
@@ -391,6 +471,16 @@
         }
       }
     },
+    "Or rapid insulin, or long-acting insulin. Siri asks how much, and saves it once you say yes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O insulina rápida, o insulina lenta. Siri te pregunta cuánto y lo guarda cuando dices que sí."
+          }
+        }
+      }
+    },
     "Rapid insulin" : {
       "localizations" : {
         "es" : {
@@ -451,32 +541,12 @@
         }
       }
     },
-    "Saves insulin or carbs you took, once you have said yes. With nothing filled in it asks what you took." : {
+    "Saves insulin or carbs you took, once you have said yes. With nothing filled in it asks which and how much." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda la insulina o los hidratos que has tomado cuando dices que sí. Sin nada rellenado, te pregunta qué apunta."
-          }
-        }
-      }
-    },
-    "Say to Siri" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dile a Siri"
-          }
-        }
-      }
-    },
-    "Siri always asks before it saves. Apple's Siri hears you; this iPhone works out the amounts." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri siempre pregunta antes de guardar. Te oye Siri, de Apple; las cantidades las saca este iPhone."
+            "value" : "Guarda la insulina o los hidratos que has tomado cuando dices que sí. Sin nada rellenado, te pregunta qué y cuánto."
           }
         }
       }
@@ -491,22 +561,22 @@
         }
       }
     },
-    "Siri asks what you took. Say, for example: 18 long-acting and 4 rapid." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri te pregunta qué apunta. Di, por ejemplo: 18 de lenta y 4 de rápida."
-          }
-        }
-      }
-    },
     "Siri, Control Center, Action button" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siri, centro de control, botón de acción"
+          }
+        }
+      }
+    },
+    "Sukrara shows another log now than when you typed this. Log it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara muestra ahora otro registro que cuando escribiste esto. Regístralo otra vez."
           }
         }
       }
@@ -561,12 +631,52 @@
         }
       }
     },
+    "The average, the time in range and the lows. Also today, yesterday, or the last 7, 14, 30 or 90 days." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La media, el tiempo en rango y las bajas. También hoy, ayer o los últimos 7, 14, 30 o 90 días."
+          }
+        }
+      }
+    },
+    "The insulin and carbs of the last 24 hours, with their totals." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La insulina y los hidratos de las últimas 24 horas, con sus totales."
+          }
+        }
+      }
+    },
+    "The log of the person you follow" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El registro de la persona a la que sigues"
+          }
+        }
+      }
+    },
     "The other insulin has that same amount. Is it one of them, or both?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
+          }
+        }
+      }
+    },
+    "The value, its trend and how old it is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor, su tendencia y de hace cuánto es."
           }
         }
       }
@@ -617,6 +727,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dos cantidades del mismo tipo. Di una"
+          }
+        }
+      }
+    },
+    "Type only the grams, for example 15" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe solo los gramos, por ejemplo 15"
+          }
+        }
+      }
+    },
+    "Type only the units, for example 4" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe solo las unidades, por ejemplo 4"
           }
         }
       }
@@ -676,17 +806,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Qué apunto?"
-          }
-        }
-      }
-    },
-    "What you took" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que has tomado"
+            "value" : "¿Qué has tomado?"
           }
         }
       }
@@ -801,12 +921,32 @@
         }
       }
     },
-    "“Log in Sukrara”" : {
+    "“Glucose last night in Sukrara”" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Apunta en Sukrara»"
+            "value" : "«Glucosa anoche en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Last treatments in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Últimos tratamientos en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Log carbs in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Apunta hidratos en Sukrara»"
           }
         }
       }
@@ -817,6 +957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«Deshaz lo último en Sukrara»"
+          }
+        }
+      }
+    },
+    "“What's my glucose in Sukrara?”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«¿Cuál es mi glucosa en Sukrara?»"
           }
         }
       }

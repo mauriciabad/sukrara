@@ -3415,6 +3415,35 @@ reachable from Help, the right-click menu and Settings › General. *Window open
 
 **States and exits**: *Speaking* (a few seconds): ends by itself; asking again stops it at once (Android: the shortcut again; Mac: the menu item, ⌃⇧⌘G or the VoiceOver action again; with VoiceOver, Control stops VoiceOver's speech as always); volume keys lower it. *No voice for the language* (Android): the toast says so and where to add one; nothing else changes. *Shortcut keys off* (Mac): Settings › General switch back on; the right-click menu item and the VoiceOver action keep working meanwhile. *Keys taken by another app* (Mac): the switch shows on but the system gives the keys to that app; turn it off, Read Glucose Aloud stays in the menu. The Android shortcut is the launcher's: unpin it or ignore it; nothing in Sukrara changes. All of it reachable with TalkBack / VoiceOver (the icon's actions, the menu, the status item's action).
 
+## Asking from AI apps, Spotlight and Shortcuts (Mac)
+
+- Why (#200, docs/69): "how is my glucose?", "how was the night?" or "what did I log today?" asked in the app somebody already has open, in
+  their own words. People ask far more than they log, and gave up assistants that said an old value as if it were new, so every answer says
+  its age and whose glucose it is. **Asking only**: nothing here logs, changes or mutes.
+- **AI apps** (Settings › Assistants, off at first): ChatGPT with Codex, Claude, Claude Code and any other app on this Mac that takes MCP
+  servers. The switch names whose glucose it is and says what they can read, that it goes to the company behind the app, and that they can get it wrong. The Mac doesn't
+  ask whose glucose it shows, so a source that names nobody is named itself (*Glucose from Dexcom Share*).
+  - *Claude*: *Connect…* opens a small extension file in Claude, *Install* there ends it. *ChatGPT*: *Connect…* asks for the folder
+    `.codex` (the App Store version may write only where the person says) and adds Sukrara's table to its `config.toml`; ChatGPT is opened again. It reads that file for tasks that run on this Mac (Work, Codex); a chat in OpenAI's cloud doesn't reach the Mac, and the row says so. *Another
+    app*: a name, then a command for Claude Code or JSON on the clipboard.
+  - Each has a secret of its own; Sukrara keeps only its hash (`assistants.json`), and shows when it last asked. *Disconnect* ends it at once, also for a question being worked out. The file for Claude goes once Claude has asked, after ten minutes, or when Sukrara quits.
+- **How it runs**: the AI app starts `Contents/Helpers/SukraraMCP` (both versions), which speaks MCP over stdin and stdout (with the handshake, to 2025-11-25, and
+  without, 2026-07-28) and passes each question to the open Sukrara over a Unix socket in the App Group container. No port on any network, so no web page and no other user of the Mac reaches it. Questions are taken one at a time on a thread of their own, a second at most for whoever says nothing: nobody can hold up Sukrara and its alerts. The helper is
+  sandboxed with the App Group alone: no network, no files. Sukrara answers only a known secret. A program that runs with the person's full rights could read a
+  secret in another app's settings, as it could read much else of theirs: the secret says who asks and ends one app without the others.
+- **The answers** (`AssistantAnswer`; contracts/assistants `actions.json` for the questions, `answers.json` word for word, English and Spanish) are finished sentences with numbers
+  worked out by the code that draws them elsewhere: the spoken sentence and when it was measured; a period's average, time in range, lowest and highest with their times, lows of 15 min or longer
+  and how much of it has readings (the Glucose Report's numbers); the insulin and carbs logged in up to 72 h with their totals. *Last night* is THE night window. Never *Take insulin* or anything else to do, never a site's address,
+  never a note (someone's free text could give the AI orders), and a name is its first line.
+- **No value** (no reading for 20 min, warming up, nobody followed, nothing read yet, Sukrara closed, the switch off, disconnected): the tool fails and says why, without a glucose. Sukrara isn't opened by an AI app.
+- **Spotlight and Shortcuts**: *Glucose now*, *Glucose over a period* and *Last treatments* (`SukraraIntents`), always there: the answer stays on the Mac unless the
+  person asks through Siri or their own shortcut sends it on, so they need no switch. They open Sukrara when it is closed. No App Shortcuts: Apple's guidelines say the Mac has none. `Bundle/intents.sh` writes the metadata Xcode would.
+- Tests: `AssistantAnswerTests`, `AssistantProtocolTests`, `AssistantsTests`. A debug dev run listens only in the folder `SUKRARA_ASK` names.
+
+**States and exits**: *Off* (at first, nothing listens) → the switch. *On, nothing connected* → *Connect…*, or the switch. *Connected, hasn't asked yet* / *Last asked …* → *Disconnect*, also with the
+switch off; connecting again ends the secret before. *Claude waits for Install*, *ChatGPT has to be opened again*: said on the row, *Disconnect* leaves it. *Couldn't start* → open Sukrara again. *Connect…* is greyed with its reason: the
+switch off, the app not on this Mac, Sukrara outside Applications. The AI app is told each of these too, with where to change it. All of it by keyboard and VoiceOver.
+
 ## Trend arrow
 
 Where glucose is heading, worked out from the readings (#204; the math and its numbers: [docs/34](34-trend.md); the
@@ -6502,7 +6531,11 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
   with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
   follower's page says how to check it together (the time of the last reading).
-- **Not here**: upload interval.
+- **Upload Interval** (under the switch; `UploadIntervalView`, `KeptSharing.every`, Android's `RelayPolicy`): *Every reading*, 5, 15, 30 min, 1 h, or 1 to 240 min
+  typed. With an interval the relays get this hour's readings together; alerts go at once, and over Bluetooth every reading. The page says that what a
+  follower's phone alerts of by itself comes later then, and from 20 min on that it may warn that no readings come. The iPhone is awake for no longer
+  than it takes to know that nothing goes out yet. A settings file carries it (Android's too), and whether a very low without an answer is told, here and to
+  followers; that these get quieter is said before *Use*. The switches of sharing are in no file.
 
 **States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
 again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
@@ -7018,14 +7051,19 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
 (docs/69-assistants.md).
 
 - **On an alert's notification**: touch and hold it, *Log Carbs* (a low, falling fast) or *Log Rapid Insulin* (a high, rising fast), and type
-  the amount. A number of grams is saved with *Save Carbs*. Insulin, and any sentence (*20 carbs and 3 rapid*), is asked for once more: *Save 4u
-  rapid insulin?*, with the time and what goes quiet. Its time is when it was typed, however late the yes comes.
-- **Siri, Shortcuts, Spotlight, the Action button**: *"Log in Sukrara"* → *What did you take?* → *18 long-acting and 4 rapid* → Siri says it
-  back and asks → *Yes*. Siri can't take two amounts in a phrase, so it is two turns. In Shortcuts each amount has a field of its own, and the shortcut
-  asks all the same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
-- **Nothing is guessed, and nothing is saved before a yes**: a sentence with a word that the rules can't explain, a question, a plan, a *no* or a
-  correction isn't saved, and it says why. An amount that isn't this person's usual, or is that of their other insulin, is named in the
-  question.
+  the number. Grams of carbs are saved with *Save Carbs*. Insulin, and an unusual amount, is asked for once more: *Save 4u rapid insulin?*, with
+  the time and what goes quiet. Its time is when it was typed, however late the yes comes. The alert goes on until something is saved: it is
+  back without a sound, and rings again as before.
+- **Siri, Shortcuts, Spotlight, the Action button**: *"Log carbs in Sukrara"* (or rapid insulin, or long-acting insulin) → *How many grams of carbs?* →
+  *Save 45 grams of carbs?* → *Yes*. One kind at a time by voice. In Shortcuts each amount has a field of its own, and the shortcut asks all the
+  same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
+- **Nothing is guessed, and nothing is saved before a yes** that names kind and amount in full. **No sentence is read anywhere** (*18 long-acting and
+  4 rapid*): the rules for it got some wrong and called them clear, so they are off in every build (`QuickLog.readsSentences`) until they were
+  reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
+  too, and a question that waited while Sukrara went over to another log saves nothing.
+- **Asking**: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last treatments in
+  Sukrara"*: the Mac's actions and answers ([Asking from AI apps](#asking-from-ai-apps-spotlight-and-shortcuts-mac)), from the card, the Glucose
+  Report's readings and the log, with the age and, for somebody you follow, their name. No value → why, and no glucose.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min*, with *Undo*. The newest replaces the one before. In
   Sukrara *Undo* is under the log's title too.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
@@ -7033,14 +7071,15 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   you follow their name comes first.
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
-- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment* asks for Face ID or the code. The rule is the Lock Screen's: what it
+- **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment*, a past period and the last treatments ask for Face ID or the code. The rule is the Lock Screen's: what it
   shows anyway, anybody there can ask for. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
-- **Not seen yet**: Siri itself, the controls on a locked iPhone, the voice with the app in the background.
+- **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background.
+- Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`.
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again
 there, or a tap for the form. *Saved* → *Undo* on it, on Siri's answer, by *"Undo in Sukrara"*, or in the log. *It couldn't be stored* → the question
-stays, *Save* tries again. *Siri asks what you took* → say it, or cancel Siri. *Speaking* → it ends by itself, or press the control again.
+stays, *Save* tries again. *Siri asks which, or how much* → say it, or cancel Siri: nothing is saved. *Speaking* → it ends by itself, or press the control again.
 
 ## Live Activity and widgets (iPhone)
 

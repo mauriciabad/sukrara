@@ -3,25 +3,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppIntents
 import SukraraCore
+import SukraraIntents
 import SwiftUI
 
 // `log` and `undo_last` of contracts/assistants/actions.json for Siri, Shortcuts, the Action button and Spotlight: their names,
 // options and limits (`SiriTextsTests`). They run with the iPhone locked, as an alert's text field does; every one is asked
-// about first. `correct_last` waits for the rules (a correction logs nothing yet).
+// about first. Each amount is a field of its own that names its kind: nothing here reads a sentence (`QuickLog.readsSentences`), and
+// `correct_last` isn't here for the same reason.
 
 struct LogTreatmentIntent: AppIntent {
     static let title = LocalizedStringResource("Log a treatment", table: "Siri")
     static let description = IntentDescription(
         LocalizedStringResource(
-            "Saves insulin or carbs you took, once you have said yes. With nothing filled in it asks what you took.",
+            "Saves insulin or carbs you took, once you have said yes. With nothing filled in it asks which and how much.",
             table: "Siri"))
     static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
-    /// One sentence: Siri can't take two amounts in a phrase.
-    @Parameter(
-        title: LocalizedStringResource("What you took", table: "Siri"),
-        requestValueDialog: IntentDialog(LocalizedStringResource("What did you take?", table: "Siri")))
-    var sentence: String?
     @Parameter(
         title: LocalizedStringResource("Rapid insulin", table: "Siri"), controlStyle: .field, inclusiveRange: (0.1, 100)
     )
@@ -36,10 +33,15 @@ struct LogTreatmentIntent: AppIntent {
         title: LocalizedStringResource("Minutes ago", table: "Siri"), default: 0, controlStyle: .field,
         inclusiveRange: (0, 720))
     var minutesAgo: Int
+    /// What a phrase names, *Log carbs in Sukrara*: then Siri asks for that amount. In Shortcuts each kind has its field instead, so the
+    /// summary leaves it out.
+    @Parameter(
+        title: LocalizedStringResource("Kind", table: "Assistants"),
+        requestValueDialog: IntentDialog(LocalizedStringResource("What did you take?", table: "Siri")))
+    var kind: AssistantKind?
 
     static var parameterSummary: some ParameterSummary {
         Summary("Log \(\.$rapid) of rapid, \(\.$long) of long-acting insulin, \(\.$carbs) of carbs", table: "Siri") {
-            \.$sentence
             \.$minutesAgo
         }
     }
@@ -56,46 +58,36 @@ struct LogTreatmentIntent: AppIntent {
                 acceptAlternatives: [LocalizedStringResource("Yes, save it", table: "Siri")],
                 denyLabel: LocalizedStringResource("Don't Save", table: "Siri"),
                 denyAlternatives: [LocalizedStringResource("No, don't save it", table: "Siri")]),
-            dialog: "\(QuickWords.askAloud(doses, now: now))"
+            dialog: "\(QuickWords.askAloud(doses, whose: quick.whose, now: now))"
         ) {
-            DosesView(entries: doses.map(\.entry), line: quiets)
+            DosesView(entries: doses.map(\.entry), whose: quick.whose, line: quiets)
         }
         switch await quick.save(doses) {
         case .success(let change):
             return .result(
                 dialog: "\(QuickWords.savedAloud(change.entries, quiets: quiets))",
-                snippetIntent: LoggedIntent(ids: change.entries.map(\.id), line: quiets))
+                snippetIntent: LoggedIntent(
+                    ids: change.entries.map(\.id),
+                    line: [quick.whose, quiets].compactMap(\.self).joined(separator: "\n")))
         case .failure(let failure): throw NotDone(Words.title(failure.problem) + ". " + Words.text(failure.problem))
         }
     }
 
     @MainActor private func doses(_ quick: QuickLog) async throws -> [Dose] {
-        if rapid != nil || long != nil || carbs != nil {
-            guard let doses = quick.doses(rapid: rapid, long: long, carbs: carbs, minutesAgo: minutesAgo) else {
-                throw NotDone(QuickWords.amountNotPossible)
-            }
-            return doses
-        }
-        var said = if let sentence { sentence } else { try await $sentence.requestValue() }
-        // asked again as often as it isn't understood: the person ends it, as every question of Siri's
-        while true {
-            switch quick.read(said, in: languages) {
-            case .understood(let doses): return doses
-            case .unclear(let why): said = try await $sentence.requestValue("\(QuickWords.why(why))")
+        var (rapid, long, carbs) = (rapid, long, carbs)
+        if rapid == nil, long == nil, carbs == nil {
+            let asked = if let kind { kind } else { try await $kind.requestValue() }
+            // Siri reads the number, within the field's limits
+            switch asked {
+            case .rapid: rapid = try await $rapid.requestValue("\(QuickWords.howMuch(.rapid))")
+            case .long: long = try await $long.requestValue("\(QuickWords.howMuch(.long))")
+            case .carbs: carbs = try await $carbs.requestValue("\(QuickWords.howMuch(.carbs))")
             }
         }
-    }
-
-    /// The one Siri listened in first.
-    @MainActor private var languages: [String] {
-        var all = QuickLog.languages()
-        if #available(iOS 27, *), let heard = systemContext.locale.language.languageCode?.identifier,
-            TreatmentSentence.languages.contains(heard)
-        {
-            all.removeAll { $0 == heard }
-            all.insert(heard, at: 0)
+        guard let doses = quick.doses(rapid: rapid, long: long, carbs: carbs, minutesAgo: minutesAgo) else {
+            throw NotDone(QuickWords.amountNotPossible)
         }
-        return all
+        return doses
     }
 }
 
@@ -143,11 +135,14 @@ nonisolated struct NotDone: Error, CustomLocalizedStringResourceConvertible {
 /// Kind, amount and unit, large: what the yes is about.
 struct DosesView: View {
     let entries: [Treatment]
+    /// Another person's log.
+    var whose: String?
     /// What goes quiet with it.
     let line: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let whose { Text(verbatim: whose).font(.subheadline.weight(.medium)) }
             ForEach(entries, id: \.id) { entry in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     KindMark(kind: entry.k)
@@ -158,7 +153,7 @@ struct DosesView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: "\(QuickWords.spoken(entry)), \(Words.time(entry.t))"))
             }
-            if let line { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary) }
+            if let line, !line.isEmpty { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()

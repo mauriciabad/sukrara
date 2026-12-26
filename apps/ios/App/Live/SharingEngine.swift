@@ -10,6 +10,8 @@ import SukraraGraph
 protocol SharingEngine: Sharing {
     /// What was chosen before this start, said before anything else.
     func goesOn(isOn: Bool, me: Me?)
+    /// *Upload Interval*, in minutes; 0 = every reading.
+    func goesOn(every minutes: Int)
     /// The same of Bluetooth: until it is said nothing goes out there.
     func goesOn(nearby: Bool)
     /// This iPhone was put back from a backup: who follows is asked of the relays before anything goes out (#410). Before `history`.
@@ -39,6 +41,7 @@ protocol SharingEngine: Sharing {
 }
 
 extension SharingEngine {
+    func goesOn(every minutes: Int) {}
     func goesOn(nearby: Bool) {}
 }
 

@@ -510,6 +510,9 @@ final class AppModel {
     func forgetLost() async { await logic.sharing.forgetLost() }
     func recoveryCode(password: String) async -> String? { await logic.sharing.recoveryCode(password: password) }
     func codeIsKept() async { await logic.sharing.codeIsKept() }
+    func set(uploadsEvery minutes: Int) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(every: minutes))
+    }
     func set(inCloud: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(inCloud: inCloud)) }
     func bring(_ with: BringWith, replaces: Bool) async -> Result<Int, NotBrought> {
         await logic.sharing.bring(with, replaces: replaces)

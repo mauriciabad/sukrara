@@ -5,8 +5,8 @@ import Foundation
 import SukraraCore
 import SukraraGraph
 
-/// What the uploads read of the iPhone's own files. Of the one history that is asked for, and nothing of one that isn't open any
-/// more (#402); what was imported isn't among it.
+/// What the uploads read of the iPhone's own files, by `OpenGlucose.key` or an earlier one's id. Nothing of a history that isn't open, nor
+/// one's own from before it (#402); what was imported isn't among it.
 nonisolated protocol UploadHistories: AnyObject, Sendable {
     /// Each with its trend, as the card shows it, oldest first: from `from` on and before `to`.
     func readings(in history: String, from: Date, to: Date) async -> [Reading]
@@ -18,6 +18,8 @@ nonisolated struct SentEntry: Equatable, Sendable {
     var entry: SharedEntry
     /// Who else gave it: a site or a pump (`LogFacts.Lock`); nil = logged in Sukrara.
     var via: LogFacts.Lock?
+    /// A pen's whose read isn't over: it waits.
+    var isHeld = false
 }
 
 /// Whose glucose is open, and from where: the engines hear it before they are asked for anything.
@@ -25,12 +27,65 @@ nonisolated struct OpenGlucose: Equatable, Sendable {
     var id: String
     var whose: Whose
     var kind: SourceKind
+    /// The Nightscout site it comes from, once it is known.
+    var site: String?
+    /// One's own from before, oldest first: what waits in it still goes.
+    var before: [EarlierGlucose] = []
+
+    /// What the engines ask with: the same history said to be somebody else's is another one, so that nothing of it goes as one's own.
+    var key: String { whose == .yours ? id : "theirs/" + id }
+}
+
+/// What this iPhone read of its own person from one source. Another source has a history of its own; on Android it goes on with the one.
+nonisolated struct EarlierGlucose: Codable, Equatable, Sendable {
+    var id: String
+    var kind: SourceKind
+    var site: String?
+    /// When something else was read; nil = it is read now, or was last.
+    var until: Date?
+}
+
+/// The own histories that something may still wait in, kept over the app's end. What a followed person's glucose was isn't among them.
+nonisolated struct OwnHistories: Codable, Equatable, Sendable {
+    var v = 1
+    var open: EarlierGlucose?
+    /// Before it, oldest first; one that was gone back to stands there more than once.
+    var before: [EarlierGlucose] = []
+
+    /// Longer than that nothing waits: the uploads look 30 days back.
+    static let keeps: TimeInterval = 31 * 86400
+
+    /// It is read from now on, or still.
+    mutating func reads(_ id: String, _ kind: SourceKind, site: String?, now: Date) {
+        if open?.id != id || open?.kind != kind {
+            leaves(now: now)
+            open = EarlierGlucose(id: id, kind: kind)
+        }
+        if let site { open?.site = site }
+        before.removeAll { now.timeIntervalSince($0.until ?? now) > Self.keeps }
+    }
+
+    /// Somebody else's is read from now on.
+    mutating func leaves(now: Date) {
+        guard var last = open else { return }
+        last.until = now
+        before.append(last)
+        open = nil
+    }
+
+    /// The person says that it never was their own.
+    mutating func disowns(_ id: String) {
+        before.removeAll { $0.id == id }
+        if open?.id == id { open = nil }
+    }
+
+    func has(_ id: String) -> Bool { open?.id == id || before.contains { $0.id == id } }
 }
 
 /// Whoever sends to a Nightscout site: Android's uploader (`KotlinNightscout`), or a test's. It lets nobody wait.
 protocol NightscoutEngine: NightscoutUpload {
-    /// nil = nobody's. `site`: the Nightscout site the glucose comes from, if it does.
-    func reads(_ history: OpenGlucose?, site: String?)
+    /// nil = nobody's.
+    func reads(_ history: OpenGlucose?)
     /// The sensor this iPhone reads for its own person: the site shows its age.
     func wears(_ sensor: WornSensor?)
     /// What waits goes up. `done`: all that could be done about it now is.
@@ -109,40 +164,21 @@ final class LiveUploads: Uploads {
     private var newest: Date?
     private var open: OpenGlucose?
     private var sensor: WornSensor?
-    /// The Nightscout site that is known, whether it is the source or not.
-    private var site: String?
 
-    /// Whose glucose is open from here on; nil = nobody's, or it isn't settled yet.
+    /// Whose glucose is open from here on; nil = nobody's, or it isn't settled yet. Also when readings were kept.
     func reads(_ history: OpenGlucose?, sensor: WornSensor?, newest: Date?) {
         self.newest = newest
         let sensor = history?.kind == .sensor && history?.whose == .yours ? sensor : nil
         if history != open {
             open = history
-            tellWhose()
+            // of a site whose address isn't known yet it could go back to that very site: until then it is nobody's
+            toNightscout.reads(history?.kind == .nightscout && history?.site == nil ? nil : history)
             toTidepool.reads(history)
         }
         if sensor != self.sensor {
             self.sensor = sensor
             toNightscout.wears(sensor)
         }
-        look()
-    }
-
-    func knows(site: String?) {
-        guard site != self.site else { return }
-        self.site = site
-        if open?.kind == .nightscout { tellWhose() }
-    }
-
-    /// Glucose of a site whose address isn't known yet could go back to that very site: until then it is nobody's.
-    private func tellWhose() {
-        let isFromSite = open?.kind == .nightscout
-        toNightscout.reads(isFromSite && site == nil ? nil : open, site: isFromSite ? site : nil)
-    }
-
-    /// Readings were kept.
-    func kept(newest: Date?) {
-        self.newest = newest
         look()
     }
 

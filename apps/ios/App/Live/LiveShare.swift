@@ -11,6 +11,8 @@ import Synchronization
 /// What the person chose of sharing, and this iPhone keeps (the followers and the identity are the engine's).
 nonisolated struct KeptSharing: Codable, Equatable, Sendable {
     var isOn = true
+    /// *Upload Interval*, in minutes; nil = never changed, which is every reading.
+    var every: Int?
     /// Over Bluetooth too; nil = never changed, which is on.
     var nearby: Bool?
     var name: String?
@@ -101,6 +103,7 @@ final class LiveShare: Sharing {
             } ?? [:]
         // before a word of the glucose: with the switch off nothing may leave, not even at a start
         engine.goesOn(isOn: chosen.isOn, me: chosen.name.map { Me(name: $0, picture: chosen.picture) })
+        engine.goesOn(every: every)
         engine.goesOn(nearby: chosen.nearby ?? true)
         if chosen.isMarked == true, !thisIPhone.isMarked { engine.wasPutBack() }
     }
@@ -132,6 +135,7 @@ final class LiveShare: Sharing {
     private func show(_ now: SharingFacts) {
         var now = now
         now.links = links
+        now.every = every
         now.left = everLeft.filter { chosen.seenLeft?.contains($0.id) != true }
         now.lost = chosen.lost ?? []
         now.olderList = now.state == .older ? chosen.follow ?? [] : []
@@ -425,6 +429,14 @@ final class LiveShare: Sharing {
     func set(on: Bool) async -> Answer {
         guard await change({ $0.isOn = on }) else { return .failure(.notStored) }
         return await engine.set(on: on)
+    }
+
+    var every: Int { chosen.every ?? 0 }
+    func set(every minutes: Int) async -> Answer {
+        let minutes = Int(SettingsSpec.nostrInterval.coerce(Double(minutes)))
+        guard await change({ $0.every = minutes }) else { return .failure(.notStored) }
+        show(facts)
+        return await engine.set(every: minutes)
     }
 
     func set(nearby: Bool) async -> Answer {

@@ -93,6 +93,7 @@ class TidepoolSending internal constructor(
             Dispatchers.IO,
             failed,
             server ?: TidepoolClient.API,
+            whose.hold,
         )
 
     init {
@@ -101,9 +102,9 @@ class TidepoolSending internal constructor(
     }
 
     /** Whose glucose is open from here on ([Whose.opens]); null = nobody's. */
-    fun history(id: String?, isYours: Boolean, kind: String, reader: String) =
+    fun history(id: String?, isYours: Boolean, kind: String, reader: String, before: List<Earlier> = emptyList()) =
         turns.next {
-            whose.opens(id, isYours, kind, reader)
+            whose.opens(id, isYours, kind, reader, before)
             newest.value = 0
         }
 

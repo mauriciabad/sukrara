@@ -27,20 +27,34 @@ nonisolated enum QuickWords {
         kind == .carbs ? t(.siri("Grams, for example 15")) : t(.siri("Units, for example 4"))
     }
 
+    /// A field takes nothing else.
+    static func onlyANumber(_ kind: TreatmentKind) -> String {
+        kind == .carbs
+            ? t(.siri("Type only the grams, for example 15")) : t(.siri("Type only the units, for example 4"))
+    }
+
+    /// Another person's log: what is saved goes there.
+    static func log(of name: String?) -> String {
+        name.map { t(.siri("\($0)'s log")) } ?? t(.siri("The log of the person you follow"))
+    }
+    static var anotherLog: String {
+        t(.siri("Sukrara shows another log now than when you typed this. Log it again."))
+    }
+
     /// "18u long-acting insulin and 4u rapid insulin".
     static func list(_ entries: [Treatment]) -> String { list(entries.map(Words.treatment)) }
     static func ask(_ doses: [Dose]) -> String { t(.siri("Save \(list(doses.map(\.entry)))?")) }
     static func saved(_ entries: [Treatment]) -> String { t(.siri("Saved: \(list(entries))")) }
     static func undone(_ entries: [Treatment]) -> String { t(.siri("Undone: \(list(entries))")) }
 
-    /// Under the question: when it was, what goes quiet, and what is odd about it.
-    static func details(_ doses: [Dose], quiets: String?) -> String {
+    /// Under the question: whose log it goes to, what is odd about it, when it was, and what goes quiet.
+    static func details(_ doses: [Dose], whose: String?, quiets: String?) -> String {
         let times = Set(doses.map(\.at))
-        let when =
+        let when: [String?] =
             times.count == 1
             ? times.map { t(.siri("At \(Words.time($0))")) }
             : doses.map { "\(Words.treatment($0.entry)): \(Words.time($0.at))" }
-        return (doses.compactMap(odd) + when + [quiets].compactMap(\.self)).joined(separator: "\n")
+        return ([whose] + doses.map(odd) + when + [quiets]).compactMap(\.self).joined(separator: "\n")
     }
 
     static func odd(_ dose: Dose) -> String? {
@@ -91,15 +105,16 @@ nonisolated enum QuickWords {
         }
     }
 
-    /// The question, with what is odd first: it is heard before the yes.
-    static func askAloud(_ doses: [Dose], now: Int64) -> String {
+    /// The question, with whose log it is and what is odd first: it is heard before the yes.
+    static func askAloud(_ doses: [Dose], whose: String?, now: Int64) -> String {
         let what = list(
             doses.map { dose in
                 // said when it isn't now
                 now - dose.at < 60
                     ? spoken(dose.entry) : t(.siri("\(spoken(dose.entry)) at \(Words.time(dose.at))"))
             })
-        return (Set(doses.compactMap(odd)).sorted() + [t(.siri("Save \(what)?"))]).joined(separator: ". ")
+        return ([whose].compactMap(\.self) + Set(doses.compactMap(odd)).sorted() + [t(.siri("Save \(what)?"))])
+            .joined(separator: ". ")
     }
 
     static func savedAloud(_ entries: [Treatment], quiets: String?) -> String {
@@ -108,6 +123,14 @@ nonisolated enum QuickWords {
 
     static func undoneAloud(_ entries: [Treatment]) -> String {
         t(.siri("Undone: \(list(entries.map { t("\(spoken($0)) at \(Words.time($0.t))") }))"))
+    }
+
+    static func howMuch(_ kind: Treatment.Kind) -> String {
+        switch kind {
+        case .rapid: t(.siri("How many units of rapid insulin?"))
+        case .long: t(.siri("How many units of long-acting insulin?"))
+        default: t(.siri("How many grams of carbs?"))
+        }
     }
 
     static var nothingToUndo: String { t(.siri("This assistant hasn't logged anything it can change.")) }

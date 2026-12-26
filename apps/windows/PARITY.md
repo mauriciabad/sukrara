@@ -5,12 +5,13 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **99 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **97 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
+| Asking from AI apps, Spotlight and Shortcuts | 1486 lines: AssistantSetup, AssistantsModel, AssistantsPane, AssistantLink, AssistantProtocol, AssistantQuestion, AssistantAnswer, main |  |
 | Home | 298 lines: Moment |  |
 
 ## Without a twin of their own
@@ -26,6 +27,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
 - `SukraraApp/Panel/ShellSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself
+- `SukraraApp/Windows/AssistantsSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/Flow/FlowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/FollowerAdapter.swift`: between the windows and the Mac's follower runtime: here AppModel is what the windows know, and its logic is Android's Kotlin (docs/67)
 - `SukraraApp/Windows/PumpPaneSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
@@ -41,6 +43,7 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
 - `SukraraGraph/SmallCard.swift`: the iPhone's alone: where the parts stand in the Live Activity's small form, on an Apple Watch and in CarPlay; a PC shows it nowhere
+- `SukraraIntents/AssistantIntents.swift`: App Intents: Spotlight, Shortcuts and Siri are Apple's
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
 - `sukrara-snap/CardSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `sukrara-snap/PumpSnapshots.swift`: lists the made-up pump's states: on Windows the tests hold SyntheticPump.cs against contracts/pump/synthetic.json

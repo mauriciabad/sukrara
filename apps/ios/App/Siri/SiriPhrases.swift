@@ -2,19 +2,33 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppIntents
+import SukraraIntents
+
+/// The questions' module: iOS finds its actions through the app.
+struct SukraraPhoneIntents: AppIntentsPackage {
+    static var includedPackages: [any AppIntentsPackage.Type] { [SukraraIntentsPackage.self] }
+}
 
 /// What can be said to Siri without setting anything up, and what the Shortcuts app, Spotlight and the Action button offer of
-/// Sukrara's. Apple wants the app's name in every phrase. Their Spanish: App/AppShortcuts.xcstrings.
+/// Sukrara's: ten at most. Apple wants the app's name in every phrase. Their Spanish: App/AppShortcuts.xcstrings.
 struct SiriPhrases: AppShortcutsProvider {
     static let shortcutTileColor = ShortcutTileColor.navy
 
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
+            intent: GlucoseNowIntent(),
+            phrases: [
+                "What's my glucose in \(.applicationName)", "What's the glucose in \(.applicationName)",
+                "Glucose in \(.applicationName)", "Read my glucose in \(.applicationName)",
+                "How is my glucose in \(.applicationName)",
+            ],
+            shortTitle: LocalizedStringResource("Glucose now", table: "Assistants"), systemImageName: "drop.fill")
+        AppShortcut(
             intent: LogTreatmentIntent(),
             phrases: [
-                "Log a treatment in \(.applicationName)", "Log in \(.applicationName)",
-                "Log insulin in \(.applicationName)",
-                "Log carbs in \(.applicationName)", "Add a treatment in \(.applicationName)",
+                "Log a treatment in \(.applicationName)", "Log \(\.$kind) in \(.applicationName)",
+                "Log in \(.applicationName)", "Log insulin in \(.applicationName)",
+                "Add a treatment in \(.applicationName)",
             ],
             shortTitle: LocalizedStringResource("Log a treatment", table: "Siri"), systemImageName: "plus")
         AppShortcut(
@@ -24,5 +38,21 @@ struct SiriPhrases: AppShortcutsProvider {
             ],
             shortTitle: LocalizedStringResource("Undo the last treatment", table: "Siri"),
             systemImageName: "arrow.uturn.backward")
+        AppShortcut(
+            intent: GlucosePeriodIntent(),
+            phrases: [
+                "My time in range in \(.applicationName)", "Glucose \(\.$period) in \(.applicationName)",
+                "My glucose \(\.$period) in \(.applicationName)",
+            ],
+            shortTitle: LocalizedStringResource("Glucose over a period", table: "Assistants"),
+            systemImageName: "chart.bar.fill")
+        AppShortcut(
+            intent: LastTreatmentsIntent(),
+            phrases: [
+                "Last treatments in \(.applicationName)", "What did I log in \(.applicationName)",
+                "My last insulin in \(.applicationName)",
+            ],
+            shortTitle: LocalizedStringResource("Last treatments", table: "Assistants"),
+            systemImageName: "list.bullet")
     }
 }

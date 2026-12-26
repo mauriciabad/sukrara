@@ -156,11 +156,13 @@ nonisolated extension DexcomShareSnapshot {
 
 nonisolated extension NightscoutSnapshot {
     func account(site: String, at now: Date) -> Account {
-        let isRead = NightscoutSite.parse(site).host == host
+        let site = NightscoutSite.parse(site)
+        let isRead = site.host == host
         return Account(
-            login: NightscoutSite.parse(site).host, state: isRead ? state(at: now) : nil,
-            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil, isReadOnly: isRead && readOnly
-        )
+            login: site.host, state: isRead ? state(at: now) : nil,
+            newest: isRead ? readings.last?.t : nil, answered: isRead ? lastAnswer : nil,
+            isReadOnly: isRead && readOnly,
+            address: site.root)
     }
 
     private func state(at now: Date) -> Account.State {

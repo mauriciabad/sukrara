@@ -11,6 +11,8 @@ nonisolated struct OwnSettings: Codable, Equatable, Sendable {
     var look = LookFacts()
     var alerts = AlertSettings()
     var sensorEnd = SensorEndSettings()
+    /// *Upload Interval* of sharing, in minutes; nil = this isn't about it, and it stays.
+    var uploadsEvery: Int?
 }
 
 /// The settings as a file: Android's own (`SettingsTransfer`, contracts/settings/settings-file.json), so that either
@@ -55,12 +57,13 @@ nonisolated enum SettingsFile {
     private static let unit = "general.unit"
     private static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
+    private static let uploads = "sharing.nostrInterval"
 
     /// The schema's rows the file carries from here: every one an iPhone has a place for is among them, or is named in
     /// the contract as staying.
     static var ids: Set<String> {
         Set(numbers.map(\.id) + switches.map(\.id) + LookText.all.map(\.id) + LookHours.all.map(\.id))
-            .union([unit, alerts, sensorEnd, placeHours, placeCount, placeSensor])
+            .union([unit, alerts, sensorEnd, uploads, placeHours, placeCount, placeSensor])
     }
 
     /// `store`, `key` in the file.
@@ -85,6 +88,7 @@ nonisolated enum SettingsFile {
         for one in switches { put(one.id, settings.look[keyPath: one.at]) }
         for one in LookText.all { put(one.id, one.read(settings.look.config)) }
         for one in LookHours.all { put(one.id, one.read(settings.look.config)) }
+        if let every = settings.uploadsEvery { put(uploads, every) }
         put(unit, settings.look.unit.rawValue)
         put(placeHours, settings.look.place.hours ?? 0)
         put(placeCount, settings.look.place.slots.map(String.init) ?? "same")
@@ -148,6 +152,10 @@ nonisolated enum SettingsFile {
             found.settings.look.place.sensor = said == "same" ? nil : said == "on"
             found.count += 1
         }
+        if let said = value(uploads) as? NSNumber, !said.isSwitch {
+            found.settings.uploadsEvery = Int(SettingsSpec.nostrInterval.coerce(said.doubleValue))
+            found.count += 1
+        }
         if let said = value(alerts) as? [String: Any], !said.isEmpty,
             let theirs = try? JSONSerialization.data(withJSONObject: said),
             let read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
@@ -173,8 +181,7 @@ nonisolated enum SettingsFile {
         (new.source, new.rings, new.ringsPump) = (now.source, now.rings, now.ringsPump)
         // how long a low near its level waits is chosen on its own page: nobody would see that a file changed it
         (new.persistence, new.notificationActions) = (now.persistence, now.notificationActions)
-        (new.escalation, new.pump) = (now.escalation, now.pump)
-        (new.sensorEnded, new.highCheck) = (now.sensorEnded, now.highCheck)
+        (new.pump, new.sensorEnded, new.highCheck) = (now.pump, now.sensorEnded, now.highCheck)
         return new
     }
 

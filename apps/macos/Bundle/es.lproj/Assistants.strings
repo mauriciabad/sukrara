@@ -1,0 +1,23 @@
+/* Sukrara — https://github.com/mauriciabad/sukrara · GPL-3.0-or-later
+   The actions in Spotlight and Shortcuts (Sources/SukraraIntents); the names are contracts/assistants/actions.json's. */
+"Glucose now" = "Glucosa ahora";
+"The value, its trend, its range and how old it is." = "El valor, su tendencia, su rango y su antigüedad.";
+"Glucose over a period" = "Glucosa en un periodo";
+"The average, the time in range, the lowest and highest value and the lows." = "La media, el tiempo en rango, el valor más bajo, el más alto y las bajas.";
+"Glucose: ${period}" = "Glucosa: ${period}";
+"Last treatments" = "Últimos tratamientos";
+"The insulin and carbs logged in the last hours, with their totals." = "La insulina y los hidratos apuntados en las últimas horas, con sus totales.";
+"Treatments of the last ${hours} hours" = "Tratamientos de las últimas ${hours} horas";
+"Period" = "Periodo";
+"Last night" = "Anoche";
+"Today" = "Hoy";
+"Yesterday" = "Ayer";
+"Last 7 days" = "Últimos 7 días";
+"Last 14 days" = "Últimos 14 días";
+"Last 30 days" = "Últimos 30 días";
+"Last 90 days" = "Últimos 90 días";
+"Hours back" = "Horas atrás";
+"Kind" = "Tipo";
+"Rapid insulin" = "Insulina rápida";
+"Long-acting insulin" = "Insulina lenta";
+"Carbs" = "Hidratos";
