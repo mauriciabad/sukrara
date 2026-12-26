@@ -208,27 +208,31 @@ class HistoryImports(
             why?.let { if (store.isFull) ImportTrouble.NoRoom else trouble(it) },
             (why as? ImportFailure.UnknownDates)?.example.orEmpty(),
         )
-
-    private fun trouble(why: ImportFailure): ImportTrouble =
-        when (why) {
-            ImportFailure.NotGlucoseData, ImportFailure.Unreadable -> ImportTrouble.NotGlucoseData
-            is ImportFailure.UnknownDates -> ImportTrouble.UnknownDates
-            ImportFailure.SignedOut -> ImportTrouble.SignedOut
-            ImportFailure.Refused -> ImportTrouble.Refused
-            ImportFailure.Unavailable, ImportFailure.TooSlow -> ImportTrouble.Unavailable
-            is ImportFailure.Network ->
-                when (why.why) {
-                    Trouble.NoInternet, Trouble.ServerNotFound, Trouble.CantConnect -> ImportTrouble.Offline
-                    Trouble.ServerError, Trouble.Maintenance -> ImportTrouble.Unavailable
-                    Trouble.Refused -> ImportTrouble.Refused
-                    Trouble.SignIn -> ImportTrouble.SignedOut
-                    else -> ImportTrouble.NoAnswer
-                }
-        }
 }
 
+internal fun trouble(why: ImportFailure): ImportTrouble =
+    when (why) {
+        ImportFailure.NotGlucoseData, ImportFailure.Unreadable -> ImportTrouble.NotGlucoseData
+        is ImportFailure.UnknownDates -> ImportTrouble.UnknownDates
+        ImportFailure.SignedOut -> ImportTrouble.SignedOut
+        ImportFailure.Refused -> ImportTrouble.Refused
+        ImportFailure.Unavailable, ImportFailure.TooSlow -> ImportTrouble.Unavailable
+        is ImportFailure.Network ->
+            when (why.why) {
+                Trouble.NoInternet, Trouble.ServerNotFound, Trouble.CantConnect -> ImportTrouble.Offline
+                Trouble.ServerError, Trouble.Maintenance -> ImportTrouble.Unavailable
+                Trouble.Refused -> ImportTrouble.Refused
+                Trouble.SignIn -> ImportTrouble.SignedOut
+                else -> ImportTrouble.NoAnswer
+            }
+    }
+
 /** The import's store: what [HistoryImport] says is new goes into the folder, what is here is only looked at. */
-internal class AskedStore(private val swift: ImportPlace) : HistoryImportStore {
+internal class AskedStore(
+    private val swift: ImportPlace,
+    /** The log is asked for once: nothing else comes into it while this import lasts. false: [ImportPlace.entries] has this import's own too. */
+    private val isShort: Boolean = true,
+) : HistoryImportStore {
     private class NoRoom : Exception()
 
     /** The folder took no more. */
@@ -257,7 +261,7 @@ internal class AskedStore(private val swift: ImportPlace) : HistoryImportStore {
             }
         val new = HistoryImport.treatments(stored, batch).add
         if (new.isNotEmpty()) kept { swift.keep(entries = new.map { NewEntry(SwiftLog.entry(it), it.fromPump) }, answer = it) }
-        entries = stored + new
+        if (isShort) entries = stored + new
         return ImportCount(new.size)
     }
 
@@ -270,7 +274,10 @@ internal class AskedStore(private val swift: ImportPlace) : HistoryImportStore {
     suspend fun keep(info: PumpSourceInfo, update: PumpUpdate) = kept { swift.keep(PumpJson.of(info), PumpJson.of(update), it) }
 
     private suspend fun kept(ask: ((Boolean) -> Unit) -> Unit) {
-        if (suspendCancellableCoroutine { c -> ask { if (c.isActive) c.resume(it) } }) return
+        if (suspendCancellableCoroutine { c -> ask { if (c.isActive) c.resume(it) } }) {
+            isFull = false
+            return
+        }
         isFull = true
         throw NoRoom()
     }

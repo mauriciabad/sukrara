@@ -73,6 +73,8 @@ nonisolated struct LiveFiles: Sendable {
     private var sourceFile: URL { file("source.json") }
     var alertSettings: URL { file("alerts.json") }
     /// What came from files (`ImportShelf`).
+    /// Where CareLink's days by themselves got to.
+    var careLinkDays: URL { folder.appending(path: "carelink-days.json", directoryHint: .notDirectory) }
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }

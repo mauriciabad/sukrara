@@ -42,7 +42,7 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
 /// THE one place that knows where the glucose comes from: which source is on, the change from one to the next, the
 /// accounts and the follower. The hub hears one stream (`SourceNews`), always of one person. The rule of a change: the
 /// source in use goes on, with its alerts, until the new one gives glucose, or until it is silent itself.
-final class SourceDesk: Desk, Accounts, NearbyFollowing {
+final class SourceDesk: Desk, Accounts, NearbyFollowing, LendsCareLink {
     /// A source that runs: in use, or waiting to be.
     private final class Running {
         var read: SourceChoice.Read
@@ -91,6 +91,8 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
     private var llu = LibreLinkUpSnapshot.off
     private var dexcom = DexcomShareSnapshot.off
     private var care = CareLinkSnapshot.off
+    @ObservationIgnored var onCareLink: ((CareLinkSnapshot) -> Void)?
+    var careLinkReports: CareLinkSource { careLink }
     private var follow = FollowerSnapshot.empty
     private var followIsKnown = false
     private var kept: [KeptPerson] = []
@@ -1069,6 +1071,7 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
         care = snapshot
         pumpDesk.hears(careLink: snapshot)
         tellAccounts()
+        onCareLink?(snapshot)
     }
 
     /// Asks the site once, with nothing kept: a wrong address or token never takes the place of what works.

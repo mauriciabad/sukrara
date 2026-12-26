@@ -48,6 +48,18 @@ protocol HistoryEngine: AnyObject {
     func tidepool() -> Fetching?
     /// In the United States Tandem has other accounts than elsewhere.
     func tandem(isUnitedStates: Bool) -> TandemDoor?
+    /// CareLink's last 90 days by themselves; `state`: called on any thread.
+    func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays
+}
+
+/// What Android's Kotlin asks of where an import goes.
+protocol ImportKeeping: Sendable {
+    func readings(from: Date, to: Date) async -> [ImportFolder.Here]
+    func all() async -> [ImportFolder.HereEntry]
+    /// false: there is no room.
+    func keep(_ some: [Reading]) async -> Bool
+    func keep(_ some: [Treatment]) async -> Bool
+    func keep(_ info: PumpSourceInfo, _ rows: PumpUpdate) async -> Bool
 }
 
 /// Who shows the pumps' pasts that came with imports (`PumpDesk`).
@@ -57,7 +69,7 @@ protocol TakesPumpPasts: AnyObject {
 }
 
 /// Where one import puts what is new, beside what is here: of no weight until the person says yes (`ImportShelf.add`).
-actor ImportFolder {
+actor ImportFolder: ImportKeeping {
     /// A reading that is here, and whose it is (contracts/sources: `carelink`, `import-tidepool` …).
     struct Here: Sendable {
         var reading: Reading
@@ -88,6 +100,9 @@ actor ImportFolder {
         pump = PumpFileStore(
             directory: place.appending(path: PumpFileStore.folderName, directoryHint: .isDirectory), clock: clock)
     }
+
+    /// Without this import's own.
+    func all() -> [HereEntry] { entries }
 
     /// In [from, to), this import's own too.
     func readings(from: Date, to: Date) async -> [Here] {

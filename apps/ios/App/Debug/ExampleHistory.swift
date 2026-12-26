@@ -30,6 +30,30 @@
         }
     }
 
+    /// CareLink's days by themselves, which stay as `-days running`, `stopped`, `retrying` or `refused` says and ask nobody.
+    final class ExampleDays: CareLinkDays {
+        init(_ say: @Sendable (FillState) -> Void) {
+            let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now
+            func ago(_ days: Double) -> Date { noon.addingTimeInterval(-86_400 * days) }
+            var now = FillState(daysDone: 27, days: 90)
+            switch UserDefaults.standard.string(forKey: "days") {
+            case "running": (now.stage, now.wait, now.asked) = (.running, .preparing, ago(40)...ago(27))
+            case "stopped": now.stage = .stopped
+            case "retrying":
+                (now.stage, now.why, now.nextTry) = (.retrying, .unavailable(.careLink), noon.addingTimeInterval(3_600))
+            case "refused": now.stage = .refused
+            default: now = FillState()
+            }
+            say(now)
+        }
+
+        func heard(_ account: String) {}
+        func bringBack(_ account: String) {}
+        func stop() {}
+        func removed() async {}
+        func network(isOnline: Bool) {}
+    }
+
     /// CareLink's file or Tandem Source as in a build with Android's import: what they do after their first page is made up,
     /// asks nobody and is in debug builds alone. `-page careLinkFile -example live -import ready`: nothing is greyed.
     final class ExampleEngine: HistoryEngine {
@@ -38,6 +62,10 @@
         func tidepool() -> Fetching? { nil }
         func tandem(isUnitedStates: Bool) -> TandemDoor? {
             TandemDoor(page: URL(filePath: "/dev/null"), isBack: { _ in false }) { _ in Self.pump(.tandem, days: 400) }
+        }
+
+        func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays {
+            ExampleDays(state)
         }
 
         static func isReady() -> Bool { UserDefaults.standard.string(forKey: "import") == "ready" }
