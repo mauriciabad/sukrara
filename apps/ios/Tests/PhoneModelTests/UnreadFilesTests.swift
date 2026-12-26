@@ -157,7 +157,10 @@ struct UnreadFilesTests {
     private let engines = HandEngines()
 
     /// Berta follows, sharing is `isOn`, then the app is ended and `source.json` can't be read, or is `damaged`; the app starts again.
-    private func shares(_ isOn: Bool, hasCopy: Bool, damaged: Bool = false) async throws -> (LiveWorld, URL) {
+    /// `older`: what the Keychain has instead, for it refused the last choice.
+    private func shares(
+        _ isOn: Bool, hasCopy: Bool, damaged: Bool = false, older: KeptSharing? = nil
+    ) async throws -> (LiveWorld, URL) {
         let world = LiveWorld(shares: engines.shares)
         await world.start()
         engines.isFollowed()
@@ -166,6 +169,7 @@ struct UnreadFilesTests {
         await world.reading(100, minutesAgo: 9)
         let file = live(world).appending(path: "source.json")
         if !hasCopy { for one in LiveShare.accounts { engines.secrets.delete(account: one) } }
+        if let older { LiveShare.keepCopy(older, in: engines.secrets) }
         if damaged { try Data("{broken".utf8).write(to: file) } else { try lock([file], true) }
         await starts(world)
         return (world, file)
@@ -279,11 +283,9 @@ struct UnreadFilesTests {
 
     /// The Keychain refused the last choice: the file has it, and counts once it can be read. What the person says meanwhile does more.
     @Test(arguments: [false, true]) func anOlderCopyDoesntBeatTheFile(_ saysItMeanwhile: Bool) async throws {
-        let (world, file) = try await shares(false, hasCopy: true)
         var older = KeptSharing()
         older.name = "Ana"
-        LiveShare.keepCopy(older, in: engines.secrets)
-        await starts(world)
+        let (world, file) = try await shares(false, hasCopy: true, older: older)
         #expect(switched == ["goes on on Ana"])
         if saysItMeanwhile { #expect(await world.logic.sharing.set(on: true).isDone) }
         try lock([file], false)
