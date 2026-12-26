@@ -49,6 +49,10 @@ def run(args, timeout, say=None, env=None, cwd=None):
 
 def git(*args, at=APP, check=True, say=None):
     for n in range(4):
+        if args[0] in ("fetch", "checkout"):  # what a git that was ended left; only one thread fetches or checks out
+            for lock in ("shallow.lock", "index.lock"):
+                if os.path.exists(f"{at}/.git/{lock}"):
+                    os.remove(f"{at}/.git/{lock}")
         r = run(["git", "-C", at, *args], 90, say=say, env=SIGNED)
         if r.returncode == 0 or not check:
             return r
@@ -168,8 +172,6 @@ def work(q, shooting):
     if f["what"] == "tests":
         q.run("tests.sh", FILTER=f["filter"], KOTLIN=kotlin)
     else:
-        if not os.path.exists(TEMP + "/ready") and not os.path.exists(TEMP + "/preparing"):
-            subprocess.Popen([HERE + "/prepare.sh", "pictures"])
         if shooting:
             shooting.join()  # the app it takes pictures of is copied, but there is one simulator
         if q.run("pictures.sh", "build", PAGES=f["pages"], KOTLIN=kotlin) and f["pages"] != "build":

@@ -25,11 +25,14 @@ if [ "$2" = build ]; then
   rm -rf "${app%/*}"; mkdir -p "${app%/*}"; cp -cR "$HOME/quick-app/Build/Products/Debug-iphonesimulator/Sukrara.app" "$app"; exit
 fi
 mkdir -p "$out/full"
-until [ -s "$RUNNER_TEMP/ready" ]; do sleep 2; [ $SECONDS -lt 600 ] || { say "FAIL the simulator didn't start"; exit 1; }; done
-id=$(cat "$RUNNER_TEMP/ready"); w=$SECONDS
+id=$(cat "$RUNNER_TEMP/ready" 2> /dev/null) || {
+  id=$(python3 "$here/shots.py" simulator); xcrun simctl boot "$id" >> "$log" 2>&1
+  xcrun simctl bootstatus "$id" -b >> "$log" 2>&1; echo "$id" > "$RUNNER_TEMP/ready"
+}
+w=$SECONDS
 "$here/quiet-app.sh" "$app" "$id" >> "$log" 2>&1 || { say "FAIL the app wasn't silenced and installed"; tail -5 "$log" | tee -a "$out/result.txt"; exit 1; }
 i=$SECONDS
 "$RUNNER_TEMP/venv/bin/python" "$here/shots.py" take "$id" "$out" "$PAGES" > "$out/shots.txt" 2>&1; took=$?
 sed -i '' "1s/^/$([ "$took" = 0 ] && echo PASS || echo FAIL) /" "$out/result.txt"
-say "simulator waited for $(mins $w), silenced and installed $(mins $((i - w))), pictures $(mins $((SECONDS - i)))"
+say "simulator started in $(mins $w), silenced and installed $(mins $((i - w))), pictures $(mins $((SECONDS - i)))"
 tee -a "$out/result.txt" < "$out/shots.txt"; rm "$out/shots.txt"; exit "$took"
