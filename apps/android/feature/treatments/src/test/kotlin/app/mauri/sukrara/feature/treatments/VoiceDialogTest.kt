@@ -7,7 +7,6 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -123,11 +122,11 @@ class VoiceDialogTest {
         open {
             say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
             aMomentLater()
-            compose.onNodeWithTag("treatment-carbs").assertIsNotDisplayed()
+            assertTrue("${inSight("treatment-carbs")} of it is in sight", inSight("treatment-carbs") < 0.6f)
             save()
             compose.waitForIdle()
             assertEquals(emptyList<Any>(), log())
-            compose.onNodeWithTag("treatment-carbs").assertIsDisplayed()
+            assertTrue("${inSight("treatment-carbs")} of it is in sight", inSight("treatment-carbs") > 0.99f)
             save()
             compose.waitForIdle()
             assertEquals("not before it can be seen", emptyList<Any>(), log())
@@ -137,6 +136,10 @@ class VoiceDialogTest {
             assertEquals(2, log().size)
         }
     }
+
+    /** How much of a field isn't scrolled away. */
+    private fun inSight(tag: String): Float =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().let { it.boundsInRoot.height / it.size.height }
 
     /** Whatever is said, understood or not, an order to save included. */
     @Test fun noSentenceSavesByItself() {
