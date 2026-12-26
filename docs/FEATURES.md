@@ -6434,6 +6434,9 @@ Bluetooth here is tested with a made-up radio; no two real devices have tried it
   you appear, whether you can add treatments; **Their Source**: the [map](#the-map-of-how-the-glucose-arrives-both-apps), what their phone
   reads and how that does (*Working*, or why nothing comes; *Not known* once their phone isn't heard: `TheirSource`); **Their
   Sensor**, drawn, when their phone reads it itself, with its days.
+- **Their log can come after their glucose**, when iPhone wakes or connects again. Until what is stored was read to its end
+  (`FollowerSnapshot.treatmentsRead`, the Mac's follower too) an empty log says *What was logged may not all have arrived yet*, never
+  *Nothing logged*, and an answer to an assistant gives neither *none* nor a total as if it were all.
 - **Their settings or this iPhone's** (`follower.settingsFrom`; *Settings From* in Settings › Alerts): levels, repeats, the look
   of the card. **Their pump** shows on the card; its alarms, and a very low they don't answer, alert here as on the Mac; for the
   very low there is a switch in Settings › Alerts.
