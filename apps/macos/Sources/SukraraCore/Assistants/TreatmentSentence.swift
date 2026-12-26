@@ -157,7 +157,6 @@ private struct SentenceReader {
             let odd = isKindOnly ? .amount : kind == .carbs && dose.what == "bare" ? dose.odd ?? .few : dose.odd
             guard var said = treatment(kind, amount, odd) else { return not(.limit) }
             if named == nil, kind != .carbs, !isSure(&said, form, command.corrects) { return not(.kind) }
-            if isRapid && count > 1 && said.odd == nil { said.odd = .kind }
 
             let isThere = form.contains { $0.kind == kind }
             if out.treatments.contains(where: { $0.kind == kind }) || isThere && !command.corrects {

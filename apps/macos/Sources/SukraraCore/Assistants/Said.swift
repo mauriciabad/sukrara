@@ -41,8 +41,8 @@ public enum OddAmount: String, CaseIterable, Sendable {
     /// Not what this person usually logs, or what they take of the other insulin.
     case far
     case otherInsulin = "other_insulin"
-    /// *9 unidades*, beside carbs or while it isn't known what they usually take of both insulins: the kind may be a word that wasn't
-    /// heard. Or *it was 3*, which may have been a time.
+    /// *9 unidades*, while it isn't known what they usually take of both insulins: the kind may be a word that wasn't heard. Or
+    /// *it was 3*, which may have been a time.
     case kind
     /// *No, de lenta*: the amount is the one that was there.
     case amount

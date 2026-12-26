@@ -42,7 +42,7 @@ internal object SentenceRules {
             "command" to
                 "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [[<join>] ([<took>] <dose> | [<ate>] <food>)] [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | [<first> [<join>]] <took> <dose> <join> <amountless> <bare-hour> {clock})",
             "list" to
                 "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
@@ -60,7 +60,7 @@ internal object SentenceRules {
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <bolus-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
                 "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
@@ -117,8 +117,10 @@ internal object SentenceRules {
                 "de acción (rápida | ultrarrápida | ultrarápida)",
             "long" to
                 "[de acción] (lenta | prolongada) | lentas | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
+            "bolus-of" to
+                "[un] bolo de",
             "insulin-of" to
-                "[un] bolo de {rapid} | [una] basal de {long}",
+                "<bolus-of> {rapid} | [una] basal de {long}",
             "any-insulin" to
                 "insulina",
             "for-high" to
@@ -199,7 +201,7 @@ internal object SentenceRules {
             "command" to
                 "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [[<join>] ([<took>] <dose> | [<ate>] <food>)] [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | [<first> [<join>]] <took> <dose> <join> <amountless> <bare-hour> {clock})",
             "list" to
                 "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
@@ -217,7 +219,7 @@ internal object SentenceRules {
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <bolus-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
                 "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
@@ -274,8 +276,10 @@ internal object SentenceRules {
                 "d'acció (ràpida | ultraràpida)",
             "long" to
                 "[d'acció] (lenta | prolongada) | basal | lantus | toujeo | tresiba | levemir | abasaglar | semglee | glargina | degludec | detemir",
+            "bolus-of" to
+                "[un] (bolus | bol) de",
             "insulin-of" to
-                "[un] (bolus | bol) de {rapid} | [una] basal de {long}",
+                "<bolus-of> {rapid} | [una] basal de {long}",
             "any-insulin" to
                 "insulina",
             "for-high" to
@@ -358,7 +362,7 @@ internal object SentenceRules {
             "command" to
                 "([<opening> [,]] (<tell> | <fix> | <undo>) | <also> [,] (<tell> | <changes> | <undo>)) [[,] <closing>]",
             "tell" to
-                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | <took> <dose> <join> <amountless> <bare-hour> {clock})",
+                "[<log> [,]] [<been>] (<list> | <when> [<then>] <list> | <list> [[,] <together>] [,] <when> | <timed> [<join> <timed> [<join> <timed>]] | [<first> [[<join>] ([<took>] <dose> | [<ate>] <food>)] [<join>]] (<took> | <just>) <amountless> <bare-hour> {clock} [[<join>] <ate> <food>] | [<first> [<join>]] <took> <dose> <join> <amountless> <bare-hour> {clock})",
             "list" to
                 "<first> [[<join>] <first> [[<join>] <first>]] | <last> [[<join>] <last> [[<join>] <last>]] | <one> <join> <one> [<join> <one>] | [<one> [<join>]] <alone> [<join>] <one> [[<join>] <one>]",
             "timed" to
@@ -376,7 +380,7 @@ internal object SentenceRules {
             "join" to
                 "[,] <and> | ,",
             "dose" to
-                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <insulin-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
+                "([<some>] (<amount> [<unit>] | <counted>) ([<of>] <insulin> | <for-high> {rapid}) | <a-single> <of> [<any-insulin>] <rapid> {rapid} | (<amount> <unit> | <counted>) [<of>] <fast> {rapid} | <to-correct> (<amount> <unit> | <counted>) {rapid} | (<to-correct> | <bolus-of>) (<amount> [<unit>] | <counted>) <of> [<any-insulin>] <rapid> {rapid} | <unit-bolus> {rapid}) {dose}",
             "dose-last" to
                 "[<the> | <of>] ((<insulin> [, | <been>] | <insulin-of>) (<amount> [<unit>] | <counted>) | <fast> [, | <been>] (<amount> <unit> | <counted>) {rapid}) {dose}",
             "units" to
@@ -433,8 +437,10 @@ internal object SentenceRules {
                 "(fast | quick) acting",
             "long" to
                 "(long | slow) acting [insulin] | long [insulin] | (basal | background) [insulin] | lantus | toujeo | tresiba | levemir | basaglar | abasaglar | semglee | glargine | degludec | detemir",
+            "bolus-of" to
+                "[a] bolus of",
             "insulin-of" to
-                "[a] bolus of {rapid}",
+                "<bolus-of> {rapid}",
             "any-insulin" to
                 "insulin",
             "for-high" to
