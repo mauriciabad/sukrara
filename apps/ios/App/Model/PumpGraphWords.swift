@@ -26,14 +26,26 @@ enum PumpGraphWords {
 
     /// An insulin rate to the cent: "1.14u/h".
     static func rate(_ perHour: Double) -> String {
-        perHour.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.numbers)) + "u/h"
+        decimal(perHour, 2) + "u/h"
     }
 
     static func times(_ factor: Double) -> String {
-        factor.formatted(.number.precision(.fractionLength(0...1)).locale(L10n.numbers)) + " ×"
+        decimal(factor, 1) + " ×"
     }
 
-    static func days(_ count: Double) -> String { Durations.text(Int(count.rounded()) * 1440) }
+    /// With the separator the card writes: `formatted` forgets the number format chosen in iOS's Settings.
+    private static func decimal(_ number: Double, _ places: Int) -> String {
+        number.formatted(
+            .number.precision(.fractionLength(0...places)).grouping(.never).locale(Locale(identifier: "en_US_POSIX"))
+        )
+        .replacing(".", with: L10n.numbers.decimalSeparator ?? ".")
+    }
+
+    /// Days, never "168 h".
+    static func days(_ count: Double) -> String {
+        let count = Int(count.rounded())
+        return String(localized: count == 1 ? .look("1 day") : .look("\(count) days"))
+    }
 
     /// A number of the shape's scale or of its rate (`LookPump`) as its page shows it.
     static func number(_ id: String, _ config: GraphConfig) -> String {
