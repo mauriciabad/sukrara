@@ -6373,6 +6373,38 @@ red words under it. *Just added, edited or deleted* → *Undo* or a shake; a del
 Saved* → an alert says why, the form stays. *Sent to a followed person or a site* → **whether it has arrived isn't shown** (the
 Mac's *Sending*, *Not sent* and *Retry* aren't here).
 
+## Say a treatment (iPhone)
+
+**Written, and offered in no build yet** (`QuickLog.readsSentences`, the switch for every sentence that the iPhone app reads). It waits for the check with a real iPhone
+that a very low rings as loud and as soon while somebody dictates (docs/QA.md Q41).
+
+- *The person*: a pen in one hand, the phone in the other, in a kitchen or at a table: *18 de lenta y 4 de rápida* in one breath instead of three fields. The Mac's rules, states and words
+  ([Say a treatment](#say-a-treatment-mac)): several treatments in a sentence, corrections, a time, *what isn't understood is said, never guessed*. Only while adding: not on an edit.
+- **The microphone stands above the keyboard, at the thumb** (at the sheet's foot without a keyboard), where iOS's own dictation key is ([Apple](https://support.apple.com/guide/iphone/dictate-text-iph2c0651d2/ios)): the
+  keyboard for numbers, the one open here, has none. A tap: the keyboard leaves, a line on top of the form shows what is heard, and the fields fill in, tinted. The phone is
+  felt when it begins to listen and when it ends.
+- **Nothing is saved by saying it, and an amount nobody saw never is** (`PhoneVoice.save`, `PhoneVoiceTests`): ✓ while it listens, or in the 0.7 s after a change, ends the listening, says *Check what was
+  filled in, then save* and waits for another press. There is no other way from the form to the log. ✕ meanwhile saves nothing.
+- The line can also be typed in, or dictated with the keyboard's own microphone key, which needs no permission of Sukrara's. In an amount or the note a hand wins: it ends the listening.
+- **An alert always comes first.** iOS may play no notification's sound while an app records ([docs/62](62-apple-background.md#while-an-app-records)), so the microphone is closed before one sounds, whatever else happens
+  (`OpenMicrophone`, `OpenMicrophoneTests`): iOS asks Sukrara before it shows a notification, and is answered only once the microphone is closed, half a second later at most, also when the
+  microphone or the main thread hangs. For an alarm of iOS's it closes 3 seconds before it rings, or as soon as it is set (2 seconds before). What was heard stays; the line says *Dictation was
+  interrupted. Tap the microphone to go on*. A value that only changes on the screen ends nothing.
+- **It doesn't open over an alert's sound**: for the 5 seconds after one began, and while an alarm rings or is about to, the microphone is grey and says *An alert is sounding now*. After that it works
+  during a low: *20 gramos de hidratos* is what somebody low wants to say.
+- It closes by itself 3 s after the last word, after 8 s without any, after 25 s at most (and 30 s whatever goes wrong), and when something covers Sukrara, it leaves the screen, the iPhone is locked, a
+  call or Siri comes in, or earphones or a car connect or go. It never opens again by itself. iOS shows its orange dot meanwhile.
+- It listens with the iPhone's own microphone, never with a headset's or a car's: those would change to the quality of a call. Music pauses and goes on afterwards.
+- **Who hears it: only this iPhone**, as on the Mac: Apple's recognisers on the device, nothing recorded, kept or sent. iOS asks for the microphone the first time it is tapped, and that text says so. A language
+  that isn't on the iPhone yet is downloaded from Apple once, only after *Download*. The language: the first of yours among Spanish, Catalan and English, changed at the end of the line (`voice.language`).
+- A simulator never opens its computer's microphone: the words are made up (`-page voiceTry`), or those of a sound file (`-voiceFile`).
+
+**States and exits**: *Off* → the microphone. *First time* → iOS asks → *Allow*, or *Don't Allow* → *Sukrara can't use the microphone* → *Open Settings*, or type the sentence. *Not downloaded* → *Download* → its
+progress (*Stop*) → *is on this iPhone now* → the microphone: it never opens by itself; *wasn't downloaded* → the microphone again. *Listening* → a pause, the microphone again (*Stop Dictation*), typing, ✕ or leaving:
+what is filled in stays, to change or empty by hand. *Heard* → ✓, ✕ (nothing saved), the microphone again, or the sentence put right. *Interrupted* → the microphone again, ✓, or by hand. *An alert is sounding* → the
+alert's own answers, or some seconds. *Not clear* → say it again, correct the words, or fill in the field. *Nothing heard*, *stopped*, *this iPhone can't understand* → the microphone again, another language, or type. VoiceOver:
+*Start Dictation* / *Stop Dictation*; it is quiet while the microphone is open and reads the amounts, the time and what wasn't understood when it closes.
+
 ## Source (iPhone)
 
 Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are above

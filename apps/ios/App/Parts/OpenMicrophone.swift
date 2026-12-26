@@ -7,7 +7,7 @@ import Synchronization
 
 /// Whether Sukrara's microphone is open, and who closes it before an alert sounds. While an app records, iOS plays no system
 /// sounds or haptics unless it is asked to (`AVAudioSession.h`), and nobody says whether that goes for a notification's sound:
-/// so none is let through before the microphone is closed (docs/62 §7). Everything here works from any thread and waits for none,
+/// so none is let through before the microphone is closed (docs/62, "While an app records"). Everything here works from any thread and waits for none,
 /// so that a busy or blocked main thread can't hold an alert back.
 nonisolated final class OpenMicrophone: Sendable {
     static let shared = OpenMicrophone()

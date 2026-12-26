@@ -2650,6 +2650,13 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* says what it took back.
 - [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
       Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
+- [ ] **Before anybody can dictate: a very low rings as loud and as soon while the microphone is open** (Say a treatment; a build with `QuickLog.readsSentences` on). On a real iPhone, with *Try an
+      Alarm in 10 Seconds* and with a real alert, once as an alarm and once as a notification, silent mode on and off, volume as at night: *Add Treatment*, the microphone tapped 8, 1 and 0 s
+      before it rings, and closed 1 s before. The same with AirPods, with music playing, and in a car. Each time: is it heard at once and as loud as without the microphone, does the phone vibrate, and does
+      the line say *Dictation was interrupted*? One silent or late ring = the microphone stays off.
+- [ ] Say a treatment: *Registra 18 de insulina lenta y 4 de rápida*, *ay perdón, 9 de rápida*, *6 de rápida hace 25 minutos*, *me pongo 6?*, in Spanish, Catalan and English, with one hand, in a kitchen. *Don't
+      Allow* first. A call, Siri, locking the iPhone and earphones taken out while it listens. Music goes on afterwards. VoiceOver is silent while it listens and then reads the amounts. ✓ while still
+      speaking saves nothing.
 - [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
       Sukrara ended by iOS: it speaks, with the age; a second press stops it. *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap

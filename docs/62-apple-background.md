@@ -268,6 +268,19 @@ SangraMate offer them. xDrip4iOS, Trio and Loop don't ask because each person bu
 - One AlarmKit alarm at a time, the most severe: two in the same minute are "non-deterministic" (FAQ [rep]), and on 26.6.2 a later one cuts the earlier one's sound [rep].
 - *Alert reliability* checklist, as on Android: notifications, Time Sensitive, AlarmKit, Critical, Bluetooth, app not hidden or locked, Background App Refresh, and a test alarm in 10 s with the phone locked.
 
+### While an app records
+
+For the microphone in *Add Treatment* (#200, December 2026). Read, and tried only without sound; **a real iPhone has the last word** (docs/QA.md Q41).
+
+- System sounds and haptics don't play "while the session is actively using audio input" unless the app allows it (`setAllowHapticsAndSystemSoundsDuringRecording`, off by default: `AVAudioSession.h`).
+  Whether that goes for a *notification's* sound no page of Apple's says. Two people report notifications without a sound while the microphone was on ([screen recording, iOS 13](https://discussions.apple.com/thread/251009476),
+  [filming](https://discussions.apple.com/thread/251614184)) [rep]. So: allowed, and not relied on.
+- "A phone call arrives, a Clock or Calendar alarm sounds": that interrupts an app's audio session ([Apple](https://developer.apple.com/library/archive/documentation/Audio/Conceptual/AudioSessionProgrammingGuide/HandlingAudioInterruptions/HandlingAudioInterruptions.html)) [doc].
+  For AlarmKit nobody says it.
+- So the microphone is closed before anything sounds. With the app in front iOS asks `willPresent` first and plays after the answer: the answer waits for the microphone, half a second at most, on no thread that can be busy (`OpenMicrophone`).
+  AlarmKit asks nobody, but its alarms are known ahead (`AlarmManager.alarmUpdates`; one for now is set 2 s ahead): closed 3 s before, or at once.
+- `AVCaptureSession` sets the app's audio session by itself and leaves it on when it ends: ours is set by hand, let go after the last word, and other apps' music goes on.
+
 ### SPEC → iPhone
 
 | contracts/alerts/SPEC.md | iPhone |
