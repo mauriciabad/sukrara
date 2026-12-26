@@ -89,6 +89,10 @@ final class MadeUpIOS: SystemRings {
         }
         return nil
     }
+    func addAtTheEnd(_ request: UNNotificationRequest) {
+        let seconds = (request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval ?? 0
+        toCome[request.identifier] = Waiting(request: request, at: clock.now.addingTimeInterval(seconds))
+    }
     func waiting() async -> [UNNotificationRequest] {
         await hang(.waiting)
         return toCome.values.map(\.request)

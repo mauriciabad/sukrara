@@ -90,6 +90,7 @@ final class Libre3Source: SensorSource {
 
     private func take(_ news: ReaderNews) {
         switch news {
+        case .scanned: tell?(.scanned)
         case .readings(let readings):
             // no reading is of a time to come: that one is from before the clock was set back
             newest = max(min(newest ?? .distantPast, .now), readings.map(\.t).max() ?? .distantPast)

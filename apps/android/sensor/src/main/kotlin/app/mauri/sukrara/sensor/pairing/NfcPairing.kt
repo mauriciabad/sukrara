@@ -47,7 +47,7 @@ sealed interface PairOutcome {
 class NfcPairing internal constructor(
     private val pairings: PairingStore,
     private val ids: StateStore<ReceiverIdState>,
-    private val onPaired: () -> Unit,
+    private val onPaired: suspend () -> Unit,
     private val io: CoroutineDispatcher,
     private val log: (String) -> Unit = {},
     /** The LibreView account's receiver ID, null without an account (`LibreViewAccount.receiverId`). */

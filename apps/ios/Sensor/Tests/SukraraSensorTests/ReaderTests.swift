@@ -20,6 +20,8 @@ import Testing
         var states: [ReaderState] = []
         var readings: [Reading] = []
         var facts: SensorFacts?
+        /// What was told since the last scan, in short.
+        var sinceTheScan: [String] = []
         /// Whoever hears the reader has it on the disk at once.
         var keeps = true
         var waiting: [() -> Void] = []
@@ -42,8 +44,13 @@ import Testing
                 makeRadio: { [sensor] _ in sensor }, attach: { [sensor] in sensor.delegate = $1 })
             reader.start { [unowned self] in
                 switch $0 {
-                case .state(let s): states.append(s)
-                case .facts(let f): facts = f
+                case .scanned: sinceTheScan = ["scanned"]
+                case .state(let s):
+                    states.append(s)
+                    sinceTheScan.append("state")
+                case .facts(let f):
+                    facts = f
+                    sinceTheScan.append("facts")
                 case .readings(let r): readings += r
                 case .kept(let done): if keeps { done() } else { waiting.append(done) }
                 case .heard: break
@@ -99,6 +106,21 @@ import Testing
         // the same minute again is no second reading
         p.sensor.glucose(1000, 121)
         #expect(p.readings.count == 1)
+    }
+
+    /// Also of the sensor that is read already, and before anything else of it: No Readings counts from it.
+    @Test func everyScanIsTold() {
+        let p = Phone()
+        p.scan()
+        #expect(p.sinceTheScan.starts(with: ["scanned", "facts", "state"]))
+        p.live(1000...1001)
+        p.sinceTheScan = []
+        p.sensor.leave()
+        p.sensor.run()
+        p.live(1002...1002)
+        #expect(!p.sinceTheScan.contains("scanned"))
+        p.scan()
+        #expect(p.sinceTheScan.starts(with: ["scanned", "facts"]))
     }
 
     @Test func laterConnectionsUseTheKeptKey() {
@@ -278,6 +300,29 @@ import Testing
         p.sensor.isTaken = false
         p.time.pass(120)
         #expect(p.states.last == .connecting(isFirst: false))
+    }
+
+    /// The sensor hangs up in the second in which its link is let go of and iOS is asked to wait: its goodbye comes for the connect that
+    /// waits. That isn't iOS refusing the pause: the hour goes on.
+    @Test func aGoodbyeIsNoRefusedPause() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        // an hour later it is tried once more, turned away again, and that goodbye comes twice
+        let tries = p.sensor.connects
+        while p.sensor.connects == tries { p.time.pass(1) }
+        p.sensor.delegate?.lost("CBErrorDomain 7", bySensor: true)
+        p.sensor.run()
+        let after = p.sensor.connects
+        p.time.pass(1800)
+        #expect(p.sensor.connects == after && !p.reader.log.text.contains("iOS doesn't take a pause"))
     }
 
     /// Nor any connect: it isn't asked over and over, only when the sensor calls, and reads on once iOS takes one again.

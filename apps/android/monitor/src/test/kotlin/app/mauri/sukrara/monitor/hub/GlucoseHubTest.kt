@@ -414,6 +414,48 @@ class GlucoseHubTest {
             assertEquals("the same again changes nothing", started, hub.state.value.monitoringStartedAt)
         }
 
+    /** #416: a scan is a new start of the same source, and stays one over a restart; nothing else is. */
+    @Test
+    fun `a scan starts the count anew, another source's start and the same again don't`() =
+        runTest {
+            val hub = hub()
+            backgroundScope.launch { hub.attach(FakeSource()) }
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            assertEquals(clock.now(), hub.state.value.monitoringStartedAt)
+            assertEquals(false, hub.state.value.startedAnew)
+
+            clock.advance(Duration.ofMinutes(5))
+            val scan = clock.now()
+            hub.sensorScanned()
+            assertEquals("in the state as it returns", scan to true, hub.state.value.run { monitoringStartedAt to startedAnew })
+            clock.advance(Duration.ofMinutes(5))
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            assertEquals("the same again changes nothing", scan to true, hub.state.value.run { monitoringStartedAt to startedAnew })
+
+            role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            runCurrent()
+            hub.expectReadings(role.value!!)
+            runCurrent()
+            assertEquals("another source", clock.now() to false, hub.state.value.run { monitoringStartedAt to startedAnew })
+        }
+
+    /** Nothing is monitored before the sensor's source runs; then its start is the scan's. */
+    @Test
+    fun `a scan with nothing monitored arms nothing by itself`() =
+        runTest {
+            val hub = hub()
+            hub.resetMonitoring(fence = true)
+            hub.sensorScanned()
+            runCurrent()
+            assertEquals(null to false, hub.state.value.run { monitoringStartedAt to startedAnew })
+            clock.advance(Duration.ofSeconds(20))
+            backgroundScope.launch { hub.attach(FakeSource()) }
+            runCurrent()
+            assertEquals(clock.now() to true, hub.state.value.run { monitoringStartedAt to startedAnew })
+        }
+
     @Test
     fun `a reading of a forgotten sensor still on its way doesn't arm monitoring again, the next sensor's does`() =
         runTest {

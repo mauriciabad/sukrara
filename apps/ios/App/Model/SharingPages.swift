@@ -57,6 +57,8 @@ nonisolated extension SharingFacts {
         }
     }
 
+    /// Somebody gets this iPhone's readings.
+    var reachesSomebody: Bool { state == .sharing && isOn && !followers.isEmpty }
     var hasNobody: Bool { followers.isEmpty && requests.isEmpty && invites.isEmpty }
     /// Somebody gets nothing any more, and the person hasn't seen it or done something about it.
     private var hasNews: Bool { !left.isEmpty || !lost.isEmpty }
