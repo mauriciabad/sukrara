@@ -1295,11 +1295,12 @@ def c_words(read):
 
 
 def plugin(read, m):
-    f, reg = m["freshness"], load(read, PAYLOAD + "apps.json")
+    f, source = m["freshness"], load(read, PAYLOAD + "pebble.json")["source"]
     values = {"version": m["payload"], "late": f["late"], "old": f["old"], "gone": f["gone"], "factor": load(read, UNITS)["factor"],
-              "port": reg["port"], "path": "sukrara/face", "profile": "face"}
+              "port": source["port"], "path": source["path"], "end": source["end"], "connect": source["connect"], "connectEs": source["connectEs"],
+              "profile": "face"}
     return "".join("// %s\n" % h for h in HEADER) + "// " + NOTE + "\n" + "// What the plugin's rules need of the contracts: the payload's version, the freshness steps (s), " \
-        "mg/dL per mmol/L, Sukrara's\n// local server. The payload itself is JSON here, as every watch face fetches it.\nvar CONTRACT = " \
+        "mg/dL per mmol/L, where\n// Sukrara answers it on this phone. The payload itself is JSON here, as every watch face fetches it.\nvar CONTRACT = " \
         + json.dumps(values) + ";\n"
 
 

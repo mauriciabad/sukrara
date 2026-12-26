@@ -189,9 +189,30 @@ Points 2 to 4 are read in the source; how often it really buzzes has to be seen 
   (`112 14:35`), and its page says plainly that other faces may keep an old value.
 - **Names**: three glucose plugins exist and disagree, `health/glucose` (two) and `glucose/reading` (one). **Take `health/glucose`**, which four
   faces read by name: the number in mg/dL with its `unit`, the text in the person's unit. The bench used the other name; one word to change.
-- **Our own permission** guards it, so a face has to ask before it reads.
-- **Link**: Sukrara's local server, so it needs the Pebble app's network permission. Pebble plans PebbleKit for plugins; it
+- **Our own permission** guards it, of the kind `dangerous`: the Pebble app then asks the person for every face. With the kind `read`, one that can't go online would read it unasked **C**.
+- **Link**: a local server of its own in Sukrara, so it needs the Pebble app's network permission. Pebble plans PebbleKit for plugins; it
   would then use the same link as our app.
+
+### The plugin's source
+
+Android `PebblePlugin`, 127.0.0.1:17583 (`pebble.json` `source`). Any app on the phone can reach a local port and Android doesn't say which one does, so it answers only a key. It is open only while Pebble is on
+and the plugin is allowed, gives the glucose, its history and the person's limits, never treatments, sensor or pump, and is apart from Garmin's port, which needs no key.
+It needs no certificate, since the person hands the key over: it works with Pebble's own app today.
+
+How the key gets from one app to the other **C** (read in the Pebble app's source, not tried on a phone):
+
+| Way | For the person | |
+|---|---|---|
+| Sukrara opens the plugin's settings page filled in | nothing to type | **Can't be done**: `pebble://` opens the store, a tab or an app's page (`permission-requests/<id>`), never a settings page, and takes nothing along |
+| Copy and paste a long key | two apps, a long press in a web page | the clipboard has a key to the glucose |
+| Type a code that Sukrara shows | six digits, from memory | works; needs a limit of tries |
+| **The other way round: the plugin's settings page makes the key and opens Sukrara with it** | *Connect*, *Open*, *Allow* | **taken**: nothing to type, and Sukrara asks in its own words |
+
+- The page's *Connect* makes a random key of 128 bits, keeps it in the plugin's `secureStorage` and opens `https://sukrara.mauri.app/pebble/connect/#<key>` (`Pebble.openUrl`, http(s) only; the Pebble app shows the
+  address and asks). Android gives that link to Sukrara, as it does an invite's. The part after the # never reaches the website, and the key opens nothing until the person allows it.
+- The key is kept in each app's encrypted store. It is no setting: it isn't in the settings file, nor in a log.
+- **It ends from both sides**: *Disconnect* in the plugin tells Sukrara and forgets the key; in Sukrara the port closes, and the plugin's page says it was disconnected there.
+- Its page says what a face can't: always look at the time.
 
 ## What is shared, and what holds it
 

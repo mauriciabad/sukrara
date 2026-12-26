@@ -139,6 +139,7 @@ import app.mauri.sukrara.integrations.pebble.PebbleKit
 import app.mauri.sukrara.integrations.pebble.PebbleLink
 import app.mauri.sukrara.integrations.pebble.PebbleMemory
 import app.mauri.sukrara.integrations.pebble.PebblePhoneApps
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.integrations.tidepool.TidepoolUploader
 import app.mauri.sukrara.integrations.tidepool.TidepoolViewModel
 import app.mauri.sukrara.integrations.tidepool.TpState
@@ -649,29 +650,30 @@ class IntegrationsModule(
             },
         )
 
+    private fun pebblePayloads(hasApp: Flow<Boolean>) =
+        WatchPayloadSource(
+            settings,
+            glucose,
+            outTreatments,
+            outReadings,
+            clock,
+            dispatchers.io,
+            sensor,
+            watchEntries,
+            flowOf(emptyMap()),
+            watchPump,
+            words = {
+                app.mauri.sukrara.graph.CardWords
+                    .of(context.resources)
+            },
+            hasApp,
+        )
+
     /** Sukrara on a Pebble (the face, the app), through the Pebble app on this phone (docs/68). */
     val pebble =
         PebbleLink(
             settings,
-            payloadSource = { hasApp ->
-                WatchPayloadSource(
-                    settings,
-                    glucose,
-                    outTreatments,
-                    outReadings,
-                    clock,
-                    dispatchers.io,
-                    sensor,
-                    watchEntries,
-                    flowOf(emptyMap()),
-                    watchPump,
-                    words = {
-                        app.mauri.sukrara.graph.CardWords
-                            .of(context.resources)
-                    },
-                    hasApp,
-                )
-            },
+            payloadSource = ::pebblePayloads,
             PebbleKit(context, pebblePhoneApps, dispatchers.io),
             clock,
             dispatchers.io,
@@ -684,6 +686,10 @@ class IntegrationsModule(
             otherWatch = { OtherWatches.on(context) },
             post = pebblePost,
         )
+
+    /** The glucose for other makers' faces on a Pebble: what Sukrara's plugin in the Pebble app reads (docs/68). */
+    val pebblePlugin =
+        PebblePlugin(settings, payloads = { pebblePayloads(flowOf(false)).payloads() }, secure, clock, dispatchers.io)
 
     val broadcasts = Broadcaster(settings, broadcastState, libreLive, sensor, role, installedApps, clock, dispatchers.io, log)
 
@@ -901,6 +907,7 @@ class IntegrationsModule(
         run("carelink history") { fillCareLinkHistory(it) }
         run("garmin") { aura.start(it) }
         run("pebble") { pebble.start(it) }
+        run("pebble plugin") { pebblePlugin.start(it) }
     }
 
     // MARK: view models (the app's navigation entries create them)

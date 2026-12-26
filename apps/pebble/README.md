@@ -10,7 +10,7 @@ download it yet, its look is a placeholder, and Sukrara for Android doesn't send
 |---|---|
 | `app/` | the watch app: `package.json`, `wscript`, `src/c/main.c` |
 | `face/` | the watch face, the same |
-| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), the manifest in `package.json` |
+| `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
 | `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
 | `shared/pb_*` | what needs a Pebble: `pb_link` (messages), `pb_store` (its storage), `pb_plain` (the placeholder look) |
 | `gen/` | written by `tools/gen.py`, never by hand |

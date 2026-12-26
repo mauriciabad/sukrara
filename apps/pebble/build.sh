@@ -20,6 +20,7 @@ cp "$here/$app/package.json" "$here/$app/wscript" "$at/"
 if [ "$app" = plugin ]; then
   mkdir -p "$at/src/plugin"
   cat "$here/plugin/gen/contract.js" "$here/plugin/src/reading.js" "$here/plugin/src/glue.js" > "$at/src/plugin/index.js"
+  cp "$here/plugin/src/config.html" "$at/"
 else
   mkdir -p "$at/src/c/shared" "$at/src/c/gen"
   cp "$here/$app"/src/c/*.[ch] "$at/src/c/"
