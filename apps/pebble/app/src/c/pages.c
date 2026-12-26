@@ -300,7 +300,6 @@ void screen_averages(void) {
 
 // ---- nothing to show, or not all of it
 static SCREEN logo(int x, int y) {
-#ifdef RESOURCE_ID_SETUP_ICON
   GBitmap *b = gbitmap_create_with_resource(RESOURCE_ID_SETUP_ICON);
   if (!b) return;
   GRect r = gbitmap_get_bounds(b);
@@ -308,9 +307,6 @@ static SCREEN logo(int x, int y) {
   graphics_context_set_compositing_mode(kit.g, GCompOpSet);
   graphics_draw_bitmap_in_rect(kit.g, b, r);
   gbitmap_destroy(b);
-#else
-  icon(I_PHONE, x, y + 32, 44, INK, PAPER);
-#endif
 }
 
 void screen_page(void) {
@@ -320,7 +316,7 @@ void screen_page(void) {
     bool app = sk_update(view.p->v) == SK_UPDATE_APP;
     title = app ? T(UPDATE_THIS_APP) : T(UPDATE_SUKRARA_ON_YOUR_PHONE);
     text = app ? T(SUKRARA_ON_YOUR_PHONE_IS_NEWER) : T(THIS_APP_IS_NEWER);
-    #ifdef PBL_PLATFORM_APLITE
+#ifdef PBL_PLATFORM_APLITE
     NumFont f = NUM_BIG;
 #else
     NumFont f = NUM_MID;

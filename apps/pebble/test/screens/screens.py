@@ -3,8 +3,8 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The screens of a Pebble app, drawn by each watch's own software in its emulator (no window, no sound, no open port) and compared,
-pixel by pixel, with the ones approved: their fingerprints are in pictures.json. It also fails when a scene leaves less than 256
-bytes of stack on a watch that gives an app 2,016, when a text is cut, and when the app closes.
+pixel by pixel, with the ones approved: their fingerprints are in pictures.json. It also fails when a scene, a button or a timer
+leaves less than 256 bytes of stack on a watch that gives an app 2,016, when a text is cut, and when the app closes.
 
   apps/pebble/build.sh <app> --screens
   <the pebble tool's python> apps/pebble/test/screens/screens.py <app> <watch>[,<watch>…] <folder> [--record] [--jobs <n>] [scene…]
@@ -30,13 +30,13 @@ PEBBLE = os.path.join(HERE, "../..")
 PICTURES = os.path.join(HERE, "pictures.json")
 sys.path[:0] = [HERE, os.path.join(PEBBLE, "tools")]
 import gen  # noqa: E402
-from scenes import SCENES  # noqa: E402
+from scenes import KINDS, SCENES  # noqa: E402
 
 SMALL = {"basalt", "chalk", "diorite", "flint"}  # 2,016 bytes of stack; the first Pebble's isn't where it can be measured
 EVENTS = {"basalt", "diorite", "emery", "flint"}  # a timeline event can cover the face
 FREE = 256
-SETUP = 100
-NIGHT, SPANISH, TWELVE = 1, 2, 4
+PAYLOAD, RING, SETUP, KEYS, SAID = 1, 4, 100, 101, 102
+NIGHT, SPANISH, TWELVE, WALK, FAR, CLEAR = 1, 2, 4, 8, 16, 32
 
 
 def pebble(*args, **kw):
@@ -97,10 +97,33 @@ class Watch:
         return False
 
     def drawn(self, number):
-        """waits until this scene has been drawn"""
-        want = "scene %d drawn" % number
+        """waits until this scene has been drawn, after its buttons"""
+        ready, want = "scene %d ready" % number, "scene %d drawn" % number
+
+        def there():
+            at = next((i for i, l in enumerate(self.lines) if l.startswith(ready)), None)
+            return at is not None and any(l.startswith(want) for l in self.lines[at:])
         with self.heard:
-            return self.heard.wait_for(lambda: any(l.startswith(want) for l in self.lines), 6)
+            return self.heard.wait_for(there, 10)
+
+    def opens(self):
+        """closes the app and opens it again, with nothing kept"""
+        from libpebble2.protocol.apps import AppRunState, AppRunStateStart, AppRunStateStop
+        self.send({SETUP: struct.pack("<BHiH", CLEAR, 0, 0, 0)})
+        self.pb.send_packet(AppRunState(data=AppRunStateStop(uuid=self.id)))
+        time.sleep(.5)
+        self.pb.send_packet(AppRunState(data=AppRunStateStart(uuid=self.id)))
+        time.sleep(.9)
+
+    def still(self):
+        """the picture once nothing moves"""
+        rows = None
+        for _ in range(12):
+            time.sleep(.1)
+            before, rows = rows, self.picture()
+            if rows == before:
+                break
+        return rows
 
     def picture(self):
         from libpebble2.services.screenshot import Screenshot
@@ -129,48 +152,73 @@ def save(rows, path, round_):
     im.save(path)
 
 
+def moments(s, number):
+    """what a scene sends, one after another, each with a number of its own; the last one is the scene's"""
+    steps = list(getattr(s, "steps", ()))
+    all_ = ([(s.before, None)] if s.before else []) + [(s, None)] + [(s, step) for step in steps] + ([(s, None)] if getattr(s, "again", False) else [])
+    return [(x, step, number + 1000 * (len(all_) - 1 - i)) for i, (x, step) in enumerate(all_)]
+
+
 def run(app, watch, folder, only):
     """one watch: {scene: fingerprint}, and what is wrong"""
     os.makedirs(folder, exist_ok=True)
     m = gen.model(gen.from_disk)
-    scenes = [s for s in SCENES[app]() if (not only or s.name in only) and (not s.event or watch in EVENTS)]
+    scenes = [s for s in SCENES[app](watch) if (not only or s.name in only) and (not s.event or watch in EVENTS)]
     prints, wrong, w = {}, [], Watch(app, watch, folder)
     try:
-        event = False
+        event = fresh = False
         for number, s in enumerate(scenes, 1):
             if s.event and not event:
                 event = True
                 w.say("a timeline event over the face", pebble("emu-set-timeline-quick-view", "on", "--emulator", watch).returncode)
                 time.sleep(3)
-            for x, n in ((s.before, 1000 + number), (s, number)):
-                if x is None:
-                    continue
+            steps = getattr(s, "steps", ())
+            if (steps or s.payload["p"] == "app" and (s.payload["ring"] or not s.has_payload)) and number > 1:
+                fresh = True
+            if fresh:
+                w.opens()
+            fresh = bool(steps) or s.payload["p"] == "app" and bool(s.payload["ring"])  # what a button did stays until the app closes
+            for x, step, n in moments(s, number):
                 w.say("scene", n, x.name)
                 flags = (NIGHT if x.night else 0) | (SPANISH if x.es else 0) | (TWELVE if x.twelve else 0)
-                parts = {SETUP: struct.pack("<BHiH", flags, n, x.now, x.ms)}
-                if x.has_payload:
-                    parts[1] = x.bytes(gen, m)
+                if x.payload["p"] == "app":
+                    flags |= WALK | (FAR if x.far or step and step.far else 0)
+                parts = {SETUP: struct.pack("<BHiH", flags, n, x.now, step.ms if step else 0 if flags & WALK else x.ms)}
+                if x.has_payload and not step:
+                    parts[PAYLOAD] = x.bytes(gen, m)
+                    if getattr(x, "announce", None):
+                        parts[RING] = bytes([sum(1 << KINDS.index(k) for k in x.announce[0]), x.announce[1]])
+                if step and step.keys:
+                    parts[KEYS] = step.keys.encode()
+                if step and step.said is not None:
+                    parts[SAID] = bytes([step.said])
                 if not w.send(parts) or not w.drawn(n):
                     wrong.append("%s: the app has closed or doesn't draw" % x.name)
                     return prints, wrong
-            time.sleep(.12)  # the screen follows the drawing
-            rows = w.picture()
+            if s.payload["p"] == "app":
+                rows = w.still()
+            else:
+                time.sleep(.12)  # the screen follows the drawing
+                rows = w.picture()
             prints[s.name] = hashlib.sha256(b"".join(rows)).hexdigest()[:16]
             save(rows, os.path.join(folder, s.name + ".png"), watch in ("chalk", "gabbro"))
         names = {n: s.name for n, s in enumerate(scenes, 1)}
-        most = (0, "")
+        most, memory = (0, ""), (0, "")
         for l in w.lines:
             q = re.match(r"scene (\d+) (.*)", l)
-            if not q or int(q[1]) not in names:
+            if not q or int(q[1]) % 1000 not in names:
                 continue
-            name = names[int(q[1])]
+            name = names[int(q[1]) % 1000]
             if q[2].startswith("CUT"):
                 wrong.append("%s: %s" % (name, q[2]))
             k = re.search(r"stack (\d+) of (\d+)", q[2])
             if k:
                 most = max(most, (int(k[1]), name + (" (its message)" if "message" in q[2] else "")))
+            k = re.search(r"buttons (\d+), memory (\d+)", q[2])
+            if k:
+                most, memory = max(most, (int(k[1]), name + " (its buttons and timers)")), max(memory, (int(k[2]), name))
         w.say("the most of the stack:", *most)
-        print("%s %s: %d screens; stack %d at the most (%s)" % (app, watch, len(prints), *most), flush=True)
+        print("%s %s: %d screens; stack %d at the most (%s); memory %d (%s)" % (app, watch, len(prints), *most, *memory), flush=True)
         if watch in SMALL and 2016 - most[0] < FREE:
             wrong.append("%s: %d bytes of stack, less than %d free" % (most[1], most[0], FREE))
     finally:
@@ -206,7 +254,7 @@ def main():
             env = dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix="screens-"))
             going[w] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), "--one", a.app, w, folder, *a.scenes], env=env), folder, time.time())
         for w, (process, folder, began) in list(going.items()):
-            if process.poll() is None and time.time() - began < 420:
+            if process.poll() is None and time.time() - began < 900:
                 continue
             process.kill()
             path = os.path.join(folder, "result.json")
