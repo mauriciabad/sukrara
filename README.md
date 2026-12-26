@@ -290,7 +290,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Sukrara, the watch app for Pebble: your glucose with a graph of 3 to 24 hours, time in range, average glucose, GMI and variability over 1 to
   30 days, logging, alerts and mute; one page (glucose, trend, graph) on the first Pebble and Pebble Steel. The watch faces and the app can't go online: they talk only
   to Sukrara, through [Gravel](https://f-droid.org/packages/com.anopticlabs.gravel/) or Pebble's own app ([which does what](https://sukrara.mauri.app/pebble/#which-phone-app)).
-- Sukrara's plugin for Pebble's own app: your glucose with its arrow and its time on other makers' watch faces that show readings from plugins.
+- Sukrara's plugin for Pebble's own app: your glucose with its trend and its time on other makers' watch faces that show readings from plugins.
   Off until you connect it and Sukrara asks you.
 - Getting the Garmin apps going from the phone: a setup step when Garmin Connect is on the phone (what each app gives,
   sending on or off, each one's Connect IQ store link), and a home tip with *Turn on* when a watch has
