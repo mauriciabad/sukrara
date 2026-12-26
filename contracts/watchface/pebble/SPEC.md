@@ -16,7 +16,7 @@ Words come from [`GLOSSARY.md`](../../../GLOSSARY.md), so *Repeat less*, *graph*
 2. **Never an old value as current**: struck, grey, a hollow ring for the arrow, and its age in words. 20 min without a reading: no value.
 3. **What isn't known isn't drawn.** No line, no land and no arrow where there was no reading: not for a new sensor, not after the last reading, not for LO and HI (no trend).
 4. **A range is said three times**, each enough by itself: its word, its shape (§8), its colour. Nothing takes the word away, a mute included.
-5. **Buttons first.** Every action has a button. Touch (Time 2, Round 2) only repeats what the button beside it does.
+5. **Buttons first.** Every action has a button. Touch (Time 2, Round 2) only repeats what a press of the button beside it does: it never holds, so it never logs.
 6. **One thing per screen**, words in the watch's own font (Gothic), 18 px and up on the large screens. Atkinson for glucose and amounts.
 7. **Every buzz leaves its reason on the screen** until the alert ends or is answered.
 8. **Done looks done only when it is.** A tick and the kind's full colour, *Muted* and *Undone* wait for the phone's answer. Until then the screen is plain and says what is true.
@@ -47,6 +47,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 - **The amount starts at the first usual one**, else the last one logged.
 - **The hold** fills the screen with the kind's colour from Select's side, and only then shows a tick. The amount stays whole all the while: in two colours, what the
   fill has reached changes places, black and white. Letting go drains it; a notification over the app cancels it. Full: *Sending*, plain again.
+- **A choice nobody goes on with ends**: a minute without a press on the list or the amount, and the glucose is back (or the alert it began at), the half-chosen dose gone. An alert's own time doesn't count: the minute begins anew when Back shows the dose again.
 - **One press never mutes a low.** In Pebble's own notifications Down reads on, so people press it half asleep, and an app the phone has just opened gets a press meant for something else.
   No button counts in the first second after the app opened by itself.
 - **Any button ends an alert's vibration**, and does what it always does.

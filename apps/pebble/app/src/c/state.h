@@ -19,6 +19,7 @@ typedef enum { MOVE_NONE, MOVE_UP, MOVE_DOWN, MOVE_IN, MOVE_OUT } Move; // where
 #define UNDO_MS 10000
 #define SAID_MS 3000
 #define GUARD_MS 1000 // no button counts so soon after a screen came by itself
+#define LEFT_MS 60000 // a choice nobody goes on with ends: three presses of one button, minutes apart, must not log a dose
 #define SAME_KIND_S 900
 
 enum { ROW_ALERT, ROW_PEN, ROW_LOST, ROW_WAITS, ROW_KIND, ROW_MUTED, ROW_LESS, ROW_USUAL, ROW_MUTE_ALL };
@@ -35,6 +36,7 @@ typedef struct {
   Move move;        // how the shown one came
   uint32_t since;   // when, ms
   uint32_t guard;   // no button counts for this long after it, ms
+  uint32_t pressed; // when a button last counted, ms
   uint8_t hours, period;
   bool phones; // they have been the phone's own
   int8_t sel, rest, pen; // the chosen rows

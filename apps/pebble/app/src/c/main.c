@@ -201,7 +201,8 @@ static void clicks(void *context) {
 }
 
 #ifdef PBL_TOUCH
-// a finger at the right edge is the button beside it, as long as it stays there: slid away, it is neither a press nor a hold
+// a finger at the right edge is a press of the button beside it, when it leaves there: slid away it is none. It never holds, so it never
+// logs: a palm or water rests there too
 static bool beside(const TouchEvent *e, int zone, int slack) {
   return e->x >= W - BAR - 8 - slack && e->y >= zone * H / 3 - slack && e->y < (zone + 1) * H / 3 + slack;
 }
@@ -212,15 +213,10 @@ static void touched(const TouchEvent *e, void *context) {
     for (int i = 0; i < 3 && !e->non_navigational; i++) {
       if (beside(e, i, 0)) zone = i;
     }
-    if (zone == 1) select_down(NULL, NULL);
   } else if (e->type == TouchEvent_PositionUpdate) {
-    if (zone < 0 || beside(e, zone, 12)) return;
-    zone = -1;
-    lets_go();
+    if (zone >= 0 && !beside(e, zone, 12)) zone = -1;
   } else {
-    if (zone == 1) select_up(NULL, NULL);
-    if (zone == 0) press(UP);
-    if (zone == 2) press(DOWN);
+    if (zone >= 0) press(zone); // UP, SELECT, DOWN
     zone = -1;
   }
 }

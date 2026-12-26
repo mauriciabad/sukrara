@@ -196,7 +196,8 @@ static void holds(void) {
     logs_nothing("nor a moment later");
     st_hold(false);
     runs(1000);
-    logs_nothing("let go before its time: no dose");
+    is("let go before its time: no dose", pb_outbox()->n, 0); // an hour forward it is also long since anybody pressed
+    at_the_amount();
     st_hold(true);
     runs(600);
     watch_clock += sets[i].s;
@@ -221,7 +222,7 @@ static void holds(void) {
   st_let_go();
   runs(3000);
   logs_nothing("the button never came up: no dose");
-  is("no hold runs on", st_wants(), 0);
+  is("no hold runs on", st_held(), 0);
   st_hold(false);
   is("its late end is no press", st.when, false);
   presses("S");
@@ -234,6 +235,43 @@ static void holds(void) {
   runs(3000);
   is("closed in the middle: no dose", pb_outbox()->n, 0);
   payload(NULL);
+}
+
+// A choice nobody goes on with ends, so presses minutes apart never add up to a dose
+static void left_alone(void) {
+  at_the_amount();
+  presses("U");
+  runs(LEFT_MS - 5000);
+  ON("most of a minute: still there", AMOUNT);
+  presses("U");
+  runs(LEFT_MS - 5000);
+  ON("each press begins it anew", AMOUNT);
+  int32_t a = st.tenths;
+  st_rang(1 << SK_RING_K_LOW);
+  runs(5 * LEFT_MS);
+  ON("an alert stays", ALERT);
+  presses("B");
+  runs(LEFT_MS - 5000);
+  is("its own time doesn't count: the dose under it is as it was", st_top() == AMOUNT && st.tenths == a, true);
+  runs(6000);
+  ON("then it goes, to the glucose", NOW);
+  presses("L");
+  runs(1000);
+  is("and holding Select there logs nothing", pb_outbox()->n, 0);
+  presses("S");
+  runs(LEFT_MS + 1100);
+  ON("the list too", NOW);
+  st_rang(1 << SK_RING_K_LOW);
+  runs(1100);
+  presses("U");
+  runs(LEFT_MS + 1100);
+  ON("one that began at an alert goes back to it", ALERT);
+  presses("S");
+  ON("the rest of it", REST);
+  runs(LEFT_MS + 1100);
+  ON("as well", ALERT);
+  st.kinds = 0;
+  presses("B");
 }
 
 // The answer is lost and the next payload has the dose: what stands on the screen turns into what is true, by itself.
@@ -789,6 +827,7 @@ int main(void) {
   opens(false);
   payload(NULL);
   holds();
+  left_alone();
   lost_answers();
   not_done_is_said();
   alerts_in_range();

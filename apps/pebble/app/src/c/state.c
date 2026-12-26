@@ -555,6 +555,7 @@ static void moves(int d) {
 static bool counts(void) {
   if (st_ms() - st.since < st.guard) return false;
   st.touched = true;
+  st.pressed = st_ms();
   pb_ring_stop();
   return true;
 }
@@ -712,7 +713,19 @@ void st_changed(void) {
   if (st.news && browses()) unheard(false); // the alert it waited for is over
 }
 
+// a list or an amount, that nobody goes on with
+static bool choosing(void) { return (st_top() == LIST || st_top() == AMOUNT || st_top() == REST) && !st.hold; }
+// ms until it ends. An alert's own time over it doesn't count: the minute begins anew when it is seen again
+static uint32_t left(void) {
+  uint32_t t = st_ms(), shown = t - st.since, pressed = t - st.pressed, idle = shown < pressed ? shown : pressed;
+  return idle < LEFT_MS ? LEFT_MS - idle : 0;
+}
+
 void st_time(void) {
+  if (choosing() && !left()) {
+    while (choosing()) back(); // to the glucose, or the alert it began at
+    return;
+  }
   uint32_t ms = st_ms() - st.since;
   switch (st_top()) {
     case AMOUNT:
@@ -746,9 +759,10 @@ void st_time(void) {
 }
 
 uint32_t st_wants(void) {
+  if (choosing()) return left() + 1;
   switch (st_top()) {
     case AMOUNT:
-      return st.hold ? 33 : 0;
+      return 33; // held
     case SENDING:
       return 300;
     case DONE:
