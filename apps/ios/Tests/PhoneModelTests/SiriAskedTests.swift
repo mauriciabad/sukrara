@@ -13,13 +13,13 @@ import Testing
 /// (`AssistantAnswerTests`); here: that they are made of what this iPhone shows.
 @MainActor struct SiriAskedTests {
     private struct Asked {
-        let world = LiveWorld()
+        let world: LiveWorld
         let model: AppModel
         /// What is still to come isn't waited for, but where the test says so.
         var patience: TimeInterval = 0
 
-        init() {
-            let world = world
+        init(_ world: LiveWorld = LiveWorld()) {
+            self.world = world
             model = AppModel(logic: world.logic, phone: UnconnectedPhone()) { world.clock.now }
         }
 
@@ -36,6 +36,7 @@ import Testing
             snapshot.treatmentsRead = isRead
             await world.tell(.wearer(snapshot))
         }
+        func theirsIsHere() async { if model.source.isLinked { await theirLog(isRead: true) } }
         func asked(_ sees: AskedGlucose.InSight, _ language: Language = .en) -> AskedGlucose {
             AskedGlucose(logic: world.logic, model: model, sees: { sees }, patience: patience, words: language.words)
         }
@@ -231,7 +232,9 @@ import Testing
                 for question in [AssistantQuestion.now, .period(.today), .day] {
                     let said = await it.ask(question, language).text
                     #expect(!said.contains("example"), "\(said)")
-                    #expect(said.contains(Words.name(source.kind)), "not said that it is another's: \(said)")
+                    #expect(
+                        said.contains(language("the person you follow", "la persona a la que sigues")),
+                        "not said that it is another's: \(said)")
                 }
             }
             await it.world.reading(112)
@@ -264,9 +267,13 @@ import Testing
         await it.world.tell(.name("Ana"))
         await it.world.reading(112)
         let locked = await it.asked(.nameless, language).answer(.now).text
-        #expect(locked.contains("112") && locked.contains("LibreLinkUp") && !locked.contains("Ana"), "\(locked)")
+        #expect(
+            locked.hasPrefix(
+                language("Glucose of the person you follow: 112", "Glucosa de la persona a la que sigues: 112")),
+            "\(locked)")
         let aloud = await it.asked(.nameless, language).aloud()
-        #expect(aloud.contains("112") && aloud.contains("LibreLinkUp") && !aloud.contains("Ana"), "\(aloud)")
+        #expect(aloud.hasPrefix(language("The person you follow: 112", "La persona a la que sigues: 112")), "\(aloud)")
+        #expect(!locked.contains("Ana") && !aloud.contains("Ana"))
         #expect(await it.ask(.now, language).text.contains("Ana"))
         #expect(await it.asked(.all, language).aloud().hasPrefix("Ana: "))
     }
@@ -280,6 +287,23 @@ import Testing
         #expect(reply.error)
         #expect(reply.text == "Unlock the iPhone first: its Lock Screen shows no glucose.")
         #expect(await it.asked(.nothing).aloud() == reply.text)
+    }
+
+    /// *Read Glucose Aloud*: with no name (Nightscout and Dexcom Share never have one), or with an address in its place, another
+    /// person's value isn't left bare as if it were yours.
+    @Test(arguments: Language.allCases) func aloudAnothersIsNeverAsIfItWereYours(_ language: Language) async {
+        for source in SourceFacts.every {
+            let it = Asked()
+            await it.start(source)
+            await it.world.reading(112)
+            for name in [nil, "ana@example.org"] {
+                await it.world.tell(.name(name))
+                let said = await it.asked(.all, language).aloud()
+                let begins =
+                    source.person == .theirs ? language("The person you follow: ", "La persona a la que sigues: ") : ""
+                #expect(said.hasPrefix(begins + "112"), "\(source.kind!) \(source.person!): \(said)")
+            }
+        }
     }
 
     /// LibreLinkUp's and CareLink's names are first and last name: aloud, in a shop, no surname. A first name of two words stays whole.
@@ -316,6 +340,71 @@ import Testing
         #expect(await it.ask(.now).text.hasPrefix("Escola del Mar's glucose: 112"))
     }
 
+    /// Each source has a log of its own: what was logged while another one was read is in that one's, in this same app. A day later it
+    /// no longer matters.
+    @Test(arguments: Language.allCases) func afterAChangeOfSourceNoneIsOnlySaidSinceThen(_ language: Language) async {
+        let none = language("none, or they weren't logged.", "ninguno, o no se registraron.")
+        let missing = language("What was logged before", "Puede faltar lo registrado antes del")
+        for source in SourceFacts.every where ![.libreLinkUp, .dexcomShare, .lanJuggluco].contains(source.kind!) {
+            let it = Asked()
+            await it.start(SourceFacts(person: .yours, kind: .libreLinkUp))
+            await it.world.reading(112)
+            _ = await it.world.logic.log([it.world.entry(.rapid, 6, minutesAgo: 1)])
+            it.world.clock.advance(by: 30 * 60)
+            var changed = source
+            changed.since = it.world.clock.now
+            await it.world.tell([.source(changed), .history("the new one's")])
+            if changed.isLinked {
+                await it.world.tell([.link(LinkFacts(state: .following)), .wearer(.empty)])
+            }
+            it.world.clock.advance(by: 60 * 60)
+            await it.world.reading(110)
+            await it.accountsAreRead()
+            await it.theirsIsHere()
+            let soon = await it.ask(.day, language)
+            #expect(!soon.error && soon.text.hasPrefix(missing) && soon.text.hasSuffix(none), "\(soon.text)")
+            it.world.clock.advance(by: 24 * 3600)
+            await it.world.reading(110)
+            await it.accountsAreRead()
+            await it.theirsIsHere()
+            let later = await it.ask(.day, language)
+            #expect(!later.error && !later.text.contains(missing) && later.text.hasSuffix(none), "\(later.text)")
+        }
+    }
+
+    /// CareLink's answers bring new glucose and say nothing of the pump, as with a clock of the pump that is doubted.
+    @Test(arguments: Language.allCases) func thePumpsTreatmentsEndWhereCareLinkSpokeForThem(_ language: Language) async
+    {
+        let it = Asked()
+        await it.start(.theirs(.careLink))
+        await it.world.reading(112)
+        let now = it.world.clock.now
+        let read = now.addingTimeInterval(-90_000)...now.addingTimeInterval(-7200)
+        await it.world.tell(
+            .accounts(AccountFacts(known: [.careLink: Account(login: "ana@example.org", treatmentsRead: read)])))
+        let reply = await it.ask(.day, language)
+        #expect(
+            !reply.error && reply.text.hasPrefix(language("What was logged since", "Puede faltar lo registrado desde")),
+            "\(reply.text)")
+        #expect(reply.text.contains(language(", up to ", ", hasta el ")), "\(reply.text)")
+    }
+
+    /// What was given in the last minutes may still be on its way: each answer about what comes from elsewhere says up to when it knows.
+    @Test(arguments: Language.allCases) func theLastMinutesAreNeverPassedOver(_ language: Language) async {
+        let asOf = language(", as of ", ", hasta las ")
+        for source in SourceFacts.every {
+            let it = Asked()
+            await it.start(source)
+            await it.world.reading(112, minutesAgo: 4)
+            await it.accountsAreRead()
+            await it.theirsIsHere()
+            _ = await it.world.logic.log([it.world.entry(.rapid, 2, minutesAgo: 60)])
+            let said = await it.ask(.day, language).text
+            let comes = [PhoneModel.SourceKind.careLink, .nightscout, .sukrara].contains(source.kind!)
+            #expect(said.contains(asOf) == comes, "\(source.kind!): \(said)")
+        }
+    }
+
     @Test func nobodyChosenYetSaysWhatIsMissing() async {
         let it = Asked()
         await it.world.logic.settled()
@@ -331,7 +420,7 @@ import Testing
         let it = Asked()
         await it.start(SourceFacts(person: .theirs, kind: .nightscout))
         await it.world.reading(112)
-        #expect(await it.ask(.now).text.hasPrefix("Glucose from Nightscout: 112"))
+        #expect(await it.ask(.now).text.hasPrefix("Glucose of the person you follow: 112"))
         await it.world.tell(.name("Ana"))
         #expect(await it.ask(.now).text.hasPrefix("Ana's glucose: 112"))
         #expect(await it.ask(.period(.days7)).text.hasPrefix("Ana's glucose"))

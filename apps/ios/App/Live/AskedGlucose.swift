@@ -86,7 +86,8 @@ extension AppModel {
         return AssistantFacts(
             whose: whose(named: named), ready: isReady && glucose.history != nil, card: card(at: now),
             readings: readings,
-            treatments: treatments, log: assistantLog, config: look.config, unit: look.unit,
+            treatments: treatments, log: assistantLog, began: source.since?.timeIntervalSince1970,
+            config: look.config, unit: look.unit,
             night: (night.from, night.to),
             // one that is used and silent now too
             automaticInsulin: pump.source != nil || pumpUse.usesPump,
@@ -112,8 +113,10 @@ extension AppModel {
         case .sensor: return pumpUse.usesPump ? .here : .own
         case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
         case .careLink:
+            let read = accounts[.careLink]?.treatmentsRead
             return .arrives(
-                from: (accounts[.careLink]?.treatmentsRead?.lowerBound ?? now).timeIntervalSince1970, read: true)
+                from: (read?.lowerBound ?? now).timeIntervalSince1970, upTo: read?.upperBound.timeIntervalSince1970,
+                read: true)
         case .nightscout:
             let site = accounts[.nightscout]
             guard site?.bothWays != false else { return .here }
@@ -121,16 +124,6 @@ extension AppModel {
                 site?.treatmentsRead.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
         case .sukrara, nil: return .arrives(read: hasReadTheLog)
         }
-    }
-
-    /// Another person's glucose is never answered as if it were yours: their name, or where it comes from. A name that is an address
-    /// (someone's email) isn't told.
-    fileprivate func whose(named: Bool) -> AssistantFacts.Whose? {
-        guard isFollowing else { return nil }
-        guard named, let name = spokenName, !AssistantAnswer.hasAddress(name) else {
-            return .source(Words.name(source.kind))
-        }
-        return .person(name)
     }
 }
 

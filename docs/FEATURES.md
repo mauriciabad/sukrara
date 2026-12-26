@@ -7176,7 +7176,11 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   current with the clock behind, or *none logged* where nothing had arrived (#200). Siri, Shortcuts and Spotlight have no such action, no phrase works and the
   page names none. Built for it: *"What's my glucose in Sukrara"*, *"Glucose last night in Sukrara"* (today, yesterday, the last 7 to 90 days), *"Last
   treatments in Sukrara"*, each a finished sentence (`SukraraIntents`, `AssistantAnswer`; contracts/assistants) with its age and, for somebody you
-  follow, their name.
+  follow, their name (no surname of LibreLinkUp's or CareLink's) or *the person you follow*.
+- **What an answer about treatments doesn't know, it says first**, and then it gives neither *none* nor a total as if it were all. Another source took
+  the place of the last one: *What was logged before … may be missing*, for each has a log of its own (`SourceFacts.since`). MiniMed's
+  answers bring new glucose and nothing of the pump: *What was logged since … may be missing*. With nothing missing, what comes from elsewhere (a
+  Sukrara, MiniMed, Nightscout) is told *as of 14:32*: a dose of the last minutes may be on its way.
 - ***Undo* takes back exactly what was saved.** What was corrected since, or is a pen's dose by now, stays: it says *Not Undone*, how it is now, and a tap (by
   voice, a yes) opens it.
 - **What became of it** is a silent notification, *Saved: 15g carbs · Mutes lows for 15 min* (*Sent*, when the log is on another phone), with *Undo*. The newest replaces the one before. In
@@ -7187,7 +7191,9 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   *Sent* takes its place. Something typed then is asked for again.
 - **Read Glucose Aloud**, a control: iOS's voice says the glucose sentence with its age, also in silent mode, with other sound quieter meanwhile. An
   account or a site is asked first, up to 4 seconds. An old value is said as old, and past that only since when there is none. With this
-  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first.
+  iPhone's clock behind, which leaves the newest readings out, it says that and no value. For somebody you follow their name comes first, never a
+  surname that LibreLinkUp or CareLink has, or *the person you follow* where there is no name. What is said has its numbers as the voice reads
+  them, whatever the iPhone's formats: a point in English, in Spanish what its country writes (`AppLanguage.spoken`).
 - **Controls** go in Control Center, on the Lock Screen and on the Action button, where only the person can put them. **None shows the value**: iOS
   doesn't draw a control again by itself. *Add Treatment* opens the form.
 - **With the iPhone locked**: *Read Glucose Aloud* and logging work. *Undo* and *Add Treatment* ask for Face ID or the code. With
