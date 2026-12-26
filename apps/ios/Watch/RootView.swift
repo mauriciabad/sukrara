@@ -61,8 +61,10 @@ private struct NothingYet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(.bright).accessibilityHidden(true)
-                    .padding(.bottom, 4)
+                Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(Color("Bright")).accessibilityHidden(
+                    true
+                )
+                .padding(.bottom, 4)
                 Text(title).font(.headline)
                 Text(text).font(.footnote).foregroundStyle(.secondary)
             }
