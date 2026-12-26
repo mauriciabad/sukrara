@@ -388,7 +388,7 @@ import Testing
             for _ in 1...3 {
                 // no family of its: it answers and does nothing
                 await withCheckedContinuation { done in
-                    source.heard.pair(profile: "?", id: "") { _ in done.resume() }
+                    source.heard.pair(profile: "?", id: "") { @Sendable _ in done.resume() }
                 }
             }
             await hub.logic.settled()

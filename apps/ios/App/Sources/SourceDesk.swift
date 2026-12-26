@@ -648,6 +648,8 @@ final class SourceDesk: Desk, Accounts, NearbyFollowing {
 
     func pair(_ family: OtherSensorFamily) async -> Answer {
         guard let sensor else { return .failure(.noLogic) }
+        // before it has begun it would tell nobody whose readings come from here on
+        for running in [current, next] { await running?.beginning?.value }
         let answer = await sensor.pair(family)
         if case .success = answer {
             paired(.paired)

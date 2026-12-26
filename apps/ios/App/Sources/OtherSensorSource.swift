@@ -68,7 +68,8 @@
         func pair(_ family: OtherSensorFamily) async -> Answer {
             (facts, said, asked) = (nil, nil, nil)
             let isKept = await withCheckedContinuation { done in
-                link.pair(profile: family.rawValue, id: "") { done.resume(returning: $0.boolValue) }
+                // the engine answers on its own thread: a closure of the main one would end the app there
+                link.pair(profile: family.rawValue, id: "") { @Sendable in done.resume(returning: $0.boolValue) }
             }
             log("other sensor: \(family.rawValue) \(isKept ? "chosen" : "couldn't be kept")")
             return isKept ? .success(()) : .failure(.notStored)
@@ -83,7 +84,7 @@
 
         func forget() async {
             quiet?.cancel()
-            await withCheckedContinuation { done in link.forget { done.resume() } }
+            await withCheckedContinuation { done in link.forget { @Sendable in done.resume() } }
             (facts, said, asked, newest) = (nil, nil, nil, nil)
         }
 
