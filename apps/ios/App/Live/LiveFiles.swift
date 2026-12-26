@@ -79,7 +79,12 @@ nonisolated struct LiveFiles: Sendable {
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
-    func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }
+    /// What was read when the app ended, and where it is kept.
+    func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource) {
+        var file = KeptFile<KeptSource>.json(sourceFile)
+        let now = file.read(now: clock.now)
+        return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource())
+    }
     /// A package's own file, `live/<name>.json`: what must survive the app's end. A setting in it has its place in the schema.
     func store<Value: Codable & Sendable>(_ name: String, _ clock: any TimeSource) -> JSONFileStore<Value> {
         JSONFileStore(url: file("\(name).json"), clock: clock)
@@ -121,19 +126,37 @@ nonisolated struct LiveFiles: Sendable {
         }
     }
 
-    /// The iPhone was started and not unlocked yet: what is kept can't be read, and must not be taken for nothing.
+    /// The iPhone was started and not unlocked yet: nothing kept can be read, and must not be taken for nothing. Only that:
+    /// with a file that can't be read for another reason the app goes on (`KeptFile`), else it would never start again.
     var isLocked: Bool {
-        FileManager.default.fileExists(atPath: sourceFile.path) && (try? Data(contentsOf: sourceFile)) == nil
+        if case .unread(let error) = StoreFiles.look(sourceFile) {
+            StoreFiles.isLocked(error)
+        } else {
+            false
+        }
     }
 
-    func loadSource() -> KeptSource {
-        (try? Data(contentsOf: sourceFile)).flatMap { try? JSONDecoder().decode(KeptSource.self, from: $0) }
-            ?? KeptSource()
+    func loadAlertSettings(now: Date = Date()) -> AlertSettings {
+        var file = alertFile
+        return file.read(now: now) ?? AlertSettings()
     }
 
-    func loadAlertSettings() -> AlertSettings {
-        (try? Data(contentsOf: alertSettings)).map(AlertSettings.decode) ?? AlertSettings()
+    /// The person's own alert settings. While their file can't be read the rules run with the defaults, every alert on.
+    var alertFile: KeptFile<AlertSettings> {
+        KeptFile(
+            alertSettings,
+            decode: {
+                guard try JSONSerialization.jsonObject(with: $0) is [String: Any] else {
+                    throw CocoaError(.coderInvalidValue)
+                }
+                return .decode($0)
+            }, encode: { $0.encoded() }, join: { .joined($0, $1) })
     }
 
-    func save(_ settings: AlertSettings) throws { try StoreFiles.write(settings.encoded(), to: alertSettings) }
+    /// There may be something to look at again (`LiveLogic.lookAgain`).
+    var hasUnread: Bool { UnreadFiles.shared.hasNews(in: paths.appSupport) }
+    /// What can't be read for long.
+    func unread(now: Date) -> [StoreIssue] {
+        UnreadFiles.shared.lasting(in: paths.appSupport, now: now)
+    }
 }

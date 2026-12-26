@@ -90,6 +90,14 @@ final class LiveShare: Sharing {
         engine.goesOn(isOn: chosen.isOn, name: chosen.name)
     }
 
+    /// What was chosen couldn't be read when it began, and now it can (`KeptFile`).
+    func goesOn(with now: KeptSharing) {
+        guard now != chosen else { return }
+        chosen = now
+        engine.goesOn(isOn: now.isOn, name: now.name)
+        show(facts)
+    }
+
     private final class News {
         var tell: (SharingFacts) -> Void = { _ in }
     }

@@ -30,6 +30,11 @@ final class LiveLogic: Logic {
     private let kept: JSONFileStore<KeptSource>
     private let lookFile: JSONFileStore<LookFacts>
     private let sensorEndFile: JSONFileStore<SensorEndSettings>
+    private var alertFile: KeptFile<AlertSettings>
+    /// The person is told that a file can't be read.
+    private var isUnread = false
+    /// A file is to be looked at again, after what comes next.
+    private var isLookDue = false
 
     private var tell: (Fact) -> Void = { _ in }
     private var isReady = false
@@ -122,11 +127,11 @@ final class LiveLogic: Logic {
         self.outside = outside
         (self.secrets, self.isMadeUp) = (secrets, isMadeUp)
         self.changes = changes
-        kept = files.source(clock)
-        state = files.loadSource()
+        (kept, state) = files.openSource(clock)
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
-        own = files.loadAlertSettings()
+        alertFile = files.alertFile
+        own = alertFile.read(now: clock.now) ?? AlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
             zone: zone,
@@ -182,8 +187,73 @@ final class LiveLogic: Logic {
                 try? await Task.sleep(for: .seconds(20), tolerance: .seconds(5))
                 self?.alerts.refreshUI()
                 self?.tellAlerts()
+                self?.lookSoon()
             }
         }
+    }
+
+    /// Nothing is looked at while everything could be read. Else after the next news: iOS wakes the app for a moment with a reading,
+    /// and no alert may wait behind a file. Without news for a whole beat, now.
+    private func lookSoon() {
+        guard files.hasUnread || isUnread else { return }
+        if isLookDue { line.add { [weak self] in await self?.lookAgain() } }
+        isLookDue = true
+    }
+
+    /// What was there and couldn't be read when it was to be: once it can be, it joins what came since and shows. The rules never
+    /// waited for it. The person hears of it only when it lasts.
+    func lookAgain() async {
+        isLookDue = false
+        alertFile.look(now: clock.now)
+        if let was = alertFile.owed {
+            own = .joined(was, own)
+            alertFile.taken()
+            applySettings()
+            tellAlerts()
+            tellOutside()
+        }
+        if let was = await lookFile.back() {
+            ownLook = .joined(was, ownLook)
+            await lookFile.taken()
+            lookChanged()
+        }
+        if let was = await sensorEndFile.back() {
+            sensorEnd = .joined(was, sensorEnd)
+            await sensorEndFile.taken()
+            tell(.sensorEnd(sensorEnd))
+        }
+        if let was = await kept.back() {
+            state = .joined(was, state)
+            await kept.taken()
+            if let chosen = state.sharing { share?.goesOn(with: chosen) }
+        }
+        await historyAgain()
+        let lasts = !files.unread(now: clock.now).isEmpty
+        guard lasts != isUnread else { return }
+        isUnread = lasts
+        tell(.unread(lasts))
+    }
+
+    private func historyAgain() async {
+        guard let id = history?.id, let files = history?.files else { return }
+        let was = await files.file.back()
+        let isBack = await files.readings.cameBack()
+        guard history?.id == id, was != nil || isBack else { return }
+        if let was, let log = history?.files.log {
+            history?.files.log = .joined(was, log)
+            await files.file.taken()
+        }
+        let now = clock.now
+        let stored =
+            (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        readings.open(
+            stored, history?.files.log.earlier ?? readings.earlier, now: now, monotonic: clock.monotonic)
+        tellReadings()
+        share?.whole(forFollowers)
+        tellLog()
+        tellGlucose()
+        tellAlerts()
+        tellOutside()
     }
 
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
@@ -303,6 +373,7 @@ final class LiveLogic: Logic {
         }
         tellAlerts()
         tellOutsideAfterAll()
+        if isLookDue { line.add { [weak self] in await self?.lookAgain() } }
     }
 
     private func take(_ now: SourceFacts) async {
@@ -766,8 +837,8 @@ final class LiveLogic: Logic {
 
     func set(alerts new: AlertSettings) async -> Answer {
         let mine = mine(new)
-        do { try files.save(mine) } catch { return .failure(.notStored) }
-        own = mine
+        do { own = try alertFile.save(mine, now: clock.now) } catch { return .failure(.notStored) }
+        alertFile.taken()
         applySettings()
         tellAlerts()
         tellOutside()
@@ -1185,11 +1256,11 @@ final class LiveLogic: Logic {
     func set(_ new: OwnSettings) async -> Answer {
         let before = ownSettings
         do {
-            try files.save(new.alerts)
+            try alertFile.save(new.alerts, now: clock.now)
             try await lookFile.save(new.look)
             try await sensorEndFile.save(new.sensorEnd)
         } catch {
-            try? files.save(before.alerts)
+            _ = try? alertFile.save(before.alerts, now: clock.now)
             try? await lookFile.save(before.look)
             return .failure(.notStored)
         }

@@ -158,6 +158,7 @@ final class Seen {
     var source = SourceFacts()
     var link = LinkFacts()
     var isReady = false
+    var cannotReadFile = false
 
     func take(_ fact: Fact) {
         switch fact {
@@ -172,6 +173,7 @@ final class Seen {
         case .link(let it): link = it
         case .source(let it): source = it
         case .ready: isReady = true
+        case .unread(let it): cannotReadFile = it
         }
     }
 }

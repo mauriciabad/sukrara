@@ -68,7 +68,7 @@ public struct LanHistory: Sendable {
 
     func empty() async {
         try? await readings.removeAll()
-        try? await log?.save(nil)
-        try? await fill?.save(nil)
+        await log?.remove()
+        await fill?.remove()
     }
 }

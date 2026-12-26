@@ -69,6 +69,8 @@ final class AppModel {
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
+    /// `Fact.unread`.
+    private(set) var cannotReadFile = false
     /// Who follows you; nil = this version can't share.
     private(set) var sharing: SharingFacts?
     /// The links of the invites that wait, to show one again.
@@ -173,6 +175,7 @@ final class AppModel {
             if it.config.usedTrend != look.config.usedTrend { graph.trendChanged() }
             look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .unread(let it): cannotReadFile = it
         case .sharing(let it):
             sharing = it
             tellsSharing?(it, Set(it.requests.filter { asksInFront.shows($0) }.map(\.id)))

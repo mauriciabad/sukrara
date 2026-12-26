@@ -11125,6 +11125,22 @@
         }
       }
     },
+    "%@ can't be read. What comes now is kept beside it, and Sukrara keeps trying." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can't be read. What comes now is kept beside it, and Sukrara keeps trying."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer %@. Lo que llega ahora se guarda al lado, y Sukrara lo sigue intentando."
+          }
+        }
+      }
+    },
     "%@ couldn't be read and was moved aside; Sukrara started it again." : {
       "localizations" : {
         "en" : {

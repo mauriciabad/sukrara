@@ -26,6 +26,13 @@ struct SourceView: View {
             List {
                 if let kind = model.source.kind { current(kind, now) }
                 if let next = model.source.next { waiting(next, now) }
+                if model.cannotReadFile {
+                    Section {
+                        Text(
+                            "A saved file can't be read. What comes now is kept beside it, and Sukrara keeps trying."
+                        )
+                    }
+                }
                 Section {
                     Button(model.source.kind == nil ? "Choose Source" : "Change Source") { change = .whose }
                 } footer: {

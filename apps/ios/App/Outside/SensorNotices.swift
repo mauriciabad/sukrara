@@ -123,7 +123,7 @@ nonisolated struct SensorEndPlan {
 final class SensorNotices {
     private static let prefix = "app.mauri.sukrara.sensor-end."
 
-    struct Book: Codable, Equatable {
+    nonisolated struct Book: Codable, Equatable {
         /// The sensor's start: another one begins anew.
         var start: Date?
         /// What iOS was given, by its id; true = *Sensor ended*.
@@ -137,7 +137,7 @@ final class SensorNotices {
 
     private let system: any SystemRings
     private let clock: any TimeSource
-    private let url: URL
+    private var file: KeptFile<Book>
     private let zone: () -> TimeZone
     var hold: (() -> () -> Void)?
     private var book: Book
@@ -153,8 +153,10 @@ final class SensorNotices {
         self.clock = clock
         self.zone = zone
         began = clock.now
-        url = paths.appSupport.appending(path: "sensor-notices.json", directoryHint: .notDirectory)
-        book = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Book.self, from: $0) } ?? Book()
+        file = .json(
+            paths.appSupport.appending(path: "sensor-notices.json", directoryHint: .notDirectory)
+        ) { $1 }
+        book = file.read(now: clock.now) ?? Book()
     }
 
     func settled() async { await last?.value }
@@ -228,7 +230,7 @@ final class SensorNotices {
     private func save(_ new: Book) {
         guard new != book else { return }
         book = new
-        try? StoreFiles.write(JSONEncoder().encode(new), to: url)
+        _ = try? file.save(new, now: clock.now)
     }
 
     private func content(_ due: SensorEndPlan.Due, _ plan: SensorEndPlan) -> UNMutableNotificationContent {

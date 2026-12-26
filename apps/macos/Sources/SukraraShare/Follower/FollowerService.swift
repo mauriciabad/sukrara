@@ -17,7 +17,7 @@ public struct FollowerSnapshot: Sendable, Equatable {
     /// How far each treatment this Mac wrote has got, by id (the Treatments window's per-entry state).
     public var deliveries: [String: TreatmentDelivery] = [:]
     public var wearerSettings: MirroredSettings?
-    /// Files that were unreadable and moved aside.
+    /// Damaged files that were moved aside, and those that can't be read for long.
     public var storeIssues: [StoreIssue]
     /// nil when the Bluetooth path isn't running.
     public var nearby: NearbyState?

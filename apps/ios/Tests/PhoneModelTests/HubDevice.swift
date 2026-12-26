@@ -75,7 +75,7 @@ final class HubDevice: ScenarioDevice {
         let files = LiveFiles(paths: SukraraPaths(home: home))
         if !FileManager.default.fileExists(atPath: files.alertSettings.path) {
             files.prepare()
-            try? files.save(own(settings))
+            try? StoreFiles.write(own(settings).encoded(), to: files.alertSettings)
         }
         let logic = LiveLogic(
             desk: desk, files: files, notifier: post, outside: nil, clock: clock, wake: wake, zone: zone)

@@ -148,8 +148,10 @@ actor StopRecordingFollower: FollowerService {
         #expect(FollowerAdapter.source(s) == "Internet · Bluetooth: connected to Pixel")
         s.nearby = .unauthorized
         #expect(FollowerAdapter.problem(s)?.contains("Privacy & Security") == true)
-        s.storeIssues = [StoreIssue(file: "readings.csv", quarantined: nil)]
+        s.storeIssues = [StoreIssue(file: "readings.csv", quarantined: URL(filePath: "/readings.csv.corrupt-1"))]
         #expect(FollowerAdapter.problem(s)?.hasPrefix("readings.csv couldn't be read") == true)
+        s.storeIssues = [StoreIssue(file: "readings.csv", quarantined: nil, isUnread: true)]
+        #expect(FollowerAdapter.problem(s)?.hasPrefix("readings.csv can't be read. What comes now") == true)
         s.link = .notFollowing
         #expect(FollowerAdapter.source(s) == nil)
         #expect(FollowerAdapter.failure(.cancelled) == nil)

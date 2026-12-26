@@ -61,17 +61,27 @@ public enum KeptHistory {
             ? "\(kind.rawValue)-\(safe)" : PumpPerson.id("\(kind.rawValue)-\(safe)", key).replacing(":", with: "-")
     }
 
-    /// Moves `files` from `directory` into `kept/<info.id>/` (replacing an earlier copy of the same identity) and
-    /// writes its `kept.json`. A file that isn't there is skipped.
+    /// Moves `files` (with what stands in for one that can't be read, `KeptFile`) from `directory` into `kept/<info.id>/` and
+    /// writes its `kept.json`. A file that isn't there is skipped. An earlier history of the same identity still there couldn't be
+    /// read when it was to come back (`restore`): it stays, as one of its own.
     public static func keep(from directory: URL, files: [String], as info: Info, in kept: URL) {
         let fm = FileManager.default
         let folder = folder(info.id, in: kept)
+        if holdsData(folder) || holdsLog(folder) {
+            let aside = StoreFiles.free(info.id, beside: folder)
+            var earlier = Self.info(info.id, in: kept) ?? info
+            guard (try? fm.moveItem(at: folder, to: aside)) != nil else { return }
+            earlier.id = aside.lastPathComponent
+            write(earlier, in: kept)
+        }
         try? fm.removeItem(at: folder)
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in files {
             let from = directory.appending(path: name, directoryHint: .notDirectory)
-            guard fm.fileExists(atPath: from.path) else { continue }
-            try? fm.moveItem(at: from, to: folder.appending(path: name, directoryHint: .notDirectory))
+            for one in [from] + StoreFiles.standIns(of: from) where fm.fileExists(atPath: one.path) {
+                try? fm.moveItem(
+                    at: one, to: folder.appending(path: one.lastPathComponent, directoryHint: .notDirectory))
+            }
         }
         write(info, in: kept)
     }
@@ -103,8 +113,21 @@ public enum KeptHistory {
         func has(_ name: String, in dir: URL) -> Bool {
             FileManager.default.fileExists(atPath: dir.appending(path: name, directoryHint: .notDirectory).path)
         }
+        func hasStandIn(in dir: URL) -> Bool {
+            !StoreFiles.standIns(of: dir.appending(path: ReadingsFileStore.fileName, directoryHint: .notDirectory))
+                .isEmpty
+        }
         return has(PumpFileStore.folderName, in: folder)
             || ReadingsFileStore.files.contains { has($0, in: folder) || has($0, in: graph) }
+            || hasStandIn(in: folder) || hasStandIn(in: graph)
+    }
+
+    /// Whether `folder` has a log that can't be read now, or what stands in for one: nobody knows that it holds nothing.
+    private static func holdsLog(_ folder: URL) -> Bool {
+        [stateFile, TreatmentFileStore.fileName].contains {
+            let file = folder.appending(path: $0, directoryHint: .notDirectory)
+            return StoreFiles.isUnread(file) || !StoreFiles.standIns(of: file).isEmpty
+        }
     }
 
     /// The source's `state.json` in a folder: the person's name, their live treatments, and whether it holds anything of
@@ -141,8 +164,10 @@ public enum KeptHistory {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(info) else { return }
-        try? StoreFiles.write(
-            data, to: folder(info.id, in: kept).appending(path: infoFile, directoryHint: .notDirectory))
+        let file = folder(info.id, in: kept).appending(path: infoFile, directoryHint: .notDirectory)
+        // what it says can't be known now, and may be more than `info`
+        if StoreFiles.isUnread(file) { return }
+        try? StoreFiles.write(data, to: file)
     }
 
     /// The folder of a kept history.
@@ -230,7 +255,8 @@ public enum KeptHistory {
     /// A source reads someone else from now on: `info`'s history stays where it is and says who it is. One that holds
     /// nothing (`logged`: its log holds something of theirs) goes. Nothing depends on this working (`info`).
     public static func left(_ info: Info, logged: Bool, in kept: URL) {
-        if logged || holdsData(folder(info.id, in: kept)) { write(info, in: kept) } else { delete(info.id, in: kept) }
+        let folder = folder(info.id, in: kept)
+        if logged || holdsData(folder) || holdsLog(folder) { write(info, in: kept) } else { delete(info.id, in: kept) }
     }
 
     /// The same person's site has another address: their folder takes its name, `new`'s goes (its history was joined to
@@ -244,7 +270,7 @@ public enum KeptHistory {
     /// The same wearer followed again: their kept readings go back into the follow's `store`. Throws, with the kept ones
     /// still there, when they couldn't be written.
     public static func restore(_ id: String, into store: any ReadingsStoring, in kept: URL) async throws {
-        let all = try await ReadingsFileStore(directory: folder(id, in: kept)).load(since: .distantPast)
+        let all = try await ReadingsFileStore(directory: folder(id, in: kept)).all()
         if !all.isEmpty { try await store.merge(all) }
     }
 }

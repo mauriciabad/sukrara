@@ -30,7 +30,7 @@ import os
 /// - **A history already started in the new place** is joined with the old one, whichever goes on later: someone can go back
 ///   to 0.23.0 for some days, which starts again in the old places, and update again.
 /// - **What can't be read isn't deleted**: a file the disk refuses, or the copy made of a damaged one, goes beside the
-///   person's history (`setAside`).
+///   person's history (`setAside`). Of readings it goes where their store takes it up by itself once it can be read.
 /// - **Whose it is comes from the files, never from a guess.** What nobody is named for goes to a folder of its own, listed
 ///   in Settings › Source (*Also saved on this Mac*) with its *Delete*.
 public struct OldHistories: Sendable {
@@ -324,7 +324,7 @@ public struct OldHistories: Sendable {
             for name in there { try move(name, from: from, to: to) }
             return
         }
-        // the stores take a file that can't be read for an empty one
+        // out of the way of what the stores write
         try setAside(readingsFiles, in: to, to: to)
         try setAside(readingsFiles, in: from, to: to)
         let old = ReadingsFileStore(directory: from, clock: clock)
@@ -632,9 +632,20 @@ public struct OldHistories: Sendable {
                 if name.contains(".corrupt-") {
                     if folder != to { try move(name, from: folder, to: to) }
                 } else if folder == months || files.names.contains(name),
-                    (try? Data(contentsOf: file(name, in: folder))) == nil
+                    StoreFiles.isUnread(file(name, in: folder))
                 {
-                    try move(name, from: folder, to: to, as: "\(name).corrupt-\(seconds)")
+                    guard files.months == readingsFiles.months else {
+                        try move(name, from: folder, to: to, as: "\(name).corrupt-\(seconds)")
+                        continue
+                    }
+                    let place = folder == from ? to : to.appending(path: files.months, directoryHint: .isDirectory)
+                    try makeFolder(place)
+                    // the stores' own name for one that waits to be read (`ReadingsFileStore`)
+                    if !name.contains(StoreFiles.meanwhile) {
+                        try move(name, from: folder, to: place, as: name + StoreFiles.meanwhile + "\(seconds)")
+                    } else if folder != place {
+                        try move(name, from: folder, to: place)
+                    }
                 }
             }
         }
@@ -651,7 +662,7 @@ public struct OldHistories: Sendable {
         }
         try step()
         try FileManager.default.moveItem(at: file(name, in: from), to: file(free, in: to))
-        if free.contains(".corrupt-") { aside.count.withLock { $0 += 1 } }
+        if free.contains(".corrupt-") || free.contains(StoreFiles.meanwhile) { aside.count.withLock { $0 += 1 } }
     }
 
     private func remove(_ url: URL) throws {
