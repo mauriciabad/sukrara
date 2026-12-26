@@ -4,6 +4,7 @@
 #if canImport(SukraraKotlin)
     import Foundation
     import SukraraCore
+    import SukraraGraph
     import SukraraKotlin
 
     /// A sensor of another brand that this iPhone reads itself: Android's drivers (`BrandSensor.kt`) over `SensorCentral`, in the
@@ -90,7 +91,7 @@
 
         private enum Said: @unchecked Sendable {
             case status(CoreBrandStatus)
-            case readings([Reading], release: @Sendable () -> Void)
+            case readings([SukraraCore.Reading], release: @Sendable () -> Void)
             case sensor(CoreBrandFacts?)
         }
 
@@ -166,6 +167,8 @@
             case .refused: other(.refused)
             case .wrongpin: other(.wrongPin)
             case .ended: say(.sensorEnded, since: facts.map { Date(timeIntervalSince1970: TimeInterval($0.ended)) })
+            // a word of a newer engine
+            default: return
             }
             quiet?.cancel()
         }
@@ -206,7 +209,7 @@
                 pass(
                     .readings(
                         readings.map {
-                            Reading(
+                            SukraraCore.Reading(
                                 t: Date(timeIntervalSince1970: TimeInterval($0.at)), mgdl: Int($0.mgdl),
                                 sensorRate: $0.rate?.doubleValue)
                         }, release: hold("reading")))

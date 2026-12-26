@@ -14,7 +14,7 @@ struct OtherSensorsPage: View {
     var body: some View {
         StartPage(title: Text(.sensors("Which sensor?"))) {
             Section {
-                ForEach(OtherSensorFamily.allCases) { family in
+                ForEach(OtherSensorFamily.readHere) { family in
                     Button {
                         chosen(family)
                     } label: {
@@ -34,6 +34,9 @@ struct OtherSensorsPage: View {
                 indirect(
                     "Dexcom G6 / ONE", .dexcomG6,
                     .sensors("Its glucose comes through Dexcom Share (not the ONE's), or a Nightscout site"))
+                indirect(
+                    OtherSensorFamily.smartGuide.name, .smartguide,
+                    .sensors("Its glucose comes through a Nightscout site"))
                 indirect("AiDEX X / LinX", .linx, .sensors("Its glucose comes through a Nightscout site"))
             }
         } buttons: {

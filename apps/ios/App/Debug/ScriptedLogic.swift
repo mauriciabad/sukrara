@@ -269,7 +269,8 @@
             // settings-ok: said at the start, never kept
             if let state = UserDefaults.standard.string(forKey: "otherSensor").flatMap({ states[$0] }) {
                 facts.why = WhyFacts(
-                    state: .otherSensor(OtherSensor(state: state, family: family)), since: facts.readings.last?.t,
+                    state: .otherSensor(OtherSensor(state: state, family: family)),
+                    since: facts.readings.last.map { Date(timeIntervalSince1970: $0.t) },
                     isFirst: state.isOnItsWay)
             }
             tellAll()

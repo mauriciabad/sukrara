@@ -33,6 +33,9 @@ nonisolated enum OtherSensorFamily: String, Codable, CaseIterable, Identifiable,
         }
     }
 
+    /// Those whose driver is linked (`BrandSensor.profiles`): the SmartGuide's isn't yet, so it can't be chosen.
+    static let readHere: [OtherSensorFamily] = [.dexcomG7, .dexcomG7Long]
+
     /// Its maker's app opens it, and Sukrara listens beside that app.
     var isReadAlong: Bool { self != .smartGuide }
 
