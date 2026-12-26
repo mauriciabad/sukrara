@@ -64,7 +64,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Junto a la app de Dexcom"
+            "value" : "Junto a la app Dexcom"
           }
         }
       }
@@ -98,7 +98,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿La app de Dexcom de este iPhone muestra lecturas? Sukrara solo encuentra el sensor al que esa app está conectada."
+            "value" : "¿La app Dexcom de este iPhone muestra lecturas? Sukrara solo encuentra el sensor al que esa app está conectada."
           }
         }
       }
@@ -251,7 +251,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Llama cada cinco minutos, y Sukrara lo toma cuando la app de Dexcom se conecta a él. Mantén Sukrara abierta hasta entonces."
+            "value" : "Llama cada cinco minutos, y Sukrara lo toma cuando la app Dexcom se conecta a él. Mantén Sukrara abierta hasta entonces."
           }
         }
       }
@@ -404,7 +404,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No habrá lecturas hasta que inicies un sensor nuevo en la app de Dexcom y lo configures aquí."
+            "value" : "No habrá lecturas hasta que inicies un sensor nuevo en la app Dexcom y lo configures aquí."
           }
         }
       }
@@ -591,7 +591,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inícialo en la app de Dexcom. Después las lecturas llegan aquí por sí solas."
+            "value" : "Inícialo en la app Dexcom. Después las lecturas llegan aquí por sí solas."
           }
         }
       }
@@ -608,7 +608,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicia el sensor en la app de Dexcom de este iPhone, como siempre"
+            "value" : "Inicia el sensor en la app Dexcom de este iPhone, como siempre"
           }
         }
       }
@@ -642,7 +642,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app de Dexcom sigue con él como antes."
+            "value" : "La app Dexcom sigue con él como antes."
           }
         }
       }
@@ -659,7 +659,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app de Dexcom está conectada a un sensor iniciado el %@. ¿Es el que llevas? Hasta que lo digas, no se muestra nada de él ni suena nada."
+            "value" : "La app Dexcom está conectada a un sensor iniciado el %@. ¿Es el que llevas? Hasta que lo digas, no se muestra nada de él ni suena nada."
           }
         }
       }
@@ -676,7 +676,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app de Dexcom abre el sensor y Sukrara escucha a su lado. No le envía nada al sensor."
+            "value" : "La app Dexcom abre el sensor y Sukrara escucha a su lado. No le envía nada al sensor."
           }
         }
       }
@@ -778,7 +778,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El sensor llama, pero la app de Dexcom no le responde. Abre la app de Dexcom en este iPhone: sin ella, el sensor no le dice nada a Sukrara."
+            "value" : "El sensor llama, pero la app Dexcom no le responde. Abre la app Dexcom en este iPhone: sin ella, el sensor no le dice nada a Sukrara."
           }
         }
       }
@@ -999,7 +999,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta que la hagas en la app de Dexcom, no envía lecturas."
+            "value" : "Hasta que la hagas en la app Dexcom, no envía lecturas."
           }
         }
       }
@@ -1067,7 +1067,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esperando a la app de Dexcom"
+            "value" : "Esperando a la app Dexcom"
           }
         }
       }

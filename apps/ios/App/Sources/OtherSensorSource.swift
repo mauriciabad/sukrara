@@ -99,8 +99,7 @@
             switch said {
             case .readings(let readings, let release):
                 guard let tell else { return release() }
-                // no reading is of a time to come: that one is from before the clock was set back
-                newest = max(min(newest ?? .distantPast, clock.now), readings.map(\.t).max() ?? .distantPast)
+                newest = max(untilNow() ?? .distantPast, readings.map(\.t).max() ?? .distantPast)
                 tell(.readings(readings))
                 // the wake doesn't end before they are on the disk and judged
                 tell(.stored { release() })
@@ -116,11 +115,17 @@
             }
         }
 
+        /// When its newest reading was. None is of a time to come: that one is from before the clock was set back, and counts as now.
+        private func untilNow() -> Date? {
+            if let newest, newest > clock.now { self.newest = clock.now }
+            return newest
+        }
+
         /// After a restart only that it ended is known, not when: one that ended before its time did so after its last reading.
         private func ended(_ f: CoreBrandFacts) -> Date? {
             guard f.ended > 0 else { return nil }
             let said = Date(timeIntervalSince1970: TimeInterval(f.ended))
-            return said > clock.now ? min(newest ?? clock.now, clock.now) : said
+            return said > clock.now ? untilNow() ?? clock.now : said
         }
 
         private func info(_ f: CoreBrandFacts) -> SensorInfo? {
@@ -139,7 +144,7 @@
         }
 
         private var hasNews: Bool {
-            !isFirst && newest.map { clock.now.timeIntervalSince($0) < family.quietAfter } ?? false
+            !isFirst && untilNow().map { clock.now.timeIntervalSince($0) < family.quietAfter } ?? false
         }
 
         private func say(_ status: CoreBrandStatus) {
@@ -187,7 +192,7 @@
         /// Once the next readings are overdue: that they are, and why if it said so.
         private func sayQuiet() {
             quiet?.cancel()
-            guard let newest else { return }
+            guard let newest = untilNow() else { return }
             let left = family.quietAfter - clock.now.timeIntervalSince(newest)
             quiet = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(max(1, left)))

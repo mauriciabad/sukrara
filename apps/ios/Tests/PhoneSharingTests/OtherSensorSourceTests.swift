@@ -244,6 +244,23 @@ import Testing
         #expect(!world.hub.seen.why.isFirst)
     }
 
+    /// The person, or a flight, sets the clock back: the readings of before aren't of a time to come, so missing ones are told in time.
+    @Test(arguments: [false, true]) func setBackTheClockHidesNoMissingReadings(isRestarted: Bool) async {
+        let world = await World(chosen: .dexcomG7)
+        await world.link(Self.mine)
+        await world.says(120)
+        await world.hangsUp()
+        world.hub.clock.set(forward: -1200)
+        world.start -= 1200
+        if isRestarted { await world.restart() }
+        for _ in 1...3 { await world.next(minutes: 5, opens: false) }
+        await world.hangsUp()
+        #expect(world.hub.seen.why.state == world.state(.waitsForApp))
+        await world.link(nil)
+        await world.says(118)
+        #expect(world.hub.seen.why == WhyFacts())
+    }
+
     @Test func forgottenItIsNobodysAndStaysAway() async {
         let world = await World(chosen: .dexcomG7)
         await world.link(Self.mine)

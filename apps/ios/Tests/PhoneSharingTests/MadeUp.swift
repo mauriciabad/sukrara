@@ -140,6 +140,7 @@ nonisolated final class LockableStore: SecretStoring {
     private let written = Mutex<Set<String>>([])
 
     func write(_ data: Data, account: String) throws {
+        if isLocked { throw KeychainError.status(-25308) }
         written.withLock { _ = $0.insert(account) }
         try store.write(data, account: account)
     }

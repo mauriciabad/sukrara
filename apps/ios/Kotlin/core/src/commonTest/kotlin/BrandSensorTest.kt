@@ -5,6 +5,7 @@
 
 package app.mauri.sukrara.sensor.brand
 
+import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.sensor.dexcom.Dexcom
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +33,7 @@ class BrandSensorTest {
         var isLocked = false
 
         override suspend fun read(name: String): ByteArray? {
-            check(!isLocked) { "locked" }
+            if (isLocked) throw SecretUnreadableException(name, transient = true, cause = null)
             return kept[name]
         }
 
