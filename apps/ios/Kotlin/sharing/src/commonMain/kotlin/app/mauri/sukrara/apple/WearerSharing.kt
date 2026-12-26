@@ -260,7 +260,7 @@ class WearerSharing(
                 val has = mark
                 val isSpaced = interval.value > 0
                 if (isSpaced) withTimeoutOrNull(minOf(atMost, SOON)) { pool.goes(has) }
-                answer(withTimeoutOrNull(atMost) { pool.settled(if (isSpaced) -1 else has) } != null)
+                answer(withTimeoutOrNull(atMost) { pool.settled(if (isSpaced) -1L else has) } != null)
             }
         }
 
