@@ -105,6 +105,21 @@ class AlertsOnAWatchOrderTest {
         assertTrue(up(levelId)!!.saysWhen())
     }
 
+    /** Readings stopped, the low repeats on its last one, and Android ended the app meanwhile: the watch's app remembers what was said. */
+    @Test fun `a repeat on the same reading reaches Gadgetbridge after a restart of the app too`() {
+        readersOn(ctx, "nodomain.freeyourgadget.gadgetbridge")
+        val low = firingOf(AlertKind.LOW, 62, t0)
+        val before = AlertNotifier(ctx)
+        before.show(low, AlertSettings(), silent = false, who = null, relaxedMin = 0, now = t0)
+        before.show(low, AlertSettings(), silent = false, who = null, relaxedMin = 0, now = t0 + 300)
+        val after = AlertNotifier(ctx)
+        after.show(low, AlertSettings(), silent = true, who = null, relaxedMin = 0, now = t0 + 400)
+        after.show(low, AlertSettings(), silent = false, who = null, relaxedMin = 0, now = t0 + 600)
+        assertEquals(3, gadgetbridge.buzzes.size)
+        assertEquals("the reading's age", t0, up(levelId)!!.`when` / 1000)
+        assertTrue(up(levelId)!!.saysWhen())
+    }
+
     /** #368: with an alarm's page in front the notification says an old time so that it doesn't come down over the page. */
     @Test fun `an alarm that rings with its page in front keeps its old time`() {
         readersOn(ctx, PEBBLE_APP)

@@ -104,8 +104,8 @@ class AlertNotifier(
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
-    /** The newest time a ring for such a watch said (ms): [forWatch]. */
-    @Volatile private var saidWhen = 0L
+    /** The newest time a ring for such a watch said (ms), null: not known in this process yet ([lastSaid]). */
+    @Volatile private var saidWhen: Long? = null
 
     /** The muted notes, by id, whose alert Android didn't let go yet ([showMuted]); any other post there ends the wait. */
     private val holding = ConcurrentHashMap<Int, Notification>()
@@ -619,18 +619,24 @@ class AlertNotifier(
         silent: Boolean,
     ) {
         if (!watchReads()) return
+        val said = saidWhen ?: lastSaid().also { saidWhen = it }
         if (silent) {
             n.flags = n.flags or Notification.FLAG_LOCAL_ONLY
+            n.extras.putLong(SAID, said)
             return
         }
         runCatching { NotificationGroups.cancel(ctx, id, NotificationGroups.Group.ALERTS) }
-        val same = n.`when` / 1000 == saidWhen / 1000
-        if (same || (n.`when` < saidWhen && n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))) {
+        val same = n.`when` / 1000 == said / 1000
+        if (same || (n.`when` < said && n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))) {
             if (!same) n.extras.putBoolean(Notification.EXTRA_SHOW_WHEN, false)
-            n.`when` = saidWhen + 1
+            n.`when` = said + 1
         }
-        saidWhen = maxOf(saidWhen, n.`when`)
+        n.extras.putLong(SAID, maxOf(said, n.`when`).also { saidWhen = it })
     }
+
+    /** [saidWhen] of the process before this one, as what is still up carries it; 0: nothing does. */
+    private fun lastSaid(): Long =
+        runCatching { nm.activeNotifications.maxOfOrNull { it.notification.extras.getLong(SAID) } }.getOrNull() ?: 0L
 
     private fun base(
         kind: AlertKind,
@@ -778,6 +784,9 @@ class AlertNotifier(
         fun idOf(group: AlertGroup): Int = NotificationIds.ALERTS_BASE + group.ordinal
 
         const val TEST_TIMEOUT_MS = 2 * 60_000L
+
+        /** [saidWhen] on each post, for the app's next process: Android may end this one while an alert is up. */
+        private const val SAID = "app.mauri.sukrara.said"
 
         /** Android's `Notification.FLAG_LIFETIME_EXTENDED_BY_DIRECT_REPLY` ([replied]). */
         internal const val REPLIED = 0x00010000
