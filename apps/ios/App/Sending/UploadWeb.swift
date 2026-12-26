@@ -32,7 +32,7 @@ nonisolated final class UploadWeb: NSObject, URLSessionTaskDelegate, Sendable {
     typealias Said = (code: Int, body: String, headers: [String: String])
 
     func ask(_ method: String, _ url: String, headers: [String: String], body: String?) async -> Result<Said, Failure> {
-        guard let url = URL(string: url), place.allows(url) else { return .failure(.other) }
+        guard let url = Self.url(url), place.allows(url) else { return .failure(.other) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
@@ -52,6 +52,17 @@ nonisolated final class UploadWeb: NSObject, URLSessionTaskDelegate, Sendable {
             return .success((answer.statusCode, String(decoding: data, as: UTF8.self), said))
         } catch {
             return .failure(Self.failure(error))
+        }
+    }
+
+    /// Android's clients write what is asked half encoded: `find[created_at][$gte]=…T00%3A00…`. `URL(string:)` would encode all of such a
+    /// one, its `%3A` once more too, and a site would look for a date that isn't one.
+    static func url(_ text: String) -> URL? {
+        let parts = text.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return URL(string: text) }
+        let allowed = CharacterSet.urlQueryAllowed.union(["%"])
+        return parts[1].addingPercentEncoding(withAllowedCharacters: allowed).flatMap {
+            URL(string: parts[0] + "?" + $0)
         }
     }
 

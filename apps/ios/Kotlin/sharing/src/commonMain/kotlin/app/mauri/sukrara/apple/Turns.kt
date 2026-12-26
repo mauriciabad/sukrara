@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -69,7 +68,7 @@ internal class Told<T>(scope: CoroutineScope, private val state: Flow<T>, privat
     private var last: T? = null
 
     init {
-        scope.launch { state.distinctUntilChanged().collect { now() } }
+        scope.launch { state.collect { now() } }
     }
 
     /** As it is now, never as it was when a change was heard: the two that ask could tell an older one last. */

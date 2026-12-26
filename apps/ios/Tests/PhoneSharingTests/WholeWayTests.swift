@@ -164,7 +164,9 @@ struct WholeWayTests {
                 kind: .site, look: .set, type: "minimed-extended", lifeDays: 7, start: t - 2 * 86_400, by: .pump)
         ]
         await phone.world.tell(.pump(pump))
-        try await until("the pump") { await heard.state?.status?.iob?.units == 2.4 }
+        try await until("the pump", got: { "\(phone.survived.lines) \(String(describing: await heard.state))" }) {
+            await heard.state?.status?.iob?.units == 2.4
+        }
         let said = try #require(await heard.state)
         #expect(said.status?.model == "minimed_780g" && said.status?.automation?.state == .automatic)
         #expect(said.status?.insulin?.units == 112 && said.status?.battery?.pct == 80)

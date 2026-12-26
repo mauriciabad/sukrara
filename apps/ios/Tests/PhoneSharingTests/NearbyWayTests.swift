@@ -14,8 +14,9 @@ import Testing
 /// Bluetooth made up: the hub with Android's engine on one side, the Mac's follower on the other, and no internet for either.
 @Suite(.serialized, .timeLimit(.minutes(15)))
 struct NearbyWayTests {
+    /// Android's engine and the follower have the real clock; two minutes pass here in a moment, and nothing may be from the future.
     private func iPhone(_ air: Air) -> LiveWorld {
-        LiveWorld { files in
+        LiveWorld(at: Date() - 300) { files in
             let secrets = LockableStore()
             return (
                 { log, telling in

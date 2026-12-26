@@ -106,6 +106,8 @@ struct LibreViewWholeWayTests {
             #expect(await upload.signIn(email: "alex@example.org", password: LibreViewWholeWayTests.password).isDone)
             #expect(await upload.set(on: true).isDone)
             #expect(await upload.takeOver().isDone)
+            // it goes up from this second on, and what the sensor says next is from after it
+            world.clock.advance(by: max(0, Date().timeIntervalSince(world.clock.now)))
         }
 
         /// All that is on the disk of it.

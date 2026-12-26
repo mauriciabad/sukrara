@@ -29,7 +29,7 @@ KEEP = {"requests": 0, "signins": 0}
 TOKENS: set[str] = set()
 RECORDS: dict[str, str] = {}  # upload record -> the device it is of
 DATA: dict[tuple[str, str], dict] = {}  # (record, origin id) -> the datum
-TIMES: dict[str, int] = {}  # origin id -> how often it came
+TIMES: dict[str, int] = {}  # record and origin id -> how often it came: a followed person's of the same minute is another one
 NOTES: dict[str, str] = {}
 
 
@@ -91,7 +91,8 @@ class Handler(BaseHTTPRequestHandler):
                     DATA.pop((record, origin), None)
                 else:
                     DATA[record, origin] = d
-                    TIMES[origin] = TIMES.get(origin, 0) + 1
+                    one = f"{record}/{origin}"
+                    TIMES[one] = TIMES.get(one, 0) + 1
             return self.answer(200)
         if path == f"/message/send/{USER}":
             note = f"note-{len(NOTES) + 1}"

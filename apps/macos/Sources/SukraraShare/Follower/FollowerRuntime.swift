@@ -196,7 +196,8 @@ public actor FollowerRuntime: FollowerService {
         return stream
     }
 
-    public func pump() -> AsyncStream<FollowerPump> {
+    /// `async` as `FollowerService` asks for it: else whoever has the runtime itself gets that one's stand-in, which says nothing.
+    public func pump() async -> AsyncStream<FollowerPump> {
         let (stream, continuation) = AsyncStream.makeStream(of: FollowerPump.self, bufferingPolicy: .unbounded)
         let id = UUID()
         pumpSubscribers[id] = continuation
@@ -417,9 +418,11 @@ public actor FollowerRuntime: FollowerService {
             await unfollow(tell: false)
             return true
         }
-        guard var current = session, let outcome = current.confirmPairing() else { return false }
-        let started = generation
+        guard var current = session else { return false }
+        // the key that waited for this is new to the link: it says hello again, and gets what came before
         let before = current.state
+        guard let outcome = current.confirmPairing() else { return false }
+        let started = generation
         session = current
         persist(force: true)
         await apply(outcome.deltas, generation: started)

@@ -457,6 +457,20 @@ extension Result<Void, Refusal> {
                 == .cantConnect)
     }
 
+    /// Android's clients write the brackets as they are and the rest encoded: neither may be encoded twice.
+    @Test func anAddressIsEncodedOnce() throws {
+        let asked =
+            "https://ns.example.org:8443/me/api/v1/treatments.json?find[identifier]=a-1&find[created_at][$gte]=1970-01-01T00%3A00%3A00.000Z&count=10"
+        let url = try #require(UploadWeb.url(asked))
+        let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(items.map(\.name) == ["find[identifier]", "find[created_at][$gte]", "count"])
+        #expect(items.map(\.value) == ["a-1", "1970-01-01T00:00:00.000Z", "10"])
+        #expect(url.absoluteString.hasPrefix("https://ns.example.org:8443/me/api/v1/treatments.json?"))
+        for whole in ["https://api.tidepool.org/v1/users/u%201/data", "https://a.example/b?c=d%2Fe+f&g=%C3%A9"] {
+            #expect(UploadWeb.url(whole)?.absoluteString == whole)
+        }
+    }
+
     @Test(arguments: [
         (URLError.Code.notConnectedToInternet, UploadWeb.Failure.noInternet), (.networkConnectionLost, .noInternet),
         (.cannotFindHost, .notFound), (.cannotConnectToHost, .cantConnect), (.timedOut, .timedOut),

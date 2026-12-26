@@ -158,8 +158,8 @@ struct UploadsWholeWayTests {
         try await until("the battery") { (try? await site.state(NightscoutState.self))?.battery == [64] }
 
         let carbs = p.world.entry(.carbs, 30, minutesAgo: 10)
-        _ = await p.world.logic.log([carbs])
-        try await until("the carbs") {
+        #expect(await p.world.logic.log([carbs]).isDone)
+        try await until("the carbs", got: { "\(p.log.lines) \(p.site)" }) {
             (try? await site.state(NightscoutState.self))?.log.contains { $0.identifier == carbs.id } == true
         }
 
