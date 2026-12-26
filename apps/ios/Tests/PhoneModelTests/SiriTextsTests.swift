@@ -31,7 +31,7 @@ import Testing
         for why in Why.allCases {
             let text = try #require(whys[why.rawValue])
             let en = try #require(text["en"])
-            #expect(QuickWords.why(Unclear(why: why, words: "x y")) == en.replacing("{words}", with: "x y"))
+            #expect(QuickWords.why(why, "x y") == en.replacing("{words}", with: "x y"))
             #expect(table[en.replacing("{words}", with: "%@")] == text["es"]?.replacing("{words}", with: "%@"))
         }
         let odds = try #require(texts["odd"] as? [String: [String: String]])
