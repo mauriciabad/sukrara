@@ -670,11 +670,20 @@
       {
         "id": "watch-face",
         "kind": "card",
-        "entry": "Apple Watch complications: FacePicture (GlucoseCard.image, one part per box), and FaceView's text (GlucoseCard.face) in the round, corner and inline shapes; an alert's look (AlertLook): the text and the graph",
+        "entry": "Apple Watch complications: FacePicture (GlucoseCard.image, one part per box), and FaceView's text (GlucoseCard.face) in the round, corner and inline shapes; an alert's look (AlertLook): the text",
         "parts": ["value", "graph"],
         "size": "'sizes' are the graph's: three hours right of the value (which has 45 % of the large complication, 78 x 69 on the smallest watch), or alone under a line of text",
         "sizes": [[88, 69], [98, 76], [184, 54]],
         "files": ["apps/ios/WatchShared/FacePicture.swift", "apps/ios/WatchShared/FaceView.swift", "apps/ios/Watch/AlertLook.swift"]
+      },
+      {
+        "id": "watch-alert",
+        "kind": "card",
+        "entry": "Apple Watch: an alert's look (AlertLook): FacePicture's graph under the value, with the app's larger words",
+        "parts": ["graph"],
+        "size": "three hours over the card's width, 80 high",
+        "sizes": [[160, 80], [185, 80]],
+        "files": ["apps/ios/Watch/AlertLook.swift"]
       }
     ]
   },

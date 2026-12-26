@@ -27,7 +27,7 @@ struct Foot: View {
                             }
                         }
                         Button("Log", systemImage: "plus") { model.sheet = .log(nil) }.labelStyle(.iconOnly)
-                            .tint(model.canLog ? Color("Bright") : .gray)
+                            .tint(model.canLog ? .accentColor : .gray)
                             .opacity(model.canLog ? 1 : 0.5)
                             .accessibilityHint(model.canLog ? "" : "Says why you can't log here")
                     }

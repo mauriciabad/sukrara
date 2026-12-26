@@ -46,15 +46,22 @@ public enum CardSurface: String, CaseIterable, Sendable {
     case watchLook = "watch-look"
     /// On a watch face and in the Smart Stack: the value and the graph in boxes of their own, three hours.
     case watchFace = "watch-face"
+    /// In an alert's look on the watch: the face's graph, with the watch app's larger words.
+    case watchAlert = "watch-alert"
     /// Snapshots and tests that draw the card outside any registered surface.
     case test = "test"
 
     var glyph: Bool { self == .menubarTitle || self == .alertNotification || self == .trendPreview }
 
     /// The Apple Watch: always black, and near to small, so its card has black under it and the chart's words at their largest.
-    var onWatch: Bool { self == .watchApp || self == .watchNumber || self == .watchLook || self == .watchFace }
+    var onWatch: Bool {
+        self == .watchApp || self == .watchNumber || self == .watchLook || self == .watchFace
+            || self == .watchAlert
+    }
     /// The chart's text scale here (`GlucoseGraph.textScale`). On a face the graph is too low for larger words.
-    var textScale: CGFloat { self == .watchApp || self == .watchLook ? GlucoseGraph.maxTextScale : 1 }
+    var textScale: CGFloat {
+        self == .watchApp || self == .watchLook || self == .watchAlert ? GlucoseGraph.maxTextScale : 1
+    }
     /// What is read of the past takes the value's own place: nothing of now stands beside it that it could be taken for.
     var readsAlone: Bool { self == .watchLook }
 }
@@ -145,7 +152,7 @@ extension CardSurface {
             st = rc.cardStyle(graph: g)
             st.maxSlots = 0
             st.rangeSaid = true
-        case .watchFace:
+        case .watchFace, .watchAlert:
             g = cfg.graphStyle(hours: overrides.hours ?? Self.faceHours)
             g.side = false
             g.treatments = false

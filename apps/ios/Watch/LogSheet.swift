@@ -187,7 +187,7 @@ struct FormPage: View {
         let form = form ?? first
         let now = model.now
         ScrollView {
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 AmountDial(form: form) { self.form = $0 }
                 if !form.canLog {
                     Text("Turn the crown to set the amount").font(.footnote).foregroundStyle(.secondary)
@@ -236,7 +236,9 @@ struct FormPage: View {
                 } label: {
                     Text(verbatim: WatchWords.amount(kind, amount)).font(.body.weight(.medium)).lineLimit(1)
                         .minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 34)
-                        .background(amount == form.amount ? AnyShapeStyle(.gray) : AnyShapeStyle(.fill), in: .capsule)
+                        .background(
+                            amount == form.amount ? AnyShapeStyle(Color(white: 0.4)) : AnyShapeStyle(.fill),
+                            in: .capsule)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(amount == form.amount ? .isSelected : [])
@@ -405,7 +407,10 @@ private struct WhenRow: View {
                 }
                 .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 12).padding(.vertical, 4).frame(minHeight: 36)
+            .background(.fill, in: .rect(cornerRadius: 18))
         }
+        .buttonStyle(.plain)
     }
 }
 
@@ -454,7 +459,7 @@ private struct CrownDial: View {
                 .animation(.snappy(duration: 0.15), value: value)
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: 48)
                 .overlay {
                     RoundedRectangle(cornerRadius: 18).stroke(.green, lineWidth: 2).padding(1).opacity(
                         isFocused ? 1 : 0)
@@ -503,10 +508,12 @@ private struct SaveButton<Label: View>: View {
         Button {
             if canSave { action() }
         } label: {
-            label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            // lower than the system's: with it the whole form is on one screen
+            label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background(canSave ? Color.accentColor : .gray, in: .capsule)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(canSave ? .accentColor : .gray)
+        .buttonStyle(.plain)
         .opacity(canSave ? 1 : 0.5)
         .accessibilityHint(canSave ? "" : "Set the amount first")
     }

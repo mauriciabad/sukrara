@@ -48,11 +48,15 @@ struct RootView: View {
             }
         }
         .sheet(item: $model.sheet) { sheet in
-            switch sheet {
-            case .lengths(let side, let whose): MuteLengths(side: side, whose: whose).asPictured()
-            case .answer(let id, let what, let whose): AnswerPage(id: id, what: what, whose: whose).asPictured()
-            default: LogSheet(sheet: sheet).asPictured()
+            Group {
+                switch sheet {
+                case .lengths(let side, let whose): MuteLengths(side: side, whose: whose).asPictured()
+                case .answer(let id, let what, let whose): AnswerPage(id: id, what: what, whose: whose).asPictured()
+                default: LogSheet(sheet: sheet).asPictured()
+                }
             }
+            // the page under it would shine through its buttons
+            .presentationBackground(.black)
         }
         .onOpenURL { url in
             model.showsBell = false
