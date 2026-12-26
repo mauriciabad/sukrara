@@ -9,7 +9,8 @@ download it yet, its look is a placeholder, and Sukrara for Android doesn't send
 | Folder | What |
 |---|---|
 | `app/` | the watch app: `package.json`, `wscript`, `src/c/main.c` |
-| `face/` | the watch face, the same |
+| `hills/`, `tilt/` | the two watch faces: each its `package.json`, its listing and, in `src/c`, its drawing; a third one is a third folder |
+| `faces/` | what every face shares: the program (`main.c`) and the `wscript` |
 | `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
 | `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
 | `shared/pb_*` | what needs a Pebble: `pb_link` (messages, and the vibration for a ring), `pb_store` (its storage), `pb_plain` (the placeholder look). `test/link.c` runs the first two on `test/watch/`, a stand-in for the watch; `test/phone.c` is the same as a program that Android's `PebbleMeetsWatchTest` talks to, so what the phone sends and what the watch does with it are tested together |
@@ -38,9 +39,9 @@ the code: ask for the size, the shape and the colours.
 
 ## Building
 
-`apps/pebble/build.sh app | face | plugin [--test]` (the SDK: [DEVELOPMENT.md](../../docs/DEVELOPMENT.md#pebble)) builds for all seven
+`apps/pebble/build.sh app | hills | tilt | plugin [--test]` (the SDK: [DEVELOPMENT.md](../../docs/DEVELOPMENT.md#pebble)) builds for all seven
 watches into `dist/` and checks the file (`tools/verify_pbw.py`): its id, every watch inside, no JavaScript in the app and the
-face, only the permissions expected, no test code, and on each watch the memory that [`budget.json`](budget.json) wants left.
+faces, only the permissions expected, no test code, and on each watch the memory that [`budget.json`](budget.json) wants left.
 `--test` gives it the test id of [`pebble.json`](../../contracts/watchface/payload/pebble.json), for a file handed to somebody
 beside the store's: one command makes such a build and its GitHub pre-release ([DEVELOPMENT.md](../../docs/DEVELOPMENT.md#a-test-build)).
 

@@ -772,7 +772,7 @@ The apps are in [`apps/pebble`](../apps/pebble/README.md) (what is where, the ge
 - **The SDK**: `uv tool install --python 3.13 pebble-tool==5.5.1`, then `pebble sdk install 4.44` (about 700 MB in
   `~/Library/Application Support/Pebble SDK`; installing it accepts Pebble's terms and developer licence). No account, no
   `pebble login`. To remove it: `uv tool uninstall pebble-tool`, then that folder and `/var/tmp/pebble-sdk`.
-- **Build**: `apps/pebble/build.sh app | face | plugin [--test]` → `apps/pebble/dist/*.pbw`, for all seven watches, checked.
+- **Build**: `apps/pebble/build.sh app | hills | tilt | plugin [--test]` → `apps/pebble/dist/*.pbw`, for all seven watches, checked.
 - **In the emulator**: `apps/pebble/tools/emulator.sh app | face <watch> <folder>` installs it, sends the contract's cases and
   takes the pictures. Always through `tools/qemu-quiet.sh`: by itself Pebble's emulator plays sounds on the Mac and opens its
   ports to the network. Its pictures are the same at every start, so they can be compared exactly.

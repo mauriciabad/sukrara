@@ -1,5 +1,5 @@
 {
-  "name": "sukrara-face",
+  "name": "sukrara-tilt",
   "author": "Maurici Abad",
   "version": "0.1.0",
   "private": true,
@@ -8,8 +8,8 @@
   ],
   "dependencies": {},
   "pebble": {
-    "displayName": "Sukrara",
-    "uuid": "b852af2f-932f-4709-be04-fd8b639f22f5",
+    "displayName": "Sukrara Tilt",
+    "uuid": "afff6ddf-1689-478f-8203-6d0d63b6844b",
     "sdkVersion": "3",
     "enableMultiJS": false,
     "targetPlatforms": [

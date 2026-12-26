@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # One round of a built app in Pebble's emulator, without a window, a sound or an open port (qemu-quiet.sh): a payload of the
 # contract's cases arrives, turns old, one of another version comes, and the kept one after a restart. Synthetic values only.
-#   apps/pebble/tools/emulator.sh app | face <watch> <folder for the pictures>
+#   apps/pebble/tools/emulator.sh app | hills | tilt <watch> <folder for the pictures>
 # <watch>: aplite basalt chalk diorite emery flint gabbro. One at a time; it stops the emulator it started.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
