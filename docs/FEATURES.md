@@ -606,7 +606,7 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **Amounts to look at** are filled in and marked, at their field (an outline and a warning icon, *Check the amount*) and in the box with the reason: *¿18u de rápida? Es lo que sueles ponerte de lenta*, an amount unlike those of the last 30 days, a kind or an
   amount that wasn't said (*9 unidades*; *no, de lenta*), one heard as a time (*4:30*), or so few carbs that portions may be meant. The warning stays while its amount does,
   whatever is said or typed next. For somebody on a pump *6 unidades* is rapid insulin and not marked: they take no long-acting.
-- **It stops by itself**: when the person stops talking; after 8 s without a word from when it can hear (*Nothing was heard*); after 20 s, or 6 s after the person has
+- **It stops by itself**: when the person stops talking, which Sukrara takes from 2.5 s without a new word where the recogniser doesn't notice (Google's in Catalan); after 8 s without a word from when it can hear (*Nothing was heard*); after 20 s, or 6 s after the person has
   stopped if the last words never come (*Couldn't listen*), 34 s at the very most. None of these fills anything in, nor does a connection that fails, also right after the last word: half a
   sentence may be another amount.
 - **An alert comes first**: a recogniser can keep an alert's sound away for as long as it listens (docs/15, *Has it rung?*). So as an alert is about to

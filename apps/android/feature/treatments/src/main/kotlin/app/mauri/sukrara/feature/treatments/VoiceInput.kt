@@ -512,6 +512,7 @@ class VoiceInput(
                     fail(VoiceFail.Again)
                 }
             var limit = launch { limit() }
+            var quiet: Job? = null
             var last: Heard = Heard.Failed(VoiceFail.Again)
             ears.listen(tag(), hears).collect { heard ->
                 when (heard) {
@@ -525,6 +526,17 @@ class VoiceInput(
                     }
 
                     is Heard.Words -> {
+                        // Google's doesn't notice the end of a Catalan sentence: no new word for a while is one, as a tap on *stop*
+                        if (heard.text != words) {
+                            quiet?.cancel()
+                            quiet =
+                                launch {
+                                    delay(QUIET_MS)
+                                    if (ended) return@launch
+                                    ears.stop()
+                                    answer()
+                                }
+                        }
                         words = heard.text
                     }
 
@@ -545,6 +557,7 @@ class VoiceInput(
             }
             limit.cancel()
             most.cancel()
+            quiet?.cancel()
             done(last)
         }
 
@@ -667,6 +680,9 @@ class VoiceInput(
 
         /** Nothing heard in this time: it stops. */
         const val START_MS = 8_000L
+
+        /** No new word in this time: the sentence is over, whether the recogniser noticed or not. */
+        const val QUIET_MS = 2_500L
 
         /** The longest sentence. */
         const val SENTENCE_MS = 20_000L

@@ -207,7 +207,7 @@ internal class PhoneEars(
                         return
                     }
                     // cut off, the words so far are no sentence, though the person had finished it: a 2 may have been a 22
-                    end(if (ended && last.isNotEmpty()) Heard.Said(last) else Heard.Failed(why(error)))
+                    end(if (ended && last.isNotEmpty()) Heard.Said(last) else Heard.Failed(why(error, who)))
                 }
 
                 override fun onEvent(
@@ -296,7 +296,10 @@ internal class PhoneEars(
         private val LOST =
             setOf(SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT)
 
-        internal fun why(error: Int): VoiceFail =
+        internal fun why(
+            error: Int,
+            who: VoiceHears,
+        ): VoiceFail =
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceFail.Silence
 
@@ -309,7 +312,12 @@ internal class PhoneEars(
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceFail.NotAllowed
 
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> VoiceFail.NoLanguage
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> VoiceFail.NoLanguage
+
+                // *known, but not available now*: on the phone it has to be downloaded, and Google's says it without a connection (measured)
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                    if (who == VoiceHears.Phone) VoiceFail.NoLanguage else VoiceFail.NoConnection
+                }
 
                 else -> VoiceFail.Again
             }

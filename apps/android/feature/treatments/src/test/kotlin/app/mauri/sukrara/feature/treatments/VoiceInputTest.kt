@@ -804,6 +804,26 @@ class VoiceInputTest {
             assertEquals(VoiceFail.Silence, v.result?.fail)
         }
 
+    /** Google's hears a Catalan sentence and never says that it is over: no new word for a while ends it, and what it has then goes in. */
+    @Test fun aSentenceWhoseEndNobodyNoticesIsEndedAndTaken() =
+        runTest {
+            val v = voice(VoiceChoice(VoiceLanguage.Catalan, VoiceHears.Service, "Google"))
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready, Heard.Words("apunta 18 de lenta"))
+            advanceTimeBy(2_000)
+            ears.hear(Heard.Words("apunta 18 de lenta i 4 de ràpida"))
+            advanceTimeBy(2_000)
+            // the same words again are no new ones
+            ears.hear(Heard.Words("apunta 18 de lenta i 4 de ràpida"))
+            assertEquals(0, ears.stops)
+            advanceTimeBy(600)
+            assertEquals(1, ears.stops)
+            ears.hear(Heard.Said(listOf("apunta 18 de lenta i 4 de ràpida")))
+            runCurrent()
+            assertEquals(listOf("4", "18", ""), amounts)
+        }
+
     /** Words that never end, or an end without the last words: none of it is a sentence. */
     @Test fun aRecogniserThatNeverAnswersIsLeft() =
         runTest {

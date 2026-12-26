@@ -164,6 +164,14 @@ class PhoneEarsTest {
         assertEquals(Heard.Said(listOf("lenta 22")), whole.last())
     }
 
+    /** Google's says *language not available* where there is no connection: that comes back, and is no reason to give it up. */
+    @Test fun `a language that is not there now is a download on the phone and a connection for the service`() {
+        val gone = SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+        assertEquals(VoiceFail.NoConnection, PhoneEars.why(gone, VoiceHears.Service))
+        assertEquals(VoiceFail.NoLanguage, PhoneEars.why(gone, VoiceHears.Phone))
+        for (who in VoiceHears.entries) assertEquals(VoiceFail.NoLanguage, PhoneEars.why(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, who))
+    }
+
     /** The phone has the speech service [app] with this [label], and uses it for every app. */
     private fun chooses(
         app: String,
