@@ -269,6 +269,14 @@ private final class KeptState: AlertStateStoring {
         await center.settled()
     }
 
+    /// As `PhoneAlerts` does it with every answer to a notification, which iOS has taken away then.
+    func answered(_ side: AlertSide) async {
+        ios.delivered[AlertNotificationIDs.notificationID(side.mainKind.group)] = nil
+        center.showAgain(besides: side, by: alerts)
+        center.alarmAnswered(of: side)
+        await center.settled()
+    }
+
     func stopAlarm() async {
         ios.ringing = [:]
         center.alarmAnswered()
@@ -283,6 +291,26 @@ private final class KeptState: AlertStateStoring {
         var s = AlertSettings()
         s[.noData].alarm = true
         return s
+    }
+
+    /// A low and a high have one place in iOS. The high's notification, still open under a finger when the low comes, is no answer to the low:
+    /// that one rings on, and is there to be answered itself.
+    @Test func anAnswerToTheHighBeforeItEndsNoLowsAlarm() async {
+        var settings = AlertSettings()
+        settings[.low].alarm = true
+        let p = await Pocket(settings)
+        await p.read(200)
+        p.sleep(5 * 60)
+        await p.read(65)
+        p.sleep(60)
+        #expect(p.ios.ringing.values.map(\.title) == ["Low"])
+        for side in AlertSide.allCases where side != .low {
+            await p.answered(side)
+            #expect(p.ios.ringing.values.map(\.title) == ["Low"], "\(side)")
+            #expect(p.shown.contains("Low"), "\(side)")
+        }
+        await p.answered(.low)
+        #expect(p.ios.ringing.isEmpty)
     }
 
     /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on

@@ -494,6 +494,24 @@ final class PhoneCenter: NotificationPosting {
         save()
     }
 
+    /// The person answered the alert of `side`: its alarm ends. One of the other side has the same place in iOS (a low where a high was)
+    /// and may have come while they read or typed: nobody has heard that one, and it rings on.
+    func alarmAnswered(of side: AlertSide) {
+        let place = AlertNotificationIDs.notificationID(side.mainKind.group)
+        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side else {
+            return
+        }
+        alarmAnswered(place)
+    }
+
+    /// iOS takes a notification away once it is answered, by its place: an alert of the other side that is up there by now is back, without
+    /// a sound.
+    func showAgain(besides side: AlertSide, by rules: AlertController) {
+        guard let up = rules.ui.active[side.mainKind.group], up.quiet == nil, up.firedAt != nil, up.kind.side != side
+        else { return }
+        rules.perform(.reshow(up.kind.side))
+    }
+
     /// The person answered the alert of `group` with something that isn't the rules' (*Forget This Sensor*): heard all the same.
     func heard(_ group: AlertGroup, by rules: AlertController) {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
