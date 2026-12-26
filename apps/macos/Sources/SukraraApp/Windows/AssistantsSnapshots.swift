@@ -37,6 +37,7 @@
                 pane("settings-assistants-source", on: true, whose: .source("Dexcom Share")) {
                     $0.installed = { _ in nil }
                 },
+                ("assistants-connect", AnyView(ConnectAppSheet(assistants: AssistantsModel()))),
             ]
         }
     }

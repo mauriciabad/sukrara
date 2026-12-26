@@ -69,14 +69,14 @@ public struct GlucosePeriodIntent: AppIntent {
     #endif
 
     @Parameter(title: LocalizedStringResource("Period", table: "Assistants"), default: .today)
-    public var period: AssistantPeriodChoice
+    public var period: AssistantPeriod
 
     public static var parameterSummary: some ParameterSummary { Summary("Glucose: \(\.$period)", table: "Assistants") }
 
     public init() {}
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let text = try await said(.period(period.asked))
+        let text = try await said(.period(AssistantQuestion.Period(rawValue: period.rawValue) ?? .today))
         return .result(value: text, dialog: "\(text)")
     }
 }
@@ -111,8 +111,8 @@ public struct LastTreatmentsIntent: AppIntent {
     }
 }
 
-/// `AssistantPeriod`, as a choice in Shortcuts and in Siri's phrases. Its own enum: Xcode writes no actions for one of another module.
-public enum AssistantPeriodChoice: String, AppEnum {
+/// `AssistantQuestion.Period` again: the system reads a choice only from the module that has the actions.
+public enum AssistantPeriod: String, AppEnum {
     case lastNight = "last_night"
     case today, yesterday
     case days7 = "7_days"
@@ -120,21 +120,9 @@ public enum AssistantPeriodChoice: String, AppEnum {
     case days30 = "30_days"
     case days90 = "90_days"
 
-    var asked: AssistantPeriod {
-        switch self {
-        case .lastNight: .lastNight
-        case .today: .today
-        case .yesterday: .yesterday
-        case .days7: .days7
-        case .days14: .days14
-        case .days30: .days30
-        case .days90: .days90
-        }
-    }
-
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(
         name: LocalizedStringResource("Period", table: "Assistants"))
-    public static let caseDisplayRepresentations: [AssistantPeriodChoice: DisplayRepresentation] = [
+    public static let caseDisplayRepresentations: [AssistantPeriod: DisplayRepresentation] = [
         .lastNight: DisplayRepresentation(title: LocalizedStringResource("Last night", table: "Assistants")),
         .today: DisplayRepresentation(title: LocalizedStringResource("Today", table: "Assistants")),
         .yesterday: DisplayRepresentation(title: LocalizedStringResource("Yesterday", table: "Assistants")),

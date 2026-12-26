@@ -93,9 +93,11 @@ public enum AssistantAnswer {
 
     /// When a period starts and ends at `now` (epoch s). The night is the last one that has begun, or before midnight the
     /// one that has ended: at 23:30 *last night* is yesterday's, at 3:00 it is this one so far.
-    static func span(_ period: AssistantPeriod, now: TimeInterval, night: (from: Int, to: Int), zone: TimeZone) -> (
-        from: TimeInterval, to: TimeInterval
-    ) {
+    static func span(_ period: AssistantQuestion.Period, now: TimeInterval, night: (from: Int, to: Int), zone: TimeZone)
+        -> (
+            from: TimeInterval, to: TimeInterval
+        )
+    {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = zone
         let at = Date(timeIntervalSince1970: now)
@@ -146,7 +148,7 @@ private struct Answers {
 
     func notReady() -> AssistantReply { failed(own.notReady, f.reason ?? own.askAgain) }
 
-    func period(_ period: AssistantPeriod) -> AssistantReply {
+    func period(_ period: AssistantQuestion.Period) -> AssistantReply {
         let (from, to) = AssistantAnswer.span(period, now: now, night: f.night, zone: f.zone)
         // only the period's of up to 90 days, and here: the app hands them over on its main thread
         let rs = GlucoseStats.window(
@@ -271,7 +273,7 @@ struct AssistantWords: Sendable {
     let noValue, noReadings, notReady, askAgain: String
     let nothingSince: @Sendable (_ moment: String) -> String
     let measured: @Sendable (_ time: String) -> String
-    let periods: [AssistantPeriod: String]
+    let periods: [AssistantQuestion.Period: String]
     let fromTo: @Sendable (_ from: String, _ to: String) -> String
     let average: @Sendable (_ value: String) -> String
     let shares: @Sendable (_ range: String, _ inRange: String, _ below: String, _ above: String) -> String

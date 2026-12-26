@@ -43,7 +43,7 @@ struct AskedGlucose {
     private static let patience: TimeInterval = 4
 
     /// Those of `period` and a bit before: *last night* reaches back two days at most.
-    private func stored(_ period: AssistantPeriod) async -> [Reading] {
+    private func stored(_ period: AssistantQuestion.Period) async -> [Reading] {
         guard let history = model.glucose.history else { return [] }
         let days = Double(period.days ?? 2) + 1
         return await logic.readings(of: history, from: model.now.addingTimeInterval(-days * 86_400), to: model.now)

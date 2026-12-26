@@ -8,7 +8,7 @@ import Foundation
 /// `AssistantAnswer` (SukraraGraph) answers.
 public enum AssistantQuestion: Equatable, Sendable {
     case now
-    case period(AssistantPeriod)
+    case period(Period)
     /// The treatments of the last `hours`, all kinds or one.
     case treatments(hours: Int, kind: Treatment.Kind?)
 
@@ -31,7 +31,7 @@ public enum AssistantQuestion: Equatable, Sendable {
         case (.glucoseNow, _): self = .now
         case (.glucosePeriod, let a):
             guard let given = a["period"] else { self = .period(.today); return }
-            guard let period = (given as? String).flatMap(AssistantPeriod.init(rawValue:)) else { return nil }
+            guard let period = (given as? String).flatMap(Period.init(rawValue:)) else { return nil }
             self = .period(period)
         case (.lastTreatments, let a):
             var hours = Self.defaultHours, kind: Treatment.Kind?
@@ -60,22 +60,24 @@ public enum AssistantAction: String, CaseIterable, Sendable {
     case lastTreatments = "last_treatments"
 }
 
-public enum AssistantPeriod: String, CaseIterable, Sendable {
-    case lastNight = "last_night"
-    case today, yesterday
-    case days7 = "7_days"
-    case days14 = "14_days"
-    case days30 = "30_days"
-    case days90 = "90_days"
+extension AssistantQuestion {
+    public enum Period: String, CaseIterable, Sendable {
+        case lastNight = "last_night"
+        case today, yesterday
+        case days7 = "7_days"
+        case days14 = "14_days"
+        case days30 = "30_days"
+        case days90 = "90_days"
 
-    /// The whole days back from now; nil = a night or a calendar day.
-    public var days: Int? {
-        switch self {
-        case .lastNight, .today, .yesterday: nil
-        case .days7: 7
-        case .days14: 14
-        case .days30: 30
-        case .days90: 90
+        /// The whole days back from now; nil = a night or a calendar day.
+        public var days: Int? {
+            switch self {
+            case .lastNight, .today, .yesterday: nil
+            case .days7: 7
+            case .days14: 14
+            case .days30: 30
+            case .days90: 90
+            }
         }
     }
 }
