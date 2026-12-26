@@ -7299,6 +7299,11 @@ In development, and not in any build a person has: the iPhone's app carries the 
 (`apps/ios/Config/App.xcconfig`). The iPhone reads, counts, decides, keeps the log and rings; the watch shows, and sends back what is
 pressed. **Nothing rings from the watch app**, and no alert waits for it. Wearer and follower alike.
 
+**Seen so far**, on pictures of simulators of 42 and 49 mm: the overview, the report and the treatments in their states, English and Spanish,
+and the large and round complications. **Written, not seen yet**: the graph on its own with the crown (it hung on its first pictures; cured since,
+not looked at again), the wrist down, the largest text, corner and one line, anything of the pump. Nothing of it ran on a real watch, nor
+with an iPhone beside it.
+
 - **It opens on the overview**: value, arrow, one metric and the graph with your *Time shown*, drawn by the same renderer
   (`CardSurface.watchApp`), on black, the graph's words at their largest. A followed person's name stands at the top.
 - **One turn of the crown: the report** for 1, 7, 14 or 90 days, counted on the iPhone over all it keeps, again every half hour. **Another
