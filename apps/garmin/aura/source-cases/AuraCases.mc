@@ -204,7 +204,7 @@ class AuraCasesView extends AuraView {
             }
             return;
         }
-        if (k > AuraCaseTable.COUNT && combo < AuraCombos.count()) {
+        if (AuraCaseTable.COMBOS && k > AuraCaseTable.COUNT && combo < AuraCombos.count()) {
             // after the cases: the battery label against every row (AuraCombos), a few per timer tick (the watchdog
             // allows only a handful of layouts per call)
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);

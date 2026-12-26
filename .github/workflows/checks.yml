@@ -587,6 +587,7 @@ jobs:
         if: steps.sdk.outputs.ready == 'true'
         env:
           AURA_CASES: ${{ env.AURA_GATE_CASES }}
+          AURA_COMBOS: "1"
         run: |
           AURA_CASES="$(echo "$AURA_CASES" | tr -d ' ')"
           export AURA_CASES
@@ -630,6 +631,7 @@ jobs:
         env:
           CIQ_DEVICE: ${{ matrix.device }}
           AURA_CASES: ${{ matrix.device != 'descentmk343mm' && env.AURA_GATE_CASES || '' }}
+          AURA_COMBOS: "1"
         run: |
           AURA_CASES="$(echo "$AURA_CASES" | tr -d ' ')"
           if [ -n "$AURA_CASES" ]; then export AURA_CASES; else unset AURA_CASES; fi
