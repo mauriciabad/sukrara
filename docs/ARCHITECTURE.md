@@ -661,8 +661,9 @@ every load (never `Missing`) until a deliberate save or delete; settings read as
 transient Keystore error (busy after an OS update) throws `transient = true`, is not reported and deletes nothing; keys
 are never deleted by an error path. A damaged database is moved aside (with its WAL; a move needs no space) and reported
 by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` then opens the new one in the same process
-(the readers follow), and `DatabaseSalvage` brings back every row that can still be read, stepping over damaged pages
-(`CorruptFile.broughtBack`, said on the *Damaged data* page). `DamagedDatabase` is the one place for all of it:
+(the readers follow), and `DatabaseSalvage` brings back every row that can still be read, stepping over damaged pages and
+over one that lies in another's place, which SQLite doesn't notice (`CorruptFile.broughtBack`, said on the *Damaged
+data* page). `DamagedDatabase` is the one place for all of it:
 - *One damage, one file set aside*, however many readers run into it: each opened database sets its file aside once, and
   only closes itself after that. The new database has the name by then.
 - *Only the same person's rows come back.* A copy whose rows are owed is named `….corrupt-<ms>-owed`. Every delete of a
