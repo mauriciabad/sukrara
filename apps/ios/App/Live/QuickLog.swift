@@ -680,6 +680,8 @@ extension PhoneCenter {
         rules.tick()
         rules.perform(.reshow(side))
         showAgain(besides: side, by: rules)
-        alarmAnswered(of: side)
+        endRung(AlertNotificationIDs.notificationID(side.mainKind.group), of: side)
+        // a worse one may have come while they typed
+        alarmAnswered(of: side, onlyIfHeard: true)
     }
 }
