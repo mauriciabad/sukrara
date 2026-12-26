@@ -7,7 +7,6 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -313,7 +312,12 @@ class VoiceDialogTest {
             compose.waitForIdle()
             assertEquals(listOf(TreatmentKind.Carbs to 50.0), log())
             val at = runBlocking { app.repo.since(Instant.EPOCH).first() }.single().at
-            assertEquals(app.treatments.clock.now().minusSeconds(3600), at)
+            assertEquals(
+                app.treatments.clock
+                    .now()
+                    .minusSeconds(3600),
+                at,
+            )
         }
 
     /** The options take *Save*'s place: nothing is saved behind them. */

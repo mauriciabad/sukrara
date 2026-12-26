@@ -316,6 +316,7 @@ class VoiceInputTest {
     @Test fun theQuietCountsFromEachOnesTime() {
         val now = Instant.parse("2026-06-15T17:00:00Z")
         val rules = QuietRules(afterInsulinMin = 60, afterCarbsMin = 15)
+
         fun quiet(
             rapid: Instant,
             carbs: Instant,
@@ -572,7 +573,13 @@ class VoiceInputTest {
             val v = voice()
             say(v, "100 gramos de pasta y 6 de rápida")
             v.typed()
-            assertEquals(Why.FoodWeight, v.result?.said?.unclear?.why)
+            assertEquals(
+                Why.FoodWeight,
+                v.result
+                    ?.said
+                    ?.unclear
+                    ?.why,
+            )
             form.carbs = "60"
             v.typed()
             assertNull(v.result)

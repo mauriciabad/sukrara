@@ -47,7 +47,13 @@ class VoiceTextsTest {
             group: String,
             id: String,
             language: String,
-        ) = texts.getValue(group).jsonObject.getValue(id).jsonObject.getValue(language).jsonPrimitive.content
+        ) = texts
+            .getValue(group)
+            .jsonObject
+            .getValue(id)
+            .jsonObject
+            .getValue(language)
+            .jsonPrimitive.content
         return text(group, id, language)
             .replace("{words}", "18")
             .replace("{sentence}", text("examples", "sentence", heard.id))

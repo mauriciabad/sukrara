@@ -428,11 +428,19 @@ class VoiceInput(
         val first = all.first()
         if (first.said?.unclear?.why !in MISHEARD) return first
         val heard = numbers(first.words)
-        val amounts = first.said?.treatments.orEmpty().map { it.kind to it.amount }
+        val amounts =
+            first.said
+                ?.treatments
+                .orEmpty()
+                .map { it.kind to it.amount }
         return all.firstOrNull { later ->
             val why = later.said?.unclear?.why
             (why == null || why == Why.Odd) && numbers(later.words).containsAll(heard) &&
-                later.said?.treatments.orEmpty().map { it.kind to it.amount }.containsAll(amounts)
+                later.said
+                    ?.treatments
+                    .orEmpty()
+                    .map { it.kind to it.amount }
+                    .containsAll(amounts)
         } ?: first
     }
 
@@ -494,7 +502,11 @@ internal fun TreatmentFormState.take(
         times.clear()
     }
     all.zip(spoken) { t, its ->
-        if (its != null && its != moment) times[t.kind] = its else if (its != null || !corrects) times -= t.kind
+        if (its != null && its != moment) {
+            times[t.kind] = its
+        } else if (its != null || !corrects) {
+            times -= t.kind
+        }
     }
     ownTimes(times)
 }

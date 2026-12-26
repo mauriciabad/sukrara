@@ -153,9 +153,7 @@ internal fun whenLabel(
     zone: ZoneId,
     now: Instant,
     words: CardWords,
-): String {
-    return momentLabel(form.moment, form.at(now, zone)?.takeIf { it != now }, zone, now, words, hours = false)
-}
+): String = momentLabel(form.moment, form.at(now, zone)?.takeIf { it != now }, zone, now, words, hours = false)
 
 /** A moment in words; [at] = that instant where it is known. [hours]: minutes ago stay so past the hour (*1 h ago*). */
 @Composable

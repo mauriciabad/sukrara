@@ -295,16 +295,7 @@ internal fun problems(
     r: VoiceResult,
 ): List<String> =
     buildList {
-        when (r.fail) {
-            null -> Unit
-            VoiceFail.Silence -> add(res.getString(R.string.voice_silence))
-            VoiceFail.NoConnection -> {
-                add(res.getString(if (r.service != null) R.string.voice_no_connection else R.string.voice_again, r.service))
-            }
-            VoiceFail.NoMicrophone -> add(res.getString(R.string.voice_no_microphone))
-            VoiceFail.Alert -> add(res.getString(R.string.voice_alert))
-            VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> add(res.getString(R.string.voice_again))
-        }
+        failText(r)?.let { add(res.getString(it, r.service)) }
         r.said
             ?.treatments
             .orEmpty()
@@ -313,6 +304,16 @@ internal fun problems(
             ?.unclear
             ?.takeIf { it.why != Why.Odd }
             ?.let { add(whyText(res, it, r.language)) }
+    }
+
+private fun failText(r: VoiceResult): Int? =
+    when (r.fail) {
+        null -> null
+        VoiceFail.Silence -> R.string.voice_silence
+        VoiceFail.NoConnection -> if (r.service != null) R.string.voice_no_connection else R.string.voice_again
+        VoiceFail.NoMicrophone -> R.string.voice_no_microphone
+        VoiceFail.Alert -> R.string.voice_alert
+        VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> R.string.voice_again
     }
 
 /** Why an amount wants a look: *¿18u de rápida? Es lo que sueles ponerte de lenta*. */

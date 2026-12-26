@@ -47,8 +47,9 @@ object EntryWords {
         kind: TreatmentKind,
         amount: Double,
     ): String =
-        TreatmentMarks.amount(
-            Treatment("", kind, amount, Instant.EPOCH, modifiedAt = Instant.EPOCH, origin = TreatmentOrigin.Phone),
-            res.configuration.locales[0],
-        ).orEmpty()
+        TreatmentMarks
+            .amount(
+                Treatment("", kind, amount, Instant.EPOCH, modifiedAt = Instant.EPOCH, origin = TreatmentOrigin.Phone),
+                res.configuration.locales[0],
+            ).orEmpty()
 }
