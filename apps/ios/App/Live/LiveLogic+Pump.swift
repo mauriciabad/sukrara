@@ -74,7 +74,10 @@ final class PumpHubPart: HubPart, PumpAsks {
                 glucose: source.kind, pump: hub.pump, changes: hub.log.entries.filter { $0.k == .site }, night: night,
                 use: care.now.use))
         if let set = care.checklist { hub.alerts.setPumpSet(set) }
-        if care.isAboutAnother(hub.own) { hub.line.add { [weak self] in await self?.forgetRings() } }
+        // in no turn of the hub's line: it waits for all settings, and no reading waits for those
+        if care.isAboutAnother(hub.own) {
+            Task { [weak self, weak hub] in if hub != nil { await self?.forgetRings() } }
+        }
         // how long the pump's data counts moved: what iOS was given to ring later goes by it
         if !hub.own.rings.isEmpty, care.now != before || care.now.use != asked { hub.alerts.ringsMoved() }
         asked = care.now.use

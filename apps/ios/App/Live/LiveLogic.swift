@@ -33,6 +33,8 @@ final class LiveLogic: Logic {
     private let halfFile: JSONFileStore<OwnSettings>
     /// All settings as they were before a file's, of which only some could be kept or put back: they come back (`putHalfBack`).
     private var half: OwnSettings?
+    /// They are being put back now; whether they were.
+    private var puttingBack: Task<Bool, Never>?
 
     private var tell: (Fact) -> Void = { _ in }
     private var isReady = false
@@ -203,12 +205,16 @@ final class LiveLogic: Logic {
         beat = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(20), tolerance: .seconds(5))
-                self?.alerts.refreshUI()
-                self?.tellAlerts()
-                // the disk was full: once it isn't
-                if self?.half != nil { self?.line.add { [weak self] in await self?.putHalfBack() } }
+                self?.beatOnce()
             }
         }
+    }
+
+    func beatOnce() {
+        alerts.refreshUI()
+        tellAlerts()
+        // the disk was full: once it isn't
+        if half != nil, puttingBack == nil { Task { [weak self] in await self?.putHalfBack() } }
     }
 
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
@@ -240,12 +246,13 @@ final class LiveLogic: Logic {
         if state.source.kind != nil { ready() }
         // one that hangs doesn't keep the sensor unread: it hears later what it missed
         _ = await atMost(2) { [parts] in await parts.begin() }
-        await putHalfBack()
         desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
             guard let self else { return }
             if case .readings = news { readingsToCome += 1 }
             line.add { [weak self] in await self?.take(news) }
         }
+        // the rules go by `half` already: no reading waits for the rest of it
+        if half != nil { Task { [weak self] in await self?.putHalfBack() } }
     }
 
     // MARK: what comes
@@ -1185,9 +1192,9 @@ final class LiveLogic: Logic {
         await parts.wentAway()
     }
 
-    /// All that came so far is handled and on the disk.
+    /// All that came so far is handled and on the disk. Half a file's settings may still wait to be put back (`settings`).
     func settled() async {
-        repeat { await line.answer(()) {} } while line.isBusy
+        await line.settled()
         await parts.pump.care.settled()
     }
 
@@ -1387,13 +1394,32 @@ final class LiveLogic: Logic {
         return isWhole
     }
 
+    /// `ownSettings` once nothing of them is half a file's any more, or the disk still can't.
+    func settings() async -> OwnSettings {
+        await settled()
+        await putHalfBack()
+        return ownSettings
+    }
+
     /// Half a file was taken: everything as it was before it. false = the disk still can't, and nothing else may be kept over it.
-    @discardableResult private func putHalfBack() async -> Bool {
+    /// One at a time: whoever comes meanwhile waits for the same. **Never in the line:** the sharing keeps its part in a turn of its own
+    /// there, and no reading may wait for a settings file.
+    @discardableResult func putHalfBack() async -> Bool {
+        if let puttingBack { return await puttingBack.value }
         guard let half else { return true }
-        guard await keep(half, all: true) else { return false }
-        self.half = nil
-        try? await halfFile.save(nil)
-        return true
+        let release = hold("settings")
+        let work = Task {
+            let isBack = await keep(half, all: true)
+            if isBack {
+                self.half = nil
+                try? await halfFile.save(nil)
+            }
+            puttingBack = nil
+            release()
+            return isBack
+        }
+        puttingBack = work
+        return await work.value
     }
 
     private func tellLog() {
@@ -1455,7 +1481,14 @@ final class Line {
     private var isStopped = false
 
     /// Something is being done, or waits for it.
-    var isBusy: Bool { waiting > 0 }
+    private var isBusy: Bool { waiting > 0 }
+
+    /// The task that does the work, while it does.
+    private var worker: Int?
+    private static var task: Int? { withUnsafeCurrentTask { $0?.hashValue } }
+    /// Whoever asks is part of what is being done: waiting for a turn it would wait for itself, for ever, and no reading would be judged any
+    /// more.
+    private var isInTurn: Bool { worker != nil && worker == Self.task }
 
     /// `idle`: each time nothing waits any more.
     func start(idle: @escaping () -> Void) {
@@ -1476,19 +1509,28 @@ final class Line {
         isGoing = true
         // whoever added it: a reading isn't handled in passing
         Task(priority: .userInitiated) {
+            worker = Self.task
             while !work.isEmpty {
                 await work.removeFirst()()
                 waiting -= 1
                 if waiting == 0 { idle() }
             }
+            worker = nil
             isGoing = false
         }
     }
 
-    /// Waits for its turn, does `one` and gives what it said; `stopped` when the line ended before.
+    /// Waits for its turn, does `one` and gives what it said; `stopped` when the line ended before. Asked in a turn, it is part of that one.
     func answer<T: Sendable>(_ stopped: T, _ one: @escaping @MainActor () async -> T) async -> T {
+        if isInTurn { return await one() }
         guard !isStopped else { return stopped }
         return await withCheckedContinuation { said in add { said.resume(returning: await one()) } }
+    }
+
+    /// All that came so far is done; in a turn that can't be waited for.
+    func settled() async {
+        guard !isInTurn else { return }
+        repeat { await answer(()) {} } while isBusy && !isStopped
     }
 
     /// What came before is still done.

@@ -46,9 +46,9 @@ final class FileDesk {
         imports = await shelf.kept()
         let kept = await beforeFile.load()
         guard let kept else { return before = nil }
-        await logic.settled()
         // those of now: the file was only half taken, and the start put them back itself
-        let isOver = clock.now.timeIntervalSince(kept.at) >= SettingsBefore.stays || kept.settings == logic.ownSettings
+        let now = await logic.settings()
+        let isOver = clock.now.timeIntervalSince(kept.at) >= SettingsBefore.stays || kept.settings == now
         before = isOver ? nil : kept
         if isOver { try? await beforeFile.save(nil) }
     }
@@ -73,13 +73,13 @@ final class FileDesk {
 
     /// *Reset All Settings*: the standard ones come as a file's do, with all they change said first, *Undo* and *Put Back* after it.
     func openStandard() async {
-        await logic.settled()
+        let now = await logic.settings()
         let file = outbox.appending(path: "standard/" + SettingsFile.name(clock.now))
         var standard = OwnSettings()
         // those that come with an account or a page of sharing begin with it
         (standard.uploadsEvery, standard.libreViewEvery) = (
-            logic.ownSettings.uploadsEvery.map { _ in Int(SettingsSpec.nostrInterval.default) },
-            logic.ownSettings.libreViewEvery.map { _ in SettingsSpec.libreViewInterval.default }
+            now.uploadsEvery.map { _ in Int(SettingsSpec.nostrInterval.default) },
+            now.libreViewEvery.map { _ in SettingsSpec.libreViewInterval.default }
         )
         guard let data = try? SettingsFile.write(standard, app: ""), (try? StoreFiles.write(data, to: file)) != nil
         else {
@@ -275,10 +275,10 @@ final class FileDesk {
     // MARK: the settings
 
     func writeSettings() async throws -> URL {
-        await logic.settled()
+        let now = await logic.settings()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let file = outbox.appending(path: "settings/" + SettingsFile.name(clock.now))
-        do { try StoreFiles.write(SettingsFile.write(logic.ownSettings, app: version), to: file) } catch {
+        do { try StoreFiles.write(SettingsFile.write(now, app: version), to: file) } catch {
             throw ImportRefusal.notStored
         }
         return file
@@ -286,8 +286,7 @@ final class FileDesk {
 
     /// What the file would change; `take` does it.
     func readSettings(_ file: URL) async throws -> SettingsFile.Found {
-        await logic.settled()
-        let now = logic.ownSettings
+        let now = await logic.settings()
         do {
             return try await PickedFile.open(file) { url in
                 let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int
@@ -312,8 +311,9 @@ final class FileDesk {
     /// A file's settings from here on. Those before them are on the disk first: they can come back after the app was
     /// ended too.
     func take(_ found: SettingsFile.Found) async -> Answer {
+        let now = await logic.settings()
         let settings = again(found).settings
-        let old = SettingsBefore(at: clock.now, settings: logic.ownSettings)
+        let old = SettingsBefore(at: clock.now, settings: now)
         do { try await beforeFile.save(old) } catch { return .failure(.notStored) }
         let answer = await logic.set(settings)
         if case .failure = answer { try? await beforeFile.save(before) } else { before = old }
