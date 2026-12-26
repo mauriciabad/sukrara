@@ -118,9 +118,12 @@ interface Ears {
     fun stop()
 
     /**
-     * An alert is about to sound: lets go of the microphone and of the phone's sound here and now, also where the recogniser hangs. What
-     * was said so far is lost.
+     * An alert is about to sound: the phone's sound is taken back from whoever listened, also where that one hangs. From any thread, and
+     * nobody waits for it: the screen may be busy just then.
      */
+    fun takeSound()
+
+    /** The same, and lets go of the microphone here and now. What was said so far is lost. */
     fun giveWay()
 
     /** Asks Android to download [tag] for its own recogniser: Android's dialog says how big it is and asks. */
@@ -140,6 +143,8 @@ interface Ears {
         ): Flow<Heard> = emptyFlow()
 
         override fun stop() = Unit
+
+        override fun takeSound() = Unit
 
         override fun giveWay() = Unit
 

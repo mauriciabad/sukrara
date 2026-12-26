@@ -38,6 +38,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 
 /**
  * The microphone in the real dialog (#200): **what was said is never saved without the person seeing it**. Nothing that can be
@@ -195,6 +196,30 @@ class VoiceDialogTest {
             compose.waitForIdle()
             assertEquals(listOf(TreatmentKind.Carbs to 15.0), log())
         }
+
+    /**
+     * The new reading is drawn in the moment its alert sounds, so the main thread may have no time for the microphone. It is this one here:
+     * nothing of the dialog runs until the sound was taken back. Closed, the dialog takes none any more.
+     */
+    @Test fun anAlertGetsThePhonesSoundThoughTheScreenIsBusy() {
+        open {
+            listen()
+            ears.hear(Heard.Ready)
+            compose.waitForIdle()
+            app.ringAhead.value = true
+            val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+            while (ears.tookSound.get() == 0 && System.nanoTime() < until) Thread.sleep(5)
+            assertEquals(1, ears.tookSound.get())
+            assertEquals("the main thread had no time yet", 0, ears.gaveWay)
+            compose.waitForIdle()
+            assertEquals(1, ears.gaveWay)
+            app.ringAhead.value = false
+        }
+        app.ringAhead.value = true
+        compose.waitForIdle()
+        Thread.sleep(200)
+        assertEquals(1, ears.tookSound.get())
+    }
 
     @Test fun aCorrectedKindSavesOneTreatment() =
         open {

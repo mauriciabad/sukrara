@@ -34,7 +34,7 @@ import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 
 /**
- * The phone's two recognisers ([VoiceHears]), main thread only. What they really do was measured on Android 16
+ * The phone's two recognisers ([VoiceHears]), main thread only but for [takeSound]. What they really do was measured on Android 16
  * (docs/69 evidence, "The microphone on Android"):
  * the last words come with scores in a *partial* result and the final one may be empty; one made right after another was
  * destroyed says it lost its server; silence may never end. So each is made once and kept until [close], and the caller has
@@ -46,8 +46,8 @@ internal class PhoneEars(
     private val made = mutableMapOf<VoiceHears, SpeechRecognizer>()
     private var listening: SpeechRecognizer? = null
 
-    /** One of them has listened, so it may still have the phone's sound to itself ([giveWay]). */
-    private var used = false
+    /** One of them has listened, so it may still have the phone's sound to itself ([takeSound]). */
+    @Volatile private var used = false
 
     private val device: Boolean by lazy { runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false) }
     private val service: VoiceService? by lazy { runCatching { service() }.getOrNull() }
@@ -216,9 +216,7 @@ internal class PhoneEars(
      * and this way of asking lets others play. Never `MAY_DUCK`, which would turn an alert down that sounds already. On a thread of its
      * own, since Android may take long to answer.
      */
-    override fun giveWay() {
-        runCatching { listening?.cancel() }
-        listening = null
+    override fun takeSound() {
         if (!used) return
         thread(isDaemon = true, name = "the microphone gives way") {
             val audio = context.getSystemService(AudioManager::class.java)
@@ -234,6 +232,13 @@ internal class PhoneEars(
             }
             runCatching { audio.abandonAudioFocusRequest(asked) }
         }
+    }
+
+    /** The sound once more after the end: a recogniser that was only just starting may have asked for it in between. */
+    override fun giveWay() {
+        runCatching { listening?.cancel() }
+        listening = null
+        takeSound()
     }
 
     /** Android knows who asks by this object: a new one each time, or the end of one would end the next too. */

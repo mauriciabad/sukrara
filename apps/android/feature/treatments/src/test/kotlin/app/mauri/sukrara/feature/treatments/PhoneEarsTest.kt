@@ -22,6 +22,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSpeechRecognizer
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** What the phone's recogniser takes from an alert is given back without it (#200): it may hang. */
 @RunWith(RobolectricTestRunner::class)
@@ -61,7 +62,16 @@ class PhoneEarsTest {
         assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, askedSoon())
     }
 
+    /** The main thread, which is this one, does nothing meanwhile: it may be drawing. */
+    @Test fun `the sound is taken from any thread`() {
+        scope.launch { ears.listen("es-ES", VoiceHears.Phone).collect { } }
+        shadowOf(Looper.getMainLooper()).idle()
+        thread { ears.takeSound() }.join()
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, askedSoon())
+    }
+
     @Test fun `nothing is taken where nobody listened`() {
+        ears.takeSound()
         ears.giveWay()
         assertNull(asked())
     }

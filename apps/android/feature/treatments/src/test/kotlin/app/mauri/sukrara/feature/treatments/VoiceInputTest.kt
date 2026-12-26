@@ -24,6 +24,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What the phone would hear, said by a test: no microphone anywhere. */
 internal class TestEars(
@@ -34,6 +35,9 @@ internal class TestEars(
     val listened = mutableListOf<Pair<String, VoiceHears>>()
     val downloads = mutableListOf<String>()
     var stops = 0
+
+    /** How often it took the phone's sound back ([takeSound]), from any thread. */
+    val tookSound = AtomicInteger()
 
     /** How often it let go for an alert ([giveWay]), and what goes wrong in it. */
     var gaveWay = 0
@@ -63,6 +67,10 @@ internal class TestEars(
 
     override fun stop() {
         stops++
+    }
+
+    override fun takeSound() {
+        tookSound.incrementAndGet()
     }
 
     override fun giveWay() {

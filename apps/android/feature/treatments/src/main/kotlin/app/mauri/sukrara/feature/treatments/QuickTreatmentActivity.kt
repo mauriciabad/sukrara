@@ -95,6 +95,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.pen.penSpoken
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -227,9 +228,10 @@ class QuickTreatmentActivity : ComponentActivity() {
 
     private fun startVoice() {
         val locales = resources.configuration.locales
+        val phone = ears(this)
         val v =
             VoiceInput(
-                ears(this),
+                phone,
                 lifecycleScope,
                 { form },
                 voiceHost,
@@ -240,7 +242,11 @@ class QuickTreatmentActivity : ComponentActivity() {
                 module::usual,
             )
         voice = v
-        // an alert's process is this one: whatever fails here must never take it down
+        // an alert's process is this one: whatever fails here must never take it down. The phone's sound comes first and on another
+        // thread: this one draws the new reading just then, and Android decides about the alert's sound 0.2 s after its post
+        lifecycleScope.launch(Dispatchers.Default) {
+            module.hints.ringAhead.collect { ahead -> if (ahead) runCatching { phone.takeSound() } }
+        }
         lifecycleScope.launch { module.hints.ringAhead.collect { ahead -> runCatching { v.alertAhead(ahead) } } }
         val listen = QuickTreatmentIntents.listens(intent)
         lifecycleScope.launch {
