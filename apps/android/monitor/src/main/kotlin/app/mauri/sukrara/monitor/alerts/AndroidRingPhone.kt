@@ -11,8 +11,10 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -107,6 +109,7 @@ class AndroidRingPhone(
             vibration = vibration(channel),
             asksUs = asksUs,
             usage = usage,
+            content = channel.audioAttributes?.contentType,
             phone = phone,
         )
     }
@@ -125,7 +128,27 @@ class AndroidRingPhone(
     private fun groupOn(channel: NotificationChannel) =
         read { channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } } != true
 
-    override fun playing(usage: Int): Int = audio.activePlaybackConfigurations.count { it.audioAttributes.usage == usage }
+    /**
+     * Android plays a channel's sound with the channel's own attributes (AOSP `NotificationPlayer`). It keeps from an app whose players
+     * these are, but not which is which: they are equal by a number each has for life. On Android 13 also by where it plays, which is known
+     * only some 0.1 s after the start, so there it is the number alone, which only its words tell.
+     */
+    override fun playing(ring: RingFacts): Set<Any> =
+        audio.activePlaybackConfigurations
+            .filter { it.audioAttributes.usage == ring.usage && it.audioAttributes.contentType == ring.content }
+            .mapTo(HashSet<Any>()) { if (Build.VERSION.SDK_INT > Build.VERSION_CODES.TIRAMISU) it else PLAYER.find("$it")?.value ?: it }
+
+    override fun length(ring: RingFacts): Long? =
+        MediaMetadataRetriever().use { reader ->
+            val sound = ring.sound
+            if (sound != null && RingtoneManager.isDefault(sound)) {
+                val file = openPhonesOwnSound(ctx, sound) ?: return null
+                file.use { reader.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            } else {
+                reader.setDataSource(ctx, sound)
+            }
+            reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.takeIf { it > 0 }
+        }
 
     override fun silencer(): Silencer? =
         when {
@@ -156,12 +179,14 @@ class AndroidRingPhone(
             else -> inCall()
         }
 
-    private fun talking() =
-        audio.activeRecordingConfigurations.isNotEmpty() || playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0
+    private fun talking() = audio.activeRecordingConfigurations.isNotEmpty() || voiceSounds()
+
+    private fun voiceSounds() =
+        audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
 
     /** Whether some app has a call's sound or microphone. Not any microphone: a ringing phone may listen for *answer*. */
     private fun voices() =
-        playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0 ||
+        voiceSounds() ||
             audio.activeRecordingConfigurations.any { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
 
     /**
@@ -593,6 +618,9 @@ class AndroidRingPhone(
         /** In a call the sound may come out at the ear: as quiet as Android's own Clock then (`AsyncRingtonePlayer`), and short. */
         const val IN_CALL_VOLUME = 0.125f
         const val IN_CALL_MS = 2_500L
+
+        /** A player's number, as Android 13 writes it (AOSP `AudioPlaybackConfiguration.toString`). */
+        private val PLAYER = Regex("""piid:\d+""")
 
         private const val CAR = "content://androidx.car.app.connection"
         private const val CAR_STATE = "CarConnectionState"

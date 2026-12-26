@@ -125,6 +125,19 @@ class AlertsWhileAndroidIsLateTest {
         assertTrue("${up()}", low in up())
     }
 
+    /** Where a watch's app reads the notifications every ring is taken away and posted anew (#417). */
+    @Test fun `for a watch that reads them, two alerts of one moment are both up, each time they ring`() {
+        readersOn(ctx, PEBBLE_APP)
+        val notifier = AlertNotifier(ctx)
+        repeat(3) {
+            ring(AlertKind.LOW, 62, notifier)
+            ring(AlertKind.FALLING_FAST, 62, notifier)
+            androidTakesThemIn()
+            assertEquals(setOf(NotificationIds.ALERTS_SUMMARY, low, falling), up())
+            ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+        }
+    }
+
     @Test fun `with separate alert notifications, the low that ends no data stays up`() {
         val notifier = AlertNotifier(ctx)
         ring(AlertKind.NO_DATA, 90, notifier)
