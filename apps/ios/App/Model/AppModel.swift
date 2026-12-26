@@ -67,6 +67,8 @@ final class AppModel {
     private(set) var link = LinkFacts()
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
+    /// Which pump is used, whose it is, and why it doesn't show.
+    private(set) var pumpUse = PumpFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
     /// Who follows you; nil = this version can't share.
@@ -136,11 +138,13 @@ final class AppModel {
     }
     /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
     var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
-    /// The alerts that ring and that nobody has answered.
+    /// The alerts that ring now: a quiet one doesn't.
     private var ringing: Set<AlertKind> {
-        let isMuted = alerts.muteAll.map { !$0.isOver(at: now) } ?? false
-        return alerts.rules.on && !isMuted ? Set(alerts.active.map(\.kind)) : []
+        guard alerts.rules.on, alerts.muteAll?.isOver(at: now) ?? true else { return [] }
+        return Set(alerts.active.map(\.kind).filter { alerts.quiet($0, at: now) == nil })
     }
+    /// `ringing` when the alerts were last told. Asked later it would be another: a mute ends by itself.
+    @ObservationIgnored private var rang: Set<AlertKind> = []
 
     private func take(_ fact: Fact) {
         switch fact {
@@ -152,6 +156,7 @@ final class AppModel {
         case .olderReadings: graph.olderChanged()
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
+        case .pumpUse(let it): pumpUse = it
         case .treatments(let it):
             treatments = it.entries.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
             locks = it.locks
@@ -160,9 +165,10 @@ final class AppModel {
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
             if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
         case .alerts(let it):
-            let before = ringing
             alerts = it
-            if !ringing.isSubset(of: before) { fileDesk?.stepAside() }
+            let before = rang
+            rang = ringing
+            if !rang.isSubset(of: before) { fileDesk?.stepAside() }
         case .link(let it): link = it
         case .source(let it): source = it
         case .accounts(let it): accounts = it
@@ -335,19 +341,10 @@ final class AppModel {
     /// All that `new`, a file's settings or those from before one, makes quieter on this iPhone, now and later.
     func quieter(with new: OwnSettings) -> QuieterFile {
         guard let desk = fileDesk else { return QuieterFile() }
-        let (rules, then, own) = (alerts.rules, desk.inForce(new), desk.settings)
-        let asked = Quieter.from(rules, to: then, alarmsAllowed: phone.alarms != .denied)
-            .map { AlertsDraft.Asked(of: $0, before: rules, rules: then) }
-        // all of them off: there is no more to say
-        guard asked?.what.allOff != true else { return QuieterFile(asked: asked) }
-        let ways = QuieterWay.all(rules, to: then).compactMap { $0.without(asked?.what) }
+        // the followed person's may change while it is read
+        _ = alerts
         return QuieterFile(
-            asked: asked,
-            ways: ways + QuieterWay.all(own.sensorEnd, to: new.sensorEnd)
-                + QuieterWay.all(own.alerts.night, to: new.alerts.night),
-            later: alerts.settingsFromThem
-                ? QuieterWay.all(own.alerts, to: new.alerts)
-                    .compactMap { $0.without(asked?.what) }.filter { !ways.contains($0) } : [])
+            from: desk.settings, to: new, alarmsAllowed: phone.alarms != .denied, inForce: desk.inForce)
     }
     /// `new` changes what the phones of your followers alert by: of those who chose your settings.
     func reachesFollowers(_ new: OwnSettings) -> Bool {
@@ -430,6 +427,8 @@ final class AppModel {
         problem(.choose, await logic.accounts.read(person, from: kind))
     }
     func retry(_ kind: SourceKind) { logic.accounts.retry(kind) }
+    /// Which pump, whose, and Medtrum's account.
+    var pumps: any Pumps { logic.pumps }
     func signOut(_ kind: SourceKind) async -> Problem? { problem(.signOut, await logic.accounts.signOut(kind)) }
     func keepCurrentSource() async -> Problem? { problem(.choose, await logic.accounts.keepCurrent()) }
     func delete(_ kept: KeptPerson) async { await logic.accounts.delete(kept) }

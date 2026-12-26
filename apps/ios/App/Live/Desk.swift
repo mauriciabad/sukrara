@@ -33,4 +33,6 @@ protocol Desk: AnyObject {
 
     /// The accounts and sites, for the sign-in pages (`Logic.accounts`).
     var accounts: any Accounts { get }
+    /// Which pump, whose, and Medtrum's account (`Logic.pumps`).
+    var pumps: any Pumps { get }
 }

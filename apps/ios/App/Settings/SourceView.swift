@@ -26,6 +26,7 @@ struct SourceView: View {
             List {
                 if let kind = model.source.kind { current(kind, now) }
                 if let next = model.source.next { waiting(next, now) }
+                PumpSection(now: now)
                 Section {
                     Button(model.source.kind == nil ? "Choose Source" : "Change Source") { change = .whose }
                 } footer: {
@@ -69,6 +70,13 @@ struct SourceView: View {
                 LabeledContent(kind == .nightscout ? "Address" : "Account") {
                     Text(verbatim: account.login).textSelection(.enabled)
                 }
+                if account.careLink?.isCarePartner == true {
+                    LabeledContent {
+                        Text(.careLink("Care partner"))
+                    } label: {
+                        Text(.careLink("Kind"))
+                    }
+                }
                 if account.people.count > 1 || account.state == .trouble(.personGone) {
                     NavigationLink(value: SourcePage.whose(kind)) {
                         LabeledContent("Whose Glucose") {
@@ -84,7 +92,11 @@ struct SourceView: View {
                 if case .trouble(let trouble) = account.state { fix(trouble, kind, account) }
             }
         } footer: {
-            if case .trouble(let trouble) = account?.state { Text(verbatim: Words.line(trouble, kind)) }
+            if case .trouble(let trouble) = account?.state {
+                Text(verbatim: Words.line(trouble, kind))
+            } else if kind == .careLink {
+                Text(verbatim: Words.careLinkNote)
+            }
         }
     }
 
@@ -203,8 +215,8 @@ struct SourceView: View {
     @ViewBuilder private func stop(_ kind: SourceKind) -> some View {
         switch kind {
         // *Stop Following* is on its page; a sensor is let go of on its own
-        case .sukrara, .sensor, .careLink: EmptyView()
-        case .libreLinkUp, .dexcomShare, .nightscout:
+        case .sukrara, .sensor: EmptyView()
+        case .libreLinkUp, .dexcomShare, .careLink, .nightscout:
             Section {
                 Button(kind == .nightscout ? "Disconnect" : "Sign Out", role: .destructive) { isStopping = true }
                     .confirmationDialog(

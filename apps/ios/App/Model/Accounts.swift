@@ -36,6 +36,10 @@ nonisolated struct Account: Equatable, Sendable {
     var answered: Date?
     /// Nightscout's token can only read: treatments stay on this iPhone.
     var isReadOnly = false
+    /// CareLink's: where it was made, and that it follows somebody.
+    var careLink: CareLink?
+
+    struct CareLink: Equatable, Sendable { var isUS: Bool, isCarePartner: Bool }
 
     var person: Person? { people.first { $0.id == reads } }
 
@@ -94,12 +98,15 @@ nonisolated enum SourceLogin: Sendable {
     case libreLinkUp(email: String, password: String)
     case dexcomShare(region: DexcomShare.Region, name: String, password: String)
     case nightscout(address: String, token: String)
+    /// `browse`: opens Medtronic's page and gives the address it ended at; nil when the person closed it.
+    case careLink(country: String, browse: @MainActor @Sendable (URL) async -> URL?)
 
     var kind: SourceKind {
         switch self {
         case .libreLinkUp: .libreLinkUp
         case .dexcomShare: .dexcomShare
         case .nightscout: .nightscout
+        case .careLink: .careLink
         }
     }
 }
@@ -129,6 +136,8 @@ nonisolated enum SignInTrouble: Error, Equatable, Sendable {
     case maintenance
     /// Not a web address; one without https; an address with no Nightscout.
     case notAnAddress, notSecure, notNightscout
+    /// CareLink isn't in the country that was chosen.
+    case otherRegion
     /// It signed in, and this iPhone couldn't keep it.
     case notStored
     /// The page was left.

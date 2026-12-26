@@ -93,6 +93,7 @@ struct StartPage<Rows: View, Buttons: View>: View {
     var isLineSafety = false
     @ViewBuilder let rows: Rows
     @ViewBuilder let buttons: Buttons
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         List {
@@ -106,6 +107,8 @@ struct StartPage<Rows: View, Buttons: View>: View {
                 .listRowSeparator(.hidden)
             }
             rows
+            // over home, which has it, the same pages are a sheet
+            if model.page == .start { WaitingFile() }
         }
         // with large text the end of a page lies under its buttons: this shows that there is more
         .scrollIndicatorsFlash(onAppear: true)
@@ -183,6 +186,7 @@ private struct WhosePage: View {
                 .listRowBackground(Color.clear)
             }
             Section { WhoseRows() }
+            WaitingFile()
             let offered = AllPlaces.start(model).filter { $0.offer != nil }
             if !offered.isEmpty {
                 Section { ForEach(offered) { OfferedRow(place: $0) } }

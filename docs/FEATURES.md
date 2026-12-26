@@ -6355,6 +6355,38 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
 longer read* (*Also Kept on This iPhone*) → shown again when that person is read, or *Delete* (asked first, for good). So are
 the readings of this iPhone's own sensor, once another source is read.
 
+## MiniMed CareLink and pumps (iPhone)
+
+`App/Sources/CareLinkLive.swift`, `App/Sources/PumpDesk.swift`, `App/Pumps`; the shared code is the Mac's
+([MiniMed as a source](#minimed-as-a-source-mac-carelink)). Tried against the made-up servers of `tools/` alone, never with a real account.
+
+- **MiniMed CareLink as the source**: *Change Source* › *MiniMed CareLink*, or *MiniMed 780G* in *Choose Pump*. The page asks only where the
+  account is from (*Outside the US* / *United States*) and opens **Medtronic's own page** in the system's sign-in sheet
+  (`ASWebAuthenticationSession`, a session of its own each time): Sukrara never sees the password. It says **CareLink keeps one
+  sign-in per login**: a login that nothing else uses, for somebody else's pump a care partner account. Several people behind it → *Whose
+  glucose?*. The glucose comes about 2 min late, with the pump's boluses and meals in the log (only the pump changes them) and the
+  pump's arrow (*Same as your pump*).
+- **iOS and the session**: each answer brings a new key and the old one used again ends the session, so the app is kept awake from the
+  question until the key is in the Keychain (`AwakeCareLinkHTTP`). Opening the app doesn't ask CareLink more than every 2 min.
+- **Settings › Source › Insulin Pump** (`PumpSection`): the pump in use with its drawing, how old its data is, or *Not shown* and why.
+- **Choose Pump** (`ChoosePumpView`): *No pump*, then by what the pump does to the glucose, as on [Android](#source-whose-glucose-and-where-it-comes-from-both-apps): *It Brings the
+  Glucose Too* (MiniMed 780G; Loop, Trio), *The Glucose Comes Separately* (Medtrum Nano; Omnipod 5 and AAPS greyed, *Only on an Android
+  phone*: iOS lets no app read another one's notifications), *Only the Glucose Arrives* (Tandem, *Pump not listed*). One that brings the
+  glucose is the pump once its account is the source. A pump whose data comes while nobody said which is the answer, once.
+- **Medtrum Nano** (`MedtrumView`): an EasyView follower account (email, password, server), whom it follows, how it does. No boluses:
+  EasyView doesn't say which were automatic.
+- **Whose pump**: an EasyView account can't say whose pump it reads, so its page asks *Is this your pump?* (*Is this Ana's pump?*) and
+  **nothing of it shows, here or in an alert, before the answer**. It holds for the person whose glucose shows: another person or account is
+  asked anew. The rule is `PumpPerson`'s, on every app.
+- **Not here yet**: the pump of this iPhone's own person isn't sent to followers.
+
+**States and exits**: *CareLink's page closed* → back, nothing kept. *Refused, no internet, no answer, not in this country* → an alert, the
+page stays. *Nobody shares yet* → what they do in MiniMed Mobile, *Try Again*. *CareLink ended the sign-in* (another device took the login) →
+*Sign In Again*. *Signed in* → *Sign Out* (asked first; the readings stay). *The glucose came with the pump* and another pump is chosen →
+*Choose Its Source*: nothing changes until that one gives glucose. *Whose pump, not said* → the two answers; *said* → *Change*. *EasyView in
+trouble* → *Sign In Again* or *Try Again*; *Sign Out* (asked first). An EasyView account left behind by another pump keeps its row under
+*Insulin Pump*.
+
 ## Following (iPhone)
 
 Someone else's Sukrara, or your own on another phone (`FollowLive`), over the internet only. Tested with a made-up phone and
@@ -6613,8 +6645,10 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   or a year later. The graph goes back to an import's first day at once, and no longer once it is taken out.
 - **A file that comes while something else is up** (`FileDesk.incoming`, `TakesFiles`) shows over it: a half-typed treatment is there again
   afterwards. iOS's own sheets are closed first. **An alert is never covered**: while one rings the file waits as *A file is waiting* under the
-  alert, and an open one makes room the moment an alert starts, or once something is tapped outside the app: *Treatment* or *Forget This
-  Sensor* on a notification, who asks to follow, an invite's link.
+  alert, and an open one makes room the moment an alert starts, also one that a mute held back until then, or once something is tapped outside
+  the app: *Treatment* or *Forget This Sensor* on a notification, who asks to follow, an invite's link. It waits in the first start and while a
+  request to follow does, too. What was said yes to never waits: when an alert comes with it, maybe by the file's own levels, its sheet
+  goes and the way back is in *Import and Export*.
 - **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
 - **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
@@ -6623,11 +6657,18 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 - **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
   low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
   by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
-  mutes and fewer reminders of the sensor's end. It compares what would be in force, so it holds on a **follower's** iPhone too: with *Settings From*
-  the followed person their levels, repeats and night go on and the file's wait (*Quieter Later*), but how an alert rings, whether any does and
-  all of *No Readings* are this iPhone's, and the file's from *Use* on. *Put Back* names what gets quieter by it too.
+  mutes and fewer reminders of the sensor's end, which come with alerts off too. An alert that takes the place of a milder one and is softer is
+  said as well: at 50 a low rang like an alarm, and *Very Low*, now on, is a notification. It compares what would be in force, so it holds on a
+  **follower's** iPhone too: with *Settings From* the followed person their levels, repeats and night go on and the file's wait, but how an alert
+  rings, whether any does and all of *No Readings* are this iPhone's, and the file's from *Use* on.
+- **What gets quieter only later is said too** (*Quieter Later*): once something is turned on that is off with these settings (all alerts, Night
+  Alerts, one alert), which on a follower's iPhone the followed person does without anything being touched here, and once a follower goes by this
+  iPhone's own settings. `QuieterFileTests` changes every value there is in the alerts' settings, alone, and compares what the sheet says
+  with what the rules ring; one that is added later fails it until somebody decides. *Put Back* names what gets quieter by it, now or later. Not
+  said: *No Readings* told sooner than 15 minutes after the last reading takes the place of a very low that would have repeated until then.
 - **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
-  ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`).
+  ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`); of a
+  file with all alerts off, that their phones get no low or high either.
 - **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
   for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
 - **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
@@ -6637,9 +6678,9 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 
 **States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
 *Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
-rings) → *Show* or *Don't Import*, on home and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
-the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed* →
-what was imported doesn't show, and is there again with one's own glucose.
+rings) → *Show* or *Don't Import*, on home, in the first start and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
+the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed*, or
+the same account is said to be somebody else's → what was imported doesn't show, however far back, and is there again with one's own glucose.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
@@ -6698,9 +6739,11 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
 - **An alert goes first, and what rings after it goes with it**: iOS has it in the moment the rules decide it, with its value and its
   buttons, and in the same moment its repeats and No Readings. What no longer rings (the low is over, muted, or a very low now) is
-  taken back then too. It waits for nothing, not for a repeat that iOS has just rung either. What is written down, the widgets, the
-  Live Activity and the reminders of the sensor's end come after it, once for all that a reading brought. Away from the screen iOS
-  gives Sukrara some seconds and little of the processor: whatever is left for later may only come with the next reading.
+  taken back last in that moment, for iOS keeps an app waiting with it: the alarm of a repeat goes with its low also when iOS never
+  said that it has it. An alert waits for nothing, not for a repeat that iOS has just rung either. What is written down (also a new
+  name or a changed log that came with the reading), the widgets, the Live Activity and the reminders of the sensor's end come after
+  it, once for all that a reading brought. Away from the screen iOS gives Sukrara some seconds and little of the processor: whatever
+  is left for later may only come with the next reading. A start of Sukrara takes nothing back that still holds.
 - **With this iPhone's own sensor** iOS gets ahead, at every reading, what would ring in the next 12 h if nothing new came: No
   Readings after 20 min, repeats, what a mute held back. It rings with Sukrara ended or swiped away. **A new low can't**: it needs
   a reading. So No Readings says what to do: *Nothing here warns you of a low now. Open Sukrara near the sensor.*
