@@ -101,7 +101,7 @@ but SDK 4.44 has no call that reads them. Text size: `preferred_content_size()`,
 - **Round**: the value centred high, the graph across the widest part, the selected row in the middle with its detail, time in range as a thick ring, countdowns along the rim.
 - **Small**: the same content one text size down; the treatments' amounts leave the graph first.
 - **First Pebble** (24 KB): value, arrow, age, word, graph. Up and Down change the time shown, Select asks the phone again, Back leaves. No list, logging, mute or numbers.
-- **Unit and language**: both units and both languages fit every screen at their widest (`22.2`, *Hasta que yo las reactive*). Sizes are chosen per watch and unit, never per reading.
+- **Unit and language**: both units and both languages fit every screen at their widest (`22.2`, *Hasta que yo las reactive*). Sizes are chosen per watch and unit, never per reading; only an extremely high value may go one size down on the face, to leave room for its words.
 
 ## 8. Open
 
