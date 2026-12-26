@@ -20,7 +20,7 @@ struct PumpPictureView: View {
                 switch pump {
                 case .nightscout: ServiceLogo(kind: .nightscout)
                 case .sukrara: ServiceLogo(kind: .sukrara)
-                case .aaps: Image(uiImage: UIImage(named: "aaps") ?? UIImage()).resizable().scaledToFit().padding(3)
+                case .aaps: IconTile(mark: .letter("A"), colour: .tileGrey)
                 default: Image(systemName: "syringe").foregroundStyle(.secondary)
                 }
             }

@@ -6217,13 +6217,20 @@ sources are the Mac's own packages: what the sections above say of them holds he
 - ***Let alerts reach you***: what iOS is about to ask (notifications, alarms, Bluetooth for a sensor), then iOS's own questions.
   After a refusal a page says what is off and what that means. The alarm question itself hasn't been seen: the simulator refuses
   alarms without asking.
-- ***Check your alert levels*** (after a scan): the five levels and No Readings; nothing is saved before *Confirm Levels*.
+- ***Check your alert levels***: the five levels and No Readings, for whoever has levels of their own: a sensor, or an account,
+  also somebody else's. Another Sukrara brings its own. Nothing is saved before *Confirm Levels*.
+- **Finish Setting Up**, Settings' first row while something is left (as iOS has it for the iPhone): *Check Your Alert Levels* if they
+  were put off, then what the first start doesn't ask: *Night Alerts*, *Share with Someone*, *Bring Your History Back*, *Add a Widget*,
+  *Insulin Pens* and *Infusion Set* where there is one. A row goes once it is done or its page was opened, or with *Not Now* (swipe
+  left; *Undo*). Only the levels stay until they are confirmed: a low rings by them. **Home** asks for them too, with *Check* and *Not
+  Now* (until the next day).
 
 **States and exits**: *Half-way* (closed, or ended by iOS) → opened again it goes on at the step that is missing. *An invite's
 link opened half-way* → its page lies on top; back, or once answered, the start goes on where it was. *Asked to follow* → no way
 back here; home has *Cancel Request*. *A permission refused* → *Open Settings* (seen by itself on coming back) or *Continue
-Anyway*; home and Alert Reliability go on saying it. *Levels put off* (*Later*) → the defaults hold; Settings › Alerts. Nothing
-reminds of it: there is no *Finish setup*. *The unit chosen* → Settings › Readings. *No source any more* (signed out, stopped
+Anyway*; home and Alert Reliability go on saying it. *Levels put off* (*Later*) → the standard ones hold, with home's card and
+*Finish Setting Up* until *Confirm Levels*. *A row of Finish Setting Up* → its page, or *Not Now* (*Undo*); all of it is in Settings.
+*The unit chosen* → Settings › Readings. *No source any more* (signed out, stopped
 following) → the first page again, asking only what is missing.
 
 ## Home (iPhone)
@@ -6592,8 +6599,10 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Alerts** (`alerts.on`) over the shared rules ([Alerts](#alerts)), then each of the eight: its switch; its level from a list,
   or typed (out of its limits it says so and the old one holds); *Ring Like an Alarm*, *In silent mode and Focus too*; *Repeat*,
   *Never* to every 2 h; its *Sound*. Then *Night Alerts*, *Automatic Mute* and *Sounds*
-  ([below](#night-alerts-automatic-mute-and-sounds-iphone)). The waits near a level and the minutes of *Repeat Less* act without a
-  page, by their defaults or the followed person's values. The question after a high that won't come down never comes: this
+  ([below](#night-alerts-automatic-mute-and-sounds-iphone)). ***Fine-Tuning***: how long a low or a high near its level waits and the
+  bounce that is no new alert (theirs while *Settings From* is the followed person), how long *Mute* lasts, how often *Repeat Less*
+  repeats, and when both end; *Reset Fine-Tuning* asks first. A longer wait before a low asks first too (*Alert later for a low?*, with whether a very low waits as well), here and when the
+  followed person's settings bring it. A settings file changes none of them. The question after a high that won't come down never comes: this
   iPhone knows no infusion set.
 - **The card's pages** (`CardPages`) have the person's own card on top, as home draws it, and change it at once; a change that
   couldn't be kept goes back with the reason. **Readings**: the unit, and where each of the six ranges begins, from round numbers
@@ -6603,7 +6612,7 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Advanced, Guides, Help and Feedback. A Nightscout site's or a followed person's pump shows
+  with Apps, Backup, Advanced, Guides. A Nightscout site's or a followed person's pump shows
   on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
@@ -6616,6 +6625,37 @@ Readings* stays this iPhone's own. *Settings From* shows only for another Sukrar
 answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
 Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
 one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
+
+## Help and feedback (iPhone)
+
+Settings › *Help and Feedback*, by [Android's rules](#help-and-feedback-android): the person sees all that goes before it goes, and what
+never goes in it is Android's own code (`Redact`, through `Kotlin/sharing` `ReportForSwift`).
+
+- **The page**: *What Happened* (or *Your Idea*), *Where* (App, Widget, Live Activity, Notification), *Picture* (up to 5, from iOS's
+  picker, each covered on a page of its own first), *Last Crash*, *About This iPhone*, *Recent Activity*, each with its switch and all of
+  its lines; what is never in it, what sending agrees to, the address. *Recent Activity* is the sensor's log and what iOS noted of this
+  run: 24 hours, 2 days or all.
+- **Sending**: *Send by Email* opens Mail with everything in it, *Other App* iOS's share sheet; Sukrara sends nothing itself. Mail says
+  when it took the message: *Mail Is Sending It*. Another app doesn't: *Check That It Was Sent*, with *Delete Draft* and *Keep Draft*.
+- **Last Crash** comes from iOS (MetricKit) at the next start: addresses in the code and iOS's codes, no words of an error. Home says it
+  for a day, below everything about glucose: *Sukrara stopped today at 3:12*, *Report* or *Close*.
+- **Not there**: a page for when Sukrara can't open (an iPhone app is one process: what stops it stops its pages too), a place in the
+  share sheet for a screenshot (*Picture* begins with the screenshots), and *Help* on the app's icon. Nobody has sent a report from an
+  iPhone yet.
+
+**States and exits**: *A draft* → named on its row (*Draft from today at 3:20*); sent, or the bin (*Draft deleted* · *Undo*). *A picture*
+→ tap to cover more, × takes it out; *Close* on its page adds nothing. *No account in Mail* → *Send by Email* is greyed with the reason;
+*Other App*, *Copy Address*. *Not sent* (Mail refused it, *Cancel*, or kept in Mail's drafts) → the draft stays. *The crash's card* →
+*Report* or *Close*; the crash stays in *Report a Problem* for 7 days. *A build without Android's Kotlin* (a developer's) → no log and no
+crash can go, and the row says so.
+
+## The App Store's version (iPhone)
+
+There is one version, for TestFlight and the App Store: no updater, no other maker's logo (a service shows its first letter), the
+licences of all it links in About › *Licenses*, and a privacy manifest that says it collects nothing. What the store asks, with drafts:
+[docs/20](20-publishing.md#iphone-the-app-store-what-its-version-needs-draft-2026-12-26). Nothing was submitted.
+
+**States and exits**: none of its own.
 
 ## Import, export and report (iPhone)
 

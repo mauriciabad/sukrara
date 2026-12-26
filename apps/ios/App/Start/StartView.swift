@@ -64,7 +64,7 @@ struct StartView: View {
 
     /// The permissions are answered.
     private func settled() {
-        if let next = StartStep.afterPermissions(model.source) {
+        if let next = StartStep.afterPermissions(model.source, model.phone) {
             way.path.append(next)
         } else {
             end()

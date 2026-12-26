@@ -40,6 +40,7 @@ final class Live {
                 shares: Self.sharing(files, places.secrets, isMadeUp: false))
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
+            CrashKeeper.shared.start()
         }
         BackgroundLook.start(
             { [logic] isIdle in

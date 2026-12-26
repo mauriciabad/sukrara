@@ -63,6 +63,7 @@ private struct AlertsList: View {
                 }
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
+            Section { NavigationLink(.settings("Fine-Tuning")) { FineTuningView(draft: draft) } }
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)

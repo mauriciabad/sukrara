@@ -25,30 +25,19 @@ struct AccountRows<Value: Hashable>: View {
     }
 }
 
-/// A source's own icon.
+/// A source's icon: Sukrara's own, or the first letter of someone else's service.
 struct ServiceLogo: View {
     let kind: SourceKind
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
 
     var body: some View {
         switch kind {
         case .sensor: IconTile(mark: .own("dia-sensor"), colour: .tileNavy)
         case .sukrara: IconTile(mark: .own("sukrara"), colour: .tileTeal)
-        case .libreLinkUp: logo("librelinkup")
-        case .dexcomShare: logo("dexcom")
-        case .careLink: logo("carelink")
-        case .nightscout: logo("nightscout")
+        case .libreLinkUp: IconTile(mark: .letter("L"), colour: .tileOrange)
+        case .dexcomShare: IconTile(mark: .letter("D"), colour: .tileGreen)
+        case .careLink: IconTile(mark: .letter("C"), colour: .tileBlue)
+        case .nightscout: IconTile(mark: .letter("N"), colour: .tileGrey)
         }
-    }
-
-    private func logo(_ name: String) -> some View {
-        // most lie in the app as files, shared with the Mac's app: only UIKit finds those by their name
-        Image(uiImage: UIImage(named: name) ?? UIImage())
-            .resizable()
-            .scaledToFit()
-            .frame(width: side, height: side)
-            .clipShape(.rect(cornerRadius: side * 0.26))
-            .accessibilityHidden(true)
     }
 }
 

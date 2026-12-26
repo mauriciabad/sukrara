@@ -407,7 +407,9 @@ private struct LevelsList: View {
                     await model.set(alerts: draft.rules)
                 } then: {
                     problem = $0
-                    if $0 == nil { goOn() }
+                    guard $0 == nil else { return }
+                    model.doors.settings.confirmLevels(at: model.now)
+                    goOn()
                 }
             } label: {
                 MainLabel(title: "Confirm Levels", isWorking: work.isRunning)
