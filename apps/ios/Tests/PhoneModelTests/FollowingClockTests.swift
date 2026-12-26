@@ -93,7 +93,9 @@ struct FollowingClockTests {
             let age = Int(clock.now.timeIntervalSince(newest ?? .distantPast) / 60)
             // what iOS rings by itself if Sukrara never runs again
             let ahead = rings.ahead.map { Int($0.at.timeIntervalSince(clock.now) / 60) }.min() ?? -1
-            minutes.append("\(m): \(seen.values.last ?? 0) \(age) min \(rings.lines) next in \(ahead) min")
+            // (why there is no data comes by the connection's own timers, not by this clock: said again without sound)
+            let rung = rings.lines.filter { $0 != "(no_data)" }
+            minutes.append("\(m): \(seen.values.last ?? 0) \(age) min \(rung) next in \(ahead) min")
             rings.clearLines()
         }
         if back > 5 {
