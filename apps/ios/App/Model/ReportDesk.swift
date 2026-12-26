@@ -4,11 +4,17 @@
 import CoreGraphics
 import Foundation
 import Observation
+import SukraraCore
 
 /// The files of *Help and Feedback*: a draft of each kind with its pictures, and the last crash. A write that fails (a full
 /// iPhone) returns false: the page goes on from memory.
 nonisolated struct ReportFiles: Sendable {
     let root: URL
+
+    init(root: URL) { self.root = root }
+    init(_ paths: SukraraPaths) {
+        root = paths.appSupport.appending(path: "support", directoryHint: .isDirectory)
+    }
 
     private func folder(_ kind: ReportKind) -> URL {
         root.appending(path: "draft-\(kind.rawValue)", directoryHint: .isDirectory)

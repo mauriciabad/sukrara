@@ -88,4 +88,17 @@ struct SetUpListTests {
         await world.start()
         #expect(world.logic.doors.settings.kept.levelsConfirmed == now)
     }
+
+    @Test func aCrashIsSaidForADayAndOnce() {
+        let door = SettingsDoor()
+        door.tell(crash: CrashRecord(at: now, text: ""))
+        #expect(door.crashOnHome(at: now) == nil)
+        door.tell(KeptSettings())
+        #expect(door.crashOnHome(at: now.addingTimeInterval(60)) != nil)
+        #expect(door.crashOnHome(at: now.addingTimeInterval(24 * 3600)) == nil)
+        door.sawCrash()
+        #expect(door.crashOnHome(at: now.addingTimeInterval(60)) == nil)
+        door.tell(crash: CrashRecord(at: now.addingTimeInterval(600), text: ""))
+        #expect(door.crashOnHome(at: now.addingTimeInterval(660)) != nil)
+    }
 }

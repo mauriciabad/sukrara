@@ -21,7 +21,10 @@ final class SettingsPart: HubPart, SettingsAsks {
         door.hub = self
     }
 
-    func begin() async { door.tell(await file.load() ?? KeptSettings()) }
+    func begin() async {
+        door.tell(crash: ReportFiles(hub.files.paths).crash)
+        door.tell(await file.load() ?? KeptSettings())
+    }
 
     /// In the order it was changed. A full disk loses it: then it is asked once more.
     func keep(_ kept: KeptSettings) {

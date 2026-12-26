@@ -603,6 +603,16 @@
         }
       }
     },
+    "It works again now. A report helps to fix it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya vuelve a funcionar. Un informe ayuda a arreglarlo."
+          }
+        }
+      }
+    },
     "Keep Draft": {
       "localizations": {
         "es": {
@@ -986,6 +996,16 @@
         }
       }
     },
+    "Report": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informar"
+          }
+        }
+      }
+    },
     "Report a Problem": {
       "localizations": {
         "es": {
@@ -1142,6 +1162,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Informe de Sukrara"
+          }
+        }
+      }
+    },
+    "Sukrara stopped %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sukrara se cerró %@"
           }
         }
       }

@@ -17,6 +17,19 @@ final class SettingsDoor {
     /// The file was read: until then nobody is asked anything.
     fileprivate(set) var isKnown = false
 
+    /// The last crash iOS told of.
+    fileprivate(set) var crash: CrashRecord?
+
+    func tell(crash: CrashRecord?) { self.crash = crash }
+
+    /// Home says it for a day, once.
+    func crashOnHome(at now: Date) -> CrashRecord? {
+        guard isKnown, let crash, kept.crashSeen.map({ $0 < crash.at }) ?? true,
+            (0..<24 * 3600).contains(now.timeIntervalSince(crash.at))
+        else { return nil }
+        return crash
+    }
+
     func tell(_ kept: KeptSettings) {
         self.kept = kept
         isKnown = true
@@ -36,6 +49,7 @@ final class SettingsDoor {
     func askLater(at now: Date) { change { $0.asksAgain = now.addingTimeInterval(24 * 3600) } }
     func close(_ item: SetUpItem) { if item.canClose { change { $0.closed.insert(item.rawValue) } } }
     func bringBack(_ item: SetUpItem) { change { $0.closed.remove(item.rawValue) } }
+    func sawCrash() { if let crash { change { $0.crashSeen = crash.at } } }
     func searched(_ text: String) { change { $0.searched(text) } }
     func forgetSearches() { change { $0.searches = [] } }
 

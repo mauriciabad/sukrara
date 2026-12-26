@@ -24,7 +24,9 @@ final class CrashKeeper: NSObject, MXMetricManagerSubscriber {
     nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads {
             guard let crash = payload.crashDiagnostics?.last else { continue }
-            files.save(CrashRecord(at: payload.timeStampEnd, text: Self.text(crash, at: payload.timeStampEnd)))
+            let record = CrashRecord(at: payload.timeStampEnd, text: Self.text(crash, at: payload.timeStampEnd))
+            files.save(record)
+            Task { @MainActor in Live.shared.model.doors.settings.tell(crash: files.crash) }
         }
     }
 

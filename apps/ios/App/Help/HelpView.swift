@@ -69,3 +69,45 @@ struct HelpRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// Home's card for a day after a crash that Sukrara came back from: below everything that is about glucose, and once.
+struct CrashCard: View {
+    let crash: CrashRecord
+    @Environment(AppModel.self) private var model
+    @State private var isReporting = false
+
+    var body: some View {
+        Block(
+            title: Text(.settings("Sukrara stopped \(ReportWords.moment(crash.at))")),
+            line: Text(.settings("It works again now. A report helps to fix it."))
+        ) {
+            Image(systemName: "ladybug.fill").foregroundStyle(.secondary)
+        } buttons: {
+            ButtonPair {
+                Button {
+                    isReporting = true
+                } label: {
+                    WideLabel(verbatim: String(localized: .settings("Report")))
+                }
+                .blockButton(.accentColor)
+                Button {
+                    model.doors.settings.sawCrash()
+                } label: {
+                    WideLabel(verbatim: String(localized: .settings("Close")))
+                }
+                .blockButton()
+            }
+        }
+        // the last crash can be reported from Settings too
+        .sheet(isPresented: $isReporting, onDismiss: { model.doors.settings.sawCrash() }) {
+            NavigationStack {
+                WriteReportPage(kind: .problem)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(.settings("Close"), systemImage: "xmark", role: .close) { isReporting = false }
+                        }
+                    }
+            }
+        }
+    }
+}

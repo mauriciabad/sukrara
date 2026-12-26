@@ -13,8 +13,7 @@ enum Help {
             // a made-up scene never touches the real app's files
             if DebugStage.asked != nil { return ReportFiles(root: .temporaryDirectory.appending(path: "support")) }
         #endif
-        return ReportFiles(
-            root: SourcePlaces.atLaunch.paths.appSupport.appending(path: "support", directoryHint: .isDirectory))
+        return ReportFiles(SourcePlaces.atLaunch.paths)
     }
 
     static func desk(_ kind: ReportKind, _ model: AppModel) -> ReportDesk {

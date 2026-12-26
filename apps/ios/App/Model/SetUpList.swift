@@ -15,6 +15,9 @@ nonisolated struct KeptSettings: Codable, Equatable, Sendable {
     /// The newest searches in Settings that led somewhere, the newest first.
     var searches: [String] = []
 
+    /// The crash whose card on home was closed, by its time.
+    var crashSeen: Date?
+
     static let mostSearches = 5
 
     /// One of each, whatever its case or accents.

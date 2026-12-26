@@ -39,8 +39,13 @@ enum SettingsPlaces: Places {
 
     static func home(_ model: AppModel, now: Date) -> [HomeCard] {
         let door = model.doors.settings
-        guard door.isKnown, model.isReady, model.setUpFacts().asksOnHome(at: now) else { return [] }
-        return [HomeCard("levels", .afterBlocks) { LevelsCard() }]
+        guard door.isKnown, model.isReady else { return [] }
+        var cards: [HomeCard] = []
+        if model.setUpFacts().asksOnHome(at: now) { cards.append(HomeCard("levels") { LevelsCard() }) }
+        if let crash = door.crashOnHome(at: now) {
+            cards.append(HomeCard("crash", .afterLog) { CrashCard(crash: crash) })
+        }
+        return cards
     }
 
     #if DEBUG
