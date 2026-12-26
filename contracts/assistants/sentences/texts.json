@@ -1,0 +1,24 @@
+{
+ "about": "What an app says when a sentence isn't clear as a whole (`why`) or an amount isn't what this person usually logs (`odd`, at that amount's field). {words}: the person's own words it is about; {amount}: the amount with its unit. Every app shows these, in its own strings; a test holds them to this file. What was understood is filled in all the same, except for question, denied and correction.",
+ "why": {
+  "nothing": {"en": "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs", "es": "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"},
+  "question": {"en": "That sounds like a question. Say what you took", "es": "Eso parece una pregunta. Di qué te has puesto o qué has comido"},
+  "denied": {"en": "There was a “no” in it. Say only what you took", "es": "Había un «no» en la frase. Di solo lo que te has puesto o has comido"},
+  "plan": {"en": "That sounds like something you haven't taken yet. Save it once you have", "es": "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"},
+  "correction": {"en": "Not clear what to correct. Say all of it again, or change it by hand", "es": "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"},
+  "kind": {"en": "“{words}”: rapid, long-acting or carbs?", "es": "«{words}»: ¿rápida, lenta o hidratos?"},
+  "no_amount": {"en": "“{words}”: how much?", "es": "«{words}»: ¿cuánto?"},
+  "food_weight": {"en": "“{words}” is what the food weighs. How many grams of carbs?", "es": "«{words}» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"},
+  "each": {"en": "“{words}”: is that each, or all of it?", "es": "«{words}»: ¿es cada uno o todo junto?"},
+  "twice": {"en": "Two amounts of the same kind. Say one", "es": "Dos cantidades del mismo tipo. Di una"},
+  "same_amount": {"en": "The other insulin has that same amount. Is it one of them, or both?", "es": "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"},
+  "limit": {"en": "“{words}” is more than can be saved", "es": "«{words}» es más de lo que se puede guardar"},
+  "time": {"en": "Not clear when it was. Check the time", "es": "No está claro cuándo fue. Comprueba la hora"},
+  "unknown": {"en": "Not understood: “{words}”. Check the amounts", "es": "No se ha entendido: «{words}». Comprueba las cantidades"},
+  "odd": {"en": "Check the amount", "es": "Comprueba la cantidad"}
+ },
+ "odd": {
+  "far": {"en": "Not your usual amount", "es": "No es tu cantidad habitual"},
+  "other_insulin": {"en": "You usually take this amount of the other insulin", "es": "Esta cantidad es la habitual de tu otra insulina"}
+ }
+}
