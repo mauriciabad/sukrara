@@ -6911,7 +6911,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
   (fingersticks, ketones, servings, what is from the last 15 minutes or later). Nothing is added before *Add*. Only for one's own glucose, read here;
   with somebody else's, or before a source is chosen, the row is grey and says so.
-- **From CareLink, Tidepool and Tandem Source** (written, not compiled nor seen yet; rows under *Import History*): CareLink's *Data export
+- **From CareLink, Tidepool and Tandem Source** (CareLink's file and Tandem: compiled, their iPhone tests without a result; none seen on a screen yet; rows under *Import History*): CareLink's *Data export
   (CSV)*, all of the Tidepool account signed in under Share with Apps, and what a Tandem pump sent to Tandem Source. Android's own import reads
   them (`HistoryImporter`, `CareLinkCsv`, `TidepoolHistory`, `TandemHistory` and the rules of `HistoryImport`, through `apps/ios/Kotlin`:
   `HistoryImports`, `KotlinHistory`), into the same sheet and the same list of imports as a file. Unlike on Android it asks first and only adds:
