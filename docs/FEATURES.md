@@ -6127,7 +6127,8 @@ would do nothing. The page comes to everybody with the version in which `pebble.
 - **Other makers' watch faces**: Sukrara's plugin in the Pebble app. It is connected from the plugin's own settings: *Connect* there opens Sukrara, which asks with a number of four digits that both show; *Not now* is the easy answer, Back and a tap
   outside are the same. Only a link that the Pebble app opened is asked about, once, for five minutes. The page ends with what a face can't promise: look at the time, and which faces ask first.
   It gives the value, alone, with its time or with its trend; the trend as a sign, words, a number or an arrow's picture; the change in 5 minutes; the range as a word and a number; the person's limits; and 3 h for a graph
-  ([PEBBLE-FACES.md](PEBBLE-FACES.md), for who makes faces). From the moment Sukrara would strike a value through it gives none, says so, and empties the arrow. The plugin's page says where to choose, once it is connected.
+  ([PEBBLE-FACES.md](PEBBLE-FACES.md), for who makes faces). From the moment Sukrara would strike a value through it gives none, says so, and empties the arrow. The plugin's page says where to choose, once it is connected. It asks Sukrara on this phone alone, each question and answer signed with
+  the key the person allowed, which is never sent: an app that takes Sukrara's place while it is closed gets no key, and what it says is not shown (docs/68).
 - **Pebble's own app gets nothing of Sukrara's yet** (its certificate isn't known, docs/68): said once, calmly, with what works meanwhile: other makers' faces, and alerts as notifications. With Gravel all but the plugin works.
 
 **States and exits**: *no Pebble app* → the switch is greyed with that, and Gravel (F-Droid) and Pebble (Google Play) are there to get; left on from before, it can still be turned off. *Not its maker's app* → the same, and nothing is sent. *Pebble's

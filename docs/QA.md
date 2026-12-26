@@ -2981,4 +2981,6 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
       anywhere? *Trend* as a picture in Complication Face: it turns with the trend, and it goes when the value is old or Sukrara is closed.
 - [ ] *Disconnect* in Sukrara: the page says "Disconnected in Sukrara". *Disconnect* in the page: Sukrara says it isn't connected.
 - [ ] From another app on the phone, `http://127.0.0.1:17583/sukrara/plugin` answers 401 while connected, and nothing at all while not.
+- [ ] Sukrara stopped and another app on that port (`toybox nc -s 127.0.0.1 -p 17583 -L cat` in `adb shell`): its page says that Sukrara doesn't answer, faces
+      get `---`, and no question that arrives there has the key in it.
 - [ ] TalkBack through the plugin's page: the state is read when it changes, once, not every three seconds.

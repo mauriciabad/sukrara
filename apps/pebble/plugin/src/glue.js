@@ -74,15 +74,23 @@ function properties(r, status, me, size) {
   return P;
 }
 
-// Sukrara's answer; fails with 'new' (no key yet), 'refused' (not the one Sukrara allows) or 'away' (it doesn't answer)
+// Sukrara's answer; fails with 'new' (no key yet), 'refused' (not the one Sukrara allows) or 'away' (it doesn't answer).
+// Any app on the phone can take the port while Sukrara is closed. So the key itself never goes there: the question is signed with it,
+// good once and for some seconds, and so is the answer to this very question: whoever else has the port can neither read later nor be believed.
 function sukrara(path, method) {
   return Promise.resolve(Pebble.secureStorage.getItem('key')).then(function (key) {
     if (!key) throw new Error('new');
-    return fetch(SUKRARA + path, { method: method, headers: { Authorization: 'Bearer ' + key }, body: method === 'POST' ? '{}' : undefined });
-  }).then(function (a) {
-    if (a.status === 401) throw new Error('refused');
-    if (a.status !== 200) throw new Error('away');
-    return a.json();
+    var time = Math.floor(Date.now() / 1000), nonce = Sign.mac(key, ['nonce', Date.now(), Math.random(), Math.random()].join('|')).slice(0, 32);
+    return fetch(SUKRARA + path, {
+      method: method, body: method === 'POST' ? '{}' : undefined,
+      headers: { Authorization: 'Sukrara ' + [time, nonce, Sign.mac(key, ['ask', method, path, time, nonce].join('|'))].join('.') }
+    }).then(function (a) {
+      if (a.status === 401) throw new Error('refused');
+      return a.text().then(function (body) {
+        if (a.status !== 200 || a.headers.get('X-Sukrara-Sign') !== Sign.mac(key, ['answer', nonce, a.status, body].join('|'))) throw new Error('away');
+        return JSON.parse(body);
+      });
+    });
   });
 }
 

@@ -12,6 +12,8 @@ import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.integrations.garmin.Payloads
 import app.mauri.sukrara.integrations.garmin.WatchProfile
+import app.mauri.sukrara.integrations.garmin.WatchWrites
+import app.mauri.sukrara.integrations.localserver.HttpRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -21,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -76,15 +79,56 @@ class PebblePluginTest {
     ): Pair<Int, String>? {
         if (boundPort < 0) return null
         return Socket("127.0.0.1", boundPort).use { s ->
-            val auth = with?.let { "Authorization: Bearer $it\r\n" }.orEmpty()
+            val asked = listOf(method, path, "${clock.now().epochSecond}", "%032x".format(++asks))
+            val auth = with?.let { "Authorization: ${signed(it, asked)}\r\n" }.orEmpty()
             val body = if (method == "POST") "{}" else ""
             s.getOutputStream().write(
                 "$method /$path HTTP/1.1\r\nHost: $host\r\n${auth}Content-Length: ${body.length}\r\n\r\n$body".toByteArray(),
             )
             val answer = s.getInputStream().readBytes().decodeToString()
-            answer.split(' ')[1].toInt() to answer.substringAfter("\r\n\r\n")
+            val (status, said) = answer.split(' ')[1].toInt() to answer.substringAfter("\r\n\r\n")
+            val sign = Regex("${PebblePlugin.SIGN}: (\\w+)\r\n").find(answer)?.groupValues?.get(1)
+            val right = with?.let { WatchWrites.sign(it.encodeToByteArray(), listOf("answer", asked.last(), "$status", said)) }
+            assertEquals("signed for this question, or not at all", right.takeIf { status !in listOf(401, 403) }, sign)
+            status to said
         }
     }
+
+    private var asks = 0
+
+    private fun signed(
+        key: String,
+        asked: List<String>,
+    ) = "Sukrara ${asked[2]}.${asked[3]}.${WatchWrites.sign(key.encodeToByteArray(), listOf("ask") + asked)}"
+
+    /** pebble-source.json, which the plugin's own test runs too: the key never goes over the port, a question is good once and for a moment. */
+    @Test
+    fun onlyAQuestionSignedJustNowIsAnsweredAndOnce() =
+        runTest {
+            val file = Json.parseToJsonElement(Contracts.file("watchface/payload/pebble-source.json").readText()).jsonObject
+
+            fun JsonObject.text(k: String) = getValue(k).jsonPrimitive.content
+            assertEquals(key, file.text("key"))
+            clock.instant = Instant.ofEpochSecond(file.text("now").toLong())
+            val p = allowed()
+            for (a in file.getValue("asks").jsonArray.map { it.jsonObject }) {
+                val answer =
+                    p.answer(
+                        HttpRequest(
+                            a.text("method"),
+                            a.text("path"),
+                            emptyMap(),
+                            mapOf("authorization" to a.text("authorization")),
+                        ),
+                    )
+                assertEquals(a.text("name"), if (a.text("taken").toBoolean()) "200 OK" else "401 Unauthorized", answer.status)
+                assertEquals("a stranger gets no signature to keep", a.text("taken").toBoolean(), PebblePlugin.SIGN in answer.headers)
+            }
+            for (a in file.getValue("answers").jsonArray.map { it.jsonObject }) {
+                val right = WatchWrites.sign(key.encodeToByteArray(), listOf("answer", a.text("nonce"), a.text("status"), a.text("body")))
+                assertEquals(a.text("name"), a.text("believed").toBoolean(), right == a.text("sign"))
+            }
+        }
 
     private suspend fun TestScope.allowed(): PebblePlugin {
         val p = plugin()
@@ -161,7 +205,7 @@ class PebblePluginTest {
         runTest {
             val p = allowed()
             assertTrue("allowing it turns the Pebble link on", settings.flow(PebbleSettings.On).first())
-            for (wrong in listOf(null, "", key.dropLast(1), key.uppercase(), "f".repeat(32))) {
+            for (wrong in listOf(null, key.take(1), key.dropLast(1), key.uppercase(), "f".repeat(32))) {
                 assertEquals("$wrong", 401, p.get(with = wrong)?.first)
             }
             assertNull("nobody read it", p.state.value.read)
@@ -249,6 +293,7 @@ class PebblePluginTest {
         assertEquals(PebblePlugin.PORT, of("port").toInt())
         assertEquals(PebblePlugin.PATH, of("path"))
         assertEquals(PebblePlugin.END, of("end"))
+        assertEquals(PebblePlugin.ASK_S, of("askS").toLong())
         assertEquals(
             PebblePlugin.KEYS,
             s

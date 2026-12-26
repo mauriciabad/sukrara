@@ -218,9 +218,16 @@ How often it really buzzes has to be seen on a watch.
 
 ### The plugin's source
 
-Android `PebblePlugin`, 127.0.0.1:17583 (`pebble.json` `source`). Any app on the phone can reach a local port and Android doesn't say which one does, so it answers only a key. It is open only while Pebble is on
+Android `PebblePlugin`, 127.0.0.1:17583 (`pebble.json` `source`). Any app on the phone can reach a local port and Android doesn't say which one does, so it answers only what is signed with a key. It is open only while Pebble is on
 and the plugin is allowed, gives the glucose, its history and the person's limits, never treatments, sensor or pump, and is apart from Garmin's port, which needs no key.
 It needs no certificate, since the person hands the key over: it works with Pebble's own app today.
+
+**The key itself never goes there** (`pebble-source.json` has the cases, run by both sides). Any app can take the port while Sukrara is closed, and would have been sent the key with the first question. So:
+- A question carries the time, a number that is new each time and their HMAC-SHA256 with the key. It is good once and for 15 s: both sides have the same phone's clock.
+- The answer is signed for that very question, so whoever else has the port can't pass a glucose off as Sukrara's, not even one it saw before.
+- **What is left**: an app that had the port could repeat a question it caught within those 15 s, once Sukrara has the port again, and get one reading. It would have to give the
+  port up in time for that. Encrypting the answer would close it too; not worth a cipher of our own.
+- The plugin's script has no crypto on any phone, so SHA-256 is written out in it (`sign.js`), held to Node's by the test.
 
 How the key gets from one app to the other **C** (read in the Pebble app's source, not tried on a phone):
 

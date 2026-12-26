@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.integrations.garmin.GarminLink
 import app.mauri.sukrara.integrations.garmin.Payloads
 import app.mauri.sukrara.integrations.garmin.WatchProfile
+import app.mauri.sukrara.integrations.garmin.WatchWrites
 import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
 import app.mauri.sukrara.integrations.localserver.LocalHttpServer
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /** *Other watch faces* on the Pebble page. */
 data class PebblePluginState(
@@ -48,9 +50,12 @@ data class PebblePluginState(
 
 /**
  * What Sukrara's plugin in the Pebble app reads (docs/68 "The plugin's source"): the glucose for other makers' faces, on this
- * phone's loopback. The port is open only while the person has allowed it and the Pebble link is on, and answers only the key
- * the person allowed, which the plugin's settings page made and handed over in a link ([key]). It gets the few parts of the
- * face's payload it needs ([KEYS]), never the treatments, the sensor or the pump.
+ * phone's loopback. The port is open only while the person has allowed it and the Pebble link is on, and answers only what was
+ * signed with the key the person allowed, which the plugin's settings page made and handed over in a link ([key]). It gets the few
+ * parts of the face's payload it needs ([KEYS]), never the treatments, the sensor or the pump.
+ *
+ * The key itself never goes over the port: while Sukrara is closed any app on the phone can take it, and would then have the key.
+ * A question is good once and for [ASK_S], and the answer is signed for that question (pebble.json `source`).
  *
  * The key is a credential, not a setting: it stays in [secrets] on this phone, in no settings file, in no log.
  */
@@ -150,10 +155,34 @@ class PebblePlugin(
         _state.update { it.copy(connected = false, read = null) }
     }
 
+    /** The questions answered in the last [ASK_S], by their nonce, with their time. */
+    private val answered = LinkedHashMap<String, Long>()
+
     internal fun answer(req: HttpRequest): HttpAnswer {
-        val allowed = key?.let { "Bearer $it".encodeToByteArray() } ?: return REFUSED
-        if (!MessageDigest.isEqual(allowed, req.headers["authorization"].orEmpty().encodeToByteArray())) return REFUSED
-        return when {
+        val allowed = key?.encodeToByteArray() ?: return REFUSED
+        val nonce = nonce(req, allowed) ?: return REFUSED
+        val a = content(req)
+        return a.copy(headers = mapOf(SIGN to WatchWrites.sign(allowed, listOf("answer", nonce, a.status.take(3), a.body))))
+    }
+
+    /** The nonce of a question signed with [key] just now that wasn't answered yet; null = it gets no answer. */
+    private fun nonce(
+        req: HttpRequest,
+        key: ByteArray,
+    ): String? {
+        val (time, nonce, mac) = ASK.matchEntire(req.headers["authorization"].orEmpty())?.destructured ?: return null
+        val at = time.toLong()
+        val now = clock.now().epochSecond
+        val right = WatchWrites.sign(key, listOf("ask", req.method, req.path, time, nonce))
+        if (abs(now - at) > ASK_S || !MessageDigest.isEqual(right.encodeToByteArray(), mac.encodeToByteArray())) return null
+        return synchronized(answered) {
+            answered.values.removeAll { abs(now - it) > ASK_S }
+            nonce.takeIf { answered.put(nonce, at) == null }
+        }
+    }
+
+    private fun content(req: HttpRequest): HttpAnswer =
+        when {
             req.method == "POST" && req.path == END -> {
                 key = null
                 scope?.launch { disconnect() }
@@ -161,23 +190,26 @@ class PebblePlugin(
             }
 
             req.method != "POST" && req.path == PATH -> {
-                val p = current?.get(WatchProfile.Face) ?: return HttpAnswer("503 Service Unavailable", "{}")
-                _state.update { it.copy(read = clock.now()) }
-                val out = p.filterKeys { it in KEYS } + ("sent" to clock.now().epochSecond.toInt())
-                HttpAnswer("200 OK", GarminLink.json(out).toString())
+                current?.get(WatchProfile.Face)?.let { p ->
+                    _state.update { it.copy(read = clock.now()) }
+                    val out = p.filterKeys { it in KEYS } + ("sent" to clock.now().epochSecond.toInt())
+                    HttpAnswer("200 OK", GarminLink.json(out).toString())
+                } ?: HttpAnswer("503 Service Unavailable", "{}")
             }
 
             else -> {
                 HttpAnswer.NOT_FOUND
             }
         }
-    }
 
     companion object {
         // contracts/watchface/payload/pebble.json `source` (PebblePluginTest holds them to it)
         const val PORT = 17583
         const val PATH = "sukrara/plugin"
         const val END = "sukrara/plugin/end"
+        const val ASK_S = 15L
+        const val SIGN = "X-Sukrara-Sign"
+        private val ASK = Regex("Sukrara (\\d{1,12})\\.([0-9a-f]{32})\\.([0-9a-f]{64})")
         val KEYS = setOf("v", "p", "sent", "unit", "bands", "g", "hist")
 
         /** The key's name in the phone's secure store. */

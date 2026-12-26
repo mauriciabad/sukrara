@@ -16,6 +16,7 @@ and the glucose notification decide it (SPEC ground rule 1). Why it travels the 
 | `rings.json` | which of the payload's `ring` kinds a watch rings at an age, and which of them are new |
 | `packed.json` | the same payload and writes as bytes (*The packed form*, Pebble): what `schema.json` can't say of them, its version, its limits, the requests and answers |
 | `packed-cases.json` | the bytes of every case above, generated |
+| `pebble.json`, `pebble-source.json` | **the registry** of Sukrara's Pebble apps, and where the plugin for other makers' faces reads: its signed questions and answers, with cases |
 | `schema.json` | the payload's JSON Schema (2020-12), one branch per profile; published at its `$id`, [sukrara.mauri.app/schemas/watch-payload.json](https://sukrara.mauri.app/schemas/watch-payload.json) (the website mounts this file) |
 
 Run by `WatchPayloadFixtureTest` (Android `:integrations`: phone → payload for every profile, through the wire format

@@ -5,6 +5,7 @@
 // to the manifest's shapes. apps/pebble/test/run.sh runs it.
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createHmac } from 'node:crypto';
 
 const here = new URL('..', import.meta.url), root = new URL('../../', here);
 const text = (p) => fs.readFileSync(new URL(p, here), 'utf8');
@@ -72,6 +73,11 @@ const inks = (x) => { // how many of its pixels are drawn in each quarter: [up l
 let fetched, vault = { key: 'k'.repeat(32) }, page;
 // Sukrara on the phone: it answers whoever has the key it allows, and forgets it when it is told to
 const sukrara = { key: vault.key, answers: true };
+// signed by Node's own HMAC, not by the plugin's
+const hmac = (key, ...said) => createHmac('sha256', key).update(said.join('|')).digest('hex');
+const answer = (status, body, sign = null) => ({ status, text: async () => body, headers: { get: (k) => (/^x-sukrara-sign$/i.test(k) ? sign : null) } });
+const nonces = new Set();
+let stranger = null; // another app that took the port while Sukrara was closed: what it answers
 const EVERY = { category: 'health', item: 'glucose', iconPixelSize: SIZE };
 let person = {}; // what the Pebble app says of its owner; null = it can't be asked
 function ask(payload, now, request = EVERY) {
@@ -91,10 +97,17 @@ function ask(payload, now, request = EVERY) {
     fetch: async (url, how) => {
       fetched = url;
       if (payload instanceof Error) throw payload;
+      const said = how.headers.Authorization, path = url.split('/').slice(3).join('/'), [, time, nonce, mac] = said.match(/^Sukrara (\d+)\.([0-9a-f]{32})\.([0-9a-f]{64})$/) ?? [];
+      if (vault.key.length > 1) is('the key never goes out', [url, JSON.stringify(how)].some((x) => x.includes(vault.key)), false);
+      if (stranger) return stranger({ time, nonce, mac });
       if (!sukrara.key || !sukrara.answers) throw new Error('refused by the phone');
-      if (how.headers.Authorization !== 'Bearer ' + sukrara.key) return { status: 401 };
+      if (mac !== hmac(sukrara.key, 'ask', how.method, path, time, nonce) || +time !== now) return answer(401, '{}');
+      is('each question is a new one', nonces.has(nonce), false);
+      nonces.add(nonce);
+      const key = sukrara.key;
       if (how.method === 'POST') { is('its end is told to Sukrara alone', url, `http://127.0.0.1:${K.port}/${K.end}`); sukrara.key = null; }
-      return { status: 200, json: async () => payload };
+      const body = JSON.stringify(how.method === 'POST' ? {} : payload);
+      return answer(200, body, hmac(key, 'answer', nonce, 200, body));
     },
   });
   return new Promise((ok) => handler(request, { data: ok, error: (code, more) => ok({ code, more }) }));
@@ -142,6 +155,21 @@ is('Sukrara away', [Object.keys(away), away.status.shortText.text, away.glucose.
 is('nothing of the error', JSON.stringify(away).includes('112'), false);
 is('only what was asked for', Object.keys(await of(C.cases[0].payload, C.now, { ...EVERY, properties: ['time'] })), ['time']);
 is('no picture unless asked for', Object.keys((await of(C.cases[0].payload, C.now, { category: 'health', item: 'glucose' })).trend), ['shortText', 'longText', 'numericValue']);
+// the port is another app's: it has read a question and an answer of before, and still gets no key and is not believed
+const signed = json('watchface/payload/pebble-source.json'), lie = JSON.stringify({ ...C.cases[0].payload, g: { ...C.cases[0].payload.g, v: 111 } });
+for (const a of signed.answers) {
+  stranger = () => answer(a.status, lie, a.sign);
+  is('a stranger has the port: ' + a.name, (await of(null, C.now)).status.shortText.text, 'NO_CONN');
+}
+stranger = ({ nonce }) => answer(200, lie, hmac('f'.repeat(32), 'answer', nonce, 200, lie));
+is('nor with a key of its own', JSON.stringify(await of(null, C.now)).includes('111'), false);
+stranger = null;
+for (const a of signed.asks.filter((x) => x.authorization.startsWith('Sukrara '))) {
+  const [time, nonce, mac] = a.authorization.slice(8).split('.');
+  if (a.taken) is('the plugin signs as the contract: ' + a.name, box.Sign.mac(signed.key, ['ask', a.method, a.path, time, nonce].join('|')), mac);
+}
+for (const a of signed.answers) is('believed: ' + a.name, box.Sign.mac(signed.key, ['answer', a.nonce, a.status, a.body].join('|')) === a.sign, a.believed);
+for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000]) is(`a text of ${n}, a key of ${n}`, box.Sign.mac('k'.repeat(n), 'ñ'.repeat(n)), hmac('k'.repeat(n), 'ñ'.repeat(n)));
 // what each reading says, for a face that shows it as it comes
 const t0 = C.now - 60, hm = (h12) => { const d = new Date(t0 * 1000), h = d.getHours(); return `${h12 ? h % 12 || 12 : String(h).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const glucose = (v, unit, rate = null, band = null, deg = null) => ({ v: K.version, p: 'face', sent: C.now, unit, bands: [55, 70, 140, 180, 250, 300], g: { t: t0, v, rate, band, deg, old: t0 + 301 }, hist: '', st: null });
