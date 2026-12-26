@@ -107,8 +107,7 @@ final class LiveLogic: Logic {
         self.clock = clock
         self.outside = outside
         self.changes = changes
-        kept = files.source(clock)
-        state = files.loadSource(now: clock.now)
+        (kept, state) = files.openSource(clock)
         lookFile = files.look(clock)
         sensorEndFile = files.sensorEnd(clock)
         alertFile = files.alertFile
@@ -174,7 +173,8 @@ final class LiveLogic: Logic {
     /// What was there and couldn't be read when it was to be: once it can be, it joins what came since and shows. The rules never
     /// waited for it. The person hears of it only when it lasts.
     func lookAgain() async {
-        if alertFile.look(now: clock.now), let was = alertFile.owed {
+        alertFile.look(now: clock.now)
+        if let was = alertFile.owed {
             own = .joined(was, own)
             alertFile.taken()
             applySettings()

@@ -141,6 +141,12 @@ public actor JSONFileStore<Value: Codable & Sendable & Joinable> {
         file = .json(url)
     }
 
+    /// For whoever had to read the file before anything can wait: `value` is what `file` gave.
+    public init(_ file: KeptFile<Value>, read value: Value?, clock: any TimeSource) {
+        (self.file, self.clock, url) = (file, clock, file.url)
+        cache = .some(value)
+    }
+
     public func load() -> Value? {
         if file.look(now: clock.now), let kept = file.owed {
             cache = .some((cache ?? nil).map { .joined(kept, $0) } ?? kept)

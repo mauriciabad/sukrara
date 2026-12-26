@@ -7,7 +7,7 @@ import SukraraCore
 
 // How what the hub keeps joins what came while its file couldn't be read (`Joinable`), as in SukraraCore's own.
 
-extension KeptLog: Joinable {
+nonisolated extension KeptLog: Joinable {
     static func joined(_ kept: KeptLog, _ newer: KeptLog) -> KeptLog {
         var all = newer
         all.own = .joined(kept.own, newer.own)
@@ -22,7 +22,7 @@ extension KeptLog: Joinable {
     }
 }
 
-extension KeptSource: Joinable {
+nonisolated extension KeptSource: Joinable {
     /// What is read is what the source has said since; nothing yet: what was.
     static func joined(_ kept: KeptSource, _ newer: KeptSource) -> KeptSource {
         var all = newer.source.kind == nil && newer.history == nil ? kept : newer
@@ -32,24 +32,24 @@ extension KeptSource: Joinable {
     }
 }
 
-extension AlertSettings: @retroactive Joinable {
+nonisolated extension AlertSettings: @retroactive Joinable {
     public static func joined(_ kept: AlertSettings, _ newer: AlertSettings) -> AlertSettings {
         StoreFiles.joined(kept, newer, since: AlertSettings())
     }
 }
 
-extension LookFacts: Joinable {
+nonisolated extension LookFacts: Joinable {
     static func joined(_ kept: LookFacts, _ newer: LookFacts) -> LookFacts {
         StoreFiles.joined(kept, newer, since: LookFacts())
     }
 }
 
-extension SensorEndSettings: Joinable {
+nonisolated extension SensorEndSettings: Joinable {
     static func joined(_ kept: SensorEndSettings, _ newer: SensorEndSettings) -> SensorEndSettings {
         StoreFiles.joined(kept, newer, since: SensorEndSettings())
     }
 }
 
-extension SettingsBefore: Joinable {
+nonisolated extension SettingsBefore: Joinable {
     static func joined(_ kept: SettingsBefore, _ newer: SettingsBefore) -> SettingsBefore { newer }
 }

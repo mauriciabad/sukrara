@@ -58,7 +58,7 @@ struct UnreadFilesTests {
         #expect(!world.seen.cannotReadFile, "nobody is told of a moment")
 
         try lock(files, false)
-        world.clock.advance(by: 11)
+        world.clock.advance(by: 60)
         let rang = world.notifier.rang
         await world.logic.lookAgain()
         has(world, [100, 60], "in the same run")

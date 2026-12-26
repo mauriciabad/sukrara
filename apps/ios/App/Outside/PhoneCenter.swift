@@ -79,7 +79,7 @@ final class PhoneCenter: NotificationPosting {
     private var book: Book
 
     /// What iOS doesn't tell, kept on the disk: Sukrara may be started again in between.
-    struct Book: Codable, Equatable {
+    nonisolated struct Book: Codable, Equatable {
         /// When each planned ring is due, by its notification's id; true = by an alarm.
         var planned: [String: Planned] = [:]
         /// The alarm that was rung last and hasn't been ended by Sukrara.

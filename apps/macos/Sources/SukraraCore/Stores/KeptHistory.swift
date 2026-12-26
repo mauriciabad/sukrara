@@ -69,9 +69,10 @@ public enum KeptHistory {
         let folder = folder(info.id, in: kept)
         if holdsData(folder) || holdsLog(folder) {
             let aside = StoreFiles.free(info.id, beside: folder)
+            var earlier = Self.info(info.id, in: kept) ?? info
             guard (try? fm.moveItem(at: folder, to: aside)) != nil else { return }
-            // what it said of itself has the other name: its folder says it now (`info`)
-            try? fm.removeItem(at: aside.appending(path: infoFile, directoryHint: .notDirectory))
+            earlier.id = aside.lastPathComponent
+            write(earlier, in: kept)
         }
         try? fm.removeItem(at: folder)
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)

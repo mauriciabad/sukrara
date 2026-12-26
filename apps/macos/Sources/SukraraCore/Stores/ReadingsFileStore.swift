@@ -252,9 +252,9 @@ public actor ReadingsFileStore: ReadingsStoring {
         let wasHeld = held
         if let wasHeld {
             spent.append(wasHeld.standIn)
-            UnreadFiles.shared.remove(url)
             isBack = true
         }
+        UnreadFiles.shared.remove(url)
         held = nil
         guard let newer, !newer.isEmpty else {
             for one in spent { try? FileManager.default.removeItem(at: one) }
@@ -345,7 +345,8 @@ public actor ReadingsFileStore: ReadingsStoring {
             UnreadFiles.shared.add(url, now: clock.now)
             return found
         }
-        if unreadMonths.removeValue(forKey: month) != nil { UnreadFiles.shared.remove(url) }
+        unreadMonths[month] = nil
+        UnreadFiles.shared.remove(url)
         if file.needsRewrite || !found.standIns.isEmpty, (try? Self.write(found.readings, to: url)) != nil {
             for one in found.standIns { try? FileManager.default.removeItem(at: one) }
         }

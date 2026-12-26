@@ -82,8 +82,11 @@ nonisolated struct LiveFiles: Sendable {
         folder.appending(path: name, directoryHint: .notDirectory)
     }
 
-    func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> {
-        JSONFileStore(url: sourceFile, clock: clock)
+    /// What was read when the app ended, and where it is kept.
+    func openSource(_ clock: any TimeSource) -> (store: JSONFileStore<KeptSource>, now: KeptSource) {
+        var file = KeptFile<KeptSource>.json(sourceFile)
+        let now = file.read(now: clock.now)
+        return (JSONFileStore(file, read: now, clock: clock), now ?? KeptSource())
     }
     func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
         JSONFileStore(url: file("look.json"), clock: clock)
@@ -133,11 +136,6 @@ nonisolated struct LiveFiles: Sendable {
         } else {
             false
         }
-    }
-
-    func loadSource(now: Date) -> KeptSource {
-        var file = KeptFile<KeptSource>.json(sourceFile)
-        return file.read(now: now) ?? KeptSource()
     }
 
     func loadAlertSettings(now: Date = Date()) -> AlertSettings {

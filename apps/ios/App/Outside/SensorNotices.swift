@@ -129,7 +129,7 @@ nonisolated struct SensorEndPlan {
 final class SensorNotices {
     private static let prefix = "app.mauri.sukrara.sensor-end."
 
-    struct Book: Codable, Equatable {
+    nonisolated struct Book: Codable, Equatable {
         /// The sensor's start: another one begins anew.
         var start: Date?
         /// What iOS was given, by its id; true = *Sensor ended*.
