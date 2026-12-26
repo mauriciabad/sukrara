@@ -39,6 +39,7 @@ KOTLIN = "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integratio
 OUT_CASES = PAYLOAD + "packed-cases.json"
 PLUGIN = "apps/pebble/plugin/gen/contract.js"
 WORDS = "apps/pebble/words.json"  # {English: Spanish}: every word of the app and the faces
+APP_WORDS = "%s not logged yet"  # from here on they are the app's alone: the faces and the first Pebble have no room for them
 PROFILES = ["face", "app", "field"]
 HEADER = ("Sukrara — https://github.com/mauriciabad/sukrara", "Copyright (C) 2026 Maurici Abad",
           "SPDX-License-Identifier: GPL-3.0-or-later")
@@ -1296,9 +1297,11 @@ def c_words(read):
         "static inline bool sk_spanish(void) { return !strncmp(i18n_get_system_locale(), \"es\", 2); }",
         "static inline const char *sk_word(int w) { return (sk_spanish() ? sk_words_es : sk_words_en)[w]; }",
     ])
-    c = "".join("// %s\n" % l for l in HEADER) + "// " + NOTE + "\n" + "".join(
-        "extern const char *const %s[];\nconst char *const %s[] = {%s};\n" % (n, n, ", ".join(cstr(x) for x in v))
-        for n, v in (("sk_words_en", [re.sub(r" \([^()]*\)$", "", k) for k in w]), ("sk_words_es", w.values())))
+    app = list(w).index(APP_WORDS)
+    c = "".join("// %s\n" % l for l in HEADER) + "// " + NOTE + "\n#include \"sk_payload.h\"\n" + "".join(
+        "extern const char *const %s[];\nconst char *const %s[] = {\n    %s,\n#if SK_PROFILES & 2\n    %s,\n#endif\n};\n"
+        % (n, n, ", ".join(map(cstr, v[:app])), ", ".join(map(cstr, v[app:])))
+        for n, v in (("sk_words_en", [re.sub(r" \([^()]*\)$", "", k) for k in w]), ("sk_words_es", list(w.values()))))
     return h, c
 
 

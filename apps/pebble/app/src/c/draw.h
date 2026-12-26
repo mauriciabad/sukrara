@@ -14,6 +14,16 @@
 #define FH (BIG ? G28B : G24B) // what the screen says
 #define FM (BIG ? G24 : G18)
 #define BAR (ROUND ? (BIG ? 42 : 36) : BIG ? 34 : 30) // the action bar's width
+// the numbers' sizes, by the screen and the unit, never by the reading
+#if PBL_DISPLAY_WIDTH >= 200
+#define NUM_BIG N_A60
+#define NUM_MID N_A48
+#define NUM_SMALL N_A36
+#else
+#define NUM_BIG N_A48
+#define NUM_MID N_A36
+#define NUM_SMALL N_A28
+#endif
 #define T(word) sk_word(SK_W_##word)
 
 typedef struct {
@@ -32,6 +42,7 @@ typedef struct {
 enum { V_VALUE, V_WAITING, V_NO_SENSOR, V_NONE, V_WARMING, V_ENDED };
 extern View view;
 void view_update(void);
+extern int g_hours; // of Now's graph
 extern int g_bump;   // px the changed number still has to go
 extern bool g_flash; // it vibrates again: the alert's colours turn over for a moment
 extern uint8_t g_dots;
