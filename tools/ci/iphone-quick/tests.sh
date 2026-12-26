@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
 # tests.sh <folder>: the iPhone's tests' package compiled, then the tests that $FILTER names ("none": only compiled; "all": all but the
-# restarts). What there is to know goes into <folder>/result.txt in short lines, the whole log beside it. $KOTLIN: with Android's engine.
+# restarts; "mac:ShareTests": the Mac's package). What there is to know goes into <folder>/result.txt in short lines, the whole log beside it. $KOTLIN: with Android's engine.
 # worker.py runs it, in the checkout it looks at.
 set -uo pipefail
 out=$1; here=$(cd "$(dirname "$0")" && pwd); mkdir -p "$out"; log="$out/log.txt"; : > "$log"
@@ -14,7 +14,9 @@ if [ -n "${KOTLIN:-}" ]; then
   apps/ios/Tests/sharing.sh --build >> "$log" 2>&1 || { say "FAIL Android's Kotlin didn't build"; tail -40 "$log" | cut -c1-300 | tee -a "$out/result.txt"; exit 1; }
   k=$SECONDS; echo "Kotlin $(mins "$k")"
 fi
-cd apps/ios
+package=apps/ios
+case "$FILTER" in mac:*) package=apps/macos; FILTER=${FILTER#mac:} ;; esac
+cd "$package"
 # with the engine every file of the app's logic is compiled with another flag: a folder of its own, or both would start anew each time
 how=(--disable-index-store --scratch-path ".build/${KOTLIN:+with-engine}")
 swift build --build-tests "${how[@]}" >> "$log" 2>&1; built=$?
