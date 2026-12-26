@@ -15,6 +15,7 @@ bool screens_quiet(void);
 void screens_update_proc(Layer *layer, LayerUpdateProc f);
 void screens_inbox(AppMessageInboxReceived f);
 void screens_tick(TimeUnits units, TickHandler f);
+AppTimer *screens_timer(uint32_t ms, AppTimerCallback f, void *data);
 void screens_text(GContext *g, const char *s, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a);
 
 #ifndef SCREENS_OWN
@@ -29,5 +30,7 @@ void screens_text(GContext *g, const char *s, GFont font, GRect box, GTextOverfl
 #define layer_set_update_proc(layer, f) screens_update_proc(layer, f)
 #define app_message_register_inbox_received(f) screens_inbox(f)
 #define tick_timer_service_subscribe(units, f) screens_tick(units, f)
-#define graphics_draw_text(...) screens_text(__VA_ARGS__)
+#define app_timer_register(ms, f, data) screens_timer(ms, f, data)
+// Pebble's own is called from where the app calls it, no deeper: a macro doesn't replace its own name again
+#define graphics_draw_text(...) (graphics_draw_text(__VA_ARGS__), screens_text(__VA_ARGS__))
 #endif

@@ -137,6 +137,9 @@ def faces():
         # as many treatments as the list holds
         Scene("full", treatments=[(m, (RAPID, CARBS)[m % 2], 12.5) for m in range(4, 175, 3)][:64]),
         Scene("long", treatments=[(60, LONG, 14), (125, RAPID, 12.5)]), Scene("highs-muted-es", es=True, st=dict(TAKEN, until=125 * MIN)),
+        # the longest lines, where the Time Round has the least room
+        Scene("xh-ring", mmol=True, rings=["extremely_high"], **EXTREME), Scene("fall-es", mmol=True, es=True, rings=["falling_fast"], **FALLING),
+        Scene("ver-face-es", mmol=True, es=True, version=2),
     ]
     # a new reading moves in: the one before, then so many ms of the way
     before = dict(v=197, deg=-10, kind="high", treatments=LONG_AGO, age=5)
