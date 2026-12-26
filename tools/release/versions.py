@@ -234,6 +234,35 @@ def consumed(changes, released):
     return out
 
 
+LIST_OR_BLOCK = re.compile(r"^\s*([-*+] |\d+\. |#|\||>|```)")
+
+
+def unwrap(md):
+    """Joins hard-wrapped Markdown lines (GitHub release notes keep line breaks): a line continues the one before unless
+    it is blank, starts a list item, heading, table, quote or code fence, or is inside a fence."""
+    out, fence = [], False
+    for line in md.split("\n"):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            out.append(line)
+            continue
+        if fence or not line.strip() or LIST_OR_BLOCK.match(line) or not out or not out[-1].strip() \
+                or out[-1].lstrip().startswith(("#", "|", "```")):
+            out.append(line)
+        else:
+            out[-1] = out[-1].rstrip() + " " + line.strip()
+    return "\n".join(out)
+
+
+def plain_text(md):
+    """Markdown → the plain text a store's form shows as typed (Connect IQ's What's new): a link is its label,
+    emphasis and code marks go, the bullets and their nesting stay."""
+    out = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", md)
+    out = re.sub(r"\*\*(.+?)\*\*", r"\1", out)
+    out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", out)
+    return re.sub(r"`([^`]+)`", r"\1", out)
+
+
 def rebase_links(md, folder):
     """A change file's relative links (written from the repository's root) made relative to folder (its CHANGELOG's)."""
     up = "/".join([".."] * len([p for p in folder.split("/") if p]))

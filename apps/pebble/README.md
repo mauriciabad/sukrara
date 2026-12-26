@@ -13,6 +13,7 @@ download it yet, its look is a placeholder, and Sukrara for Android doesn't send
 | `plugin/` | the glucose for other makers' faces: `src/reading.js` (its rules), `src/glue.js` (around them), `src/config.html` (its settings page: connects it to Sukrara), the manifest in `package.json` |
 | `shared/sk_*` | **the rules in plain C**, no Pebble header: `sk_reading` (what a watch makes of the payload at a time, what rings, the texts, the chart's arithmetic), `sk_outbox` (entries, undo, mutes until the phone answers), `sk_sign` (their signature) |
 | `shared/pb_*` | what needs a Pebble: `pb_link` (messages, and the vibration for a ring), `pb_store` (its storage), `pb_plain` (the placeholder look). `test/link.c` runs the first two on `test/watch/`, a stand-in for the watch; `test/phone.c` is the same as a program that Android's `PebbleMeetsWatchTest` talks to, so what the phone sends and what the watch does with it are tested together |
+| `*/store/` | each one's listing in Pebble's store: its words, and which pictures ([docs/20](../../docs/20-publishing.md#pebbles-store)) |
 | `gen/` | written by `tools/gen.py`, never by hand |
 | `test/` | the contracts' cases over the rules, on a computer |
 | `tools/` | the generator, the check of a built file, one round in the emulator |
@@ -41,7 +42,7 @@ the code: ask for the size, the shape and the colours.
 watches into `dist/` and checks the file (`tools/verify_pbw.py`): its id, every watch inside, no JavaScript in the app and the
 face, only the permissions expected, no test code, and on each watch the memory that [`budget.json`](budget.json) wants left.
 `--test` gives it the test id of [`pebble.json`](../../contracts/watchface/payload/pebble.json), for a file handed to somebody
-beside the store's.
+beside the store's: one command makes such a build and its GitHub pre-release ([DEVELOPMENT.md](../../docs/DEVELOPMENT.md#a-test-build)).
 
 The first Pebble (24 KB) gets the face's payload in the app too: `SK_PROFILES` in `app/wscript` says which payloads a build reads.
 

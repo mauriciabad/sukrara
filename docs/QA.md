@@ -2936,6 +2936,12 @@ phone with the Pebble app, then a wrist. Made-up glucose until the last step.
 - [ ] Each of the four louder options, one at a time, on a wrist: does it do what its line says, no more?
 - [ ] TalkBack: the question's number is read digit by digit; each greyed row says why.
 
+**A test build, and the store** ([DEVELOPMENT.md](DEVELOPMENT.md#a-test-build), [docs/20](20-publishing.md#pebbles-store))
+- [ ] The pre-release's text alone, on a phone that never had ours: from the link to a value on the wrist, in Gravel and in Pebble's app.
+- [ ] The next test build opened over the last one: its number shows, and what the app had kept is still there.
+- [ ] The store's app beside a test build: two apps, each keeps to itself; then the test one removed.
+- [ ] The first automatic version: installed from the store before, does it arrive by itself, and when? In Gravel too?
+
 **The plugin**
 - [ ] *Connect* in its page in the Pebble app: the Pebble app shows the address, *Open* brings Sukrara's question with **the same number** as
       the page. *Not now*: the page stays "Waiting", then says not connected; the same link doesn't ask again. *Connect* once more, *Allow*:

@@ -7,7 +7,8 @@
 expected, no test code, and on every watch the memory budget.json asks for. Prints the file's SHA-256.
 
   verify_pbw.py <app|face|plugin> <file.pbw> [--test]
-  verify_pbw.py --use-test-id <app> <package.json>   puts the test UUID in"""
+  verify_pbw.py --use-test-id <app> <package.json> [<number>]   puts the test UUID in, and the test build's number as the last
+                                                                of its version, so that the watch's owner sees which one it is"""
 import hashlib
 import json
 import os
@@ -74,6 +75,8 @@ def main(args):
             package = json.load(f)
         package["pebble"]["uuid"] = entry(args[1])["test"]
         package["pebble"]["displayName"] += " (test)"
+        if args[3:]:
+            package["version"] = "%s.%d" % (package["version"].rsplit(".", 1)[0], int(args[3]))
         with open(args[2], "w", encoding="utf-8") as f:
             json.dump(package, f, indent=2, ensure_ascii=False)
         return

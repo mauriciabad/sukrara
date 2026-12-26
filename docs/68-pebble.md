@@ -36,7 +36,7 @@ By the owner, 2026-12-26:
 | **P1** | What is in the first release? | "i want the full thing on the first release, including the plugin": the whole app with Garmin's feature set, the face, the plugin. (Recommended was a simple face and a one-page app first.) |
 | **P2** | How does an alert reach the wrist, unless the person says otherwise? | As a notification, or by our face when it is open. *The phone opens our app* is an option: it closes whatever was open |
 | **P3** | Are Sukrara's own notifications fixed for Pebble now? | Yes, in the next Android version (#417) |
-| **P4** | The store | Published once it is ready, and CI publishes the updates by itself if possible |
+| **P4** | The store | Published once it is ready, and CI publishes the updates by itself if possible. It is: [20 › Pebble's store](20-publishing.md#pebbles-store) |
 | **P5** | The look | The owner sees it before approving it. Everything that doesn't depend on the look goes on meanwhile |
 
 They follow: **every watch** ("should also work for other pebble,s including round ones"), **C**, and the plugin's names from
@@ -335,6 +335,22 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | A *Send* button, as Garmin has | every change goes out by itself, and only to what is open on the watch: a tap would mostly show nothing |
 | Rows to our listings in the store | there are none yet: they come with step 9, where *Open Sukrara once on your watch* needs them |
 | A preview of the watch | the design isn't approved |
+
+**Step 9, the store** (2026-12-26), [20 › Pebble's store](20-publishing.md#pebbles-store). Nothing published, nobody signed in:
+
+| Brought in | |
+|---|---|
+| New versions sent by GitHub, with no password anywhere | the store takes GitHub's own word for the repository, the workflow file and the branch; Pebble's own apps go out that way |
+| A step `pebble` in `release.py`, and `pebble-store.yml` | the store gets the file of the GitHub release, which GitHub built, and is read until it gives out that very file |
+| Test builds: `pebble_test.py`, `pebble-test.yml` | a pre-release with ids of their own, SHA-256 and where they were built |
+| The three listings' words | [`apps/pebble/<app>/store`](../apps/pebble/README.md); to read again when the screens are in |
+
+| Left out | Why |
+|---|---|
+| `pebble publish` itself | it goes on without the screenshots when the store refuses them, doesn't look at what the store gives out, and brings over twenty packages into the one job that can publish as us |
+| Publishing at a push or a tag, as others do | the owner's word comes first; a tag's run is refused by the store anyway |
+| A feed of our own for test builds | not tried whether it updates without an account; one person, a link |
+| Pictures, icons, banner | the design isn't approved |
 
 ### On a real watch, first
 1. A night with *Standby Mode* on, one with it off: when is Bluetooth gone?

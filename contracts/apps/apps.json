@@ -1,5 +1,5 @@
 {
-  "about": "THE registry of Sukrara's apps, one per store listing, each with its own version (docs/48-release-versioning.md). 'version': where the app's version lives (a VERSION file, a Connect IQ manifest's <iq:application> / <iq:barrel> version, or a Pebble package.json's); versionCode / CFBundleVersion = major*1000000 + minor*1000 + patch of it. 'tag': the prefix of its git tags and GitHub releases (<tag><version>; Android keeps the plain 'v' every installed GitHub build's updater reads). 'latest': the one app whose GitHub release is GitHub's Latest (Obtainium and IzzyOnDroid take its APK). 'changelog': its own CHANGELOG.md, written from the change files (changes/*.md) at each release. 'paths' (minus 'exclude'): the files whose change concerns it (check `changes`: a change there without a change file naming the app gets a NOTE). 'build': what its build takes from outside 'paths' (into the APK or app bundle): a release build of it is refused when one of its files ('paths' minus 'exclude', its version file kept) or of these differs from its release commit, and only then (tools/release/build-info.sh), so other apps' commits since don't hold it back. 'channels': where tools/release/release.py publishes it. 'garmin': its entry in contracts/watchface/payload/apps.json. 'unreleased': why release.py doesn't release it yet (its change files wait). 'mentions': files that link one of its release's files, and the pattern each one has ({tag} and {version} are the app's): the release rewrites them to the new release.",
+  "about": "THE registry of Sukrara's apps, one per store listing, each with its own version (docs/48-release-versioning.md). 'version': where the app's version lives (a VERSION file, a Connect IQ manifest's <iq:application> / <iq:barrel> version, or a Pebble package.json's); versionCode / CFBundleVersion = major*1000000 + minor*1000 + patch of it. 'tag': the prefix of its git tags and GitHub releases (<tag><version>; Android keeps the plain 'v' every installed GitHub build's updater reads). 'latest': the one app whose GitHub release is GitHub's Latest (Obtainium and IzzyOnDroid take its APK). 'changelog': its own CHANGELOG.md, written from the change files (changes/*.md) at each release. 'paths' (minus 'exclude'): the files whose change concerns it (check `changes`: a change there without a change file naming the app gets a NOTE). 'build': what its build takes from outside 'paths' (into the APK or app bundle): a release build of it is refused when one of its files ('paths' minus 'exclude', its version file kept) or of these differs from its release commit, and only then (tools/release/build-info.sh), so other apps' commits since don't hold it back. 'channels': where tools/release/release.py publishes it. 'garmin': its entry in contracts/watchface/payload/apps.json; 'pebble': the same in pebble.json. 'unreleased': why release.py doesn't release it yet (its change files wait). 'mentions': files that link one of its release's files, and the pattern each one has ({tag} and {version} are the app's): the release rewrites them to the new release.",
   "apps": [
     {
       "id": "android",
@@ -102,9 +102,10 @@
       "tag": "pebble-app-v",
       "changelog": "apps/pebble/app/CHANGELOG.md",
       "paths": ["apps/pebble/app/", "apps/pebble/shared/", "apps/pebble/gen/sk_payload.h", "apps/pebble/gen/sk_payload.c", "apps/pebble/gen/sk_contract.h", "apps/pebble/gen/sk_words.h"],
-      "exclude": ["apps/pebble/app/CHANGELOG.md"],
-      "unreleased": "in development: it waits for the approved design and the link on Android (docs/68-pebble.md), and release.py has no steps for it",
-      "channels": ["github"]
+      "exclude": ["apps/pebble/app/CHANGELOG.md", "apps/pebble/app/store/"],
+      "unreleased": "in development: it waits for the approved design and the first try on a wrist (docs/68-pebble.md)",
+      "channels": ["github", "pebble"],
+      "pebble": "app"
     },
     {
       "id": "pebble-face",
@@ -113,9 +114,10 @@
       "tag": "pebble-face-v",
       "changelog": "apps/pebble/face/CHANGELOG.md",
       "paths": ["apps/pebble/face/", "apps/pebble/shared/", "apps/pebble/gen/sk_payload.h", "apps/pebble/gen/sk_payload.c", "apps/pebble/gen/sk_contract.h", "apps/pebble/gen/sk_words.h"],
-      "exclude": ["apps/pebble/face/CHANGELOG.md"],
-      "unreleased": "in development: it waits for the approved design and the link on Android (docs/68-pebble.md), and release.py has no steps for it",
-      "channels": ["github"]
+      "exclude": ["apps/pebble/face/CHANGELOG.md", "apps/pebble/face/store/"],
+      "unreleased": "in development: it waits for the approved design and the first try on a wrist (docs/68-pebble.md)",
+      "channels": ["github", "pebble"],
+      "pebble": "face"
     },
     {
       "id": "pebble-plugin",
@@ -124,9 +126,10 @@
       "tag": "pebble-plugin-v",
       "changelog": "apps/pebble/plugin/CHANGELOG.md",
       "paths": ["apps/pebble/plugin/"],
-      "exclude": ["apps/pebble/plugin/CHANGELOG.md"],
-      "unreleased": "in development: it waits for the approved design and the link on Android (docs/68-pebble.md), and release.py has no steps for it",
-      "channels": ["github"]
+      "exclude": ["apps/pebble/plugin/CHANGELOG.md", "apps/pebble/plugin/store/"],
+      "unreleased": "in development: it waits for the approved design and the first try on a wrist (docs/68-pebble.md)",
+      "channels": ["github", "pebble"],
+      "pebble": "plugin"
     }
   ]
 }
