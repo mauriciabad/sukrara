@@ -97,13 +97,14 @@ struct SettingsFileTests {
             }
         }
 
-        var title: String {
+        /// A line each, by the alert's name.
+        var titles: [String] {
             switch self {
-            case .allOff: "Turn off all alerts?"
-            case .veryLowNoAlarm: "Stop the very low alarm?"
-            case .noSound: "No sound for a very low and no readings?"
-            case .noReadingsOff: "Turn off the no readings alert?"
-            case .noReadingsNoAlarm: "Stop the no readings alarm?"
+            case .allOff: ["All Alerts: Off"]
+            case .veryLowNoAlarm: ["Very Low: No Alarm"]
+            case .noSound: ["Very Low: No Sound", "No Readings: No Sound"]
+            case .noReadingsOff: ["No Readings: Off"]
+            case .noReadingsNoAlarm: ["No Readings: No Alarm"]
             }
         }
     }
@@ -117,7 +118,7 @@ struct SettingsFileTests {
         let before = world.logic.alerts.settings
         let found = try await opened(try file { silence(&$0.alerts) }, model)
         let asked = model.quieter(with: found.settings).asked
-        #expect(asked.map { Words.file($0).title } == silence.title)
+        #expect(asked.map { Words.file($0).map(\.title) } == silence.titles)
         await model.shownFile?.takeSettings()
         // what was said is what holds now
         let now = world.logic.alerts.settings
@@ -166,7 +167,7 @@ struct SettingsFileTests {
                 let who = atNight ? "\(name) at Night" : "\(name) by Day"
                 #expect(said { $0[kind, atNight: atNight].threshold += quieter }.map { $0.hasPrefix(who) } == [true])
                 let rarer = said { $0[kind, atNight: atNight].repeatMin = 0 }
-                #expect(rarer == ["\(who): once, now \(Words.repeats(short: old[kind].repeatMin))"])
+                #expect(rarer == ["\(who): Once, now \(Words.repeats(short: old[kind].repeatMin, isFirst: true))"])
                 #expect(said { $0[kind, atNight: atNight].repeatMin += 1 }.count == 1)
                 if old[kind].alarm {
                     let shown = said { $0[kind, atNight: atNight].alarm = false }
@@ -184,6 +185,11 @@ struct SettingsFileTests {
             old[keyPath: mute.rule].on = false
             #expect(said { $0[keyPath: mute.rule].on = true }.map { $0.hasSuffix("now Off") } == [true])
         }
+        // the button that was pressed before the file lasts longer too: the next low comes without a word
+        #expect(said { $0.notificationActions.muteMin = 120 } == ["Mute For: 2 h, now 30 min"])
+        #expect(said { $0.notificationActions.relaxMin = 60 } == ["Repeat Less: Every: 1 h, now 30 min"])
+        #expect(said { $0.notificationActions.backMgdl = 20 } == ["Back in Range By: 20 mg/dL, now 10 mg/dL"])
+        #expect(said { $0.notificationActions.backMin = 30 } == ["Back in Range For: 30 min, now 10 min"])
         // the night is as the day but for one: its end gives only that one its day's rule back
         old[.low, atNight: true].threshold = 75
         #expect(said { $0.turnNight(on: false) } == ["Low at Night: Below 70 mg/dL, now Below 75 mg/dL"])
@@ -393,13 +399,12 @@ struct SettingsFileTests {
         #expect(model.shownFile == nil && model.fileDesk?.isAside == true)
     }
 
-    /// What an iPhone has no page for could never be seen there, nor turned back: no file changes it.
-    @Test func whatHasNoPageHereStays() async throws {
+    /// Each phone's own: where the alarms ring, and by whose settings a follower alerts. The rest has its page here and comes along.
+    @Test func whereAlarmsRingStays() async throws {
         let model = try await app()
         let found = try await opened(
             try file {
                 $0.alerts.persistence.lowMin = 15
-                $0.alerts.escalation.follow = false
                 $0.alerts.pump = []
                 $0.alerts.sensorEnded = false
                 $0.alerts.highCheck = false
@@ -410,7 +415,52 @@ struct SettingsFileTests {
         var expected = Self.loud
         expected.source = found.settings.alerts.source
         expected[.high].threshold = 200
+        expected.persistence.lowMin = 15
+        (expected.pump, expected.sensorEnded, expected.highCheck) = ([], false, false)
+        expected.notificationActions.muteMin = 120
         #expect(found.settings.alerts == expected)
+        #expect(found.stays == ["alerts.rings"])
+        // and what of it is quieter is named before
+        let quieter = model.quieter(with: found.settings)
+        let named = quieter.ways.map(\.what)
+        #expect(named.contains(.sensorEnded) && named.contains(.highCheck) && named.contains(.pressed(.mute)))
+        // by its own line, and not a second time under it
+        #expect(quieter.asked.map { Words.file($0).map(\.title) } == ["Low: Later"] && !named.contains(.waits(.low)))
+        #expect(named.contains(.pumpAlarms(Self.loud.pump)))
+    }
+
+    /// Whether a very low without an answer is told, here and to the followers, has a page: a file changes it, and says so before.
+    @Test func aVeryLowNobodyAnswers() async throws {
+        let model = try await app()
+        func said(_ change: (inout EscalationSettings) -> Void) async throws -> [String] {
+            let found = try await opened(try file { change(&$0.alerts.escalation) }, model)
+            return model.quieter(with: found.settings).ways.map {
+                let change = Words.change($0, .mgdl)
+                return "\(Words.name($0)): \(change.then), now \(change.now ?? "")"
+            }
+        }
+        #expect(try await said { $0.min = 10 } == ["Tell My Followers: After 10 min, now After 5 min"])
+        #expect(try await said { $0.on = false } == ["Tell My Followers: Off, now After 5 min"])
+        #expect(try await said { $0.follow = false } == ["Tell Me When They Don't Answer: Off, now On"])
+        await model.shownFile?.takeSettings()
+        #expect(world.logic.alerts.settings.escalation == EscalationSettings(follow: false))
+        // the way back is louder
+        #expect(try await said { _ in } == [])
+    }
+
+    /// *Upload Interval* comes with a file, stays with one that hasn't it, and is put back.
+    @Test func theUploadInterval() async throws {
+        let model = try await app()
+        #expect(await world.logic.sharing.set(every: 5).isDone)
+        _ = try await opened(try file { _ in }, model)
+        await model.shownFile?.takeSettings()
+        #expect(model.sharing?.every == 5 && engines.engine.every == 5)
+        let found = try await opened(try file { $0.uploadsEvery = 30 }, model)
+        #expect(found.settings.uploadsEvery == 30)
+        await model.shownFile?.takeSettings()
+        #expect(model.sharing?.every == 30 && engines.engine.every == 30)
+        #expect(try await #require(model.fileDesk).putBack().isDone)
+        #expect(model.sharing?.every == 5 && engines.engine.every == 5)
     }
 
     // MARK: what was changed meanwhile
@@ -445,12 +495,11 @@ struct SettingsFileTests {
         await model.shownFile?.takeSettings()
         var own = world.logic.alerts.settings
         own.source = .own
-        own.highCheck = false
         try await world.logic.set(alerts: own).get()
         let desk = try #require(model.fileDesk)
         #expect(desk.settings.alerts.source == .own && desk.settings.alerts[.low].threshold == 60)
         try await desk.putBack().get()
-        #expect(desk.settings.alerts.source == .own && !desk.settings.alerts.highCheck)
+        #expect(desk.settings.alerts.source == .own)
         #expect(desk.settings.alerts[.low].threshold == 70)
     }
 

@@ -1,0 +1,77 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+
+/// What Siri, Shortcuts and Spotlight ask (`AssistantQuestion`), answered from what the card, the log and the Glucose Report show.
+/// The sentences are the assistants' own (`AssistantAnswer`), the same as on the Mac. It needs no screen.
+/// **No build asks yet** (SUKRARA_ASKS, Config/Shared.xcconfig); only `aloud`, the control's, is used.
+struct AskedGlucose {
+    let logic: LiveLogic
+    let model: AppModel
+    /// The iPhone is locked and nothing on its Lock Screen shows the glucose: nobody hears it there either.
+    var isHidden: () async -> Bool = { false }
+
+    /// What *Read Glucose Aloud* says.
+    func aloud() async -> String {
+        if await isHidden() { return QuickWords.unlockFirst }
+        await freshen()
+        return model.spokenGlucose
+    }
+
+    func answer(_ question: AssistantQuestion) async -> AssistantReply {
+        if await isHidden() { return AssistantReply(QuickWords.unlockFirst, error: true) }
+        await freshen()
+        let readings: [Reading]
+        if case .period(let period) = question { readings = await stored(period) } else { readings = [] }
+        return await Self.said(question, model.assistantFacts(readings))
+    }
+
+    /// iOS may have started Sukrara for just this: an account or a site is asked, and a sensor that is due is waited for, a moment.
+    func freshen() async {
+        await logic.settled()
+        if model.readings.last.map({ model.now.timeIntervalSince1970 - $0.t > Self.due }) ?? true {
+            await logic.wake(atMost: Self.patience)
+        }
+    }
+
+    /// A sensor's next reading should be here (s).
+    private static let due: TimeInterval = 75
+    /// Siri gives up on an app that says nothing for about ten seconds.
+    private static let patience: TimeInterval = 4
+
+    /// Those of `period` and a bit before: *last night* reaches back two days at most.
+    private func stored(_ period: AssistantQuestion.Period) async -> [Reading] {
+        guard let history = model.glucose.history else { return [] }
+        let days = Double(period.days ?? 2) + 1
+        return await logic.readings(of: history, from: model.now.addingTimeInterval(-days * 86_400), to: model.now)
+            .map { Reading(t: Date(timeIntervalSince1970: $0.t), mgdl: $0.sgv) }
+    }
+
+    /// Up to 90 days of readings are counted: beside the main thread.
+    @concurrent nonisolated private static func said(_ question: AssistantQuestion, _ facts: AssistantFacts) async
+        -> AssistantReply
+    { AssistantAnswer.of(question, facts) }
+}
+
+extension AppModel {
+    /// `readings`: those of the period asked about.
+    fileprivate func assistantFacts(_ readings: [Reading]) -> AssistantFacts {
+        let night = alerts.rules.night
+        return AssistantFacts(
+            whose: assistantWhose, ready: isReady && glucose.history != nil, card: card(at: now), readings: readings,
+            treatments: treatments, config: look.config, unit: look.unit, night: (night.from, night.to),
+            automaticInsulin: pump.source != nil,
+            // the card would only say that nothing comes
+            reason: source.kind == nil || source.lacksSensor ? Words.lock(.noSensor) : nil)
+    }
+
+    /// Another person's glucose is never answered as if it were yours: their name, or where it comes from.
+    private var assistantWhose: AssistantFacts.Whose? {
+        guard isFollowing else { return nil }
+        return glucose.name.map(AssistantFacts.Whose.person) ?? .source(Words.name(source.kind))
+    }
+}

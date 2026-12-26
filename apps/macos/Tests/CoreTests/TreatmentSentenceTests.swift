@@ -1,0 +1,120 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraCore
+import SukraraTesting
+import Testing
+
+/// contracts/assistants/sentences/cases: the same cases Android's TreatmentSentenceTest passes.
+@Suite struct TreatmentSentenceTests {
+    typealias Json = [String: Any]
+
+    static let zone = TimeZone(identifier: "Europe/Madrid")!
+
+    static func file(_ name: String) throws -> Json {
+        let data = try Data(contentsOf: Contracts.url("assistants/sentences/\(name)"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? Json)
+    }
+
+    static func cases(_ doc: Json) -> [Json] { (doc["sets"] as! [Json]).flatMap { $0["cases"] as! [Json] } }
+
+    static func now(_ doc: Json, _ c: Json) -> Date {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = zone
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return f.date(from: (c["now"] ?? doc["now"]) as! String)!
+    }
+
+    static func read(_ doc: Json, _ c: Json) -> Said {
+        let usual = c["usual"] as? [String: [Double]] ?? [:]
+        let before = c["before"] as? [[Any]] ?? []
+        return TreatmentSentence.read(
+            c["t"] as! String, language: c["l"] as! String, now: now(doc, c), zone: zone,
+            usual: UsualAmounts(rapid: usual["rapid"] ?? [], long: usual["long"] ?? [], carbs: usual["carbs"] ?? []),
+            before: before.map {
+                SaidTreatment(kind: Treatment.Kind(rawValue: $0[0] as! String)!, amount: $0[1] as! Double)
+            })
+    }
+
+    /// As a case writes it: `rapid 9`, `long 18 -20`, `carbs 45 21:00`.
+    static func got(_ said: Said, _ doc: Json, _ c: Json) -> [String] {
+        let today = TreatmentForm.Day(now(doc, c), zone: zone)
+        return said.treatments.map { s in
+            var time = ""
+            if case .ago(let m)? = s.time { time = " -\(m)" }
+            if case .at(let day, let m)? = s.time {
+                time = String(format: " %02d:%02d", m / 60, m % 60)
+                if day != today { time += String(format: " %04d-%02d-%02d", day.year, day.month, day.day) }
+            }
+            return "\(s.kind.rawValue) \(s.amount)\(time)"
+        }
+    }
+
+    static func wanted(_ e: Any?) -> [String]? {
+        (e as? [[Any]])?.map { x in "\(x[0]) \(x[1] as! Double)" + (x.count > 2 ? " \(x[2])" : "") }
+    }
+
+    @Test func everySentenceOfTheSetsSaysWhatItsCaseSays() throws {
+        let doc = try Self.file("cases/sets.json")
+        for c in Self.cases(doc) {
+            let said = Self.read(doc, c)
+            guard let e = Self.wanted(c["e"]), c["asks"] == nil else {
+                #expect(said.unclear != nil, "\(c["t"]!)")
+                continue
+            }
+            #expect(said.unclear == nil && said.corrects == (c["corrects"] != nil), "\(c["t"]!): \(said)")
+            #expect(Self.got(said, doc, c) == e, "\(c["t"]!)")
+        }
+    }
+
+    @Test func trapsInFull() throws {
+        let doc = try Self.file("cases/traps.json")
+        for c in Self.cases(doc) {
+            let said = Self.read(doc, c)
+            let t = c["t"] as! String
+            #expect(Self.got(said, doc, c) == Self.wanted(c["e"]), "\(t)")
+            #expect(said.unclear?.why.rawValue == c["why"] as? String, "\(t): \(said)")
+            if let words = c["words"] as? String { #expect(said.unclear?.words == words, "\(t)") }
+            #expect(said.corrects == (c["corrects"] as? Bool ?? false), "\(t)")
+            #expect(said.removes.map(\.rawValue).sorted() == c["removes"] as? [String] ?? [], "\(t): \(said)")
+            let odd = said.treatments.filter { $0.odd != nil }.map { ($0.kind.rawValue, $0.odd!.rawValue) }
+            #expect(Dictionary(uniqueKeysWithValues: odd) == c["odd"] as? [String: String] ?? [:], "\(t)")
+        }
+    }
+
+    /// Nobody tunes on these: a treatment may be asked about, never logged as another; what mustn't be logged never is.
+    @Test func theExamLogsNothingWrongAndReadsAsManyAsItDid() throws {
+        let doc = try Self.file("cases/exam.json")
+        var right: [String: Int] = [:]
+        for c in Self.cases(doc) {
+            let said = Self.read(doc, c)
+            guard said.unclear == nil else {
+                // what goes into the form was said, also when the sentence isn't clear as a whole
+                let e = (c["e"] as? [[Any]])?.map { "\($0[0]) \($0[1] as! Double)" }
+                let filled = said.treatments.map { "\($0.kind.rawValue) \($0.amount)" }
+                #expect(e == nil || Set(filled).isSubset(of: e!), "\(c["t"]!): \(said)")
+                continue
+            }
+            #expect(
+                Self.got(said, doc, c) == Self.wanted(c["e"]) && said.corrects == (c["corrects"] != nil),
+                "\(c["t"]!): \(said)")
+            right[c["l"] as! String, default: 0] += 1
+        }
+        for (l, n) in try #require(doc["reads"] as? [String: Int]) {
+            #expect(right[l, default: 0] >= n, "\(l): \(right)")
+        }
+    }
+
+    @Test func everyReasonHasItsTextAndEveryTextAReason() throws {
+        let doc = try Self.file("texts.json")
+        let why = try #require(doc["why"] as? [String: [String: String]])
+        let odd = try #require(doc["odd"] as? [String: [String: String]])
+        #expect(Set(why.keys) == Set(Why.allCases.map(\.rawValue)))
+        #expect(Set(odd.keys) == Set(OddAmount.allCases.map(\.rawValue)))
+        for (id, texts) in why.merging(odd, uniquingKeysWith: { a, _ in a }) {
+            #expect(Set(texts.keys) == ["en", "es"], "\(id)")
+        }
+    }
+}

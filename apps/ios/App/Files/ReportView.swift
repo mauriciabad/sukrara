@@ -110,8 +110,12 @@ private struct ReportNumbers: View {
             )
             line(String(localized: "GMI"), nil, report.gmi.value, report.gmi.goal, report.gmi.met)
             line(String(localized: "Variability (CV)"), nil, report.cv.value, report.cv.goal, report.cv.met)
-            Text("Goals for type 1 and type 2 diabetes (international consensus).").font(.caption).foregroundStyle(
-                .secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(.history("GMI, glucose management indicator: an estimate of HbA1c."))
+                Text("Goals for type 1 and type 2 diabetes (international consensus).")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
     }
@@ -175,7 +179,7 @@ private struct ReportNumbers: View {
         case .veryHigh: String(localized: "Very high")
         case .high: String(localized: "High")
         case .above: String(localized: "Above range")
-        case .target: String(localized: "Target")
+        case .target: String(localized: "In range")
         case .tight: String(localized: "Very good")
         case .low: String(localized: "Low")
         case .veryLow: String(localized: "Very low")

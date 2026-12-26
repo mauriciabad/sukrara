@@ -19,6 +19,7 @@ class Locale internal constructor(internal val of: NSLocale?) {
     companion object {
         /** For machines: a point. */
         val ROOT = Locale(null)
+        val US = Locale(null)
 
         fun getDefault(): Locale = Locale(NSLocale.currentLocale)
 
@@ -29,6 +30,8 @@ class Locale internal constructor(internal val of: NSLocale?) {
 fun Locale.point(): Char = of?.decimalSeparator?.firstOrNull() ?: '.'
 
 class UUID private constructor(private val text: String) {
+    constructor(high: Long, low: Long) : this(dashed("${high.toHexString()}${low.toHexString()}"))
+
     override fun toString(): String = text
 
     override fun equals(other: Any?): Boolean = other is UUID && other.text == text
@@ -48,9 +51,10 @@ class UUID private constructor(private val text: String) {
         private fun of(b: ByteArray, version: Int): UUID {
             b[6] = ((b[6].toInt() and 0x0F) or (version shl 4)).toByte()
             b[8] = ((b[8].toInt() and 0x3F) or 0x80).toByte()
-            val h = b.toHexString()
-            return UUID("${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}")
+            return UUID(dashed(b.toHexString()))
         }
+
+        private fun dashed(h: String) = "${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}"
     }
 }
 
@@ -71,8 +75,8 @@ object Base64 {
         fun decode(s: String): ByteArray = form.withPadding(kotlin.io.encoding.Base64.PaddingOption.PRESENT_OPTIONAL).decode(s)
     }
 
-    class Encoder internal constructor(private val padded: Boolean) {
-        fun withoutPadding(): Encoder = Encoder(false)
+    class Encoder internal constructor(private val padded: Boolean, private val form: kotlin.io.encoding.Base64 = Base64.form) {
+        fun withoutPadding(): Encoder = Encoder(false, form)
 
         fun encodeToString(b: ByteArray): String =
             (if (padded) form else form.withPadding(kotlin.io.encoding.Base64.PaddingOption.ABSENT)).encode(b)
@@ -81,6 +85,8 @@ object Base64 {
     fun getUrlDecoder(): Decoder = Decoder()
 
     fun getUrlEncoder(): Encoder = Encoder(true)
+
+    fun getEncoder(): Encoder = Encoder(true, kotlin.io.encoding.Base64.Default)
 }
 
 /** A sorted list of entries: the maps here hold a few days of readings and are written nearly in order. */
@@ -130,6 +136,13 @@ class TreeMap<K, V> : AbstractMutableMap<K, V>() {
         fun clear() = list.subList(0, from(to, true)).clear()
     }
 
+    fun firstEntry(): Map.Entry<K, V>? = list.firstOrNull()
+
+    /** Takes it out. */
+    fun pollFirstEntry(): Map.Entry<K, V>? = list.removeFirstOrNull()
+
+    fun lastKey(): K = list.lastOrNull()?.key ?: throw NoSuchElementException()
+
     fun lastEntry(): Map.Entry<K, V>? = list.lastOrNull()
 
     fun lowerKey(key: K): K? = list.getOrNull(from(key, true) - 1)?.key
@@ -167,6 +180,9 @@ class TreeSet<T>(of: Collection<T> = emptyList()) : AbstractMutableSet<T>() {
 
     /** A copy, the greatest first. */
     fun descendingSet(): List<T> = map.keys.reversed()
+
+    /** A copy: the shared files only read it. */
+    fun tailSet(from: T): List<T> = generateSequence(map.ceilingKey(from)) { map.higherKey(it) }.toList()
 
     fun lower(e: T): T? = map.lowerKey(e)
 

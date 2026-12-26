@@ -240,6 +240,11 @@ plain and long write).
   depends on comes before the glucose, so a follower with its own rules knows of the carbs when it hears of the low, and
   the glucose of now before older glucose, also when the live event has no reading ("Sensor life"), as over the relays
   (*Relay rules*).
+- **A wearer's iPhone** can't end a link (Core Bluetooth has no call for it) and hears that a device is gone only of one that
+  listened. Where these rules drop a central it refuses all of that central's writes and sends it nothing more, until it is
+  gone; one that wrote and never listened is forgotten after 60 s, so that it doesn't count among the 8.
+- **What waits**: a follower's request, and entries nobody took yet, are written to its wearer's phone once that proved itself,
+  so that asking and adding work without internet. Sent again they change nothing there.
 - **Which owner**: a follower writes nothing but `HELLO` until the phone's `INFO` proves it is its wearer's. Once the
   follower knows `sid`, `m` is checked first: only `m` over one of its **last 4** `HELLO` nonces makes the phone its
   wearer's (a recorded `INFO` answers an older nonce; a pairing `i` is public, so a copied `i` never proves anything),

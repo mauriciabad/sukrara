@@ -86,7 +86,7 @@ export const SCREENS = {
 	alertLow: {
 		cfg: { screen: 'alert', scenario: 'low' },
 		title: L('Alert', 'Alerta'),
-		note: L('Treatment, Remind less or Mute, on the watch.', 'Tratamiento, Recordar menos o Silenciar, en el reloj.'),
+		note: L('What rings, and your glucose.', 'Qué suena, y tu glucosa.'),
 	},
 	alertVeryLow: {
 		cfg: { screen: 'alert', scenario: 'veryLow' },

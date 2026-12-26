@@ -24,6 +24,10 @@ final class AlertPathDevice: ScenarioDevice {
     private let role: ScenarioRole
     /// Sukrara ends and opens again after every moment, and nobody may notice.
     private let restarts: Bool
+    /// As on an iPhone: what rings if nothing new comes is given to the system ahead.
+    private let plansAhead: Bool
+    /// Who hears the lines of an iPhone's *Last 24 Hours*; nil = nobody, as on a Mac.
+    private let onNote: ((AlertNote) -> Void)?
     /// Where this device is.
     private var zone = AlertPathDevice.utc
     private let clock: FakeClock
@@ -66,9 +70,13 @@ final class AlertPathDevice: ScenarioDevice {
     private var relaxed: Set<AlertSide> = []
     private var allMuted: TimeInterval?
 
-    init(_ role: ScenarioRole, _ settings: AlertSettings, at now: Date, restarts: Bool = false) {
+    init(
+        _ role: ScenarioRole, _ settings: AlertSettings, at now: Date, restarts: Bool = false, plansAhead: Bool = false,
+        onNote: ((AlertNote) -> Void)? = nil
+    ) {
         self.role = role
         self.restarts = restarts
+        (self.plansAhead, self.onNote) = (plansAhead, onNote)
         self.settings = settings
         clock = FakeClock(now, steady: true)
         post.shade = shade
@@ -84,10 +92,12 @@ final class AlertPathDevice: ScenarioDevice {
         let zone: () -> TimeZone = { [weak self] in self?.zone ?? Self.utc }
         post.real = Notifier(
             center: shade, sounds: nil, text: text, clock: clock, throughFocus: { true }, zone: zone
-        ) { [weak self] in self?.alerts?.ringSettings ?? settings }
+        ) { [weak self] in self?.alerts?.ringSettings(at: $0) ?? settings }
         alerts = AlertController(
             settings: settings, clock: clock, store: store, notifier: post, wake: wake, zone: zone,
             wearersOwn: role == .wearer)
+        if plansAhead { alerts.plansAhead = true }
+        if let onNote { alerts.onNote = onNote }
         answers = AlertAnswers(alerts: { [weak self] in self?.alerts })
         guard role != .wearer else { return }
         // in the order of `AppModel.apply`: the source that is read, whose it is, and the log before it mirrors
@@ -103,6 +113,22 @@ final class AlertPathDevice: ScenarioDevice {
         started = true
         alerts.sourceStarted("source")
     }
+
+    /// All that the alerts leave behind: what is kept on the disk, when they look again, what is on screen.
+    struct Left: Equatable {
+        var kept: AlertState?
+        var wake: Date?
+        var screen: [String: String]
+    }
+    var left: Left {
+        Left(
+            kept: store.state, wake: wake.at,
+            screen: shade.items.mapValues {
+                "\($0.title) | \($0.body) | \($0.categoryIdentifier) | \($0.interruptionLevel.rawValue) | \($0.sound != nil)"
+            })
+    }
+    /// Told of each plan the system is given.
+    func onPlan(_ hear: @escaping ([RingAhead]) -> Void) { post.planned = hear }
 
     // MARK: what it hears
 

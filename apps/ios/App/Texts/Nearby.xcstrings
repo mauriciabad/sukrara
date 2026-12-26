@@ -1,7 +1,1052 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%lld connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conectado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conectados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "**Android:** Follow someone › Find phones nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Android:** Seguir a alguien › Buscar teléfonos cerca"
+          }
+        }
+      }
+    },
+    "**Android:** Settings › Sharing › Over Bluetooth nearby › Pair nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Android:** Ajustes › Compartir › Por Bluetooth cerca › Emparejar cerca"
+          }
+        }
+      }
+    },
+    "**Mac:** Follow, with Bluetooth on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Mac:** Seguir, con el Bluetooth activado"
+          }
+        }
+      }
+    },
+    "**iPhone:** Follow someone › Find Their Phone Nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**iPhone:** Seguir a alguien › Buscar su móvil cerca"
+          }
+        }
+      }
+    },
+    "**iPhone:** Settings › Sharing › Invite Someone › Someone Beside You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**iPhone:** Ajustes › Compartir › Invitar a alguien › Alguien a tu lado"
+          }
+        }
+      }
+    },
+    "A device that is connected stays connected while it is near." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dispositivo conectado sigue conectado mientras esté cerca."
+          }
+        }
+      }
+    },
+    "After 10 minutes this iPhone can't be found any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasados 10 minutos ya no se puede encontrar este iPhone."
+          }
+        }
+      }
+    },
+    "All sharing is off, so nobody can be let in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir está desactivado del todo, así que no puede entrar nadie."
+          }
+        }
+      }
+    },
+    "Allow Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir Bluetooth"
+          }
+        }
+      }
+    },
+    "Allow only if their screen shows this same code. Any phone or computer near you could have asked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite solo si su pantalla muestra este mismo código. Puede haberlo pedido cualquier móvil u ordenador que esté cerca."
+          }
+        }
+      }
+    },
+    "Ask to Follow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir seguir"
+          }
+        }
+      }
+    },
+    "Asking the Phone of %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntando al móvil de %@…"
+          }
+        }
+      }
+    },
+    "Begins once someone follows you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza cuando alguien te siga"
+          }
+        }
+      }
+    },
+    "Beside this iPhone · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto a este iPhone · %@"
+          }
+        }
+      }
+    },
+    "Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth"
+          }
+        }
+      }
+    },
+    "Bluetooth Is Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Bluetooth está desactivado"
+          }
+        }
+      }
+    },
+    "Bluetooth Is Off for Sukrara" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Bluetooth está desactivado para Sukrara"
+          }
+        }
+      }
+    },
+    "Bluetooth is off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth desactivado"
+          }
+        }
+      }
+    },
+    "Bluetooth is off for Sukrara" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Bluetooth está desactivado para Sukrara"
+          }
+        }
+      }
+    },
+    "Bluetooth is off: turn it on in Control Center" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Bluetooth está desactivado: actívalo en el Centro de control"
+          }
+        }
+      }
+    },
+    "Cancel Request" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar solicitud"
+          }
+        }
+      }
+    },
+    "Code on Both Phones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código en los dos móviles"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado"
+          }
+        }
+      }
+    },
+    "Connected to their phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado a su móvil"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Different Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código distinto"
+          }
+        }
+      }
+    },
+    "Find Their Phone Nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar su móvil cerca"
+          }
+        }
+      }
+    },
+    "Follow %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Seguir a %@?"
+          }
+        }
+      }
+    },
+    "Follow Your Other Phone?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Seguir tu otro móvil?"
+          }
+        }
+      }
+    },
+    "Followers get your glucose over the internet only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los seguidores reciben tu glucosa solo por internet"
+          }
+        }
+      }
+    },
+    "Followers near you get your glucose straight from this iPhone, also without internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los seguidores que tengas cerca reciben tu glucosa directamente de este iPhone, también sin internet."
+          }
+        }
+      }
+    },
+    "In a moment both phones show the same code. Keep them close." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En un momento los dos móviles muestran el mismo código. Mantenlos cerca."
+          }
+        }
+      }
+    },
+    "Invite them with a code or a link: that works over the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invítalos con un código o un enlace: eso funciona por internet."
+          }
+        }
+      }
+    },
+    "It stays open there for 10 minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allí queda abierto 10 minutos."
+          }
+        }
+      }
+    },
+    "Keep this page open. Their request appears here, with a code to compare." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja esta página abierta. Su solicitud aparece aquí, con un código para comparar."
+          }
+        }
+      }
+    },
+    "Looking for Their Phone…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando su móvil…"
+          }
+        }
+      }
+    },
+    "Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
+    "Near them, their glucose also comes without internet. An iPhone can take minutes to find their phone, or find it only with Sukrara open on both." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de su móvil, su glucosa llega también sin internet. Un iPhone puede tardar minutos en encontrar su móvil, o encontrarlo solo con Sukrara abierta en los dos."
+          }
+        }
+      }
+    },
+    "Nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca"
+          }
+        }
+      }
+    },
+    "Nearby Devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos cercanos"
+          }
+        }
+      }
+    },
+    "Needed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesario"
+          }
+        }
+      }
+    },
+    "Needs Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita Bluetooth"
+          }
+        }
+      }
+    },
+    "Needs sharing on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita compartir activado"
+          }
+        }
+      }
+    },
+    "Needs your name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita tu nombre"
+          }
+        }
+      }
+    },
+    "Nobody Asked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie lo ha pedido"
+          }
+        }
+      }
+    },
+    "None of your followers is near" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno de tus seguidores está cerca"
+          }
+        }
+      }
+    },
+    "Not allowed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin permiso"
+          }
+        }
+      }
+    },
+    "Not near" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lejos"
+          }
+        }
+      }
+    },
+    "Not on this iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No en este iPhone"
+          }
+        }
+      }
+    },
+    "Nothing is shared until both phones show the same code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se comparte nada hasta que los dos móviles muestren el mismo código."
+          }
+        }
+      }
+    },
+    "Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado"
+          }
+        }
+      }
+    },
+    "On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
+    "On Their Device, in Sukrara" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En su dispositivo, en Sukrara"
+          }
+        }
+      }
+    },
+    "On Their Phone, in Sukrara" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En su móvil, en Sukrara"
+          }
+        }
+      }
+    },
+    "Only if every digit is the same is it the phone of %@. Another phone near you could say it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo si todas las cifras son iguales es el móvil de %@. Otro móvil cercano podría decir que lo es."
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional"
+          }
+        }
+      }
+    },
+    "Over Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por Bluetooth"
+          }
+        }
+      }
+    },
+    "Phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Móvil"
+          }
+        }
+      }
+    },
+    "Phones find each other over it. Sukrara then also reads theirs while it is near." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los móviles se encuentran por él. Luego Sukrara también lee el suyo mientras esté cerca."
+          }
+        }
+      }
+    },
+    "Same Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mismo código"
+          }
+        }
+      }
+    },
+    "Same Code on Both Phones?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿El mismo código en los dos móviles?"
+          }
+        }
+      }
+    },
+    "Share over Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir por Bluetooth"
+          }
+        }
+      }
+    },
+    "Sharing over Bluetooth Is Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir por Bluetooth está desactivado"
+          }
+        }
+      }
+    },
+    "So they know who is asking." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para que sepan quién lo pide."
+          }
+        }
+      }
+    },
+    "Someone Beside You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien a tu lado"
+          }
+        }
+      }
+    },
+    "Starting…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezando…"
+          }
+        }
+      }
+    },
+    "Their Phone Can Find This One" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su móvil puede encontrar este"
+          }
+        }
+      }
+    },
+    "Their Sukrara is newer. Update Sukrara on this iPhone, then look again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su Sukrara es más nueva. Actualiza Sukrara en este iPhone y vuelve a buscar."
+          }
+        }
+      }
+    },
+    "Their Sukrara is older. Update it on their phone, then look again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su Sukrara es más antigua. Actualízala en su móvil y vuelve a buscar."
+          }
+        }
+      }
+    },
+    "Their glucose comes straight from their phone, also without internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su glucosa llega directamente de su móvil, también sin internet."
+          }
+        }
+      }
+    },
+    "Their phone can't find this one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su móvil no puede encontrar este."
+          }
+        }
+      }
+    },
+    "Their phone finds this one over Bluetooth, without a link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su móvil encuentra este por Bluetooth, sin enlace."
+          }
+        }
+      }
+    },
+    "Their phone finds this one over it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su móvil encuentra este por él."
+          }
+        }
+      }
+    },
+    "Their phone isn't near" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su móvil no está cerca"
+          }
+        }
+      }
+    },
+    "This iPhone Can't Share over Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede compartir por Bluetooth"
+          }
+        }
+      }
+    },
+    "This iPhone can't share over Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede compartir por Bluetooth"
+          }
+        }
+      }
+    },
+    "This iPhone follows one person at a time. Stop following %@ first, in Settings › Source." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone sigue a una persona a la vez. Deja antes de seguir a %@, en Ajustes › Fuente."
+          }
+        }
+      }
+    },
+    "This iPhone's Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de este iPhone"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar"
+          }
+        }
+      }
+    },
+    "Turn it on in Control Center to get their glucose without internet when you are near them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo en el Centro de control para recibir su glucosa sin internet cuando estés cerca."
+          }
+        }
+      }
+    },
+    "Turn it on in Control Center. It goes on here by itself." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo en el Centro de control. Aquí sigue por sí solo."
+          }
+        }
+      }
+    },
+    "Turn on Bluetooth for Sukrara in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa el Bluetooth para Sukrara en Ajustes."
+          }
+        }
+      }
+    },
+    "What an iPhone Allows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que permite un iPhone"
+          }
+        }
+      }
+    },
+    "What doesn't arrive over Bluetooth arrives over the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que no llega por Bluetooth llega por internet."
+          }
+        }
+      }
+    },
+    "With Sukrara in the background, only another iPhone finds it, and maybe only while its screen is on. Android phones and computers may not find it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Sukrara en segundo plano, solo otro iPhone lo encuentra, y quizá solo con su pantalla encendida. Puede que los móviles Android y los ordenadores no lo encuentren."
+          }
+        }
+      }
+    },
+    "With Sukrara open on this iPhone, all of their devices find it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Sukrara abierta en este iPhone, lo encuentran todos sus dispositivos."
+          }
+        }
+      }
+    },
+    "With it you also get their glucose without internet, when you are near them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con él recibes su glucosa también sin internet, cuando estás cerca."
+          }
+        }
+      }
+    },
+    "Without a link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin enlace"
+          }
+        }
+      }
+    },
+    "You Follow Someone Already" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya sigues a alguien"
+          }
+        }
+      }
+    },
+    "Your Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre"
+          }
+        }
+      }
+    },
+    "Your followers see it, to know whose glucose it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo ven tus seguidores, para saber de quién es la glucosa."
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

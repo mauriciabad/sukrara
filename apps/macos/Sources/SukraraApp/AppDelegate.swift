@@ -279,11 +279,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         model.dexcomShareConfig = dexcomShareConfig
         model.careLinkConfig = careLinkConfig
         model.sensorLifeSettings = SensorLifeSettings(store: store)
-        model.alerts?.ringsHold = { [weak model] s in
+        model.alerts?.ringsHold = { [weak model] s, t in
             guard let model else { return false }
             return PumpRings.holds(
                 answeredFor: s.ringsPump, pump: model.alarmPump, read: model.pump,
-                now: Int64(Date().timeIntervalSince1970))
+                now: Int64(t.timeIntervalSince1970))
         }
         model.onRingsStale = { [weak windows] in windows?.settings.forgetRings() }
         model.run()

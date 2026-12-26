@@ -146,4 +146,10 @@ struct WordsTests {
         one.from = now.addingTimeInterval(-400 * 86_400)
         #expect(FileWords.days(one)?.hasSuffix(" – \(now.formatted(date: .abbreviated, time: .omitted))") == true)
     }
+
+    @Test func aTimeAtASentencesEndHasOneFullStop() {
+        #expect("Nada desde hoy a las 2:47\u{a0}a.\u{202f}m..".oneStop == "Nada desde hoy a las 2:47\u{a0}a.\u{202f}m.")
+        #expect("Desde las 9:12 p. m.. Vuelve a entrar.".oneStop == "Desde las 9:12 p. m. Vuelve a entrar.")
+        #expect("Starting... Nothing since 9:12 PM.".oneStop == "Starting... Nothing since 9:12 PM.")
+    }
 }

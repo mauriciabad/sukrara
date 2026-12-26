@@ -6,6 +6,7 @@ import SukraraCore
 import SukraraGraph
 import SukraraShare
 import SukraraTesting
+import Synchronization
 
 @testable import PhoneModel
 
@@ -39,12 +40,21 @@ final class MadeUpServers {
         case libreLinkUp = "librelinkup-probe/fake.py"
         case dexcomShare = "dexcom-share-fake/fake.py"
         case nightscout = "nightscout-fake/fake.py"
+        case careLink = "carelink-probe/fake.py"
+        case easyView = "easyview-fake/fake.py"
+        case juggluco = "juggluco-fake/fake.py"
         case relay = "relay/relay.py"
         case wearer = "relay/wearer.py"
     }
 
+    private static nonisolated let ports = Mutex(Int.random(in: 20_000...50_000))
+
     func start(_ server: Server, _ arguments: [String] = []) async throws {
-        let port = Int.random(in: 20_000...60_000)
+        // one of them has several, side by side: never on another's of the same run
+        let port = Self.ports.withLock {
+            $0 += 10
+            return $0
+        }
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/env")
         process.arguments =
@@ -77,19 +87,35 @@ final class MadeUpServers {
 
     func port(_ server: Server) -> Int { ports[server.rawValue] ?? 1 }
 
-    /// Changes what it answers from now on.
-    @discardableResult func set(_ server: Server, _ query: String) async throws -> [String: Any] {
-        let url = URL(string: "http://127.0.0.1:\(port(server))/_fake?\(query)")!
+    /// Changes what it answers from now on; `phone`: which of Juggluco's phones.
+    @discardableResult func set(_ server: Server, _ query: String, of phone: Int = 0) async throws -> [String: Any] {
+        let url = URL(string: "http://127.0.0.1:\(port(server) + phone)/_fake?\(query)")!
         let data = try await URLSession.shared.data(from: url).0
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }
 
-    func desk(sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock()) -> SourceDesk {
+    /// `reads`: seconds that the Keychain takes for each item, as at a start while the iPhone is busy.
+    func desk(
+        sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock(), reads: TimeInterval = 0
+    ) -> SourceDesk {
         SourceDesk(
             places: .fake(
-                host: "127.0.0.1", home: home, secrets: secrets, libreLinkUp: port(.libreLinkUp),
-                dexcomShare: port(.dexcomShare), relay: port(.relay))!, sensor: sensor, clock: clock)
+                host: "127.0.0.1", home: home, secrets: SlowSecrets(kept: secrets, reads: reads),
+                libreLinkUp: port(.libreLinkUp),
+                dexcomShare: port(.dexcomShare), careLink: port(.careLink), easyView: port(.easyView),
+                relay: port(.relay), juggluco: port(.juggluco))!, sensor: sensor, clock: clock)
     }
+}
+
+nonisolated private struct SlowSecrets: SecretStoring {
+    let kept: InMemorySecretStore
+    let reads: TimeInterval
+    func read(account: String) throws -> Data? {
+        if reads > 0 { Thread.sleep(forTimeInterval: reads) }
+        return try kept.read(account: account)
+    }
+    func write(_ data: Data, account: String) throws { try kept.write(data, account: account) }
+    func delete(account: String) throws { try kept.delete(account: account) }
 }
 
 /// What the desk told, as the hub would keep it: everything goes with another history.
@@ -108,9 +134,12 @@ final class Told {
     var why = WhyFacts()
     var sensor: SensorInfo?
     var pump: PumpState?
+    var pumpUse = PumpFacts()
+    var pumpAlarms: [PumpAlarmsNow] = []
     var alerts: [AlertPayload] = []
     var wearer: FollowerSnapshot?
     var forgotten: [String] = []
+    var olderStored = 0
     /// Whose readings were open at each scan.
     var scans: [String?] = []
 
@@ -132,12 +161,16 @@ final class Told {
         case .why(let it): why = it
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
+        case .pumpUse(let it): pumpUse = it
+        case .pumpAlarms(let it): pumpAlarms.append(it)
         case .wearer(let it): wearer = it
         case .wearerAlert(let it): alerts.append(it)
         case .stored(let done): done()
         case .forgotten(let id): forgotten.append(id)
         case .scanned: scans.append(history)
-        case .answered, .pumpAlarms: break
+        case .olderStored: olderStored += 1
+        case .answered, .worn, .resent, .libreApp: break
+        case .said(_, let done): done()
         }
     }
 

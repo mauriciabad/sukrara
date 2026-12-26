@@ -156,4 +156,21 @@ import Testing
         }
         #expect(values > 0 && plots > 0, "no value (\(values)) or plot (\(plots)) laid out")
     }
+
+    /// Without a value the reading's time lies over the graph, and one ink has no ground to put under it: at the pill's left
+    /// end, before the text, nothing of the graph is left, wherever its line runs.
+    @Test func nothingRunsUnderTheTimeOverTheGraph() throws {
+        for size in [CGSize(width: 143, height: 58), CGSize(width: 138, height: 138), CGSize(width: 332, height: 138)] {
+            for v in stride(from: 60, through: 300, by: 20) {
+                let flat = (0..<720).map { GraphReading(t: Self.now - 60 - Double(719 - $0) * 60, v: Double(v)) }
+                let data = CardData(readings: flat, now: Self.now)
+                let img = try #require(Self.mask(.widgetGraph, size, data, dark: true))
+                let pill = try #require(Self.layout(.widgetGraph, size, data).first("graph.age")?.box)
+                let end = CGRect(
+                    x: pill.minX + 1.5, y: pill.midY - pill.height * 0.15, width: 2, height: pill.height * 0.3)
+                let ink = Pixels(img).coverage(in: end)
+                #expect(!ink.isEmpty && ink.allSatisfy { $0 < 0.02 }, "\(Int(size.width))x\(Int(size.height)), \(v)")
+            }
+        }
+    }
 }

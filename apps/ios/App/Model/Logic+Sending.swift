@@ -12,15 +12,33 @@ import Observation
 final class SendingDoor {
     /// nil = nobody is there to ask: a made-up scene.
     @ObservationIgnored weak var hub: (any SendingAsks)?
+    /// Nightscout and Tidepool; LibreView's is `AppModel.libreView`.
+    var facts = UploadsFacts()
+    /// Home's words about the uploads that were read; not a setting.
+    var hidden = UploadNote.Hidden(rawValue: UserDefaults.standard.string(forKey: hiddenKey) ?? "") {
+        didSet { UserDefaults.standard.set(hidden.rawValue, forKey: Self.hiddenKey) }
+    }
+    private static let hiddenKey = "homeUploadsHidden"
+    /// Home opens its page: its card's button.
+    var opens: UploadPlace?
 
     #if DEBUG
-        /// The states of a made-up scene (`-scene low`).
-        func show(_ scene: DebugScene) {}
+        @ObservationIgnored private var script: ScriptedUploads?
+
+        /// The states of a made-up scene (`-scene low`); `-uploads beside` says which.
+        func show(_ scene: DebugScene) { show(UploadExample.atLaunch) }
+
+        func show(_ example: UploadExample) {
+            let script = ScriptedUploads(self, example)
+            (self.script, hub) = (script, script)
+        }
     #endif
 }
 
 /// What a person can ask of it.
-protocol SendingAsks: AnyObject {}
+protocol SendingAsks: AnyObject {
+    var uploads: any Uploads { get }
+}
 
 nonisolated extension LocalizedStringResource {
     static func sending(_ text: String.LocalizationValue) -> LocalizedStringResource {

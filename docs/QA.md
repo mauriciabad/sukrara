@@ -2680,13 +2680,36 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
 - [ ] Settings › Readings, Graph, Metrics: a change shows on the page's own card at once and on home; while their settings apply all
       but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
+- [ ] Settings › Apple Health: turned on, Apple's sheet comes; with all three allowed, Health shows Sukrara's glucose once a minute for 30
+      days, the insulin as bolus or basal and the carbs. A treatment changed and one deleted in Sukrara follow there. Off and on again:
+      nothing twice. Locked for ten minutes, unlocked: the minutes are there. Only carbs allowed: the page says what isn't. Nothing
+      allowed: it stays off, and *Open Health* opens Health.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
       Lock Screen's round and rectangular widget, by day, over a light and a dark wallpaper, and with Always On.
+- [ ] The three widgets in every size, over nearly a whole page too, with the Home Screen light, dark, tinted and clear; *Edit Widget*: each choice
+      changes that one alone, and *Same as the App* brings it back. None stays empty overnight (iOS gives them 30 MB).
+- [ ] The Lock Screen's line over the clock and the three wide ones; after 5 minutes without a reading the line says *Was*, the others strike it.
+- [ ] StandBy: the small widgets by day and red in the dark, the Live Activity over the whole screen. In a car or Apple's CarPlay Simulator: the
+      Live Activity on the Dashboard, the small widgets, by day and by night; an old value struck there too; *Live Activities* turned off in the car's
+      Settings hides it.
+- [ ] Settings › Live Activity: each choice shows on the page's card at once, and on the Lock Screen.
 - [ ] Home's graph with one hand: a swipe to yesterday and back, a finger that rests and slides, a tap, two taps, two fingers, the day's
       name and its calendar, *Now*. The phone is felt at a reading, at a limit and, stronger, at a treatment. The page still scrolls from
       the graph and Notification Center still comes down over it. The same while following somebody.
 - [ ] An alert that begins while yesterday shows: the graph is back at now.
+- [ ] A low with the iPhone locked: touch and hold it, *Log Carbs*, 15, *Save Carbs*, without unlocking: *Saved: 15g carbs*, the low goes, and
+      *Undo* there brings it back. At a high *Log Rapid Insulin*, 4: *Save 4u rapid insulin?* first; swiped away, nothing is in the log. The same
+      with Sukrara ended by iOS, and from an Apple Watch that shows the iPhone's notification.
+- [ ] *"Log carbs in Sukrara"*, *"Apunta hidratos en Sukrara"*, locked and not: Siri asks how many grams, says kind and amount back, and saves only after
+      *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* asks for the unlock and says what it took back;
+      corrected in Sukrara before that, it stays, and Siri offers to open it.
+- [ ] Siri, Shortcuts and Spotlight have no *Glucose now*, *Glucose over a period* or *Last treatments* while `SUKRARA_ASKS` is `NO`. Once it is `YES`:
+      *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
+      Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
+- [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
+      Sukrara ended by iOS: it speaks, with the age; a second press stops it. Silent there but not in the open app: iOS wants the `audio` background
+      mode, which was left out until this is seen (docs/62; Apple asks what it is for). *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
 - [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 2½ min *What to Do*; the
@@ -2725,7 +2748,32 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the
       first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
       too; off again: it goes there at once.
+- [ ] A second iPhone with the same Apple Account, its own glucose there: Sharing offers the followers from iCloud Keychain; *Bring Them Here*, and
+      they get its readings without doing anything; the first iPhone says *Another phone shares as you*. The same with a recovery code from an Android
+      phone, and an iPhone's there. With *iCloud Keychain* off in Backup nothing is offered.
+- [ ] An iPhone that shared with the version before: after the update *Backup* says *None*, its iCloud Keychain has nothing of Sukrara, and
+      Sharing offers it once; *Not Now*, and it doesn't come back.
+- [ ] An iPhone put back from its backup of before somebody was removed and somebody else allowed (#410): only the second gets the glucose.
+- [ ] With VoiceOver, a very low, the iPhone opened by the icon: touch nothing for 6 min → the follower's phone says *no response*. The same, moving
+      through home with some swipes → it doesn't (#411).
+- [ ] LibreView (test versions; only with the owner's word, their own account): Settings › Share with Apps › LibreView on, the account, *Take
+      Over*, *Send Earlier Glucose* right there; an hour locked: *Last sent* moves on, no reading and no alert is late. Airplane Mode for 20
+      minutes: it says so and goes on by itself. *Sign Out*: off. The day after, LibreView's *Download glucose data*: each 5 minutes once.
+      A dose, carbs with a note, a change and a deletion: LibreView shows each once, as it is in the log now.
+- [ ] LibreView beside the Libre app (the same; LibreLinkUp is the source): on, the account. LibreLinkUp's readings go on for a quarter of an
+      hour, a dose shows in LibreView under the device that the page names, and *Glucose* is greyed.
+      Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
+      ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
+- [ ] Nightscout and Tidepool on an iPhone (a site and an account of one's own): connect, and each has the last 30 days once and one arrow a
+      reading; a dose, a change and a deletion follow; another uploader turned on for the site makes Sukrara wait; with another
+      source chosen what waited goes too; the iPhone locked for an hour, and nothing is missing.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+- [ ] With an Apple Watch on, no app of ours on it: the Smart Stack has the glucose, with its time; how many minutes it is behind the iPhone,
+      over a day; the iPhone out of reach for 10 minutes: the value is struck through; after its 8 hours it says to open Sukrara. In a car
+      (or Xcode's CarPlay simulator) the Dashboard has the same, wide and tall.
+- [ ] Alert Reliability with a watch paired lists the alerts that only the watch gets, and without one says nothing of it. Then, iPhone
+      locked, the watch on: *Try It in 10 Seconds* comes only to the wrist; *Try an Alarm in 10 Seconds* sounds on the iPhone and taps the
+      wrist, and *Stop* on either ends both.
 
 ## Q29 Website
 

@@ -13,8 +13,23 @@
       "apps/macos/Sources/SukraraApp/CardAlertsMapping.swift",
       "apps/macos/Sources/SukraraApp/Panel/ChartEase.swift",
       "apps/macos/Sources/SukraraApp/Panel/ChartScroll.swift",
-      "apps/macos/Sources/SukraraApp/System/Log.swift",
+      "apps/macos/Sources/SukraraApp/Identity/AvatarDrawing.swift", "apps/macos/Sources/SukraraApp/System/Log.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Pump/PumpPageText.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Sets/SetTypeLook.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Sets/SetWords.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/AlertSourcesText.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/PumpSays.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/PumpWords.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Flow/FlowLine.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Flow/FlowTexts.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Guide/GuidePicture.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Guide/GuideText.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/ExamplePicture.swift",
       "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/MetricChoices.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/PumpWords.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/RingOrder.swift",
+      "apps/macos/Sources/SukraraApp/Windows/Settings/TrendPreview.swift",
       "apps/macos/Tests/AppTests/AlertPost.swift"
     ]
   },
@@ -129,6 +144,15 @@
         "android": ["apps/android/core/model/*", "apps/android/core/protocol/*", "apps/android/feature/treatments/*"],
         "mac": ["apps/macos/Sources/SukraraCore/*", "apps/macos/Sources/SukraraShare/*", "apps/macos/Sources/SukraraApp/Windows/Treatments/*"],
         "iphone": ["apps/ios/App/Treatments/*", "apps/ios/App/Model/TreatmentChange.swift"]
+      }
+    },
+    {
+      "name": "assistants",
+      "level": "fail",
+      "why": "What a person said is read by the same rules everywhere (contracts/assistants): Android :core:model TreatmentSentence and Mac SukraraCore TreatmentSentence give the same answer to every case",
+      "sides": {
+        "android": ["apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/assistants/*"],
+        "mac": ["apps/macos/Sources/SukraraCore/Assistants/*Sentence*.swift"]
       }
     },
     {

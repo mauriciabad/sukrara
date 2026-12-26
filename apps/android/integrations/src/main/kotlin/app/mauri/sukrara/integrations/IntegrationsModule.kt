@@ -120,6 +120,7 @@ import app.mauri.sukrara.integrations.minimed.MiniMedApp
 import app.mauri.sukrara.integrations.minimed.MiniMedPumpSource
 import app.mauri.sukrara.integrations.minimed.MiniMedSource
 import app.mauri.sukrara.integrations.minimed.MiniMedSourceState
+import app.mauri.sukrara.integrations.net.OkHttpCalls
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.NightscoutViewModel
 import app.mauri.sukrara.integrations.nightscout.NsState
@@ -572,7 +573,8 @@ class IntegrationsModule(
             libreViewLogin,
             role,
             // a debug build's fake LibreLinkUp serves LibreView's app API too (tools/librelinkup-probe/fake.py)
-            libreLinkUpServer?.let { (scheme, host) -> LibreViewClient.fake(http, scheme, host) } ?: LibreViewClient(http),
+            libreLinkUpServer?.let { (scheme, host) -> LibreViewClient.fake(OkHttpCalls(http), scheme, host) }
+                ?: LibreViewClient(OkHttpCalls(http)),
             clock,
             dispatchers.io,
             log,
