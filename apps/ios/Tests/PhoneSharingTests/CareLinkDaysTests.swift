@@ -320,18 +320,29 @@
             let clock = FakeClock(Self.noon)
             let (http, rig, expect) = try begun(clock)
             let source = rig.source
-            let isFirst = Mutex(true)
+            let (isFirst, heard) = (Rig.Flag(), Rig.Flag())
+            heard.on.withLock { $0 = false }
             // from the third report on the token is over, and the glucose of now finds that out in the same moment
             http.instead.withLock {
                 $0 = { [http] path, _, count in
+                    if path.hasSuffix("display/message"), !isFirst.on.withLock({ $0 }), !heard.on.withLock({ $0 }) {
+                        // it was asked with the old one, and hears of that only once the report has the new one
+                        heard.on.withLock { $0 = true }
+                        for _ in 0..<200 where http.state.withLock({ $0.renewals }) == 0 {
+                            Thread.sleep(forTimeInterval: 0.01)
+                        }
+                        Thread.sleep(forTimeInterval: 0.2)
+                        return (401, Data(), [:])
+                    }
                     guard path.hasSuffix("generateReport"), count == 2 else { return nil }
-                    let first = isFirst.withLock { now in
+                    let first = isFirst.on.withLock { now in
                         defer { now = false }
                         return now
                     }
                     guard first else { return nil }
                     http.state.withLock { $0.access = "over" }
                     Task { await source.retry(byPerson: false) }
+                    for _ in 0..<200 where !heard.on.withLock({ $0 }) { Thread.sleep(forTimeInterval: 0.01) }
                     return (401, Data(), [:])
                 }
             }

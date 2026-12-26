@@ -4,6 +4,7 @@
 #if DEBUG
     import SukraraCore
     import SukraraGraph
+    import SukraraShare
     import SwiftUI
 
     /// Home with the graph on a day of a year that came with a file: `-page importedDay -example live`, made-up data.
@@ -52,6 +53,39 @@
         func stop() {}
         func removed() async {}
         func network(isOnline: Bool) {}
+    }
+
+    /// A CareLink that nobody asks, with whom `-days` says: `carePartner`, `signedOut`, or the person's own (`-kind careLink`).
+    final class ExampleLender: LendsCareLink {
+        private struct Nobody: CareLinkHTTP {
+            func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+
+        private struct Empty: SecretStoring {
+            func read(account: String) -> Data? { nil }
+            func write(_ data: Data, account: String) {}
+            func delete(account: String) {}
+        }
+
+        let careLinkReports: CareLinkSource
+        var onCareLink: ((CareLinkSnapshot) -> Void)?
+
+        private init(_ folder: URL) {
+            careLinkReports = CareLinkSource(
+                http: Nobody(), directory: folder, kept: folder.appending(path: "kept"), secrets: Empty())
+        }
+
+        static func lend(to desk: FileDesk, _ how: String) {
+            let folder = URL.temporaryDirectory.appending(path: "example-days")
+            let lender = ExampleLender(folder)
+            desk.fill(from: lender, file: folder.appending(path: "days.json"))
+            lender.onCareLink?(
+                CareLinkSnapshot(
+                    username: "example", role: how == "carePartner" ? .carepartner : .patient,
+                    signInAgain: how == "signedOut", running: true, outcome: .ok))
+        }
     }
 
     /// CareLink's file or Tandem Source as in a build with Android's import: what they do after their first page is made up,
@@ -118,6 +152,7 @@
                     while !model.isReady { try? await Task.sleep(for: .milliseconds(50)) }
                     if ExampleEngine.isReady(), let desk = model.fileDesk, desk.engine == nil {
                         desk.engine = ExampleEngine()
+                        if let how = UserDefaults.standard.string(forKey: "days") { ExampleLender.lend(to: desk, how) }
                     }
                     isThere = true
                 }

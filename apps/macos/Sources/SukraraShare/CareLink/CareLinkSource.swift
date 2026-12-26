@@ -1136,7 +1136,8 @@ public actor CareLinkSource: CareLinkSourcing {
     private func call(_ a: Account, gen: Int, _ make: (String) -> URLRequest) async -> (CareLinkCall, Data) {
         var r = await send(make(a.access))
         guard r.0 == .refresh else { return r }
-        switch await session(gen: gen, force: true) {
+        // a report may have had it renewed while this question was on its way
+        switch await session(gen: gen, force: saved().map { $0.access == a.access } ?? true) {
         case .ready(let fresh):
             r = await send(make(fresh.access), refreshed: true)
             if r.0 == .signedOut, var s = saved() {
