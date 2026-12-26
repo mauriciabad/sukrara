@@ -193,6 +193,22 @@
         }
       }
     },
+    "Dictation stopped. Press the microphone to go on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictation stopped. Press the microphone to go on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado se ha parado. Pulsa el micrófono para seguir"
+          }
+        }
+      }
+    },
     "Dictation stopped. Try again, or type it" : {
       "localizations" : {
         "en" : {
@@ -433,18 +449,18 @@
         }
       }
     },
-    "Listening… %@" : {
+    "Listening… Say: “%@”" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listening… %@"
+            "value" : "Listening… Say: “%@”"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escuchando… %@"
+            "value" : "Escuchando… Di: «%@»"
           }
         }
       }
@@ -657,6 +673,22 @@
         }
       }
     },
+    "Open System Settings, or type the sentence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings, or type the sentence"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Ajustes del Sistema o escribe la frase"
+          }
+        }
+      }
+    },
     "rapid" : {
       "localizations" : {
         "en" : {
@@ -689,18 +721,34 @@
         }
       }
     },
-    "Say or type: %@" : {
+    "Saves without that sentence" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say or type: %@"
+            "value" : "Saves without that sentence"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di o escribe: %@"
+            "value" : "Se guardará sin esa frase"
+          }
+        }
+      }
+    },
+    "Say or type: “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say or type: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di o escribe: «%@»"
           }
         }
       }
@@ -1649,6 +1697,22 @@
         }
       }
     },
+    "Type, for example: “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type, for example: “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe, por ejemplo: «%@»"
+          }
+        }
+      }
+    },
     "Undo what you said" : {
       "localizations" : {
         "en" : {
@@ -1725,22 +1789,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De quién es la bomba"
-          }
-        }
-      }
-    },
-    "You can type the sentence instead." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can type the sentence instead."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "También puedes escribir la frase."
           }
         }
       }

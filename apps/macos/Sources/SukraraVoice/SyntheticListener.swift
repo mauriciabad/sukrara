@@ -70,6 +70,9 @@
             return stream
         }
 
+        /// Everything heard so far, said now: a test that goes word by word.
+        public func hear(_ parts: [String]) { going?.yield(parts) }
+
         /// The last words of one that hangs come after all.
         public func unhang() {
             if let lastWords { going?.yield(lastWords) }

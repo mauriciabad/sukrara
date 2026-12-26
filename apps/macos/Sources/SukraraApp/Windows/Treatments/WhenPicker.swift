@@ -43,8 +43,10 @@ struct WhenButton: View {
 
     /// Inside a line: "20 min ago", "hace 20 min", "yesterday 23:10".
     static func inside(_ pick: TreatmentForm.When.Pick, now: Date) -> String {
-        let label = label(.init(pick), now: now)
-        return label.prefix(1).lowercased() + label.dropFirst()
+        let when = TreatmentForm.When(pick), label = label(when, now: now), nowS = Int64(now.timeIntervalSince1970)
+        // a day of the week keeps its letter: "Wed, 23 Dec 23:10"
+        let isDay = pick != .now && TreatmentForm.When(own: when.shown(now: nowS)).choice(now: nowS) == .other
+        return isDay ? label : label.prefix(1).lowercased() + label.dropFirst()
     }
 
     /// Minutes ago, and any time in the last hour, count from `now`.

@@ -25,6 +25,8 @@ enum TreatmentKindLook {
 /// within the form's limits (`TreatmentForm`). Add Treatment and Edit Treatment.
 struct AmountField: View {
     let kind: Treatment.Kind
+    /// The time of its own, which VoiceOver says with its name.
+    var time: String?
     @Binding var text: String
     var invalid = false
     var submit: () -> Void
@@ -34,7 +36,8 @@ struct AmountField: View {
         let grams = kind == .carbs
         let step = kind == .rapid ? 0.5 : grams ? 5 : 1
         NumberField(
-            label: TreatmentKindLook.name(kind), text: $text, unit: TreatmentKindLook.unit(kind),
+            label: [TreatmentKindLook.name(kind), time].compactMap { $0 }.joined(separator: ", "), text: $text,
+            unit: TreatmentKindLook.unit(kind),
             step: { sign in
                 text = L10n.decimal(
                     NumberField<Treatment.Kind?>.stepped(
@@ -350,7 +353,8 @@ public struct AddTreatmentView: View {
                 WhenButton(when: shownWhen.wrappedValue, now: now, open: timeOpen) {
                     if timeOpen { fold() } else { unfold() }
                 }
-                .modifier(BySpeech(filled: setShown == nil && voice?.form?.filledTime == true))
+                .modifier(
+                    BySpeech(filled: setShown == nil && voice?.form?.filledTime == true, shape: .capsule, over: true))
                 DictateButton(voice: voice, greyed: voiceGreyed, press: dictate)
             }
             if timeOpen {
@@ -545,32 +549,38 @@ public struct AddTreatmentView: View {
 
     private func amount(_ k: Treatment.Kind, _ text: Binding<String>) -> some View {
         let invalid = TreatmentForm.parse(text.wrappedValue, grams: k == .carbs) == .invalid
+        // with two times in the form each amount says its own, also the one the button has
+        let time =
+            times.isEmpty || text.wrappedValue.isEmpty
+            ? nil : WhenButton.inside(times[k] ?? when.pick, now: now())
+        // a warning isn't shown before the listening is over
+        let odd = voice?.isOn == false && voice?.form?.odd[k] != nil
         return VStack(alignment: .leading, spacing: 4) {
-            if let own = times[k] {
-                let time = Text(verbatim: WhenButton.inside(own, now: now())).font(.callout).foregroundStyle(.secondary)
-                // all of it, or it would be saved unread: on a line of its own where it doesn't fit beside the name
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 4) {
-                        kindLabel(k)
-                        Text(verbatim: "·").font(.callout).foregroundStyle(.secondary)
-                        time.lineLimit(1)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        kindLabel(k)
-                        time.fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    kindLabel(k)
+                    if odd {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+                            .accessibilityHidden(true)
                     }
                 }
-                .transition(.opacity)
-            } else {
-                kindLabel(k)
+                if !times.isEmpty { ownTime(time ?? " ") }
             }
-            AmountField(kind: k, text: text, invalid: invalid, submit: commit, focus: $focus)
+            AmountField(kind: k, time: time, text: text, invalid: invalid, submit: commit, focus: $focus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(
-            BySpeech(
-                filled: voice?.form?.filled.contains(k) == true,
-                time: times[k].map { WhenButton.inside($0, now: now()) }))
+        .modifier(BySpeech(filled: voice?.form?.filled.contains(k) == true, odd: odd, shape: .rect(cornerRadius: 7)))
+    }
+
+    /// Under the kind's name: all of it, or it would be saved unread.
+    private func ownTime(_ time: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(verbatim: time).lineLimit(1).padding(.leading, 20)
+            Text(verbatim: time).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .accessibilityHidden(true)
+        .transition(.opacity)
     }
 
     /// Why Save can't be pressed, said by a click on it: nothing typed, an amount over its limit, a logged change not
@@ -625,9 +635,10 @@ public struct AddTreatmentView: View {
         log(at: d)
     }
 
-    /// What was said waits for a look and a press: *Save* came too soon, or was said (*guárdalo*).
+    /// What was said waits for a look and a press: *Save* came too soon, or was said (*guárdalo*); or it isn't in the form.
     private var check: String? {
         guard setShown == nil, greyed(now()) == nil else { return nil }
+        if voice?.state == .off, voice?.form?.isUnderstood == false { return L10n.t("Saves without that sentence") }
         if voice?.asksToSave == true { return L10n.t("Not saved yet. Check it") }
         return checkFirst ? L10n.t("Check it, then save") : nil
     }
@@ -646,22 +657,24 @@ public struct AddTreatmentView: View {
     }
 }
 
-/// What the voice filled in, to be looked at before *Save*: tinted, and VoiceOver says it.
-private struct BySpeech: ViewModifier {
+/// What the voice filled in, to be looked at before *Save*: tinted, in orange where a warning is about it, and VoiceOver says it.
+private struct BySpeech<S: Shape>: ViewModifier {
     let filled: Bool
-    /// The amount's own time.
-    var time: String?
+    var odd = false
+    let shape: S
+    /// Over a control that has a background of its own.
+    var over = false
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHint(
-                [time, filled ? L10n.t("Filled in by your voice") : nil].compactMap { $0 }.joined(separator: ". ")
-            )
-            .background {
-                if filled {
-                    RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.14)).padding(-3).transition(.opacity)
-                }
-            }
+            .accessibilityHint(filled ? L10n.t("Filled in by your voice") : "")
+            .background { if filled, !over { tint.padding(-3) } }
+            .overlay { if filled, over { tint } }
+    }
+
+    private var tint: some View {
+        shape.fill(odd ? AnyShapeStyle(.orange.opacity(0.2)) : AnyShapeStyle(.tint.opacity(0.14)))
+            .allowsHitTesting(false).transition(.opacity)
     }
 }
 

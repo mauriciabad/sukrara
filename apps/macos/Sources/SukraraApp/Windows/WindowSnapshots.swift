@@ -742,7 +742,8 @@
                 _ name: String, _ said: [String] = [], into fields: TreatmentForm.Fields = .init(),
                 times: [Treatment.Kind: TreatmentForm.When.Pick] = [:],
                 state: TreatmentDictation.State = .off, problem: TreatmentDictation.Problem? = nil,
-                language: String = "es", usual: UsualAmounts = .init(), quick: QuickActions? = nil
+                language: String = "es", usual: UsualAmounts = .init(),
+                quick: QuickActions? = nil, timeOpen: Bool = false
             ) -> (String, AnyView) {
                 let voice = TreatmentDictation(
                     listener: SyntheticListener(), language: language, numbers: L10n.numbers, usual: { usual })
@@ -754,17 +755,21 @@
                     "treatment-voice-\(name)",
                     AnyView(
                         AddTreatmentView(
-                            focus: .rapid, fields: form.fields, when: form.when,
+                            focus: .rapid, fields: form.fields, when: form.when, timeOpen: timeOpen,
                             quiet: { rapid, _, _ in rapid ? L10n.t("Highs quiet for \(Durations.text(60))") : nil },
                             quick: quick, voice: voice, save: { _, _ in }, cancel: {}))
                 )
             }
             let part = PumpCard.Part(kind: .site, look: .set, days: 2)
             let pump = QuickActions(now: { SetNow(offer: SetChoice(), part: part) })
+            let set = QuickActions(now: { SetNow(offer: SetChoice(), part: part) })
+            set.side = .set
             let ten = Array(repeating: 5.0, count: 10)
             return [
-                scene("off"), scene("listening", state: .listening),
+                scene("off"), scene("starting", state: .starting), scene("listening", state: .listening),
                 scene("heard", ["18 de lenta y 4"], state: .listening),
+                scene("finishing", ["18 de lenta y 4 de rápida"], state: .finishing),
+                scene("english", ["I took 18 long-acting and 4 rapid 20 minutes ago"], language: "en"),
                 scene("clear", ["Registra 18 de insulina lenta y 4 de rápida"]),
                 scene("time", ["Hace 20 minutos, 6 de rápida y 45 gramos de hidratos"]),
                 scene("own-time", ["45 gramos ahora y 6 de rápida hace 20 minutos"]),
@@ -775,17 +780,29 @@
                 scene(
                     "own-time-long", ["6 de rápida"], into: .init(long: "18"),
                     times: [.long: .at(TreatmentForm.Day(Date()).adding(-3), minute: 23 * 60 + 10)]),
+                scene("times-open", ["45 gramos ahora y 6 de rápida hace 20 minutos"], timeOpen: true),
                 scene("corrected", ["18 de lenta y 4 de rápida", "ay perdón, 9 de rápida"]),
+                scene(
+                    "long",
+                    [
+                        "Me he puesto 18 de lenta y luego he comido 45 gramos de hidratos con mis amigos en la terraza del bar "
+                            + "de la esquina, que estaba lleno, y me he puesto 6 de rápida"
+                    ]),
                 scene("save", ["18 de lenta y 4 de rápida, guárdalo"]),
                 scene("unclear", ["6 de rápida y 18 de Tokio"]), scene("kind", ["y 18"], into: .init(carbs: "45")),
                 scene("same", ["6 de lenta"], into: .init(rapid: "6")),
                 scene("odd", ["22 de rápida"], usual: .init(rapid: ten, long: Array(repeating: 22, count: 10))),
                 scene("odd-two", ["22 de rápida y 180 gramos"], usual: .init(rapid: ten, carbs: ten)),
+                scene("few", ["6 de rápida y 4 hidratos"]), scene("half", ["4:30 de rápida"]),
                 scene("nothing", problem: .nothingHeard), scene("interrupted", ["4 de rápida"], problem: .interrupted),
+                scene("interrupted-half", ["18 de lenta y 4"], problem: .interrupted),
+                scene("stopped", ["4 de rápida"], problem: .failed), scene("no-microphone", problem: .noMicrophone),
+                scene("download-failed", problem: .downloadFailed, language: "ca"),
+                scene("unavailable", problem: .languageUnavailable, language: "ca"),
                 scene("downloaded", problem: .downloaded, language: "ca"), scene("denied", problem: .microphoneDenied),
                 scene("download", problem: .needsDownload, language: "ca"),
                 scene("downloading", state: .downloading(0.4), language: "ca"),
-                scene("pump", ["9 unidades"], state: .listening, quick: pump),
+                scene("pump", ["9 unidades"], state: .listening, quick: pump), scene("pump-set", quick: set),
             ]
         }
 

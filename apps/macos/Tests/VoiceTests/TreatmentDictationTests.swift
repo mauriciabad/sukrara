@@ -12,7 +12,7 @@ import Testing
     private func dictation(_ listener: SyntheticListener, language: String = "es") -> TreatmentDictation {
         TreatmentDictation(
             listener: listener, language: language, numbers: Locale(identifier: "es_ES"),
-            patience: .init(first: .milliseconds(400), last: .milliseconds(150), reading: .milliseconds(60)))
+            patience: .init(first: .seconds(1), last: .milliseconds(500), reading: .milliseconds(60)))
     }
 
     private func settled(_ d: TreatmentDictation) async throws {
@@ -110,28 +110,34 @@ import Testing
     /// While somebody speaks the form keeps what it had: a sentence is often none for a word or two. What it understands goes in at
     /// once, and what it doesn't is said once the microphone is closed.
     @Test func noFlickerWhileTheySpeak() async throws {
-        let words = [
-            "18 de lenta", "18 de lenta y", "18 de lenta y 4", "18 de lenta y 4 de", "18 de lenta y 4 de rápida",
-        ]
-        let listener = SyntheticListener(words.map { [$0] }, pace: .milliseconds(20))
-        let d = dictation(listener)
-        var seen: [TreatmentForm.Fields] = []
-        d.start(SaidForm(fields: .init(carbs: "30")))
-        while d.state != .off {
-            if let form = d.form {
-                #expect(form.isUnderstood)
-                if form.fields != seen.last { seen.append(form.fields) }
+        let listener = SyntheticListener(), there = TreatmentForm.Fields(carbs: "30")
+        let d = TreatmentDictation(
+            listener: listener, language: "es", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .seconds(60), last: .seconds(60)))
+        let long = TreatmentForm.Fields(long: "18", carbs: "30")
+        func speak(_ steps: [(String, TreatmentForm.Fields)]) async throws {
+            d.start(SaidForm(fields: there))
+            try await until { d.state == .listening }
+            for (words, fields) in steps {
+                listener.hear([words])
+                try await until { d.sentence == words }
+                #expect(d.form?.fields == fields && d.form?.unclear == nil, "\(words)")
             }
-            try await Task.sleep(for: .milliseconds(2))
+            await d.finish()
         }
-        #expect(seen == [.init(long: "18", carbs: "30"), .init(rapid: "4", long: "18", carbs: "30")])
+        let half = [("18", there), ("18 de lenta", long), ("18 de lenta y", long), ("18 de lenta y 4", long)]
+        let both = TreatmentForm.Fields(rapid: "4", long: "18", carbs: "30")
+        try await speak(half + [("18 de lenta y 4 de", long), ("18 de lenta y 4 de rápida", both)])
+        #expect(d.form?.fields == both && d.form?.unclear == nil)
         // the same, and it ends in the middle
-        listener.said = words.prefix(3).map { [$0] }
-        d.start(SaidForm(fields: .init(carbs: "30")))
-        for _ in 0..<2000 where d.sentence != "18 de lenta y 4" { try await Task.sleep(for: .milliseconds(1)) }
-        #expect(d.state == .listening && d.form?.fields == .init(long: "18", carbs: "30") && d.form?.unclear == nil)
-        try await settled(d)
-        #expect(d.form?.fields == .init(carbs: "30") && d.form?.unclear?.why == .kind)
+        try await speak(half)
+        #expect(d.form?.fields == there && d.form?.unclear?.why == .kind)
+    }
+
+    /// `done` came true, waited for 30 s at most: this Mac may be busy.
+    private func until(_ done: () -> Bool) async throws {
+        for _ in 0..<15_000 where !done() { try await Task.sleep(for: .milliseconds(2)) }
+        try #require(done())
     }
 
     /// However it ends in the middle of a sentence, nothing of half a sentence stays without a word about it.
@@ -393,11 +399,10 @@ import Testing
         #expect(d.form?.fields == .init(rapid: "4", long: "18", carbs: "30"))
         d.type("18 de lenta y 4", in: there)
         #expect(d.form?.fields == .init(rapid: "4", long: "18", carbs: "30") && d.form?.unclear == nil)
-        try await Task.sleep(for: .milliseconds(450))
+        try await until { d.form?.unclear != nil }
         #expect(d.form?.fields == there.fields && d.form?.unclear?.why == .kind)
         // Return before that: said at once, and nothing is saved
         d.type("18 de lenta", in: there)
-        try await Task.sleep(for: .milliseconds(100))
         d.type("18 de lenta y", in: there)
         #expect(await !d.maySave(SaidForm(fields: .init(long: "18", carbs: "30"))))
         #expect(d.form?.fields == there.fields && d.form?.isUnderstood == false)
@@ -437,13 +442,20 @@ import Testing
         d.start(SaidForm())
         try await settled(d)
         #expect(!listener.isListening && d.problem == nil)
-        listener.said = [["4 de rápida"]]
-        d.start(SaidForm(fields: .init(carbs: "20")))
-        for _ in 0..<500 where d.state != .listening { try await Task.sleep(for: .milliseconds(1)) }
-        d.pick("es")
-        #expect(d.isOn && d.language == "es" && d.form?.fields == .init(carbs: "20"))
-        try await settled(d)
-        #expect(d.form?.fields == .init(rapid: "4", carbs: "20"))
+        // another language while it listens
+        let other = SyntheticListener()
+        let e = TreatmentDictation(
+            listener: other, language: "ca", numbers: Locale(identifier: "es_ES"),
+            patience: .init(first: .seconds(60), last: .seconds(60)))
+        e.start(SaidForm(fields: .init(carbs: "20")))
+        try await until { e.state == .listening }
+        e.pick("es")
+        #expect(e.isOn && e.language == "es" && e.form?.fields == .init(carbs: "20"))
+        try await until { e.state == .listening }
+        other.hear(["4 de rápida"])
+        try await until { e.sentence == "4 de rápida" }
+        #expect(e.form?.fields == .init(rapid: "4", carbs: "20"))
+        e.cancel()
     }
 
     /// The whole way with Apple's own recogniser, on a Mac that has its Spanish; the sound file is made without a sound:

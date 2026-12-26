@@ -25,7 +25,8 @@ struct DictateButton: View {
         .buttonBorderShape(.capsule)
         .keyboardShortcut("d", modifiers: .command)
         .help("\(name) (⌘D)")
-        .accessibilityLabel(name)
+        // its name says what it does now: as a switch it would say it twice
+        .accessibilityRepresentation { Button(name, action: press) }
         .greyed(greyed)
     }
 }
@@ -41,13 +42,21 @@ struct SaidStrip: View {
     /// Return and Escape in the sentence do what they do in the rest of the form: a field of several lines keeps them.
     let submit: () -> Void
     let escape: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(title).font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if voice.state == .listening {
+                            Image(systemName: "waveform").accessibilityHidden(true)
+                                .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
+                        }
+                        Text(title).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.callout)
+                    .foregroundStyle(voice.state == .listening ? .primary : .secondary)
                     Spacer(minLength: 0)
                     language
                 }
@@ -101,10 +110,20 @@ struct SaidStrip: View {
         let example = SpokenLanguage.example(voice.language)
         return switch voice.state {
         case .starting: L10n.t("One moment…")
-        case .listening where voice.sentence.isEmpty: L10n.t("Listening… \(example)")
+        case .listening where voice.sentence.isEmpty: L10n.t("Listening… Say: “\(example)”")
         case .listening: L10n.t("Listening…")
-        case _ where voice.sentence.isEmpty: L10n.t("Say or type: \(example)")
+        case _ where voice.sentence.isEmpty && !hears: L10n.t("Type, for example: “\(example)”")
+        case _ where voice.sentence.isEmpty: L10n.t("Say or type: “\(example)”")
         default: L10n.t("What you said")
+        }
+    }
+
+    /// It can be spoken to now, as far as is known.
+    private var hears: Bool {
+        if case .downloading = voice.state { return false }
+        return switch voice.problem {
+        case .microphoneDenied, .noMicrophone, .needsDownload, .downloadFailed, .languageUnavailable: false
+        default: true
         }
     }
 
@@ -126,7 +145,7 @@ struct SaidStrip: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Text(verbatim: voice.language.uppercased())
+            Text(verbatim: voice.language.uppercased()).foregroundStyle(.secondary)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -139,9 +158,7 @@ struct SaidStrip: View {
         let name = SpokenLanguage.name(voice.language, in: L10n.locale)
         switch voice.problem {
         case .microphoneDenied:
-            Notice(
-                L10n.t("Sukrara can't use the microphone"), text: L10n.t("You can type the sentence instead.")
-            ) {
+            Notice(L10n.t("Sukrara can't use the microphone")) {
                 Button(L10n.t("Open System Settings…"), action: Self.openMicrophoneSettings)
             }
         case .needsDownload:
@@ -151,11 +168,12 @@ struct SaidStrip: View {
                     L10n.t(
                         "From Apple, once: a few minutes and up to 1 GB. After that this Mac understands it by itself.")
                 )
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 download
             }
         case .downloadFailed: Notice(Self.words(.downloadFailed, language: name)) { download }
         case .downloaded: Text(Self.words(.downloaded, language: name)).foregroundStyle(.secondary)
+        case .failed where !voice.sentence.isEmpty: Notice(Self.stopped)
         case .some(let problem): Notice(Self.words(problem, language: name))
         case nil: EmptyView()
         }
@@ -188,6 +206,9 @@ struct SaidStrip: View {
         }
     }
 
+    /// Something was understood before: another try adds to it.
+    private static var stopped: String { L10n.t("Dictation stopped. Press the microphone to go on") }
+
     private var odd: [String] { Self.odd(voice, spoken: false) }
 
     private static func odd(_ voice: TreatmentDictation, spoken: Bool) -> [String] {
@@ -200,7 +221,14 @@ struct SaidStrip: View {
 
     /// VoiceOver, once the microphone is closed: what the form holds now, or what went wrong.
     static func spoken(_ voice: TreatmentDictation) -> String {
-        let problem = voice.problem.map { words($0, language: SpokenLanguage.name(voice.language, in: L10n.locale)) }
+        let problem = voice.problem.map { problem in
+            switch problem {
+            case .microphoneDenied:
+                words(problem, language: "") + ". " + L10n.t("Open System Settings, or type the sentence")
+            case .failed where !voice.sentence.isEmpty: stopped
+            default: words(problem, language: SpokenLanguage.name(voice.language, in: L10n.locale))
+            }
+        }
         // an alert came, or the recogniser failed: what was understood until then is in the form
         guard let form = voice.form, !voice.sentence.isEmpty else { return problem ?? "" }
         let removed = Treatment.Kind.allCases.filter(form.removed.contains)
@@ -208,9 +236,11 @@ struct SaidStrip: View {
         let amounts = form.fields.amounts.compactMap { kind, amount -> String? in
             guard case .value(let value) = amount, form.filled.contains(kind) else { return nil }
             let text = SaidText.spoken(kind, value)
-            return form.times[kind].map { "\(text), \(WhenButton.inside($0, now: .now))" } ?? text
+            guard !form.times.isEmpty else { return text }
+            return "\(text), \(WhenButton.inside(form.times[kind] ?? form.when.pick, now: .now))"
         }
-        let time = form.when.pick == .now && !form.filledTime ? [] : [WhenButton.label(form.when, now: .now)]
+        let isSaid = form.times.isEmpty && (form.when.pick != .now || form.filledTime)
+        let time = isSaid ? [WhenButton.label(form.when, now: .now)] : []
         let odd = Self.odd(voice, spoken: true)
         let why = form.isUnderstood ? nil : form.unclear.map { SaidText.why($0, language: voice.language) }
         let unsaved = voice.asksToSave ? L10n.t("Not saved yet. Check it") : nil

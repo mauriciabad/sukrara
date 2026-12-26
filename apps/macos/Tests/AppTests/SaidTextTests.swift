@@ -94,10 +94,15 @@ import Testing
         #expect(unknown == SaidText.why(Unclear(why: .unknown, words: "Tokio"), language: "es"))
         for problem in [TreatmentDictation.Problem.interrupted, .failed] {
             let cut = said("4 de rápida", problem)
-            #expect(cut.hasPrefix(SaidStrip.words(problem, language: "")) && cut.contains(SaidText.spoken(.rapid, 4)))
+            #expect(cut.contains(SaidText.spoken(.rapid, 4)) && !cut.hasPrefix(SaidText.spoken(.rapid, 4)))
         }
         voice.show(problem: .nothingHeard)
         #expect(SaidStrip.spoken(voice) == SaidStrip.words(.nothingHeard, language: ""))
+        // two times: each with its amount
+        let twenty = said("45 gramos ahora y 5 de rápida hace 20 minutos")
+        for (kind, amount, time) in [(Treatment.Kind.rapid, 5.0, TreatmentForm.When.Pick.ago(20)), (.carbs, 45, .now)] {
+            #expect(twenty.contains("\(SaidText.spoken(kind, amount)), \(WhenButton.inside(time, now: .now))"))
+        }
         // what a sentence takes away, and *now* once it was said
         voice.type("18 de lenta hace una hora", in: SaidForm())
         let hour = voice.form ?? SaidForm()
@@ -116,5 +121,8 @@ import Testing
         #expect(
             WhenButton.inside(.at(TreatmentForm.Day(nine), minute: 21 * 60), now: now)
                 == yesterday.prefix(1).lowercased() + yesterday.dropFirst())
+        // a day of the week as the language writes it: "Wed 23 Dec", "mié, 23 dic"
+        let day = TreatmentForm.When.Pick.at(TreatmentForm.Day(nine).adding(-2), minute: 60)
+        #expect(WhenButton.inside(day, now: now) == WhenButton.label(.init(day), now: now))
     }
 }
