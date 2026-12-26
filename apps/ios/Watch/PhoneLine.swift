@@ -6,16 +6,28 @@ import Foundation
 
 /// The watch's end of the line to the iPhone, off the main thread.
 nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Sendable {
-    typealias Heard = @Sendable (Data, AgeNote.What) -> Void
+    enum News: Sendable {
+        case message(Data, AgeNote.What)
+        /// Its word on what was pressed, by iOS's queue.
+        case said(Data)
+        /// It can be reached again.
+        case near
+    }
 
     private let queue = DispatchQueue(label: "app.mauri.sukrara.phone", qos: .userInitiated)
     /// Set once, before the session is activated.
-    private var heard: Heard = { _, _ in }
-    /// Those who wait for the session.
-    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var heard: @Sendable (News) -> Void = { _ in }
     private let lock = NSLock()
+    /// Those who wait for the session.
+    private var waiting: [Once<Void>] = []
+    /// What is to lie with iOS and isn't there yet; `.some(nil)` = nothing.
+    private var toLeave: Data??
 
-    func start(_ heard: @escaping Heard) {
+    /// iOS may answer a message twice, or never.
+    private static let patience: TimeInterval = 12
+    private static let start: TimeInterval = 5
+
+    func start(_ heard: @escaping @Sendable (News) -> Void) {
         self.heard = heard
         queue.async { [self] in
             WCSession.default.delegate = self
@@ -25,36 +37,62 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
 
     /// Asks for what stands now: that starts Sukrara on an iPhone that is near, too.
     func ask() async -> WatchModel.Phone {
+        switch await tell(["ask": WatchMessage.version], for: WatchMessage.key) {
+        case .away: return .away
+        case .locked: return .locked
+        case .answer(let data):
+            if let data { heard(.message(data, .answer)) }
+            return .fine
+        }
+    }
+
+    private enum Answer: Sendable {
+        case away, locked
+        /// nil = it had nothing to say.
+        case answer(Data?)
+    }
+
+    private func tell(_ message: [String: any Sendable], for key: String) async -> Answer {
         await ready()
-        let s = WCSession.default
-        guard s.activationState == .activated else { return .away }
-        if s.iOSDeviceNeedsUnlockAfterRebootForReachability { return .locked }
-        guard s.isReachable else { return .away }
         return await withCheckedContinuation { done in
-            // iOS may answer both, or neither
             let once = Once(done)
-            queue.asyncAfter(deadline: .now() + 12) { once.say(.away) }
-            queue.async { [self] in
+            queue.asyncAfter(deadline: .now() + Self.patience) { once.say(.away) }
+            queue.async {
+                let s = WCSession.default
+                guard s.activationState == .activated else { return once.say(.away) }
+                if s.iOSDeviceNeedsUnlockAfterRebootForReachability { return once.say(.locked) }
+                guard s.isReachable else { return once.say(.away) }
                 s.sendMessage(
-                    ["ask": WatchMessage.version],
-                    replyHandler: { [self] in
-                        if let data = $0[WatchMessage.key] as? Data { heard(data, .answer) }
-                        once.say(.fine)
-                    }, errorHandler: { _ in once.say(.away) })
+                    message, replyHandler: { @Sendable reply in once.say(.answer(reply[key] as? Data)) },
+                    errorHandler: { @Sendable _ in once.say(.away) })
             }
         }
     }
 
+    /// Once the session is active, or after some seconds without.
     private func ready() async {
         if WCSession.default.activationState == .activated { return }
-        await withCheckedContinuation { c in
-            let isLate = lock.withLock {
-                if WCSession.default.activationState == .activated { return true }
-                waiting.append(c)
-                return false
-            }
-            if isLate { c.resume() }
+        await withCheckedContinuation { done in
+            let once = Once(done)
+            lock.withLock { waiting.append(once) }
+            queue.asyncAfter(deadline: .now() + Self.start) { once.say(()) }
+            // one that failed is tried again
+            queue.async { WCSession.default.activate() }
         }
+    }
+
+    /// Only the newest parcel lies with iOS: it has all that waits.
+    private func bring() {
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        guard
+            let parcel = lock.withLock({
+                defer { toLeave = nil }
+                return toLeave
+            })
+        else { return }
+        for old in s.outstandingUserInfoTransfers where old.userInfo[WatchParcel.key] != nil { old.cancel() }
+        if let parcel { s.transferUserInfo([WatchParcel.key: parcel]) }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
@@ -62,28 +100,43 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
             defer { waiting = [] }
             return waiting
         }
-        for c in all { c.resume() }
+        for once in all { once.say(()) }
+        queue.async { self.bring() }
     }
 
+    func sessionReachabilityDidChange(_ session: WCSession) { if session.isReachable { heard(.near) } }
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { take(message, .message) }
     func session(_ session: WCSession, didReceiveUserInfo info: [String: Any]) { take(info, .queue) }
 
     private func take(_ envelope: [String: Any], _ what: AgeNote.What) {
-        if let data = envelope[WatchMessage.key] as? Data { heard(data, what) }
+        if let data = envelope[WatchMessage.key] as? Data { heard(.message(data, what)) }
+        if let data = envelope[WatchSaid.key] as? Data { heard(.said(data)) }
     }
 }
 
-nonisolated private final class Once: @unchecked Sendable {
-    private var done: CheckedContinuation<WatchModel.Phone, Never>?
+extension PhoneLine: WatchCarrying {
+    func ask(_ parcel: Data) async -> Data? {
+        if case .answer(let data) = await tell([WatchParcel.key: parcel], for: WatchSaid.key) { data } else { nil }
+    }
+
+    func leave(_ parcel: Data?) {
+        lock.withLock { toLeave = .some(parcel) }
+        queue.async { self.bring() }
+    }
+}
+
+/// Goes on with the first answer only.
+nonisolated private final class Once<Value: Sendable>: @unchecked Sendable {
+    private var done: CheckedContinuation<Value, Never>?
     private let lock = NSLock()
 
-    init(_ done: CheckedContinuation<WatchModel.Phone, Never>) { self.done = done }
+    init(_ done: CheckedContinuation<Value, Never>) { self.done = done }
 
-    func say(_ phone: WatchModel.Phone) {
+    func say(_ value: Value) {
         let done = lock.withLock {
             defer { self.done = nil }
             return self.done
         }
-        done?.resume(returning: phone)
+        done?.resume(returning: value)
     }
 }

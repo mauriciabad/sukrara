@@ -5,6 +5,7 @@ import Foundation
 import OSLog
 import SukraraCore
 import UIKit
+import UserNotifications
 
 /// The real app's one hub and its model. Made when iOS starts the app, with or without a screen.
 final class Live {
@@ -180,6 +181,16 @@ final class Live {
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         WatchLink.shared.counts = { [weak logic] in await logic?.fileDesk?.counted(days: WatchMessage.periods) ?? [] }
+        WatchLink.shared.offers = { [weak model] in model.map(WatchOffer.of) }
+        WatchLink.shared.connect(
+            WatchDesk(
+                app: WatchDesk.App(logic, model), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths,
+                hold: { ThisApp.time.take("watch acts") }
+            ) { id, content in
+                guard let content else { return IPhoneRings.shared.removeDelivered([id]) }
+                let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+                _ = await atMost(PhoneCenter.patience) { await IPhoneRings.shared.add(request) }
+            })
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
         let closed = ClosedNotice(system: IPhoneRings.shared)
         logic.readsAgain = { closed.readsAgain() }

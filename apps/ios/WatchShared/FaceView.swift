@@ -23,7 +23,10 @@ struct FaceView: View {
             shape(card, data)
                 .privacySensitive()
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(look == .dose ? Dose(card, now: now)?.spoken ?? "" : card.spoken(data, .watchFace))
+                .accessibilityLabel(
+                    look == .dose
+                        ? [String(localized: "Log"), Dose(card, now: now)?.spoken].compactMap(\.self).joined(
+                            separator: ". ") : card.spoken(data, .watchFace))
         } else {
             nothing
         }
@@ -256,9 +259,11 @@ private struct DoseRound: View {
                             isTinted ? .primary : Color(cgColor: GlucoseCard.treatmentColor("rapid", dark: true))
                         )
                         .widgetAccentable()
-                    Text(verbatim: dose?.amount ?? GlucoseCard.noValueText)
-                        .font(.system(size: size * 0.31, weight: .semibold))
-                        .padding(.horizontal, size * 0.06)
+                    Group {
+                        if let dose { Text(verbatim: dose.amount) } else { Text("Log") }
+                    }
+                    .font(.system(size: size * 0.31, weight: .semibold))
+                    .padding(.horizontal, size * 0.06)
                     if let dose {
                         Text(verbatim: dose.since).font(.system(size: size * 0.21)).padding(.horizontal, size * 0.12)
                     }

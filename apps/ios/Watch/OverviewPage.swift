@@ -31,6 +31,7 @@ struct OverviewPage: View {
                         Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(
                             horizontal: false, vertical: true)
                     }
+                    if !isDimmed { WaitsHere(model: model) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -40,6 +41,7 @@ struct OverviewPage: View {
         .scenePadding(.horizontal)
         .pageName(Text(verbatim: card.name ?? ""))
         .containerBackground(.black, for: .tabView)
+        .toolbar { if !isDimmed { OverviewFoot(card: card, model: model) } }
     }
 
     /// Why an old value isn't newer, when that is known.

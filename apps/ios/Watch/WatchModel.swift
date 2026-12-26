@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import Observation
+import SukraraCore
 import SukraraGraph
+import WatchKit
 import WidgetKit
 
 /// What the watch shows: the last message, and how it stands with the iPhone.
@@ -22,9 +24,24 @@ final class WatchModel {
     var page = WatchPage.overview
     /// The graph's own page is open.
     var looksBack = false
+    /// Logging, or an answer that is asked for, over the pages.
+    var sheet: WatchSheet?
+    /// The carbs of the last tap at a low.
+    private var tapped: WatchOneTap? = UserDefaults.standard.data(forKey: WatchModel.tappedKey).flatMap {
+        try? JSONDecoder().decode(WatchOneTap.self, from: $0)
+    }
+    {
+        didSet {
+            UserDefaults.standard.set(tapped.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.tappedKey)
+        }
+    }
+    private static let tappedKey = "oneTap"
+    @ObservationIgnored private var tappedAt = Date.distantPast
 
     @ObservationIgnored private let box: WatchBox
     @ObservationIgnored private let line: PhoneLine?
+    /// What is pressed here for the iPhone to do.
+    let post: WatchPost
 
     static let atLaunch: WatchModel = {
         #if DEBUG
@@ -38,8 +55,16 @@ final class WatchModel {
         read = box.read()
         let line = PhoneLine()
         self.line = line
-        line.start { [weak self] data, what in
-            Task { @MainActor [weak self] in self?.take(data, what) }
+        post = WatchPost(file: WatchOutboxFile(folder: box.folder), line: line)
+        post.changed = { WidgetCenter.shared.reloadAllTimelines() }
+        line.start { [weak self] news in
+            Task { @MainActor [weak self] in
+                switch news {
+                case .message(let data, let what): self?.take(data, what)
+                case .said(let data): self?.post.hear(data, atOnce: false)
+                case .near: await self?.look()
+                }
+            }
         }
     }
 
@@ -47,13 +72,72 @@ final class WatchModel {
         init(example: WatchScene) {
             box = WatchBox(folder: nil)
             line = nil
+            post = WatchPost(example: example.box)
+            tapped = example.tapped
             read = example.read
-            phone = example == .away ? .away : .fine
+            phone = example == .away || example == .kept ? .away : .fine
         }
     #endif
 
-    private var reading: TimeInterval? {
-        if case .message(let m) = read { m.card?.data.latest?.t } else { nil }
+    var message: WatchMessage? {
+        if case .message(let m) = read { m } else { nil }
+    }
+
+    /// The card with what was pressed here already on it.
+    var card: WidgetSnapshot? { message?.shown(post.box) }
+
+    var marks: [GraphMark] { card?.data.marks ?? [] }
+
+    private var reading: TimeInterval? { message?.card?.data.latest?.t }
+
+    // MARK: logging
+
+    /// By the iPhone's clock, epoch s.
+    var now: Int64 { Int64(post.box.theirs(.now)) }
+    var whose: String? { message?.log?.whose }
+    var canLog: Bool { message?.log.map { $0.no == nil } ?? false }
+
+    /// Why the entry `id` can't be changed; nil = it can.
+    func lock(_ id: String) -> String? {
+        if post.box.isWaitingDose(id) { return nil }
+        if !canLog { return WatchWords.why(message?.log?.no ?? .noSource) }
+        return message?.log?.fixed.contains(id) ?? false
+            ? String(localized: "Someone else logged it, or it comes from your pump or Nightscout. Change it there")
+            : nil
+    }
+
+    /// `isNow`: the moment of the press counts, not the one the page was drawn at. nil = it couldn't be kept.
+    func log(_ entry: WatchAct.Entry, isNow: Bool) -> WatchStep? {
+        let id = isNow ? post.log(entry.k, entry.a, whose: whose) : post.press(.log(entry), whose: whose)
+        return id.map { WatchStep(did: .logged, act: $0, entry: entry, back: .act($0)) }
+    }
+
+    func delete(_ id: String, _ was: WatchAct.Entry) -> WatchStep? {
+        post.delete(id, was: was, whose: whose).map { WatchStep(did: .deleted, act: $0.act, entry: was, back: $0.back) }
+    }
+
+    func oneTapOffer(_ card: WidgetSnapshot, at date: Date) -> WatchOneTap.Offer {
+        WatchOneTap.offer(
+            tapped, log: message?.log, isLow: card.data(at: date).alerts.status == .needed(.low), marks: marks,
+            now: post.box.theirs(date))
+    }
+
+    func oneTap(_ grams: Double) {
+        guard WatchForm.near(.carbs, at: TimeInterval(now), marks: marks) == nil else { return sheet = .sure(grams) }
+        guard let step = log(.init(k: .carbs, a: grams, t: now), isNow: true) else { return sheet = .notKept }
+        remember(step)
+        WKInterfaceDevice.current().play(.success)
+    }
+    func remember(_ step: WatchStep) {
+        tappedAt = .now
+        tapped = step.act.map { WatchOneTap(id: $0, a: step.entry.a, at: TimeInterval(step.entry.t)) }
+    }
+
+    func undoOneTap(_ last: WatchOneTap) {
+        guard Date.now.timeIntervalSince(tappedAt) > WatchForm.secondTap else { return }
+        guard post.undo(last.id, whose: whose) else { return sheet = .notKept }
+        tapped = nil
+        WKInterfaceDevice.current().play(.click)
     }
 
     /// The person opened it: the iPhone is asked at once, whatever is here.
@@ -62,15 +146,27 @@ final class WatchModel {
         Task { await look() }
     }
 
-    /// Asks the iPhone for what stands now.
+    /// Asks the iPhone for what stands now, and sends what waits.
     func look() async {
         guard let line else { return }
+        async let sent: Void = post.send()
         phone = await line.ask()
+        await sent
     }
+
+    /// While the app is open: what waits is sent again and again.
+    func tend() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.again)
+            if !Task.isCancelled, !post.box.waiting.isEmpty { await post.send() }
+        }
+    }
+    private static let again: Duration = .seconds(20)
 
     private func take(_ data: Data, _ what: AgeNote.What) {
         guard box.keep(data) else { return }
         read = box.read()
+        if let message { post.hear(message, atOnce: what != .queue) }
         phone = .fine
         AgeNote.app(box).add(what, reading: reading)
         WidgetCenter.shared.reloadAllTimelines()

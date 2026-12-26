@@ -138,6 +138,8 @@ private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: 1_798_243_
         let mine = try #require(formats.first { $0["format"] as? String == "apple-watch" })
         #expect(mine["version"] as? Int == WatchMessage.version)
         #expect((mine["frozen"] as? [String: Any])?["key"] as? String == WatchMessage.key)
+        #expect((mine["frozen"] as? [String: Any])?["acts"] as? String == WatchParcel.key)
+        #expect((mine["frozen"] as? [String: Any])?["said"] as? String == WatchSaid.key)
         #expect(try message().packed().first == UInt8(WatchMessage.version))
     }
 

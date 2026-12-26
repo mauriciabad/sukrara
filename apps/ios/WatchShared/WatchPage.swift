@@ -4,7 +4,4 @@
 /// The watch app's pages, one turn of the crown apart.
 nonisolated enum WatchPage: String, CaseIterable, Sendable {
     case overview, report, treatments
-
-    /// A complication that is about treatments opens there.
-    static let treatmentsLink = "sukrara://treatments"
 }

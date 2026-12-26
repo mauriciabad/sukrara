@@ -333,6 +333,9 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
   `epoch` (always 0; docs/60 §4). `WatchLine` is the one owner of `WCSession`, on a queue of its own, told after the alerts and the
   widgets. Never `updateApplicationContext`: it blocked other glucose apps' main threads until iOS ended them. Doubles become `Int64`
   there, never `Int`: Series 6 to 8 count in 32 bits, and no simulator shows it.
+  What is pressed on the watch goes the other way (`acts`, answered by `said`): `WatchPost` writes it to the watch's disk (`WatchOutbox`), asks
+  the iPhone straight and leaves a copy with `transferUserInfo`; `WatchDesk` on the iPhone does each act once, by its id, through `AppModel`,
+  and writes down what it did (`watch-acts.json`). A new sort of act is a case of `WatchAct.What`.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
 - **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
   under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.

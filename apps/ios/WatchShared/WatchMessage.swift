@@ -23,6 +23,8 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
     var card: WidgetSnapshot?
     /// The report's periods, in days, counted over all that is kept on the iPhone.
     var report: [GlucoseReport.Counted] = []
+    /// What can be logged from the watch, and whose log it is; nil = nobody's.
+    var log: WatchLogging?
 
     /// The report's periods on the wrist.
     static let periods = [1, 7, 14, 90]
@@ -52,6 +54,14 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
             if small.count < Self.most { return Data([UInt8(Self.version)]) + small }
         }
         throw Failure.tooLarge
+    }
+
+    /// The card with what was pressed on the watch and isn't in it yet.
+    func shown(_ box: WatchOutbox) -> WidgetSnapshot? {
+        guard var shown = card else { return nil }
+        let marks = box.shown(on: shown.data.marks, whose: log?.whose)
+        shown.data.marks = marks
+        return shown
     }
 
     enum Read: Equatable, Sendable {

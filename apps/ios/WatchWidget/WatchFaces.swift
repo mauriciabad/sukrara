@@ -26,11 +26,21 @@ struct FaceProvider: TimelineProvider {
     func placeholder(in context: Context) -> FaceEntry { FaceEntry(date: .now, read: nil) }
 
     func getSnapshot(in context: Context, completion: @escaping (FaceEntry) -> Void) {
-        completion(FaceEntry(date: .now, read: WatchBox.shared.read()))
+        completion(FaceEntry(date: .now, read: Self.read()))
+    }
+
+    /// With what was logged on the watch and the iPhone doesn't have yet: the last dose is never an older one.
+    private static func read() -> WatchMessage.Read? {
+        let read = WatchBox.shared.read()
+        guard case .message(var m)? = read, let box = WatchOutboxFile(folder: WatchBox.shared.folder).look() else {
+            return read
+        }
+        m.card = m.shown(box)
+        return .message(m)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FaceEntry>) -> Void) {
-        let read = WatchBox.shared.read()
+        let read = Self.read()
         var card: WidgetSnapshot?
         if case .message(let m) = read { card = m.card }
         AgeNote.face().add(.face, reading: card?.data.latest?.t)
@@ -51,7 +61,7 @@ private struct Face: View {
     var body: some View {
         FaceView(look: look, family: family, read: entry.read, now: entry.date, isTinted: mode != .fullColor)
             .containerBackground(.black, for: .widget)
-            .widgetURL(URL(string: look == .dose ? WatchPage.treatmentsLink : SukraraIDs.Link.panel))
+            .widgetURL(URL(string: look == .dose ? SukraraIDs.Link.newTreatment : SukraraIDs.Link.panel))
     }
 }
 
@@ -91,8 +101,8 @@ struct ValueFace: Widget {
 struct DoseFace: Widget {
     var body: some WidgetConfiguration {
         configuration(.dose)
-            .configurationDisplayName("Last Dose")
-            .description("Your last rapid insulin, and how long ago.")
+            .configurationDisplayName("Log")
+            .description("Your last rapid insulin and how long ago. A tap logs carbs or insulin.")
             .supportedFamilies([.accessoryCircular])
     }
 }

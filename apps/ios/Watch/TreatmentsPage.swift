@@ -5,11 +5,11 @@ import SukraraCore
 import SukraraGraph
 import SwiftUI
 
-/// What was logged in the last 24 hours, the newest first.
+/// What was logged in the last 24 hours, the newest first, with what waits on the watch. A tap opens an entry to change it; a swipe
+/// to the left edits or deletes it.
 struct TreatmentsPage: View {
     let card: WidgetSnapshot
-    @Environment(\.displayScale) private var scale
-    @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 26
+    @Environment(WatchModel.self) private var model
 
     var body: some View {
         TimelineView(.everyMinute) { time in
@@ -17,23 +17,48 @@ struct TreatmentsPage: View {
             let marks = card.data.marks.filter { $0.t > now - 86_400 && $0.t <= now + 60 }.sorted { $0.t > $1.t }
             List {
                 ForEach(marks, id: \.id) { mark in
-                    HStack(spacing: 10) {
-                        if let image = GlucoseCard.treatmentBadge(kind: mark.k, size: badge, scale: scale, dark: true) {
-                            Image(decorative: image, scale: scale)
+                    if let entry = WatchAct.Entry(mark) {
+                        Button {
+                            model.sheet = .entry(mark.id)
+                        } label: {
+                            row(mark, now)
                         }
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(verbatim: Self.name(mark)).lineLimit(3)
-                            Text(verbatim: GlucoseCard.spokenTime(mark.t, now: now)).font(.footnote).foregroundStyle(
-                                .secondary)
+                        .swipeActions(edge: .trailing) {
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(mark.id, entry) }
+                            Button("Edit", systemImage: "pencil") { model.sheet = .entry(mark.id) }
                         }
+                    } else {
+                        row(mark, now)
                     }
-                    .accessibilityElement(children: .combine)
                 }
                 if marks.isEmpty { Text("Nothing logged").foregroundStyle(.secondary) }
             }
         }
         .pageName(Text("Last 24 hours"))
         .containerBackground(.black, for: .tabView)
+    }
+
+    /// One that can't be changed here says why, on its page.
+    private func delete(_ id: String, _ entry: WatchAct.Entry) {
+        if model.lock(id) != nil { return model.sheet = .entry(id) }
+        model.sheet = model.delete(id, entry).map(WatchSheet.after) ?? .notKept
+    }
+
+    private func row(_ mark: GraphMark, _ now: TimeInterval) -> some View {
+        HStack(spacing: 10) {
+            KindBadge(kind: mark.k)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: Self.name(mark)).lineLimit(3)
+                Group {
+                    Text(verbatim: GlucoseCard.spokenTime(mark.t, now: now))
+                    if model.phone != .fine, model.post.box.pending.contains(mark.id) {
+                        Text("Not on your iPhone yet")
+                    }
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// "40g carbs", "3.5u rapid", a note's own words.
