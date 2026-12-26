@@ -50,28 +50,17 @@ static __attribute__((noinline)) void line_of(const Row *r) {
       snprintf(l->text, sizeof l->text, "%s, %s", item_amount(it), clock_text(it->at));
       break;
     }
-    case ROW_LOST: {
-      static SkItem it;
-      it.k = o->lost[r->i].k;
-      memcpy(it.amount, o->lost[r->i].amount, sizeof it.amount);
-      l->kind = it.k;
-      title = with(T(S_NOT_LOGGED), item_amount(&it));
-      snprintf(l->text, sizeof l->text, "%s", clock_text(o->lost[r->i].at));
-      break;
-    }
+    case ROW_LOST:
     case ROW_WAITS: {
-      const SkItem *it = &o->items[r->i];
+      bool yet = r->what == ROW_WAITS;
+      const SkItem *it = yet ? &o->items[r->i] : st_lost(r->i);
       if (it->what == SK_ASK_ENTRY) {
         l->kind = it->k;
-        title = with(T(S_NOT_LOGGED_YET), item_amount(it));
-      } else if (it->what == SK_ASK_UNDO) {
-        l->icon = I_UNDO;
-        title = T(NOT_UNDONE_YET);
       } else {
-        l->icon = ends(it) ? I_BELL : I_OFF;
-        title = ends(it) ? T(NOT_UNMUTED_YET) : T(NOT_MUTED_YET);
+        l->icon = it->what == SK_ASK_UNDO ? I_UNDO : ends(it) ? I_BELL : I_OFF;
       }
-      snprintf(l->text, sizeof l->text, BIG ? T(S_WAITS_FOR_THE_PHONE) : T(S_WAITING), clock_text(it->at));
+      title = not_done_row(it, yet);
+      snprintf(l->text, sizeof l->text, !yet ? "%s" : BIG ? T(S_WAITS_FOR_THE_PHONE) : T(S_WAITING), clock_text(it->at));
       break;
     }
     case ROW_KIND:
@@ -286,30 +275,25 @@ static struct {
 
 static __attribute__((noinline)) void answer(void) {
   const SkItem *it = &st.it;
-  static SkItem gone;
+  bool mute = it->what == SK_ASK_MUTE, on = mute && ends(it);
   s_a.ground = PAPER;
   s_a.ink = INK;
   s_a.nub = -1;
   s_a.left = 0;
   s_a.what = s_a.more = NULL;
   if (st_top() == LOST) {
-    const SkOutbox *o = pb_outbox();
     s_a.icon = I_CROSS;
-    s_a.title = T(NOT_LOGGED);
-    if (st.said >= o->lost_n) {
+    s_a.title = not_done(it, false);
+    if (st.said == SK_NOTHING) {
       s_a.more = T(TOO_MANY_ARE_WAITING_FOR_YOUR_PHONE);
       return;
     }
-    const SkLost *l = &o->lost[st.said];
-    gone.k = l->k;
-    memcpy(gone.amount, l->amount, sizeof gone.amount);
     static char b[40];
-    snprintf(b, sizeof b, "%s, %s", kind_with(l->k, item_amount(&gone)), clock_text(l->at));
+    snprintf(b, sizeof b, "%s, %s", mute ? of_side(it->side, SK_W_ALL, SK_W_LOWS, SK_W_HIGHS) : kind_with(it->k, item_amount(it)), clock_text(it->at));
     s_a.what = b;
-    s_a.more = l->why == SK_SAID_OFF ? T(THIS_PHONE_CAN_T_ADD_TREATMENTS) : T(LOG_WHAT_S_MISSING_ON_YOUR_PHONE);
+    s_a.more = it->what != SK_ASK_ENTRY ? T(NOTHING_HAS_CHANGED) : st.said == SK_SAID_OFF ? T(THIS_PHONE_CAN_T_ADD_TREATMENTS) : T(LOG_WHAT_S_MISSING_ON_YOUR_PHONE);
     return;
   }
-  bool mute = it->what == SK_ASK_MUTE, on = mute && ends(it);
   if (st_top() == WAITS) {
     static char b[40];
     bool update = it->wait == SK_WAIT_UPDATE;
@@ -330,13 +314,8 @@ static __attribute__((noinline)) void answer(void) {
     }
     return;
   }
-  bool did = st.said == SK_SAID_STORED || st.said == SK_SAID_KNOWN || st.said == SK_SAID_DONE;
   int left = 100 - (int)((st_ms() - st.since) * 100 / UNDO_MS);
-  if (!did) {
-    s_a.icon = I_CROSS;
-    s_a.title = !mute ? T(NOT_UNDONE) : on ? T(NOT_UNMUTED) : T(NOT_MUTED);
-    s_a.what = mute ? T(NOTHING_HAS_CHANGED) : with(T(S_IS_STILL_LOGGED), item_amount(it));
-  } else if (it->what == SK_ASK_ENTRY) {
+  if (it->what == SK_ASK_ENTRY) {
     const SkUsual *u = st_usual(it->k);
     s_a.icon = I_CHECK;
     s_a.title = T(LOGGED);

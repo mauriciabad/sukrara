@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The app's screens and buttons (app/src/c/state.c) walked as a person does, over the real link, outbox and ring: what a press leads
-// to, what the phone's answer changes, and that nothing says *logged* or *muted* before it.
-#include "../app/src/c/state.h"
+// to, what the phone's answer changes, and that nothing says *logged* or *muted* before it; and the words that each screen then draws.
+#include "../app/src/c/draw.h"
 
 #include <stdio.h>
 
@@ -17,6 +17,32 @@ static void is(const char *what, int32_t got, int32_t want) {
   if (got == want) return;
   s_wrong++;
   printf("%s: %d, wanted %d\n", what, (int)got, (int)want);
+}
+// what the screen says now, in one of its texts
+static void says(const char *what, const char *text) {
+  watch_said[0] = 0;
+  view_update();
+  switch (st_top()) {
+    case NOW:
+      if (view.other || view.state == V_WAITING || view.state == V_NO_SENSOR) {
+        screen_page();
+      } else {
+        screen_now();
+      }
+      break;
+    case LIST:
+      screen_list();
+      break;
+    case REST:
+      screen_rest();
+      break;
+    default:
+      screen_answer();
+  }
+  s_checks++;
+  if (strstr(watch_said, text)) return;
+  s_wrong++;
+  printf("%s: wanted \"%s\", it says %s\n", what, text, watch_said);
 }
 #define ON(what, screen) is(what, st_top(), screen)
 
@@ -83,13 +109,16 @@ static void presses(const char *keys) { // U S D B; L = Select held until it log
     runs(50);
   }
 }
+static void walks_to(int at) {
+  for (int i = 0; i < ROWS_MOST && st.sel != at; i++) presses(st.sel < at ? "D" : "U");
+  is("on the row", st.sel, at);
+}
 static void logs(uint8_t kind) { // from the glucose, held until it goes
   presses("S");
   static Row r[ROWS_MOST];
   int n = st_rows(r), at = 0;
   while (at < n - 1 && !(r[at].what == ROW_KIND && r[at].i == kind)) at++;
-  while (st.sel < at) presses("D");
-  while (st.sel > at) presses("U");
+  walks_to(at);
   presses("SL");
 }
 static int row_of(uint8_t what) {
@@ -103,8 +132,7 @@ static int row_of(uint8_t what) {
 static void chooses(uint8_t what) {
   int at = row_of(what);
   is("the row is there", at >= 0, true);
-  while (st.sel < at) presses("D");
-  while (st.sel > at) presses("U");
+  walks_to(at);
 }
 
 // A dose goes only when Select stayed down for the whole hold, whatever happens to the clock, the app or the button meanwhile.
@@ -229,6 +257,119 @@ static void lost_answers(void) {
   is("nothing left", st_top() == NOW && pb_outbox()->n == 0, true);
 }
 
+// What wasn't done is said once, when somebody looks, whatever it was
+static void not_done_is_said(void) {
+  watch_empty();
+  watch_goes(true);
+  opens(false);
+  payload(NULL);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("SS");
+  says("a mute that waits", "Not muted yet");
+  presses("B");
+  pb_link_close();
+  watch_clock += SK_MUTE_LATE_S + 60; // the app closed meanwhile
+  opens(false);
+  ON("opened again", NOW);
+  pb_link_tick(watch_clock);
+  ON("it gave up: said, though its screen isn't open", LOST);
+  says("which", "Not muted");
+  says("and when", "All, ");
+  says("and what follows", "Nothing has changed");
+  runs(1100);
+  presses("B");
+  is("seen: no more of it", st_top() == NOW && pb_outbox()->lost_n == 0, true);
+
+  // refused while they look at something else, an alert too
+  watch_goes(false);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("SSB");
+  answers(SK_SAID_WHEN);
+  ON("refused: said on Now", LOST);
+  opens(false);
+  is("not yet seen: again when the app opens", st_top() == LOST && st.it.what == SK_ASK_MUTE, true);
+  runs(1100);
+  presses("B");
+  logs(SK_ENTRY_K_RAPID);
+  answers(SK_SAID_STORED);
+  presses("SB");
+  uint8_t id[16];
+  memcpy(id, st.it.id, 16);
+  st_rang(1 << SK_RING_K_LOW);
+  answers(SK_SAID_OFF);
+  ON("an undo refused under an alert is said once that is over", LOST);
+  says("which", "Not undone");
+  runs(1100);
+  lists(id);
+  ON("a list with that entry isn't its undo", LOST);
+  presses("B");
+  ON("seen", NOW);
+
+  // a dose comes before a mute
+  presses("S");
+  chooses(ROW_KIND);
+  presses("SLB");
+  uint8_t dose[16];
+  memcpy(dose, st.it.id, 16);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("SSB");
+  uint8_t mute[16];
+  memcpy(mute, st.it.id, 16);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("S");
+  memcpy(st.it.id, dose, 16);
+  answers(SK_SAID_OFF);
+  memcpy(st.it.id, mute, 16);
+  answers(SK_SAID_WHEN);
+  ON("nothing comes over what they are at", MUTE);
+  opens(false);
+  is("the dose first", st_top() == LOST && st.it.what == SK_ASK_ENTRY, true);
+  lists(dose);
+  ON("and it goes when the phone's log has it after all", NOW);
+  is("the mute is in the list", row_of(ROW_LOST), 0);
+  presses("S");
+  says("by its name", "Not muted");
+  presses("SB");
+
+  // 16 wait: one more is refused by its own name
+  watch_goes(true);
+  while (pb_outbox()->n < SK_OUTBOX_MOST) pb_send_entry(SK_ENTRY_K_CARBS, 50, watch_clock);
+  presses("S");
+  chooses(ROW_MUTE_ALL);
+  presses("SS");
+  is("no room for a mute", st_top() == LOST && st.said == SK_NOTHING, true);
+  says("it is the mute that isn't done", "Not muted");
+  says("and why", "Too many are waiting");
+  presses("B");
+  watch_empty();
+  watch_goes(false);
+}
+
+// The first Pebble: every button ends what vibrates, and does its own thing
+static void one_page(void) {
+  static const int buttons[] = {1, -1, 0};
+  pb_link_close();
+  watch_empty();
+  pb_send_open(st_told);
+  pb_link_open(SK_PROFILE_FACE, st_changed);
+  runs(1000);
+  for (int i = 0; i < 3; i++) {
+    int asked = watch_asked;
+    pb_ring_announce(&(SkAnnounce){.kinds = 1 << SK_RING_K_VERY_LOW, .repeats = true});
+    is("it goes on", pb_ring_repeats(), true);
+    one_press(buttons[i]);
+    is("a button of the first Pebble ends the vibration", pb_ring_repeats(), false);
+    runs(50);
+    is("Select asks the phone, the others don't", watch_asked > asked, !buttons[i]);
+    is("the hours", g_hours, i ? 2 : 3);
+  }
+  g_hours = 3;
+}
+
 int main(void) {
   s_n = sk_keyed(s_p);
   memcpy(&watch_clock, s_p + 2, 4);
@@ -350,6 +491,10 @@ int main(void) {
 
   holds();
   lost_answers();
+  not_done_is_said();
+  one_page();
+  opens(false);
+  payload(NULL);
 
   // an alert, of a case that rings: over whatever is there, and gone when it is over
   static uint8_t calm[SK_MESSAGE];
@@ -429,6 +574,18 @@ int main(void) {
       presses(under[u].to == PEN ? "S" : "B");
       is("and nothing is left", st_top() == NOW && pb_outbox()->n == 0 && pb_outbox()->lost_n == 0, true);
     }
+
+    presses("S");
+    chooses(ROW_MUTE_ALL);
+    presses("SSB");
+    st_rang(ring[0]);
+    answers(SK_SAID_WHEN);
+    ON("a mute refused under an alert waits for its turn", ALERT);
+    runs(1100);
+    presses("B");
+    ON("then it is said", LOST);
+    runs(1100);
+    presses("B");
 
     opens(true);
     payload(ring);

@@ -121,6 +121,21 @@ static void writes(const uint8_t *payload, uint16_t n) {
   watch_runs(50);
   is("nor does the phone's coming back send it", watch_out[1] != SK_ASK_MUTE && pb_outbox()->n == 0, true);
 
+  // one that went out: the phone may have done it and its answer was lost, so it is asked under the same id before it is given up
+  opens();
+  memcpy(id, pb_send_mute(SK_MUTE_DO_MUTE, SK_MUTE_SIDE_LOW, 30)->id, 16);
+  watch_runs(50);
+  watch_clock += SK_MUTE_LATE_S + 1;
+  s_told = 0;
+  opens();
+  watch_runs(50);
+  is("opened later: asked about", s_told == 0 && watch_out[1] == SK_ASK_MUTE && !memcmp(watch_out + 2, id, 16), true);
+  pb_link_tick(watch_clock);
+  is("and waited for", s_told, 0);
+  answers(id, SK_SAID_KNOWN);
+  is("done, then", s_told == 1 && s_note.said == SK_SAID_KNOWN && pb_outbox()->lost_n == 2, true); // the two from above, not this one
+  while (pb_outbox()->lost_n) pb_send_seen(0);
+
   // a full storage: the payload makes room for a dose
   watch_full = false;
   opens();

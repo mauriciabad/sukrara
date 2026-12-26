@@ -33,7 +33,7 @@ know stops the generator. How the payload travels as bytes: *The packed form* in
 `test/run.sh` needs a C compiler and Node, no Pebble: it checks the generated files, runs every case, cuts every message at
 every byte, damages 660,000 of them under the address and undefined-behaviour checks, and runs the plugin's script. `test/watch/`
 stands in for the watch (its clock, storage, radio and buttons), so the app's own code runs over it: `test/link.c` the link, the storage,
-`pb_send` and `pb_ring`'s vibration; `test/screens.c` the app's screens, button by button. Not there: the drawing and the tones.
+`pb_send` and `pb_ring`'s vibration; `test/screens.c` the app's screens, button by button, with the words each then draws (`watch/draws.c`). Not there: how it looks, and the tones.
 
 ## One seam
 
@@ -52,7 +52,7 @@ What it does, with every state and its way out: [FEATURES.md](../../docs/FEATURE
 | `view.c` | what there is to say now, from the payload and the outbox; the graph; the signs beside the buttons |
 | `pages.c` | *Now*, *Graph*, *Time in range*, *Averages*, the pages with nothing to show, the QR code (`qr.h`) |
 | `acts.c` | the list, the amount and its hold, the phone's answers, mute, the alert |
-| `main.c` | the window: clicks, touch, what moves, the line in the watch's list of apps; and the first Pebble's one page |
+| `main.c` | the window: clicks, touch, what moves, the line in the watch's list of apps; `one.c`: the first Pebble's buttons |
 
 `SK_PROFILES & 2` is what the first Pebble leaves out. One function per screen and no deep calls: the 64 KB watches have 2 KB of stack.
 

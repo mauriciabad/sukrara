@@ -51,10 +51,18 @@ void sk_outbox_seen(SkOutbox *o, int i) {
   memmove(&o->lost[i], &o->lost[i + 1], (o->lost_n - i) * sizeof o->lost[0]);
 }
 
-// [it] leaves without being in the log
+// [it] leaves without being done
 static void lose(SkOutbox *o, const SkItem *it, uint8_t why) {
-  if (o->lost_n >= SK_LOST_MOST) sk_outbox_seen(o, 0);
+  if (o->lost_n >= SK_LOST_MOST) { // the oldest makes room, but no dose for a mute
+    int i = 0;
+    while (i < o->lost_n && o->lost[i].what == SK_ASK_ENTRY) i++;
+    if (i == o->lost_n && it->what != SK_ASK_ENTRY) return;
+    sk_outbox_seen(o, i < o->lost_n ? i : 0);
+  }
   SkLost *l = &o->lost[o->lost_n++];
+  l->what = it->what;
+  l->act = it->act;
+  l->side = it->side;
   l->k = it->k;
   l->why = why;
   l->at = it->at;
@@ -109,7 +117,7 @@ bool sk_outbox_received(SkOutbox *o, const SkPayload *p, SkRead how, int32_t now
     changed = true;
   }
   for (int i = o->lost_n - 1; i >= 0; i--) { // logged after all, on the phone
-    if (!logged(p, o->lost[i].id)) continue;
+    if (o->lost[i].what != SK_ASK_ENTRY || !logged(p, o->lost[i].id)) continue;
     sk_outbox_seen(o, i);
     changed = true;
   }
@@ -213,11 +221,12 @@ bool sk_outbox_cancel(SkOutbox *o, const uint8_t id[16], int32_t now, uint32_t s
   return false;
 }
 
-bool sk_outbox_expire(SkOutbox *o, int32_t now, SkNote *note) {
+bool sk_outbox_expire(SkOutbox *o, int32_t now, bool went, SkNote *note) {
   for (int i = 0; i < o->n; i++) {
-    if (!silences(&o->items[i]) || now - o->items[i].pressed <= SK_MUTE_LATE_S) continue;
+    if (!silences(&o->items[i]) || now - o->items[i].pressed <= SK_MUTE_LATE_S || (o->items[i].sent && !went)) continue;
     note->said = SK_SAID_WHEN;
     note->it = o->items[i];
+    lose(o, &note->it, SK_SAID_WHEN);
     drop(o, i);
     return true;
   }
@@ -373,7 +382,7 @@ bool sk_outbox_answer(SkOutbox *o, const uint8_t *b, uint16_t n, int32_t now, Sk
   drop(o, i);
   // an undo of what is deleted already, or never arrived, is done
   if (said == SK_SAID_GONE || said == SK_SAID_UNKNOWN) said = SK_SAID_DONE;
-  if (note->it.what == SK_ASK_ENTRY && said != SK_SAID_STORED && said != SK_SAID_KNOWN) lose(o, &note->it, said);
+  if (said != SK_SAID_STORED && said != SK_SAID_KNOWN && said != SK_SAID_DONE) lose(o, &note->it, said);
   note->said = said;
   return true;
 }

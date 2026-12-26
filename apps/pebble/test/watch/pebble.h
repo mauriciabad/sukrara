@@ -76,3 +76,7 @@ const char *i18n_get_system_locale(void);
 bool clock_is_24h_style(void);
 struct tm *watch_localtime(const time_t *t);
 #define localtime(t) watch_localtime(t)
+
+#ifdef WATCH_DRAWS
+#include "draws.h"
+#endif

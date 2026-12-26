@@ -15,7 +15,7 @@ ${CC:-cc} -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-deprecated-declarations -
 "$out/check"
 "$here/test/watch.sh" "$out/link" "$here"/gen/sk_cases.c "$here/test/link.c"
 "$out/link"
-"$here/test/watch.sh" "$out/screens" "$here/gen/sk_cases.c" "$here/app/src/c/state.c" "$here/test/screens.c"
+"$here/test/watch.sh" "$out/screens" -DWATCH_DRAWS "$here/gen/sk_cases.c" "$here/app/src/c/state.c" "$here/app/src/c/one.c" "$here/app/src/c/view.c" "$here/app/src/c/acts.c" "$here/app/src/c/pages.c" "$here/test/watch/draws.c" "$here/test/screens.c"
 "$out/screens"
 "$here/test/watch.sh" "$out/say" "$here/test/say.c"
 "$out/say"

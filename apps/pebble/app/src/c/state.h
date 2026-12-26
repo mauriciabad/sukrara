@@ -47,7 +47,7 @@ typedef struct {
   uint32_t held;   // since when, ms: for the picture alone
   // the answers: what goes, waits or is done
   SkItem it;
-  uint8_t said;    // DONE: SK_SAID_…
+  uint8_t said;    // DONE, LOST: SK_SAID_…; SK_NOTHING: there was no room for it in the outbox
   bool gone;       // DONE: taken back before it went out
   // the mute
   uint8_t side, length;
@@ -57,6 +57,7 @@ typedef struct {
   uint8_t kinds, left; // what rings; what the person has already left
   bool by_phone;   // the phone opened the app for an alert: it closes when that is over
   bool touched, exit;
+  bool news;       // something to say that came while they were at something else
 } State;
 extern State st;
 
@@ -81,5 +82,7 @@ const SkUsual *st_usual(uint8_t kind); // NULL = this phone takes no entries
 bool st_mute(uint8_t *side, int32_t *until); // what the phone has muted now
 // a dose of this kind in the last 15 minutes, one that waits too: its tenths and minutes ago
 bool st_same_kind(uint8_t kind, int32_t *tenths, int32_t *min);
+int st_newest_lost(void); // among what wasn't done: a dose before a mute; -1 = nothing
+const SkItem *st_lost(int i); // as the item it was, until the next call
 int st_length(void); // minutes, 0 = until unmuted
 uint8_t st_alert_kind(void); // SK_RING_K_…: what the alert screen is about, the level before the trend

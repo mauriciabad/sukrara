@@ -76,11 +76,13 @@ The face is an app of its own and can't see it.
 | *Today* | *24 h* | the phone's shortest report is the last 24 hours, not since midnight |
 | *Repeat less*, every 30 min | without how often | it is the person's setting (5 to 120 min), and the payload doesn't carry it |
 | a tick after muting | the *Mute* screen, now in its muted state | the same place shows it, changes it and ends it |
-| an alert beside a half-chosen dose: not said | the alert covers it and ends a hold; Back returns to it | an alert waits for nothing |
+| an alert beside a half-chosen dose: not said | the alert covers it and ends a hold; Back returns to it, also when the dose was opened from an alert that rings again | an alert waits for nothing |
 | a full outbox: not said | 16 wait at most; one more is refused, and the screen says so | Garmin drops the oldest: here no dose that waits leaves for another |
 | *2 not logged yet* as one row | one row each | each has its own way back |
 
-*Not logged* comes up once when the app opens, as on Garmin.
+*Not logged* comes up once when the app opens, as on Garmin. So does what else wasn't done (*Not muted*, *Not unmuted*, *Not undone*, with *Nothing has changed*): it is
+kept beside the doses until somebody has seen it, and a dose comes first. A mute that went out without an answer isn't given up before the phone has been asked once more
+under its id: it may have done it.
 
 ### Different from Garmin
 

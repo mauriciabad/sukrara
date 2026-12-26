@@ -6156,18 +6156,18 @@ Pebble Steel have [one page](#sukrara-on-the-first-pebble). The buttons and what
 - **Its line in the watch's list of apps**, written as the app closes: what waits, else the glucose with its trend and time until it turns old, else none.
 - Touch (Time 2, Round 2): a finger at the right edge is the button beside it. In Quiet Time every screen is dark.
 
-**States and exits**: *choosing an amount or a time* → hold (logs) or Back (nothing logged). *Sending* → the answer; Back leaves it going. *Logged* → Select undoes it for 10 s; after that, or after Back, only the phone does. *Not logged yet* → by itself once the app is open near
-the phone; it stands at the bottom of *Now*, first in the list and in the watch's app list; its row opens it (and tries at once), Select takes it back. *Not undone yet*, *Not unmuted yet* → by itself, as above, and not taken back; a new mute of that side takes an *Unmute*'s place. *Not muted yet* →
+**States and exits**: *choosing an amount or a time* → hold (logs) or Back (nothing logged). *Sending* → the answer; Back leaves it going. *Logged* → Select undoes it for 10 s; after that, or after Back, only the phone does. *Not logged yet* → *Logged*, with its undo, by itself once the app is open near
+the phone, also when the answer was lost and the phone's list has it; it stands at the bottom of *Now*, first in the list and in the watch's app list; its row opens it (and tries at once), Select takes it back. *Not undone yet*, *Not unmuted yet* → by itself, as above, and not taken back; a new mute of that side takes an *Unmute*'s place. *Not muted yet* →
 the same, Select takes it back, and it gives up after 10 minutes. *Your phone asks* (the pen may have logged it) → *Same dose, skip it* or *Another dose, log it*; Back leaves it waiting, and the app asks again when it opens. *Not logged* (refused, or too old) → comes up once when the
-app opens or the answer comes, stays in the list until it has been looked at; any button is "seen". *This phone can't add treatments* → the kinds stay in the list, greyed under those words; muting works. *Muted* (from here or the phone) → its row in the list: Select unmutes, Up and
+app opens or the answer comes, stays in the list until it has been looked at; any button is "seen". *Not muted*, *Not unmuted*, *Not undone* (refused, or a mute that gave up) → the same, after what wasn't logged; it says that nothing has changed. *This phone can't add treatments* → the kinds stay in the list, greyed under those words; muting works. *Muted* (from here or the phone) → its row in the list: Select unmutes, Up and
 Down choose another length, Back keeps it; it ends by itself or on the phone. *All alerts* can also stay muted until unmuted. *Repeat less* → undo for 10 s, *Repeat as usual* in the list, or back in range. *An alert* → log, mute or *Repeat less*; Back leaves it without
-an answer (the bell stays on *Now*; opening the app again shows it); it goes when it is over or answered on the phone. Opened by the phone for it, the app closes then, 10 s after an answer, or with Back. *Waiting for your phone* → by itself at the first message; Select shows
+an answer, to what was under it, a dose being chosen too (the bell stays on *Now*; opening the app again shows it); it goes when it is over or answered on the phone. Opened by the phone for it, the app closes then, 10 s after an answer, or with Back. *Waiting for your phone* → by itself at the first message; Select shows
 the QR code of sukrara.mauri.app/pebble. *No sensor yet* → by itself; Select asks the phone again, and there is no list. *Update this app* / *Update Sukrara on your phone* → the glucose alone, ageing, until both read the same version; the list opens, and what is logged waits for the update. *Phone
 out of reach*, *No readings*, *Warming up*, *Sensor ended* → by themselves; logging and muting go on. Back leaves every other screen.
 
 ### Sukrara on the first Pebble
 
-One page (24 KB): the glucose, its trend and the graph. Up and Down: 1, 2 or 3 hours. Select asks the phone again. An alert vibrates and its bell stands beside the range. No logging, no mute.
+One page (24 KB): the glucose, its trend and the graph. Up and Down: 1, 2 or 3 hours. Select asks the phone again. An alert vibrates and its bell stands beside the range; any button ends the vibration. No logging, no mute.
 
 ## Hills and Tilt: the watch faces for a Pebble
 
