@@ -33,6 +33,28 @@ def watches():
     return [(size, *found[size][1:]) for size in ("49", "42", "46") if size in found][:2]
 
 
+def made():
+    """GitHub's Mac may have no watch, or no watchOS: it is fetched (4 GB, some minutes), and the two are made."""
+    def runtimes():
+        found = json.loads(simctl("list", "runtimes", "available", "-j"))["runtimes"]
+        return sorted((r for r in found if r["platform"] == "watchOS"), key=lambda r: tuple(map(int, r["version"].split("."))))
+
+    if not runtimes():
+        began = time.time()
+        r = subprocess.run(["xcodebuild", "-downloadPlatform", "watchOS"], capture_output=True, text=True, timeout=2400)
+        print("watchOS fetched in %d s: %s" % (time.time() - began, (r.stdout + r.stderr).strip()[-300:]))
+    there = runtimes()
+    if not there:
+        return []
+    types = json.loads(simctl("list", "devicetypes", "-j"))["devicetypes"]
+    for name, _ in WATCHES[:2]:
+        for t in types:
+            if name in t["name"]:
+                simctl("create", t["name"], t["identifier"], there[-1]["identifier"], check=False)
+                break
+    return watches()
+
+
 def parse(spec):
     spec, _, more = spec.partition("?")
     parts = spec.split(":")
@@ -47,9 +69,9 @@ def main():
     from PIL import Image, ImageDraw, ImageFont
 
     app, folder, pages = sys.argv[1:4]
-    devices, bad = watches(), 0
+    devices, bad = watches() or made(), 0
     if not devices:
-        print("no watch simulator:", simctl("list", "devices", "available")[:1500])
+        print("no watch simulator:", simctl("list", "runtimes"), simctl("list", "devicetypes")[-1500:])
         return 1
     for _, udid, _ in devices:
         subprocess.run(["xcrun", "simctl", "boot", udid], capture_output=True)
