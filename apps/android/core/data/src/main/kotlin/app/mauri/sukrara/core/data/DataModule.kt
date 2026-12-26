@@ -37,6 +37,7 @@ import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
+import app.mauri.sukrara.core.model.pump.PumpPerson
 import app.mauri.sukrara.core.model.pump.PumpStore
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.PenLedgerRepository
@@ -195,8 +196,8 @@ class DataModule(
     val libreViewLogin: LibreViewLogin by lazy { LibreViewLogin(secureStore) }
 
     /**
-     * True once this process opened a database of another version and replaced it with an empty one (no migrations,
-     * [SukraraDatabase]): setup offers Import history again.
+     * True once this process found the database of another version and began a new one (no migrations, [SukraraDatabase]): setup
+     * offers Import history again.
      */
     val databaseReplaced = MutableStateFlow(false)
 
@@ -210,10 +211,11 @@ class DataModule(
         return place
             .builder(SukraraDatabase::class, SukraraDatabase.FILE, damagedHistory) {
                 databaseReplaced.value = true
-                diagLog.log("database", "another version was replaced by an empty database")
+                diagLog.log("database", "of another version: a new one begins")
             }
-            // no migrations: another version, older or newer, is dropped (every table) and created afresh. This one call
-            // covers downgrades too (fallbackToDestructiveMigrationOnDowngrade would require migrations on upgrades again)
+            // no migrations. [place] puts another version aside before Room sees it; one that gets here all the same is dropped (every table)
+            // and created afresh. This one call covers downgrades too (fallbackToDestructiveMigrationOnDowngrade would require migrations
+            // on upgrades again)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .setQueryCoroutineContext(dispatchers.io)
             .build()
@@ -221,7 +223,7 @@ class DataModule(
 
     /**
      * The pump stores (contracts/pump/README.md "The stores"): a database of their own, so a pump schema change never
-     * replaces the history and treatments in [database]. The same policy: another version is replaced by an empty one.
+     * replaces the history and treatments in [database]. The same policy: a new one begins beside another version's.
      */
     val pumpDatabase: PumpDatabase get() = pumpHistory.now
 
@@ -231,7 +233,7 @@ class DataModule(
         requireUnlocked("the pump database")
         return place
             .builder(PumpDatabase::class, PumpDatabase.FILE, damagedPump) {
-                diagLog.log("database", "another pump database version was replaced by an empty one")
+                diagLog.log("database", "the pump's is of another version: a new one begins")
             }.fallbackToDestructiveMigration(dropAllTables = true)
             .setQueryCoroutineContext(dispatchers.io)
             .build()
@@ -443,11 +445,19 @@ class DataModule(
     }
 
     /**
-     * Leaves the followed Sukrara with [leave], the history kept as it is now: what came through that link never comes out of a
-     * damaged one any more.
+     * Leaves the followed Sukrara with [leave], which also makes what stays of their log read-only where the history is kept ([keep]): what
+     * of it is still to come out of a damaged history comes back the same way, and their pump, which nothing shows any more, doesn't.
+     * Without [keep] the history is deleted, and every copy with it. [leave] runs once more if it is what finds the damage.
      */
-    suspend fun <R> leavingLink(leave: suspend () -> R): R =
-        damagedHistory.without(DamagedDatabase.THROUGH_A_LINK) { damagedPump.without(DamagedDatabase.THROUGH_A_LINK, leave) }
+    suspend fun <R> leavingLink(
+        keep: Boolean,
+        leave: suspend () -> R,
+    ): R =
+        if (keep) {
+            damagedHistory.without(DamagedDatabase.LINK_LEFT) { damagedPump.without(PumpPerson.FOLLOWED, leave) }
+        } else {
+            leave()
+        }
 
     /** Whether the history holds readings or treatments that a followed Sukrara sent. */
     suspend fun holdsReceived(): Boolean = stored.spanOf(SourceId.Relayed).count > 0 || database.treatments().anyReceived()
@@ -494,7 +504,10 @@ class DataModule(
         const val LET_GO_MS = 3_000L
         const val SAVE_AGAIN_MS = 50L
 
-        /** What comes back from a damaged database: what the person has, then what sharing already handled. */
+        /**
+         * What comes back from a damaged database: what the person has, then what sharing already handled. The readings first: they say
+         * whether the log beside them came through a link.
+         */
         val HISTORY_TABLES = listOf("readings", "treatments", "pen_ledger", "seen_wraps", "outbox", "rejects")
         val PUMP_TABLES =
             listOf("pump_status", "iob", "auto_dose", "delivery", "mode", "pump_part", "pump_alarm", "pump_bolus")

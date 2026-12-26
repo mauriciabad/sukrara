@@ -38,7 +38,7 @@ class AndroidStorage(
     ): RoomDatabase.Builder<T> =
         Room
             .databaseBuilder(context, type.java, name)
-            .openHelperFactory(QuarantiningOpenHelperFactory(damaged.opener()))
+            .openHelperFactory(QuarantiningOpenHelperFactory(damaged.opener(), replaced))
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onDestructiveMigration(db: SupportSQLiteDatabase) = replaced()

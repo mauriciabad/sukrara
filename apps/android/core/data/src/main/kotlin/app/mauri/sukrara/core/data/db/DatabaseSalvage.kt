@@ -11,6 +11,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.mauri.sukrara.core.model.Reading
@@ -33,11 +34,14 @@ import java.util.concurrent.ConcurrentHashMap
  * **Only what SQLite calls damaged is passed over for good.** Any other failure may pass, so [into] throws it and is
  * called again ([DamagedDatabase]), going on where it was:
  * - One that says nothing about the file (it can't be opened, somebody holds it, no memory, a full phone, the new
- *   database can't take rows): for as long as it takes. A try costs one opening.
+ *   database can't take rows): for as long as it takes. A try costs one opening. A phone counts as full while less than
+ *   [LEAVE_FREE] is free: the readings that arrive now need the last of it.
  * - One of a place in it (the storage doesn't give a page): the rows around it come back at once, the place is tried
  *   again, and after [TRIES] it is as good as damaged. Unless nothing at all could be read: that is the storage, not the copy.
  */
 internal class DatabaseSalvage(
+    /** The free space where a file is (a test's phone is full here). */
+    private val free: (File) -> Long = { it.usableSpace },
     /** Asks the copy (a test's storage refuses here). */
     private val ask: (SQLiteDatabase, String) -> Cursor = { db, sql -> db.rawQuery(sql, null) },
 ) {
@@ -72,8 +76,18 @@ internal class DatabaseSalvage(
         /** Entries logged or imported since that already stand for one of the copy's. */
         val taken = mutableSetOf<String>()
 
-        /** [followed], once it was asked. */
-        var followed: Boolean? = null
+        /** The copy's readings, as far as they could be read: some that a followed Sukrara sent, some from anywhere else. */
+        private var received = false
+        private var others = false
+
+        fun saw(readings: List<ContentValues>) =
+            readings.forEach { if (it.getAsString("source") in RELAYED) received = true else others = true }
+
+        /**
+         * The copy is of a phone that followed: what came with a sender came through that link, not from this phone's own followers. Also when
+         * its readings say nothing: then no entry goes out as this person's that may be another's.
+         */
+        val followed get() = received || !others
 
         fun stop() {
             parts.clear()
@@ -112,9 +126,10 @@ internal class DatabaseSalvage(
         tables: List<String>,
         without: () -> Set<String>?,
     ): Int {
+        askForRoom(damaged)
         val way = ways[damaged]?.takeIf { it.into === into } ?: Way(into, tables).also { ways[damaged] = it }
         val new = into.openHelper.writableDatabase
-        open(damaged)?.use { goOn(it, new, way, without) }
+        open(damaged)?.use { goOn(damaged, it, new, way, without) }
         if (way.refused.isNotEmpty() && (++way.tries < TRIES || !way.gave)) {
             way.parts += way.refused
             way.refused.clear()
@@ -134,7 +149,13 @@ internal class DatabaseSalvage(
             null
         }
 
+    /** Less than [LEAVE_FREE] is free: nothing more now. */
+    private fun askForRoom(damaged: File) {
+        if (free(damaged) < LEAVE_FREE) throw SQLiteFullException("the last free space is for what comes in now")
+    }
+
     private fun goOn(
+        damaged: File,
         old: SQLiteDatabase,
         new: SupportSQLiteDatabase,
         way: Way,
@@ -142,10 +163,15 @@ internal class DatabaseSalvage(
     ) {
         while (true) {
             val part = way.parts.firstOrNull() ?: return
+            if (lacks(old, way, part.table)) {
+                way.parts.removeFirst()
+                continue
+            }
             var at = part.after
             var size = BATCH
             while (at < part.to) {
                 val rows = way.read { rows(old, part, at, size) }
+                if (part.table == READINGS && rows != null) way.saw(rows.map { it.second })
                 when {
                     rows == null && size > 1 -> {
                         size = 1
@@ -167,6 +193,7 @@ internal class DatabaseSalvage(
 
                     else -> {
                         way.gave = true
+                        askForRoom(damaged)
                         val stored = store(old, new, way, part.table, rows.map { it.second }, without) ?: return way.stop()
                         way.rows += stored
                         way.refusal = null
@@ -179,6 +206,15 @@ internal class DatabaseSalvage(
             way.parts.removeFirst()
         }
     }
+
+    /** The copy says that it has no [table]: an empty file, or one whose tables were all in a log that is gone. */
+    private fun lacks(
+        old: SQLiteDatabase,
+        way: Way,
+        table: String,
+    ): Boolean =
+        (way.read { ask(old, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$table'").use { it.moveToFirst() } } == false)
+            .also { way.refusal = null }
 
     /**
      * The rowid from which [part] can be read again, when the row after [at] can't be: in steps that double (the page of a
@@ -243,8 +279,8 @@ internal class DatabaseSalvage(
         new.beginTransaction()
         try {
             val left = without() ?: return null
-            val linkLeft = table == TREATMENTS && left.any { it in RELAYED } && followed(old, way)
-            wanted = rows.filter { it.getAsString("source") !in left }.mapNotNull { if (linkLeft) ofThisPhone(it) else it }
+            val linkLeft = DamagedDatabase.LINK_LEFT in left || (DamagedDatabase.LINK_UNKNOWN in left && way.followed)
+            wanted = if (table == TREATMENTS && linkLeft) rows.map(::afterTheLink) else rows.filter { it.getAsString("source") !in left }
             val fresh =
                 when (table) {
                     READINGS -> readings(old, new, way, wanted)
@@ -262,20 +298,11 @@ internal class DatabaseSalvage(
 
     // ---- what a link that was left had sent
 
-    /** The copy is of a phone that followed: what came with a sender came through that link, not from this phone's own followers. */
-    private fun followed(
-        old: SQLiteDatabase,
-        way: Way,
-    ): Boolean =
-        way.followed ?: (
-            way.read {
-                val sources = RELAYED.joinToString { "'$it'" }
-                ask(old, "SELECT 1 FROM $READINGS NOT INDEXED WHERE source IN ($sources) LIMIT 1").use { it.moveToFirst() }
-            } ?: true
-        ).also { way.followed = it }
-
-    /** [r] as it stays once the link is left: what was logged here and never reached them is this phone's own; null = it was the link's. */
-    private fun ofThisPhone(r: ContentValues): ContentValues? {
+    /**
+     * The entry [r] as it stays once the link is left (`AppLink.keepHistory`): what was logged here and never reached them is this phone's
+     * own; what came through the link is theirs, read-only and never sent anywhere.
+     */
+    private fun afterTheLink(r: ContentValues): ContentValues {
         val via = r.getAsString("via")
         return when {
             r.getAsString("delivery") in UNSENT -> {
@@ -285,12 +312,17 @@ internal class DatabaseSalvage(
                 }
             }
 
-            r.getAsString("imported_from") != null || via in NOT_A_LINK -> {
+            r.getAsString("imported_from") != null || via in READ_ONLY -> {
+                r
+            }
+
+            // logged here or on this phone's watch while nobody was followed
+            r.getAsString("creator") == null && (via == null || via == TreatmentRecord.FROM_WATCH) -> {
                 r
             }
 
             else -> {
-                r.takeIf { via == null && it.getAsString("creator") == null }
+                ContentValues(r).apply { put("via", TreatmentRecord.FROM_LINK) }
             }
         }
     }
@@ -444,6 +476,9 @@ internal class DatabaseSalvage(
         /** A place the storage doesn't give is as good as damaged after so many tries: about a minute ([DamagedDatabase]'s waits). */
         const val TRIES = 6
 
+        /** Bytes the rows never take: weeks of readings, and what the rest of the phone needs to go on. */
+        const val LEAVE_FREE = 50L * 1024 * 1024
+
         /** Rows read and stored at once; a batch on a damaged page is read again one row at a time. */
         const val BATCH = 200
 
@@ -455,8 +490,7 @@ internal class DatabaseSalvage(
         val RELAYED = SourceId.Relayed.map { it.id }
         val UNSENT = setOf(TreatmentDelivery.Pending.name, TreatmentDelivery.Failed.name)
 
-        /** The senders of an entry that are no followed Sukrara. */
-        val NOT_A_LINK =
-            setOf(TreatmentRecord.FROM_NIGHTSCOUT, TreatmentRecord.FROM_CARELINK, TreatmentRecord.FROM_WATCH, TreatmentRecord.FROM_LINK)
+        /** The senders of an entry that is read-only already. */
+        val READ_ONLY = setOf(TreatmentRecord.FROM_NIGHTSCOUT, TreatmentRecord.FROM_CARELINK, TreatmentRecord.FROM_LINK)
     }
 }

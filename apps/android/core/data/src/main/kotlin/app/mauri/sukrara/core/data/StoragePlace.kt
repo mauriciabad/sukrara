@@ -19,7 +19,7 @@ interface StoragePlace {
     /** The file of the database called [name]. */
     fun database(name: String): File
 
-    /** A builder of the database [name]: [damaged] takes a damaged file away, [replaced] hears that another version was dropped. */
+    /** A builder of the database [name]: [damaged] takes a damaged file away, [replaced] hears that it was of another version and a new one begins. */
     fun <T : RoomDatabase> builder(
         type: KClass<T>,
         name: String,
@@ -33,6 +33,8 @@ interface StoragePlace {
     /**
      * Brings the rows of the [damaged] copy back [into] a new database ([DamagedDatabase]); returns how many, once it really went
      * through the copy. What may only fail for now (it can't be opened, somebody holds it, a full disk) is thrown, and tried again.
+     * [without]: the sources whose rows are left out, and what else is known of the copy ([DamagedDatabase.LINK_LEFT],
+     * [DamagedDatabase.LINK_UNKNOWN]); null = none of it is wanted any more.
      */
     suspend fun salvage(
         damaged: File,

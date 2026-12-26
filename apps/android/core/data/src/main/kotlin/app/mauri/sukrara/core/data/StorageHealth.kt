@@ -46,7 +46,7 @@ class StorageHealth(
             { generateSequence(dir()) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace ?: Long.MAX_VALUE }
 
         /** SQLITE_FULL (13): Android's own exception for it, or the bundled SQLite's code in the message (a desktop). */
-        private fun isFull(error: Throwable): Boolean =
+        internal fun isFull(error: Throwable): Boolean =
             error is SQLiteException &&
                 (error.javaClass.simpleName == "SQLiteFullException" || error.message?.startsWith("Error code: 13,") == true)
 

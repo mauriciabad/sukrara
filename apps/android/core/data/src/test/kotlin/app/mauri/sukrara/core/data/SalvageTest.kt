@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteFullException
 import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.db.DatabaseSalvage
@@ -301,7 +302,7 @@ class SalvageTest {
             val copy = copy { it.sql(readings(3_000)) }
             val run = Run()
             val storage = Storage(1_001, 1_100)
-            val salvage = DatabaseSalvage(storage::ask)
+            val salvage = DatabaseSalvage(ask = storage::ask)
             assertTrue(runCatching { salvage.into(copy, run.data.database, listOf("readings")) { emptySet() } }.isFailure)
             assertEquals("everything else is back at once", 2_900, run.readings().size)
             storage.on = false
@@ -316,7 +317,7 @@ class SalvageTest {
             Run().run {
                 assertTrue(
                     runCatching {
-                        DatabaseSalvage(Storage(1_001, 1_100)::ask).into(copy, data.database, listOf("readings")) { emptySet() }
+                        DatabaseSalvage(ask = Storage(1_001, 1_100)::ask).into(copy, data.database, listOf("readings")) { emptySet() }
                     }.isFailure,
                 )
                 end()
@@ -333,7 +334,7 @@ class SalvageTest {
         runBlocking {
             val copy = copy { it.sql(readings(3_000)) }
             val run = Run()
-            val salvage = DatabaseSalvage(Storage(1_001, 1_100)::ask)
+            val salvage = DatabaseSalvage(ask = Storage(1_001, 1_100)::ask)
             assertEquals(
                 6,
                 (1..20).first { runCatching { salvage.into(copy, run.data.database, listOf("readings")) { emptySet() } }.isSuccess },
@@ -347,7 +348,7 @@ class SalvageTest {
             val copy = copy { it.sql(readings(3_000)) }
             val run = Run()
             val storage = Storage(0, Long.MAX_VALUE)
-            val salvage = DatabaseSalvage(storage::ask)
+            val salvage = DatabaseSalvage(ask = storage::ask)
             repeat(20) { assertTrue(runCatching { salvage.into(copy, run.data.database, listOf("readings")) { emptySet() } }.isFailure) }
             storage.on = false
             assertEquals(3_000, salvage.into(copy, run.data.database, listOf("readings")) { emptySet() })
@@ -386,6 +387,25 @@ class SalvageTest {
             run.back()
             assertEquals(20_000, run.readings().size)
             assertEquals("20000", done(copy).readText())
+        }
+
+    @Test
+    fun `the rows never take the last free space, which what comes in now needs`() =
+        runBlocking {
+            val copy = copy { it.sql(readings(1_000)) }
+            val run = Run()
+            // a megabyte goes each time it is asked for: before the first rows, and with every batch
+            var free = 53L * 1024 * 1024
+            val salvage = DatabaseSalvage(free = { free.also { free -= 1024 * 1024 } })
+
+            fun salvage() = runCatching { salvage.into(copy, run.data.database, listOf("readings")) { emptySet() } }
+            assertTrue("tried again later", salvage().exceptionOrNull() is SQLiteFullException)
+            assertEquals("until 50 MB are left", 600, run.readings().size)
+            assertTrue(salvage().isFailure)
+            assertEquals(600, run.readings().size)
+            free = 1L shl 30
+            assertEquals(1_000, salvage().getOrThrow())
+            assertEquals(1_000, run.readings().size)
         }
 
     @Test
@@ -453,7 +473,10 @@ class SalvageTest {
 
     // ---- the phones where it happened already
 
-    /** What 0.25.0 to 0.28.1 left when the copy couldn't be opened: *done*, nothing brought back ([said]), and everything still in it. */
+    /**
+     * What 0.25.0 to 0.28.4 left when the copy couldn't be opened: *done*, nothing brought back ([said]), and everything still in it. The
+     * phone followed somebody then: every way to get rid of their history but *Keep it* deleted the copy too, so all of it is wanted.
+     */
     private fun earlier(
         mark: String,
         said: String,
@@ -505,9 +528,11 @@ class SalvageTest {
         val imported = before.filter { it.source.id == "import-libreview" }
         assertTrue("none twice", own.none { o -> imported.any { Duration.between(o.t, it.t).abs() <= Duration.ofMinutes(2) } })
         assertEquals("what it had imported itself", 70, now.count { it.source.id == "import-libreview" })
-        assertEquals("a link's are not known to be wanted", 0, now.count { it.source == SourceId.Relay })
+        assertEquals("and what a link had sent", 50, now.count { it.source == SourceId.Relay })
         val entries = run.entries()
-        assertEquals(setOf("import", "second", "same", "gone-import"), entries.keys)
+        assertEquals(setOf("import", "second", "same", "gone-import", "theirs"), entries.keys)
+        assertEquals("perhaps they were left since", TreatmentRecord.FROM_LINK, entries.getValue("theirs").via)
+        assertEquals("this phone's own", null, entries.getValue("second").via)
         assertEquals("changed since", 7.0, entries.getValue("same").treatment.amount, 0.0)
         assertTrue(entries.getValue("gone-import").treatment.deleted)
         assertTrue(done(copy).readText().toInt() > 2_000)
@@ -518,7 +543,7 @@ class SalvageTest {
         Run().run {
             data.ready()
             delay(2 * TRIED)
-            assertEquals(570, readings().size)
+            assertEquals(620, readings().size)
         }
     }
 
@@ -530,6 +555,53 @@ class SalvageTest {
 
     @Test
     fun `also where the phone was too full to note it`() = earlier("corrupt", "")
+
+    @Test
+    fun `everything a follower was sent comes back out of a copy that earlier versions gave up on`() =
+        runBlocking {
+            val sent =
+                carbs("theirs", 500, 30.0).copy(creator = "w", author = "w", via = "relay.example", delivery = TreatmentDelivery.Delivered)
+            val copy =
+                copy {
+                    it.sql(readings(3_000, "relay"), readings(100, "nearby", from = 4_000))
+                    it.data.treatments.replace(sent)
+                }
+            done(copy).writeText("0")
+            val run = Run()
+            run.data.ready()
+            run.back()
+            assertEquals(3_100, run.readings().size)
+            assertEquals(mapOf("theirs" to sent.copy(via = TreatmentRecord.FROM_LINK)), run.entries())
+            assertEquals("3101", done(copy).readText())
+        }
+
+    /** The readings are nearly all of the file, so the damaged page is one of theirs. */
+    @Test
+    fun `what followers logged comes back to the wearer as it was, out of a damaged copy given up on`() =
+        runBlocking {
+            val theirs =
+                carbs("theirs", 500, 30.0).copy(creator = "f", author = "f", via = "relay.example", delivery = TreatmentDelivery.Delivered)
+            val copy =
+                copy {
+                    it.sql(readings(3_000))
+                    it.data.treatments.replace(theirs)
+                }
+            RandomAccessFile(copy, "rw").use { f ->
+                // a leaf of the readings: no other table has as many rows on a page
+                val page =
+                    (copy.length() / PAGE / 2..copy.length() / PAGE).first { page ->
+                        f.seek((page - 1) * PAGE)
+                        f.read() == 0x0d && f.skipBytes(2) == 2 && f.readUnsignedShort() > 50
+                    }
+                f.damage(page.toInt())
+            }
+            done(copy).writeText("0")
+            val run = Run()
+            run.data.ready()
+            run.back()
+            assertTrue("a page is gone: ${run.readings().size}", run.readings().size in 2_500 until 3_000)
+            assertEquals(mapOf("theirs" to theirs), run.entries())
+        }
 
     @Test
     fun `a copy in which nothing can be read is gone through once more, and then never again`() =
@@ -594,7 +666,7 @@ class SalvageTest {
 
     /** *Stop following* with *Keep it*, also where nothing was there to ask about. */
     @Test
-    fun `what a link that was left had sent never comes back, what is this phone's does`() =
+    fun `what a link that was left had sent comes back as theirs, kept and never sent on`() =
         runBlocking {
             fun source(id: String) =
                 PumpSourceInfo(
@@ -617,7 +689,9 @@ class SalvageTest {
                         ).copy(creator = "w", author = "w", via = "relay.example", delivery = TreatmentDelivery.Delivered)
                     val mine = carbs("mine", 900, 20.0).copy(creator = "me", author = "me", delivery = TreatmentDelivery.Delivered)
                     val waits = carbs("waits", 800, 25.0).copy(creator = "me", author = "me", delivery = TreatmentDelivery.Pending)
-                    listOf(sent, mine, waits, carbs("own", 100, 10.0)).forEach { run.data.treatments.replace(it) }
+                    val watch = mine.copy(treatment = carbs("watch", 700, 5.0).treatment, via = TreatmentRecord.FROM_WATCH)
+                    val site = carbs("site", 600, 5.0).copy(via = TreatmentRecord.FROM_NIGHTSCOUT)
+                    listOf(sent, mine, waits, watch, site, carbs("own", 100, 10.0)).forEach { run.data.treatments.replace(it) }
                     run.data.pumpStore.attach(source(PumpPerson.FOLLOWED))
                     run.data.pumpStore.attach(source("minimed"))
                 }
@@ -626,7 +700,7 @@ class SalvageTest {
             Run().run {
                 data.ready()
                 delay(TRIED)
-                assertEquals(true, data.leavingLink { true })
+                assertEquals(true, data.leavingLink(keep = true) { true })
                 end()
             }
             listOf(copy, pump).forEach { it.shut(false) }
@@ -634,11 +708,19 @@ class SalvageTest {
             run.data.ready()
             run.back()
             withTimeout(20_000) { while (!done(copy).exists() || !done(pump).exists()) delay(20) }
-            assertEquals(300, run.readings().size)
-            assertTrue(run.readings().all { it.source == SourceId.Libre3 })
-            assertEquals(setOf("waits", "own"), run.entries().keys)
+            assertEquals(
+                mapOf("libre3" to 300, "relay" to 100, "nearby" to 100),
+                run.readings().groupingBy { it.source.id }.eachCount(),
+            )
+            val entries = run.entries()
+            assertEquals(
+                mapOf("theirs" to "link", "mine" to "link", "watch" to "link", "site" to "nightscout", "waits" to null, "own" to null),
+                entries.mapValues { it.value.via },
+            )
+            assertEquals("who added it stays", "w", entries.getValue("theirs").creator)
             // logged here and never sent: this phone's own, as what is on screen at the leave
-            assertEquals(carbs("waits", 800, 25.0), run.entries().getValue("waits"))
+            assertEquals(carbs("waits", 800, 25.0), entries.getValue("waits"))
+            assertEquals(carbs("own", 100, 10.0), entries.getValue("own"))
             assertEquals(
                 listOf("minimed"),
                 run.data.pumpStore
@@ -647,24 +729,82 @@ class SalvageTest {
             )
         }
 
-    /** The phone is too full to note it beside the copy. */
+    /** The phone is too full to note it beside the copy, and full phones are where rows are owed for long. */
     @Test
-    fun `a link left on a full phone brings nothing of it back, and destroys nothing`() =
+    fun `a link left on a full phone leaves the copy owed, and still brings theirs back as theirs`() =
         runBlocking {
-            val copy = copy { it.sql(readings(300), readings(100, "relay", from = 1_000)) }
+            val sent = carbs("theirs", 500, 30.0).copy(creator = "w", author = "w", via = "relay.example")
+            val copy =
+                copy {
+                    it.sql(readings(300), readings(100, "relay", from = 1_000))
+                    listOf(sent, carbs("own", 400, 10.0)).forEach { e -> it.data.treatments.replace(e) }
+                }
             copy.shut(true)
-            // where the note would go
-            val note = File(copy.path + "-without").apply { mkdirs() }
+            val note = File(copy.path + "-without").apply { writeText("") }
+            note.setWritable(false)
             Run().run {
                 data.ready()
                 delay(TRIED)
-                data.leavingLink { }
+                data.leavingLink(keep = true) { }
+                val file =
+                    data.corruption.files.value
+                        .single()
+                        .quarantinedTo!!
+                assertTrue("still owed: $file", file.exists() && file.name.endsWith("-owed"))
+                file.shut(false)
                 end()
             }
-            note.delete()
-            val file = File(file.path + ".corrupt-1")
-            assertTrue("it stays a file", file.exists() && !copy.exists())
-            file.shut(false)
+            val run = Run()
+            run.data.ready()
+            run.back()
+            assertEquals(400, run.readings().size)
+            assertEquals(mapOf("theirs" to "link", "own" to null), run.entries().mapValues { it.value.via })
+            val told =
+                run.data.corruption.files.value
+                    .single()
+            assertEquals(402, told.broughtBack)
+            assertEquals(Instant.ofEpochMilli(1), told.at)
+            run.data.corruption.acknowledge(told)
+            assertTrue("and it is not told of again", copies().none { ".corrupt-" in it })
+        }
+
+    /** The look over their log, which makes it read-only, may be the first to read a damaged page. */
+    @Test
+    fun `a history found damaged as the link is left brings theirs back as theirs`() =
+        runBlocking {
+            val run = Run()
+            run.sql(readings(300, "relay"))
+            run.data.treatments.replace(carbs("theirs", 500, 30.0).copy(creator = "w", author = "w", via = "relay.example"))
+            var times = 0
+            run.data.leavingLink(keep = true) {
+                if (++times == 1) {
+                    run.data.database.foundDamaged()
+                    error("damaged")
+                }
+            }
+            run.back()
+            assertEquals("once more on the new one", 2, times)
+            assertEquals(300, run.readings().size)
+            assertEquals(mapOf("theirs" to "link"), run.entries().mapValues { it.value.via })
+        }
+
+    @Test
+    fun `a link left with Delete takes the copy with it`() =
+        runBlocking {
+            val copy = copy { it.sql(readings(300), readings(100, "relay", from = 1_000)) }
+            copy.shut(true)
+            Run().run {
+                data.ready()
+                delay(TRIED)
+                // as the engine's leave does
+                data.leavingLink(keep = false) {
+                    data.readings.deleteAll()
+                    data.treatments.deleteAll()
+                    data.pumpStore.deleteAll()
+                }
+                assertEquals(emptyList<String>(), copies())
+                end()
+            }
             Run().run {
                 data.ready()
                 delay(TRIED)
@@ -673,7 +813,7 @@ class SalvageTest {
         }
 
     @Test
-    fun `a copy given up on is kept for later when nothing can be noted beside it`() =
+    fun `a copy is kept for later when what is noted beside it can't be read`() =
         runBlocking {
             val copy = copy { it.sql(readings(300), readings(100, "relay", from = 1_000)) }
             done(copy).writeText("0")
@@ -688,6 +828,34 @@ class SalvageTest {
             val run = Run()
             run.data.ready()
             run.back()
+            assertEquals(400, run.readings().size)
+        }
+
+    // ---- two copies
+
+    @Test
+    fun `an entry deleted in the newer of two copies doesn't come back out of the older one`() =
+        runBlocking {
+            val t = carbs("t7", 500, 10.0)
+            copy(".corrupt-1-owed") { it.data.treatments.replace(t) }
+            val newer =
+                copy(".corrupt-2-owed") {
+                    it.sql(readings(300))
+                    it.data.treatments.replace(t.copy(treatment = t.treatment.copy(deleted = true, modifiedAt = clock.now())))
+                }
+            // the newer one takes longer
+            newer.shut(true)
+            val run = Run()
+            run.data.ready()
+            delay(TRIED)
+            newer.shut(false)
+            withTimeout(20_000) { while (copies().count { it.endsWith("-done") } < 2) delay(20) }
+            assertTrue(
+                run
+                    .entries()
+                    .getValue("t7")
+                    .treatment.deleted,
+            )
             assertEquals(300, run.readings().size)
         }
 
@@ -722,6 +890,99 @@ class SalvageTest {
         }
 
     // ---- damage
+
+    /** What SQLite says when a reader runs into a damaged page. */
+    private fun RoomDatabase.foundDamaged() {
+        val db = openHelper.writableDatabase
+        val delegate =
+            db.javaClass
+                .getDeclaredField("delegate")
+                .apply { isAccessible = true }
+                .get(db)
+        SQLiteDatabase::class.java
+            .getDeclaredMethod("onCorruption")
+            .apply { isAccessible = true }
+            .invoke(delegate)
+    }
+
+    /** SQLite has a database's version there, and doesn't notice when it is damaged. */
+    private fun File.version(bytes: Long) =
+        RandomAccessFile(this, "rw").use {
+            it.seek(60)
+            it.writeInt(bytes.toInt())
+        }
+
+    @Test
+    fun `a damaged version number costs nothing`() =
+        runBlocking {
+            val pump =
+                PumpSourceInfo(
+                    "minimed",
+                    "minimed_780g",
+                    PumpAlgorithm.Pump,
+                    PumpCaps(false, true, true, false, true, true),
+                    PumpRank.PhoneApp,
+                    300,
+                    0,
+                )
+            // one byte or all of them; negative; the next number too, as Android puts no older Sukrara over a newer one
+            for (bytes in listOf(0x5a5a5a5a, 0x80000003, 0x5a, null)) {
+                Run().run {
+                    sql(readings(300))
+                    data.treatments.replace(carbs("t", 60, 10.0))
+                    data.pumpStore.attach(pump)
+                    end()
+                }
+                file.version(bytes ?: (SukraraDatabase.VERSION + 1L))
+                pumpFile.version(bytes ?: (PumpDatabase.VERSION + 1L))
+                val run = Run()
+                run.data.ready()
+                run.data.pumpDatabase.openHelper.writableDatabase
+                withTimeout(20_000) { while (copies().count { it.endsWith("-done") } < 2) delay(20) }
+                assertEquals("version $bytes", 300, run.readings().size)
+                assertEquals(setOf("t"), run.entries().keys)
+                assertEquals(
+                    listOf("minimed"),
+                    run.data.pumpStore
+                        .attached()
+                        .map { it.id },
+                )
+                assertEquals("one of each, and it is said", 2, run.data.corruption.files.value.size)
+                assertFalse("its days are not to be imported", run.data.databaseReplaced.value)
+                run.end()
+                file.parentFile!!.listFiles()!!.forEach(File::delete)
+            }
+        }
+
+    @Test
+    fun `a version number damaged to nothing leaves the history where it is`() =
+        runBlocking {
+            Run().run {
+                sql(readings(300))
+                end()
+            }
+            file.version(0)
+            val run = Run()
+            run.data.ready()
+            assertEquals(300, run.readings().size)
+            assertEquals(emptyList<String>(), copies())
+            assertEquals(
+                SukraraDatabase.VERSION,
+                run.data.database.openHelper.writableDatabase.version,
+            )
+        }
+
+    @Test
+    fun `a copy with nothing in it ends the trying`() =
+        runBlocking {
+            val copy = File(file.path + ".corrupt-1-owed")
+            copy.parentFile!!.mkdirs()
+            copy.writeBytes(ByteArray(0))
+            val run = Run()
+            run.data.ready()
+            run.back()
+            assertEquals("none", done(copy).readText())
+        }
 
     /** The number of the page where [table] begins. */
     private fun SQLiteDatabase.root(table: String) =
