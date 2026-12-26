@@ -72,6 +72,8 @@ nonisolated struct LiveFiles: Sendable {
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
     /// The settings before those of a file (`FileDesk`).
     var settingsBefore: URL { file("settings-before.json") }
+    /// The last day's alerts (`PastAlerts`).
+    var pastAlerts: URL { file("past-alerts.json") }
     /// The followers' messages that were handled.
     var sharingHandled: URL { file("sharing-handled.json") }
     /// The rules' state for the followers (`FollowersAlerts`).

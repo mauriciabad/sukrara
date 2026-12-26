@@ -7,6 +7,7 @@
     "SukraraAlerts/AlertLimits.swift": "Sukrara.Alerts/AlertLimits.cs",
     "SukraraAlerts/AlertMirror.swift": "Sukrara.Alerts/AlertMirror.cs",
     "SukraraAlerts/AlertModels.swift": "Sukrara.Alerts/AlertModels.cs",
+    "SukraraAlerts/AlertNotes.swift": {"none": "the iPhone's list of the last day's alerts: the logic's, Android's Kotlin has it (AlertNotes.kt, docs/67)"},
     "SukraraAlerts/AlertSettings.swift": "Sukrara.Alerts/AlertSettings.cs",
     "SukraraAlerts/AlertUIState.swift": "Sukrara.Alerts/AlertUIState.cs",
     "SukraraAlerts/ClockWatch.swift": "Sukrara.Alerts/ClockWatch.cs",

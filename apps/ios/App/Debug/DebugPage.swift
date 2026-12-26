@@ -13,7 +13,7 @@
         case sharing, follower, invite, inviteCode, request, sharedName
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
-        case files, imported, importing, importingSettings, importingOther, export, report
+        case files, imported, importing, importingSettings, importingOther, export, report, pastAlerts
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -39,7 +39,7 @@
                 .sensor, .sensorEnd, .forget, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
                 .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
                 .sharing, .follower, .invite, .inviteCode, .request, .sharedName,
-                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
+                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report, .pastAlerts:
                 nil
             }
         }
@@ -92,6 +92,7 @@
                 case .files, .imported, .importing, .importingSettings, .importingOther: ExampleFiles(page: page)
                 case .export: NavigationStack { if let desk = model.fileDesk { ExportView(desk: desk) } }
                 case .report: NavigationStack { ReportPage() }
+                case .pastAlerts: NavigationStack { if let past = model.pastAlerts { PastAlertsView(past: past) } }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }

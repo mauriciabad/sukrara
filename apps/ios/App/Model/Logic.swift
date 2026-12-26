@@ -106,10 +106,13 @@ protocol Logic: AnyObject {
     var sharing: any Sharing { get }
     /// The history and the settings as files; nil = this logic has none.
     var fileDesk: FileDesk? { get }
+    /// The last day's alerts; nil = this logic lists none.
+    var pastAlerts: PastAlerts? { get }
 }
 
 extension Logic {
     var fileDesk: FileDesk? { nil }
+    var pastAlerts: PastAlerts? { nil }
     func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }

@@ -1,0 +1,266 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ muted for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ silenciadas durante %@"
+          }
+        }
+      }
+    },
+    "%@ repeat as usual" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: se repiten como siempre"
+          }
+        }
+      }
+    },
+    "%@ repeat less" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: se repiten menos"
+          }
+        }
+      }
+    },
+    "%@ unmuted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ activadas de nuevo"
+          }
+        }
+      }
+    },
+    "%@'s phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el móvil de %@"
+          }
+        }
+      }
+    },
+    "%@: answered on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: respondida en %@"
+          }
+        }
+      }
+    },
+    "%@: answered, your followers were told" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: respondida, se avisó a quien te sigue"
+          }
+        }
+      }
+    },
+    "%@: no answer for %@, your followers were told" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin respuesta durante %@, se avisó a quien te sigue"
+          }
+        }
+      }
+    },
+    "%@: no answer on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sin respuesta en %@"
+          }
+        }
+      }
+    },
+    "%@: over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: terminó"
+          }
+        }
+      }
+    },
+    "%lld alerts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alerts"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alerta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alertas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "All alerts muted for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas silenciadas durante %@"
+          }
+        }
+      }
+    },
+    "All alerts muted until you turn it off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas silenciadas hasta que lo desactives"
+          }
+        }
+      }
+    },
+    "All alerts unmuted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las alertas activadas de nuevo"
+          }
+        }
+      }
+    },
+    "Back in range: %@ as usual" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en rango: %@ como siempre"
+          }
+        }
+      }
+    },
+    "Last 24 Hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimas 24 horas"
+          }
+        }
+      }
+    },
+    "Mute over: all alerts on again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin del silencio: todas las alertas activas de nuevo"
+          }
+        }
+      }
+    },
+    "No Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna alerta"
+          }
+        }
+      }
+    },
+    "No alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna alerta"
+          }
+        }
+      }
+    },
+    "No readings alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas sin lecturas"
+          }
+        }
+      }
+    },
+    "Nothing alerted on this iPhone in the last 24 hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En las últimas 24 horas no ha sonado ninguna alerta en este iPhone."
+          }
+        }
+      }
+    },
+    "their phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su móvil"
+          }
+        }
+      }
+    },
+    "your other phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tu otro móvil"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

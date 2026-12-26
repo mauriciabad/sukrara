@@ -62,6 +62,7 @@ private struct AlertsList: View {
                 }
                 Toggle("Different Sound Each Time", isOn: $draft.rules.sounds.shuffle)
             }
+            PastAlertsRow()
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)

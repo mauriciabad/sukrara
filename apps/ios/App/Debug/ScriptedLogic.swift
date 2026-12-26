@@ -28,6 +28,23 @@
         }()
         var sharing: any Sharing { scripted ?? NoSharing() }
 
+        /// A night and a morning of alerts.
+        private(set) lazy var pastAlerts: PastAlerts? = {
+            let past = PastAlerts(
+                .temporaryDirectory.appending(path: "past-\(UUID().uuidString).json"), clock: SystemClock())
+            func ago(_ minutes: Double) -> Date { .now.addingTimeInterval(-minutes * 60) }
+            for note in [
+                AlertNote(.fired, .high, at: ago(1290), mgdl: 214),
+                AlertNote(.muted, .high, at: ago(1288), minutes: 60),
+                AlertNote(.back, .high, at: ago(1170)), AlertNote(.fired, .low, at: ago(520), mgdl: 66),
+                AlertNote(.fired, .veryLow, at: ago(511), mgdl: 52), AlertNote(.remindLess, .low, at: ago(509)),
+                AlertNote(.cleared, .veryLow, at: ago(494)), AlertNote(.fired, .noData, at: ago(300)),
+                AlertNote(.allMuted, at: ago(298), minutes: 120), AlertNote(.allBack, at: ago(178)),
+                AlertNote(.fired, .risingFast, at: ago(95), mgdl: 162),
+            ] { past.add(note) }
+            return past
+        }()
+
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell
             tellAll()

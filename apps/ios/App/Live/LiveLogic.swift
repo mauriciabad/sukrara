@@ -39,6 +39,7 @@ final class LiveLogic: Logic {
     private var imported = ImportShelf.Shown()
     private var importsLook: (count: Int, work: Task<Void, Never>?) = (0, nil)
     private(set) lazy var fileDesk: FileDesk? = FileDesk(self, shelf, before: files.settingsBefore, clock: clock)
+    private(set) lazy var pastAlerts: PastAlerts? = PastAlerts(files.pastAlerts, clock: clock)
     private var sensor: SensorInfo?
     private var why = WhyFacts()
     /// What *No data* says of it.
@@ -149,6 +150,7 @@ final class LiveLogic: Logic {
         if let share { tell(.sharing(share.facts)) }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
         alerts.setWhy { [weak self] in self?.alertWhy }
+        alerts.noted = { [weak self] in self?.pastAlerts?.add($0) }
         // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
         // tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued notifications")
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
@@ -319,6 +321,7 @@ final class LiveLogic: Logic {
         endSharing()
         if history != nil || state.history != nil {
             alerts.resetMonitoring()
+            pastAlerts?.forget()
             toldSensor = nil
         }
         state.past = id == nil && state.source.lacksSensor ? state.history ?? state.past : nil
@@ -757,6 +760,7 @@ final class LiveLogic: Logic {
             of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts, clock: clock,
             wake: makesWake(), zone: zone
         ) { [weak share] in share?.alert($0) }
+        theirs.noted = { [weak self] in if self?.share?.facts.followers.isEmpty == false { self?.pastAlerts?.add($0) } }
         followersAlerts = theirs
         isAnswered = false
     }
