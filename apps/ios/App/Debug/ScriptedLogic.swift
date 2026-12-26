@@ -14,11 +14,13 @@
         private var facts: DebugFacts
         private var tell: (Fact) -> Void = { _ in }
         private let who: SharingScene
+        let doors = Doors()
 
         init(_ scene: DebugScene, sharing: SharingScene = .nobody) {
             self.scene = scene
             who = sharing
             facts = DebugFacts(scene, now: .now)
+            doors.show(scene)
         }
 
         private lazy var scripted: ScriptedSharing? = {

@@ -41,7 +41,9 @@ struct StartView: View {
                                 case .left: way.path = [.whereFrom]
                                 }
                             }
-                        case .levels: LevelsPage()
+                        case .levels: LevelsPage(goOn: end)
+                        case .place(let id, let isOffered):
+                            AllPlaces.start(model).first { $0.id == id }?.view(isOffered ? answered : end)
                         }
                     }
                     // the request is out: nothing before it can be answered again
@@ -64,8 +66,22 @@ struct StartView: View {
         if let next = StartStep.afterPermissions(model.source) {
             way.path.append(next)
         } else {
-            Task { await model.finishSetUp() }
+            end()
         }
+    }
+
+    /// Everything is asked but what the packages ask; then home.
+    private func end() {
+        let next = AllPlaces.start(model).lazy.filter { $0.offer == nil }.map {
+            StartStep.place($0.id, isOffered: false)
+        }
+        .first { !way.path.contains($0) }
+        if let next { way.path.append(next) } else { Task { await model.finishSetUp() } }
+    }
+
+    /// What was offered on the first page is done: it may have brought a source.
+    private func answered() {
+        if model.source.person == nil { way.path = [] } else { goOn() }
     }
 }
 
@@ -143,6 +159,7 @@ struct ChoiceLabel<Icon: View>: View {
 
 /// *Whose glucose will Sukrara show?*
 private struct WhosePage: View {
+    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .title) private var side: CGFloat = 72
 
     var body: some View {
@@ -166,6 +183,10 @@ private struct WhosePage: View {
                 .listRowBackground(Color.clear)
             }
             Section { WhoseRows() }
+            let offered = AllPlaces.start(model).filter { $0.offer != nil }
+            if !offered.isEmpty {
+                Section { ForEach(offered) { OfferedRow(place: $0) } }
+            }
             Section {
             } footer: {
                 Text(
@@ -176,6 +197,27 @@ private struct WhosePage: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// A package's step, for who wants it.
+private struct OfferedRow: View {
+    let place: StartPlace
+
+    var body: some View {
+        if let offer = place.offer {
+            NavigationLink(value: StartStep.place(place.id, isOffered: true)) {
+                HStack(spacing: 14) {
+                    Image(systemName: offer.symbol).font(.title2).foregroundStyle(Color.accentColor).frame(width: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(offer.title)
+                        Text(offer.line).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

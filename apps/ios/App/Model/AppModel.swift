@@ -11,6 +11,8 @@ import SukraraGraph
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
         signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
+    /// A package's, by the title of what didn't work: "Not Sent".
+    case other(LocalizedStringResource)
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -124,6 +126,8 @@ final class AppModel {
     var now: Date { clock() }
     /// The history and the settings as files.
     var fileDesk: FileDesk? { logic.fileDesk }
+    /// What the packages add: `doors.pump`.
+    var doors: Doors { logic.doors }
     /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that. It is
     /// no answer to a very low (`tellsOpened`): AirDrop from one's own Mac opens one with nobody there.
     func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
