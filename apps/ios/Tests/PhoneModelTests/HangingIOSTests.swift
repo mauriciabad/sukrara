@@ -11,26 +11,26 @@ import Testing
 
 @testable import PhoneModel
 
-/// iOS's service hangs (seen on 26 December 2026: its scheduler after a restart, for minutes): it takes nothing away, ends no alarm and
-/// doesn't say which there are. Sukrara goes on as ever, and once iOS answers nothing newer is gone.
+/// iOS's scheduler of notifications hangs (seen on 26 December 2026 in a simulator, after a restart, for minutes): it plans nothing, takes
+/// nothing away and doesn't say what waits. Sukrara goes on as ever, and once iOS answers nothing newer is gone. `seated`: with the real
+/// `Seats` in between.
 @MainActor @Suite struct HangingIOSTests {
-    private static let nothingBack: Set<MadeUpIOS.Question> = [.end, .alarms, .waiting]
-
-    private func pocket(byAlarm: Bool, lowToo: Bool = false) async -> Pocket {
+    private func pocket(byAlarm: Bool, lowToo: Bool = false, seated: Bool) async -> Pocket {
         var settings = AlertSettings()
         settings[.veryLow].alarm = byAlarm
         settings[.low].alarm = lowToo
         settings[.noData].alarm = byAlarm
-        return await Pocket(settings)
+        return await Pocket(settings, seated: seated)
     }
 
-    private func hang(_ p: Pocket) { (p.ios.silent, p.ios.isStuck) = (Self.nothingBack, true) }
+    private func hang(_ p: Pocket) { (p.ios.silent, p.ios.isStuck) = ([.waiting], true) }
 
     private func planned(_ p: Pocket) -> Set<String> { Set(p.ios.toCome.values.map(\.request.content.title)) }
 
-    @Test(arguments: [true, false], [true, false])
-    func aVeryLowRingsWhileALowIsNotTakenBack(byAlarm: Bool, restarted: Bool) async {
-        let p = await pocket(byAlarm: byAlarm, lowToo: byAlarm)
+    @Test(arguments: [(true, true), (true, false), (false, true), (false, false)], [true, false])
+    func aVeryLowRingsWhileALowIsNotTakenBack(_ how: (byAlarm: Bool, seated: Bool), restarted: Bool) async {
+        let byAlarm = how.byAlarm
+        let p = await pocket(byAlarm: byAlarm, lowToo: byAlarm, seated: how.seated)
         await p.read(110)
         await p.read(65)
         p.sleep(60)
@@ -71,8 +71,8 @@ import Testing
     }
 
     /// Over, and low again before iOS has heard of either: the second low is what stays.
-    @Test(arguments: [true, false]) func aLowThatIsBackStays(byAlarm: Bool) async {
-        let p = await pocket(byAlarm: byAlarm)
+    @Test(arguments: [true, false], [true, false]) func aLowThatIsBackStays(byAlarm: Bool, seated: Bool) async {
+        let p = await pocket(byAlarm: byAlarm, seated: seated)
         await p.read(110)
         await p.read(45)
         p.sleep(60)
@@ -99,25 +99,10 @@ import Testing
         #expect(p.shown.isEmpty && p.ios.ringing.isEmpty && planned(p) == ["No data"], "\(p.shown) \(planned(p))")
     }
 
-    /// Alarms forbidden in iOS's settings and allowed again: the end of the older alarm of a ring, heard late, doesn't take the newer one of the same ring.
-    @Test func anEndThatComesLateTakesNoNewerAlarm() async {
-        let p = await pocket(byAlarm: true)
-        await p.read(110)
-        let had = Set(p.ios.alarmsToCome.keys)
-        #expect(!had.isEmpty)
-        p.ios.silent = [.end]
-        for allowed in [false, true] {
-            p.ios.alarmsAllowed = allowed
-            await p.wake { $0.tick() }
-        }
-        await p.ios.answers()
-        await p.wake { _ in }
-        #expect(Set(p.ios.alarmsToCome.keys).isDisjoint(with: had) && p.ios.alarmsToCome.count == had.count)
-    }
-
     /// The same with somebody who is followed: their very low rings here.
-    @Test(arguments: [true, false]) func aFollowedVeryLowRings(byAlarm: Bool) async throws {
-        let p = await pocket(byAlarm: byAlarm, lowToo: byAlarm)
+    @Test(arguments: [true, false], [true, false]) func aFollowedVeryLowRings(byAlarm: Bool, seated: Bool) async throws
+    {
+        let p = await pocket(byAlarm: byAlarm, lowToo: byAlarm, seated: seated)
         await p.wake { $0.setMirroring(true) }
         func alert(_ kind: String, _ state: String, _ sgv: Int) throws -> AlertPayload {
             let now = Int(p.clock.now.timeIntervalSince1970)
@@ -182,9 +167,11 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
     /// Its time has come.
     func fire(_ id: String) {
         lock.withLock {
-            guard let i = toCome.firstIndex(where: { $0.content.userInfo[Seats.ringKey] as? String == id }) else {
-                return
-            }
+            guard
+                let i = toCome.firstIndex(where: {
+                    $0.content.userInfo[Seats.ringKey] as? String ?? $0.identifier == id
+                })
+            else { return }
             shown.insert(toCome.remove(at: i).identifier)
         }
     }
@@ -245,6 +232,31 @@ private nonisolated final class MadeUpNotes: NoteCenter, @unchecked Sendable {
         seats.takeAway(["a", "b"])
         #expect(ios.rings == ["c"] && (!hasFile || ios.shown.isEmpty))
         #expect(await seats.waiting().map(\.identifier) == ["c"])
+    }
+
+    /// iOS starts Sukrara before the iPhone was unlocked after a restart: the file can't be read. Every ring iOS has from before stays, also
+    /// when something new comes.
+    @Test func whatIsGivenWithoutTheFileReplacesNothing() async {
+        let ios = MadeUpNotes()
+        defer { try? FileManager.default.removeItem(at: file) }
+        _ = await Seats(center: ios, file: file).add([note("a")], inPlaceOf: [])
+        _ = await Seats(center: ios, file: nil).add([note("b")], inPlaceOf: [])
+        #expect(ios.rings == ["a", "b"])
+    }
+
+    /// *Unlock your iPhone* comes then, as the app ends: it stands in no ring's place, and after the unlock it goes from the Lock Screen.
+    @Test func whatIsGivenAtTheEndTakesNoSeat() async {
+        let ios = MadeUpNotes()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let before = Seats(center: ios, file: file)
+        _ = await before.add([note("a"), note("b"), note("c")], inPlaceOf: [])
+        before.takeAway(["b"])
+        Seats(center: ios, file: nil).addAtTheEnd(note("unlock")) {}
+        #expect(ios.rings == ["a", "c"] && ios.toCome.contains { $0.content.title == "unlock" })
+        ios.fire("unlock")
+        #expect(ios.shown.count == 1)
+        Seats(center: ios, file: file).takeAway(["unlock"])
+        #expect(ios.shown.isEmpty && ios.rings == ["a", "c"])
     }
 
     /// Notifications are off: only then is iOS asked to remove, elsewhere. It never answers, and what comes later isn't what it removes.

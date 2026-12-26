@@ -34,8 +34,6 @@ nonisolated final class Seats: @unchecked Sendable {
         /// The seat of each notification that was given to come. It may be shown by now.
         var taken: [String: String] = [:]
         var free: [String] = []
-        /// The number of the next new one: none is ever named like one before.
-        var next = 0
     }
 
     private let center: any NoteCenter
@@ -59,11 +57,7 @@ nonisolated final class Seats: @unchecked Sendable {
 
     /// All of them are with iOS before it first waits. One that is to come takes the seat of one of `old`: iOS has the old one until it
     /// has the new one. The rest of `old` goes once iOS has taken all, on a thread of iOS's: also when Sukrara gets no turn any more.
-    ///
-    /// `taken`: told on that thread too, once iOS has answered for all.
-    func add(
-        _ requests: [UNNotificationRequest], inPlaceOf old: [String], taken: (@Sendable () -> Void)? = nil
-    ) async -> [(any Error)?] {
+    func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
         guard !requests.isEmpty else { return [] }
         let answers = Answers(requests.count)
         var before: [Int: (seat: String, whose: String?)] = [:]
@@ -87,7 +81,6 @@ nonisolated final class Seats: @unchecked Sendable {
                     center.add(request) { [self] error in
                         guard answers.take(error, of: i) else { return }
                         if answers.all.allSatisfy({ $0 == nil }) { takeAway(left, givenUntil: now) }
-                        taken?()
                         all.resume()
                     }
                 }
@@ -108,6 +101,12 @@ nonisolated final class Seats: @unchecked Sendable {
             save()
         }
         return said
+    }
+
+    /// The app ends with it, maybe before the iPhone was unlocked after a restart, when the file can't be read: so it takes no seat, for a
+    /// free one may be another ring's by now. It is known by its own id, and shown a second later. `taken`: on any thread.
+    func addAtTheEnd(_ request: UNNotificationRequest, taken: @escaping @Sendable () -> Void) {
+        lock.withLock { center.add(request) { _ in taken() } }
     }
 
     /// What was given to come goes, whether it still waits or is shown by now. Nothing waits for that.
@@ -167,10 +166,8 @@ nonisolated final class Seats: @unchecked Sendable {
         }
     }
 
-    private func newSeat() -> String {
-        kept.next += 1
-        return Self.name + "\(kept.next)"
-    }
+    /// None is ever named like one before, also when the file couldn't be read or written: iOS may still have a ring under that one.
+    private func newSeat() -> String { Self.name + UUID().uuidString }
 
     private func sit(_ request: UNNotificationRequest, _ seat: String) -> UNNotificationRequest {
         count += 1

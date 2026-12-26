@@ -14,8 +14,6 @@ final class IPhoneRings: SystemRings {
     private let center = Notes()
     private let seats: Seats
     private(set) var timeSensitiveAllowed = true
-    /// AlarmKit's calls that wait for iOS, one after another: no alert goes this way, for setting an alarm doesn't wait.
-    nonisolated static let line = IOSLine("alarms", qos: .userInitiated)
 
     private init() {
         seats = Seats(
@@ -56,7 +54,7 @@ final class IPhoneRings: SystemRings {
 
     func addAtTheEnd(_ request: UNNotificationRequest) {
         let done = DispatchSemaphore(value: 0)
-        Task.immediate { _ = await seats.add([request], inPlaceOf: []) { done.signal() } }
+        seats.addAtTheEnd(request) { done.signal() }
         // iOS gives some five seconds for everything
         _ = done.wait(timeout: .now() + 2)
     }
@@ -77,19 +75,18 @@ final class IPhoneRings: SystemRings {
     func takeAway(_ ids: [String]) { seats.takeAway(ids) }
     func removeDelivered(_ ids: [String]) { seats.removeDelivered(ids) }
 
-    func alarms() async -> AlarmsSaid {
-        await Self.line.ask {
-            guard AlarmManager.shared.authorizationState == .authorized else {
-                return AlarmsSaid(allowed: false, now: [:])
-            }
-            let now = (try? AlarmManager.shared.alarms).map { alarms in
-                Dictionary(alarms.filter { !PhoneAlerts.isTry($0.id) }.map { ($0.id, $0.state == .alerting) }) { $1 }
-            }
-            return AlarmsSaid(allowed: true, now: now)
-        }
+    var alarmsAllowed: Bool {
+        Self.timed("authorizationState") { AlarmManager.shared.authorizationState } == .authorized
     }
 
-    func setAlarm(_ alarm: AlarmToSet, orElse louder: Louder?) async throws {
+    func alarms() -> [UUID: Bool]? {
+        guard let alarms = Self.timed("alarms", { try? AlarmManager.shared.alarms }) else { return nil }
+        return Dictionary(
+            alarms.filter { $0.id != PhoneAlerts.tryID }.map { ($0.id, $0.state == .alerting) }
+        ) { $1 }
+    }
+
+    func setAlarm(_ alarm: AlarmToSet) async throws {
         let alert = AlarmPresentation.Alert(
             title: LocalizedStringResource(stringLiteral: alarm.title),
             secondaryButton: AlarmButton(text: "Open", textColor: .white, systemImageName: "arrow.up.forward"),
@@ -105,38 +102,33 @@ final class IPhoneRings: SystemRings {
         #if DEBUG
             AppLog.alerts.debug("given to iOS: alarm, \(alarm.sound ?? "iOS's own", privacy: .public)")
         #endif
-        try await Self.schedule(alarm.id, configuration, orElse: louder, seats)
-    }
-
-    /// Refused: the notification sounds before Sukrara's main thread hears of it, which may get no turn any more.
-    @concurrent private nonisolated static func schedule(
-        _ id: UUID, _ alarm: sending AlarmManager.AlarmConfiguration<GlucoseAlarm>, orElse louder: Louder?,
-        _ seats: Seats
-    ) async throws {
-        do { _ = try await AlarmManager.shared.schedule(id: id, configuration: alarm) } catch {
+        let start = ContinuousClock.now
+        defer { Self.note("schedule", since: start) }
+        do { _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration) } catch {
             AppLog.alerts.error("alarm not taken: \(String(describing: error), privacy: .public)")
-            if let louder = louder?.take() { _ = await seats.add([louder], inPlaceOf: []) }
             throw error
         }
     }
 
-    func endAlarms(_ ids: [UUID]) async {
-        guard !ids.isEmpty else { return }
-        await Self.line.ask {
-            // a plan has dozens of rings, few of them alarms: one question tells which there are, and each end is a wait of its own
-            let has = ids.count > 1 ? (try? AlarmManager.shared.alarms).map { Set($0.map(\.id)) } : nil
-            for id in ids where has?.contains(id) != false { Self.end(id) }
-        }
-    }
-
-    private nonisolated static func end(_ id: UUID) {
+    func endAlarm(_ id: UUID) {
         // `stop` ends one that rings, `cancel` one to come; which of them it is may just have changed
-        try? AlarmManager.shared.stop(id: id)
-        try? AlarmManager.shared.cancel(id: id)
+        Self.timed("stop") { try? AlarmManager.shared.stop(id: id) }
+        Self.timed("cancel") { try? AlarmManager.shared.cancel(id: id) }
     }
 
-    /// *Open* on the alarm: it is silent before Sukrara comes to the front, however long iOS takes for it.
-    func silence(_ id: UUID) async { _ = await atMost(3) { await self.endAlarms([id]) } }
+    private static func timed<T>(_ call: StaticString, _ ask: () -> T) -> T {
+        let start = ContinuousClock.now
+        defer { note(call, since: start) }
+        return ask()
+    }
+
+    /// Everything of AlarmKit's but `schedule` keeps the main thread waiting, and every reading and alert with it. Once an iPhone writes
+    /// this line about one of them, they need a thread of their own (written and left out for now: 7415b70a0, 3247d1531).
+    private static func note(_ call: StaticString, since start: ContinuousClock.Instant) {
+        let took = ContinuousClock.now - start
+        guard took > .milliseconds(500) else { return }
+        AppLog.alerts.error("AlarmKit's \(call, privacy: .public) took \(took.description, privacy: .public)")
+    }
 }
 
 nonisolated struct GlucoseAlarm: AlarmMetadata {}
@@ -170,7 +162,7 @@ struct OpenFromAlarm: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         let id = UUID(uuidString: alarm)
-        if let id { Task.immediate { @MainActor in await IPhoneRings.shared.silence(id) } }
+        if let id { try? AlarmManager.shared.stop(id: id) }
         await PhoneAlerts.shared.alarmOpened(id)
         return .result()
     }
