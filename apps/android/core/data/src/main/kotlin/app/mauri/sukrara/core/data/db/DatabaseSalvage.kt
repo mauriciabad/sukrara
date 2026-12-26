@@ -114,10 +114,7 @@ internal class DatabaseSalvage(
     ): Int {
         val way = ways[damaged]?.takeIf { it.into === into } ?: Way(into, tables).also { ways[damaged] = it }
         val new = into.openHelper.writableDatabase
-        open(damaged)?.use { old ->
-            // another version's can't go into this one, which has other columns
-            if (old.version == new.version) goOn(old, new, way, without)
-        }
+        open(damaged)?.use { goOn(it, new, way, without) }
         if (way.refused.isNotEmpty() && (++way.tries < TRIES || !way.gave)) {
             way.parts += way.refused
             way.refused.clear()
@@ -164,7 +161,7 @@ internal class DatabaseSalvage(
                         at = next
                     }
 
-                    rows.isEmpty() -> {
+                    rows.isEmpty() || !fits(new, part.table, rows.first().second) -> {
                         at = part.to
                     }
 
@@ -224,6 +221,13 @@ internal class DatabaseSalvage(
             old,
             "SELECT rowid AS $ROWID, * FROM `${part.table}` NOT INDEXED WHERE rowid >= ${at + 1} AND rowid <= ${part.to} ORDER BY rowid LIMIT $size",
         ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to row(c, from = 1)) } }
+
+    /** Whether [row] can go into [table]: another version's may have other columns, and nothing is converted between versions. */
+    private fun fits(
+        new: SupportSQLiteDatabase,
+        table: String,
+        row: ContentValues,
+    ): Boolean = new.query("SELECT * FROM `$table` LIMIT 0").use { row.keySet().all(it.columnNames::contains) }
 
     /** [rows] in the new database, all or none; how many of them it has now, null = nobody wants them any more. */
     private fun store(

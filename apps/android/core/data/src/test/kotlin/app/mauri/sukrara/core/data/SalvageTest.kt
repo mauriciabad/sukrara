@@ -791,14 +791,19 @@ class SalvageTest {
         }
 
     @Test
-    fun `a copy of another version of the database is not tried for ever`() =
+    fun `of another version's copy comes what fits, and the rest is not tried for ever`() =
         runBlocking {
-            val copy = copy { it.sql(readings(100), "PRAGMA user_version = 2") }
+            val copy =
+                copy {
+                    it.data.treatments.replace(carbs("t", 60, 10.0))
+                    it.sql(readings(100), "ALTER TABLE readings ADD COLUMN calibrated INTEGER", "PRAGMA user_version = 2")
+                }
             val run = Run()
             run.data.ready()
             run.back()
+            assertEquals(setOf("t"), run.entries().keys)
             assertEquals(0, run.readings().size)
-            assertEquals("none", done(copy).readText())
+            assertEquals("1", done(copy).readText())
         }
 
     private companion object {
