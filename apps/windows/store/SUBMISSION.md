@@ -31,6 +31,9 @@ seen before: [docs/66](../../../docs/66-windows-distribution.md#the-package-and-
 | Privacy policy | `https://sukrara.mauri.app/privacy/` (Spanish: `https://sukrara.mauri.app/es/privacy/`). Policy 10.5.1 asks for it, and for one that names what is read, kept and sent |
 | Website, support | `https://sukrara.mauri.app/windows/`; the support address is the owner's to choose |
 | Does it access, collect or transmit personal information? | Yes: glucose, treatments and sign-ins, kept on the PC; they go only where the person sends them (policy 10.5.5: health data only for what the app does) |
+| Alternate drives or removable storage | Off (Microsoft ticks it): on a drive that is unplugged Sukrara couldn't alert |
+| Automatic backups to OneDrive | Off (Microsoft ticks it): glucose, treatments and sign-ins stay on the PC, as the privacy policy says of Android's backup |
+| Tested to meet accessibility guidelines | Off until somebody has tried Narrator |
 | Minimum hardware | None beyond Windows 11 24H2. Recommended: speakers; Bluetooth LE to follow a phone nearby |
 | Age rating | Whatever the questionnaire gives, with medical information in it |
 
@@ -47,7 +50,7 @@ that depends on another. They have no address in them: Microsoft asks for none t
 | Search terms | glucose, CGM, diabetes, insulin, blood sugar | glucosa, MCG, diabetes, insulina, azúcar |
 | What's new | Empty the first time; later the version's entry of the CHANGELOG, 1500 characters at most | The same in Spanish |
 
-**Pictures**: at least one, better four, PNG, made-up data only. The website's (`winPanel`, `winHome`, `winTreatment`, `winReport`), taken again from the version that is sent.
+**Pictures**: at least one, better four, PNG of 1366 × 768 or more, made-up data only. The website's (`winPanel`, `winHome`, `winTreatment`, `winReport`), taken again from the version that is sent.
 
 **Never in a listing**: that Sukrara measures glucose, how exact it is, "safe", "approved", "certified", what dose to take; a brand in the name or the search terms. (docs/20
 has the reasons, for the Mac.)
@@ -82,9 +85,9 @@ The form asks for it, as for every restricted capability. A person reads it:
 >
 > Widgets: Windows key + W, "+", Sukrara. Without readings they say to open Sukrara.
 >
-> Updates: the manifest has uap17:UpdateWhileInUse = "defer", so that an update never closes an app somebody counts on to wake them. Sukrara tells the person that there is one, closes when they say so, and opens its page in the Store.
+> Updates: the manifest has uap17:UpdateWhileInUse = "defer", so that an update never closes it without the person knowing. Sukrara tells the person that there is one, closes when they say so, and opens its page in the Store.
 >
-> The webcam is used only to scan an invitation's QR code, Bluetooth only to follow a phone nearby. Both begin when the person presses the button for it.
+> The webcam is used only to scan an invitation's QR code, Bluetooth only to follow a phone nearby. The camera begins when the person presses the button. Bluetooth looks for the followed person's phone for as long as somebody is followed.
 
 *To check against the version that is sent: every button's name above (all of them are in the app as of 2026-12-26).*
 

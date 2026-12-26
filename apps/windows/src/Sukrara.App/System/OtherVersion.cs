@@ -52,6 +52,16 @@ sealed class OtherVersion(Distribution version, string localAppData)
         takeAllOf(AppID);
     }
 
+    /// <summary>The start with Windows is written as it has to be once this version watches, and not before: one that doesn't is gone back
+    /// from, to a version that may not understand it.</summary>
+    /// <param name="renew"><see cref="RunKey.Renew"/>.</param>
+    public static async Task StartAtSignIn(
+        Func<bool> watches, Action renew, Func<double, CancellationToken, Task> sleep, CancellationToken stop)
+    {
+        while (!watches()) await sleep(Look, stop);
+        renew();
+    }
+
     /// <summary>How often (s) it is looked whether this one watches.</summary>
     const double Look = 5;
 

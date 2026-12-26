@@ -125,6 +125,10 @@ public sealed partial class DesktopApp : Application
         if (services.Notifications != null && OtherVersion.Of(model.Plan) is { } other)
             MainActor.Start(stop => other.TakeNotices(
                 () => UpdateNotice.Watches(model, began), SystemNotificationCenter.TakeAllOf, Sleep.For, stop));
+        if (services.RenewStart is { } renew)
+            MainActor.Start(stop => OtherVersion.StartAtSignIn(
+                () => UpdateNotice.Watches(model, began),
+                () => AppDelegate.Attempt("the start with Windows stays as it was written", renew), Sleep.For, stop));
         windows.Welcome();
         foreach (var link in links.Launched()) windows.Coordinator.Open(link);
         if (model.Plan.Services.Allows(Service.Links)) SetTaskbarList(queue, tries: 3);

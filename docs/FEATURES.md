@@ -682,7 +682,7 @@ runs. *A history of its own* → *OK*. Everything but Windows' own notifications
 ## Microsoft Store version (Windows)
 
 - Two versions of one app, as on the Mac: the website's (an installer, GitHub releases) and the **Microsoft Store's**, a package Microsoft signs, for Windows 11 24H2 and later.
-  Why each thing is so: [docs/66](66-windows-distribution.md#the-package-and-the-widgets-board). **Nobody has seen it installed yet**, so none is released. Tests: `WidgetPackageTests`,
+  Why each thing is so: [docs/66](66-windows-distribution.md#the-package-and-the-widgets-board). Seen installed on one PC ([what was tried](66-windows-distribution.md#what-had-to-be-seen-before-the-first-upload)); it isn't in the Store yet. Tests: `WidgetPackageTests`,
   `StoreUpdaterTests`, `OtherVersionTests`, `SingleInstanceTests`, `LoginItemTests`.
 - What differs, and nothing else: it has the [widgets](#widgets-board-windows), the Store updates it, *Start with Windows* is the package's startup task, and its data is in
   the package's own folder, which **Windows deletes with the app without asking**. About and Settings › General say *Microsoft Store version*.
@@ -5637,7 +5637,7 @@ removed or resized from the desktop's *Edit Widgets* (system). No widget state b
 
 The Mac's three widgets on Windows 11's Widgets board (Windows key + W). **Nobody has seen them there yet**: Windows shows only the
 widgets of an installed package, which will be the Microsoft Store's version ([docs/66](66-windows-distribution.md#the-package-and-the-widgets-board)).
-The website's version has nothing of them, and the widgets' own settings are greyed there: *Only Sukrara from the Microsoft Store has widgets*.
+The website's version has nothing of them, and the widgets' own settings are greyed there: *Widgets need Sukrara from the Microsoft Store, which isn't there yet*.
 Tests: `WidgetEntryViewTests`, `WidgetsOnBoardTests`, `WidgetFeedTests`, `WidgetPackageTests`, over a made-up board.
 
 - **Glucose only** (medium), **Graph only** and **Glucose and graph** (medium, large), named in English or Spanish by Windows'

@@ -282,7 +282,8 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   (of 2016) has Windows take any name from one. **Left so**: it takes the website's version ended by force and the Store's opened after it, both on one PC, and then one *Sukrara may have stopped* comes that isn't true, once. A program outside the package for that alone would be more to go wrong than it cures.
 - **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is
   updated or uninstalled. The question says so. Without this, Sukrara would have said of one that works that it isn't responding, at every sign-in, and ended it by force.
-  Updated, it knows: what 0.1.0 wrote into the `Run` key, without `--at-sign-in`, counts as its own and is written anew (`RunKey.Renew`). So the website's next version should come before the Store's is public.
+  Updated, it knows. What 0.1.0 wrote into the `Run` key, without `--at-sign-in`, counts as its own, and the word is added only where the Store's version is installed too, and only once this version watches
+  (`RunKey.Renew`): 0.1.0 and 0.1.1 refuse to start with an argument, and whoever goes back to one of them would have nobody watching after the next sign-in. A version that is about to be replaced takes it away again. So the website's next version should come before the Store's is public.
 - Settings › General says that the other is installed too, with *Installed apps…*.
 
 ### With the first installed package, before anything else
@@ -362,6 +363,15 @@ All of it was, in an installed package on the owner's PC (Windows 11, 26300), so
 - **Start with Windows turned off in the Task Manager** (the same afternoon, the owner): the switch went off, and on again once it was on there. Looked at once more with Windows' own page: *It's switched off in Windows'
   startup apps. Switch Sukrara on there.*
 - **Windows' question about important notifications** (the owner, 16:05): it came as *Let Sukrara through* was turned on, and the yes was with Windows 3 s later.
+
+### The day it is public
+
+Until then nothing speaks of it as if people could get it. That day, in one change:
+
+- `IN_THE_MICROSOFT_STORE` in `website/src/lib/windows.ts`: the website's pages have their words ready behind it;
+- the privacy policy's *(in preparation, nobody can get it yet)*, in both languages;
+- the greyed widget rows of the website's version (*…, which isn't there yet*, `PlaceSettings.cs`), with its next release;
+- a change file for the widgets, and the lines `glance.widgets` and `app.store` of `contracts/features/features.json`.
 
 ### What goes to the Store
 

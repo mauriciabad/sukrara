@@ -183,7 +183,10 @@ def debug_types(root):
                 m = declares.match(line)
                 if m:
                     (inside if any(stack) else outside).add(m.group(1))
-    return inside - outside
+    found = inside - outside
+    if not found:
+        raise Refused("found no debug type in the sources: the search is broken, or there are none left")
+    return found
 
 
 def machine(data):
@@ -664,8 +667,6 @@ def build(root, out, dry_run, logic=()):
     pid = package_id(root)
     same_vpk(root)
     debug = debug_types(root)
-    if not debug:
-        raise Refused("found no debug type in the sources: the search is broken, or there are none left")
     out = os.path.abspath(out or os.path.join(root, WINDOWS, "artifacts", "release", version))
     if os.path.isdir(out) and os.listdir(out):
         raise Refused("%s isn't empty: a release made again starts from nothing (delete it)" % out)

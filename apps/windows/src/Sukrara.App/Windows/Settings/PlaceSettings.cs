@@ -28,7 +28,7 @@ static class WidgetsSection
 {
     /// <summary>Why a widget's own value can't be chosen: this version has no widget to show it.</summary>
     public static Greyed? Missing(SettingsModel model) =>
-        model.Distribution.HasWidgets() ? null : new(L10n.T("Only Sukrara from the Microsoft Store has widgets"));
+        model.Distribution.HasWidgets() ? null : new(L10n.T("Widgets need Sukrara from the Microsoft Store, which isn't there yet"));
 
     public static SettingsSection Of(SettingsModel model, SettingsRow control)
     {

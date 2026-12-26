@@ -202,6 +202,44 @@ class SalvageOfPagesTest {
             }
         }
 
+    /** It lets go at the very end of the last look, after what it had was passed over once more: that is seen, and looked at again. */
+    @Test fun lettingGoAtTheEndOfTheLastLookLosesNothing() =
+        runBlocking {
+            assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+            val page = TablePages.at(TablePages(whole, "readings").leaves[10])
+
+            /** How many batches come once the tries are over, and what is here then; the lock goes with batch [goes]. */
+            suspend fun batches(goes: Int): Pair<Int, Set<Int>> {
+                val dir = folder.newFolder()
+                val storage = storage(dir)
+                val copy = damaged { }
+                var asked = 0
+                return data(dir, storage).run {
+                    locked(copy, page, TablePages.SIZE.toLong()).use { lock ->
+                        while (runCatching { asked = 0; storage.salvage(copy, database, TABLES) { if (++asked == goes) lock.close(); emptySet() } }.isFailure) Unit
+                    }
+                    (asked to rows()).also { database.close() }
+                }
+            }
+            val (all, without) = batches(goes = 0)
+            assertTrue("$all batches, ${without.size} rows", all > 2 && without.size < ROWS)
+            assertEquals((0 until ROWS).toSet(), batches(goes = all).second)
+        }
+
+    /** Deleted between two looks: nothing is made anew under its name. */
+    @Test fun aCopyThatGoesStaysGone() =
+        runBlocking {
+            val dir = folder.newFolder()
+            val storage = storage(dir)
+            data(dir, storage).run {
+                val copy = damaged { }
+                assertTrue(copy.delete())
+                assertEquals(0, storage.salvage(copy, database, TABLES) { emptySet() })
+                assertFalse(copy.exists())
+                database.close()
+            }
+        }
+
     /** A disk that is broken in one place, here the first of all: after some tries the rest comes back without it. */
     @Test fun aPlaceThatIsNeverReadIsPassedOver() =
         runBlocking {

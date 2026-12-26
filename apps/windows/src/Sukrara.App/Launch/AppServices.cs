@@ -23,6 +23,8 @@ sealed class AppServices(
     public Updates? Updates { get; private set; }
     /// <summary>Hands the card to the widgets; null = this version has none.</summary>
     public WidgetFeed? Widgets { get; private set; }
+    /// <summary>Writes the start with Windows as it has to be (<see cref="RunKey.Renew"/>); null = this version has none of its own.</summary>
+    public Action? RenewStart { get; private set; }
     /// <summary>Shows a service's own sign-in page; null = this run opens none.</summary>
     public SignInBrowsing? SignInPages { get; private set; }
     /// <summary>Windows' notifications, once the model rings through them; null = this run shows none.</summary>
@@ -43,8 +45,8 @@ sealed class AppServices(
                     LoginItem = new LoginItem(new PackageStartup());
                     break;
                 }
-                var run = new RunKey(Environment.ProcessPath!);
-                AppDelegate.Attempt("Windows goes on starting Sukrara as 0.1.0 asked", run.Renew);
+                var run = new RunKey(Environment.ProcessPath!, () => OtherVersion.Of(plan)?.IsInstalled == true);
+                RenewStart = run.Renew;
                 LoginItem = new LoginItem(run);
                 break;
             // a package's links are in its manifest

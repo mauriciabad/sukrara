@@ -149,10 +149,10 @@ class DesktopStorage(
         tables: List<String>,
         without: () -> Set<String>?,
     ): Int {
-        // the person's data was deleted meanwhile; opened, it would be there again, and empty
-        if (!damaged.exists()) return 0
         var rows = -1
         do {
+            // the person's data was deleted meanwhile; opened, it would be there again, and empty
+            if (!damaged.exists()) return maxOf(rows, 0)
             val before = rows
             val way = Way(damaged)
             // null = no database any more, by its first page
@@ -160,8 +160,9 @@ class DesktopStorage(
             // all of it locked: a disk that is broken somewhere gives something
             if (way.refused && !way.gave) throw SQLiteException("Error code: $UNREAD, message: nothing of the copy can be read now")
             rows = maxOf(before, now)
-            // whoever had it locked may have let go in the middle of this look, with much passed over by then: only one that gives no more than the one before is the last
-        } while (way.refused && rows > before)
+            // whoever had a part of it locked may have let go since, with much passed over by then: done is only a look that gives no more than
+            // the one before, while the first place it passed over still can't be read
+        } while (way.refused && (rows > before || way.passed?.let { (table, at) -> canBeRead(damaged, table, at) } == true))
         unread -= damaged
         // on the disk before it counts as done: a PC that goes off now would lose the newest of them
         into.useWriterConnection { it.usePrepared("PRAGMA wal_checkpoint(PASSIVE)") { s -> s.step() } }
@@ -175,6 +176,21 @@ class DesktopStorage(
             private set
         var gave = false
             private set
+
+        /** The first place that was passed over because it couldn't be read: a table, and the rowid it is after. */
+        var passed: Pair<String, Long>? = null
+            private set
+
+        /** The row of [table] after rowid [at] is passed over, if it is because it couldn't be read. */
+        fun passes(
+            table: String,
+            at: Long,
+        ) {
+            if (unreadable && passed == null) passed = table to at
+        }
+
+        /** What the last [read] ran into. */
+        private var unreadable = false
 
         /** Where its readings came from, as far as they can be read: some that a followed Sukrara sent, some from anywhere else. */
         private var received = false
@@ -193,18 +209,34 @@ class DesktopStorage(
          * So is one that can't be read: another program may have a part of it locked, which Windows tells like a disk that is broken there. A disk
          * is still broken after [MOST_UNREAD] times, about a minute, and is stepped over ([refused]).
          */
-        fun <T> read(block: () -> T): T? =
-            try {
+        fun <T> read(block: () -> T): T? {
+            unreadable = false
+            return try {
                 block()
             } catch (e: SQLiteException) {
                 if (e.passing || e.code == UNREAD && unread.merge(copy, 1, Int::plus)!! <= MOST_UNREAD) throw e
-                if (e.code == UNREAD) refused = true
+                unreadable = e.code == UNREAD
+                if (unreadable) refused = true
                 null
             }
+        }
     }
 
     /** How often a look through each copy ended in this run because a part of it couldn't be read. */
     private val unread = ConcurrentHashMap<File, Int>()
+
+    private fun canBeRead(
+        damaged: File,
+        table: String,
+        at: Long,
+    ): Boolean =
+        try {
+            sqlite.open(damaged.path).use { rows(it, table, at, 1) != null }
+        } catch (e: SQLiteException) {
+            // somebody has all of it now: tried again
+            if (e.passing) throw e
+            false
+        }
 
     /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on where it can be read again. */
     private suspend fun copy(
@@ -221,7 +253,10 @@ class DesktopStorage(
             val rows = way.read { rows(old, table, at, size) }
             when {
                 rows == null && size > 1 -> size = 1
-                rows == null -> at = beyond(at) { way.read { rows(old, table, it, 1) } != null }
+                rows == null -> {
+                    way.passes(table, at)
+                    at = beyond(at) { way.read { rows(old, table, it, 1) } != null }
+                }
                 rows.isEmpty() -> return added
                 else -> {
                     way.saw(table, rows)

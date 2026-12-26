@@ -141,13 +141,43 @@ public class LoginItemTests
             (LoginItem.Status)status,
             new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Of(command, approved is { } b ? [(byte)b, 0, 0, 0] : null));
 
-    /// <summary>Started as 0.1.0 asked, it would take a sign-in for a person who opens it, and ask them to choose between the two
-    /// versions each time. Only this copy's own entry is written anew.</summary>
+    /// <summary>Beside the Microsoft Store's version it has to know a sign-in from a person who opens it, or it asks them to choose between
+    /// the two each time. Alone it is started as 0.1.0 is, which refuses an argument: whoever goes back to that one has somebody
+    /// watching after the next sign-in. Only this copy's own entry is written anew.</summary>
     [Theory]
-    [InlineData(@"""c:\apps\Sukrara\Sukrara.exe""", @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in")]
-    [InlineData(@"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", null)]
-    [InlineData(@"""D:\Old\Sukrara.exe""", null)]
-    [InlineData(null, null)]
-    public void TheFirstVersionsEntryIsWrittenAnew(string? command, string? renewed) =>
-        Assert.Equal(renewed, new RunKey(@"C:\Apps\Sukrara\Sukrara.exe").Renewed(command));
+    [InlineData(true, @"""c:\apps\Sukrara\Sukrara.exe""", @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in")]
+    [InlineData(true, @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", null)]
+    [InlineData(false, @"""C:\Apps\Sukrara\Sukrara.exe""", null)]
+    [InlineData(false, @"""C:\Apps\Sukrara\Sukrara.exe"" --at-sign-in", @"""C:\Apps\Sukrara\Sukrara.exe""")]
+    [InlineData(true, @"""D:\Old\Sukrara.exe""", null)]
+    [InlineData(false, @"""D:\Old\Sukrara.exe"" --at-sign-in", null)]
+    [InlineData(true, null, null)]
+    public void ItsEntryIsWrittenAsItHasToBe(bool besideTheStores, string? command, string? renewed) =>
+        Assert.Equal(renewed, new RunKey(@"C:\Apps\Sukrara\Sukrara.exe", () => besideTheStores).Renewed(command));
+
+    /// <summary>A version that doesn't watch is gone back from: it leaves the entry as the one before wrote it.</summary>
+    [Fact]
+    public async Task ItsEntryStaysUntilItWatches()
+    {
+        var (looks, renewed) = (0, 0);
+        await OtherVersion.StartAtSignIn(
+            () => looks == 3, () => renewed++,
+            (_, _) =>
+            {
+                Assert.Equal(0, renewed);
+                looks++;
+                return Task.CompletedTask;
+            }, CancellationToken.None);
+        Assert.Equal((3, 1), (looks, renewed));
+        using var stop = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OtherVersion.StartAtSignIn(
+            () => false, () => renewed++,
+            (_, given) =>
+            {
+                stop.Cancel();
+                given.ThrowIfCancellationRequested();
+                return Task.CompletedTask;
+            }, stop.Token));
+        Assert.Equal(1, renewed);
+    }
 }

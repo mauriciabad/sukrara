@@ -8,15 +8,20 @@ namespace Sukrara.App;
 /// <summary><paramref name="program"/> (this .exe) among the apps Windows starts for this person: a value in the
 /// registry's <c>Run</c> key. Windows keeps its own switch for each apart (<c>StartupApproved</c>), which is only read:
 /// it is the person's.</summary>
-sealed class RunKey(string program) : LoginService
+/// <param name="besideTheStores">Whether the Microsoft Store's version is installed too: only then does it matter that Windows says it was
+/// the one who started this one.</param>
+sealed class RunKey(string program, Func<bool>? besideTheStores = null) : LoginService
 {
     const string Name = "Sukrara";
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
-    string Command => $"\"{program}\" {LaunchPlan.AtSignIn}";
-    /// <summary>What 0.1.0 wrote. Windows starts this copy by it too, but as if somebody had opened it.</summary>
-    string FirstCommand => $"\"{program}\"";
+    /// <summary>What every version understands. 0.1.0 and 0.1.1 refuse to start with an argument, and whoever goes back to one of them
+    /// would have nobody watching after the next sign-in.</summary>
+    string Plain => $"\"{program}\"";
+    /// <summary>With the word that Windows was the one who started it, and not a person who opened it.</summary>
+    string AtSignIn => $"{Plain} {LaunchPlan.AtSignIn}";
+    string Command => besideTheStores?.Invoke() == true ? AtSignIn : Plain;
 
     public LoginItem.Status Status
     {
@@ -33,17 +38,19 @@ sealed class RunKey(string program) : LoginService
     /// path is not this one's: Windows would start that one.</summary>
     internal LoginItem.Status Of(string? command, byte[]? approved)
     {
-        if (!Is(command, Command) && !Is(command, FirstCommand)) return LoginItem.Status.Off;
+        if (!IsOurs(command)) return LoginItem.Status.Off;
         return IsOff(approved) ? LoginItem.Status.NeedsApproval : LoginItem.Status.On;
     }
 
     static bool Is(string? command, string ours) => string.Equals(command, ours, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>What takes the place of <paramref name="command"/>, this copy's from before; null = nothing has to.</summary>
-    internal string? Renewed(string? command) => Is(command, FirstCommand) ? Command : null;
+    bool IsOurs(string? command) => Is(command, Plain) || Is(command, AtSignIn);
 
-    /// <summary>After an update from 0.1.0: from the next sign-in on Windows says that it was the one who started it. The person's own
-    /// switch stays as it is.</summary>
+    /// <summary>What takes the place of <paramref name="command"/>, this copy's from before; null = nothing has to.</summary>
+    internal string? Renewed(string? command) => IsOurs(command) && !Is(command, Command) ? Command : null;
+
+    /// <summary>As it has to be now, once this version watches (<see cref="OtherVersion.StartAtSignIn"/>) or is about to be replaced by
+    /// another (<c>InstallHooks</c>, plain). The person's own switch stays as it is.</summary>
     public void Renew()
     {
         using var run = Registry.CurrentUser.OpenSubKey(Run, writable: true);
