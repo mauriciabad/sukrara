@@ -4,6 +4,18 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- the microphone of the treatment form (#200): asked for when it is first used, never before -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <!-- which recogniser the phone uses for every app, by name: the person is told who hears them -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <application>
         <!-- an action tile ("Add treatment"), not a toggle; System UI binds it with the permission below -->
         <service

@@ -66,6 +66,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -391,6 +392,9 @@ data class DraftLine(
  * *Set* shows the set change's fields in its place ([SetRow]). The fields scroll, the title and the buttons stay
  * ([DialogFrame]).
  *
+ * [voice]: the microphone (#200) fills in the fields from what the person says ([VoiceRow]); its options take the fields'
+ * place, and *Save*'s, while they are open ([VoiceOptions]).
+ *
  * One thing is open at a time (#315): a tap on the chip unfolds the time under the title line ([WhenPicker]) and the
  * keyboard leaves. *Now* and *min ago* fold it and bring the cursor back; a tap on a field, the arrow or back fold it
  * with its time kept. The calendar and the typed time take the fields' place meanwhile. [onUnfold] = it is about to.
@@ -423,8 +427,11 @@ fun TreatmentDialogContent(
     /** Around a set change's row (the *Set* side, or an edited set change). */
     setRow: SetRowContext = SetRowContext(),
     onUnfold: () -> Unit = {},
+    /** The microphone beside the note (adding a treatment); null = none. */
+    voice: VoiceInput? = null,
 ) {
     val haptics = rememberHaptics()
+    val resources = LocalResources.current
     val keyboard = LocalSoftwareKeyboardController.current
     val clock = minuteClock(now)
     val fields = remember { DialogFields() }
@@ -449,8 +456,12 @@ fun TreatmentDialogContent(
         if (back) returning = left
         left = null
     }
+    // the set side has nothing to say, an edit is of one kind
+    val speaks = voice?.takeIf { side == QuickSide.Treatment && form.editing == null }
+    val options = speaks?.options == true
     val unfold = {
         left = fields.at
+        voice?.cancel()
         onUnfold()
         choosing = false
         active.time.calendar = false
@@ -460,11 +471,22 @@ fun TreatmentDialogContent(
     val cursor = { field: DialogField ->
         fields.modifier(field) {
             choosing = false
+            if (speaks?.listening == true) speaks.cancel()
             if (open) fold(false)
         }
     }
     BackHandler(enabled = open) { fold(false) }
     BackHandler(enabled = choosing) { choosing = false }
+    BackHandler(enabled = speaks != null && (options || speaks.listening)) { speaks?.cancel() }
+    // the keyboard leaves: what is said is seen whole, with the buttons
+    val quietFields = { then: () -> Unit ->
+        {
+            if (open) fold(false)
+            onUnfold()
+            leaveFields()
+            then()
+        }
+    }
     val choose = { on: Boolean ->
         if (on) {
             if (open) fold(false)
@@ -473,7 +495,7 @@ fun TreatmentDialogContent(
         choosing = on
     }
     // what needs the fields' room while the time is open
-    val covered = open && (active.time.calendar || active.time.typing)
+    val covered = options || open && (active.time.calendar || active.time.typing)
     val greyed = active.greyed(clock, zone)
     val save = {
         val at = now()
@@ -482,12 +504,20 @@ fun TreatmentDialogContent(
             haptics.reject()
         } else {
             haptics.confirm()
+            // what is being said now isn't in the form yet
+            speaks?.cancel()
             onSave(list, active.at(at, zone).takeIf { it != at })
         }
     }
     val entrance by rememberUpdatedState(awaitEntrance)
     // the set has no field to start in: the keyboard goes (its note is a tap away)
-    LaunchedEffect(side) { if (side == QuickSide.Set) leaveFields() }
+    LaunchedEffect(side) {
+        if (side == QuickSide.Set) {
+            voice?.cancel()
+            leaveFields()
+        }
+    }
+    LaunchedEffect(options) { if (options) leaveFields() }
     // nor has the time, until it is typed
     LaunchedEffect(open) { if (open) leaveFields() }
     // nor have the sets' cards
@@ -530,7 +560,12 @@ fun TreatmentDialogContent(
             actions = {
                 Box(Modifier.padding(top = GAP)) {
                     // words only, in the sheet too (#315)
-                    DialogActions(greyed, lock, onOpenApp, onCancel, save)
+                    if (speaks != null && options) {
+                        val (words, why) = voiceGo(speaks)
+                        DialogActions(why, lock, onOpenApp, speaks::cancel, speaks::go, stringResource(R.string.voice_back), words)
+                    } else {
+                        DialogActions(greyed, lock, onOpenApp, onCancel, save)
+                    }
                 }
             },
         ) {
@@ -540,6 +575,7 @@ fun TreatmentDialogContent(
             Reveal(open) {
                 Box(Modifier.padding(top = GAP)) { WhenPicker(picked, clock, zone, onDone = { fold(true) }) }
             }
+            Reveal(options) { speaks?.let { VoiceOptions(it) } }
             val reduced = LocalReducedMotion.current
             val slide = with(LocalDensity.current) { Motion.SHARED_AXIS_SLIDE.roundToPx() }
             AnimatedContent(
@@ -588,7 +624,10 @@ fun TreatmentDialogContent(
                         DraftRow(draft, zone)
                         AmountFields(form, cursor)
                         Spacer(Modifier.height(GAP))
-                        NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
+                        VoiceRow(speaks, quietFields { speaks?.tap() }, quietFields { speaks?.open() }) {
+                            NoteField(form, save, Modifier.fillMaxWidth().then(cursor(DialogField.Note)).testTag("treatment-note"))
+                        }
+                        VoiceLines(speaks) { said -> EntryWords.of(resources, said.map { NewEntry(it.kind, it.amount) }, emptyList()) }
                         penLine?.let { line -> Box(Modifier.padding(top = GAP)) { line() } }
                         QuietLine(form, quiet, zone, clock)
                         Reveal(form.entries == null) {
@@ -739,6 +778,8 @@ private fun DialogActions(
     onOpenApp: (() -> Unit)?,
     onCancel: () -> Unit,
     save: () -> Unit,
+    cancelWord: String = stringResource(R.string.treatment_cancel),
+    saveWord: String = stringResource(R.string.treatment_save),
 ) {
     Box {
         DialogActionRow(
@@ -753,11 +794,11 @@ private fun DialogActions(
                     }
                 },
         ) {
-            CountdownCancel(lock, onCancel)
+            CountdownCancel(lock, cancelWord, onCancel)
             Spacer(Modifier.width(8.dp))
             Greyable(greyed) { usable ->
                 Button(onClick = save, enabled = usable, modifier = Modifier.testTag("treatment-save")) {
-                    Text(stringResource(R.string.treatment_save))
+                    Text(saveWord)
                 }
             }
         }
@@ -1013,6 +1054,7 @@ private fun DialogActionRow(
 @Composable
 private fun CountdownCancel(
     lock: LockInfo?,
+    word: String,
     onCancel: () -> Unit,
 ) {
     val state = lock?.let { pluralStringResource(R.plurals.treatment_lock_closes_in, it.spokenSeconds, it.spokenSeconds) }
@@ -1037,7 +1079,7 @@ private fun CountdownCancel(
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 }
             }
-            Text(stringResource(R.string.treatment_cancel))
+            Text(word)
         }
     }
 }

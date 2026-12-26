@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.abs
 
@@ -58,7 +59,7 @@ class TreatmentsModule(
     val sync: TreatmentSync,
     val clock: Clock,
     val glucose: StateFlow<GlucoseState>,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val scope: CoroutineScope,
     /** This phone's alert rules as the dialog needs them (the kinds' order, the quiet line). */
     val hints: AlertHints,
@@ -121,6 +122,29 @@ class TreatmentsModule(
                 LockTreatmentTime,
             ).keptReading("lock time")
             .stateIn(scope, SharingStarted.Eagerly, LockTreatmentTime.default)
+
+    /** The microphone's language and who hears it, as chosen where it is used (schema `voice.*`). */
+    val voice: Flow<VoiceChoice> =
+        combine(settings.flow(VoiceLanguageSetting), settings.flow(VoiceHearsSetting)) { language, hears ->
+            VoiceChoice(VoiceLanguage.of(language), VoiceHears.entries.firstOrNull { it.id == hears })
+        }
+
+    fun keepVoice(choice: VoiceChoice) {
+        scope.launch {
+            runCatching {
+                choice.language?.let { settings.set(VoiceLanguageSetting, it.id) }
+                choice.hears?.let { settings.set(VoiceHearsSetting, it.id) }
+            }
+        }
+    }
+
+    /** What this person logged in the last 30 days: an amount said that is far from it is marked (contracts/assistants). */
+    suspend fun usual(): UsualAmounts {
+        val all = runCatching { repository.since(clock.now().minus(USUAL)).first() }.getOrDefault(emptyList()).filter { !it.deleted }
+
+        fun of(kind: TreatmentKind) = all.filter { it.kind == kind }.map { it.amount }
+        return UsualAmounts(of(TreatmentKind.RapidInsulin), of(TreatmentKind.LongInsulin), of(TreatmentKind.Carbs))
+    }
 
     /** The person's glucose ranges (the tile says the value's range in words, as the card shows it). */
     val bands: StateFlow<Bands> =
@@ -428,6 +452,9 @@ class TreatmentsModule(
 
     companion object {
         val LockTreatmentTime = SchemaSettings.number("lock.treatmentTime")
+        val VoiceLanguageSetting = SchemaSettings.text("voice.language", "")
+        val VoiceHearsSetting = SchemaSettings.text("voice.hears", "")
+        private val USUAL: Duration = Duration.ofDays(30)
 
         /** How far ahead of this phone a watch entry's time may be (s; the watch's clock estimate, the contract's). */
         const val WATCH_AHEAD_S = 300L

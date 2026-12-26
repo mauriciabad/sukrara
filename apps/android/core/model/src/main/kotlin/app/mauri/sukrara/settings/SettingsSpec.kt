@@ -287,6 +287,8 @@ object SettingsSpec {
         SettingInfo("lock.appearance", "enum", null, false, null, "lock:lockAppearance", "", null, "android", "Android lock screen (LSPosed)", listOf()),
         SettingInfo("root.use", "enum", null, false, null, "statusbar:useRoot", "", null, "android", "Root and LSPosed are Android's", listOf()),
         SettingInfo("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", null, "android", "The treatment dialog over the Android lock screen; the Mac has no lock screen entry", listOf()),
+        SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "", null, "android", "The microphone of Android's treatment form, which chooses between Android's own recognisers; the Mac's has its own", listOf()),
+        SettingInfo("voice.hears", "enum", null, false, null, "settings:voiceHears", "", null, "android", "The microphone of Android's treatment form, which chooses between Android's own recognisers; the Mac's has its own", listOf()),
         SettingInfo("car.on", "bool", null, false, null, "car:carOn", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.look", "enum", null, false, null, "car:carLook", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.size", "enum", null, false, null, "car:carSize", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
@@ -458,6 +460,8 @@ object SettingsSpec {
         const val LOCK_APPEARANCE = "lockAppearance"
         const val USE_ROOT = "useRoot"
         const val LOCK_TREATMENT_TIME = "lockTreatmentTime"
+        const val VOICE_LANGUAGE = "voiceLanguage"
+        const val VOICE_HEARS = "voiceHears"
         const val CAR_ON = "carOn"
         const val CAR_LOOK = "carLook"
         const val CAR_SIZE = "carSize"

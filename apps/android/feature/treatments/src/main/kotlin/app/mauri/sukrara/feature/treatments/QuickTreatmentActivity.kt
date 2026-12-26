@@ -3,16 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.treatments
 
+import android.Manifest
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
@@ -120,6 +124,9 @@ import java.time.Instant
  * up) and *When*, under the fields *Logged from your pen* with *Undo*. *Save* never logs that dose again; a field
  * changed afterwards is a typed dose again (and asks *Already logged by your pen?*).
  *
+ * The microphone ([VoiceInput]) fills in the form from what the person says, also over the lock screen, where Android's
+ * question about it needs the unlock first.
+ *
  * The two sides keep their own form and time. It opens on *Treatment*, or on *Set* when a new reservoir waits for an
  * answer ([TreatmentsModule.side]); *Save* saves the side shown and goes to the other one while that still holds
  * something. A set change logged under 6 h ago shows on *Set* to correct or delete, never as a second one.
@@ -160,6 +167,85 @@ class QuickTreatmentActivity : ComponentActivity() {
     private val stored = mutableStateListOf<Confirmation>()
 
     private val place = DialogPlace()
+
+    /** The microphone of the form (#200), once the dialog adds a treatment. */
+    internal var voice by mutableStateOf<VoiceInput?>(null)
+        private set
+
+    /** Android's question about the microphone is up: its answer is read when the dialog is back in front. */
+    private var askedMicrophone = false
+
+    private val voiceHost =
+        object : VoiceHost {
+            override fun allowed() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+            override fun askForMicrophone() =
+                unlocked {
+                    askedMicrophone = true
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 0)
+                }
+
+            override fun openSettings() =
+                unlocked {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                }
+
+            override fun unlocked(then: () -> Unit) = if (countdown == null) then() else unlock(then)
+
+            override fun keep(choice: VoiceChoice) = module.keepVoice(choice)
+
+            /**
+             * Over the lock screen the countdown stands still while it listens (a sentence takes most of *Time to save*).
+             * With something filled in it starts anew, to look at it; else it goes on where it was: nothing gives a pocket time.
+             */
+            override fun listening(
+                on: Boolean,
+                filled: Boolean,
+            ) {
+                val cd = countdown ?: return
+                val at = SystemClock.elapsedRealtime()
+                when {
+                    on -> {
+                        cd.pause(at)
+                    }
+
+                    unlocking || duplicate != null -> {
+                        Unit
+                    }
+
+                    filled -> {
+                        cd.restart(at)
+                        announced = false
+                    }
+
+                    else -> {
+                        cd.resume(at, floor = 0)
+                    }
+                }
+            }
+        }
+
+    private fun startVoice() {
+        val locales = resources.configuration.locales
+        val v =
+            VoiceInput(
+                ears(this),
+                lifecycleScope,
+                { form },
+                voiceHost,
+                module.clock::now,
+                module.clock.zone,
+                List(locales.size()) { locales[it] },
+                locales[0],
+                module::usual,
+            )
+        voice = v
+        val listen = QuickTreatmentIntents.listens(intent)
+        lifecycleScope.launch {
+            v.chosen(module.voice.first())
+            if (listen) v.tap()
+        }
+    }
 
     /** The countdown left before a configuration change: a recreated activity never gets more time. */
     private var carriedMs: Long? = null
@@ -285,6 +371,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 }
             }
         }
+        if (editId == null) startVoice()
         // the kept draft fills a fresh form (a recreated one keeps what is typed); never an edit's
         offerDraft = savedInstanceState == null && editId == null
     }
@@ -360,6 +447,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                     quick = quick,
                     setRow = row,
                     onUnfold = ::hold,
+                    voice = voice,
                     // the card swallows taps so they don't reach the scrim
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                 )
@@ -481,6 +569,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 awaitEntrance = this::awaitEntrance,
                 quick = quick,
                 setRow = row,
+                voice = voice,
             )
         }
         LoggedAlreadyQuestion()
@@ -526,10 +615,16 @@ class QuickTreatmentActivity : ComponentActivity() {
             endLock()
         }
         startPenReader()
+        if (askedMicrophone) {
+            askedMicrophone = false
+            voice?.answered(voiceHost.allowed())
+        }
     }
 
     override fun onPause() {
         stopPenReader()
+        // nothing listens behind another screen
+        if (voice?.listening == true) voice?.cancel()
         super.onPause()
     }
 
@@ -554,6 +649,7 @@ class QuickTreatmentActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screen) }
+        voice?.close()
         super.onDestroy()
     }
 
@@ -819,6 +915,7 @@ class QuickTreatmentActivity : ComponentActivity() {
     private fun leave(c: Confirmation) {
         endLock()
         stopPenReader()
+        voice?.cancel()
         pending = c
         WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
         leaving = true
@@ -1096,7 +1193,10 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    internal companion object {
+        /** What hears the person; tests put words in its place. */
+        internal var ears: (Context) -> Ears = ::PhoneEars
+
         const val KEY_LEFT = "lock_left_ms"
         const val KEY_DRAFT = "draft_kept_ms"
         const val KEY_SIDE = "quick_side"

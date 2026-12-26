@@ -1,0 +1,335 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.treatments
+
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.assistants.UsualAmounts
+import app.mauri.sukrara.core.model.assistants.Why
+import app.mauri.sukrara.designsystem.form.Moment
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Locale
+
+/** What the phone would hear, said by a test: no microphone anywhere. */
+internal class TestEars(
+    var offers: (String) -> VoiceOffer = { VoiceOffer(OnPhone.Ready, GOOGLE) },
+    override val any: Boolean = true,
+) : Ears {
+    private var said = Channel<Heard>(Channel.UNLIMITED)
+    val listened = mutableListOf<Pair<String, VoiceHears>>()
+    val downloads = mutableListOf<String>()
+    var stops = 0
+
+    fun hear(vararg heard: Heard) = heard.forEach { said.trySend(it) }
+
+    /** A whole sentence: its words as they come, then its [readings]. */
+    fun say(vararg readings: String) = hear(Heard.Ready, Heard.Words(readings.first()), Heard.Ended, Heard.Said(readings.toList()))
+
+    override suspend fun offer(tag: String) = offers(tag)
+
+    override fun listen(
+        tag: String,
+        who: VoiceHears,
+    ): Flow<Heard> {
+        listened += tag to who
+        said = Channel(Channel.UNLIMITED)
+        val mine = said
+        return flow {
+            for (h in mine) {
+                emit(h)
+                if (h is Heard.Said || h is Heard.Failed) break
+            }
+        }
+    }
+
+    override fun stop() {
+        stops++
+    }
+
+    override fun download(tag: String) {
+        downloads += tag
+    }
+
+    override fun close() = Unit
+
+    companion object {
+        val GOOGLE = VoiceService("Google", keeps = false)
+    }
+}
+
+/** The host with the microphone given ([allow]) or not. */
+internal class TestVoiceHost(
+    var allow: Boolean = true,
+) : VoiceHost {
+    var kept: VoiceChoice? = null
+    var asked = 0
+    var settings = 0
+    val listening = mutableListOf<Pair<Boolean, Boolean>>()
+
+    override fun allowed() = allow
+
+    override fun askForMicrophone() {
+        asked++
+    }
+
+    override fun openSettings() {
+        settings++
+    }
+
+    override fun unlocked(then: () -> Unit) = then()
+
+    override fun keep(choice: VoiceChoice) {
+        kept = choice
+    }
+
+    override fun listening(
+        on: Boolean,
+        filled: Boolean,
+    ) {
+        listening += on to filled
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VoiceInputTest {
+    private val ears = TestEars()
+    private val host = TestVoiceHost()
+    private val form = TreatmentFormState()
+    private var usual = UsualAmounts()
+    private val on = VoiceChoice(VoiceLanguage.Spanish, VoiceHears.Phone)
+
+    private fun TestScope.voice(
+        choice: VoiceChoice = on,
+        locales: List<Locale> = listOf(Locale.forLanguageTag("es-ES")),
+    ) = VoiceInput(
+        ears,
+        backgroundScope,
+        { form },
+        host,
+        { Instant.parse("2026-06-15T17:00:00Z") },
+        ZoneOffset.UTC,
+        locales,
+        locales.first(),
+    ) { usual }.also { it.chosen(choice) }
+
+    private fun TestScope.say(
+        v: VoiceInput,
+        vararg readings: String,
+    ) {
+        v.tap()
+        runCurrent()
+        assertTrue(v.listening)
+        ears.say(*readings)
+        runCurrent()
+        assertFalse(v.listening)
+    }
+
+    @Test fun oneSentenceFillsInSeveralTreatments() =
+        runTest {
+            val v = voice()
+            say(v, "Registra 18 de insulina lenta y 4 de rápida")
+            assertEquals(listOf("4", "18", ""), listOf(form.rapid, form.long, form.carbs))
+            assertNull(v.result?.said?.unclear)
+            assertEquals(Moment.Now, form.moment)
+            assertEquals(listOf(true to false, false to true), host.listening)
+        }
+
+    @Test fun halvesAndTheTimeAreFilledInAsTheFormWritesThem() =
+        runTest {
+            say(voice(), "me he puesto 4 y media de rápida hace 20 minutos")
+            assertEquals("4,5", form.rapid)
+            assertEquals(Moment.Ago(20), form.moment)
+        }
+
+    @Test fun whatIsSaidTakesTheFieldAndLeavesTheOthers() =
+        runTest {
+            form.rapid = "7"
+            form.carbs = "30"
+            form.note = "Pasta"
+            say(voice(), "6 de rápida")
+            assertEquals(listOf("6", "30", "Pasta"), listOf(form.rapid, form.carbs, form.note))
+        }
+
+    @Test fun theNextSentenceCorrects() =
+        runTest {
+            val v = voice()
+            say(v, "8 de rápida")
+            say(v, "ay perdón, quería decir 9 unidades")
+            assertEquals("9", form.rapid)
+            assertTrue(v.result!!.said!!.corrects)
+        }
+
+    /** *No, 18 de lenta* after a rapid 18: the same dose, of the other insulin. Two would be saved else. */
+    @Test fun aCorrectedKindLeavesOneTreatment() =
+        runTest {
+            val v = voice()
+            say(v, "18 de rápida")
+            say(v, "no, 18 de lenta")
+            assertEquals(listOf("", "18"), listOf(form.rapid, form.long))
+            assertEquals(listOf(NewEntry(TreatmentKind.LongInsulin, 18.0)), form.entries)
+        }
+
+    @Test fun whatIsNotUnderstoodIsSaidAndTheRestFilledIn() =
+        runTest {
+            val v = voice()
+            say(v, "100 gramos de pasta y 6 de rápida")
+            assertEquals(listOf("6", ""), listOf(form.rapid, form.carbs))
+            assertEquals(Why.FoodWeight, v.result?.said?.unclear?.why)
+            say(v, "¿me pongo 9 de rápida?")
+            assertEquals("6", form.rapid)
+            assertEquals(false, host.listening.last().second)
+        }
+
+    @Test fun aLaterReadingHelpsOnlyWhereAWordWasMisheard() =
+        runTest {
+            val v = voice()
+            say(v, "30 gramos de hidratos y Zico de rápida", "30 gramos de hidratos y 5 de rápida")
+            assertEquals(listOf("5", "30"), listOf(form.rapid, form.carbs))
+            assertEquals("30 gramos de hidratos y 5 de rápida", v.result?.words)
+            form.fill(TreatmentFormState())
+            // a no is never read away
+            say(v, "no me he puesto los 9 de rápida", "me he puesto los 9 de rápida")
+            assertEquals("", form.rapid)
+            assertEquals(Why.Denied, v.result?.said?.unclear?.why)
+        }
+
+    @Test fun anAmountThatIsNotTheUsualOneIsFilledInAndMarked() =
+        runTest {
+            usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0))
+            val v = voice()
+            say(v, "18 de rápida", "8 de rápida")
+            assertEquals("18", form.rapid)
+            assertEquals(Why.Odd, v.result?.said?.unclear?.why)
+        }
+
+    @Test fun twoTimesInOneSentenceTakeTheFirstAndSaySo() =
+        runTest {
+            val v = voice()
+            say(v, "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            assertEquals(Moment.Ago(60), form.moment)
+            assertTrue(v.result!!.times)
+        }
+
+    @Test fun theFirstTapSaysWhoHearsAndOnlyThenAsksForTheMicrophone() =
+        runTest {
+            host.allow = false
+            val v = voice(VoiceChoice())
+            v.tap()
+            runCurrent()
+            assertTrue(v.options)
+            assertEquals(0, host.asked)
+            assertTrue(ears.listened.isEmpty())
+            assertEquals(VoiceHears.Phone, v.hears)
+            v.go()
+            assertEquals(1, host.asked)
+            assertEquals(on, host.kept)
+            v.answered(false)
+            assertTrue(v.refused && v.options)
+            v.go()
+            assertEquals(1, host.settings)
+            host.allow = true
+            v.answered(true)
+            runCurrent()
+            assertEquals(listOf("es-ES" to VoiceHears.Phone), ears.listened)
+        }
+
+    /** Catalan has no recogniser on the phone: Google is proposed, and hears nothing until *Listen* is pressed. */
+    @Test fun aLanguageThePhoneDoesNotKnowIsHeardByTheServiceOnceSaidYesTo() =
+        runTest {
+            ears.offers = { VoiceOffer(if (it == "ca-ES") OnPhone.No else OnPhone.Ready, TestEars.GOOGLE) }
+            val v = voice()
+            v.open()
+            runCurrent()
+            v.pick(VoiceLanguage.Catalan)
+            runCurrent()
+            assertEquals(VoiceHears.Service, v.hears)
+            assertTrue(ears.listened.isEmpty())
+            assertNull(host.kept)
+            v.go()
+            runCurrent()
+            assertEquals(listOf("ca-ES" to VoiceHears.Service), ears.listened)
+            ears.say("nou unitats de ràpida fa 20 minuts")
+            runCurrent()
+            assertEquals("9", form.rapid)
+        }
+
+    /** Chosen for the phone, never the service instead: the language isn't there any more, so it asks again. */
+    @Test fun thePhoneNoLongerKnowingTheLanguageNeverMeansTheServiceHears() =
+        runTest {
+            ears.offers = { VoiceOffer(OnPhone.Download, TestEars.GOOGLE) }
+            val v = voice()
+            v.tap()
+            runCurrent()
+            assertTrue(v.options && ears.listened.isEmpty())
+            assertEquals(VoiceHears.Phone, v.hears)
+            v.go()
+            assertEquals(listOf("es-ES"), ears.downloads)
+            assertTrue(v.options && ears.listened.isEmpty())
+            ears.offers = { VoiceOffer(OnPhone.Ready, TestEars.GOOGLE) }
+            advanceTimeBy(2_500)
+            v.go()
+            runCurrent()
+            assertEquals(listOf("es-ES" to VoiceHears.Phone), ears.listened)
+        }
+
+    @Test fun silenceEndsByItself() =
+        runTest {
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready)
+            advanceTimeBy(8_100)
+            assertFalse(v.listening)
+            assertEquals(VoiceFail.Silence, v.result?.fail)
+            assertFalse(form.hasInput)
+        }
+
+    @Test fun aRecogniserThatNeverAnswersIsLeft() =
+        runTest {
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready, Heard.Words("6 de"))
+            advanceTimeBy(20_100)
+            assertEquals(1, ears.stops)
+            advanceTimeBy(6_100)
+            assertEquals(VoiceFail.Again, v.result?.fail)
+            assertEquals("", form.rapid)
+        }
+
+    @Test fun cancelledNothingIsFilledIn() =
+        runTest {
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready, Heard.Words("6 de rápida"))
+            runCurrent()
+            v.cancel()
+            ears.hear(Heard.Said(listOf("6 de rápida")))
+            runCurrent()
+            assertFalse(v.listening || form.hasInput)
+            assertNull(v.result)
+        }
+
+    @Test fun thePhonesOwnVarietyIsAskedFor() =
+        runTest {
+            val v = voice(locales = listOf(Locale.forLanguageTag("es-MX"), Locale.forLanguageTag("ca-ES")))
+            v.tap()
+            runCurrent()
+            assertEquals("es-MX", ears.listened.single().first)
+        }
+}
