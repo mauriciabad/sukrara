@@ -23,8 +23,6 @@ sealed class AppServices(
     public Updates? Updates { get; private set; }
     /// <summary>Hands the card to the widgets; null = this version has none.</summary>
     public WidgetFeed? Widgets { get; private set; }
-    /// <summary>Writes the start with Windows as it has to be (<see cref="RunKey.Renew"/>); null = this version has none of its own.</summary>
-    public Action? RenewStart { get; private set; }
     /// <summary>Shows a service's own sign-in page; null = this run opens none.</summary>
     public SignInBrowsing? SignInPages { get; private set; }
     /// <summary>Windows' notifications, once the model rings through them; null = this run shows none.</summary>
@@ -40,14 +38,9 @@ sealed class AppServices(
                 Stops = StopKeeper.Installed(plan.Data.Paths, AppBuild.Current.Report(AppBuild.Version));
                 break;
             case Service.LoginItem:
-                if (plan.Distribution == Distribution.Store)
-                {
-                    LoginItem = new LoginItem(new PackageStartup());
-                    break;
-                }
-                var run = new RunKey(Environment.ProcessPath!, () => OtherVersion.Of(plan)?.IsInstalled == true);
-                RenewStart = run.Renew;
-                LoginItem = new LoginItem(run);
+                if (plan.Distribution == Distribution.Github)
+                    AppDelegate.Attempt("the start with Windows stays as it was written", new RunKey(Environment.ProcessPath!).Renew);
+                LoginItem = StartWithWindows(plan.Distribution);
                 break;
             // a package's links are in its manifest
             case Service.Links when plan.Distribution == Distribution.Github:
@@ -68,6 +61,10 @@ sealed class AppServices(
             default: break;
         }
     }
+
+    /// <summary>Whether Windows starts this version when the person signs in, and the switch for it.</summary>
+    public static LoginItem StartWithWindows(Distribution version) =>
+        new(version == Distribution.Store ? new PackageStartup() : new RunKey(Environment.ProcessPath!));
 
     /// <summary>Makes the camera of the follow step's QR scanner; null = this run uses none.</summary>
     public Func<QRCamera>? ScannerCamera =>

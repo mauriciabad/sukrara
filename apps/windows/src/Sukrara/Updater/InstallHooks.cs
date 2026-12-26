@@ -8,8 +8,7 @@ using Sukrara.Core;
 namespace Sukrara.Desktop;
 
 /// <summary>What Sukrara does when Velopack runs it for a moment (<see cref="LaunchPlan.FromInstaller"/>): nothing when it was
-/// installed or updated; when it is about to be replaced, its start with Windows is written as every version understands it; when it is removed, it takes away what would go on without it, and asks
-/// whether the readings, the settings and the keys go too. They are the person's: without an answer they stay.</summary>
+/// installed, updated or replaced; when it is removed, it takes away what would go on without it, and asks whether the readings, the settings and the keys go too. They are the person's: without an answer they stay.</summary>
 static class InstallHooks
 {
     static readonly Log log = new("update");
@@ -20,8 +19,6 @@ static class InstallHooks
     /// <param name="clicks">Takes away what a click on a notification would start (<c>NotificationActivator.Forget</c>).</param>
     public static int Run(IReadOnlyList<string> args, Action clicks)
     {
-        // the one that comes may be an older one, which refuses to start with an argument
-        if (args[0] == "--veloapp-obsolete") Attempt("the version that comes may not start with Windows", new RunKey(Environment.ProcessPath!).Renew);
         if (args[0] != "--veloapp-uninstall") return 0;
         var paths = SukraraPaths.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Removed(

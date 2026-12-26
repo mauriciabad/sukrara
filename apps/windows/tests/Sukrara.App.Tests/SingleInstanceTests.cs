@@ -290,7 +290,7 @@ public class SingleInstanceTests
     /// started with Windows until then (null = it took nobody's place).</summary>
     Task<(bool Runs, bool? TookOver)> LaunchTheOther(
         Func<bool>? person = null, bool atSignIn = false, DateTimeOffset lastUsed = default, string? link = null,
-        FirstVersion? first = null) =>
+        FirstVersion? first = null, bool setUp = true) =>
         Elsewhere(() =>
         {
             using var claim = SingleInstance.Claim(
@@ -303,6 +303,7 @@ public class SingleInstanceTests
                     return person?.Invoke() ?? throw new InvalidOperationException("nobody was to be asked");
                 })
                 {
+                    IsSetUp = setUp,
                     StartsWithWindows = () => first?.StartsWithWindows
                         ?? throw new InvalidOperationException("the one that quit says it"),
                     Close = process => (first ?? throw new InvalidOperationException("it hears that it is to quit")).Close(process),
@@ -349,6 +350,8 @@ public class SingleInstanceTests
         Assert.Empty(opened);
         first.Quit();
         Website(startsWithWindows: true, lastUsed: yesterday);
+        // opened once since, and never set up: in its hands nobody would alert
+        Assert.Equal((false, null), await LaunchTheOther(atSignIn: true, lastUsed: today, setUp: false));
         Assert.Equal((true, true), await LaunchTheOther(atSignIn: true, lastUsed: today));
         Assert.Equal(0, questions);
     }

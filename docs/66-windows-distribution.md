@@ -271,20 +271,37 @@ on the other. On the Mac one version replaces the other and begins anew; here bo
   settings and sign-ins come along, and this one starts with Windows if that one did. No: the other one's window opens.
 - **Opened for the first time where the other was used**, it asks *Bring your history along?*
 - What comes is a copy, whole or not at all. It takes the place of what this version had from before: what was used last is what a person expects. (Where that isn't certain, it is asked: below.)
-- **Both start with Windows**: the one used last watches, whichever Windows started first. Nobody is asked, no window opens, and nothing comes over: what it has is the newer.
-  Windows starts the website's first and the Store's up to minutes later, or never where only the website's starts with it. So the website's, where the Store's was used after it, starts that one itself
-  and gives its place up once it is there. It watches until then.
+  Only the CareLink sign-in can't be in both, since a key used twice ends it (docs/51): once it has come over, its file in the one that was left is emptied. Not deleted: without a file that one would take it that nobody is
+  signed in and miss no readings, and a 0.1.0 that still starts with Windows would be silent. As it is, it says that the sign-in is lost, and *No data* rings.
+- **Both start with Windows**: the one used last watches, whichever Windows started first, if it has a source. (One that was only opened once would take the place of the one that alerts, and nobody
+  would.) Nobody is asked, no window opens, and nothing comes over: what it has is the newer.
+- **The older one is opened while neither runs.** Alone it would show an older history and alert by older settings, a *Mute all* for good too, and nobody would know (`OtherVersion.WhenAlone`):
+
+  | | The website's | The Store's |
+  |---|---|---|
+  | **A person opened it** | *Replace this one's history?* | the same |
+  | **Windows, or another program** | It starts the Store's and gives its place up once that one is there; until then it watches. After five minutes without it, *This isn't the Sukrara you used last* | It watches, and says *This isn't the Sukrara you used last*. What a package starts carries the package's identity, so it can't start the website's |
+
+  Windows starts the website's first and the Store's up to minutes later, or never where only the website's starts with it: so the website's doesn't wait for it.
+  While it stands in like this, its own run doesn't count as use (`Data\not-used-since.txt`): until somebody has closed that box, each start does the same again, however often the PC restarts.
+- **Who opened it** the Store's version is told by Windows (the startup task). The website's sees it in how it was started: a shortcut's path stands in its `STARTUPINFO`
+  ([`STARTF_TITLEISLINKNAME`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/ns-processthreadsapi-startupinfow), 2026-12-26). Looked at on the owner's PC that day: with it, what the Start menu, a shortcut and the taskbar
+  start; without it, what the `Run` key and the .exe itself do. A link, a clicked notification and the installer's first start (`VELOPACK_FIRSTRUN`) count as a person's too. **Discarded**: an argument in the `Run` key (`--at-sign-in`, in 0.1.3 on a PC with both). 0.1.0 and 0.1.1 refuse to start with one, so whoever went back to them with their
+  installer would have had nobody watching after the next sign-in; and one that hadn't run since the Store's came had none, and would have watched alone with the older history. The next version takes it out again (`RunKey.Renew`).
 - **Each was used without the other**: a third question, *Replace this one's history?*, with *No* chosen, while the other one still watches. Until 2026-12-26 a yes to the first question put the older history
   over the newer one, which was deleted.
 - **What the other one left with Windows** goes once this one watches, and not before: *Sukrara may have stopped* of one that was ended by force was still coming 20 minutes later, with the other one
   watching. The website's version takes the Store's away (seen 2026-12-26: 4.7 s after it was opened). **Windows doesn't let a package take the website's** (seen the same night: it still waited a minute later): [the reference](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanager.createtoastnotifier)
   (2026-10-21) wants an app of the same package, and [Microsoft's own account of programs that became packages](https://learn.microsoft.com/en-us/archive/blogs/tiles_and_toasts/how-to-ensure-your-toast-notifications-continue-to-work-when-converting-your-win32-app-into-a-windows-store-app-using-project-centennial)
   (of 2016) has Windows take any name from one. **Left so**: it takes the website's version ended by force and the Store's opened after it, both on one PC, and then one *Sukrara may have stopped* comes that isn't true, once. A program outside the package for that alone would be more to go wrong than it cures.
+- **The older history goes with a yes**, and the question says so where this one has one: *…come along and take the place of this one's*. Only where this one was used since the other began is it asked apart (*Replace this one's history?*).
+- **The other one started with Windows and this one isn't let**: a box says *Sukrara won't start with Windows*, since from then on neither does.
+- **A *Mute all* for good comes along**, and nothing says so apart: it is the one of the version they come from, and the panel shows it here as it did there. *(Asked for by a reader; left out: one more box, for what the
+  person set and sees.)*
 - **The website's 0.1.0 knows of no other version**: it is out before the Store's. It hears no wish for its place, so it is closed as from its own menu, and it goes on starting with Windows until it is
   updated or uninstalled. The question says so. Without this, Sukrara would have said of one that works that it isn't responding, at every sign-in, and ended it by force.
-  Updated, it knows. What 0.1.0 wrote into the `Run` key, without `--at-sign-in`, counts as its own, and the word is added only where the Store's version is installed too, and only once this version watches
-  (`RunKey.Renew`): 0.1.0 and 0.1.1 refuse to start with an argument, and whoever goes back to one of them would have nobody watching after the next sign-in. A version that is about to be replaced takes it away again. So the website's next version should come before the Store's is public.
-- Settings › General says that the other is installed too, with *Installed apps…*.
+  Updated, it knows. So the version after 0.1.3 should come before the Store's is public.
+- Settings › General says that the other is installed too and which version it is, with *Installed apps…*: Windows' list has two Sukrara, told apart by that number, and with the Store's its history goes.
 
 ### With the first installed package, before anything else
 

@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using Sukrara.Core;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
+using Windows.Management.Deployment;
 
 namespace Sukrara.App;
 
@@ -38,11 +39,13 @@ static unsafe partial class PackageIdentity
         }
     }
 
-    /// <summary>Starts the program that Windows knows as <paramref name="app"/>, a package's, as at a sign-in. Behind whoever asks: right
-    /// after a sign-in it can take long.</summary>
-    public static void StartAtSignIn(string app) =>
-        Task.Run(() => AppDelegate.Attempt("the version used last isn't started", () => Start(app, LaunchPlan.AtSignIn)));
+    /// <summary>The version of the installed package of that family, as Windows' list has it; null = there is none.</summary>
+    public static string? NumberOf(string family) =>
+        new PackageManager().FindPackagesForUser("", family).FirstOrDefault()?.Id.Version is { } v
+            ? $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}" : null;
 
+    /// <summary>Starts the program that Windows knows as <paramref name="app"/>, a package's. Right after a sign-in it can take
+    /// long.</summary>
     /// <exception cref="COMException">Windows doesn't.</exception>
     internal static void Start(string app, string arguments)
     {

@@ -1,6 +1,9 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using Sukrara.Core;
 
 namespace Sukrara.App;
@@ -19,7 +22,14 @@ sealed class OtherVersion(Distribution version, string localAppData)
 
     /// <summary>What says something of the other one alone: its log, its updates, how it ended, what it told Windows.</summary>
     static readonly string[] itsOwn =
-        ["Logs", "updates.json", @"Data\crash", @"Data\taskbar-entries.txt", @"Data\alert-pictures", @"Data\notification-icon.png"];
+        ["Logs", "updates.json", NotUsedSince, @"Data\crash", @"Data\taskbar-entries.txt", @"Data\alert-pictures", @"Data\notification-icon.png"];
+
+    /// <summary>Written while this one runs though the person used the other one last, and nobody has answered yet: when they last used this
+    /// one. Its own log would say "now", and at its next start it would watch with its old settings without a word.</summary>
+    internal const string NotUsedSince = @"Data\not-used-since.txt";
+
+    /// <summary>The sign-in that only one may have (the logic's <c>SecretName.CARELINK_SOURCE</c>).</summary>
+    internal const string CareLink = @"logic\files\secure\careLinkSource.bin";
 
     static readonly Log log = new("app");
 
@@ -32,8 +42,11 @@ sealed class OtherVersion(Distribution version, string localAppData)
 
     /// <summary>Whether it is installed.</summary>
     public bool IsInstalled => version == Distribution.Store
-        ? File.Exists(Path.Combine(localAppData, SukraraIDs.AppID, "current", "Sukrara.exe"))
+        ? File.Exists(Program)
         : Directory.Exists(Path.Combine(localAppData, "Packages", SukraraIDs.PackageFamily));
+
+    /// <summary>The website's, where its installer puts it.</summary>
+    string Program => Path.Combine(localAppData, SukraraIDs.AppID, "current", "Sukrara.exe");
 
     /// <summary>What Windows knows it by in its notifications.</summary>
     string AppID => version == Distribution.Store ? SukraraIDs.AppID : SukraraIDs.PackageAppID;
@@ -52,38 +65,143 @@ sealed class OtherVersion(Distribution version, string localAppData)
         takeAllOf(AppID);
     }
 
-    /// <summary>The start with Windows is written as it has to be once this version watches, and not before: one that doesn't is gone back
-    /// from, to a version that may not understand it.</summary>
-    /// <param name="renew"><see cref="RunKey.Renew"/>.</param>
-    public static async Task StartAtSignIn(
-        Func<bool> watches, Action renew, Func<double, CancellationToken, Task> sleep, CancellationToken stop)
-    {
-        while (!watches()) await sleep(Look, stop);
-        renew();
-    }
-
     /// <summary>How often (s) it is looked whether this one watches.</summary>
     const double Look = 5;
 
-    /// <summary>When the Sukrara of <paramref name="data"/> last ran: the last line of its log, before this run writes its
-    /// first.</summary>
+    /// <summary>When the Sukrara of <paramref name="data"/> was last used: the last line of its log, before this run writes its first;
+    /// without a log, the last change of its settings. Not when it only stood in for the other one (<see cref="NotUsedSince"/>).</summary>
     public static DateTimeOffset LastUsed(SukraraPaths data)
     {
+        if (StoreFiles.ReadIfPossible(Path.Combine(data.Root, NotUsedSince)) is { } since && DateTimeOffset.TryParse(
+                Encoding.UTF8.GetString(since), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var then)) return then;
         var file = new FileInfo(new RotatingFileLog(data.Logs).Current);
+        if (!file.Exists) file = new FileInfo(data.Settings);
         return file.Exists ? new DateTimeOffset(file.LastWriteTimeUtc) : default;
     }
 
-    /// <summary>Windows started this one, and the other was used after it. Until that one comes the person would see an older history,
-    /// and be alerted by older settings. It may come late: Windows starts a package's program after all of the <c>Run</c> key's, one after
-    /// the other, waiting up to 30 s for each (100 s after this one on the PC where it was looked at, 2026-12-26). Or never, where only this
-    /// one starts with Windows. So it is started now, as at a sign-in, and takes this one's place once it is there
-    /// (<see cref="SingleInstance"/>). Until then, and where it doesn't come, this one watches.</summary>
-    /// <param name="lastUsed">When this one last ran, before now.</param>
-    /// <param name="start">Starts the package's program of that name.</param>
-    public void LetIn(DateTimeOffset lastUsed, Action<string> start)
+    /// <summary>A source is set up in this one that should bring readings. Only then is it the one that a sign-in leaves in charge: one that
+    /// somebody only opened once would take the place of the one that alerts, and nobody would.</summary>
+    public bool IsSetUp => SetUp(ours);
+
+    static bool SetUp(SukraraPaths data) => LogicLast.Load(data) is { Awaits: true };
+
+    /// <summary>Whether a person opened this one. The Store's Windows starts by its startup task, and the website's as
+    /// <see cref="LetIn"/> does. The website's is in the <c>Run</c> key without a word that says so (<see cref="RunKey"/>): by hand is what
+    /// has a shortcut, a link or a clicked notification, and the first start after its installation.</summary>
+    /// <param name="startupTask"><see cref="PackageIdentity.StartedAtSignIn"/>.</param>
+    /// <param name="shortcut"><see cref="Native.StartedByShortcut"/>.</param>
+    /// <param name="installed">Its installer started it.</param>
+    public static bool IsByHand(Distribution version, IReadOnlyList<string> args, bool startupTask, bool shortcut, bool installed) =>
+        args is not [LaunchPlan.AtSignIn] && (version == Distribution.Store ? !startupTask : args.Count > 0 || shortcut || installed);
+
+    /// <summary>What this one does where no Sukrara ran when it was opened.</summary>
+    public enum Alone
     {
-        // what a package starts carries its identity, so the Store's version can't start the website's; that one comes first anyway
-        if (version == Distribution.Github && IsInstalled && LastUsed(theirs) > lastUsed) start(AppID);
+        /// <summary>It goes on with what it has.</summary>
+        GoesOn,
+        /// <summary>Nothing is set up here: the person is asked whether the other one's comes along (<see cref="ComesAlong"/>).</summary>
+        AsksToBring,
+        /// <summary>They used the other one last, and opened this one: they are asked which history it goes on with
+        /// (<see cref="TakesItsHistory"/>).</summary>
+        AsksWhich,
+        /// <summary>They used the other one last, and nobody chose this one: the other is started (<see cref="LetIn"/>).</summary>
+        LetsIn,
+        /// <summary>The same where it can't be started from here: this one watches, and says so (<see cref="WasUsedLast"/>).</summary>
+        Tells,
+    }
+
+    /// <summary>Alone with what it has, the older one would show an older history and alert by older settings, muted ones too, and nobody
+    /// would know.</summary>
+    /// <param name="lastUsed">When this one last ran, before now.</param>
+    /// <param name="byHand">A person opened it, and not Windows or another program.</param>
+    public Alone WhenAlone(DateTimeOffset lastUsed, bool byHand)
+    {
+        if (IsWaiting) return Alone.AsksToBring;
+        if (!File.Exists(theirs.Settings) || !SetUp(theirs) || LastUsed(theirs) <= lastUsed) return Alone.GoesOn;
+        if (byHand) return Alone.AsksWhich;
+        // what a package starts carries its identity, so the Store's version can't start the website's
+        return version == Distribution.Github && IsInstalled ? Alone.LetsIn : Alone.Tells;
+    }
+
+    /// <summary>What this one says to the person and to Windows in its first moments.</summary>
+    /// <param name="Asks">A question, whether <i>No</i> is chosen, and the answer.</param>
+    /// <param name="Tells">Something to know: true once the person has closed it.</param>
+    /// <param name="Fails">Something that went wrong.</param>
+    /// <param name="Login">Its start with Windows.</param>
+    /// <param name="Starts">Starts the package's program of that name with that argument.</param>
+    /// <param name="Waits">So many seconds.</param>
+    public sealed record Talk(
+        Func<(string Title, string Text), bool, bool> Asks, Func<(string Title, string Text), bool> Tells, Action<(string Title, string Text)> Fails,
+        Func<LoginItem> Login, Action<string, string> Starts, Func<double, Task> Waits);
+
+    /// <summary>How long (s) the other one may take to come once it was started: right after a sign-in a PC is slow.</summary>
+    const double Comes = 300;
+
+    /// <summary>This one is the Sukrara that runs from now on; nothing of its data is read yet, and none of its log written.</summary>
+    /// <param name="tookOver"><see cref="SingleInstance.TookOver"/>.</param>
+    /// <param name="hasItAll"><see cref="SingleInstance.HasItAll"/>.</param>
+    /// <param name="brings">The person has said that the other one's history comes along.</param>
+    /// <param name="lastUsed">When they last used this one.</param>
+    /// <param name="byHand">A person opened it, and not Windows or another program.</param>
+    /// <returns>What goes on behind the app, which watches meanwhile.</returns>
+    public Task Begins(bool? tookOver, Action hasItAll, bool brings, DateTimeOffset lastUsed, bool byHand, Talk talk)
+    {
+        // before what takes long: a PC that goes off meanwhile must start one of the two
+        var starts = true;
+        if (tookOver == true)
+        {
+            var login = talk.Login();
+            login.Set(true);
+            starts = login.State == LoginItem.Status.On;
+        }
+        var alone = tookOver != null ? Alone.GoesOn : WhenAlone(lastUsed, byHand);
+        if (brings || alone == Alone.AsksToBring && talk.Asks(ComesAlong, false) || alone == Alone.AsksWhich && talk.Asks(TakesItsHistory(lastUsed), true))
+        {
+            if (BringOver(asksToStart: tookOver != true)) hasItAll();
+            else talk.Fails(StaysThere);
+        }
+        var standsIn = alone is Alone.LetsIn or Alone.Tells;
+        StandsIn(standsIn ? lastUsed : null);
+        return Task.Run(async () =>
+        {
+            if (!starts) talk.Tells(StartsWithNeither);
+            if (!standsIn) return;
+            // once the other is there, this one is gone
+            if (alone == Alone.LetsIn && LetIn(talk.Starts)) await talk.Waits(Comes);
+            if (talk.Tells(WasUsedLast(lastUsed))) StandsIn(null);
+        });
+    }
+
+    /// <param name="since">When the person last used this one; null = they do now.</param>
+    void StandsIn(DateTimeOffset? since)
+    {
+        var file = Path.Combine(ours.Root, NotUsedSince);
+        StoreFiles.Attempt("the next start won't know which one was used last", () =>
+        {
+            if (since is { } then) StoreFiles.Write(Encoding.UTF8.GetBytes(then.ToString("O", CultureInfo.InvariantCulture)), file);
+            else StoreFiles.Remove(file);
+        });
+    }
+
+    /// <summary>The other one, which was used last, is started as at a sign-in, and takes this one's place once it is there
+    /// (<see cref="SingleInstance"/>). Until then this one watches. It would come by itself too late: Windows starts a package's program after
+    /// all of the <c>Run</c> key's, one after the other, waiting up to 30 s for each (100 s after this one on the PC where it was looked at,
+    /// 2026-12-26). Or never, where only this one starts with Windows.</summary>
+    /// <param name="start">Starts the package's program of that name with that argument.</param>
+    /// <returns>false = Windows doesn't start it.</returns>
+    public bool LetIn(Action<string, string> start)
+    {
+        try
+        {
+            start(AppID, LaunchPlan.AtSignIn);
+            return true;
+        }
+        // Windows' errors come as many kinds
+        catch (Exception e)
+        {
+            log.Error("the version used last isn't started", e);
+            return false;
+        }
     }
 
     /// <summary>What the other one has takes the place of what this one has. Only while neither runs, before anything here is read.
@@ -114,6 +232,11 @@ sealed class OtherVersion(Distribution version, string localAppData)
             return false;
         }
         StoreFiles.Attempt("what this version had before stays", () => StoreFiles.Remove(before));
+        // CareLink gives a new key for each one used: used by both, it ends the sign-in for both. Emptied, not deleted: without the file the
+        // other one would take it that nobody is signed in and miss no readings, and one that still starts with Windows would be silent. So it
+        // says that the sign-in is lost, and No data rings
+        if (Path.Combine(theirs.Root, CareLink) is var signIn && File.Exists(signIn))
+            StoreFiles.Attempt("both versions have the CareLink sign-in", () => File.WriteAllBytes(signIn, []));
         if (asksToStart)
             StoreFiles.Attempt("setup doesn't ask for the start with Windows", () =>
                 SetupFlow.AskAgain(new FileSettingsStore(ours.Settings), SetupFlow.Step.OpenAtLogin));
@@ -130,7 +253,11 @@ sealed class OtherVersion(Distribution version, string localAppData)
                 continue;
             var there = Path.Combine(to, name);
             Directory.CreateDirectory(Path.GetDirectoryName(there)!);
-            File.Copy(file, there);
+            // on the disk before what this version had goes: a PC that goes off then would leave empty files
+            using var its = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var written = new FileStream(there, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            its.CopyTo(written);
+            written.Flush(flushToDisk: true);
         }
     }
 
@@ -147,11 +274,12 @@ sealed class OtherVersion(Distribution version, string localAppData)
     }
 
     /// <summary>This one takes the place of one that started with Windows: from now on it does. Where Windows doesn't let it, its
-    /// setup goes on asking.</summary>
+    /// setup asks.</summary>
     public static void StartsInstead(LoginItem? login, SettingsStoring settings)
     {
         login?.Set(true);
         if (login?.State == LoginItem.Status.On) SetupFlow.NoNeedToAsk(settings, SetupFlow.Step.OpenAtLogin);
+        else SetupFlow.AskAgain(settings, SetupFlow.Step.OpenAtLogin);
     }
 
     // MARK: in words
@@ -165,18 +293,20 @@ sealed class OtherVersion(Distribution version, string localAppData)
         var closes = change.StartsNoMore ? L10n.T("If you use this one, the other closes and no longer starts with Windows.")
             : L10n.T("If you use this one, the other closes. Uninstall it afterwards, or it will open again with Windows.");
         // else that is asked next
-        var brings = change.HasItAll ? " " + L10n.T("Your history, your settings and your sign-ins come along.") : "";
+        var brings = !change.HasItAll ? ""
+            : " " + (File.Exists(ours.Settings) ? L10n.T("Your history, your settings and your sign-ins come along and take the place of this one's.")
+                : L10n.T("Your history, your settings and your sign-ins come along."));
         return (
             L10n.T("Use this Sukrara from now on?"),
             L10n.F($"{Its} is open, and only one can run on a PC: two would alert you twice.") + "\n\n" + closes + brings);
     }
 
-    /// <summary>Asked after that where each may have something that the other hasn't (<see cref="SingleInstance.Change"/>): what this
-    /// one has is lost with a yes.</summary>
+    /// <summary>Asked after that where each may have something that the other hasn't (<see cref="SingleInstance.Change"/>), and where this
+    /// one is opened while neither runs and the other was used last: what this one has is lost with a yes.</summary>
     /// <param name="lastUsed">When this one last ran.</param>
     public (string Title, string Text) TakesItsHistory(DateTimeOffset lastUsed) => (
         L10n.T("Replace this one's history?"),
-        L10n.F($"{Its} was open without this one, so each has its own history, settings and sign-ins. This one's go up to {SourceDates.Moment(lastUsed)}.")
+        L10n.F($"{Its} was open without this one, so each has its own history, settings and sign-ins. This one was last used on {SourceDates.Moment(lastUsed)}.")
         + "\n\n" + L10n.T("Yes: the other's take their place, and what is only in this one is lost. No: this one goes on with its own, and the other's stay where they are."));
 
     /// <summary>Asked when this one is opened for the first time and the other was used here.</summary>
@@ -184,11 +314,45 @@ sealed class OtherVersion(Distribution version, string localAppData)
         L10n.T("Bring your history along?"),
         L10n.F($"{Its} was used on this PC. Its history, settings and sign-ins can come to this one, so you don't have to set it up again. If you say no, this one starts empty."));
 
+    /// <summary>Said where this one watches though the other was used last, and nobody was asked.</summary>
+    /// <param name="lastUsed">When this one last ran, before now.</param>
+    public (string Title, string Text) WasUsedLast(DateTimeOffset lastUsed) => (
+        L10n.T("This isn't the Sukrara you used last"),
+        L10n.F($"{Its} was used after this one, and has its own history, settings and sign-ins. This one watches now, with its settings of {SourceDates.Moment(lastUsed)}. To go on with the other, open it."));
+
+    /// <summary>Said where the other one started with Windows, no longer does, and Windows doesn't let this one.</summary>
+    static (string Title, string Text) StartsWithNeither => (
+        L10n.T("Sukrara won't start with Windows"),
+        L10n.T("It's switched off in Windows' startup apps. Switch it on, or Sukrara won't start after a restart and nothing alerts you."));
+
     /// <summary>Said when it couldn't.</summary>
     public (string Title, string Text) StaysThere => (
         L10n.T("Your history didn't come along"),
         L10n.F($"The disk may be full, or another program may be using the files. {Its} still has them. This one goes on without: check its source and its alerts."));
 
-    /// <summary>Said in Settings › General while both are installed.</summary>
-    public string AlsoInstalled => L10n.F($"{Its} is installed too. Only one runs at a time, and it's this one: you can uninstall the other.");
+    /// <summary>Said in Settings › General while both are installed. Both are called Sukrara in Windows' list, and with the Store's its
+    /// history goes too: the number tells them apart.</summary>
+    /// <param name="number">The other one's version; null = Windows doesn't say.</param>
+    public string AlsoInstalled(string? number) => number is null
+        ? L10n.F($"{Its} is installed too. Only one runs at a time, and it's this one: you can uninstall the other.")
+        : L10n.F($"{Its} is installed too. Only one runs at a time, and it's this one: you can uninstall the other, version {number} in Windows' list.");
+
+    /// <summary>The other one's version as Windows' list of apps has it; null = Windows doesn't say.</summary>
+    public string? Number
+    {
+        get
+        {
+            try
+            {
+                if (version == Distribution.Github) return PackageIdentity.NumberOf(SukraraIDs.PackageFamily);
+                var app = FileVersionInfo.GetVersionInfo(Program);
+                return app.FileVersion is null ? null : $"{app.FileMajorPart}.{app.FileMinorPart}.{app.FileBuildPart}";
+            }
+            catch (Exception e)
+            {
+                log.Error("the other version doesn't say its number", e);
+                return null;
+            }
+        }
+    }
 }

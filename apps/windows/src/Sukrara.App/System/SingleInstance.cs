@@ -16,7 +16,8 @@ namespace Sukrara.App;
 /// for. A dev run has its own folder, so it runs beside the installed app.
 /// <para>The website's version and the Microsoft Store's are one Sukrara here, though each has its own data: what holds the mutex
 /// watches, so there are never two, nor none because each counts on the other. Opened by hand, the one that isn't running asks
-/// whether it is to be the one from now on. Where both start with Windows, the one that was used last stays, without asking.
+/// whether it is to be the one from now on. Where both start with Windows, the one that was used last stays, without asking, if it has a
+/// source.
 /// Either way the other one quits in order and starts with Windows no more.</para>
 /// <para>The first versions of the website know nothing of another one: they hear no wish for their place, and are closed as from
 /// their own menu. They go on starting with Windows.</para></summary>
@@ -33,6 +34,9 @@ sealed class SingleInstance : IDisposable
     internal sealed record Newcomer(
         Distribution Version, bool AtSignIn = false, DateTimeOffset LastUsed = default, Func<Change, bool>? TakesOver = null)
     {
+        /// <summary>It has a source that should bring readings (<see cref="OtherVersion.IsSetUp"/>): without one it takes nobody's place
+        /// at a sign-in, or nobody would alert.</summary>
+        public bool IsSetUp { get; init; } = true;
         /// <summary>Whether Windows starts a version that can't say so itself.</summary>
         public Func<bool>? StartsWithWindows { get; init; }
         /// <summary>Closes the version that runs as this process, as its own menu does.</summary>
@@ -187,7 +191,7 @@ sealed class SingleInstance : IDisposable
         var otherVersion = Said(Is.Version) != (long)me.Version;
         var usedLast = me.LastUsed.UtcTicks > Said(Is.LastUsed);
         // nobody asked for a window
-        if (me.AtSignIn && !(otherVersion && usedLast)) return false;
+        if (me.AtSignIn && !(otherVersion && usedLast && me.IsSetUp)) return false;
         // two launches at once: the other one is already asking, and this one has nothing to add, unless it has a link: that one
         // waits for its turn, however long a Sukrara that is still starting takes, or an invite would be lost without a word
         if (!Has(asking, opens is null ? (int)(patience.Answer * 1000) : Timeout.Infinite)) return false;

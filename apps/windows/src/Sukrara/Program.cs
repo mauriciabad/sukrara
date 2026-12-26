@@ -29,7 +29,11 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
             var other = OtherVersion.Of(plan);
-            var atSignIn = args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn;
+            var byHand = OtherVersion.IsByHand(
+                plan.Distribution, args, PackageIdentity.StartedAtSignIn, Native.StartedByShortcut,
+                installed: Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN") != null);
+            // the website's, alone on the PC, opens its window for whoever starts it, however they do
+            var atSignIn = !byHand && (plan.Distribution == Distribution.Store || other?.IsInstalled == true);
             var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
             var brings = false;
             bool TakesOver(SingleInstance.Change change)
@@ -42,18 +46,12 @@ static class Program
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
                 LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
-                { StartsWithWindows = () => RunKey.StartsTheWebsites });
+                { IsSetUp = other?.IsSetUp != false, StartsWithWindows = () => RunKey.StartsTheWebsites });
             if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
-            if (other != null)
-            {
-                if (brings || other.IsWaiting && Ask(other.ComesAlong))
-                {
-                    if (other.BringOver(asksToStart: only.TookOver == null)) only.HasItAll();
-                    else Message.Show(other.StaysThere.Title, other.StaysThere.Text);
-                }
-                // not one that has just let this one in
-                if (atSignIn && only.TookOver == null) other.LetIn(lastUsed, PackageIdentity.StartAtSignIn);
-            }
+            // behind the app, which watches meanwhile
+            _ = other?.Begins(only.TookOver, only.HasItAll, brings, lastUsed, byHand, new(
+                Ask, Message.Tell, failed => Message.Show(failed.Title, failed.Text), () => AppServices.StartWithWindows(plan.Distribution),
+                PackageIdentity.Start, seconds => Task.Delay(TimeSpan.FromSeconds(seconds))));
             settings = Settings(plan);
         }
         catch (LaunchException e)
