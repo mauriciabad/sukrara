@@ -173,9 +173,8 @@ internal class PhoneEars(
                     words = said
                     trySend(Heard.Words(said.first()))
                     // with scores these are the last ones: the final result only repeats them, or comes empty, seconds later
-                    if (partialResults?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) == null) return
-                    last = said
-                    if (ended) end(Heard.Said(said))
+                    last = if (partialResults?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) == null) emptyList() else said
+                    if (ended && last.isNotEmpty()) end(Heard.Said(said))
                 }
 
                 override fun onResults(results: Bundle?) {

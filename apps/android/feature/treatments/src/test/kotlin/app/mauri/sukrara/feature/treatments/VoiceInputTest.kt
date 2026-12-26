@@ -455,6 +455,84 @@ class VoiceInputTest {
             assertEquals(now, form.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
         }
 
+    /** The seconds an entry came with stay in the time picker, also after *Discard*: a clock time that was said is no less said. */
+    @Test fun aSaidClockTimeAfterADiscardedDraftIsNotForWhatComesNext() =
+        runTest {
+            val then = Instant.parse("2026-06-15T14:00:20Z")
+            val kept = TreatmentDraft("6", "", "", "", atMs = then.toEpochMilli(), keptMs = then.toEpochMilli())
+            form.fill(kept.form(ZoneOffset.UTC))
+            form.fill(TreatmentFormState())
+            val v = voice()
+            say(v, "18 de lenta a las 3 de la tarde")
+            say(v, "5 de rápida")
+            assertEquals(now, form.at(TreatmentKind.RapidInsulin, now, ZoneOffset.UTC))
+            assertEquals(mapOf(TreatmentKind.RapidInsulin to Moment.Now), form.own.toMap())
+            // the draft's own dose, corrected in its kind: its hour stays its own too
+            form.fill(kept.form(ZoneOffset.UTC))
+            say(v, "no, 6 de lenta")
+            say(v, "45 gramos de hidratos")
+            assertEquals(then, form.at(TreatmentKind.LongInsulin, now, ZoneOffset.UTC))
+            assertEquals(now, form.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
+        }
+
+    /** A field that is half typed takes nothing away from the others: neither their time nor their warning. */
+    @Test fun aHalfTypedFieldLeavesTheOthersTheirs() =
+        runTest {
+            form.rapid = "6"
+            form.long = "0"
+            val v = voice()
+            say(v, "45 gramos de hidratos hace una hora")
+            assertEquals(Moment.Now to mapOf(TreatmentKind.Carbs to Moment.Ago(60)), form.moment to form.own.toMap())
+            form.fill(TreatmentFormState())
+            say(v, "18 de rápida")
+            assertEquals(1, v.result!!.odd.size)
+            for (typed in listOf("0", "0,", "0,5")) {
+                form.long = typed
+                v.typed()
+                assertEquals(typed, 1, v.result!!.odd.size)
+            }
+        }
+
+    /** *No, hace una hora* is about when: the amount is as unusual as before. */
+    @Test fun aNewTimeLeavesTheWarning() =
+        runTest {
+            usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0))
+            val v = voice()
+            say(v, "18 de rápida")
+            say(v, "no, hace una hora")
+            assertEquals(Moment.Ago(60), form.moment)
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.OtherInsulin), marks(v))
+        }
+
+    /** *Stop* while the phone is still asked who hears: nothing begins after it. */
+    @Test fun stoppedBeforeItListensItNeverDoes() =
+        runTest {
+            val answer = CompletableDeferred<Unit>()
+            ears.beforeOffer = { answer.await() }
+            val v = voice()
+            v.tap()
+            runCurrent()
+            v.tap()
+            answer.complete(Unit)
+            runCurrent()
+            assertTrue(ears.listened.isEmpty())
+            assertFalse(v.listening)
+        }
+
+    /** A finger that came down before the hidden amount was brought into sight, and lifts later, says no yes to it. */
+    @Test fun aPressBegunBeforeTheAmountWasBroughtDoesNotCount() =
+        runTest {
+            form.carbs = "45"
+            val v = voice()
+            v.press(true)
+            assertEquals(TreatmentKind.Carbs, v.hidden())
+            v.brought(TreatmentKind.Carbs)
+            now = now.plusSeconds(2)
+            assertTrue(v.unseen())
+            v.press(false)
+            assertFalse(v.unseen())
+        }
+
     /** The button is for what is typed next, so it says *Now* whichever of the two was said first. */
     @Test fun ofTwoTimesTheButtonSaysNow() =
         runTest {

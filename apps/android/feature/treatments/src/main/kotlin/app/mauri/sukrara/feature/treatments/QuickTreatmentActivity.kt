@@ -1058,6 +1058,8 @@ class QuickTreatmentActivity : ComponentActivity() {
         PenFills.setField(f.kind, form, text)
         val at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
         form.startAt(at, module.clock.zone)
+        // the injection's time, not that of what is said after it
+        form.saidMoment = form.moment
         penLine = PenLine.Filled(f, text)
     }
 

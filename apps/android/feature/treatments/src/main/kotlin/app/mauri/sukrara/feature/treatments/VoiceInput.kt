@@ -260,6 +260,7 @@ class VoiceInput(
     fun brought(kind: TreatmentKind) {
         seen += kind
         filledAt = now()
+        early = pressing
     }
 
     /** A finger is on *Save*, and it came down before what it would save could be seen. */
@@ -298,10 +299,11 @@ class VoiceInput(
     /** The microphone: listens, or takes what was said so far. */
     fun tap() {
         if (listening) {
-            if (!ended) ears.stop()
+            // nothing hears yet: a recogniser that is only asked for would begin after it
+            if (!ready) cancel() else if (!ended) ears.stop()
             return
         }
-        if (choice.hears != null && host.allowed()) listen(ask = true) else open()
+        if (choice.hears != null && host.allowed()) listen() else open()
     }
 
     /** [language] and who hears it, to look at or change. */
@@ -459,8 +461,7 @@ class VoiceInput(
             }
     }
 
-    /** [ask]: whether who was chosen can still hear, first; the box says *One moment…* meanwhile. */
-    private fun listen(ask: Boolean = false) {
+    private fun listen() {
         asking?.cancel()
         before = result
         if (waits) {
@@ -481,7 +482,7 @@ class VoiceInput(
         job =
             scope.launch {
                 try {
-                    hear(ask)
+                    hear()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -491,14 +492,21 @@ class VoiceInput(
             }
     }
 
-    private suspend fun hear(ask: Boolean) =
+    /** Whether who was said yes to can still hear, first; the box says *One moment…* meanwhile. */
+    private suspend fun hear() =
         coroutineScope {
-            if (ask && !offered().let { it.can(hears) && it.isChosen(hears) }) {
+            if (!offered().let { it.can(hears) && it.isChosen(hears) }) {
                 result = before
                 stopped(filled = false)
                 open()
                 return@coroutineScope
             }
+            // whatever a recogniser does, no microphone stays open
+            val most =
+                launch {
+                    delay(START_MS + SENTENCE_MS + ANSWER_MS)
+                    fail(VoiceFail.Again)
+                }
             var limit = launch { limit() }
             var last: Heard = Heard.Failed(VoiceFail.Again)
             ears.listen(tag(), hears).collect { heard ->
@@ -532,6 +540,7 @@ class VoiceInput(
                 whole = heard is Heard.Said
             }
             limit.cancel()
+            most.cancel()
             done(last)
         }
 
@@ -565,7 +574,8 @@ class VoiceInput(
                 val fresh = read.said?.treatments.orEmpty()
                 result =
                     read.copy(
-                        odd = stillOdd().filter { old -> fresh.none { it.kind == old.kind } } + fresh.filter { it.odd != null },
+                        // *no, hace una hora* says the same amount again, which is no less unusual
+                        odd = stillOdd().filter { old -> fresh.none { it.kind == old.kind && it.odd != null } } + fresh.filter { it.odd != null },
                         moved = form().moment != time,
                         kept = !read.changed && holds(),
                         unsaved = holds() && SaveOrder.isIn(read),
@@ -683,9 +693,12 @@ internal object SaveOrder {
     fun isIn(r: VoiceResult): Boolean = isAll(r.words) || (r.changed && ends(r.words))
 }
 
-/** The amounts in the form. */
+/** The amounts in the form, also beside one that isn't an amount yet (*0,*). */
 internal fun TreatmentFormState.amounts(): Map<TreatmentKind, Double> =
-    TreatmentForm.entries(rapid, long, carbs, "").orEmpty().associate { it.kind to it.amount }
+    mapOf(TreatmentKind.RapidInsulin to rapid, TreatmentKind.LongInsulin to long, TreatmentKind.Carbs to carbs)
+        .mapValues { (kind, text) -> (TreatmentForm.parse(text, grams = kind == TreatmentKind.Carbs) as? TreatmentForm.Amount.Valid)?.value }
+        .mapNotNull { (kind, amount) -> amount?.let { kind to it } }
+        .toMap()
 
 /** What the form holds, each with its time, for a correction (*no, eran 9*). */
 internal fun TreatmentFormState.said(): List<SaidTreatment> =
@@ -719,7 +732,7 @@ internal fun TreatmentFormState.take(
         put(t.kind, TreatmentForm.amountText(t.amount, locale))
         times[t.kind] = t.time?.moment() ?: times[t.kind] ?: if (isTimeOfOthers) Moment.Now else moment
     }
-    val all = times.values.toSet()
+    val all = times.values.distinctBy { it.shown() }
     val isAboutAll = said.treatments.any { it.time != null } && said.treatments.map { it.kind }.containsAll(times.keys)
     val button =
         when {
@@ -728,14 +741,17 @@ internal fun TreatmentFormState.take(
             isAboutAll -> if (Moment.Now in all) Moment.Now else times.getValue(said.treatments.first().kind)
             else -> moment
         }
-    if (button != moment) {
+    if (button.shown() != moment.shown()) {
         moment = button
-        saidMoment = button
+        saidMoment = moment
         time.calendar = false
         time.typing = false
     }
-    ownTimes(times.filterValues { it != button })
+    ownTimes(times.filterValues { it.shown() != button.shown() })
 }
+
+/** A time as the person reads it: without the seconds an entry came with. */
+internal fun Moment.shown(): Moment = if (this is Moment.At) copy(own = null) else this
 
 private fun SaidTime.moment(): Moment =
     when (this) {

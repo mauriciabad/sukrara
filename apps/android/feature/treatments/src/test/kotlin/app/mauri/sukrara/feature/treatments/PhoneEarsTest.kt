@@ -137,6 +137,16 @@ class PhoneEarsTest {
                 }
             assertEquals(Heard.Failed(why), cut.last())
         }
+        // what had its scores went on: those are no last words any more
+        val more =
+            heard {
+                triggerOnReadyForSpeech(Bundle())
+                triggerOnPartialResults(words("lenta 2", scores = true))
+                triggerOnPartialResults(words("lenta 22"))
+                triggerOnEndOfSpeech()
+                triggerOnError(SpeechRecognizer.ERROR_NETWORK)
+            }
+        assertEquals(Heard.Failed(VoiceFail.NoConnection), more.last())
         val whole =
             heard {
                 triggerOnReadyForSpeech(Bundle())

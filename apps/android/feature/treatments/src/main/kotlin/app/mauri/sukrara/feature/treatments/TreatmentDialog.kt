@@ -179,7 +179,7 @@ class TreatmentFormState(
     internal var saidMoment: Moment? = null
 
     /** So it isn't for what comes next: *18 de lenta hace una hora*, then *5 de rápida*, which is now. */
-    internal val isTimeOfOthers: Boolean get() = moment != Moment.Now && moment == saidMoment
+    internal val isTimeOfOthers: Boolean get() = moment != Moment.Now && moment.shown() == saidMoment?.shown()
 
     /** The form's time when [own] was filled in. */
     private var ownBeside: Moment? = null
@@ -526,7 +526,8 @@ fun TreatmentDialogContent(
     val cursor = { field: DialogField ->
         fields.modifier(field) {
             choosing = false
-            if (speaks?.listening == true) speaks.cancel()
+            // a screen reader's double tap, or the keyboard's: the words are taken, as by a finger ([stops])
+            if (speaks?.listening == true) speaks.tap()
             if (open) fold(false)
         }
     }
@@ -643,7 +644,7 @@ fun TreatmentDialogContent(
                 when {
                     open || options -> open to options
                     speaks?.listening == true -> speaks.listening
-                    else -> speaks?.result?.takeIf { !it.changed }
+                    else -> speaks?.result?.takeIf { it.failed }
                 },
             header = {
                 val label = whenLabel(active, zone, clock, CardWords.of(LocalContext.current.resources))
