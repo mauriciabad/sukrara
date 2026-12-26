@@ -66,11 +66,18 @@ struct SettingsRow: Identifiable {
         self.view = { AnyView(view()) }
     }
 
-    /// What the search finds of it: itself, by its title or its line, and the rows of its page, each leading there.
+    /// What the search finds of it: itself, by its title, its line or another word for it, and the rows of its page, each
+    /// leading there.
     func found(_ search: String) -> [Found] {
         let has = { (text: LocalizedStringResource) in String(localized: text).localizedStandardContains(search) }
-        return (has(title) || has(line) ? [Found(row: self)] : [])
+        let words = (page ?? standsAt).flatMap(SettingsFinds.words)
+        return (has(title) || has(line) || words.map(has) == true ? [Found(row: self)] : [])
             + inside.filter(has).map { Found(row: self, inside: $0) }
+    }
+
+    /// The page of the shared list that a package's row stands for.
+    private var standsAt: SettingsPage? {
+        if case .at(let page) = place { page } else { nil }
     }
 
     struct Found: Identifiable {

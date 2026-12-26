@@ -6555,10 +6555,16 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Advanced, Guides. A Nightscout site's or a followed person's pump shows
+  with Apps, Backup, Guides. A Nightscout site's or a followed person's pump shows
   on the card without it.
-- **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
-  with the way to the fix where there is one.
+- **Search** (iOS's own, at the bottom) finds the pages by title, line and other words for them (*hypo*, *A1c*, *mmol/L*), and the rows
+  inside them by their titles, each leading to its page. Before anything is typed it shows *Recent Searches*: the last five that led
+  somewhere, with *Clear*. Greyed things say why at a tap, with the way to the fix where there is one.
+- **Advanced**: *Relays* (whether what you share gets out, and when it last did; whether the followed person's comes in; which relays;
+  *Reconnect Now*), *Recent Activity* (the lines a report would send, by the same rules, to read or share) and *Statistics* (readings on
+  this iPhone, since when).
+- **About**: the version, *Report a Problem*, the website, the privacy policy, the source code, the licences, and that Sukrara isn't a
+  medical device.
 
 **States and exits**: *A page open* → iOS's back button or swipe. *A range, the graph or the metrics changed* → the same row;
 there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
@@ -6567,7 +6573,8 @@ grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPho
 Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings. *Asked to follow, no
 answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
 Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
-one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
+one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back. *Nothing goes over
+the internet* → *Reconnect Now* is grey and says what it needs. *Recent searches* → *Clear*, or not using them.
 
 ## Help and feedback (iPhone)
 
