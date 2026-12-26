@@ -98,7 +98,8 @@ class PebblePackerTest {
                 val without = mutableListOf<String>()
                 val packed = PebblePacker.pack(payload + (f.key to broken)) { without += it }
                 assertEquals(listOf(f.key), without)
-                assertEquals(f.key, WatchKey.hex(whole(payload + (f.key to PebblePacker.nothing(f.key, payload)))), WatchKey.hex(packed))
+                // after the head, which has the glucose also when the rest of `g` goes
+                assertEquals(f.key, rest(whole(payload + (f.key to PebblePacker.nothing(f.key, payload)))), rest(packed))
                 assertEquals("the glucose", head(whole(payload)), head(packed))
             }
             // more than a watch takes: the glucose alone
@@ -147,6 +148,8 @@ class PebblePackerTest {
     }
 
     private fun head(b: ByteArray) = WatchKey.hex(b.copyOf(PebblePlan.HEAD))
+
+    private fun rest(b: ByteArray) = WatchKey.hex(b.copyOfRange(PebblePlan.HEAD, b.size))
 
     /** Packed with nothing left out. */
     private fun whole(payload: Map<String, Any?>) = PebblePacker.pack(payload) { throw IllegalArgumentException(it) }
