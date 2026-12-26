@@ -191,16 +191,30 @@ public final class UnreadFiles: Sendable {
     public static let lasts: TimeInterval = 5 * 60
 
     private let since = Mutex<[String: Date]>([:])
+    /// Every one that was unread since `hasNews` was last asked.
+    private let recent = Mutex<Set<String>>([])
 
     /// `before`: the run before couldn't read it either.
     func add(_ url: URL, now: Date, before: Bool = false) {
         since.withLock { $0[url.path] = before ? .distantPast : min($0[url.path] ?? now, now) }
+        recent.withLock { _ = $0.insert(url.path) }
     }
 
     func remove(_ url: URL) { since.withLock { _ = $0.removeValue(forKey: url.path) } }
 
     /// Every one in `folder`.
     func remove(in folder: URL) { since.withLock { all in all = all.filter { !$0.key.hasPrefix(folder.path) } } }
+
+    /// Whether a file in `folder` can't be read, or couldn't since this was last asked: only then there is anything to look at.
+    public func hasNews(in folder: URL) -> Bool {
+        let inside = folder.path.hasSuffix("/") ? folder.path : folder.path + "/"
+        let some = recent.withLock { all in
+            let mine = all.filter { $0.hasPrefix(inside) }
+            all.subtract(mine)
+            return !mine.isEmpty
+        }
+        return some || since.withLock { $0.keys.contains { $0.hasPrefix(inside) } }
+    }
 
     /// Those in `folder` that weren't read for long, by their path.
     public func lasting(in folder: URL, now: Date) -> [StoreIssue] {

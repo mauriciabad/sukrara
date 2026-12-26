@@ -102,6 +102,23 @@ struct UnreadFilesTests {
         #expect(!world.seen.cannotReadFile)
     }
 
+    /// With every file read there is nothing to look at, so nothing stands before a reading when iOS wakes the app for a moment.
+    @Test func nothingIsLookedAtWhenAllWasRead() async throws {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(100)
+        let files = LiveFiles(paths: SukraraPaths(home: world.home))
+        #expect(!files.hasUnread)
+        let (locked, urls) = try await locked()
+        let theirs = LiveFiles(paths: SukraraPaths(home: locked.home))
+        #expect(theirs.hasUnread && theirs.hasUnread)
+        try lock(urls, false)
+        locked.clock.advance(by: 11)
+        await locked.logic.lookAgain()
+        _ = theirs.hasUnread
+        #expect(!theirs.hasUnread, "once more after it was read, then no more")
+    }
+
     /// What was chosen while the settings couldn't be read counts, and the rest is as it was.
     @Test func settingsChangedMeanwhile() throws {
         var kept = AlertSettings()

@@ -16,7 +16,8 @@ every source the Mac reads, and be woken by it.
 ## For the owner's yes: not before the first release
 
 Asked on 2026-12-26. The owner in the Windows session, about 01:45, when told that this yes and the restart were what was needed: "you can publish whevever you need. you can
-restart the laprop yourself when you want and i will open back this session". The release session asks for their word in its own chat too before it publishes. The website says
+restart the laprop yourself when you want and i will open back this session". In the release session, about 4:15 AM, asked to publish the website's
+version first, with what nobody has tried said on the page and the comparison with the phone following in the morning: **"btw, yes, publish Sukrara for Windows 0.1.0"**. The website says
 each of the points (`/windows/` › *Not tried yet*, *What it can't do*).
 
 1. **The Microsoft Store's version with the widgets** comes after the website's: the owner uploads it, and Microsoft's look can take days. The owner said on

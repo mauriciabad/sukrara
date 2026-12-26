@@ -149,6 +149,8 @@ nonisolated struct LiveFiles: Sendable {
             }, encode: { $0.encoded() }, join: { .joined($0, $1) })
     }
 
+    /// There may be something to look at again (`LiveLogic.lookAgain`).
+    var hasUnread: Bool { UnreadFiles.shared.hasNews(in: paths.appSupport) }
     /// What can't be read for long.
     func unread(now: Date) -> [StoreIssue] {
         UnreadFiles.shared.lasting(in: paths.appSupport, now: now)

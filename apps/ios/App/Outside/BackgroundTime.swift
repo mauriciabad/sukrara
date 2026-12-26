@@ -39,12 +39,21 @@ nonisolated final class BackgroundTime: @unchecked Sendable {
     }
 
     /// Keeps the app awake until what it returns is called, `most` seconds at the longest.
-    func take(_ name: String) -> @Sendable () -> Void {
+    /// `anew`: they count from now, not from the first piece that is still held: a reading that comes after a long search for the sensor
+    /// has them all.
+    func take(_ name: String, anew: Bool = false) -> @Sendable () -> Void {
         lock.withLock {
             count += 1
             let mine = count
             pieces[mine] = name
-            if pieces.count == 1 { begin() }
+            if pieces.count == 1 {
+                begin()
+            } else if anew {
+                let before = held
+                timer?.cancel()
+                begin()
+                if let before { giver.end(before) }
+            }
             return { [self] in done(mine) }
         }
     }
