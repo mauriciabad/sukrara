@@ -22,27 +22,76 @@ enum SettingsPage: String, Hashable, CaseIterable {
     }
 }
 
-/// One row of Settings' first page.
-struct SettingsRow: Identifiable, Equatable {
-    let page: SettingsPage
+/// One row of Settings' first page: one of those below, or a package's (`Places.settings`).
+struct SettingsRow: Identifiable {
+    /// Where a package's row stands.
+    enum Place: Equatable {
+        /// Instead of the row of this page, which stood there greyed.
+        case at(SettingsPage)
+        case after(SettingsPage)
+    }
+
+    let id: String
     let title: LocalizedStringResource
     let line: LocalizedStringResource
     let mark: IconTile.Mark
     let colour: Color
+    /// nil = a package's.
+    private(set) var page: SettingsPage?
+    private(set) var place: Place?
+    /// Its page is written; else the row is greyed with the others of a later version.
+    private var isWritten = true
+    /// Why its page can't be opened now; nil = it can.
+    private(set) var why: Greyed?
+    /// The rows of its page, for the search.
+    private var inside: [LocalizedStringResource] = []
+    private(set) var view: (() -> AnyView)?
 
-    var id: SettingsPage { page }
+    init(
+        page: SettingsPage, title: LocalizedStringResource, line: LocalizedStringResource, mark: IconTile.Mark,
+        colour: Color
+    ) {
+        (id, self.title, self.line, self.mark, self.colour) = (page.rawValue, title, line, mark, colour)
+        (self.page, inside) = (page, AllPlaces.finds(page))
+    }
 
-    /// Whether the search finds it, by its title or its line.
-    func matches(_ search: String) -> Bool {
-        String(localized: title).localizedStandardContains(search)
-            || String(localized: line).localizedStandardContains(search)
+    /// A package's.
+    init(
+        _ id: String, _ place: Place, title: LocalizedStringResource, line: LocalizedStringResource,
+        mark: IconTile.Mark, colour: Color, isWritten: Bool = true, why: Greyed? = nil,
+        inside: [LocalizedStringResource] = [], @ViewBuilder view: @escaping () -> some View
+    ) {
+        (self.id, self.title, self.line, self.mark, self.colour) = (id, title, line, mark, colour)
+        (self.place, self.isWritten, self.why, self.inside) = (place, isWritten, why, inside)
+        self.view = { AnyView(view()) }
+    }
+
+    /// What the search finds of it: itself, by its title or its line, and the rows of its page, each leading there.
+    func found(_ search: String) -> [Found] {
+        let has = { (text: LocalizedStringResource) in String(localized: text).localizedStandardContains(search) }
+        return (has(title) || has(line) ? [Found(row: self)] : [])
+            + inside.filter(has).map { Found(row: self, inside: $0) }
+    }
+
+    struct Found: Identifiable {
+        let row: SettingsRow
+        /// The row of its page; nil = the page itself.
+        var inside: LocalizedStringResource?
+        var id: String { row.id + (inside.map { " " + $0.key } ?? "") }
     }
 
     /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows between the
     /// others would hide what works.
-    static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
-        let all = all(facts)
-        func isHere(_ row: SettingsRow) -> Bool { row.page.isHere(shares: facts.shares) }
+    static func groups(_ facts: SettingsFacts, _ added: [SettingsRow]) -> (here: [[SettingsRow]], later: [SettingsRow])
+    {
+        let all = all(facts).map { rows in
+            rows.flatMap { row -> [SettingsRow] in
+                guard let page = row.page else { return [row] }
+                let instead = added.filter { $0.place == .at(page) }
+                return (instead.isEmpty ? [row] : instead) + added.filter { $0.place == .after(page) }
+            }
+        }
+        func isHere(_ row: SettingsRow) -> Bool { row.page?.isHere(shares: facts.shares) ?? row.isWritten }
         return (all.map { $0.filter(isHere) }.filter { !$0.isEmpty }, all.joined().filter { !isHere($0) })
     }
 
