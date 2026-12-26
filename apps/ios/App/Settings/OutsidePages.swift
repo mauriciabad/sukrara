@@ -10,7 +10,7 @@ import WidgetKit
 
 extension WidgetSnapshot {
     /// What the widgets and the Live Activity get now; nil = no readings yet.
-    fileprivate init?(_ model: AppModel, _ look: LookFacts, at now: Date) {
+    init?(_ model: AppModel, _ look: LookFacts, at now: Date) {
         guard !model.readings.isEmpty else { return nil }
         self.init(
             writtenAt: now.timeIntervalSince1970, data: model.card(at: now), config: look.config, unit: look.unit,

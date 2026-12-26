@@ -39,7 +39,7 @@ on:
         default: by hand
   # only so that GitHub knows the workflow without it being on the default branch
   push:
-    branches: [ios-quick, ios-watch-2]
+    branches: [ios-quick, ios-watch-2, ios-watch-b]
     paths: [.github/workflows/ios-quick.yml]
 permissions:
   contents: read

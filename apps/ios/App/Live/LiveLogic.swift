@@ -886,6 +886,11 @@ final class LiveLogic: Logic {
         return .success(())
     }
 
+    /// The watch asked, and said what it opens on.
+    func hear(watchOpensOn theirs: WatchOpensOn) async {
+        if let new = look.takingOver(theirs) { _ = await set(look: new) }
+    }
+
     func set(sensorEnd new: SensorEndSettings) async -> Answer {
         guard await putHalfBack() else { return .failure(.notStored) }
         do { try await sensorEndFile.save(new) } catch { return .failure(.notStored) }
@@ -1356,6 +1361,8 @@ final class LiveLogic: Logic {
     func set(_ new: OwnSettings) async -> Answer {
         guard await putHalfBack() else { return .failure(.notStored) }
         let before = ownSettings
+        var new = new
+        new.look = new.look.after(before.look)
         do { try await halfFile.save(before) } catch { return .failure(.notStored) }
         guard await keep(new, all: false) else {
             half = before

@@ -19,6 +19,8 @@ final class WatchModel {
 
     private(set) var read: WatchMessage.Read?
     private(set) var phone = Phone.fine
+    /// The first page.
+    private(set) var opensOn = WatchOpensOn.overview
     var page = WatchPage.overview
     /// The graph's own page is open.
     var looksBack = false
@@ -36,6 +38,7 @@ final class WatchModel {
     init(box: WatchBox) {
         self.box = box
         read = box.read()
+        opensOn = box.opensOn ?? .overview
         let line = PhoneLine()
         self.line = line
         line.start { [weak self] data, what in
@@ -48,6 +51,7 @@ final class WatchModel {
             box = WatchBox(folder: nil)
             line = nil
             read = example.read
+            if case .message(let m) = read { opensOn = m.opensOn ?? .overview }
             phone = example == .away ? .away : .fine
         }
     #endif
@@ -65,12 +69,13 @@ final class WatchModel {
     /// Asks the iPhone for what stands now.
     func look() async {
         guard let line else { return }
-        phone = await line.ask()
+        phone = await line.ask(opensOn: box.opensOn)
     }
 
     private func take(_ data: Data, _ what: AgeNote.What) {
         guard box.keep(data) else { return }
         read = box.read()
+        opensOn = box.opensOn ?? .overview
         phone = .fine
         AgeNote.app(box).add(what, reading: reading)
         WidgetCenter.shared.reloadAllTimelines()

@@ -24,19 +24,22 @@ nonisolated final class PhoneLine: NSObject, WCSessionDelegate, @unchecked Senda
     }
 
     /// Asks for what stands now: that starts Sukrara on an iPhone that is near, too.
-    func ask() async -> WatchModel.Phone {
+    func ask(opensOn: WatchOpensOn?) async -> WatchModel.Phone {
         await ready()
         let s = WCSession.default
         guard s.activationState == .activated else { return .away }
         if s.iOSDeviceNeedsUnlockAfterRebootForReachability { return .locked }
         guard s.isReachable else { return .away }
+        var question: [String: Any] = ["ask": WatchMessage.version]
+        question[WatchMessage.opensOnKey] = opensOn?.rawValue
+        nonisolated(unsafe) let asks = question
         return await withCheckedContinuation { done in
             // iOS may answer both, or neither
             let once = Once(done)
             queue.asyncAfter(deadline: .now() + 12) { once.say(.away) }
             queue.async { [self] in
                 s.sendMessage(
-                    ["ask": WatchMessage.version],
+                    asks,
                     replyHandler: { [self] in
                         if let data = $0[WatchMessage.key] as? Data { heard(data, .answer) }
                         once.say(.fine)

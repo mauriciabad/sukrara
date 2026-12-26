@@ -71,6 +71,9 @@ nonisolated enum SettingsFile {
         ("graph.battery.place", \.battery),
     ]
     private static let unit = "general.unit"
+    /// What only an iPhone has has no key of Android's: its own, in a store of its own.
+    private static let watch = "watch.opensOn"
+    private static let onlyHere = [watch: (store: "iphone", key: "watchOpensOn")]
     fileprivate static let alerts = "alerts.on"
     private static let sensorEnd = "sensor.reminders"
     private static let uploads = "sharing.nostrInterval"
@@ -93,7 +96,7 @@ nonisolated enum SettingsFile {
                 + LookPump.ids + placeParts.map(\.id)
         )
         .union([
-            unit, alerts, sensorEnd, uploads, libreView, placeHours, placeCount, sets, setReminders,
+            unit, watch, alerts, sensorEnd, uploads, libreView, placeHours, placeCount, sets, setReminders,
             clockPrompt,
             clockApart,
         ])
@@ -101,6 +104,7 @@ nonisolated enum SettingsFile {
 
     /// `store`, `key` in the file.
     private static func place(_ id: String) -> (store: String, key: String)? {
+        if let own = onlyHere[id] { return own }
         guard let row = SettingsSpec.settings.first(where: { $0.id == id }) else { return nil }
         let parts = row.android.split(separator: ":", maxSplits: 1).map(String.init)
         // a setting of several places has a key for each
@@ -110,7 +114,7 @@ nonisolated enum SettingsFile {
     /// The schema's id of each `store:key` that Android writes. Of a setting of several places the first is the Live Activity's; the
     /// others are the widgets'. Of many settings in one value (all the alerts') the first stands for them, as `alerts` does.
     private static let byPlace: [String: String] = {
-        var all: [String: String] = [:]
+        var all = Dictionary(uniqueKeysWithValues: onlyHere.map { ("\($1.store):\($1.key)", $0) })
         for row in SettingsSpec.settings {
             let parts = row.android.split(separator: ":", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { continue }
@@ -139,6 +143,7 @@ nonisolated enum SettingsFile {
         for one in LookPump.values(settings.look.config) { put(one.id, one.value) }
         if let every = settings.uploadsEvery { put(uploads, every) }
         put(unit, settings.look.unit.rawValue)
+        if let watch = settings.look.watchOpensOn { put(Self.watch, watch.rawValue) }
         put(placeHours, settings.look.place.hours ?? 0)
         put(placeCount, settings.look.place.slots.map(String.init) ?? "same")
         for one in placeParts { put(one.id, settings.look.place[keyPath: one.at].map { $0 ? "on" : "off" } ?? "same") }
@@ -195,6 +200,11 @@ nonisolated enum SettingsFile {
         take(unit) { said in
             guard let unit = (said as? String).flatMap(GlucoseUnit.init(rawValue:)) else { return false }
             found.settings.look.unit = unit
+            return true
+        }
+        take(watch) { said in
+            guard let said = (said as? String).flatMap(WatchOpensOn.init(rawValue:)) else { return false }
+            found.settings.look.watchOpensOn = said
             return true
         }
         for one in numbers {

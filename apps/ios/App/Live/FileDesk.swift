@@ -81,6 +81,7 @@ final class FileDesk {
             now.uploadsEvery.map { _ in Int(SettingsSpec.nostrInterval.default) },
             now.libreViewEvery.map { _ in SettingsSpec.libreViewInterval.default }
         )
+        standard.look = standard.look.after(now.look)
         guard let data = try? SettingsFile.write(standard, app: ""), (try? StoreFiles.write(data, to: file)) != nil
         else {
             return

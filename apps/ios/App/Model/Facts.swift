@@ -293,6 +293,25 @@ nonisolated struct LookFacts: Codable, Equatable, Sendable {
         get { activity ?? PlaceOverrides() }
         set { activity = newValue == PlaceOverrides() ? nil : newValue }
     }
+    /// What Sukrara opens on on the Apple Watch, this iPhone's own also while following; nil = nobody has chosen here yet, so
+    /// a watch that knows it from before keeps it.
+    var watchOpensOn: WatchOpensOn?
+
+    /// The watch says what it opens on: taken over where nobody has chosen; nil = nothing to change.
+    func takingOver(_ theirs: WatchOpensOn) -> LookFacts? {
+        guard watchOpensOn == nil else { return nil }
+        var new = self
+        new.watchOpensOn = theirs
+        return new
+    }
+
+    /// In `old`'s place. Once the watch was told something it has to hear of the way back too: without a choice it would keep the last.
+    func after(_ old: LookFacts) -> LookFacts {
+        guard watchOpensOn == nil, old.watchOpensOn != nil else { return self }
+        var new = self
+        new.watchOpensOn = .overview
+        return new
+    }
 }
 
 /// What iOS lets Sukrara do, and whether the first start is over. The app's own, never the logic's.

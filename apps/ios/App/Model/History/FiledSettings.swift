@@ -237,6 +237,10 @@ extension FiledSettings {
         case "graph.setTime.place": return inPlace(inLiveActivity(.look("Set Time Left")), \.set)
         case "graph.reservoir.place": return inPlace(inLiveActivity(.look("Reservoir")), \.reservoir)
         case "graph.battery.place": return inPlace(inLiveActivity(.look("Pump Battery")), \.battery)
+        case "watch.opensOn":
+            return one("Apple Watch · \(String(localized: .watch("Opens On")))") { settings, _ in
+                String(localized: (settings.look.watchOpensOn ?? .overview).name)
+            }
         case "graph.iob": return isOn(L10n.t("Active Insulin Graph"), \.iobGraph)
         case "pump.line": return isOn(L10n.t("Pump Status Line"), \.pumpLine)
         case "graph.setTime": return isOn(String(localized: .look("Set Time Left")), \.setTime)

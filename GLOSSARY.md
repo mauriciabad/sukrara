@@ -712,8 +712,11 @@ One number a person picks for the watch face.
 Sukrara's glucose on a Garmin activity screen.
 
 **Watch app** · App de reloj:
-Sukrara's app on a Garmin watch, where you log and answer alerts.
+Sukrara's app on a Garmin watch or an Apple Watch.
 _Avoid_: device app
+
+**Number** · Número:
+The Apple Watch app's first page with little data: the value large, its range in words. The other one is the *overview*.
 
 **Glance** · Mini widget:
 Sukrara's line in a Garmin watch's list of glances.

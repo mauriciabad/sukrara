@@ -51,6 +51,18 @@ nonisolated struct WristAlerts: Equatable, Sendable {
     }
 }
 
+nonisolated extension WatchOpensOn {
+    var name: LocalizedStringResource { self == .overview ? .watch("Overview") : .watch("Number") }
+
+    /// What is on it.
+    var line: LocalizedStringResource {
+        switch self {
+        case .overview: .watch("Your glucose, one metric, the graph and what you logged")
+        case .number: .watch("Your glucose large, its range in words and the last 3 hours")
+        }
+    }
+}
+
 nonisolated extension LocalizedStringResource {
     /// The words about the Apple Watch: Shared/Watch.xcstrings.
     static func watch(_ text: String.LocalizationValue) -> LocalizedStringResource {

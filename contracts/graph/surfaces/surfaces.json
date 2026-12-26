@@ -643,11 +643,20 @@
       {
         "id": "watch-app",
         "kind": "card",
-        "entry": "Apple Watch: OverviewPage's WholeCard (GlucoseCard.picture)",
+        "entry": "Apple Watch: FirstCard's WholeCard (GlucoseCard.picture), on the first page and in the iPhone's choice between the two",
         "parts": ["all"],
         "size": "the watch app's first page: the screen's width less the system's margins, down to the bottom's; the chart's words at the renderer's largest scale. The smallest (41 mm) and the largest (49 mm)",
         "sizes": [[160, 150], [195, 190]],
-        "files": ["apps/ios/Watch/OverviewPage.swift", "apps/ios/WatchShared/FacePicture.swift"]
+        "files": ["apps/ios/WatchShared/FirstCard.swift", "apps/ios/WatchShared/FacePicture.swift"]
+      },
+      {
+        "id": "watch-number",
+        "kind": "card",
+        "entry": "Apple Watch: the first page for who wants little data, FirstCard's NumberCard (FacePicture: GlucoseCard.image, the value and the graph in boxes of their own, their range and trend in words between them), and the iPhone's choice between the two pages",
+        "parts": ["value", "graph"],
+        "size": "'sizes' are the graph's: three hours over the screen's width, at most 72 high; the value above it has 48 % of the page's height, at most 92",
+        "sizes": [[160, 40], [195, 72]],
+        "files": ["apps/ios/WatchShared/FirstCard.swift", "apps/ios/WatchShared/FacePicture.swift"]
       },
       {
         "id": "watch-look",
@@ -700,6 +709,7 @@
         "widgetBackground",
         "face",
         "valueColor",
+        "rangeAndTrend",
         "accessibilityLabel",
         "noValueText",
         "yRange",
@@ -761,6 +771,7 @@
         "slotsWidth"
       ],
       "ExampleCard": [
+        "snapshot",
         "image",
         "describe",
         "fits",

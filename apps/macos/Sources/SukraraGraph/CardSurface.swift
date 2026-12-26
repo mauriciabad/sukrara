@@ -39,6 +39,9 @@ public enum CardSurface: String, CaseIterable, Sendable {
     case activitySmall = "activity-small"
     /// The Apple Watch app's first page: the whole card, on black, with one metric.
     case watchApp = "watch-app"
+    /// The same page for who wants little data: the number large, three hours small under it, in boxes of their own. Its range and
+    /// trend stand between them in words (`GlucoseCard.rangeAndTrend`).
+    case watchNumber = "watch-number"
     /// The watch app's graph page, where the crown goes back in time: what was read stands alone over the graph.
     case watchLook = "watch-look"
     /// On a watch face and in the Smart Stack: the value and the graph in boxes of their own, three hours.
@@ -49,7 +52,7 @@ public enum CardSurface: String, CaseIterable, Sendable {
     var glyph: Bool { self == .menubarTitle || self == .alertNotification || self == .trendPreview }
 
     /// The Apple Watch: always black, and near to small, so its card has black under it and the chart's words at their largest.
-    var onWatch: Bool { self == .watchApp || self == .watchLook || self == .watchFace }
+    var onWatch: Bool { self == .watchApp || self == .watchNumber || self == .watchLook || self == .watchFace }
     /// The chart's text scale here (`GlucoseGraph.textScale`). On a face the graph is too low for larger words.
     var textScale: CGFloat { self == .watchApp || self == .watchLook ? GlucoseGraph.maxTextScale : 1 }
     /// What is read of the past takes the value's own place: nothing of now stands beside it that it could be taken for.
@@ -105,7 +108,7 @@ public struct PlaceOverrides: Codable, Equatable, Hashable, Sendable {
 }
 
 extension CardSurface {
-    /// A watch face's graph shows this long.
+    /// The graph of a watch face, and of the watch's number page, shows this long.
     static let faceHours = 3
 
     /// What this surface's card shows with the app's graph settings `cfg` and the placement's `overrides`; `sensor` =
@@ -135,6 +138,13 @@ extension CardSurface {
         case .watchApp, .watchLook:
             st = rc.cardStyle(graph: g)
             st.maxSlots = min(st.maxSlots, self == .watchApp ? 1 : 0)
+        case .watchNumber:
+            g = cfg.graphStyle(hours: overrides.hours ?? Self.faceHours)
+            (g.side, g.treatments, g.axisLabels, g.pumpArea, g.pumpLine) = (false, false, false, false, [])
+            rc.sensorTime = false
+            st = rc.cardStyle(graph: g)
+            st.maxSlots = 0
+            st.rangeSaid = true
         case .watchFace:
             g = cfg.graphStyle(hours: overrides.hours ?? Self.faceHours)
             g.side = false

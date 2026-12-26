@@ -1355,6 +1355,18 @@ extension GlucoseCard {
         return GraphPalette.of(dark: dark).at(config.bands.sane(), Double(latest.sgv))
     }
 
+    /// The value's range and its trend in words, "High, rising" ("Alta, subiendo"), for a place that writes them beside the number
+    /// (`CardStyle.rangeSaid`), in VoiceOver's own words; nil = the card says no range either: no value, or an old one.
+    public static func rangeAndTrend(_ data: CardData, config: GraphConfig, words w: CardWords = .current) -> String? {
+        guard let latest = data.latest, valueColor(data, config: config, dark: true) != nil else { return nil }
+        let look = face(
+            latest, now: data.now, sensor: SensorBadge.look(data.sensor, now: data.now, latest: latest.t, words: w),
+            format: { "\($0)" })
+        guard look.state == .value else { return nil }
+        let trend = look.trend == .arrow ? look.band.map { w.trend($0) } : nil
+        return w.sentence([w.range(latest.sgv, config.bands.sane()), trend].compactMap(\.self).joined(separator: ", "))
+    }
+
     /// What VoiceOver says for `surface`'s card with the user's settings `config` (its ranges and chart window):
     /// "112 milligrams per decilitre, falling, in range, 2 min ago. Eat carbs. Last 12 hours: 82% in range, 3% below,
     /// 15% above" (`A11y`; Android's A11y.card). The menu bar title says the value sentence only.

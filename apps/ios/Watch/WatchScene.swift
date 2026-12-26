@@ -59,9 +59,12 @@
             let whole = WatchMessage(
                 count: 1, sent: now, card: card,
                 report: WatchMessage.periods.map { GlucoseReport.count(days, days: $0, now: now, config: config) })
+            // `-opensOn number`
+            var chosen = whole
+            chosen.opensOn = UserDefaults.standard.string(forKey: "opensOn").flatMap(WatchOpensOn.init)
             // as it comes over the air
-            guard let bytes = try? whole.packed(), case .message(let came) = WatchMessage.read(bytes) else {
-                return whole
+            guard let bytes = try? chosen.packed(), case .message(let came) = WatchMessage.read(bytes) else {
+                return chosen
             }
             return came
         }

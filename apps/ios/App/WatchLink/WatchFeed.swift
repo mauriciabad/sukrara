@@ -18,6 +18,8 @@ nonisolated struct WatchFeed: Sendable {
         var logged: String?
         /// Whose glucose, in which unit: at once, not the next time.
         var whose = ""
+        /// The first page chosen on this iPhone: a watch that is away has it as soon as it is back.
+        var opensOn: WatchOpensOn?
     }
 
     /// How the watch stands, as iOS says it.

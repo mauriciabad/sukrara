@@ -99,6 +99,16 @@ private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: 1_798_243_
         #expect(ways(&feed, .init(), 3, link, 12.05) == [.face])
     }
 
+    /// Without a reading in between, to a watch that is open and to one that is away.
+    @Test func theFirstPageGoesAtOnce() {
+        var feed = WatchFeed()
+        _ = ways(&feed, .init(), 1, .init(), 12)
+        #expect(ways(&feed, .init(opensOn: .number), 1, .init(), 12.01) == [.queue])
+        #expect(ways(&feed, .init(opensOn: .number), 1, .init(), 12.02) == [])
+        _ = ways(&feed, .init(opensOn: .number), 1, .init(isInFront: true), 12.03)
+        #expect(ways(&feed, .init(opensOn: .overview), 1, .init(isInFront: true), 12.04).contains(.message))
+    }
+
     @Test func nobodysGlucoseIsSaidToo() {
         var feed = WatchFeed()
         _ = ways(&feed, .init(range: 2), 1, .init(), 12)
@@ -167,6 +177,55 @@ private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: 1_798_243_
         // damaged on the way: what is here stays
         #expect(!box.keep(Data([UInt8(WatchMessage.version), 2, 3])))
         #expect(box.message?.count == 1)
+    }
+
+    /// What was chosen stays through a restart, an iPhone set up anew and the messages of one where nobody has chosen.
+    @Test func theFirstPageStaysAsChosen() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let box = WatchBox(folder: folder)
+        func sent(_ count: Int, _ opensOn: WatchOpensOn?, after: TimeInterval = 0) throws -> Data {
+            var m = message(count, sent: Self.now + after)
+            m.opensOn = opensOn
+            return try m.packed()
+        }
+        #expect(box.opensOn == nil)
+        #expect(box.keep(try sent(5, .number)))
+        #expect(WatchBox(folder: folder).opensOn == .number)
+        // an older message that comes late changes nothing
+        #expect(!box.keep(try sent(4, .overview, after: -300)))
+        #expect(box.opensOn == .number)
+        #expect(box.keep(try sent(1, nil, after: 7200)))
+        #expect(box.message?.count == 1 && box.opensOn == .number)
+        #expect(box.keep(try sent(2, .overview, after: 7300)))
+        #expect(box.opensOn == .overview)
+    }
+
+    @Test func anIPhoneWhereNobodyChoseTakesTheWatchsOver() {
+        #expect(LookFacts().takingOver(.number)?.watchOpensOn == .number)
+        var chosen = LookFacts()
+        chosen.watchOpensOn = .overview
+        #expect(chosen.takingOver(.number) == nil)
+        // while somebody is followed it is this iPhone's own all the same
+        #expect(chosen.shown(as: GraphConfig()).watchOpensOn == .overview)
+        #expect(LookFacts().with(chosen, while: GraphConfig()).watchOpensOn == .overview)
+        // taken back or reset the watch hears of it: without a choice it would keep the last
+        #expect(
+            LookFacts().after(chosen).watchOpensOn == .overview && LookFacts().after(LookFacts()).watchOpensOn == nil)
+    }
+
+    @Test func theFirstPageIsInTheSettingsFile() throws {
+        var own = OwnSettings()
+        #expect(try !String(decoding: SettingsFile.write(own, app: ""), as: UTF8.self).contains("watchOpensOn"))
+        own.look.watchOpensOn = .number
+        let found = try SettingsFile.read(SettingsFile.write(own, app: ""), over: OwnSettings())
+        #expect(
+            found.settings.look.watchOpensOn == .number && found.used.contains("watch.opensOn") && found.unused == 0)
+        #expect(FiledSettings(found, over: OwnSettings()).changed.map(\.id) == ["watch.opensOn"])
+        let odd = Data(#"{"kind":"sukrara-settings","settings":{"iphone":{"watchOpensOn":"both"}}}"#.utf8)
+        let broken = try SettingsFile.read(odd, over: own)
+        #expect(broken.broken == ["watch.opensOn"] && broken.settings.look.watchOpensOn == .number)
     }
 
     @Test func theAgesStayHereAndNeverGrowForEver() throws {

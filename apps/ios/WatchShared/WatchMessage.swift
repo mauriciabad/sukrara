@@ -5,6 +5,14 @@ import Foundation
 import SukraraCore
 import SukraraGraph
 
+/// What the watch app opens on (contracts/settings `watch.opensOn`), chosen on the iPhone.
+nonisolated enum WatchOpensOn: String, Codable, CaseIterable, Sendable {
+    /// Value, metric and hours: *am I all right, and why*.
+    case overview
+    /// The number, its range in words, and three hours.
+    case number
+}
+
 /// What the iPhone sends its Apple Watch (contracts/apps/formats.json `apple-watch`): the card's whole input for the last day and
 /// the report's numbers. The iPhone reads, counts and decides; the watch draws. Each one is whole, so only the newest matters.
 nonisolated struct WatchMessage: Codable, Equatable, Sendable {
@@ -24,10 +32,16 @@ nonisolated struct WatchMessage: Codable, Equatable, Sendable {
     /// The report's periods, in days, counted over all that is kept on the iPhone.
     var report: [GlucoseReport.Counted] = []
 
+    /// nil = nobody has chosen on this iPhone yet: the watch goes on as it was (`WatchBox.opensOn`), and says what that is when it
+    /// asks (`opensOnKey`).
+    var opensOn: WatchOpensOn?
+
     /// The report's periods on the wrist.
     static let periods = [1, 7, 14, 90]
     /// How WatchConnectivity carries it: one key, and these bytes.
     static let key = "watch"
+    /// In the watch's question: what it opens on, if it was ever told. An iPhone set up anew takes it over.
+    static let opensOnKey = "opensOn"
     /// WatchConnectivity refuses more than 64 KB; a day at a reading each 5 minutes takes about 5.
     static let most = 48_000
 

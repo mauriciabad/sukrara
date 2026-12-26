@@ -180,6 +180,7 @@ final class Live {
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         WatchLink.shared.counts = { [weak logic] in await logic?.fileDesk?.counted(days: WatchMessage.periods) ?? [] }
+        WatchLink.shared.watchOpensOn = { [weak logic] in await logic?.hear(watchOpensOn: $0) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
         let closed = ClosedNotice(system: IPhoneRings.shared)
         logic.readsAgain = { closed.readsAgain() }
