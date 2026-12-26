@@ -394,6 +394,13 @@ normal notification and says a Focus can hold it back.
       before it sounded: another alert of the same moment then rings by itself within a minute.
     - *Sukrara's own sound for an earlier alert*, which a slow phone lets out only now, is a new alarm sound as well and no sign either (#377). On
       such a phone a chosen alarm sound that Android does play in that moment may not be seen, and then rings twice.
+    - *Measured* (emulators on GitHub, each alert read from Android's audio log; another app that listens and beeps as Google's recogniser
+      does, and that one itself; a sound of Sukrara's, *System sound*, and chosen ones): beside a beep Android withheld the alert, and without
+      this 21 of 21 stayed silent and counted as rung on Android 14, 19 of 21 on 16 and on 17 (at the other two the beep came too late to
+      count). With it none did: Sukrara's own sound came 3 to 4 s after the post. With nobody listening each is heard once, also a chosen one of
+      0.3 s while a stand-in for Android Auto takes 0.4 s to answer (Android 13, 14 and 16).
+    - *Not measured:* before the first unlock and *Vibrate only when unlocked* (tests alone; the emulators sound in spite of that setting),
+      how long a real Android Auto takes, other makers' phones, and the beeps of other recognisers.
   - **The asking counts only with the sound in hand (#433, 26 December 2026).** For *System sound* `AlertSoundProvider` opened
     `content://settings/system/notification_sound`, which Android opens for no app
     ([`SettingsProvider.openFile`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java)),
