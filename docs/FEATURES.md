@@ -7236,10 +7236,13 @@ stays, *Save* tries again. *Not saved yet* → it is saved by itself and says so
   card fills the screen, on black.
 - **Settings › Widgets** shows the person's own three and the Lock Screen's as they look now, and how to add one in each of the four places.
   No app can add its own.
-- **Seen on the simulator**: the Live Activity and both widgets of the Lock Screen over a dark and a light wallpaper (iPhone 17e and
-  18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in mmol/L; the Island opened; the
-  small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended Live Activity,
-  StandBy, Always On, CarPlay, the large widget, tinted ones.
+- **Seen on the simulator**, where iOS showed them: the Live Activity and the two widgets of the Lock Screen there were before over a dark
+  and a light wallpaper (iPhone 17e and 18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in
+  mmol/L; the Island opened; the small and the medium widget as they were before, also with Sukrara ended.
+- **Seen only as pictures inside the app** (17e, Spanish, light; `App/Debug/WidgetGallery`): the three small widgets, also in one ink and as in StandBy and
+  CarPlay, the Lock Screen's five, the Live Activity's forms for the Lock Screen, CarPlay and the watch, some of them old, without readings or
+  in a warm-up. **Never seen**: the medium, large and whole-page ones as they are now, all of them dark or with the largest text, what
+  *Edit Widget* offers, the closed Island as it is now, an ended Live Activity, and anything on a real iPhone, in StandBy, Always On or CarPlay.
 
 **States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
 Activity opens it). *Swiped away* → Settings › Live Activity says until when it stays away, with *Show It Again*; after 8 h
