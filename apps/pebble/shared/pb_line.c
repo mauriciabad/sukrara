@@ -5,6 +5,12 @@
 
 // ---- the line ----
 
+#if SK_PROFILES & 2
+#define SIGN icon // the app's lines have signs of its own too: no phone, time in range
+#else
+#define SIGN line_icon
+#endif
+
 static bool plain(const Part *p) { return p->icon < 0 && p->mark < 0; }
 static bool none(const Part *p) { return plain(p) && !p->t[0]; } // it had no room
 static int sign(int font) { return font >= G28 ? 22 : font >= G24 ? 19 : font >= G18 ? (BIG ? 15 : 14) : 11; }
@@ -31,12 +37,6 @@ static void leave_out(Part *p) {
   if (n && p[-1].t[n - 1] == ',') p[-1].t[n - 1] = 0;
 }
 
-// what follows the first words: "Highs, 2h 5m". By hand: the library's strstr takes 1.5 KB, much for the first Pebble
-static char *second(char *t) {
-  while (*t && !(t[0] == ',' && t[1] == ' ')) t++;
-  return *t ? t : NULL;
-}
-
 int parts_fit(Part *p, int n, int font, int room, int most) {
   int least = BIG ? G18B : G14B;
   Part *mute = NULL, *age = n > 1 && plain(&p[n - 1]) && p[0].mark < 0 ? &p[n - 1] : NULL; // after a treatment it is when that was
@@ -61,10 +61,11 @@ int parts_fit(Part *p, int n, int font, int room, int most) {
       font -= font > G14B ? 2 : 1;
     } else if (n > 1) {
       leave_out(&p[--n]);
-    } else if (second(p->t)) { // whose mute it is stays
-      *second(p->t) = 0;
-    } else {
-      break;
+    } else { // "Highs, 2h 5m": whose mute it is stays. Not strstr: the C library's takes 1 KB of the watch
+      char *rest = strchr(p->t, ',');
+      while (rest && rest[1] != ' ') rest = strchr(rest + 1, ',');
+      if (!rest) break;
+      *rest = 0;
     }
   }
   return font;
@@ -77,7 +78,7 @@ void parts_at(const Part *p, int n, int x, int y, int at, int font, GColor c, GC
     if (none(p)) continue;
     if (i) x += gap(p, font);
     if (p->icon >= 0) {
-      line_icon(p->icon, x + s / 2, y, s, own && p->icon == I_DROP ? kcol(RAPID) : own && p->icon == I_STATE ? SOFT : c, ground);
+      SIGN(p->icon, x + s / 2, y, s, own && p->icon == I_DROP ? kcol(RAPID) : own && p->icon == I_STATE ? SOFT : c, ground);
     } else if (p->mark >= 0) {
       markc(p->mark, x + s / 2, y, s - 1, own ? kcol(p->mark) : c);
     }
@@ -115,10 +116,12 @@ void trend(int x, int y, int len, const Value *v, GColor c) {
   }
 }
 
+// The number is the deepest a screen goes into the stack (SPEC.md "The stack"): it is drawn from here and not through num()
 void valrow(int x, int y, NumFont f, const Value *v, GColor c, GColor ground) {
   int len = f.cap * (BIG ? 80 : 68) / 100, w = numw(f, v->text);
   x -= (w + (v->arrow ? len + f.cap / 6 : 0)) / 2;
-  num(f, v->text, x, y, c, AT_LEFT);
+  graphics_context_set_text_color(kit.g, c);
+  graphics_draw_text(kit.g, v->text, number_font(f.resource), GRect(x, y - (f.ascent - f.cap), w + 6, 200), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
   if (v->old) strike(x - 3, y + f.cap / 2, w + 6, f.cap > 40 ? 5 : 3, c, ground);
   trend(x + w + f.cap / 6 + len / 2, y + f.cap / 2, len, v, c);
 }

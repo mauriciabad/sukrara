@@ -21,10 +21,8 @@ bool value_now(Value *v, const SkPayload *p, const SkReading *r) {
 }
 
 char *decimals(char *s) {
-  // by hand: the library's strchr is 200 bytes in every face
-  for (char *p = s; *p && sk_spanish(); p++) {
-    if (*p == '.') *p = ',';
-  }
+  char *p = sk_spanish() ? strchr(s, '.') : NULL;
+  if (p) *p = ',';
   return s;
 }
 

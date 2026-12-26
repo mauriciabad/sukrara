@@ -148,7 +148,7 @@ int para(int font, const char *s, int x, int top, int w, int at, GColor c) {
 // ---- numbers ----
 
 // The four sizes used last stay loaded: a screen has no more
-static GFont number_font(uint32_t resource) {
+GFont number_font(uint32_t resource) {
   static struct {
     uint32_t resource;
     GFont font;

@@ -4,6 +4,7 @@
 
 The screens, the buttons, the states and their exits, what each watch gets (§1 to §7), and how it looks (§8). Approved by the owner on
 2026-12-26: the app as drawn, and **two faces, Hills and Tilt**, each an app of its own (`apps/pebble/hills`, `tilt`). Dial isn't built.
+Where the app differs on purpose the tables say what it does, and [why](#different-from-the-drawing).
 
 **The rules are Garmin's.** What a value, a trend, a mute, a last treatment, a pump's value, a goal or an outbox means is in
 [`app/SPEC.md`](../app/SPEC.md) and [`payload/README.md`](../payload/README.md), and isn't repeated. This file says where Pebble differs.
@@ -30,9 +31,9 @@ height, carries the icon of what Select does (the system's own sign on notificat
 |---|---|---|---|---|
 | **Now** (opens first) | clock, value, arrow, the line of §5; 3 h of graph; at the bottom the first that applies: a dose that waits, *Phone out of reach*, the pump's active insulin and state, the last treatment with today's time in range | – / Graph | the list | leaves the app |
 | **Graph** | the value small, the graph with its hours, treatments with amounts up to 6 h where they fit | Now / Time in range | time shown: 3, 6, 12, 24 h (starts at the phone's) | leaves the app |
-| **Time in range** | above, in, below range, each with its goal met or not | Graph / Averages | period: today, 7, 14, 30 days (not saved) | leaves the app |
+| **Time in range** | above, in, below range, each with its goal met or not | Graph / Averages | period: 24 h, 7, 14, 30 days (not saved) | leaves the app |
 | **Averages** | average glucose, GMI, variability, each with its goal | Time in range / – | the same period | leaves the app |
-| **The list** | what waits for the phone, first; rapid insulin, long-acting insulin, carbs in the phone's order, each with its last entry; *Lows muted*, *Highs muted* with the time left; *Repeat as usual* (*Repetir como antes*) for a side that repeats less; *Mute all alerts*, or *All alerts muted* with the time left | rows | opens the row | Now |
+| **The list** | an alert that is still on, the phone's question, what wasn't done and what waits, first; rapid insulin, long-acting insulin, carbs in the phone's order, each with its last entry; *Lows muted*, *Highs muted* with the time left; *Repeat as usual* (*Repetir como siempre*) for a side that repeats less; *Mute all alerts*, or *All alerts muted* with the time left | rows | opens the row | Now |
 | **Amount** | the kind, the amount, the time, *Hold to log*, the mute it brings, the same kind in the last 15 min (one that waits counts) | more / less; held: the next usual amount | **pressed: the time**, with a clock as its icon, and back to the amount, with the kind's mark; **held about 0.8 s: logs it** | where it was opened from (the list, the alert), nothing logged |
 | **Sending** | what goes, on a plain screen | – | – | Now; it goes on |
 | **Logged** | the entry; the mute it brought | – | undo, 10 s, counted down | Now |
@@ -40,7 +41,7 @@ height, carries the icon of what Select does (the system's own sign on notificat
 | **Your pen logged it** | the pen's dose and time | rows | *Same dose, skip it* / *Another dose, log it* | not logged |
 | **Mute** | the side, how long and until when; what is easily forgotten: *Very low too* (lows, all alerts), *Very high too* | longer / shorter: 15, 30 min, 1, 2 h, *Until I unmute* (all alerts only) | mute; once muted: unmute | keeps it as it is; from an alert: the alert |
 | **Alert** | the bell and the reason, the value, the arrow, 2 h of graph, the trend's word | log carbs (low side) or rapid insulin (high side) / **opens Mute for this side at 30 min** | the rest: repeat less (or as usual), the other insulin, mute all | leaves it; the alert stays on the phone |
-| **Repeat less** | which side and how often | – | undo, 10 s | Now |
+| **Repeat less** | which side, and *Until you are back in range* | – | undo, 10 s | Now |
 
 - **The list** says when there is more of it: a small arrow at the edge where rows are hidden. On a round watch one row stands above the chosen one and one below.
 - **The amount starts at the first usual one**, else the last one logged.
@@ -61,12 +62,30 @@ now or the next time it is opened, and never by itself after Back (the outbox ho
 | | Title | Under it |
 |---|---|---|
 | a dose | *Not logged yet* | *4.5u rapid, 14:35* · *Open this app near your phone to send it* |
-| a mute | *Not muted yet* | *Lows still ring* · the same |
-| an undo | *Not undone yet* | *4.5u is still logged* · the same |
+| a mute, or its end | *Not muted yet*, *Not unmuted yet* | *Lows still ring* or *They stay muted*, as it is now · the same |
+| another length for a mute | *Not changed yet* | *They stay muted* · the same |
+| *Repeat less*, *Repeat as usual* | *Not changed yet* | which of the two · the same |
+| an undo | *Not undone yet* | *4.5u is still logged*, or *4.5u may be logged* when the phone never answered for the dose · the same |
 
+Near the phone, what lacks the key that signs it says *Waiting for your phone* instead: nothing on the watch sends it, and the phone asks about a dose once the key is there.
 They come after 10 s without an answer, or at once with the phone out of reach. After Back the dose stands on *Now*, first in the list and in the watch's app list.
-Two or more: *2 not logged yet*, one row each. An answer that refuses it (`off`, `when`, `amount`) says so: *Not logged: this phone can't add treatments*, *Not logged: too old*.
+Two or more: *2 not logged yet*, one row each. An answer that refuses it says *Not logged* with the entry and its time, and under it *This phone can't add treatments* (`off`) or *Log what's missing on your phone* (any other).
 The face is an app of its own and can't see it.
+
+### Different from the drawing
+
+| Drawn | The app | Why |
+|---|---|---|
+| *Today* | *24 h* | the phone's shortest report is the last 24 hours, not since midnight |
+| *Repeat less*, every 30 min | without how often | it is the person's setting (5 to 120 min), and the payload doesn't carry it |
+| a tick after muting | the *Mute* screen, now in its muted state | the same place shows it, changes it and ends it |
+| an alert beside a half-chosen dose: not said | the alert covers it and ends a hold; Back returns to it, also when the dose was opened from an alert that rings again | an alert waits for nothing |
+| a full outbox: not said | 16 wait at most; one more is refused, and the screen says so | Garmin drops the oldest: here no dose that waits leaves for another |
+| *2 not logged yet* as one row | one row each | each has its own way back |
+
+*Not logged* comes up once when the app opens, as on Garmin. So does what else wasn't done (*Not muted*, *Not unmuted*, *Not undone*, with *Nothing has changed*): it is
+kept beside the doses until somebody has seen it, and a dose comes first. A mute that went out without an answer isn't given up before the phone has been asked once more
+under its id: it may have done it.
 
 ### Different from Garmin
 
@@ -103,6 +122,8 @@ While Quiet Time is on, face and app show it without vibrating, unless its own o
 | No readings | 20 min without one | *since 13:05* (past 12 h with the day); the graph as far as it goes | by itself |
 | Warming up | the phone says so | *ready at 15:10*, a filling circle, no graph | by itself |
 | Sensor ended | the phone says so | *at 13:05*, or *since* the last reading when the phone doesn't say when; the graph as far as it goes | by itself |
+
+While something waits, the first three pages say that in place of their second line, and Select opens the list; on the first two it has nothing else.
 
 The watch never names a screen or a setting of the phone.
 

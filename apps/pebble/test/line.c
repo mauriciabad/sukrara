@@ -32,11 +32,17 @@ static bool s_round;
 #define GColorWhite ((GColor){0xFF})
 #define GColorFromHEX(hex) ((GColor){(uint8_t)(hex)})
 
+// the value's own drawing, which is no line
+typedef void *GFont;
+#define graphics_context_set_text_color(g, c) (void)(c)
+#define graphics_draw_text(...) (void)0
+
 #include "../shared/pb_line.c"
 #include "sk_words.h"
 #include "watch.h"
 
 Kit kit;
+GFont number_font(uint32_t resource) { return NULL; }
 void rect(int x, int y, int w, int h, int r, GColor c) {}
 void ring(int x, int y, int r, int stroke, GColor c) {}
 void arrow(int x, int y, int len, int deg, GColor c) {}
@@ -53,6 +59,7 @@ static void drawn(int from, int to) {
 }
 void markc(int kind, int x, int y, int s, GColor c) { drawn(x - s / 2, x + s / 2); }
 void line_icon(int i, int x, int y, int s, GColor c, GColor ground) { drawn(x - s / 2, x + s / 2); }
+void icon(int i, int x, int y, int s, GColor c, GColor ground) { drawn(x - s / 2, x + s / 2); }
 void txt(int font, const char *s, int x, int y, int at, GColor c) { drawn(x, x + txtw(font, s)); }
 
 // how far each letter of Gothic leads, from Pebble's own font files: space to ~, then these

@@ -12,6 +12,7 @@ extern bool watch_far;                // the phone is out of reach
 extern uint8_t watch_out[256];        // the newest request
 extern uint16_t watch_out_n;
 
+extern bool watch_tight;              // no memory for a second payload beside the kept one
 extern int watch_room;                // how many more new values the storage takes; -1 = any
 
 typedef struct {
@@ -24,6 +25,8 @@ typedef struct {
 bool watch_gets(const WatchPart *parts, int n);
 // Lets [ms] go by: the timers that fall due run, in their order.
 void watch_runs(uint32_t ms);
+// The app is busy for [ms]: the time goes by, and what falls due runs only once it is free again.
+void watch_blocks(uint32_t ms);
 // The phone comes into reach, or leaves it.
 void watch_goes(bool far);
 // an empty storage

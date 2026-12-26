@@ -27,7 +27,8 @@
     "messageKeys": {
       "PAYLOAD": 1,
       "REQUEST": 2,
-      "ANSWER": 3
+      "ANSWER": 3,
+      "RING": 4
     },
     "resources": {
       "media": [
@@ -58,8 +59,17 @@
           "type": "bitmap",
           "name": "SETUP_ICON",
           "file": "images/setup_bw.png",
+          "memoryFormat": "1Bit",
           "targetPlatforms": [
-            "aplite",
+            "aplite"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "SETUP_ICON",
+          "file": "images/setup_bw.png",
+          "spaceOptimization": "memory",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -68,6 +78,7 @@
           "type": "bitmap",
           "name": "SETUP_ICON",
           "file": "images/setup_64.png",
+          "spaceOptimization": "memory",
           "targetPlatforms": [
             "basalt",
             "chalk"
@@ -77,9 +88,63 @@
           "type": "bitmap",
           "name": "SETUP_ICON",
           "file": "images/setup_84.png",
+          "spaceOptimization": "memory",
           "targetPlatforms": [
             "emery",
             "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_28",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint",
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_36",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "basalt",
+            "chalk",
+            "diorite",
+            "flint",
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_48",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]"
+        },
+        {
+          "type": "font",
+          "name": "A_60",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "emery",
+            "gabbro"
+          ]
+        },
+        {
+          "type": "font",
+          "name": "A_72",
+          "file": "fonts/atkinson.ttf",
+          "characterRegex": "[0-9.,:LOHI%-]",
+          "targetPlatforms": [
+            "emery"
           ]
         }
       ]

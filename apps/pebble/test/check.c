@@ -370,7 +370,7 @@ static void writes(void) {
       is("it leaves", o.n, 0);
       bool in = said == SK_SAID_STORED || said == SK_SAID_KNOWN;
       is("what became of it", note.said, said == SK_SAID_GONE || said == SK_SAID_UNKNOWN ? SK_SAID_DONE : said);
-      is("not logged, until it is seen", o.lost_n, w->what == SK_ASK_ENTRY && !in);
+      is("not done, until it is seen", o.lost_n, !in && note.said != SK_SAID_DONE);
     }
     is("on with the next", go, said != SK_SAID_V);
     for (int m = 0; m < w->answer_n; m++) { // an answer cut anywhere stays inside it
@@ -459,10 +459,17 @@ static void writes(void) {
   sk_outbox_mute(&o, SK_MUTE_DO_UNMUTE, SK_MUTE_SIDE_LOW, 0, now, 3);
   is("their last word on a side; how often is another thing", o.n == 2 && o.items[0].act == SK_MUTE_DO_LESS && o.items[1].act == SK_MUTE_DO_UNMUTE, 1);
   sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_HIGH, 30, now, 4);
-  is("ten minutes a mute waits", sk_outbox_expire(&o, now + 600, &note), 0);
-  is("no longer", sk_outbox_expire(&o, now + 601, &note) && note.said == SK_SAID_WHEN && note.it.act == SK_MUTE_DO_LESS, 1);
-  is("nor the other", sk_outbox_expire(&o, now + 601, &note) && note.it.side == SK_MUTE_SIDE_HIGH, 1);
-  is("who unmutes wants to be woken: that stays", sk_outbox_expire(&o, now + 80000, &note) || o.n != 1, 0);
+  is("ten minutes a mute waits", sk_outbox_expire(&o, now + 600, true, &note), 0);
+  is("no longer", sk_outbox_expire(&o, now + 601, true, &note) && note.said == SK_SAID_WHEN && note.it.act == SK_MUTE_DO_LESS, 1);
+  is("nor the other", sk_outbox_expire(&o, now + 601, true, &note) && note.it.side == SK_MUTE_SIDE_HIGH, 1);
+  is("who unmutes wants to be woken: that stays", sk_outbox_expire(&o, now + 80000, true, &note) || o.n != 1, 0);
+  is("both are said, until they are seen", o.lost_n == 2 && o.lost[0].act == SK_MUTE_DO_LESS && o.lost[1].side == SK_MUTE_SIDE_HIGH, 1);
+  for (int i = 0; i < 9; i++) { // more than it keeps: doses push mutes out, a mute no dose
+    a[1] = SK_SAID_OFF;
+    memcpy(a + 2, (i < SK_LOST_MOST ? sk_outbox_entry(&o, SK_ENTRY_K_CARBS, 300 + i * 10, now, now, 20 + i) : sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_HIGH, 30, now, 20 + i))->id, 16);
+    sk_outbox_answer(&o, a, 18, now, &note, &other);
+  }
+  is("six doses, all kept", o.lost_n == SK_LOST_MOST && o.lost[0].what == SK_ASK_ENTRY && !strcmp(o.lost[0].amount, "30") && !strcmp(o.lost[5].amount, "35"), 1);
   sk_outbox_mute(&o, SK_MUTE_DO_MUTE, SK_MUTE_SIDE_ALL, 30, now, 5);
   uint8_t id[16];
   memcpy(id, o.items[1].id, 16);
