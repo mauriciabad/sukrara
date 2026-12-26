@@ -38,7 +38,7 @@ static struct __attribute__((packed)) {
   int32_t now;
   uint16_t ms;
 } s;
-static char s_keys[16];
+static char s_keys[40];
 static bool s_began;
 static AppMessageInboxReceived s_received;
 static TickHandler s_minute;
@@ -187,7 +187,7 @@ static int half_at(int y, int h) {
 }
 
 // as it is drawn, not kept: it goes less deep than the drawing itself
-static __attribute__((noinline)) void cut(const char *t, GFont font, GRect b, GTextOverflowMode overflow, GTextAlignment at) {
+void screens_text(const char *t, GFont font, GRect b, GTextOverflowMode overflow, GTextAlignment at) {
   static const char *const own[] = {FONT_KEY_GOTHIC_14, FONT_KEY_GOTHIC_14_BOLD, FONT_KEY_GOTHIC_18, FONT_KEY_GOTHIC_18_BOLD,
                                     FONT_KEY_GOTHIC_24, FONT_KEY_GOTHIC_24_BOLD, FONT_KEY_GOTHIC_28, FONT_KEY_GOTHIC_28_BOLD};
   static const int8_t middle[] = {10, 10, 12, 12, 17, 17, 19, 19}, third[] = {4, 4, 6, 6, 8, 8, 9, 9};
@@ -209,11 +209,6 @@ static __attribute__((noinline)) void cut(const char *t, GFont font, GRect b, GT
   if (x < from || x + w > s_screen.size.w - from || y1 > s_free) {
     APP_LOG(APP_LOG_LEVEL_INFO, "scene %d CUT %.20s: %d to %d, down to %d", s.scene, t, x, x + w, y1);
   }
-}
-
-void screens_text(GContext *g, const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a) {
-  cut(t, font, box, overflow, at);
-  graphics_draw_text(g, t, font, box, overflow, at, a);
 }
 
 // ---- around the app's own ----

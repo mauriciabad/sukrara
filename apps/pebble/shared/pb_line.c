@@ -90,10 +90,12 @@ void trend(int x, int y, int len, const Value *v, GColor c) {
   }
 }
 
+// The number is the deepest a screen goes into the stack (SPEC.md "The stack"): it is drawn from here and not through num()
 void valrow(int x, int y, NumFont f, const Value *v, GColor c, GColor ground) {
   int len = f.cap * (BIG ? 80 : 68) / 100, w = numw(f, v->text);
   x -= (w + (v->arrow ? len + f.cap / 6 : 0)) / 2;
-  num(f, v->text, x, y, c, AT_LEFT);
+  graphics_context_set_text_color(kit.g, c);
+  graphics_draw_text(kit.g, v->text, number_font(f.resource), GRect(x, y - (f.ascent - f.cap), w + 6, 200), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
   if (v->old) strike(x - 3, y + f.cap / 2, w + 6, f.cap > 40 ? 5 : 3, c, ground);
   trend(x + w + f.cap / 6 + len / 2, y + f.cap / 2, len, v, c);
 }

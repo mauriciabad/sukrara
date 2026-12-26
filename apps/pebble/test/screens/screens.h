@@ -24,7 +24,7 @@ void screens_click(ButtonId b, ClickHandler f);
 void screens_long(ButtonId b, uint16_t ms, ClickHandler f, ClickHandler up);
 void screens_raw(ButtonId b, ClickHandler down, ClickHandler up, void *context);
 void *screens_malloc(size_t n);
-void screens_text(GContext *g, const char *s, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at, GTextAttributes *a);
+void screens_text(const char *t, GFont font, GRect box, GTextOverflowMode overflow, GTextAlignment at);
 
 #ifndef SCREENS_OWN
 #undef quiet_time_is_active
@@ -38,7 +38,9 @@ void screens_text(GContext *g, const char *s, GFont font, GRect box, GTextOverfl
 #define layer_set_update_proc(layer, f) screens_update_proc(layer, f)
 #define app_message_register_inbox_received(f) screens_inbox(f)
 #define tick_timer_service_subscribe(units, f) screens_tick(units, f)
-#define graphics_draw_text(...) screens_text(__VA_ARGS__)
+// looked at first and then drawn by the app itself, so that the stack is what it would be without the test
+#define graphics_draw_text(g, t, font, box, overflow, at, a) \
+  (screens_text(t, font, box, overflow, at), graphics_draw_text(g, t, font, box, overflow, at, a))
 #define app_timer_register(ms, f, data) screens_timer(ms, f, data)
 #define app_timer_cancel(t) screens_timer_off(t)
 #define connection_service_peek_pebble_app_connection() screens_near()

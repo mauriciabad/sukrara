@@ -153,17 +153,20 @@ LONGER = [(300, 88), (360, 96), (420, 72), (450, 61), (480, 78), (560, 120), (64
 THE_DAY = [(446, CARBS, 15), (640, RAPID, 5), (648, CARBS, 40), (880, LONG, 14), (1085, RAPID, 6), (1120, CARBS, 60)]
 KINDS = ["very_low", "low", "high", "very_high", "extremely_high", "falling_fast", "rising_fast", "no_data"]  # as gen/sk_payload.h counts them
 GONE = dict(v=152, age=90)  # what the curve had then
-STORED, PEN, OFF, DONE = 10, 9, 8, 14  # what the phone answers (gen/sk_contract.h)
+STORED, PEN, OFF, DONE, BAD = 10, 9, 8, 14, 16  # what the phone answers (gen/sk_contract.h)
 HELD = 900  # ms: a hold that has logged
 USUAL = {"rapid": {"last": 4.5, "usual": [4.5, 6.0], "q": {"side": "high", "min": 60}}, "long": {"last": 14.0, "usual": [14.0], "q": None},
          "carbs": {"last": 45.0, "usual": [45.0, 60.0], "q": {"side": "low", "min": 15}}}
 
 
 class Step:
-    """[ms] after the payload: the buttons [keys] (screens.c), or the phone's answer [said]; far = it is out of reach"""
+    """[ms] after the payload: the buttons [keys] (screens.c), the phone's answer [said], or another payload, that of the scene [then];
+    far = the phone is out of reach"""
 
-    def __init__(self, ms, keys="", said=None, far=False):
-        self.ms, self.keys, self.said, self.far = ms, keys, said, far
+    def __init__(self, ms, keys="", said=None, far=False, then=None):
+        self.ms, self.keys, self.said, self.far, self.then = ms, keys, said, far, then
+        if then:
+            then.payload["sent"] += 1  # the newer one
 
 
 class App(Scene):
@@ -228,7 +231,7 @@ def app():
     out += [App("list-low", Step(0, "S"), **LOW), App("list-muted", Step(0, "SDDD"), st=ALL_MUTED), App("list-lowsmuted", Step(0, "SDDD"), st=muted_lows),
             App("list-waits", *logs(), Step(1000, "BS"), far=True, **HIGH), App("list-waits-es", *logs(), Step(1000, "BS"), far=True, es=True, **HIGH),
             App("list-off", Step(0, "S"), log=False), App("list-off-es", Step(0, "S"), log=False, es=True),
-            App("list-less", Step(1100, "BSDDD"), relaxed=True, **low), App("list-less-es", Step(1100, "BSDDD"), relaxed=True, es=True, **low),
+            App("list-less", Step(1100, "BSDDDD"), relaxed=True, **low), App("list-less-es", Step(1100, "BSDDDD"), relaxed=True, es=True, **low),
             App("list-es", Step(0, "S"), es=True), App("list-es-3", Step(0, "SDDD"), es=True), App("list-night", Step(0, "S"), night=True)]
     out += [App("amount-rapid", Step(0, "SS")), App("amount-long", Step(0, "SDS")), App("amount-carbs", Step(0, "SDDS")),
             App("amount-when", Step(0, "SSSDDD")), App("amount-twice", Step(0, "SS"), treatments=[(3, RAPID, 4.5)]), App("amount-es", Step(0, "SS"), es=True),
@@ -265,15 +268,31 @@ def app():
     out += [App("alert-list", Step(1100, "S"), **low), App("alert-list-less", Step(1100, "S"), relaxed=True, **low), App("alert-list-high-es", Step(1100, "S"), es=True, **high),
             App("alert-over-amount", Step(0, "SS"), Step(1100, "U"), **low), App("less", Step(1100, "SS"), done(1200), Step(5200), **low),
             App("less-es", Step(1100, "SS"), done(1200), Step(5200), es=True, **low), App("usual", Step(1100, "SS"), done(1200), relaxed=True, **low)]
+    # what waits, wasn't done or is on, wherever the person is
+    nothing = dict(v=None, sensor={"s": "none"}, treatments=[])
+    out += [App("list-alert", Step(1100, "BS"), **low), App("list-alert-es", Step(1100, "BS"), es=True, **low),
+            App("mute-refused", Step(1100, "DS"), Step(1300, said=BAD), **low), App("mute-refused-es", Step(1100, "DS"), Step(1300, said=BAD), es=True, **low),
+            App("list-mute-refused-es", Step(1100, "DS"), Step(1300, said=BAD), Step(1400, "BBS"), es=True, **low),
+            App("less-waits", Step(1100, "SS"), far=True, **low), App("less-waits-es", Step(1100, "SS"), far=True, es=True, **low),
+            App("list-less-waits-es", Step(1100, "SS"), Step(1200, "BS"), far=True, es=True, **low),
+            App("less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), es=True, **low), App("list-less-refused-es", Step(1100, "SS"), Step(1300, said=BAD), Step(1400, "BBS"), es=True, **low),
+            App("undo-unsure", *logs(), Step(11000, "S"), Step(21500)), App("undo-unsure-es", *logs(), Step(11000, "S"), Step(21500), es=True),
+            App("setup-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", **nothing)), far=True),
+            App("setup-waits-es", *logs(), Step(1000, "B"), Step(1100, then=App("", es=True, **nothing)), far=True, es=True),
+            App("update-waits", *logs(), Step(1000, "B"), Step(1100, then=App("", version=0)), far=True)]
     # the watch's texts set larger
     out += [App("list-0-large", Step(0, "S"), large=True), App("list-es-3-large", Step(0, "SDDD"), es=True, large=True), App("list-off-es-large", Step(0, "S"), log=False, es=True, large=True),
             App("amount-es-large", Step(0, "SS"), es=True, large=True), App("amount-when-es-large", Step(0, "SSSDDD"), es=True, large=True),
             App("logged-es-large", *logs(), Step(1000, said=STORED), Step(4000), es=True, large=True), App("queued-es-large", *logs(), far=True, es=True, large=True),
             App("pen-es-large", *logs(), Step(1000, said=PEN), es=True, large=True), App("mute-es-large", Step(0, "SDDDS"), es=True, large=True),
             App("mute-lows-large", Step(1100, "D"), large=True, **low), App("sending-large", *logs(), Step(1200), large=True)]
-    # the most memory: a payload as long as they get, every font a screen can load, and the same payload once more
+    # the most memory: a payload as long as they get, sixteen doses that wait, every font a screen can load, and an alert over the amount
+    # with the same payload coming once more
     busy = [(m, (RAPID, CARBS)[m % 2], 12.5) for m in range(4, 1400, 22)][:64]
-    out += [App("most", Step(0, "DSDDUUUSSBBB"), again=True, jagged=True, pump=PUMP, st=TAKEN, **dict(low, treatments=busy))]
+    full = [step for i in range(16) for step in (*logs(1000 * i, "SSh"[:2] if i == 0 else "S" + "D" * i + "S"), Step(1000 * i + 950, "B"))]
+    calm = dict(jagged=True, pump=PUMP, treatments=busy, far=True)
+    out += [App("most", *full, Step(16000, "DSDDUUU"), Step(16100, "S" + "D" * 14), Step(16200, "DDS"), Step(16300, then=App("", rings=["low"], announce=(["low"], 1), **dict(LOW, **calm))),
+                Step(17600, "U"), again=True, **calm)]
     return out
 
 

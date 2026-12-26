@@ -81,6 +81,7 @@ int para(int font, const char *s, int x, int top, int w, int at, GColor c);
 // y is the top of its digits
 void num(NumFont f, const char *s, int x, int y, GColor c, int at);
 int numw(NumFont f, const char *s);
+GFont number_font(uint32_t resource);
 
 // ---- arrows and lines ----
 // a trend's: degrees, up is positive

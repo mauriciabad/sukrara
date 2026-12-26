@@ -21,7 +21,8 @@ static uint32_t s_pressed;
 static bool s_holding;
 #endif
 
-static void draw(Layer *layer, GContext *g) {
+// apart, so that nothing of it stays on the stack while a screen draws
+static __attribute__((noinline)) void begin(Layer *layer, GContext *g) {
   GRect b = layer_get_bounds(layer);
   kit_begin(g, b.size, b.size.h, quiet_time_is_active());
   g_large = preferred_content_size() > (BIG ? PreferredContentSizeLarge : PreferredContentSizeMedium);
@@ -29,6 +30,10 @@ static void draw(Layer *layer, GContext *g) {
   graphics_context_set_fill_color(g, PAPER);
   graphics_fill_rect(g, GRect(-b.origin.x, -b.origin.y, W, H), 0, GCornerNone);
   graphics_fill_rect(g, GRect(0, 0, W, H), 0, GCornerNone);
+}
+
+static void draw(Layer *layer, GContext *g) {
+  begin(layer, g);
 #if SK_PROFILES & 2
   static void (*const screens[])(void) = {
       [NOW] = screen_now, [GRAPH] = screen_graph, [RANGE] = screen_range, [AVERAGES] = screen_averages, [LIST] = screen_list,

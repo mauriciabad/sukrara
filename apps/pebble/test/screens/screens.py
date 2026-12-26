@@ -185,10 +185,11 @@ def run(app, watch, folder, only):
                 if x.payload["p"] == "app":
                     flags |= WALK | (FAR if x.far or step and step.far else 0) | (LARGE if x.large else 0)
                 parts = {SETUP: struct.pack("<BHiH", flags, n, x.now, step.ms if step else 0 if flags & WALK else x.ms)}
-                if x.has_payload and not step:
-                    parts[PAYLOAD] = x.bytes(gen, m)
-                    if getattr(x, "announce", None):
-                        parts[RING] = bytes([sum(1 << KINDS.index(k) for k in x.announce[0]), x.announce[1]])
+                sent = step.then if step else x if x.has_payload else None
+                if sent:
+                    parts[PAYLOAD] = sent.bytes(gen, m)
+                    if getattr(sent, "announce", None):
+                        parts[RING] = bytes([sum(1 << KINDS.index(k) for k in sent.announce[0]), sent.announce[1]])
                 if step and step.keys:
                     parts[KEYS] = step.keys.encode()
                 if step and step.said is not None:
