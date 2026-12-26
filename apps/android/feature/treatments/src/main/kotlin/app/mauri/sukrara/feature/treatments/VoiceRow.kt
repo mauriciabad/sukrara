@@ -151,7 +151,12 @@ private fun ListeningBox(
         Column(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(who, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = colors.primary)
-                Icon(painterResource(DsR.drawable.ds_ic_arrow_drop_down), contentDescription = null, Modifier.size(16.dp), tint = colors.primary)
+                Icon(
+                    painterResource(DsR.drawable.ds_ic_arrow_drop_down),
+                    contentDescription = null,
+                    Modifier.size(16.dp),
+                    tint = colors.primary,
+                )
             }
             if (voice.words.isEmpty()) {
                 Text(
@@ -190,7 +195,12 @@ internal fun VoiceLines(
         val res = LocalResources.current
         val problems = problems(res, r, voice?.offer?.service?.name)
         val heard = r.words.ifEmpty { null }?.let { stringResource(R.string.voice_heard, it) }
-        val went = r.said?.treatments.orEmpty().ifEmpty { null }?.let { stringResource(R.string.voice_filled, filled(it)) }
+        val went =
+            r.said
+                ?.treatments
+                .orEmpty()
+                .ifEmpty { null }
+                ?.let { stringResource(R.string.voice_filled, filled(it)) }
         val spoken = (listOfNotNull(went, heard) + problems).joinToString(". ")
         Column(
             Modifier
@@ -221,8 +231,14 @@ internal fun problems(
             VoiceFail.NoMicrophone -> add(res.getString(R.string.voice_no_microphone))
             VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> add(res.getString(R.string.voice_again))
         }
-        r.said?.treatments.orEmpty().forEach { t -> t.odd?.let { add("${kindText(res, t)}: ${res.getString(oddText(it))}") } }
-        r.said?.unclear?.takeIf { it.why != Why.Odd }?.let { add(unclearText(res, it)) }
+        r.said
+            ?.treatments
+            .orEmpty()
+            .forEach { t -> t.odd?.let { add("${kindText(res, t)}: ${res.getString(oddText(it))}") } }
+        r.said
+            ?.unclear
+            ?.takeIf { it.why != Why.Odd }
+            ?.let { add(unclearText(res, it)) }
         if (r.times && r.said?.unclear?.why != Why.Time) add(res.getString(R.string.voice_why_time))
     }
 

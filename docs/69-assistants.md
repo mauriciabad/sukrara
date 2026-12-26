@@ -1,7 +1,7 @@
 # 69 · Assistants: asking and logging by voice, and from AI chats
 
 Issues #200, #201. Checked 2026-12-26: makers' docs, SDKs and source, forums, and small tests on a Mac with made-up sentences and
-synthetic voices. **Nothing was tried on a phone, a speaker or with a real account.** What is being built since: #200. The meal log and dose advice
+synthetic voices. **Nothing was tried on a phone, a speaker or with a real account.** What is being built since: #200; what is in the app: [In Sukrara](#in-sukrara). The meal log and dose advice
 are out of scope. Reviewed by an agent that had no part in it.
 
 **Marks:** **C** read in the docs or the source · **M** measured here · **R** reported by someone · **?** unknown.
@@ -29,7 +29,7 @@ Sugar Sense ([docs/46](46-sugar-sense.md)) has Siri, Alexa, AI chats and Home As
 |---|---|---|---|---|
 | **ChatGPT, Claude on a computer** | yes | yes | a small server inside the Mac app, for that Mac only | **now** |
 | **Spotlight on the Mac** | yes | typed: *18 lenta 4 rapida* | the app's actions, declared to Apple (*App Intents*). Siri there only through a shortcut the person names | **now** |
-| **Sukrara's own microphone** | yes | **yes, one breath**; locked: untried | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **now**, Android first |
+| **Sukrara's own microphone** | yes | **yes, one breath**, also over the lock screen (**M**, on an emulator) | the microphone permission, and the phone's speech recogniser ([below](#who-hears-it)) | **built** on Android ([In Sukrara](#in-sukrara)) |
 | **Siri on the iPhone** | fixed phrases with *Sukrara* in them, also locked; the Watch with our watch app | two turns: *"¿Qué apunto?"*. It forgets between requests, so a correction needs a phrase of its own | the same App Intents | with the iPhone app |
 | **Gemini on Android** | not yet. Two untried ways round: *"Pon mi glucosa en Sukrara"* in the car, *"Abre Glucosa"*, an icon that speaks | not yet; one action would take both amounts | Google's admission. Our side is ready to be built (*AppFunctions*) | **prepare** |
 | **Pebble** | by dictation in our watch app | a press saves | our watch app's first release | after it |
@@ -68,7 +68,7 @@ They were typed, and written by a language model: real voices will be worse. As 
 
 - **Food isn't carbs**: *"100 gramos de pasta"* was the model's one mistake: it logged 100 g of carbs. The rules ask.
 - **Speech recognition has traps of its own** (**M**, Apple's offline Spanish, synthetic voices): *"cuatro y media"* came back as **4:30**, 10 times of 10.
-  With noise 28 became 20 and 10 became 70. A number said alone was heard worst: 63 of 90. Android's recogniser wasn't measured.
+  With noise 28 became 20 and 10 became 70. A number said alone was heard worst: 63 of 90. Android's: [measured on an emulator](evidence/69-assistants/google-android.md#the-microphone-on-android-measured).
 - **A lost word can't be noticed**: without *never*, *"I never took the 6 units"* is a dose. That is why everything logged is said back.
 - **The kind matters more than the number**: any amount of rapid insulin quiets the highs for the same 60 minutes. Rapid taken instead of long is also the usual mix-up with the pens
   themselves: 77.5 % of an estimated 5,636 US emergency visits a year (**C**, [study](https://pubmed.ncbi.nlm.nih.gov/33625786/)).
@@ -88,7 +88,7 @@ Google's model on the phone: as we read its [terms](https://developers.google.co
 
 Android's recogniser is "likely to stream audio to remote servers" (**C**, [docs](https://developer.android.com/reference/android/speech/SpeechRecognizer)). An on-device one exists, but the
 next Android replaces it with *prefer offline*. A phone without Google, such as GrapheneOS, has none: there Sukrara would have to bring its own. So the microphone's page says who hears the voice, and prefers offline.
-**Catalan**: Apple has dictation for it; offline on Android: **?**. Sukrara's own texts are in English and Spanish, so a Catalan sentence would be answered in Spanish until they exist in Catalan.
+**Catalan**: Apple has dictation for it; on Android only Google's online recogniser understood it, the one on the device doesn't have it (**M**, [on an emulator](evidence/69-assistants/google-android.md#the-microphone-on-android-measured)). Sukrara's own texts are in English and Spanish, so a Catalan sentence would be answered in Spanish until they exist in Catalan.
 
 ## Without a server
 
@@ -166,12 +166,27 @@ By the owner, 2026-12-26. The work and its state: #200.
 | **Q5** | Apply for Google's preview? | Yes |
 | **Q6** | Alerts on a home speaker? | Not ready-made, it would annoy. **What people need to automate it themselves**, as an option |
 
+## In Sukrara
+
+**The microphone in Android's treatment form** ([FEATURES.md](FEATURES.md#say-a-treatment-android)): what is said fills in the form, in Spanish, Catalan or English, and *Save* stays a press. The person sees who
+hears them before Android asks for the microphone: the phone itself, or the phone's speech service by its name.
+
+Left out, and why:
+
+| | Why |
+|---|---|
+| Listening on after a sentence, for a correction | a second tap is clearer, and nobody wants a microphone that stays open |
+| A headset's button | it would change what that button does on every phone that has Sukrara: it needs a switch of its own |
+| A second Quick Settings tile | it saves one tap over today's tile |
+| A microphone on the widget and the notification | no room, and the form is one tap away |
+| Other apps' own speech screens (FUTO) | they don't work over the lock screen |
+
 ## To prove before building
 
 | | Question | How |
 |---|---|---|
 | 1 | How often are the kind and the number wrong with real voices? | 60 sentences each in Spanish and Catalan, three people, quiet and in a kitchen, on the phone, offline and not |
-| 2 | Does the microphone work over the lock screen? Does a held headset button open it? | a throwaway app, a phone, earphones |
+| 2 | Does the microphone work over the lock screen? *Yes on an emulator.* Does a held headset button open it? | a phone, earphones ([QA.md](QA.md) Q42) |
 | 3 | Do declared Spanish phrases start Siri on iOS 27? Developers report failures in Italian and Dutch (**R**) | a throwaway app, 20 tries |
 | 4 | Does signing in with ChatGPT work from an Android app? | half a day, a ChatGPT account |
 | 5 | Does a model pick the right AppFunction? | an emulator, `adb shell cmd app_function` |

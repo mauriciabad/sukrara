@@ -37,8 +37,16 @@ class VoiceTextsTest {
         id: String,
         language: String,
     ): String {
-        val words = texts.getValue(group).jsonObject.getValue(id).jsonObject
-        return words.getValue(language).jsonPrimitive.content.replace("{words}", "18")
+        val words =
+            texts
+                .getValue(group)
+                .jsonObject
+                .getValue(id)
+                .jsonObject
+        return words
+            .getValue(language)
+            .jsonPrimitive.content
+            .replace("{words}", "18")
     }
 
     @Test fun everyTextIsTheSharedOne() {

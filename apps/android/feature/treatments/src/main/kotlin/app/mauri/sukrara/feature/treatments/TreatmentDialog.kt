@@ -478,12 +478,11 @@ fun TreatmentDialogContent(
     BackHandler(enabled = open) { fold(false) }
     BackHandler(enabled = choosing) { choosing = false }
     BackHandler(enabled = speaks != null && (options || speaks.listening)) { speaks?.cancel() }
-    // the keyboard leaves: what is said is seen whole, with the buttons
+    // the keyboard leaves below: what is said is seen whole, with the buttons
     val quietFields = { then: () -> Unit ->
         {
             if (open) fold(false)
             onUnfold()
-            leaveFields()
             then()
         }
     }
@@ -519,7 +518,8 @@ fun TreatmentDialogContent(
             leaveFields()
         }
     }
-    LaunchedEffect(options) { if (options) leaveFields() }
+    val hearing = options || speaks?.listening == true
+    LaunchedEffect(hearing) { if (hearing) leaveFields() }
     // nor has the time, until it is typed
     LaunchedEffect(open) { if (open) leaveFields() }
     // nor have the sets' cards

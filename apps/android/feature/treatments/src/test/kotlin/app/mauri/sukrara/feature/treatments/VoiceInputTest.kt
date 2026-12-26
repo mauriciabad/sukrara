@@ -188,7 +188,13 @@ class VoiceInputTest {
             val v = voice()
             say(v, "100 gramos de pasta y 6 de rápida")
             assertEquals(listOf("6", ""), listOf(form.rapid, form.carbs))
-            assertEquals(Why.FoodWeight, v.result?.said?.unclear?.why)
+            assertEquals(
+                Why.FoodWeight,
+                v.result
+                    ?.said
+                    ?.unclear
+                    ?.why,
+            )
             say(v, "¿me pongo 9 de rápida?")
             assertEquals("6", form.rapid)
             assertEquals(false, host.listening.last().second)
@@ -204,7 +210,13 @@ class VoiceInputTest {
             // a no is never read away
             say(v, "no me he puesto los 9 de rápida", "me he puesto los 9 de rápida")
             assertEquals("", form.rapid)
-            assertEquals(Why.Denied, v.result?.said?.unclear?.why)
+            assertEquals(
+                Why.Denied,
+                v.result
+                    ?.said
+                    ?.unclear
+                    ?.why,
+            )
         }
 
     @Test fun anAmountThatIsNotTheUsualOneIsFilledInAndMarked() =
@@ -213,7 +225,13 @@ class VoiceInputTest {
             val v = voice()
             say(v, "18 de rápida", "8 de rápida")
             assertEquals("18", form.rapid)
-            assertEquals(Why.Odd, v.result?.said?.unclear?.why)
+            assertEquals(
+                Why.Odd,
+                v.result
+                    ?.said
+                    ?.unclear
+                    ?.why,
+            )
         }
 
     @Test fun twoTimesInOneSentenceTakeTheFirstAndSaySo() =
@@ -265,6 +283,42 @@ class VoiceInputTest {
             ears.say("nou unitats de ràpida fa 20 minuts")
             runCurrent()
             assertEquals("9", form.rapid)
+        }
+
+    /** Looked at and left with *Back*: who hears, and what the box says of it, is what was said yes to. */
+    @Test fun whatWasOnlyLookedAtInTheOptionsIsNeverUsed() =
+        runTest {
+            val v = voice()
+            v.open()
+            runCurrent()
+            v.pick(VoiceHears.Service)
+            v.pick(VoiceLanguage.Catalan)
+            runCurrent()
+            v.cancel()
+            assertEquals(VoiceHears.Phone to VoiceLanguage.Spanish, v.hears to v.language)
+            v.tap()
+            runCurrent()
+            assertEquals(listOf("es-ES" to VoiceHears.Phone), ears.listened)
+            assertEquals(VoiceHears.Phone to VoiceLanguage.Spanish, v.hears to v.language)
+            assertNull(host.kept)
+        }
+
+    @Test fun allowedInAndroidsSettingsItListensAgain() =
+        runTest {
+            host.allow = false
+            val v = voice(VoiceChoice())
+            v.tap()
+            runCurrent()
+            v.go()
+            v.answered(false)
+            v.again()
+            assertTrue(v.refused)
+            host.allow = true
+            v.again()
+            assertFalse(v.refused)
+            v.go()
+            runCurrent()
+            assertTrue(v.listening)
         }
 
     /** Chosen for the phone, never the service instead: the language isn't there any more, so it asks again. */

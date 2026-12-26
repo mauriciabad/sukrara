@@ -17,6 +17,7 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.assistants.UsualAmounts
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpList
 import app.mauri.sukrara.core.model.pump.PumpParams

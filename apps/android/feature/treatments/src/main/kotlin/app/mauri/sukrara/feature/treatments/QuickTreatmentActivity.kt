@@ -618,6 +618,8 @@ class QuickTreatmentActivity : ComponentActivity() {
         if (askedMicrophone) {
             askedMicrophone = false
             voice?.answered(voiceHost.allowed())
+        } else {
+            voice?.again()
         }
     }
 

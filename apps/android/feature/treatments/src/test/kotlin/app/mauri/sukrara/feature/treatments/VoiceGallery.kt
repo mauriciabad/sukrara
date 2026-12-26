@@ -190,7 +190,8 @@ class VoiceGallery {
     ): VoiceInput {
         val ears = TestEars({ shot.offer }, shot.any)
         val scope = CoroutineScope(Dispatchers.Unconfined).also(scopes::add)
-        val voice = VoiceInput(ears, scope, { form }, TestVoiceHost(shot.allow), { now }, ZoneOffset.UTC, listOf(spain), spain) { shot.usual }
+        val voice =
+            VoiceInput(ears, scope, { form }, TestVoiceHost(shot.allow), { now }, ZoneOffset.UTC, listOf(spain), spain) { shot.usual }
         voice.chosen(shot.choice)
         shot.go(voice, ears)
         return voice

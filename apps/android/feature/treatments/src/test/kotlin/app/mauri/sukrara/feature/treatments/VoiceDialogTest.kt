@@ -75,7 +75,10 @@ class VoiceDialogTest {
 
     private fun listen() {
         compose.onNodeWithTag("treatment-voice").performScrollTo().performClick()
-        compose.waitUntil(5_000) { ears.listened.isNotEmpty() && compose.onAllNodesWithTag("treatment-listening").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            ears.listened.isNotEmpty() &&
+                compose.onAllNodesWithTag("treatment-listening").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun say(vararg readings: String) {
@@ -196,6 +199,7 @@ class VoiceDialogTest {
     @Test fun theLockScreensTimeWaitsForTheSentenceAndSavesNothing() {
         locked(true)
         compose.mainClock.autoAdvance = false
+
         fun frames() {
             repeat(5) { compose.mainClock.advanceTimeByFrame() }
             shadowOf(Looper.getMainLooper()).idle()

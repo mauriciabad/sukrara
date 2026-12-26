@@ -165,3 +165,46 @@ One file in `contracts/`, say `assistant/actions.json`: about 8 actions (*glucos
 
 ## Couldn't find out
 Whether the console has a health category; whether anyone outside the US was admitted; whether Gemini asks to unlock for an AppFunction, calls them in the car or from a watch, or refuses insulin on its own judgement (its help says that with fitness apps it "does not log any sensitive health data"); offline Catalan on Pixels; whether copies from outside Play count.
+
+## The microphone on Android, measured
+
+26 December 2026, for the treatment form's microphone ([FEATURES.md](../../FEATURES.md#say-a-treatment-android)). **On an emulator** (Android 16 QPR1 with Google Play), **with synthetic
+voices** fed to the recognisers as files (`EXTRA_AUDIO_SOURCE`), no room and no microphone. **Not with real people, and not on a real phone**: read it as what each recogniser can and can't
+do, never as how often it is right. **M** = measured here.
+
+An Android phone can have two recognisers, and they are different things (**M**):
+
+| | On the device | The one the phone uses for every app |
+|---|---|---|
+| Who it is | *Android System Intelligence* (`com.google.android.as`), without the `INTERNET` permission | *Speech Recognition and Synthesis from Google* (`com.google.android.tts`) |
+| Made with | `createOnDeviceSpeechRecognizer` | `createSpeechRecognizer` |
+| Says which languages it has | yes: installed, pending, supported (`checkRecognitionSupport`) | no: error 14 |
+| Spanish (Spain) | supported, 49 MB to download: Android's own dialog asks, and it waits for Wi-Fi (*pending*) | yes, streamed to Google |
+| **Catalan** | **not among its 31 languages**: error 12 | **yes, streamed to Google**: "apunta sis de ràpida i 30 grams d'hidrats" |
+| `EXTRA_PREFER_OFFLINE` | – | obeyed: error 13 or 12 instead of streaming |
+| Switching language by itself | among the installed ones | no effect |
+| Our words as hints (`EXTRA_BIASING_STRINGS`) | no visible effect | no effect: "cinco" stays "Zico" |
+
+- **Spanish on the device**: of 6 sentences all 6 were right among the first 3 readings, 4 or 5 in the first one. *Cuatro y media* came back as "4:30" too, in the second.
+- Numbers come as words, as digits, or both in one sentence.
+- **The final result came empty every time.** The words are in the last partial result that carries scores: the app reads that one.
+- A recogniser made right after another was destroyed says error 11, and goes on: the app keeps one of each, and tries once more.
+- Silence: the one on the device says error 7 after about 11 s; the other can hang. So the app has limits of its own (8 s without a word).
+- **Over the lock screen both listen**, with the permission given before.
+- Catalan spoken to the Spanish recogniser is lost: "Emma epusat debut de lenta y cuatro de rápida". So the language is chosen, never guessed.
+
+What the sources say (**C**):
+
+- "The implementation of this API is likely to stream audio to remote servers"
+  ([SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer)). The same page has `createOnDeviceSpeechRecognizer` deprecated from the next Android on, for the
+  ordinary one with `EXTRA_PREFER_OFFLINE`, which "may have no effect" in some recognisers
+  ([RecognizerIntent](https://developer.android.com/reference/android/speech/RecognizerIntent)). *On this phone* has to be looked at again then.
+- Sound given to the recogniser on the device may not leave the phone, except when the person asks for it each time, or by privacy-preserving means such as differential privacy
+  or a protected machine that its owner can't look into ([Android 16 CDD, 9.8.6](https://source.android.com/docs/compatibility/16/android-16-cdd#986_os-level_and_ambient_data), C-1-3). That it has no `INTERNET` permission is only
+  recommended (C-SR-1); on the emulator it has none.
+- TalkBack stops talking when a microphone starts, unless headphones are on (`onMicrophoneActivated` in
+  [VoiceActionMonitor.java](https://github.com/google/talkback/blob/229212fdf5842191d0a93fc95d9ca1423b346866/talkback/src/main/java/com/google/android/accessibility/talkback/VoiceActionMonitor.java)). So the start is a haptic.
+- Material has the microphone as an icon *inside* a text field, for speech into that field ([text fields](https://m3.material.io/components/text-fields/guidelines)). Ours fills in the whole form, so it stands outside
+  every field.
+
+Still to measure, on a real phone: [QA.md](../../QA.md) Q42.

@@ -5,13 +5,13 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-25; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-26; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
 lo envía, y solo adonde indica esa función: las personas con las que compartes (con cifrado de extremo a extremo, así
 que nadie por el camino puede leerlo) o un servicio en el que inicias sesión tú (LibreView, Tidepool, CareLink, Dexcom Share,
-tu sitio de Nightscout). El desarrollador no recibe nada de ello, solo
+tu sitio de Nightscout) o, si lo eliges para [el micrófono](#microphone), el servicio de voz de tu móvil. El desarrollador no recibe nada de ello, solo
 [un informe o una idea que envíes](#reports).
 
 Sukrara lo desarrolla Maurici Abad (España) como software libre
@@ -24,6 +24,9 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   desinstales Sukrara.
 - **Tratamientos** que añades (unidades de insulina rápida o lenta, hidratos en gramos, una nota corta) y dosis leídas
   de una pluma de insulina (con el número de serie de la pluma): se guardan hasta que los borres o desinstales Sukrara.
+- <span id="microphone"></span>**Lo que le dices al micrófono** del formulario de tratamientos (Android). Está desactivado hasta que lo actives ahí. Solo escucha cuando lo
+  tocas, y se para solo. Sukrara no guarda ni el sonido ni lo que has dicho, solo el tratamiento que guardas. Con *En este móvil*, Android convierte tu
+  voz en palabras en el propio móvil, sin internet. La otra opción, el servicio de voz de tu móvil, está en la tabla de abajo.
 - **Tus ajustes**, tu nombre de perfil y la imagen generada (que solo ven las personas con las que compartes), y el
   emparejamiento del sensor.
 - **Claves e inicios de sesión**: las claves para compartir, los tokens de LibreView, Tidepool, Nightscout y CareLink
@@ -84,6 +87,7 @@ almacenamiento* en los ajustes de Android para Sukrara, lo borra todo.
 | **Tandem Source** (Importar historial) | Inicias sesión en la propia página de Tandem: Sukrara nunca ve tu contraseña ni guarda la sesión. Descarga una vez el registro de tu bomba y no sube nada. | Tandem (tandemdiabetes.com) |
 | **Nightscout como fuente** (configuración inicial o Ajustes › Fuente, en el móvil o el Mac) | Tu token de acceso (que se cambia por un inicio de sesión de corta duración) o tu API secret (enviado solo como su hash SHA-1), guardado cifrado en el dispositivo; Sukrara lee la glucosa y los tratamientos del sitio y, con *Tratamientos en ambos sentidos*, escribe la insulina, los hidratos y las notas que registras aquí con un nombre de dispositivo aleatorio. Solo a una dirección `https://`. Nada de lo que vino del sitio se vuelve a subir a él. | Tu propio sitio de Nightscout (o el de la persona) |
 | **Subida a Nightscout** (Compartir con apps › Nightscout) | Lecturas de glucosa, insulina, hidratos, notas, cambios de sensor (con el número del sensor), el nivel de batería del móvil y si se está cargando, y un nombre de dispositivo aleatorio. Solo a una dirección `https://`. | Tu propio sitio de Nightscout |
+| **El servicio de voz de tu móvil** (el micrófono del formulario de tratamientos, si ahí eliges el servicio en vez de *En este móvil*) | El sonido de tu voz, desde que tocas hasta que deja de escuchar, y el idioma. El servicio lo convierte en palabras y se las da a Sukrara; Sukrara no envía nada más. Es el que tu móvil usa para todas las apps, y el formulario dice su nombre antes de que lo uses. Hoy el móvil no entiende el catalán por sí solo, únicamente el servicio de Google. Un servicio sin acceso a internet deja el sonido en el móvil, y el formulario lo dice. | La empresa de ese servicio, con su propia política de privacidad: a menudo Google ([su política](https://policies.google.com/privacy?hl=es)) |
 | **Health Connect** (Compartir con apps › Health Connect) | Tus lecturas de glucosa (solo escritura; Sukrara no lee nada de Health Connect). Si lo desactivas, se quedan en Health Connect; bórralas allí. | Health Connect, en tu móvil |
 | **Sukrara en tu reloj Garmin** (Compartir con apps › Garmin, activado siempre que Garmin Connect está instalado) | A cada app de Sukrara en tu reloj (las esferas, la app del reloj, el campo de datos), solo lo que muestra: cada lectura y las horas recientes (hasta 24), el estado de tus alertas y la que suena ahora, tus tratamientos (hasta 24 horas) y cantidades habituales, el tiempo en rango y los números del informe de glucosa, las fechas del sensor y los ajustes de visualización; a la app del reloj, además, una clave que firma lo que devuelve. Cada app pide también lo mismo a este móvil (127.0.0.1:17582), que solo se abre mientras se sabe que un reloj tiene una app de Sukrara: entonces cualquier app de este móvil también puede leerlo, y otras esferas de tu reloj pueden leer la parte de las esferas del mismo modo (solo lectura). De vuelta desde la app del reloj, a través de Garmin Connect en este móvil a Sukrara en él (127.0.0.1): los tratamientos que registras y los silencios que pones ahí, cada uno firmado, para que ninguna otra app pueda añadirlos. El campo de datos guarda tu glucosa en la actividad (activado por defecto, un ajuste del campo lo desactiva); tu reloj la sincroniza con tu cuenta de Garmin junto con el resto de la actividad. El interruptor *Enviar a Sukrara en tu reloj* lo desactiva todo. | Tu reloj Garmin, a través de Garmin Connect en este móvil; la glucosa de una actividad, con la actividad, a tu cuenta de Garmin |
 | **Android Auto** (Ajustes › Android Auto › *Glucosa en el coche*) | Una imagen con tu glucosa (o la de la persona a la que sigues), su flecha, las últimas horas y las métricas que elijas, en la portada de lo que suena. Sukrara se la da a Android Auto en este móvil, que la muestra en la pantalla del coche: la ven todos los que van en él. Las pantallas que dibuja el propio coche reciben la portada de la canción, sin tu glucosa. Otras apps de este móvil con acceso a las notificaciones pueden ver que Sukrara muestra la canción, y el color del rango de tu glucosa, pero no el valor ni la imagen que lo lleva. Sukrara no envía nada por internet para esto. | Android Auto (la app de Google) en este móvil y el coche al que está conectado |
@@ -99,7 +103,8 @@ los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es c
 Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las conexiones que hace Sukrara van cifradas
 (`https` o `wss`), salvo las opcionales en tu propio móvil o en tu red de casa mencionadas arriba.
 
-Sukrara nunca pide tu ubicación, tus contactos, el micrófono ni tus archivos. La cámara solo se usa para escanear un
+Sukrara nunca pide tu ubicación, tus contactos ni tus archivos. Android te pregunta por el micrófono cuando lo activas en el formulario de
+tratamientos; puedes quitárselo en los ajustes de Android para Sukrara › Permisos, y todo lo demás funciona igual. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
 acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba, y
 para Android Auto, para ver qué suena y pasarle los botones: para la música, Sukrara no lee ninguna notificación.

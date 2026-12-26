@@ -130,8 +130,8 @@
     <string name="voice_example_ca">«4 de ràpida i 45 grams d\'hidrats»</string>
     <string name="voice_example_en">«4 rapid and 45 grams of carbs»</string>
     <string name="voice_here">En este móvil</string>
-    <string name="voice_here_about">Tu voz no sale de él.</string>
-    <string name="voice_here_download">Tu voz no sale de él. El idioma se descarga una vez.</string>
+    <string name="voice_here_about">Te entiende él solo, sin internet.</string>
+    <string name="voice_here_download">Te entiende él solo, sin internet. El idioma se descarga una vez.</string>
     <string name="voice_here_coming">El idioma se está descargando. Android espera a tener wifi.</string>
     <string name="voice_here_not">Este móvil no entiende %1$s por sí solo</string>
     <string name="voice_service_about">El sonido de tu voz se envía a %1$s, que lo convierte en palabras.</string>

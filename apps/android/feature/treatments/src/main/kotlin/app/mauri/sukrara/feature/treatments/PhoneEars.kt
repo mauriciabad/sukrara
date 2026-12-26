@@ -56,7 +56,11 @@ internal class PhoneEars(
         val app = (all.firstOrNull { it.serviceInfo.packageName == chosen } ?: return null).serviceInfo.applicationInfo
         val pm = context.packageManager
         val name = if (app.packageName.startsWith("com.google.")) "Google" else pm.getApplicationLabel(app).toString()
-        return VoiceService(name, keeps = pm.checkPermission(Manifest.permission.INTERNET, app.packageName) != PackageManager.PERMISSION_GRANTED)
+        return VoiceService(
+            name,
+            keeps =
+                pm.checkPermission(Manifest.permission.INTERNET, app.packageName) != PackageManager.PERMISSION_GRANTED,
+        )
     }
 
     private fun recogniser(who: VoiceHears): SpeechRecognizer =

@@ -74,6 +74,7 @@
                "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/guide/*",
                "apps/macos/Sources/SukraraGraph/Guide.swift", "apps/macos/Sources/SukraraApp/Windows/Guide/*",
                "apps/macos/Sources/SukraraApp/Panel/GuideTip.swift", "website/src/components/CardGuide.astro"],
-     "qa": ["Q35 Graph and metrics"]}
+     "qa": ["Q35 Graph and metrics"]},
+    {"paths": ["apps/android/feature/treatments/src/main/*/PhoneEars.kt", "apps/android/feature/treatments/src/main/*/Voice*.kt"], "qa": ["Q42 Say a treatment (Android)"]}
   ]
 }

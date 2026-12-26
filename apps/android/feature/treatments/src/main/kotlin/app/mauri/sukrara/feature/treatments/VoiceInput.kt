@@ -42,7 +42,11 @@ data class VoiceResult(
     val changed: Boolean get() = said != null && (said.treatments.isNotEmpty() || said.removes.isNotEmpty())
 
     /** The form has one time, and this sentence said more than one ([VoiceInput] takes the first). */
-    val times: Boolean get() = said != null && said.treatments.map { it.time }.distinct().size > 1
+    val times: Boolean get() =
+        said != null && said.treatments
+            .map { it.time }
+            .distinct()
+            .size > 1
 }
 
 /** What the dialog's host does for the microphone. */
@@ -144,8 +148,14 @@ class VoiceInput(
     /** The stored choice, once read. */
     fun chosen(stored: VoiceChoice) {
         choice = stored
-        stored.language?.let { language = it }
-        stored.hears?.let { hears = it }
+        asChosen()
+    }
+
+    /** What it listens in and who hears it is what the person said yes to: what was only looked at in [options] goes. */
+    private fun asChosen() {
+        language = choice.language ?: VoiceLanguage.of(app.language) ?: VoiceLanguage.English
+        hears = choice.hears ?: VoiceHears.Phone
+        offer = null
     }
 
     /** The microphone: listens, or takes what was said so far. */
@@ -171,6 +181,7 @@ class VoiceInput(
     /** Out of [options], or out of listening with nothing filled in. */
     fun cancel() {
         asking?.cancel()
+        if (options) asChosen()
         options = false
         stopped(filled = false)
     }
@@ -217,6 +228,11 @@ class VoiceInput(
         if (allowed) listen()
     }
 
+    /** Back from Android's page about Sukrara: the microphone may be allowed by now. */
+    fun again() {
+        if (refused && host.allowed()) refused = false
+    }
+
     fun close() {
         cancel()
         ears.close()
@@ -257,7 +273,7 @@ class VoiceInput(
             scope.launch {
                 val limit = launch { limit() }
                 var last: Heard = Heard.Failed(VoiceFail.Again)
-                ears.listen(tag(), choice.hears ?: hears).collect { heard ->
+                ears.listen(tag(), hears).collect { heard ->
                     when (heard) {
                         Heard.Ready -> ready = true
                         is Heard.Level -> level = heard.of

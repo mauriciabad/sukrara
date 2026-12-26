@@ -34,7 +34,7 @@ enum class VoiceLanguage(
 enum class VoiceHears(
     val id: String,
 ) {
-    /** Android's recogniser on the device: its makers may not let the sound leave the phone (Android's CDD 9.8.6). */
+    /** Android's recogniser on the device: it works without the internet (what Android asks of it: its CDD, 9.8.6). */
     Phone("phone"),
 
     /** The recogniser the phone uses for every app (its settings' *Voice input*): Google's sends the sound to Google. */
