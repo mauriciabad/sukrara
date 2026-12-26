@@ -3,16 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.treatments
 
+import android.Manifest
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
@@ -77,6 +81,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.NavTargets
@@ -91,7 +96,9 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.pen.penSpoken
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -119,6 +126,9 @@ import java.time.Instant
  * read and logged at once like a tap anywhere ([DialogPen]); its newest injection fills Rapid / Long-acting (counting
  * up) and *When*, under the fields *Logged from your pen* with *Undo*. *Save* never logs that dose again; a field
  * changed afterwards is a typed dose again (and asks *Already logged by your pen?*).
+ *
+ * The microphone ([VoiceInput]) fills in the form from what the person says, also over the lock screen, where Android's
+ * question about it needs the unlock first.
  *
  * The two sides keep their own form and time. It opens on *Treatment*, or on *Set* when a new reservoir waits for an
  * answer ([TreatmentsModule.side]); *Save* saves the side shown and goes to the other one while that still holds
@@ -160,6 +170,109 @@ class QuickTreatmentActivity : ComponentActivity() {
     private val stored = mutableStateListOf<Confirmation>()
 
     private val place = DialogPlace()
+
+    /** The microphone of the form (#200), once the dialog adds a treatment. */
+    internal var voice by mutableStateOf<VoiceInput?>(null)
+        private set
+
+    /** The person closed the dialog, or saved. */
+    private var left = false
+
+    /** Android's question about the microphone is up: its answer is read when the dialog is back in front. */
+    private var askedMicrophone = false
+
+    private val voiceHost =
+        object : VoiceHost {
+            override fun allowed() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+            override fun askForMicrophone() =
+                unlocked {
+                    askedMicrophone = true
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 0)
+                }
+
+            override fun openSettings(app: String?) =
+                unlocked {
+                    // that page ends this dialog (`noHistory`): what is in it waits as a kept draft
+                    val at = module.clock.now()
+                    TreatmentDraft.of(form, at, module.clock.zone)?.takeIf { form.canSave(at, module.clock.zone) }?.let {
+                        module.keepDraft(it, EntryWords.of(resources, form.entries.orEmpty(), mine()))
+                    }
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app ?: packageName, null)))
+                }
+
+            override fun unlocked(then: () -> Unit) = if (countdown == null) then() else unlock(then)
+
+            override fun keep(choice: VoiceChoice) = module.keepVoice(choice)
+
+            /**
+             * Over the lock screen the countdown stands still while it listens (a sentence takes most of *Time to save*).
+             * With something filled in it starts anew, to look at it; else it goes on where it was: nothing gives a pocket time. Its
+             * options are a page to read, so it stands still there too (the screen going off closes the dialog all the same).
+             */
+            override fun listening(
+                on: Boolean,
+                filled: Boolean,
+                read: Boolean,
+            ) {
+                val cd = countdown ?: return
+                val at = SystemClock.elapsedRealtime()
+                when {
+                    on -> {
+                        cd.pause(at)
+                    }
+
+                    unlocking || duplicate != null -> {
+                        Unit
+                    }
+
+                    filled -> {
+                        cd.restart(at)
+                        announced = false
+                    }
+
+                    else -> {
+                        cd.resume(at, floor = if (read) LockCountdown.RESUME_FLOOR_MS else 0)
+                    }
+                }
+            }
+        }
+
+    /** [listen]: opened by the icon's *Add by voice* just now; turned or drawn again it isn't a tap any more. */
+    private fun startVoice(listen: Boolean) {
+        val locales = resources.configuration.locales
+        val phone = ears(this)
+        val v =
+            VoiceInput(
+                phone,
+                lifecycleScope,
+                { form },
+                voiceHost,
+                module.clock::now,
+                module.clock.zone,
+                List(locales.size()) { locales[it] },
+                locales[0],
+                module::usual,
+            )
+        voice = v
+        // an alert's process is this one: whatever fails here must never take it down. The phone's sound comes first and on another
+        // thread: this one draws the new reading just then, and Android decides about the alert's sound 0.2 s after its post
+        lifecycleScope.launch(Dispatchers.Default) {
+            module.hints.ringAhead.collect { ahead -> if (ahead) runCatching { phone.takeSound() } }
+        }
+        lifecycleScope.launch {
+            module.hints.ringAhead.collectLatest { ahead ->
+                // longer than the alert's own word for it: Android may be late with the sound, and Sukrara then plays it itself
+                if (!ahead && v.waits) delay(LATE_SOUND_MS)
+                runCatching { v.alertAhead(ahead) }
+            }
+        }
+        lifecycleScope.launch {
+            v.chosen(module.voice.first())
+            // never for somebody who has left meanwhile
+            if (listen) lifecycle.withResumed { v.tap() }
+        }
+    }
 
     /** The countdown left before a configuration change: a recreated activity never gets more time. */
     private var carriedMs: Long? = null
@@ -285,6 +398,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 }
             }
         }
+        if (editId == null) startVoice(savedInstanceState == null && QuickTreatmentIntents.listens(intent))
         // the kept draft fills a fresh form (a recreated one keeps what is typed); never an edit's
         offerDraft = savedInstanceState == null && editId == null
     }
@@ -302,6 +416,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             val draft = module.draft() ?: return@LaunchedEffect
             if (form.hasInput || leaving) return@LaunchedEffect
             form.fill(draft.form(module.clock.zone))
+            voice?.refilled()
             draftAt = draft.keptAt
         }
         // after Save: the scrim fades and the card leaves, then the window shrinks to the snackbar
@@ -360,6 +475,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                     quick = quick,
                     setRow = row,
                     onUnfold = ::hold,
+                    voice = voice,
                     // the card swallows taps so they don't reach the scrim
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                 )
@@ -415,6 +531,8 @@ class QuickTreatmentActivity : ComponentActivity() {
         if (to == QuickSide.Set) {
             hold()
             lifecycleScope.launch { readSet() }
+        } else {
+            voice?.shown()
         }
         side = to
     }
@@ -481,6 +599,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 awaitEntrance = this::awaitEntrance,
                 quick = quick,
                 setRow = row,
+                voice = voice,
             )
         }
         LoggedAlreadyQuestion()
@@ -526,10 +645,16 @@ class QuickTreatmentActivity : ComponentActivity() {
             endLock()
         }
         startPenReader()
+        if (askedMicrophone) {
+            askedMicrophone = false
+            voice?.answered(voiceHost.allowed())
+        }
     }
 
     override fun onPause() {
         stopPenReader()
+        // nothing listens behind another screen, nor begins to
+        if (voice?.listening == true) voice?.cancel()
         super.onPause()
     }
 
@@ -554,6 +679,9 @@ class QuickTreatmentActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screen) }
+        // the countdown, the alarm's page or another app took the dialog away, not the person
+        if (isFinishing && !left && voice?.unsaid == true) module.unsaid()
+        voice?.close()
         super.onDestroy()
     }
 
@@ -765,6 +893,7 @@ class QuickTreatmentActivity : ComponentActivity() {
      * snackbar for everything it saved. What is still shown isn't saved.
      */
     private fun close() {
+        left = true
         if (leaving) return
         if (stored.isEmpty()) {
             finish()
@@ -817,8 +946,10 @@ class QuickTreatmentActivity : ComponentActivity() {
 
     /** The dialog leaves (the countdown ends with it, the pen reader and the keyboard go), then [c] shows. */
     private fun leave(c: Confirmation) {
+        left = true
         endLock()
         stopPenReader()
+        voice?.cancel()
         pending = c
         WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
         leaving = true
@@ -927,6 +1058,8 @@ class QuickTreatmentActivity : ComponentActivity() {
         PenFills.setField(f.kind, form, text)
         val at = Instant.ofEpochSecond(f.t).takeIf { Duration.between(it, module.clock.now()) >= Duration.ofMinutes(1) }
         form.startAt(at, module.clock.zone)
+        // the injection's time, not that of what is said after it
+        form.saidMoment = form.moment
         penLine = PenLine.Filled(f, text)
     }
 
@@ -1024,7 +1157,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         countdown =
             LockCountdown(full, start - (full - left)).also {
                 if (left < full) it.firstFrame(start - (full - left))
-                if (duplicate != null) it.pause(start)
+                if (duplicate != null || speaking) it.pause(start)
             }
     }
 
@@ -1058,9 +1191,12 @@ class QuickTreatmentActivity : ComponentActivity() {
         )
     }
 
+    /** It listens, or its options are there to read: the time stands still, and shows so. */
+    private val speaking get() = voice?.let { it.listening || it.options } == true
+
     private fun resumeAfterPrompt() {
         unlocking = false
-        if (duplicate == null) countdown?.resume(SystemClock.elapsedRealtime())
+        if (duplicate == null && !speaking) countdown?.resume(SystemClock.elapsedRealtime())
         if (!keyguard.isKeyguardLocked) endLock()
     }
 
@@ -1096,7 +1232,13 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    internal companion object {
+        /** What hears the person; tests put words in its place. */
+        internal var ears: (Context) -> Ears = ::PhoneEars
+
+        /** What an alert's sound may still take once it said that it is decided: a notice before it, Sukrara's own player after it. */
+        const val LATE_SOUND_MS = 2_500L
+
         const val KEY_LEFT = "lock_left_ms"
         const val KEY_DRAFT = "draft_kept_ms"
         const val KEY_SIDE = "quick_side"

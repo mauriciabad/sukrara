@@ -80,6 +80,7 @@ internal fun WhenChip(
     open: Boolean,
     later: Boolean,
     onTap: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val reduced = LocalReducedMotion.current
     val spoken = stringResource(R.string.treatment_when_a11y, label)
@@ -91,7 +92,7 @@ internal fun WhenChip(
     Surface(
         onClick = onTap,
         modifier =
-            Modifier.testTag("treatment-when").semantics {
+            modifier.testTag("treatment-when").semantics {
                 role = Role.Button
                 contentDescription = spoken
                 // TalkBack: "collapsed" / "expanded"
@@ -153,32 +154,44 @@ internal fun whenLabel(
     zone: ZoneId,
     now: Instant,
     words: CardWords,
+): String = momentLabel(form.moment, form.at(now, zone)?.takeIf { it != now }, zone, now, words, hours = false)
+
+/** A moment in words; [at] = that instant where it is known. [hours]: minutes ago stay so past the hour (*1 h ago*). */
+@Composable
+internal fun momentLabel(
+    m: Moment,
+    at: Instant?,
+    zone: ZoneId,
+    now: Instant,
+    words: CardWords,
+    hours: Boolean = true,
 ): String {
-    val at =
-        when (val m = form.moment) {
+    val t =
+        when (m) {
             Moment.Now -> {
                 return stringResource(R.string.treatment_now)
             }
 
             is Moment.Ago -> {
+                if (hours) return stringResource(R.string.treatment_ago, Durations.text(m.minutes.toLong(), words.durations))
                 now.minusSeconds(m.minutes * 60L)
             }
 
             is Moment.At -> {
-                form.at(now, zone)?.takeIf { it != now } ?: m.day
+                at ?: m.day
                     .atTime(m.minute / 60, m.minute % 60)
                     .atZone(zone)
                     .toInstant()
             }
         }
-    val ago = Duration.between(at, now).toMinutes()
-    val day = at.atZone(zone).toLocalDate()
+    val ago = Duration.between(t, now).toMinutes()
+    val day = t.atZone(zone).toLocalDate()
     val today = now.atZone(zone).toLocalDate()
     return when {
         ago in 1..59 -> stringResource(R.string.treatment_ago, Durations.text(ago, words.durations))
-        day == today -> stringResource(R.string.treatment_today, ClockText.time(at.epochSecond, zone = zone))
-        day == today.minusDays(1) -> stringResource(R.string.treatment_yesterday, ClockText.time(at.epochSecond, zone = zone))
-        else -> ClockText.dayTime(at.epochSecond, zone = zone)
+        day == today -> stringResource(R.string.treatment_today, ClockText.time(t.epochSecond, zone = zone))
+        day == today.minusDays(1) -> stringResource(R.string.treatment_yesterday, ClockText.time(t.epochSecond, zone = zone))
+        else -> ClockText.dayTime(t.epochSecond, zone = zone)
     }
 }
 

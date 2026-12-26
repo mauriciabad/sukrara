@@ -117,4 +117,73 @@
     <!-- The phone couldn't store it (no room left); the dialog stays with what was chosen. %1$s = "Cambio de equipo", "Cambio de pod", "Cambio de parche" -->
     <string name="quick_not_saved">%1$s sin guardar. Inténtalo de nuevo.</string>
     <string name="quick_not_deleted">%1$s sin eliminar. Inténtalo de nuevo.</string>
+    <!-- The microphone (#200). %1$s of voice_heard: the words as heard; -->
+    <!-- TalkBack, when the time button ends the fields' own times; %1$s = "10 min ago" -->
+    <string name="treatment_time_for_all">%1$s, para todo</string>
+    <string name="voice_start">Añadir por voz</string>
+    <string name="voice_stop">Dejar de escuchar</string>
+    <string name="voice_starting">Un momento…</string>
+    <string name="voice_listening">Escuchando… Di, por ejemplo, «%1$s»</string>
+    <string name="voice_change">Cambiar el idioma o el reconocimiento de voz</string>
+    <string name="voice_heard">«%1$s»</string>
+    <string name="voice_filled">Rellenado: %1$s</string>
+    <string name="voice_emptied">Vaciado: %1$s</string>
+    <!-- after a sentence that ended with "save it" -->
+    <string name="voice_unsaved">Aún no está guardado. Pulsa Guardar.</string>
+    <!-- TalkBack: *Save* brought an amount into sight that was below the fold; %1$s = "45g carbs" -->
+    <string name="voice_unsaved_amount">Aún no está guardado: %1$s. Pulsa Guardar.</string>
+    <string name="voice_about">Di, por ejemplo, «%1$s». Se rellena el formulario y tú pulsas Guardar.</string>
+    <string name="voice_here">En este móvil</string>
+    <string name="voice_this_phone">Este móvil</string>
+    <string name="voice_kept">El formulario sigue como estaba.</string>
+    <string name="voice_here_about">Tu voz no sale del móvil. Funciona sin internet.</string>
+    <string name="voice_here_download">Tu voz no sale del móvil. El idioma se descarga una vez.</string>
+    <string name="voice_here_coming">Descargando el idioma, solo con wifi.</string>
+    <string name="voice_here_not">Este móvil no entiende este idioma por sí solo</string>
+    <!-- a speech service that has no name; %1$s = its package -->
+    <string name="voice_other_app">Otra app de este móvil (%1$s)</string>
+    <string name="voice_service_about">El sonido de tu voz se envía a %1$s, que lo convierte en palabras.</string>
+    <string name="voice_service_keeps">%1$s convierte tu voz en palabras. No tiene acceso a internet.</string>
+    <string name="voice_listen">Hablar</string>
+    <string name="voice_download">Descargar</string>
+    <string name="voice_back">Volver</string>
+    <string name="voice_settings">Ajustes de Android</string>
+    <string name="voice_looking">Comprobando los idiomas de este móvil</string>
+    <string name="voice_refused">Sukrara no tiene permiso para usar el micrófono. Está en Permisos › Micrófono.</string>
+    <string name="voice_none">Este móvil no tiene reconocimiento de voz</string>
+    <string name="voice_save_waits">Primero para el micrófono</string>
+    <string name="voice_cannot_language">%1$s no reconoce este idioma</string>
+    <string name="voice_cannot_microphone">%1$s no tiene permiso para usar el micrófono. Está en Permisos › Micrófono</string>
+    <string name="voice_silence">No se ha oído nada. Toca el micrófono y repítelo, o escríbelo.</string>
+    <string name="voice_no_connection">Sin conexión con %1$s. Prueba otra vez o escríbelo.</string>
+    <string name="voice_no_microphone">Ahora no se puede usar el micrófono. Quizá lo está usando otra app.</string>
+    <string name="voice_again">No se ha podido escuchar. Toca el micrófono y repítelo, o escríbelo.</string>
+    <string name="voice_alert">Una alerta ha parado el micrófono. Lo que decías no se ha añadido: repítelo en unos segundos.</string>
+    <!-- the notification, when the dialog went before it was said again: never the words -->
+    <string name="voice_unsaid">Llegó una alerta mientras hablabas. No se ha guardado nada. Toca para añadirlo.</string>
+    <string name="voice_alert_ahead">Primero, la alerta. El micrófono vuelve en unos segundos</string>
+    <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s = an example in the
+         language listened to. odd: %1$s = the amount, %2$s and %3$s = its kind and the other insulin -->
+    <string name="voice_why_nothing">No se ha oído ningún tratamiento. Di, por ejemplo: «%2$s»</string>
+    <string name="voice_why_unknown">No se ha entendido: «%1$s». Di, por ejemplo: «%2$s»</string>
+    <string name="voice_why_kind">¿De qué? Di cada cantidad con su tipo: «%2$s»</string>
+    <string name="voice_why_no_amount">¿Cuánto? Di cada tipo con su cantidad: «%2$s»</string>
+    <string name="voice_why_twice">Dos cantidades del mismo tipo. Di el total. Para cambiar la del formulario, empieza por «no»</string>
+    <string name="voice_why_same_amount">El formulario tiene esa misma cantidad de otra cosa. Para cambiar de qué es, empieza por «no». Si son las dos, escríbela</string>
+    <string name="voice_why_correction">No está claro qué corregir. Cámbialo a mano</string>
+    <string name="voice_why_limit">Es más de lo que se puede guardar</string>
+    <string name="voice_why_time">No está claro cuándo fue. Di solo qué ha sido, «%2$s», y pon la hora a mano</string>
+    <string name="voice_why_odd">Comprueba la cantidad</string>
+    <string name="voice_odd_far">¿%1$s de %2$s? No has registrado una cantidad así últimamente</string>
+    <string name="voice_odd_other_insulin">¿%1$s de %2$s? Es lo que sueles ponerte de %3$s</string>
+    <string name="voice_odd_kind">¿%1$s de %2$s? Solo se ha dicho la cantidad</string>
+    <string name="voice_odd_amount">¿Siguen siendo %1$s? Solo se ha dicho el tipo</string>
+    <string name="voice_odd_half">¿Son %1$s? Se ha oído como una hora</string>
+    <string name="voice_odd_few">¿Solo %1$s? Si eran raciones de 10 g, cámbialo</string>
+    <string name="voice_kind_rapid">rápida</string>
+    <string name="voice_kind_long">lenta</string>
+    <string name="voice_kind_carbs">hidratos</string>
+    <string name="voice_sentence_es">4 de rápida y 45 gramos de hidratos</string>
+    <string name="voice_sentence_ca">4 de ràpida i 45 grams d\'hidrats</string>
+    <string name="voice_sentence_en">4 rapid and 45 grams of carbs</string>
 </resources>

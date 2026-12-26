@@ -212,6 +212,7 @@ class SettingsTransfer(
                 "source.sensorLook" to "kept with the source in its own file: which sensor it is, chosen on Settings › Sensor",
                 "alerts.unlockedSound" to "what a test on this phone did: another phone's sound has to be tested there",
                 "alerts.quietHidden" to "which of this phone's quiet alert channels the person knows of: another phone warns of its own",
+                "voice.hears" to "who may hear the person: said yes to on each phone, which has its own recognisers",
                 CONFIRMED_ID to "a record of the person's review, not an option (cleared when the alert settings change)",
                 "sharing.nostr" to "who receives the data: changed only on the Sharing page, with the followers in view",
                 "sharing.bleFollowers" to "who receives the data: changed only on the Sharing page, with the followers in view",

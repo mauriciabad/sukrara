@@ -11,12 +11,62 @@
         }
       }
     },
+    "%@ grams" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gramos"
+          }
+        }
+      }
+    },
     "%@ grams of carbs" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ gramos de hidratos"
+          }
+        }
+      }
+    },
+    "%@ of %@? Only the amount was said" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%1$@ de %2$@? Solo se ha dicho la cantidad"
+          }
+        }
+      }
+    },
+    "%@ of %@? That's what you usually take of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%1$@ de %2$@? Es lo que sueles ponerte de %3$@"
+          }
+        }
+      }
+    },
+    "%@ of %@? You haven't logged an amount like that lately" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿%1$@ de %2$@? No has registrado una cantidad así últimamente"
+          }
+        }
+      }
+    },
+    "%@ units" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades"
           }
         }
       }
@@ -51,12 +101,32 @@
         }
       }
     },
+    "1 gram" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 gramo"
+          }
+        }
+      }
+    },
     "1 gram of carbs" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 gramo de hidratos"
+          }
+        }
+      }
+    },
+    "1 unit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad"
           }
         }
       }
@@ -261,12 +331,32 @@
         }
       }
     },
+    "How much? Say each kind with its amount: “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuánto? Di cada tipo con su cantidad: «%@»"
+          }
+        }
+      }
+    },
     "In iPhone's Settings, under Action Button, choose Controls or Shortcut." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Ajustes del iPhone, en «Botón de acción», elige Controles o Atajo."
+          }
+        }
+      }
+    },
+    "Is it %@? It was heard as a time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Son %@? Se ha oído como una hora"
           }
         }
       }
@@ -411,12 +501,12 @@
         }
       }
     },
-    "No treatment heard. Say, for example: 4 rapid and 45 grams of carbs" : {
+    "No treatment heard. Say, for example: “%@”" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: 4 de rápida y 45 gramos de hidratos"
+            "value" : "No se ha oído ningún tratamiento. Di, por ejemplo: «%@»"
           }
         }
       }
@@ -451,22 +541,22 @@
         }
       }
     },
-    "Not clear what to correct. Say all of it again, or change it by hand" : {
+    "Not clear what to correct. Change it by hand" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No está claro qué corregir. Dilo todo otra vez o cámbialo a mano"
+            "value" : "No está claro qué corregir. Cámbialo a mano"
           }
         }
       }
     },
-    "Not clear when it was. Check the time" : {
+    "Not clear when it was. Say only what it was, “%@”, and set the time by hand" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No está claro cuándo fue. Comprueba la hora"
+            "value" : "No está claro cuándo fue. Di solo qué ha sido, «%@», y pon la hora a mano"
           }
         }
       }
@@ -481,22 +571,22 @@
         }
       }
     },
-    "Not understood: “%@”. Check the amounts" : {
+    "Not understood: “%@”. Say, for example: “%@”" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha entendido: «%@». Comprueba las cantidades"
+            "value" : "No se ha entendido: «%1$@». Di, por ejemplo: «%2$@»"
           }
         }
       }
     },
-    "Not your usual amount" : {
+    "Of what? Say each amount with its kind: “%@”" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No es tu cantidad habitual"
+            "value" : "¿De qué? Di cada cantidad con su tipo: «%@»"
           }
         }
       }
@@ -507,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En una alerta"
+          }
+        }
+      }
+    },
+    "Only %@? If you meant portions of 10 g, change it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Solo %@? Si eran raciones de 10 g, cámbialo"
           }
         }
       }
@@ -641,6 +741,16 @@
         }
       }
     },
+    "Still %@? Only the kind was said" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Siguen siendo %@? Solo se ha dicho el tipo"
+          }
+        }
+      }
+    },
     "Sukrara is still starting. This is kept here and saved by itself. Don't repeat it." : {
       "localizations" : {
         "es" : {
@@ -711,22 +821,12 @@
         }
       }
     },
-    "That sounds like a question. Say what you took" : {
+    "That's more than can be saved" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eso parece una pregunta. Di qué te has puesto o qué has comido"
-          }
-        }
-      }
-    },
-    "That sounds like something you haven't taken yet. Save it once you have" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas"
+            "value" : "Es más de lo que se puede guardar"
           }
         }
       }
@@ -737,6 +837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La media, el tiempo en rango y las bajas. También hoy, ayer o los últimos 7, 14, 30 o 90 días."
+          }
+        }
+      }
+    },
+    "The form has that same amount of something else. To change what it is, begin with “no”. If it's both, type it in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formulario tiene esa misma cantidad de otra cosa. Para cambiar de qué es, empieza por «no». Si son las dos, escríbela"
           }
         }
       }
@@ -757,16 +867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El registro de la persona a la que sigues"
-          }
-        }
-      }
-    },
-    "The other insulin has that same amount. Is it one of them, or both?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La otra insulina tiene esa misma cantidad. ¿Es una de las dos o las dos?"
           }
         }
       }
@@ -797,16 +897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El móvil de quien lleva el sensor aún no lo tiene. No lo repitas."
-          }
-        }
-      }
-    },
-    "There was a “no” in it. Say only what you took" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Había un «no» en la frase. Di solo lo que te has puesto o has comido"
           }
         }
       }
@@ -851,12 +941,12 @@
         }
       }
     },
-    "Two amounts of the same kind. Say one" : {
+    "Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dos cantidades del mismo tipo. Di una"
+            "value" : "Dos cantidades del mismo tipo. Di el total. Para cambiar la del formulario, empieza por «no»"
           }
         }
       }
@@ -991,12 +1081,12 @@
         }
       }
     },
-    "You usually take this amount of the other insulin" : {
+    "carbs" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta cantidad es la habitual de tu otra insulina"
+            "value" : "hidratos"
           }
         }
       }
@@ -1011,52 +1101,22 @@
         }
       }
     },
-    "“%@” is more than can be saved" : {
+    "long-acting" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@» es más de lo que se puede guardar"
+            "value" : "lenta"
           }
         }
       }
     },
-    "“%@” is what the food weighs. How many grams of carbs?" : {
+    "rapid" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@» es lo que pesa la comida. ¿Cuántos gramos de hidratos?"
-          }
-        }
-      }
-    },
-    "“%@”: how much?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿cuánto?"
-          }
-        }
-      }
-    },
-    "“%@”: is that each, or all of it?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿es cada uno o todo junto?"
-          }
-        }
-      }
-    },
-    "“%@”: rapid, long-acting or carbs?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@»: ¿rápida, lenta o hidratos?"
+            "value" : "rápida"
           }
         }
       }

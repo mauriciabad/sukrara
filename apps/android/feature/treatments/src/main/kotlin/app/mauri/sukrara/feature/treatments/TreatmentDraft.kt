@@ -31,6 +31,8 @@ data class TreatmentDraft(
     val atMs: Long = 0,
     /** When it was kept, epoch ms; 0 = no draft. */
     val keptMs: Long = 0,
+    /** The kinds with a time of their own ([TreatmentFormState.own]), epoch ms. */
+    val ownMs: Map<String, Long> = emptyMap(),
 ) {
     val at: Instant get() = Instant.ofEpochMilli(atMs)
     val keptAt: Instant get() = Instant.ofEpochMilli(keptMs)
@@ -39,7 +41,13 @@ data class TreatmentDraft(
     fun offered(now: Instant): Boolean = keptMs > 0 && Duration.between(keptAt, now) < KEEP && exact(rapid, long, carbs)
 
     /** The form filled with it, at its time (Save stores it then; *Now* moves it to the moment of saving). */
-    fun form(zone: ZoneId): TreatmentFormState = TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone))
+    fun form(zone: ZoneId): TreatmentFormState =
+        TreatmentFormState(rapid, long, carbs, note, Moment.of(at, zone)).also { form ->
+            val own = ownMs.map { (kind, ms) -> TreatmentKind.valueOf(kind) to Moment.of(Instant.ofEpochMilli(ms), zone) }
+            form.ownTimes(own.toMap())
+            // hours old by now: not the time of what is added to it by voice
+            form.saidMoment = form.moment
+        }
 
     companion object {
         val EMPTY = TreatmentDraft()
@@ -78,6 +86,7 @@ data class TreatmentDraft(
                 note = entries.firstNotNullOfOrNull { it.note }.orEmpty(),
                 atMs = at.toEpochMilli(),
                 keptMs = now.toEpochMilli(),
+                ownMs = entries.mapNotNull { e -> e.at?.let { e.kind.name to it.toEpochMilli() } }.toMap(),
             ).takeIf { it.rapid.isNotEmpty() || it.long.isNotEmpty() || it.carbs.isNotEmpty() }
         }
 
@@ -93,7 +102,8 @@ data class TreatmentDraft(
         ): TreatmentDraft? {
             if (!form.hasInput || !exact(form.rapid, form.long, form.carbs)) return null
             val at = form.at(now, zone) ?: return null
-            return TreatmentDraft(form.rapid, form.long, form.carbs, form.note, at.toEpochMilli(), now.toEpochMilli())
+            val own = form.own.keys.associate { it.name to (form.at(it, now, zone) ?: at).toEpochMilli() }
+            return TreatmentDraft(form.rapid, form.long, form.carbs, form.note, at.toEpochMilli(), now.toEpochMilli(), own)
         }
     }
 }
@@ -111,6 +121,9 @@ internal class MemoryDraftStore : StateStore<TreatmentDraft> {
 interface DraftNotice {
     /** Shows it with [summary] (the entries as typed, e.g. *4.5u rapid insulin · 30g carbs*; empty = none valid). */
     fun show(summary: String)
+
+    /** A treatment was being said when an alert came, and the dialog went with nothing of it in the form. Never what was said. */
+    fun unsaid() = Unit
 
     fun clear()
 
@@ -142,18 +155,21 @@ class AndroidDraftNotice(
     private val ctx: Context,
     private val ports: DraftNotificationPorts,
 ) : DraftNotice {
-    override fun show(summary: String) = ports.post { notice(summary) }
+    override fun show(summary: String) =
+        ports.post {
+            notice(
+                if (summary.isEmpty()) {
+                    ctx.getString(R.string.treatment_draft_tap)
+                } else {
+                    ctx.getString(R.string.treatment_draft_text, summary)
+                },
+            )
+        }
 
-    private fun notice(summary: String): Notification.Builder {
+    override fun unsaid() = ports.post { notice(ctx.getString(R.string.voice_unsaid)) }
+
+    private fun notice(text: String): Notification.Builder {
         val title = ctx.getString(R.string.treatment_draft_title)
-        val text =
-            if (summary.isEmpty()) {
-                ctx.getString(
-                    R.string.treatment_draft_tap,
-                )
-            } else {
-                ctx.getString(R.string.treatment_draft_text, summary)
-            }
         val open =
             PendingIntent.getActivity(
                 ctx,
