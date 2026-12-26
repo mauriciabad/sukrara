@@ -441,6 +441,16 @@
         }
       }
     },
+    "Not saved: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin guardar: %@"
+          }
+        }
+      }
+    },
     "Not Undone" : {
       "localizations" : {
         "es" : {
@@ -517,6 +527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ábrelo, mantén pulsado un hueco vacío y toca «Añadir un control»."
+          }
+        }
+      }
+    },
+    "Open Sukrara on your Apple Watch to see why." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara en el Apple Watch para ver por qué."
           }
         }
       }

@@ -17,6 +17,8 @@ final class WatchLink {
 
     /// The report's numbers, counted over the whole history.
     var counts: () async -> [GlucoseReport.Counted] = { [] }
+    /// What can be logged from the watch now.
+    var offers: () -> WatchLogging? = { nil }
     /// They are counted again after this long, for an open app or with the next message.
     static let countsEvery: TimeInterval = 30 * 60
 
@@ -28,20 +30,28 @@ final class WatchLink {
     private var counted: (at: Date, whose: String, report: [GlucoseReport.Counted])?
     private var newest = 0
 
+    /// Who does what is pressed on the watch.
+    func connect(_ desk: WatchDesk) {
+        guard let line else { return }
+        Task { await line.take(acts: { await desk.take($0, atOnce: $1) }) }
+    }
+
     /// What stands now; it comes back at once.
     func tell(_ facts: OutsideFacts, _ card: WidgetSnapshot?) {
         guard let line else { return }
         newest += 1
         let mine = newest
-        let stand = WatchFeed.Stand(card, alerts: facts.alerts)
+        var stand = WatchFeed.Stand(card, alerts: facts.alerts)
         let night = facts.night
         let release = ThisApp.time.take("watch")
         Task {
             defer { release() }
             guard await line.hasWatch(), mine == newest else { return }
             let whose = facts.glucose.history ?? ""
+            let log = offers()
+            stand.log = "\(log?.whose ?? "") \(log?.no.map { "\($0)" } ?? "")"
             await line.take(
-                .init(card: card, report: counted?.whose == whose ? counted?.report ?? [] : [], stand: stand),
+                .init(card: card, report: counted?.whose == whose ? counted?.report ?? [] : [], log: log, stand: stand),
                 night: night)
             // a month and more of readings: after the message, and seldom
             guard counted?.whose != whose || Date.now.timeIntervalSince(counted?.at ?? .distantPast) > Self.countsEvery
@@ -49,7 +59,7 @@ final class WatchLink {
             let report = card == nil ? [] : await counts()
             counted = (.now, whose, report)
             guard mine == newest else { return }
-            await line.take(.init(card: card, report: report, stand: stand), night: night)
+            await line.take(.init(card: card, report: report, log: log, stand: stand), night: night)
         }
     }
 }
@@ -62,6 +72,7 @@ actor WatchLine {
     nonisolated struct Told: Sendable {
         var card: WidgetSnapshot?
         var report: [GlucoseReport.Counted]
+        var log: WatchLogging?
         var stand: WatchFeed.Stand
     }
 
@@ -75,12 +86,20 @@ actor WatchLine {
     /// Watches that asked before anything stood.
     private var asking: [@Sendable (Data?) -> Void] = []
     private var paired: (@Sendable (Bool) -> Void)?
+    /// What the watch was pressed for, and whether it came at once.
+    typealias Acts = @Sendable (Data, Bool) async -> Data?
+    private var acts: Acts?
+    /// Those that came before anybody was there to do them: iOS brings each only once.
+    private var early: [(Data, answer: (@Sendable (Data?) -> Void)?)] = []
     private static let log = Logger(subsystem: SukraraIDs.appBundleID, category: "watch")
 
     private init() {
         guard WCSession.isSupported() else { return }
         ears.asked = { [weak self] answer in
             Task { [weak self] in if let self { await self.answer(answer) } else { answer(nil) } }
+        }
+        ears.pressed = { [weak self] data, answer in
+            Task { [weak self] in if let self { await self.pressed(data, answer) } else { answer?(nil) } }
         }
         ears.changed = { [weak self] in Task { [weak self] in await self?.again() } }
         // its answer comes on a thread of iOS's
@@ -97,6 +116,25 @@ actor WatchLine {
     func hasWatch() -> Bool {
         session != nil || WCSession.isSupported() && WCSession.default.activationState != .activated
     }
+
+    func take(acts: @escaping Acts) {
+        self.acts = acts
+        let early = early
+        self.early = []
+        for (data, answer) in early { pressed(data, answer) }
+    }
+
+    /// Something was pressed on the watch. Away from here: the log may ask a site, and the glucose goes on meanwhile. `answer`: the watch
+    /// waits for it; nil = iOS's queue brought it, and its answer goes the same way.
+    private func pressed(_ data: Data, _ answer: (@Sendable (Data?) -> Void)?) {
+        guard let acts else { return early.append((data, answer)) }
+        Task {
+            let said = await acts(data, answer != nil)
+            if let answer { answer(said) } else if let said { tell(said) }
+        }
+    }
+
+    private func tell(_ said: Data) { session?.transferUserInfo([WatchSaid.key: said]) }
 
     func take(_ new: Told, night: (from: Int, to: Int)) {
         let isReport =
@@ -129,7 +167,10 @@ actor WatchLine {
         }
         if ways.contains(.queue) {
             // only the newest one waits
-            for old in session.outstandingUserInfoTransfers where !old.isCurrentComplicationInfo { old.cancel() }
+            for old in session.outstandingUserInfoTransfers
+            where !old.isCurrentComplicationInfo && old.userInfo[WatchMessage.key] != nil {
+                old.cancel()
+            }
             session.transferUserInfo(envelope)
         }
     }
@@ -176,7 +217,9 @@ actor WatchLine {
         let defaults = UserDefaults.standard
         let count = defaults.integer(forKey: Self.countKey) + 1
         defaults.set(count, forKey: Self.countKey)
-        let m = WatchMessage(count: count, sent: Date.now.timeIntervalSince1970, card: told.card, report: told.report)
+        let m = WatchMessage(
+            count: count, sent: Date.now.timeIntervalSince1970, card: told.card, report: told.report,
+            log: told.log)
         do { return try m.packed() } catch {
             Self.log.error("no message: \(error, privacy: .public)")
             return nil
@@ -190,6 +233,7 @@ actor WatchLine {
 nonisolated private final class Ears: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// Set once, before the session is activated.
     var asked: @Sendable (@escaping @Sendable (Data?) -> Void) -> Void = { $0(nil) }
+    var pressed: @Sendable (Data, (@Sendable (Data?) -> Void)?) -> Void = { $1?(nil) }
     var changed: @Sendable () -> Void = {}
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
@@ -206,6 +250,13 @@ nonisolated private final class Ears: NSObject, WCSessionDelegate, @unchecked Se
         _ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void
     ) {
         nonisolated(unsafe) let reply = replyHandler
+        if let acts = message[WatchParcel.key] as? Data {
+            return pressed(acts) { reply($0.map { [WatchSaid.key: $0] } ?? [:]) }
+        }
         asked { reply($0.map { [WatchMessage.key: $0] } ?? [:]) }
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo info: [String: Any]) {
+        if let acts = info[WatchParcel.key] as? Data { pressed(acts, nil) }
     }
 }
