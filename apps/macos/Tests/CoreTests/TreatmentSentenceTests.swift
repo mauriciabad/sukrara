@@ -173,7 +173,7 @@ import Testing
             .appendingPathComponent("apps/macos/Sources/SukraraCore/Assistants")
         let outside =
             #"Store|Notification|UserDefaults|FileManager|URLSession|Process|Task|@Observable|import (?!Foundation\n)"#
-        // the folder's other files are what an assistant asks: no part of reading a sentence
+        // the folder's other file, AssistantQuestion, is what an assistant asks: no part of reading a sentence
         for name in ["Said", "SentenceGrammar", "SentenceRules", "TreatmentSentence"] {
             let code = try String(contentsOf: folder.appendingPathComponent("\(name).swift"), encoding: .utf8)
             #expect(code.range(of: outside, options: .regularExpression) == nil, "\(name)")

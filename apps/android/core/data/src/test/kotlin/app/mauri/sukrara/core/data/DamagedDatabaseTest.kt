@@ -5,8 +5,12 @@ package app.mauri.sukrara.core.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.data.db.DamagedDatabase
+import app.mauri.sukrara.core.data.db.LiveDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.SukraraDatabase
 import app.mauri.sukrara.core.model.DefaultDispatchers
@@ -28,6 +32,9 @@ import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -235,6 +243,84 @@ class DamagedDatabaseTest {
                     },
             )
         }
+
+    /** Windows deletes no file that somebody has open, and the rescue has it open while its rows come back. */
+    @Test
+    fun `a copy that can't be deleted with the person's history never comes back either`() =
+        runBlocking {
+            // a folder that isn't empty can't be deleted
+            val copy = File(history.path + ".corrupt-1-owed").apply { mkdirs() }
+            File(copy, "x").writeText("")
+            data().readings.deleteAll()
+            assertEquals("+0", File(copy.path + "-done").readText())
+        }
+
+    // ---- several copies
+
+    /** [DamagedDatabase] over the copies [names] with a storage that [salvage]s as told; what it was asked for, by the copy's number. */
+    private fun several(
+        vararg names: Int,
+        test: suspend TestScope.(asked: List<Int>) -> Unit,
+        salvage: suspend (Int) -> Int,
+    ) = runTest {
+        val folder = history.parentFile!!.apply { mkdirs() }
+        for (n in names) File(folder, "sukrara.db.corrupt-$n-owed").writeText("")
+        val asked = mutableListOf<Int>()
+        val db = Room.inMemoryDatabaseBuilder(context, SukraraDatabase::class.java).build()
+        DamagedDatabase(
+            LiveDatabase(
+                "history",
+            ) { db },
+            { history },
+            emptyList(),
+            CorruptionLog(),
+            clock,
+            backgroundScope,
+            { copy, _, _, _ ->
+                val n = copy.name.filter(Char::isDigit).toInt()
+                asked += n
+                salvage(n)
+            },
+        ) {}.goOn()
+        test(asked)
+        db.close()
+    }
+
+    @Test
+    fun `several copies come back one after the other, the newest first`() {
+        var now = 0
+        several(1, 30, 200, 4, test = { asked ->
+            advanceTimeBy(60_000)
+            assertEquals(listOf(200, 30, 4, 1), asked)
+        }) {
+            assertEquals("one at a time", 1, ++now)
+            delay(5_000)
+            now--
+            1
+        }
+    }
+
+    @Test
+    fun `a newer copy that its storage doesn't give keeps an older one waiting for some minutes, and no longer`() =
+        several(1, 2, test = { asked ->
+            advanceTimeBy(55_000)
+            assertEquals("the newer one alone", setOf(2), asked.toSet())
+            advanceTimeBy(75_000)
+            assertTrue("$asked", 1 in asked)
+            assertTrue(File(history.path + ".corrupt-1-owed-done").exists())
+        }) { if (it == 2) throw IOException("can't be read") else 1 }
+
+    @Test
+    fun `on a full phone the newest is still the first once there is room`() {
+        var full = true
+        several(1, 2, test = { asked ->
+            advanceTimeBy(3_600_000)
+            assertEquals(setOf(2), asked.toSet())
+            full = false
+            advanceTimeBy(301_000)
+            assertEquals(listOf(2, 1), asked.takeLast(2))
+        }) { if (full) throw SQLiteFullException("database or disk is full") else 1 }
+    }
 
     private companion object {
         /** Longer than the wait before rows come back, and than bringing these back takes. */

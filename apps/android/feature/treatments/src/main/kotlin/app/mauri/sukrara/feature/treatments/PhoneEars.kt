@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +22,7 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import app.mauri.sukrara.feature.treatments.VoiceHears.Phone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
@@ -45,6 +47,9 @@ internal class PhoneEars(
 ) : Ears {
     private val made = mutableMapOf<VoiceHears, SpeechRecognizer>()
     private var listening: SpeechRecognizer? = null
+
+    /** It has given its last words, and since it was told to [stop]: *lenta 20* from before that may still become a 22. */
+    private var isFinal = false
 
     /** One of them has listened, so it may still have the phone's sound to itself ([takeSound]). */
     @Volatile private var used = false
@@ -155,6 +160,7 @@ internal class PhoneEars(
         val scope: CoroutineScope = this
         val r = recogniser(who)
         listening = r
+        isFinal = false
         used = true
         r.setRecognitionListener(
             object : RecognitionListener {
@@ -189,12 +195,14 @@ internal class PhoneEars(
                     trySend(Heard.Words(said.first()))
                     // with scores these are the last ones: the final result only repeats them, or comes empty, seconds later
                     last = if (partialResults?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) == null) emptyList() else said
-                    if (ended && last.isNotEmpty()) end(Heard.Said(said))
+                    isFinal = last.isNotEmpty()
+                    if (ended && isFinal) end(Heard.Said(said))
                 }
 
                 override fun onResults(results: Bundle?) {
-                    val said = results.readings().ifEmpty { words }
-                    end(if (said.isEmpty()) Heard.Failed(VoiceFail.Silence) else Heard.Said(said))
+                    val own = results.readings()
+                    val said = own.ifEmpty { words }
+                    end(if (said.isEmpty()) Heard.Failed(VoiceFail.Silence) else Heard.Said(said, isFinal || own.isNotEmpty()))
                 }
 
                 override fun onError(error: Int) {
@@ -207,7 +215,8 @@ internal class PhoneEars(
                         return
                     }
                     // cut off, the words so far are no sentence, though the person had finished it: a 2 may have been a 22
-                    end(if (ended && last.isNotEmpty()) Heard.Said(last) else Heard.Failed(why(error)))
+                    val isOffline = who == VoiceHears.Service && isOffline()
+                    end(if (ended && last.isNotEmpty()) Heard.Said(last, isFinal) else Heard.Failed(why(error, who, isOffline)))
                 }
 
                 override fun onEvent(
@@ -219,10 +228,17 @@ internal class PhoneEars(
         r.startListening(ask(tag))
     }
 
+    /** No network at all, and who hears needs one. */
+    private fun isOffline(): Boolean =
+        runCatching {
+            context.getSystemService(ConnectivityManager::class.java).activeNetwork == null && service()?.keeps == false
+        }.getOrDefault(false)
+
     private fun Bundle?.readings(): List<String> =
         this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() }
 
     override fun stop() {
+        isFinal = false
         listening?.stopListening()
     }
 
@@ -296,7 +312,11 @@ internal class PhoneEars(
         private val LOST =
             setOf(SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT)
 
-        internal fun why(error: Int): VoiceFail =
+        internal fun why(
+            error: Int,
+            who: VoiceHears,
+            isOffline: Boolean = false,
+        ): VoiceFail =
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceFail.Silence
 
@@ -309,7 +329,11 @@ internal class PhoneEars(
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceFail.NotAllowed
 
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> VoiceFail.NoLanguage
+                // without a connection Google's falls back to the phone's own, which has no Catalan (measured)
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> if (isOffline) VoiceFail.NoConnection else VoiceFail.NoLanguage
+
+                // *known, but not available now*: on the phone it has to be downloaded, and Google's says it without a connection (measured)
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> if (who == Phone) VoiceFail.NoLanguage else VoiceFail.NoConnection
 
                 else -> VoiceFail.Again
             }

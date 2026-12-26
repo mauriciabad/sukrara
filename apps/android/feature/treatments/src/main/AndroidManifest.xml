@@ -9,6 +9,8 @@
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
+    <!-- a language that isn't understood, or only no connection to who hears it -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- which recogniser the phone uses for every app, by name: the person is told who hears them -->
     <queries>
         <intent>

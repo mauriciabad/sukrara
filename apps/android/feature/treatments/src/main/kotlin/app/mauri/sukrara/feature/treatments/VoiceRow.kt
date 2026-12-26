@@ -274,7 +274,7 @@ private fun HeardLines(
 ) {
     val res = LocalResources.current
     val why = whyNot(res, r)
-    val odd = r.odd.mapNotNull { t -> t.odd?.let { oddText(res, t, it) } }
+    val odd = r.odd.mapNotNull { t -> t.odd?.let { oddText(res, t, it) } } + r.cut.map { cutText(res, it) }
     val kept = if (r.kept && !r.unsaved) stringResource(R.string.voice_kept) else null
     // not twice: the reason says the words that nobody understood
     val heard =
@@ -296,8 +296,10 @@ private fun HeardLines(
             .ifEmpty { null }
             ?.let { all -> stringResource(R.string.voice_emptied, all.joinToString(", ") { kindName(res, it) }) }
     val unsaved = if (r.unsaved) stringResource(R.string.voice_unsaved) else null
+    val more = if (r.more) stringResource(R.string.voice_more) else null
     // the warning right behind the amounts it is about
-    val spoken = (listOfNotNull(went, gone) + odd + listOfNotNull(heard, why, kept, unsaved)).joinToString(". ") { it.removeSuffix(".") }
+    val all = listOfNotNull(went, gone) + odd + listOfNotNull(heard, why, kept, unsaved, more)
+    val spoken = all.joinToString(". ") { it.removeSuffix(".") }
     Column(
         Modifier.padding(end = 8.dp).semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
@@ -317,6 +319,7 @@ private fun HeardLines(
         }
         kept?.let { Text(it, style = line, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         unsaved?.let { Text(it, style = line) }
+        more?.let { Text(it, style = line, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -341,12 +344,7 @@ internal fun Modifier.justFilled(
 }
 
 /** The last sentence left a warning about this kind's amount. */
-internal fun VoiceInput?.doubts(kind: TreatmentKind): Boolean =
-    this
-        ?.result
-        ?.odd
-        .orEmpty()
-        .any { it.kind == kind }
+internal fun VoiceInput?.doubts(kind: TreatmentKind): Boolean = this?.result?.let { r -> (r.odd + r.cut).any { it.kind == kind } } == true
 
 /** An amount to look at has it at its field too, not only in the box, which may be scrolled away. */
 @Composable
@@ -495,6 +493,12 @@ internal fun oddText(
     val other = if (t.kind == TreatmentKind.LongInsulin) TreatmentKind.RapidInsulin else TreatmentKind.LongInsulin
     return res.getString(text, EntryWords.amount(res, t.kind, t.amount), kindName(res, t.kind), kindName(res, other))
 }
+
+/** It may be half of another amount: the microphone stopped while a voice was still heard. */
+private fun cutText(
+    res: Resources,
+    t: SaidTreatment,
+): String = res.getString(R.string.voice_cut, EntryWords.amount(res, t.kind, t.amount), kindName(res, t.kind))
 
 /** Why the sentence isn't clear, and what to say instead, in the [language] that is listened to. */
 internal fun whyText(

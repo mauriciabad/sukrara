@@ -190,6 +190,10 @@ An Android phone can have two recognisers, and they are different things (**M**)
 - **The final result came empty every time.** The words are in the last partial result that carries scores: the app reads that one.
 - A recogniser made right after another was destroyed says error 11, and goes on: the app keeps one of each, and tries once more.
 - Silence: the one on the device says error 7 after about 11 s; the other can hang. So the app has limits of its own (8 s without a word).
+- **A pause** (the app's form, Android 16, Google's, 26 December): in Spanish *6 de rápida* and 1.2 s or 3 s of silence is a whole sentence for it, 4 of 4: it ended it about 0.8 s after the voice. In Catalan 1.2 s went by and both
+  halves came; at 3 s it ended it. Asked for 3 s of patience (`EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS` and its *possibly* twin, as an int and as a long) it ended it just as soon.
+- **How loud it is** (`onRmsChanged`): Google's says it, in Catalan too, about 40 times a second in a silence. A voice comes to 10 dB, the most it says; a quiet room is -2 to 0.4, a loud steady noise (-33 dBFS) 0.3 to 1.1.
+- **Told to stop, it asks its server before it answers**: 0.1 s as ever, 2.6 s with everything the phone sends 2.5 s slower. The last words came with scores each time (*0.0* in Catalan, where it never has a better one).
 - **Over the lock screen both listen**, with the permission given before.
 - Catalan spoken to the Spanish recogniser is lost: "Emma epusat debut de lenta y cuatro de rápida". So the language is chosen, never guessed.
 

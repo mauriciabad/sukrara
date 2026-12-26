@@ -641,6 +641,12 @@ a tap on it opens its dialog.
       is still there. Delete the file, *Save* → *Changed: …*.
 - [ ] A damaged history: force stop, write random bytes over some pages in the middle of `databases/sukrara.db` (its `-wal`
       deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
+- [ ] The same with the copy shut: after the damage is found, force stop, `chmod 000 databases/sukrara.db.corrupt-*-owed`, open: the
+      older days are missing; `chmod 600` it → they are back within 5 minutes, or at once at the next start.
+- [ ] The same on a phone that follows, *Stop following* with *Keep it* while the copy is shut, then `chmod 600`: the days they had sent are
+      back, and their entries can be neither edited nor deleted.
+- [ ] A damaged version number: force stop, `printf '\x5a' | dd of=databases/sukrara.db bs=1 seek=63 conv=notrunc`, open: *Some saved data
+      was damaged*, and every day and entry is there.
 - [ ] The same, then Settings › Source → someone else's right after opening: nothing of the first person comes back, also after a
       restart; `databases/` has no `.corrupt-` file.
 - [ ] Stop the service (`am stopservice`, root) with Sukrara in the background, open it from Recents: the service runs at once.
@@ -1323,6 +1329,8 @@ repository; the numbers go into [the evidence](evidence/69-assistants/google-and
 - [ ] **Real voices** (docs/69, proof 1): three people, 60 sentences each in Spanish and in Catalan, half in a quiet room, half in a kitchen with the extractor on; Spanish on the
       phone and through Google, Catalan through Google. Count the wrong **amounts** and the wrong **kinds** apart, and how many of those the form marked. *Rápida* and *lenta*, *dos* and
       *doce*, *seis* and *dieciséis*, *cuatro y media*.
+- [ ] **A pause**: *6 de rápida*, two seconds, *y 18 de lenta*. If only the 6 is there the form asks *¿Algo más?*; tap, say the rest: both stand. In Catalan, in the kitchen with the extractor on and plates about: right
+      sentences end in 3 to 4 s and without a mark. With the radio on it may take 6 s and mark the last amount.
 - [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Speak*: Android asks. Refuse: *Sukrara isn't allowed to use the
       microphone*. *Android settings* ends the form; allow it, open the form again: what was typed is there as a kept draft, and a tap listens. Take the permission away in Android's settings: the next tap opens the options.
 - [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *only on Wi-Fi*. On Wi-Fi *Download* turns into *Speak*
