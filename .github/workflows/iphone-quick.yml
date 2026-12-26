@@ -7,7 +7,7 @@
 # pictures: GitHub has few Macs with Xcode 27, and every other check needs them too.
 # It lives on the branch `ios-quick` and is started there: no other branch needs anything of it.
 name: iPhone quick
-run-name: "iPhone quick, ${{ inputs.kind }}, for ${{ inputs.place }}"
+run-name: "iPhone quick, for ${{ inputs.place }}"
 on:
   workflow_dispatch:
     inputs:
@@ -15,10 +15,6 @@ on:
         type: choice
         options: [tests, pictures]
         required: true
-      kind: # xcode-27 machines are few; Xcode 26 on macos-26 can't read the app's project, so tests at most
-        type: choice
-        options: [xcode-27, macos-26]
-        default: xcode-27
   push: # only so that GitHub knows the workflow, which isn't on the default branch
     branches: [ios-quick]
     paths: [.github/workflows/iphone-quick.yml]
@@ -29,10 +25,10 @@ concurrency:
 jobs:
   mac:
     if: inputs.place
-    runs-on: ${{ inputs.kind }}
+    runs-on: xcode-27 # not macos-26: its Xcode 26 compiles neither the project nor SukraraGraph (tried 2026-12-26)
     timeout-minutes: 180
     env:
-      DEVELOPER_DIR: /Applications/Xcode_${{ inputs.kind == 'macos-26' && '26.6' || '27.1' }}.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
       TAKES: ${{ inputs.place }}
       NSUnbufferedIO: "YES"
     steps:

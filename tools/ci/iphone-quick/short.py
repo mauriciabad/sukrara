@@ -4,16 +4,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """short.py build|tests <log>: what to know of a log of `swift build`, `swift test` or xcodebuild, in short lines: errors with file and
 line, failed tests with their words. `tests` ends with 1 when no test ran."""
-import os
 import re
+import subprocess
 import sys
 
-ROOT = os.environ.get("GITHUB_WORKSPACE", os.getcwd()).rstrip("/") + "/"
+ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() + "/"
 
 
 def clean(line):
-    line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line.rstrip("\n")).replace(ROOT, "")
-    return re.sub(r"(/private)?/Users/runner/work/sukrara/sukrara/", "", line)
+    return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", line.rstrip("\n")).replace("/private" + ROOT, "").replace(ROOT, "")
 
 
 def build(lines):
