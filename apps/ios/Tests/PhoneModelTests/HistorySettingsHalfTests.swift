@@ -63,7 +63,7 @@ struct HistorySettingsHalfTests {
         let new = quieter(old)
         // what is on the disk while they change: seen where the last one can't be kept
         try refuse("sensor-end.json", true)
-        #expect(throws: Refusal.notStored) { try await world.logic.set(new).get() }
+        await #expect(throws: Refusal.notStored) { try await world.logic.set(new).get() }
         let kept = try Data(contentsOf: half)
         try refuse("sensor-end.json", false)
         world.endAndMakeAgain()
@@ -97,12 +97,12 @@ struct HistorySettingsHalfTests {
         await world.start()
         let old = world.logic.ownSettings
         try refuse("sensor-end.json", true)
-        #expect(throws: Refusal.notStored) { try await world.logic.set(quieter(old)).get() }
+        await #expect(throws: Refusal.notStored) { try await world.logic.set(quieter(old)).get() }
         #expect(world.logic.ownSettings == old)
         #expect(isHalf)
         var louder = world.logic.ownSettings.alerts
         louder[.low].threshold = 90
-        #expect(throws: Refusal.notStored) { try await world.logic.set(alerts: louder).get() }
+        await #expect(throws: Refusal.notStored) { try await world.logic.set(alerts: louder).get() }
         #expect(world.logic.ownSettings == old)
         try refuse("sensor-end.json", false)
         try await world.logic.set(alerts: louder).get()
@@ -118,7 +118,7 @@ struct HistorySettingsHalfTests {
         await world.start()
         let old = world.logic.ownSettings
         try refuse("settings-half.json", true)
-        #expect(throws: Refusal.notStored) { try await world.logic.set(quieter(old)).get() }
+        await #expect(throws: Refusal.notStored) { try await world.logic.set(quieter(old)).get() }
         #expect(world.logic.ownSettings == old)
         try refuse("settings-half.json", false)
         world.endAndMakeAgain()
@@ -135,7 +135,7 @@ struct HistorySettingsHalfTests {
         try SettingsFile.write(quieter(old), app: "x").write(to: file)
         let found = try await desk.readSettings(file)
         try refuse("sensor-end.json", true)
-        #expect(throws: Refusal.notStored) { try await desk.take(found).get() }
+        await #expect(throws: Refusal.notStored) { try await desk.take(found).get() }
         // as if the app had been ended there: the old ones are kept for *Put Back* too
         try JSONEncoder().encode(SettingsBefore(at: world.clock.now, settings: old)).write(
             to: live.appending(path: "settings-before.json"))
