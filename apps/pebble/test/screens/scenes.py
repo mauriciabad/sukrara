@@ -175,15 +175,18 @@ class Step:
 class App(Scene):
     """steps: Step…; far = out of reach from the start; announce = (kinds, how) as the phone rings; one = the first Pebble's page"""
 
-    def __init__(self, name, *steps, far=False, announce=None, log=True, relaxed=False, less=True, goals=247, again=False, jagged=False, large=False, **x):
+    def __init__(self, name, *steps, far=False, announce=None, log=True, relaxed=False, less=True, goals=255, again=False, jagged=False, large=False, **x):
         super().__init__(name, **x)
         self.steps, self.far, self.announce, self.again, self.large = steps, far, announce, again, large
         now, p = self.now, self.payload
+        if p["g"] and x.get("deg", 10) is not None:  # as a phone sends it for that angle
+            deg = x.get("deg", 10)
+            p["g"]["band"] = (3 if x.get("fast") else 2 if abs(deg) > 50 else 1 if abs(deg) > 12 else 0) * (1 if deg > 0 else -1)
         kind = CURVES.get(x.get("kind"), DAY)
         # 5 minutes each for 12 h, then every 10
         slots = [5 * k if k <= 144 else 5 * (144 + 2 * (k - 144)) for k in range(216, 0, -1)]
         points = [q for q in kind if q[0] < 240] + [(240, 104)] + LONGER
-        history = packed_history([curve(points, m) + (50 if jagged and i % 2 else 0) for i, m in enumerate(slots)]) if p["g"] and x.get("slots", 1) else ""
+        history = packed_history([curve(points, m + x.get("age", 0)) + (50 if jagged and i % 2 else 0) for i, m in enumerate(slots)]) if p["g"] and x.get("slots", 1) else ""
         given = x.get("treatments", AFTER_LUNCH)
         day = sorted(list(given) + (THE_DAY if len(given) < 20 else []), reverse=True)
         low = x.get("v") is not None and x["v"] < 70
@@ -209,7 +212,7 @@ def logs(ms=0, keys="SS"):
 def app():
     """the names of the approved pictures where there is one"""
     low, high = dict(rings=["low"], **LOW), dict(rings=["high"], **HIGH)
-    muted_lows = {"k": "muted", "side": "low", "until": 25 * MIN}
+    muted_lows = {"k": "paused", "side": "low", "until": 25 * MIN}
     out = [App("now" + n, **x) for n, x in (
         ("", {}), ("-high", HIGH), ("-low", LOW), ("-verylow", VERY_LOW), ("-veryhigh", VERY_HIGH), ("-xh", EXTREME), ("-lo", LO), ("-hi", HI),
         ("-late", dict(v=128, deg=-4, age=3)), ("-latelow", dict(age=3, **LOW)), ("-fall", FALLING), ("-treated", TREATED), ("-old", dict(far=True, **OLD)),
@@ -228,8 +231,8 @@ def app():
     out += [App("graph-12-night", Step(0, "DSS"), night=True), App("graph-12-mmol-es", Step(0, "DSS"), mmol=True, es=True), App("graph-6-low", Step(0, "DS"), **LOW),
             App("graph-3-verylow", Step(0, "D"), **VERY_LOW), App("graph-12-old", Step(0, "DSS"), **OLD), App("graph-12-none", Step(0, "DSS"), **GONE),
             App("graph-12-xh-es", Step(0, "DSS"), mmol=True, es=True, **EXTREME), App("graph-12-twelve", Step(0, "DSS"), twelve=True)]
-    out += [App("range", Step(0, "DD"), goals=247 - 8), App("range-night", Step(0, "DD"), night=True, goals=247 - 8),
-            App("range-es", Step(0, "DD"), es=True, goals=247 - 8), App("avg", Step(0, "DDD")), App("avg-mmol-es", Step(0, "DDD"), mmol=True, es=True)]
+    out += [App("range", Step(0, "DD"), goals=247), App("range-night", Step(0, "DD"), night=True, goals=247),
+            App("range-es", Step(0, "DD"), es=True, goals=247), App("avg", Step(0, "DDD")), App("avg-mmol-es", Step(0, "DDD"), mmol=True, es=True)]
     out += [App("list-%d" % i, Step(0, "S" + "D" * i)) for i in range(4)]
     out += [App("list-low", Step(0, "S"), **LOW), App("list-muted", Step(0, "SDDD"), st=ALL_MUTED), App("list-lowsmuted", Step(0, "SDDD"), st=muted_lows),
             App("list-waits", *logs(), Step(1000, "BS"), far=True, **HIGH), App("list-waits-es", *logs(), Step(1000, "BS"), far=True, es=True, **HIGH),
@@ -247,7 +250,7 @@ def app():
     out += [App("sending-%d" % i, *logs(), Step(HELD + 300 * i)) for i in (1, 2)]
     out += [App("logged-rapid", *logs(), Step(1000, said=STORED), Step(4000)), App("logged-carbs", *logs(0, "SDDS"), Step(1000, said=STORED), Step(4000)),
             App("logged-long", *logs(0, "SDS"), Step(1000, said=STORED), Step(4000)), App("logged-es", *logs(), Step(1000, said=STORED), Step(4000), es=True),
-            App("undo-5", *logs(), Step(1000, said=STORED), Step(10500)), App("undone", *logs(), Step(1000, said=STORED), Step(1200, "S"), done(1300)),
+            App("undo-5", *logs(), Step(1000, said=STORED), Step(10500)), App("undone", *logs(), Step(1000, said=STORED), Step(1200, "S"), done(1300), Step(1600)),
             App("logged-over", *logs(), Step(1000, said=STORED), Step(11200))]
     out += [App("queued", *logs(), far=True), App("queued-es", *logs(), far=True, es=True), App("queued-late", *logs(), Step(11000)),
             App("queued-undo", *logs(), Step(1000, said=STORED), Step(1200, "S", far=True)),
@@ -258,7 +261,7 @@ def app():
             App("mute-forever-es", Step(0, "SDDDSUUU"), es=True), App("mute-lows", Step(1100, "D"), **low), App("mute-lows-es", Step(1100, "D"), es=True, **low),
             App("mute-highs", Step(1100, "D"), **high), App("sending-mute", Step(1100, "DS"), Step(1400), **low), App("mute-lows-on", Step(1100, "DS"), done(1300), **low),
             App("mute-on", Step(0, "SDDDSS"), done(300)), App("mute-on-night", Step(0, "SDDDSS"), done(300), night=True),
-            App("unmuted", Step(0, "SDDDSS"), done(300), st=ALL_MUTED)]
+            App("unmuted", Step(0, "SDDDSS"), done(300), Step(600), st=ALL_MUTED), App("unmuted-lows", Step(0, "SDDDSS"), done(300), Step(600), st=muted_lows)]
     out += [App("alert-low-flash", announce=(["low"], 1), **low), App("alert-low", Step(1100), announce=(["low"], 1), **low),
             App("alert-verylow", Step(1100), rings=["very_low"], announce=(["very_low"], 7), **VERY_LOW)]
     out += [App("alert-" + n, **x) for n, x in (
@@ -270,7 +273,7 @@ def app():
         ("low-night", dict(night=True, **low)), ("fall-night", dict(rings=["falling_fast"], night=True, **FALLING)))]
     out += [App("alert-list", Step(1100, "S"), **low), App("alert-list-less", Step(1100, "S"), relaxed=True, **low), App("alert-list-high-es", Step(1100, "S"), es=True, **high),
             App("alert-over-amount", Step(0, "SS"), Step(1100, "U"), **low), App("less", Step(1100, "SS"), done(1200), Step(5200), **low),
-            App("less-es", Step(1100, "SS"), done(1200), Step(5200), es=True, **low), App("usual", Step(1100, "SS"), done(1200), relaxed=True, **low)]
+            App("less-es", Step(1100, "SS"), done(1200), Step(5200), es=True, **low), App("usual", Step(1100, "SS"), done(1200), Step(1500), relaxed=True, **low)]
     # what waits, wasn't done or is on, wherever the person is
     nothing = dict(v=None, sensor={"s": "none"}, treatments=[])
     out += [App("list-alert", Step(1100, "BS"), **low), App("list-alert-es", Step(1100, "BS"), es=True, **low),

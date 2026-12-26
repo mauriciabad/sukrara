@@ -363,6 +363,19 @@ static void unheard(bool opening) {
   }
 }
 
+// the time shown and the period begin at the phone's, once: with what was kept, or with the first payload that comes
+static void as_the_phone(void) {
+  const SkPayload *p = now_();
+  if (st.phones || !pb_data()->any || p->v != SK_VERSION) return;
+  st.phones = true;
+  for (unsigned i = 0; i < sizeof s_hours; i++) {
+    if (p->ds.on && p->ds.hours >= s_hours[i]) st.hours = i;
+  }
+  for (int i = 0; i < p->rep_n; i++) {
+    if (p->rep[i].on && p->rep[i].d == p->repD) st.period = i;
+  }
+}
+
 void st_open(bool by_phone) {
   hold_ends();
   memset(&st, 0, sizeof st);
@@ -370,15 +383,7 @@ void st_open(bool by_phone) {
   st.by_phone = by_phone;
   st.since = st_ms();
   if (by_phone) st.guard = GUARD_MS;
-  if (pb_data()->any) {
-    const SkPayload *p = now_();
-    for (unsigned i = 0; i < sizeof s_hours; i++) {
-      if (p->ds.on && p->ds.hours >= s_hours[i]) st.hours = i;
-    }
-    for (int i = 0; i < p->rep_n; i++) {
-      if (p->rep[i].on && p->rep[i].d == p->repD) st.period = i;
-    }
-  }
+  as_the_phone();
   unheard(true);
 }
 
@@ -674,6 +679,7 @@ void st_rang(uint8_t kinds) {
 }
 
 void st_changed(void) {
+  as_the_phone();
   const SkItem *it = its() ? sk_outbox_find(pb_outbox(), st.it.id) : NULL;
   if (it) {
     st.it = *it; // it may wait for something else now

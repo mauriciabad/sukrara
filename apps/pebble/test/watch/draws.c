@@ -22,7 +22,7 @@ int parts(Part *p, int n, int x, int y, int at, int room, int font, GColor c, GC
   return font;
 }
 int partsw(const Part *p, int n, int font) { return 0; }
-int parts_fit(Part *p, int n, int font, int room) { return font; }
+int parts_fit(Part *p, int n, int font, int room, int most) { return font; }
 void parts_at(const Part *p, int n, int x, int y, int at, int font, GColor c, GColor ground, bool own) {
   for (int i = 0; i < n; i++) says(p[i].t);
 }
@@ -46,4 +46,6 @@ void line(int x0, int y0, int x1, int y1, int stroke, GColor c) {}
 void trend(int x, int y, int len, const Value *v, GColor c) {}
 void markc(int kind, int x, int y, int s, GColor c) {}
 void mark(int kind, int x, int y, int s) {}
+void mark_edge(int kind, int x, int y, int s, GColor c) {}
+GFont number_font(uint32_t resource) { return NULL; }
 void icon(int i, int x, int y, int s, GColor c, GColor ground) {}

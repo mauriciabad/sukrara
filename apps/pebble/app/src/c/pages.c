@@ -95,7 +95,12 @@ void screen_now(void) {
   GColor ink = value_ink(), ground = value_field();
   if (view.value) {
     valrow(CX, top + g_bump, f, &view.v, ink, ground);
-    if (n) parts(view.line, n, CX, line_y, AT_MIDDLE, room(line_y), FT, ink, ground, false);
+    static Part line[PARTS];
+    memcpy(line, view.line, sizeof line);
+    if (BIG && !view.v.old && view.v.level == 3) { // here there is room for the whole word
+      snprintf(line[0].t, sizeof line->t, "%s%s", level_word(3, false), strchr(view.line[0].t, ',') ? "," : "");
+    }
+    if (n) parts(line, n, CX, line_y, AT_MIDDLE, room(line_y), FT, ink, ground, false);
   } else {
     txt(fitf(state_words(), FH, room(top)), state_words(), CX, top + (BIG ? 8 : 6), AT_MIDDLE, ink);
     txt(FM, state_when(), CX, top + (BIG ? 38 : 28), AT_MIDDLE, ink);
@@ -250,7 +255,7 @@ void screen_range(void) {
 static const char *number(int i) { // 0 average, 1 GMI, 2 variability
   static char b[SK_WORD];
   if (!i) {
-    sk_text(b, (rep()->avg + 500) / 1000, view.p->unit);
+    sk_text(b, rep()->avg, view.p->unit);
   } else {
     int32_t tenths = ((i == 1 ? rep()->gmi : rep()->cv) + 50) / 100;
     if (i == 1) {

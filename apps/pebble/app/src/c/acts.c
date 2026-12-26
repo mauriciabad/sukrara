@@ -138,9 +138,9 @@ static SCREEN rows_rect(int n, int sel, int top) {
     line_sign(x + s / 2, middle, s, chosen, ink, ground);
     if (down) icon(I_DOWN, W - (BIG ? 12 : 9), y + h - (BIG ? 8 : 7), 9, ink, ground);
     if (up) icon(I_UP, W - (BIG ? 12 : 9), y + (BIG ? 8 : 7), 9, ink, ground);
-    int font = fitf(s_line.title, UP(s_line.off ? FM : FT), W - tx - 3 - (up || down ? 12 : 0));
+    int font = fitf(s_line.title, UP(s_line.off ? FM : FT), W - tx - 3 - (up || (down && !s_line.text[0]) ? 12 : 0));
     txt(font, s_line.title, tx, s_line.text[0] ? middle - (BIG ? 9 : 7) : middle, AT_LEFT, ink);
-    if (s_line.text[0]) txt(fitf(s_line.text, UP(FR), W - tx - 3), s_line.text, tx, middle + (BIG ? 14 : 11), AT_LEFT, ink);
+    if (s_line.text[0]) txt(fitf(s_line.text, UP(FR), W - tx - 3 - (down ? 12 : 0)), s_line.text, tx, middle + (BIG ? 14 : 11), AT_LEFT, ink);
   }
 }
 
@@ -175,12 +175,15 @@ void screen_pen(void) {
   strcpy(amount, amount_text(st.it.k, st.it.pen_a));
   snprintf(b, sizeof b, ROUND && !BIG ? T(YOUR_PEN_LOGGED_S_AT_S_SHORT) : T(YOUR_PEN_LOGGED_S_AT_S), amount, clock_text(st.it.pen_t));
   int h = ROUND ? (BIG ? 46 : 34) : BIG ? 54 : 42, top = ROUND ? CY - (BIG ? 14 : 12) : H - 2 * h;
+  int font = UP(FT); // the same for both
+  for (int i = 0; i < 2; i++) {
+    font = fitf(i ? T(ANOTHER_DOSE_LOG_IT) : T(SAME_DOSE_SKIP_IT), font, ROUND ? room(top + i * h + h / 2) - 8 : W - (BIG ? 18 : 12));
+  }
   for (int i = 0; i < 2; i++) {
     const char *t = i ? T(ANOTHER_DOSE_LOG_IT) : T(SAME_DOSE_SKIP_IT);
     bool chosen = st.pen == i;
     int y = top + i * h;
     if (chosen) rect(0, y, W, h, 0, INK);
-    int font = fitf(t, UP(FT), ROUND ? room(y + h / 2) - 8 : W - (BIG ? 18 : 12));
     txt(font, t, ROUND ? CX : BIG ? 12 : 8, y + h / 2, ROUND ? AT_MIDDLE : AT_LEFT, chosen ? PAPER : INK);
   }
   para(ROUND ? (BIG ? FT : FB) : BIG ? G28B : G18B, b, CX, ROUND ? (BIG ? 38 : 26) : BIG ? 16 : 10, ROUND ? W * 64 / 100 : W - 16, AT_MIDDLE, INK);
@@ -227,7 +230,7 @@ void screen_amount(void) {
   bool same = st_same_kind(k, &near_a, &near_min);
   int y = hold_y + hh + (BIG ? 16 : 12), y2 = ROUND && !BIG ? y : y + (BIG ? 26 : 18); // the small circle has room for one
   int ty = ROUND ? (BIG ? 34 : 24) : BIG ? 16 : 11, s = BIG ? 16 : 12, nx = (ROUND ? CX : x) - (txtw(FB, kind_name(k)) + s + 5) / 2;
-  markc(k, nx + s / 2, ty, s - 2, PBL_IF_COLOR_ELSE(held ? GColorBlack : kcol(k), INK));
+  markc(k, nx + s / 2, ty, s - 2, PBL_IF_COLOR_ELSE(held ? INK : kcol(k), INK));
   if (same) {
     snprintf(b, sizeof b, "%s %s", amount_text(k, near_a * 100), ago_text(near_min, true));
     int bw = txtw(FT, b) + (BIG ? 16 : 12), bh = BIG ? 26 : 18;

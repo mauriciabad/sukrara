@@ -36,6 +36,7 @@ typedef struct {
   uint32_t since;   // when, ms
   uint32_t guard;   // no button counts for this long after it, ms
   uint8_t hours, period;
+  bool phones; // they have been the phone's own
   int8_t sel, rest, pen; // the chosen rows
   Row on;          // the chosen one of the list: rows above it come and go by themselves, and the phone changes their order
   // the amount

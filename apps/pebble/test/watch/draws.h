@@ -6,6 +6,7 @@
 #pragma once
 #include <stdio.h>
 
+typedef void *GFont;
 typedef struct {
   int16_t x, y;
 } GPoint;

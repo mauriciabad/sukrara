@@ -36,6 +36,15 @@ static void says(const char *what, const char *text) {
     case REST:
       screen_rest();
       break;
+    case RANGE:
+      screen_range();
+      break;
+    case AVERAGES:
+      screen_averages();
+      break;
+    case AMOUNT:
+      screen_amount();
+      break;
     default:
       screen_answer();
   }
@@ -518,6 +527,64 @@ static void one_page(void) {
   g_hours = 3;
 }
 
+// The numbers of the contract's own cases, as each screen says them: worked out here from what the contract says of each field (whole,
+// thousandths, per mille), not with the app's code
+static void numbers(void) {
+  int seen = 0;
+  char b[32];
+  for (int i = 0; i < SK_CASES_N; i++) {
+    static SkPayload q;
+    const SkCase *c = &SK_CASES[i];
+    if (c->profile != SK_PROFILE_APP || sk_read(c->b, c->n, c->profile, &q) != SK_OK) continue;
+    watch_empty();
+    memcpy(&watch_clock, c->b + 2, 4);
+    opens(false);
+    watch_gets((WatchPart[]){{SK_KEY_PAYLOAD, c->b, c->n}}, 1);
+    runs(50);
+    if (st_top() == ALERT) {
+      runs(1100);
+      presses("B");
+    }
+    if (q.ranges_n && q.ranges[0].on && st_top() == NOW && !q.pump.on && st_reading()->last) { // beside the last treatment
+      snprintf(b, sizeof b, "%d%%", (int)q.ranges[0].pct);
+      says("Now: today's time in range", b);
+    }
+    presses("DDD");
+    for (int k = 0; k < q.rep_n; k++, presses("S")) {
+      const SkRep *r = &q.rep[st.period];
+      if (!r->on) continue;
+      seen++;
+      snprintf(b, sizeof b, q.unit ? "|%.1f" : "|%.0f", r->avg / (q.unit ? 18.0182 : 1.0));
+      says("the average", b);
+      snprintf(b, sizeof b, "|%.1f%%", r->gmi / 1000.0);
+      says("the GMI", b);
+      snprintf(b, sizeof b, "|%.0f%%", r->cv / 1000.0);
+      says("the variability", b);
+    }
+    presses("U");
+    for (int k = 0; k < q.rep_n; k++, presses("S")) {
+      const SkRep *r = &q.rep[st.period];
+      if (!r->on || !r->b_n) continue;
+      int below = (r->b[0] + r->b[1] + 5) / 10, above = (r->b[4] + r->b[5] + 5) / 10;
+      snprintf(b, sizeof b, "|%d%%", above);
+      says("above range", b);
+      snprintf(b, sizeof b, "|%d%%", below);
+      says("below range", b);
+      snprintf(b, sizeof b, "|%d", 100 - above - below);
+      says("in range", b);
+    }
+    if (!q.log.on || !q.log.rapid.usual_n) continue;
+    presses("UUS");
+    chooses(ROW_KIND);
+    while (st.on.i != SK_ENTRY_K_RAPID) presses("D");
+    presses("S");
+    snprintf(b, sizeof b, "|%g", q.log.rapid.usual[0] / 100 / 10.0); // the watch logs tenths
+    says("the first usual amount", b);
+  }
+  is("the cases have periods to look at", seen > 3, true);
+  watch_empty();
+}
+
 int main(void) {
   s_n = sk_keyed(s_p);
   memcpy(&watch_clock, s_p + 2, 4);
@@ -529,6 +596,10 @@ int main(void) {
   ON("nothing has come: Select shows the address", QR);
   presses("B");
   payload(NULL);
+  static const uint8_t windows[] = {3, 6, 12, 24};
+  const SkPayload *phone = &pb_data()->payload;
+  is("the first payload brings the phone's own time shown", windows[st.hours], phone->ds.hours);
+  is("and its period", phone->rep[st.period].d, phone->repD);
   presses("DDDD");
   ON("four screens, the last stays", AVERAGES);
   presses("UU");
@@ -536,6 +607,9 @@ int main(void) {
   int hours = st.hours;
   presses("S");
   is("Select: another window", st.hours != hours, true);
+  hours = st.hours;
+  payload(NULL);
+  is("the next payload leaves what they chose", st.hours, hours);
   presses("BB");
   is("Back leaves", st.exit, true);
 
@@ -637,6 +711,11 @@ int main(void) {
   is("and unmuted", st_top() == DONE && st.it.act == SK_MUTE_DO_UNMUTE, true);
   presses("B");
 
+  numbers();
+  memcpy(&watch_clock, s_p + 2, 4);
+  watch_clock += 60;
+  opens(false);
+  payload(NULL);
   holds();
   lost_answers();
   not_done_is_said();
@@ -695,7 +774,7 @@ int main(void) {
     presses("S");
     is("it stands first, and the row after it is chosen", row_of(ROW_ALERT) == 0 && st.sel == 1, true);
     says("by its reason", "Very low");
-    presses("US");
+    presses("UUS");
     ON("opened again", ALERT);
     presses("SBB");
     ON("the rest of it too, and back", LIST);

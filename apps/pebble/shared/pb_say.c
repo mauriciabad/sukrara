@@ -26,13 +26,6 @@ char *decimals(char *s) {
   return s;
 }
 
-// whether the line under the glucose says it short: the app on a large screen has room for all of it
-#if SK_PROFILES & 2 && PBL_DISPLAY_WIDTH >= 200
-#define SHORT false
-#else
-#define SHORT true
-#endif
-
 const char *level_word(int level, bool small) {
   static const uint8_t w[] = {SK_W_VERY_LOW, SK_W_LOW, 0, SK_W_HIGH, SK_W_VERY_HIGH, SK_W_EXTREMELY_HIGH};
   return level ? sk_word(level == 3 && small ? SK_W_EXTREMELY_HIGH_SHORT : w[level + 2]) : "";
@@ -98,7 +91,7 @@ int status(Part *p, const SkPayload *x, const SkReading *r, uint16_t rings) {
     duration(a->t, sizeof a->t, r->age_s / 60, true);
     return n;
   }
-  const char *is = level ? level_word(level, SHORT) : r->arrow && r->doubled ? sk_word(r->band < 0 ? SK_W_FALLING_FAST : SK_W_RISING_FAST) : ringing_word(rings);
+  const char *is = level ? level_word(level, true) : r->arrow && r->doubled ? sk_word(r->band < 0 ? SK_W_FALLING_FAST : SK_W_RISING_FAST) : ringing_word(rings);
   if (is) say(add(p, &n, rings ? I_BELL : -1, -1), is);
   muted(p, &n, r, level);
   if (r->age_s >= 120) {

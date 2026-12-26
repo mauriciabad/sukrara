@@ -234,7 +234,7 @@ static __attribute__((noinline)) void graph_marks(int left, bool amounts, int ho
     } else {
       last = x;
     }
-    disc(x, y, s / 2 + 2, PAPER);
+    mark_edge(t->k[i], x, y, s, PAPER);
     mark(t->k[i], x, y, s);
     if (!amounts) continue;
     const char *b = amount_text(t->k[i], t->a[i]);
