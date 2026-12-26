@@ -493,6 +493,9 @@ final class WindowCoordinator {
                     return PumpList.near(model.pump.boluses, t: rapid.t)
                 },
                 voice: dictation(), noVoice: noVoice,
+                ringing: { [weak model] in
+                    Set(model?.alerts?.ui.active.values.filter { $0.quiet == nil }.map(\.kind.rawValue) ?? [])
+                },
                 save: { [weak self] entries, close in
                     guard let self else { return }
                     Task { await self.treatments.add(entries) }
