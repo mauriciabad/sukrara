@@ -144,7 +144,10 @@ class TreatmentsModule(
         val all = runCatching { repository.since(clock.now().minus(USUAL)).first() }.getOrDefault(emptyList()).filter { !it.deleted }
 
         fun of(kind: TreatmentKind) = all.filter { it.kind == kind }.map { it.amount }
-        return UsualAmounts(of(TreatmentKind.RapidInsulin), of(TreatmentKind.LongInsulin), of(TreatmentKind.Carbs))
+        // whoever this logs for is on a pump: none of their units is long-acting
+        val ownPump = runCatching { GraphSettings.usesPump(settings).first() }.getOrDefault(false) && glucose.value.spec?.theirs != true
+        val takesLong = pump.value.source == null && !ownPump
+        return UsualAmounts(of(TreatmentKind.RapidInsulin), of(TreatmentKind.LongInsulin), of(TreatmentKind.Carbs), takesLong)
     }
 
     /** The person's glucose ranges (the tile says the value's range in words, as the card shows it). */

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.assistants.OddAmount
 import app.mauri.sukrara.core.model.assistants.UsualAmounts
 import app.mauri.sukrara.core.model.assistants.Why
 import app.mauri.sukrara.designsystem.form.Moment
@@ -22,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -136,6 +138,7 @@ class VoiceInputTest {
     private val form = TreatmentFormState()
     private var usual = UsualAmounts()
     private val on = VoiceChoice(VoiceLanguage.Spanish, VoiceHears.Phone)
+    private var now = Instant.parse("2026-06-15T17:00:00Z")
 
     private fun TestScope.voice(
         choice: VoiceChoice = on,
@@ -146,7 +149,7 @@ class VoiceInputTest {
         backgroundScope,
         { form },
         host,
-        { Instant.parse("2026-06-15T17:00:00Z") },
+        { now },
         ZoneOffset.UTC,
         locales,
         locales.first(),
@@ -164,6 +167,11 @@ class VoiceInputTest {
         runCurrent()
         assertFalse(v.listening)
     }
+
+    private val amounts get() = listOf(form.rapid, form.long, form.carbs)
+    private val VoiceInput.why get() = result?.said?.unclear?.why
+
+    private fun marks(v: VoiceInput) = v.result!!.odd.map { it.kind to it.odd }
 
     @Test fun oneSentenceFillsInSeveralTreatments() =
         runTest {
@@ -184,11 +192,29 @@ class VoiceInputTest {
 
     @Test fun whatIsSaidTakesTheFieldAndLeavesTheOthers() =
         runTest {
-            form.rapid = "7"
             form.carbs = "30"
             form.note = "Pasta"
             say(voice(), "6 de rápida")
             assertEquals(listOf("6", "30", "Pasta"), listOf(form.rapid, form.carbs, form.note))
+        }
+
+    /** *18 de lenta* is a sentence, *18 de lenta y 4* isn't yet, *… de rápida* is again: no field fills, empties and fills again. */
+    @Test fun whileSomebodySpeaksOnlyTheWordsComeAndGo() =
+        runTest {
+            form.carbs = "30"
+            val v = voice()
+            v.tap()
+            runCurrent()
+            ears.hear(Heard.Ready)
+            for (words in listOf("18 de lenta", "18 de lenta y 4", "18 de lenta y 4 de rápida", "18 de lenta y 14 de rápida")) {
+                ears.hear(Heard.Words(words))
+                runCurrent()
+                assertEquals(words, v.words)
+                assertEquals(words, listOf("", "", "30"), amounts)
+            }
+            ears.hear(Heard.Ended, Heard.Said(listOf("18 de lenta y 4 de rápida")))
+            runCurrent()
+            assertEquals(listOf("4", "18", "30"), amounts)
         }
 
     @Test fun theNextSentenceCorrects() =
@@ -198,6 +224,8 @@ class VoiceInputTest {
             say(v, "ay perdón, quería decir 9 unidades")
             assertEquals("9", form.rapid)
             assertTrue(v.result!!.said!!.corrects)
+            // nothing is known of what they take: which insulin it is was only said before
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.Kind), marks(v))
         }
 
     /** *No, 18 de lenta* after a rapid 18: the same dose, of the other insulin. Two would be saved else. */
@@ -210,49 +238,75 @@ class VoiceInputTest {
             assertEquals(listOf(NewEntry(TreatmentKind.LongInsulin, 18.0)), form.entries)
         }
 
-    @Test fun whatIsNotUnderstoodIsSaidAndTheRestFilledIn() =
+    /** Nothing of it is filled in, what was there stays with its times, and the words nobody understood are given back. */
+    @Test fun aSentenceThatIsNotUnderstoodLeavesTheFormAsItWas() =
         runTest {
             val v = voice()
+            say(v, "5 de rápida ahora y 18 de lenta hace una hora")
+            form.note = "Pasta"
+            val sentences =
+                mapOf(
+                    "100 gramos de pasta y 6 de rápida" to Why.Unknown,
+                    "¿me pongo 9 de rápida?" to Why.Unknown,
+                    "30 gramos de hidratos y 6" to Why.Kind,
+                    "6 de rápida" to Why.Twice,
+                    "no, eran 9" to Why.Correction,
+                    "150 gramos de hidratos y 120 de rápida" to Why.Limit,
+                    "" to Why.Nothing,
+                )
+            for ((sentence, why) in sentences) {
+                say(v, sentence)
+                assertEquals(sentence, why, v.why)
+                assertFalse(sentence, v.result!!.changed)
+                assertEquals(sentence, listOf("5", "18", ""), amounts)
+                assertEquals(sentence, Moment.Now to mapOf(TreatmentKind.LongInsulin to Moment.Ago(60)), form.moment to form.own.toMap())
+                assertEquals(sentence, "Pasta", form.note)
+                assertEquals(sentence, true to false, host.listening[host.listening.lastIndex - 1])
+                assertEquals(sentence, false to false, host.listening.last())
+            }
             say(v, "100 gramos de pasta y 6 de rápida")
-            assertEquals(listOf("6", ""), listOf(form.rapid, form.carbs))
-            assertEquals(
-                Why.FoodWeight,
-                v.result
-                    ?.said
-                    ?.unclear
-                    ?.why,
-            )
-            say(v, "¿me pongo 9 de rápida?")
-            assertEquals("6", form.rapid)
-            assertEquals(false, host.listening.last().second)
+            assertEquals("pasta y 6 de rápida", v.result!!.said!!.unclear!!.words)
         }
 
-    @Test fun aLaterReadingHelpsOnlyWhereAWordWasMisheard() =
+    @Test fun aLaterReadingHelpsOnlyWhereANumberWasMisheard() =
         runTest {
             val v = voice()
-            say(v, "30 gramos de hidratos y Zico de rápida", "30 gramos de hidratos y 5 de rápida")
-            assertEquals(listOf("5", "30"), listOf(form.rapid, form.carbs))
-            assertEquals("30 gramos de hidratos y 5 de rápida", v.result?.words)
-            form.fill(TreatmentFormState())
-            // a no is never read away
-            say(v, "no me he puesto los 9 de rápida", "me he puesto los 9 de rápida")
-            assertEquals("", form.rapid)
-            assertEquals(
-                Why.Denied,
-                v.result
-                    ?.said
-                    ?.unclear
-                    ?.why,
-            )
+            say(v, "30 gramos de hidratos y Zico de rápida", "treinta gramos de hidratos y 5 de rápida")
+            assertEquals(listOf("5", "", "30"), amounts)
+            assertEquals("treinta gramos de hidratos y 5 de rápida", v.result?.words)
         }
 
-    /** The number heard first stands: *18* never becomes an *8* because that reading is the clear one. */
-    @Test fun aLaterReadingWithAnotherNumberIsNotTaken() =
+    /**
+     * That a later reading is a command is no proof that it was said: it never changes a number, a kind or a *no* that was heard, and
+     * never leaves one out.
+     */
+    @Test fun aLaterReadingThatSaysAnythingElseIsNotTaken() =
         runTest {
             val v = voice()
-            say(v, "18 de rapita", "8 de rápida")
-            assertEquals("18 de rapita", v.result?.words)
-            assertFalse(form.rapid == "8")
+            val readings =
+                listOf(
+                    // another number, in digits and in words
+                    "18 de rapita" to "8 de rápida",
+                    "siete de rapita" to "seis de rápida",
+                    "4.55 de rápida" to "4 de rápida",
+                    "treinta gramos y Zico de rápida" to "trece gramos y 5 de rápida",
+                    // the kind: a brand that was lost is no rapid insulin
+                    "20 de Tokio" to "20 de rápida",
+                    "6 de lenta y Zico" to "6 de lenta y 5 de rápida",
+                    // a kind or an amount left out
+                    "6 de rápida y lenta" to "6 de rápida",
+                    "6 de rápida y Zico de lenta" to "6 de rápida",
+                    // a no
+                    "no me he puesto los 9 de rápida" to "me he puesto los 9 de rápida",
+                    "me he puesto no de rápida" to "me he puesto 9 de rápida",
+                    // understood, and it asks
+                    "6 de rápida y 18" to "6 de rápida y 18 de lenta",
+                )
+            for ((first, later) in readings) {
+                say(v, first, later)
+                assertEquals(first, listOf("", "", ""), amounts)
+                assertEquals(first, v.result?.words)
+            }
         }
 
     @Test fun anAmountThatIsNotTheUsualOneIsFilledInAndMarked() =
@@ -261,47 +315,152 @@ class VoiceInputTest {
             val v = voice()
             say(v, "18 de rápida", "8 de rápida")
             assertEquals("18", form.rapid)
-            assertEquals(
-                Why.Odd,
-                v.result
-                    ?.said
-                    ?.unclear
-                    ?.why,
-            )
+            assertEquals(Why.Odd, v.why)
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.OtherInsulin), marks(v))
+        }
+
+    /** A warning is about an amount in the form: it is there as long as that is, whatever is said next, and nobody has to remember it. */
+    @Test fun aWarningStaysWhileItsAmountDoes() =
+        runTest {
+            usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0))
+            val v = voice()
+            say(v, "18 de rápida")
+            say(v, "45 gramos de hidratos")
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.OtherInsulin), marks(v))
+            say(v, "hola")
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.OtherInsulin), marks(v))
+            say(v, "no, 18 de lenta")
+            assertEquals(listOf("", "18", "45"), amounts)
+            assertEquals(emptyList<Any>(), marks(v))
+        }
+
+    /** A pump gives no long-acting, so an amount alone is always the rapid one, and isn't marked for ever. */
+    @Test fun onAPumpUnitsAloneAreNotMarked() =
+        runTest {
+            usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0))
+            val v = voice()
+            say(v, "6 unidades")
+            assertEquals(listOf(TreatmentKind.RapidInsulin to OddAmount.Kind), marks(v))
+            form.fill(TreatmentFormState())
+            usual = usual.copy(takesLong = false)
+            say(v, "6 unidades")
+            assertEquals("6", form.rapid)
+            assertEquals(emptyList<Any>(), marks(v))
         }
 
     /** Both stay in the form, each with its own time: the button's is for the one said without, or now. */
     @Test fun twoTimesInOneSentenceStayWithTheirTreatments() =
         runTest {
             val v = voice()
-            say(v, "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say(v, "he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             assertEquals(listOf("5", "50"), listOf(form.rapid, form.carbs))
             assertEquals(Moment.Now, form.moment)
             assertEquals(mapOf(TreatmentKind.Carbs to Moment.Ago(60)), form.own.toMap())
             assertEquals(emptyList<VoiceFail>(), listOfNotNull(v.result?.fail))
         }
 
-    /** *Now* is now, whatever stood there before was: an hour ago by another sentence, or in a kept draft. */
-    @Test fun whatIsSaidWithoutATimeHappensNow() =
+    /** *Ahora* is now, whatever stood there before was: an hour ago by another sentence, or in a kept draft. */
+    @Test fun nowIsNowWhateverTimeTheFormHas() =
         runTest {
             val v = voice()
-            say(v, "me he puesto 6 hace una hora")
+            say(v, "18 de lenta hace una hora")
             assertEquals(Moment.Ago(60), form.moment)
-            say(v, "he comido 30 gramos de hidratos")
+            say(v, "5 de rápida ahora")
+            assertEquals(listOf("5", "18", ""), amounts)
             assertEquals(Moment.Ago(60), form.moment)
+            assertEquals(mapOf(TreatmentKind.RapidInsulin to Moment.Now), form.own.toMap())
+            form.fill(TreatmentFormState(rapid = "6", moment = Moment.At(LocalDate.of(2026, 6, 15), 485)))
+            say(v, "acabo de comer 30 gramos")
             assertEquals(mapOf(TreatmentKind.Carbs to Moment.Now), form.own.toMap())
-            form.fill(TreatmentFormState())
-            say(v, "me he puesto 6 hace una hora")
-            say(v, "me he puesto 8")
-            assertEquals("8", form.rapid)
+        }
+
+    @Test fun noNowPutsTheTimeButtonBackToNow() =
+        runTest {
+            val v = voice()
+            say(v, "6 de rápida hace una hora")
+            assertTrue(v.result!!.moved)
+            say(v, "no, ahora")
+            assertEquals("6", form.rapid)
             assertEquals(Moment.Now, form.moment)
+            assertTrue(form.own.isEmpty())
+            assertTrue(v.result!!.moved)
+        }
+
+    /** Without a time it is as typed: the form's, on the button in sight. Nobody guesses whether *y 45 gramos* was an hour ago too. */
+    @Test fun whatIsSaidWithoutATimeTakesTheForms() =
+        runTest {
+            val v = voice()
+            say(v, "6 de rápida hace una hora")
+            say(v, "y 45 gramos de hidratos")
+            assertEquals(listOf("6", "", "45"), amounts)
+            assertEquals(Moment.Ago(60), form.moment)
+            assertTrue(form.own.isEmpty())
+            assertFalse(v.result!!.moved)
+        }
+
+    /** The button is for what is typed next, so it says *Now* whichever of the two was said first. */
+    @Test fun ofTwoTimesTheButtonSaysNow() =
+        runTest {
+            for (sentence in listOf("5 de rápida ahora y 18 de lenta hace una hora", "18 de lenta hace una hora y 5 de rápida ahora")) {
+                form.fill(TreatmentFormState())
+                say(voice(), sentence)
+                assertEquals(sentence, Moment.Now, form.moment)
+                assertEquals(sentence, mapOf(TreatmentKind.LongInsulin to Moment.Ago(60)), form.own.toMap())
+            }
+        }
+
+    /** *No, 5 de lenta* is about the dose an hour ago: the right insulin has its time, not the form's. */
+    @Test fun aCorrectedKindKeepsItsTime() =
+        runTest {
+            val v = voice()
+            say(v, "5 de rápida hace una hora y 45 gramos de hidratos ahora")
+            assertEquals(mapOf(TreatmentKind.RapidInsulin to Moment.Ago(60)), form.own.toMap())
+            say(v, "no, 5 de lenta")
+            assertEquals(listOf("", "5", "45"), amounts)
+            assertEquals(Moment.Now to mapOf(TreatmentKind.LongInsulin to Moment.Ago(60)), form.moment to form.own.toMap())
+            // and an hour ago for both of them, which have two times: which one?
+            say(v, "no, hace una hora")
+            assertEquals(Why.Correction, v.why)
+        }
+
+    /** A dinner told the next morning was yesterday's. */
+    @Test fun aTimeCanBeYesterdays() =
+        runTest {
+            now = Instant.parse("2026-06-15T08:30:00Z")
+            say(voice(), "he cenado 60 gramos a las 9")
+            assertEquals("60", form.carbs)
+            assertEquals(Moment.At(LocalDate.of(2026, 6, 14), 21 * 60), form.moment)
+            assertEquals(Instant.parse("2026-06-14T21:00:00Z"), form.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
+        }
+
+    /** Nothing is left that the hour was about: what comes next isn't an hour ago. */
+    @Test fun allTakenAwayTheTimeIsNowAgain() =
+        runTest {
+            val v = voice()
+            say(v, "6 de rápida y 18 de lenta hace una hora")
+            say(v, "bórralo todo")
+            assertEquals(listOf("", "", ""), amounts)
+            assertEquals(Moment.Now, form.moment)
+            assertTrue(v.result!!.changed)
+        }
+
+    /** Its field was emptied by hand: the next amount there isn't an hour ago, nor may its warning come back. */
+    @Test fun anEmptiedFieldLeavesNoTimeBehind() =
+        runTest {
+            val v = voice()
+            say(v, "5 de rápida ahora y 18 de lenta hace una hora")
+            form.long = ""
+            v.typed()
+            say(v, "20 de lenta")
+            assertEquals(listOf("5", "20", ""), amounts)
+            assertTrue(form.own.isEmpty())
         }
 
     /** Picked by hand, the time on the button is meant for what is said next. */
     @Test fun theTimePickedByHandIsForWhatIsSaidNext() =
         runTest {
             form.moment = Moment.Ago(20)
-            say(voice(), "me he puesto 6")
+            say(voice(), "6 de rápida")
             assertEquals(Moment.Ago(20), form.moment)
             assertTrue(form.own.isEmpty())
         }
@@ -340,7 +499,7 @@ class VoiceInputTest {
 
     @Test fun oneTimeForAllThatWasSaidIsTheButtons() =
         runTest {
-            say(voice(), "hace veinte minutos me he puesto 6 y 45 gramos")
+            say(voice(), "hace veinte minutos me he puesto 6 de rápida y 45 gramos")
             assertEquals(Moment.Ago(20), form.moment)
             assertTrue(form.own.isEmpty())
         }
@@ -349,14 +508,14 @@ class VoiceInputTest {
     @Test fun aTimeSaidMovesOnlyWhatWasSaid() =
         runTest {
             form.carbs = "30"
-            say(voice(), "me he puesto 6 hace una hora y cuarto")
+            say(voice(), "6 de rápida hace una hora y cuarto")
             assertEquals(Moment.Now, form.moment)
             assertEquals(mapOf(TreatmentKind.RapidInsulin to Moment.Ago(75)), form.own.toMap())
         }
 
     @Test fun anAmountChangedByHandKeepsItsTimeAndTheButtonEndsIt() =
         runTest {
-            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             form.carbs = ""
             form.carbs = "55"
             assertEquals(Moment.Ago(60), form.own[TreatmentKind.Carbs])
@@ -369,7 +528,7 @@ class VoiceInputTest {
 
     @Test fun anotherTimeOnTheButtonIsForAll() =
         runTest {
-            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             form.moment = Moment.Ago(10)
             assertTrue(form.oneTime(picked = false))
             assertTrue(form.own.isEmpty())
@@ -391,7 +550,7 @@ class VoiceInputTest {
     /** A phone that kept it over the lock screen, or couldn't store it, offers each with its own time again. */
     @Test fun aKeptFormKeepsEachOnesTime() =
         runTest {
-            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say(voice(), "he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             val now = Instant.parse("2026-06-15T17:00:00Z")
             val kept = TreatmentDraft.of(form, now, ZoneOffset.UTC)!!.form(ZoneOffset.UTC)
             assertEquals(now.minusSeconds(3600), kept.at(TreatmentKind.Carbs, now, ZoneOffset.UTC))
@@ -523,6 +682,20 @@ class VoiceInputTest {
             assertNull(v.result)
         }
 
+    /** The form is as it was before that tap, so what is said of it is too, a warning above all. */
+    @Test fun cancelledWhatWasSaidOfTheFormIsThereAgain() =
+        runTest {
+            usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0))
+            val v = voice()
+            say(v, "18 de rápida")
+            val warned = v.result
+            v.tap()
+            runCurrent()
+            assertNull(v.result)
+            v.cancel()
+            assertEquals(warned, v.result)
+        }
+
     /** The recogniser could keep the alert's sound away. Half a sentence fills in nothing: *diecio…* is no 10. */
     @Test fun anAlertEndsTheListeningAndTheWordsSoFarFillInNothing() =
         runTest {
@@ -618,17 +791,51 @@ class VoiceInputTest {
             val v = voice()
             say(v, "100 gramos de pasta y 6 de rápida")
             v.typed()
-            assertEquals(
-                Why.FoodWeight,
-                v.result
-                    ?.said
-                    ?.unclear
-                    ?.why,
-            )
+            assertEquals(Why.Unknown, v.why)
             form.carbs = "60"
             v.typed()
             assertNull(v.result)
-            assertEquals(listOf("6", "60"), listOf(form.rapid, form.carbs))
+        }
+
+    /** *Guárdalo* saves nothing, and somebody who isn't looking would think it did: that is said, in each language. */
+    @Test fun anOrderToSaveIsAnsweredThatNothingIsSaved() =
+        runTest {
+            val v = voice()
+            say(v, "6 de rápida")
+            assertFalse(v.result!!.unsaved)
+            // alone, over what is there: no example of what else to say
+            for (order in listOf("guárdalo", "Guárdalo.", "vale, guárdalo", "guardar")) {
+                say(v, order)
+                assertTrue(order, v.result!!.unsaved)
+                assertEquals(order, "6", form.rapid)
+            }
+            val sentences =
+                mapOf(
+                    VoiceLanguage.Spanish to "18 de lenta, guárdalo",
+                    VoiceLanguage.Catalan to "18 de lenta, guarda-ho",
+                    VoiceLanguage.English to "18 long, save it",
+                )
+            for ((language, sentence) in sentences) {
+                form.fill(TreatmentFormState())
+                val other = voice(VoiceChoice(language, VoiceHears.Service))
+                say(other, sentence)
+                assertEquals(sentence, "18", form.long)
+                assertTrue(sentence, other.result!!.unsaved)
+            }
+        }
+
+    /** There *Save* can't be pressed, or something wasn't understood: that is what there is to say. */
+    @Test fun anOrderToSaveOverNothingIsNoAnswer() =
+        runTest {
+            val v = voice()
+            for (sentence in listOf("guárdalo", "me pongo 10 unidades, guárdalo", "bórralo todo", "6 de rápida y guárdalo")) {
+                say(v, sentence)
+                assertFalse(sentence, v.result!!.unsaved || form.hasInput)
+            }
+            form.carbs = "30"
+            say(v, "6 de Tokio, guárdalo")
+            assertFalse(v.result!!.unsaved)
+            assertEquals(Why.Unknown, v.why)
         }
 
     @Test fun onlyWhoHeardItIsNamed() =

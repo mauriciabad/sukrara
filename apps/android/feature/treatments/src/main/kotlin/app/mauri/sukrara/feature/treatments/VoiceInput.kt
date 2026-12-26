@@ -23,6 +23,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -43,6 +44,12 @@ data class VoiceResult(
     /** Who heard it, by name; null = this phone. */
     val service: String? = null,
     val language: VoiceLanguage = VoiceLanguage.English,
+    /** The amounts in the form that deserve a second look: this sentence's, and an earlier one's while they stand. */
+    val odd: List<SaidTreatment> = emptyList(),
+    /** It moved the form's time. */
+    val moved: Boolean = false,
+    /** It ended with *guárdalo* and the form has something to save: only the press does it, and that is said. */
+    val unsaved: Boolean = false,
 ) {
     /** The kinds whose fields it changed. */
     val put: Set<TreatmentKind> get() = said?.let { s -> s.treatments.map { it.kind }.toSet() + s.removes }.orEmpty()
@@ -80,8 +87,8 @@ interface VoiceHost {
 
 /**
  * The microphone of the treatment form (#200): the person says what they took, the phone turns it into words ([Ears]), the
- * rules read them ([TreatmentSentence]) and [form] fills in. *Save* stays a press: nothing said is logged by itself. What
- * wasn't understood is said, with the words as they were heard, and what was is filled in all the same.
+ * rules read them ([TreatmentSentence]) and [form] fills in, once the sentence is over: while somebody speaks only the words come and
+ * go. *Save* stays a press: nothing said is logged by itself. A sentence that isn't understood leaves the form as it was, and why is said.
  *
  * The first tap opens [options]: what it does, the language, and who hears the voice; only then Android asks for the
  * microphone. From then on a tap listens at once.
@@ -150,7 +157,10 @@ class VoiceInput(
     private var filledAt: Instant? = null
 
     /** The amounts right after the last sentence: other ones are the person's own ([typed]). */
-    private var filledIn: List<SaidTreatment>? = null
+    private var filledIn: Map<TreatmentKind, Double> = emptyMap()
+
+    /** What the box said before this listening: it is there again if nothing comes of it ([cancel]). */
+    private var before: VoiceResult? = null
 
     /** Who was asked and couldn't, and why; until the dialog closes. */
     private val couldNot = mutableStateMapOf<Pair<VoiceLanguage, VoiceHears>, VoiceFail>()
@@ -163,13 +173,15 @@ class VoiceInput(
      * saved, or the second of two quick taps on the other side's *Save* would save it.
      */
     fun shown() {
-        if (filledAt == null || form().said().isEmpty()) return
+        if (filledAt == null || form().amounts().isEmpty()) return
         filledAt = now()
-        seen.clear()
+        refilled()
     }
 
-    /** The kinds that were said, those whose field is in sight, and those that were since they were filled in. */
-    private val spoken = mutableSetOf<TreatmentKind>()
+    /** Amounts came into the form by themselves (a sentence, a kept draft): each has to be in sight before it is saved ([hidden]). */
+    fun refilled() = seen.clear()
+
+    /** The kinds whose field is in sight, and those that were since the form last filled in by itself. */
     private val inSight = mutableSetOf<TreatmentKind>()
     private val seen = mutableSetOf<TreatmentKind>()
 
@@ -182,9 +194,12 @@ class VoiceInput(
         if (visible) seen += kind
     }
 
-    /** A spoken amount that was never in sight: *Save* brings it there instead, and it has to be seen before the next press. */
+    /**
+     * An amount that was never in sight: *Save* brings it there instead, and it has to be seen before the next press. Whoever put it
+     * there: a turned phone or a kept draft doesn't know any more what was said, and a typed one was seen.
+     */
     fun hidden(): TreatmentKind? {
-        val kind = form().said().map { it.kind }.firstOrNull { it in spoken && it !in seen && it !in inSight } ?: return null
+        val kind = form().amounts().keys.firstOrNull { it !in seen && it !in inSight } ?: return null
         seen += kind
         filledAt = now()
         return kind
@@ -229,11 +244,12 @@ class VoiceInput(
         look()
     }
 
-    /** Out of [options], or out of listening with nothing filled in. */
+    /** Out of [options], or out of listening with nothing filled in: the form and what is said of it are as they were. */
     fun cancel() {
         asking?.cancel()
         if (options) asChosen()
         leaveOptions()
+        if (listening) result = before
         stopped(filled = false)
     }
 
@@ -245,7 +261,7 @@ class VoiceInput(
 
     /** An amount was changed by hand after the last sentence: what was said about that sentence is over. */
     fun typed() {
-        if (result != null && !listening && form().said() != filledIn.orEmpty()) result = null
+        if (result != null && !listening && form().amounts() != filledIn) result = null
     }
 
     fun pick(to: VoiceLanguage) {
@@ -324,7 +340,10 @@ class VoiceInput(
     private fun failed(
         why: VoiceFail,
         heard: String = "",
-    ) = VoiceResult(heard, fail = why, service = service(), language = language).also { filledIn = form().said() }
+    ) = VoiceResult(heard, fail = why, service = service(), language = language, odd = stillOdd()).also { filledIn = form().amounts() }
+
+    /** The warnings of earlier sentences, while the amount they are about stands. */
+    private fun stillOdd(): List<SaidTreatment> = before?.odd.orEmpty().filter { form().amounts()[it.kind] == it.amount }
 
     private suspend fun offered(): VoiceOffer =
         ears.offer(tag()).also {
@@ -355,6 +374,7 @@ class VoiceInput(
     /** [ask]: whether who was chosen can still hear, first; the box says *One moment…* meanwhile. */
     private fun listen(ask: Boolean = false) {
         asking?.cancel()
+        before = result
         if (waits) {
             leaveOptions()
             result = failed(VoiceFail.Alert)
@@ -373,6 +393,7 @@ class VoiceInput(
         job =
             scope.launch {
                 if (ask && !offered().can(hears)) {
+                    result = before
                     stopped(filled = false)
                     open()
                     return@launch
@@ -413,13 +434,19 @@ class VoiceInput(
         when (last) {
             is Heard.Said -> {
                 val read = read(last.readings)
-                result = read
+                val time = form().moment
                 form().take(read.said, app)
-                filledIn = form().said()
+                filledIn = form().amounts()
+                val fresh = read.said?.treatments.orEmpty()
+                result =
+                    read.copy(
+                        odd = stillOdd().filter { old -> fresh.none { it.kind == old.kind } } + fresh.filter { it.odd != null },
+                        moved = form().moment != time,
+                        unsaved = form().entries?.isNotEmpty() == true && SaveOrder.isIn(read),
+                    )
                 if (read.changed) {
                     filledAt = now()
-                    spoken += read.put
-                    seen.clear()
+                    refilled()
                 }
                 stopped(filled = read.changed)
             }
@@ -427,6 +454,7 @@ class VoiceInput(
             is Heard.Failed -> {
                 stopped(filled = false)
                 if (last.why == VoiceFail.NotAllowed || last.why == VoiceFail.NoLanguage) {
+                    result = before
                     couldNot[language to hears] = last.why
                     open()
                 } else {
@@ -448,43 +476,42 @@ class VoiceInput(
     }
 
     /**
-     * The likeliest reading, unless the rules find no treatment there where they understand a later one whole: a word misheard
-     * (*Zico de rápida*) has its right reading further down. A no, a question or a plan is never read away, and neither is an
-     * amount: a later reading that has another number where the first one heard one (*18 de rapita*, *8 de rápida*) is not taken.
+     * The likeliest reading. Where the rules stop at a word that nobody knows, a later reading may have heard a number there (*Zico de
+     * rápida*, *5 de rápida*): it is taken when that is all that differs. That another reading is a command is no proof that it was said,
+     * so it never changes nor leaves out a number, a kind or a *no* that was heard.
      */
     private suspend fun read(readings: List<String>): VoiceResult {
         val at = LocalDateTime.ofInstant(now(), zone)
         val known = usual()
         currentCoroutineContext().ensureActive()
         val before = form().said()
-        val all =
-            readings.map {
-                VoiceResult(it, TreatmentSentence.read(it, language.id, at, known, before), service = service(), language = language)
-            }
-        val first = all.first()
-        if (first.said?.unclear?.why !in MISHEARD) return first
-        val heard = numbers(first.words)
-        val amounts =
-            first.said
-                ?.treatments
-                .orEmpty()
-                .map { it.kind to it.amount }
-        return all.firstOrNull { later ->
-            val why = later.said?.unclear?.why
-            (why == null || why == Why.Odd) && numbers(later.words).containsAll(heard) &&
-                later.said
-                    ?.treatments
-                    .orEmpty()
-                    .map { it.kind to it.amount }
-                    .containsAll(amounts)
+
+        fun said(text: String) = TreatmentSentence.read(text, language.id, at, known, before)
+
+        fun result(text: String) = VoiceResult(text, said(text), service = service(), language = language)
+        val first = result(readings.first())
+        val unclear = first.said?.unclear
+        if (unclear?.why != Why.Unknown) return first
+
+        // *5* and *cinco* are the same amount; any other word is its letters
+        fun meaning(word: String): Any =
+            TreatmentSentence.read("$word ${language.units}", language.id, at).treatments.singleOrNull()?.amount ?: word.lowercase()
+        val heard = first.words.pieces()
+        val stuck = heard.size - unclear.words.pieces().size
+        val all = heard.map(::meaning)
+        val word = all.getOrNull(stuck) as? String ?: return first
+        if (word == "no" || word.any(Char::isDigit)) return first
+        return readings.drop(1).firstNotNullOfOrNull { text ->
+            val later = text.pieces().map(::meaning)
+            val isAllElse = later.size == all.size && later.indices.all { if (it == stuck) later[it] is Double else later[it] == all[it] }
+            if (isAllElse) result(text).takeIf { it.changed } else null
         } ?: first
     }
 
-    private fun numbers(text: String) = NUMBER.findAll(text).map { it.value }.toSet()
+    private fun String.pieces() = split(SPACES).filter { it.isNotEmpty() }
 
     private companion object {
-        val NUMBER = Regex("\\d+(?:[.,:]\\d+)*")
-        val MISHEARD = setOf(Why.Unknown, Why.Kind, Why.NoAmount, Why.Nothing)
+        val SPACES = Regex("[\\s\\p{Z}]+")
 
         /** As *Log anyway* on a question asked again: a finger already on its way to *Save* doesn't save what just came. */
         const val SEEN_MS = 500L
@@ -502,19 +529,48 @@ class VoiceInput(
     }
 }
 
-/** What the form holds, for a correction (*no, eran 9*). */
+/**
+ * *Guárdalo*, *save it*: what the rules read as the end of a sentence (`closing` in contracts/assistants/sentences) and only a press on
+ * *Save* does. Somebody who isn't looking would think it logged.
+ */
+internal object SaveOrder {
+    private const val WORDS = "(?:guarda|apunta|anota|registra)lo|(?:guarda|apunta|anota|registra|desa) ho|(?:save|log) (?:it|that)"
+    private val last = Regex("(?:.* )?(?:$WORDS)")
+    private val alone = Regex("(?:(?:vale|val|si|ok|okay|yes|venga|bueno) )?(?:$WORDS|guardar|desar|save)")
+    private val accents = Regex("\\p{Mn}+")
+    private val others = Regex("[^a-z0-9]+")
+
+    private fun plain(text: String) =
+        others.replace(accents.replace(Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD), ""), " ").trim()
+
+    /** The sentence ended with it. */
+    fun ends(text: String): Boolean = last.matches(plain(text))
+
+    /** It said nothing else. */
+    fun isAll(text: String): Boolean = alone.matches(plain(text))
+
+    /** It was understood and ended with it, or it was nothing else. */
+    fun isIn(r: VoiceResult): Boolean = isAll(r.words) || (r.changed && ends(r.words))
+}
+
+/** The amounts in the form. */
+internal fun TreatmentFormState.amounts(): Map<TreatmentKind, Double> =
+    TreatmentForm.entries(rapid, long, carbs, "").orEmpty().associate { it.kind to it.amount }
+
+/** What the form holds, each with its time, for a correction (*no, eran 9*). */
 internal fun TreatmentFormState.said(): List<SaidTreatment> =
-    TreatmentForm.entries(rapid, long, carbs, "").orEmpty().map { SaidTreatment(it.kind, it.amount) }
+    amounts().map { (kind, amount) -> SaidTreatment(kind, amount, (own[kind] ?: moment).said()) }
 
 /**
  * What was understood goes in: what a correction takes away first ([Said.removes]: *no, 18 de lenta* over 18 of rapid), then each
- * amount in its field. A time that was said is the form's when it holds for all that is in it, else its treatment's own
- * ([TreatmentFormState.own]). The rest stays.
+ * amount in its field. A time that was said is the form's when the sentence is about all that is in it, else its treatment's own
+ * ([TreatmentFormState.own]). Without one it happens at the form's, as what is typed does. The rest stays.
  */
 internal fun TreatmentFormState.take(
     said: Said?,
     locale: Locale,
 ) {
+    if (said == null || (said.treatments.isEmpty() && said.removes.isEmpty())) return
     val put = { kind: TreatmentKind, text: String ->
         when (kind) {
             TreatmentKind.RapidInsulin -> rapid = text
@@ -523,39 +579,36 @@ internal fun TreatmentFormState.take(
             else -> Unit
         }
     }
-    val all = said?.treatments.orEmpty()
-    said?.removes.orEmpty().forEach { put(it, "") }
-    all.forEach { put(it.kind, TreatmentForm.amountText(it.amount, locale)) }
-    val spoken = all.map { it.time?.moment() }
-    val corrects = said?.corrects == true
+    said.removes.forEach { put(it, "") }
+    said.treatments.forEach { put(it.kind, TreatmentForm.amountText(it.amount, locale)) }
     val times = own.toMutableMap()
-    said?.removes.orEmpty().forEach(times::remove)
-    // the form holds only what was said now: its time button takes the first one's time, or now
-    val alone = said().all { f -> all.any { it.kind == f.kind } }
-    if (spoken.any { it != null } && (null !in spoken || !corrects) && alone) {
-        moment = if (null in spoken) Moment.Now else spoken.first()!!
+    times -= said.removes
+    // what a field that was emptied by hand left behind isn't the next one's
+    if (!said.corrects) times -= said.treatments.map { it.kind }.toSet()
+    val spoken = said.treatments.mapNotNull { t -> t.time?.let { t.kind to it.moment() } }.toMap()
+    val isAll = amounts().keys.all { kind -> said.treatments.any { it.kind == kind } }
+    // the button says *Now* when one of them is of now, whichever was said first, and when nothing is left
+    val button = if (Moment.Now in spoken.values || amounts().isEmpty()) Moment.Now else spoken.values.firstOrNull()
+    if (isAll && button != null) {
+        moment = button
         time.calendar = false
         time.typing = false
-        saidMoment = moment
         times.clear()
-    } else if (!corrects && alone && moment == saidMoment) {
-        // the time there was another sentence's
-        moment = Moment.Now
     }
-    all.zip(spoken) { t, said ->
-        // beside what stood there before, at another time: now, and its field says so
-        val its = said ?: Moment.Now.takeIf { !corrects && !alone && moment != Moment.Now }
-        if (its != null && its != moment) {
-            times[t.kind] = its
-        } else if (its != null || !corrects) {
-            times -= t.kind
-        }
-    }
-    ownTimes(times)
+    times += spoken
+    ownTimes(times.filterValues { it != moment })
 }
 
 private fun SaidTime.moment(): Moment =
     when (this) {
+        SaidTime.Now -> Moment.Now
         is SaidTime.Ago -> Moment.Ago(minutes)
         is SaidTime.At -> Moment.At(day, minute)
+    }
+
+private fun Moment.said(): SaidTime =
+    when (this) {
+        Moment.Now -> SaidTime.Now
+        is Moment.Ago -> SaidTime.Ago(minutes)
+        is Moment.At -> SaidTime.At(day, minute)
     }

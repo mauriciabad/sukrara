@@ -79,6 +79,7 @@ internal fun WhenChip(
     arrow: Boolean,
     open: Boolean,
     later: Boolean,
+    modifier: Modifier = Modifier,
     onTap: () -> Unit,
 ) {
     val reduced = LocalReducedMotion.current
@@ -91,7 +92,7 @@ internal fun WhenChip(
     Surface(
         onClick = onTap,
         modifier =
-            Modifier.testTag("treatment-when").semantics {
+            modifier.testTag("treatment-when").semantics {
                 role = Role.Button
                 contentDescription = spoken
                 // TalkBack: "collapsed" / "expanded"

@@ -10,15 +10,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,10 +56,13 @@ class VoiceSightTest {
         compose.waitForIdle()
     }
 
-    @Test fun anAmountBelowTheFoldIsShownBeforeItIsSaved() {
-        val ears = TestEars()
-        val scope = CoroutineScope(Dispatchers.Unconfined)
-        val form = TreatmentFormState()
+    private val ears = TestEars()
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+
+    @After fun end() = scope.cancel()
+
+    /** The dialog over [form], which nobody has said anything into yet. */
+    private fun show(form: TreatmentFormState): VoiceInput {
         val voice = VoiceInput(ears, scope, { form }, TestVoiceHost(), { now }, ZoneOffset.UTC, listOf(spain), spain)
         voice.chosen(VoiceChoice(VoiceLanguage.Spanish, VoiceHears.Phone))
         compose.setContent {
@@ -76,21 +83,64 @@ class VoiceSightTest {
                 }
             }
         }
-        compose.runOnIdle { voice.tap() }
-        compose.runOnIdle { ears.say("45 gramos de hidratos y 4 de rápida") }
         compose.waitForIdle()
-        assertEquals("45", form.carbs)
-        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") < 0.6f)
+        return voice
+    }
+
+    private fun say(
+        voice: VoiceInput,
+        sentence: String,
+    ) {
+        compose.runOnIdle { voice.tap() }
+        compose.runOnIdle { ears.say(sentence) }
+        compose.waitForIdle()
         now = now.plusSeconds(5)
+    }
+
+    /** The carbs are out of sight, so *Save* brings them there, waits for the eyes, and only then saves [all] that is in the form. */
+    private fun carbsAreShownFirst(all: Int) {
+        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") < 0.9f)
         save()
         assertEquals("the first press only shows it", emptyList<Any>(), saved)
-        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") >= 0.6f)
+        assertTrue("${inSight("treatment-carbs")} of the carbs", inSight("treatment-carbs") >= 0.9f)
         save()
         assertEquals("not before it can be seen", emptyList<Any>(), saved)
         now = now.plusSeconds(1)
         save()
-        assertEquals(1, saved.size)
-        assertEquals(2, saved.single().size)
-        scope.cancel()
+        assertEquals(listOf(all), saved.map { it.size })
+    }
+
+    @Test fun anAmountBelowTheFoldIsShownBeforeItIsSaved() {
+        val form = TreatmentFormState()
+        say(show(form), "45 gramos de hidratos y 4 de rápida")
+        assertEquals("45", form.carbs)
+        carbsAreShownFirst(2)
+    }
+
+    /** The first one was seen, the second fills in further down. */
+    @Test fun whatASecondSentenceAddsBelowTheFoldIsShownToo() {
+        val form = TreatmentFormState()
+        val voice = show(form)
+        say(voice, "4 de rápida")
+        say(voice, "45 gramos de hidratos")
+        assertEquals(listOf("4", "45"), listOf(form.rapid, form.carbs))
+        carbsAreShownFirst(2)
+    }
+
+    /** A turned phone, a kept draft: nobody knows any more that it was said, and it is no less unseen. */
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h560dp-xhdpi")
+    fun aFormFromBeforeIsShownToo() {
+        show(TreatmentFormState(rapid = "4", carbs = "45"))
+        carbsAreShownFirst(2)
+    }
+
+    /** What is heard, and why it wasn't understood, stands at the top, wherever the microphone was tapped. */
+    @Test fun whatWasHeardIsInSightFromTheMicrophoneBelow() {
+        val voice = show(TreatmentFormState())
+        compose.onNodeWithTag("treatment-voice").performScrollTo()
+        say(voice, "hola buenos días")
+        compose.onNodeWithTag("treatment-voice-who").assertIsDisplayed()
+        compose.onNodeWithText("No se ha entendido", substring = true).assertIsDisplayed()
     }
 }

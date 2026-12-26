@@ -173,9 +173,6 @@ class TreatmentFormState(
      */
     internal val own = mutableStateMapOf<TreatmentKind, Moment>()
 
-    /** The time on the button that a sentence put there, not the person's hand. */
-    internal var saidMoment: Moment? = null
-
     /** The form's time when [own] was filled in. */
     private var ownBeside: Moment? = null
 
@@ -589,13 +586,18 @@ fun TreatmentDialogContent(
     ) {
         DialogFrame(
             padding = if (sheet) 0.dp else 24.dp,
-            // what was just said is in sight, whatever was scrolled away
-            top = open || options || speaks?.result?.changed == true,
+            // what is heard, and what came of it, is in sight, whatever was scrolled away
+            top =
+                when {
+                    open || options -> open to options
+                    speaks?.listening == true -> speaks.listening
+                    else -> speaks?.result
+                },
             header = {
                 val label = whenLabel(active, zone, clock, CardWords.of(LocalContext.current.resources))
                 val later = !open && active.later(clock, zone)
                 val chip: @Composable (Boolean) -> Unit = { arrow ->
-                    WhenChip(label, arrow, open, later) {
+                    WhenChip(label, arrow, open, later, Modifier.justMoved(speaks)) {
                         haptics.tick()
                         if (open) fold(false) else unfold()
                     }
@@ -655,7 +657,13 @@ fun TreatmentDialogContent(
             Announcement(if (forAll) stringResource(R.string.treatment_time_for_all, time) else "")
             Reveal(options) { speaks?.let { VoiceOptions(it) } }
             VoiceBox(speaks, show = !options && !open, quietFields { speaks?.open() }) { said ->
-                EntryWords.of(resources, said.map { NewEntry(it.kind, it.amount) }, emptyList())
+                // each with its time, once where all have the same: *6u de rápida · 18u de lenta, hace 20 min*
+                val times = said.map { ownTime(form, it.kind, zone, clock, form.moment.takeIf { m -> m != Moment.Now || it.time != null }) }
+                val same = times.distinct().size == 1
+                said.indices.joinToString(" · ") { i ->
+                    val one = EntryWords.one(resources, NewEntry(said[i].kind, said[i].amount), emptyList())
+                    listOfNotNull(one, times[i].takeIf { !same || i == said.lastIndex }).joinToString(", ")
+                }
             }
             val reduced = LocalReducedMotion.current
             val slide = with(LocalDensity.current) { Motion.SHARED_AXIS_SLIDE.roundToPx() }
@@ -774,6 +782,20 @@ private fun ProblemLine(problem: String?) {
     }
 }
 
+/** The time of a kind that has one of its own, in the middle of a sentence (*hace 1 h*, *ayer 21:00*); else [shared]'s, null = none. */
+@Composable
+private fun ownTime(
+    form: TreatmentFormState,
+    kind: TreatmentKind,
+    zone: ZoneId,
+    now: Instant,
+    shared: Moment? = null,
+): String? {
+    val moment = form.own[kind] ?: shared ?: return null
+    val words = CardWords.of(LocalResources.current)
+    return momentLabel(moment, form.at(kind, now, zone), zone, now, words).replaceFirstChar { it.lowercase() }
+}
+
 /**
  * The amounts side by side, one under the other where the longest label doesn't fit its field (large text, a small
  * phone), so none is ever cut; editing: its kind's only.
@@ -789,11 +811,9 @@ private fun AmountFields(
 ) {
     val editing = form.editing
     if (editing == TreatmentKind.Note) return
-    val words = CardWords.of(LocalResources.current)
     // *Lenta · hace 1 h*: where TalkBack reads it with the amount
     val name: @Composable (TreatmentKind, Int) -> String = { kind, id ->
-        val own = form.own[kind]?.let { momentLabel(it, form.at(kind, now, zone), zone, now, words) }
-        listOfNotNull(stringResource(id), own?.replaceFirstChar { it.lowercase() }).joinToString(" · ")
+        listOfNotNull(stringResource(id), ownTime(form, kind, zone, now)).joinToString(" · ")
     }
     val rapid = name(TreatmentKind.RapidInsulin, R.string.treatment_rapid)
     val long = name(TreatmentKind.LongInsulin, R.string.treatment_long)

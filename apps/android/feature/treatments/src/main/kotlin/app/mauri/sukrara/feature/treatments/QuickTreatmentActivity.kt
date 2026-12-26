@@ -414,6 +414,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             val draft = module.draft() ?: return@LaunchedEffect
             if (form.hasInput || leaving) return@LaunchedEffect
             form.fill(draft.form(module.clock.zone))
+            voice?.refilled()
             draftAt = draft.keptAt
         }
         // after Save: the scrim fades and the card leaves, then the window shrinks to the snackbar

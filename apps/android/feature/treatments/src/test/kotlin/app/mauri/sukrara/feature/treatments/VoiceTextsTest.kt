@@ -57,7 +57,6 @@ class VoiceTextsTest {
         return text(group, id, language)
             .replace("{words}", "18")
             .replace("{sentence}", text("examples", "sentence", heard.id))
-            .replace("{carbs}", text("examples", "carbs", heard.id))
             .replace("{amount}", "18u")
             .replace("{kind}", text("kinds", "rapid", language))
             .replace("{other}", text("kinds", "long", language))
@@ -65,15 +64,49 @@ class VoiceTextsTest {
 
     @Test fun everyTextIsTheSharedOne() {
         val dose = SaidTreatment(TreatmentKind.RapidInsulin, 18.0)
+        val kinds = mapOf(TreatmentKind.RapidInsulin to "rapid", TreatmentKind.LongInsulin to "long", TreatmentKind.Carbs to "carbs")
         for (language in listOf("en", "es")) {
             val res = res(language)
             for (heard in VoiceLanguage.entries) {
                 for (why in Why.entries) assertEquals(shared("why", why.id, language, heard), whyText(res, Unclear(why, "18"), heard))
             }
-            assertEquals(shared("odd", "other_insulin", language), oddText(res, dose, OddAmount.OtherInsulin))
-            assertTrue(oddText(res, dose, OddAmount.Far).endsWith(shared("odd", "far", language)))
+            for (odd in OddAmount.entries) assertEquals(shared("odd", odd.id, language), oddText(res, dose, odd))
+            // every kind by its own name
+            for ((kind, id) in kinds) {
+                val text = oddText(res, SaidTreatment(kind, 18.0), OddAmount.Far)
+                assertTrue(text, shared("kinds", id, language) in text)
+            }
         }
         assertEquals(Why.entries.map { it.id }.toSet(), texts.getValue("why").jsonObject.keys)
         assertEquals(OddAmount.entries.map { it.id }.toSet(), texts.getValue("odd").jsonObject.keys)
+        assertEquals(kinds.values.toSet(), texts.getValue("kinds").jsonObject.keys)
+    }
+
+    /**
+     * What may end a sentence in contracts/assistants/sentences is an order to save ([SaveOrder]) or a *gracias*: a new wording has to be
+     * one of them here, or the form would say nothing to somebody who thinks it was saved.
+     */
+    @Test fun everyOrderToSaveThatIsUnderstoodIsAnswered() {
+        val others =
+            setOf(
+                "por favor", "porfa", "gracias", "vale", "ya está", "y ya está",
+                "si us plau", "sisplau", "gràcies", "val", "ja està", "i ja està",
+                "please", "thanks", "thank you", "that's it",
+            )
+        for (language in VoiceLanguage.entries) {
+            val words = Json.parseToJsonElement(Contracts.file("assistants/sentences/${language.id}.json").readText()).jsonObject
+            val closing =
+                words
+                    .getValue("places")
+                    .jsonObject
+                    .getValue("closing")
+                    .jsonPrimitive.content
+                    .split("|")
+                    .map { it.trim() }
+            val orders = closing.filter { SaveOrder.ends("4 $it") }
+            assertTrue(language.id, orders.size >= 4)
+            assertEquals(language.id, closing.toSet() - orders.toSet(), closing.toSet().intersect(others))
+            for (order in orders) assertTrue(order, SaveOrder.isAll(order))
+        }
     }
 }

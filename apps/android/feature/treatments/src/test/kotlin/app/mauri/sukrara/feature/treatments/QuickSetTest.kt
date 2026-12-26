@@ -650,6 +650,7 @@ class QuickSetTest {
         runBlocking { GraphSettings.choosePump(app.settings, PumpSystem.Omnipod5) }
         assertNull(app.treatments.sets.now.value)
         assertFalse(app.treatments.pumpLinked.value)
+        assertTrue("they may take long-acting", runBlocking { app.treatments.usual() }.takesLong)
         val dose = listOf(NewEntry(TreatmentKind.RapidInsulin, 3.0))
         assertEquals("not a bolus of theirs", emptyList<Any>(), app.treatments.pumpDuplicates(dose, null))
         open {
@@ -660,8 +661,10 @@ class QuickSetTest {
         // the same pump on her own glucose is hers
         app.glucose.value = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor)
         app.writer.value = TreatmentWriter(null, throughOutbox = false)
+        assertFalse("a pump chosen, not linked yet", runBlocking { app.treatments.usual() }.takesLong)
         attached(pump("omnipod5", PumpRank.PhoneApp, "omnipod_5"))
         assertTrue(app.treatments.pumpLinked.value)
+        assertFalse(runBlocking { app.treatments.usual() }.takesLong)
         open { compose.onNodeWithTag("quick-set").assertTextContains("Pod") }
     }
 

@@ -131,6 +131,9 @@
     <string name="voice_change">Change the language or who hears you</string>
     <string name="voice_heard">“%1$s”</string>
     <string name="voice_filled">Filled in: %1$s</string>
+    <string name="voice_emptied">Emptied: %1$s</string>
+    <!-- after a sentence that ended with "save it" -->
+    <string name="voice_unsaved">Not saved yet. Press Save.</string>
     <string name="voice_about">Say, for example, “%1$s”. The form fills in and you press Save.</string>
     <string name="voice_here">On this phone</string>
     <string name="voice_here_about">Works without the internet.</string>
@@ -157,31 +160,28 @@
     <!-- the notification, when the dialog went before it was said again: never the words -->
     <string name="voice_unsaid">An alert came while you were speaking. Nothing was saved. Tap to add it.</string>
     <string name="voice_alert_ahead">An alert is about to sound. The microphone is back in a moment</string>
-    <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s and %3$s = an example in the
+    <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s = an example in the
          language listened to. odd: %1$s = the amount, %2$s and %3$s = its kind and the other insulin -->
     <string name="voice_why_nothing">No treatment heard. Say, for example: “%2$s”</string>
-    <string name="voice_why_question">That sounds like a question. Say what you took</string>
-    <string name="voice_why_denied">There was a “no” in it. Say only what you took</string>
-    <string name="voice_why_plan">That sounds like something you haven\'t taken yet. Save it once you have</string>
-    <string name="voice_why_correction">Not clear what to correct. Say all of it again, or change it by hand</string>
-    <string name="voice_why_kind">“%1$s” of what? Say the amount and the kind together: “%2$s”</string>
-    <string name="voice_why_no_amount">“%1$s”: the amount is missing. Say both together: “%2$s”</string>
-    <string name="voice_why_food_weight">“%1$s” is what the food weighs. Say its carbs: “%3$s”</string>
-    <string name="voice_why_each">“%1$s”: each, or all of it? Say the total: “%3$s”</string>
-    <string name="voice_why_twice">Two amounts of the same kind. Say the total</string>
-    <string name="voice_why_same_amount">The other insulin has that same amount. If you took only one, remove the other</string>
-    <string name="voice_why_limit">“%1$s” is more than can be saved</string>
-    <string name="voice_why_time">Not clear when it was. Check the time</string>
-    <string name="voice_why_unknown">Not understood: “%1$s”. Check the amounts</string>
+    <string name="voice_why_unknown">Not understood: “%1$s”. Say, for example: “%2$s”</string>
+    <string name="voice_why_kind">Of what? Say each amount with its kind: “%2$s”</string>
+    <string name="voice_why_no_amount">How much? Say each kind with its amount: “%2$s”</string>
+    <string name="voice_why_twice">Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”</string>
+    <string name="voice_why_same_amount">The form has that same amount of something else. To change what it is, begin with “no”. If it\'s both, type it in</string>
+    <string name="voice_why_correction">Not clear what to correct. Change it by hand</string>
+    <string name="voice_why_limit">That\'s more than can be saved</string>
+    <string name="voice_why_time">Not clear when it was. Say only what it was, “%2$s”, and set the time by hand</string>
     <string name="voice_why_odd">Check the amount</string>
-    <string name="voice_odd_far">Not your usual amount</string>
+    <string name="voice_odd_far">%1$s of %2$s? You haven\'t logged an amount like that lately</string>
     <string name="voice_odd_other_insulin">%1$s of %2$s? That\'s what you usually take of %3$s</string>
+    <string name="voice_odd_kind">%1$s of %2$s? Only the amount was said</string>
+    <string name="voice_odd_amount">Still %1$s? Only the kind was said</string>
+    <string name="voice_odd_half">Is it %1$s? It was heard as a time</string>
+    <string name="voice_odd_few">Only %1$s? If you meant portions of 10 g, change it</string>
     <string name="voice_kind_rapid">rapid</string>
     <string name="voice_kind_long">long-acting</string>
+    <string name="voice_kind_carbs">carbs</string>
     <string name="voice_sentence_es">4 de rápida y 45 gramos de hidratos</string>
     <string name="voice_sentence_ca">4 de ràpida i 45 grams d\'hidrats</string>
     <string name="voice_sentence_en">4 rapid and 45 grams of carbs</string>
-    <string name="voice_carbs_es">45 gramos de hidratos</string>
-    <string name="voice_carbs_ca">45 grams d\'hidrats</string>
-    <string name="voice_carbs_en">45 grams of carbs</string>
 </resources>

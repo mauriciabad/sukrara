@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import android.content.res.Resources
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -38,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalResources
@@ -85,7 +89,7 @@ internal fun VoiceRow(
     }
 }
 
-/** Starts and stops it; around it, how loud it hears. */
+/** Starts and stops it; behind its icon, how loud it hears. */
 @Composable
 private fun VoiceButton(
     voice: VoiceInput,
@@ -107,7 +111,6 @@ private fun VoiceButton(
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSecondaryContainer, Motion.defaultEffects(reduced), "ink")
     val corner by animateFloatAsState(if (on) 16f else 28f, Motion.fastSpatial(reduced), label = "corner")
     val loud by animateFloatAsState(if (on && !reduced) voice.level else 0f, Motion.fastSpatial(reduced), label = "loud")
-    val halo = colors.primary.copy(alpha = 0.24f)
     // the last words are on their way: nothing to stop any more
     val waiting = on && voice.ended
     val says =
@@ -128,7 +131,6 @@ private fun VoiceButton(
             modifier =
                 Modifier
                     .size(56.dp)
-                    .drawBehind { if (loud > 0f) drawCircle(halo, radius = size.minDimension / 2 * (1f + loud * 0.45f)) }
                     .semantics {
                         role = Role.Button
                         contentDescription = says
@@ -138,7 +140,9 @@ private fun VoiceButton(
             contentColor = if (usable) ink else ink.copy(alpha = 0.38f),
             border = if (highContrast()) BorderStroke(1.dp, colors.outline) else null,
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            // inside the button, where no scrolling cuts it
+            val inside = Modifier.fillMaxSize().drawBehind { if (loud > 0f) drawCircle(ink, size.minDimension / 2 * loud, alpha = 0.24f) }
+            Box(inside, contentAlignment = Alignment.Center) {
                 if (waiting) {
                     CircularProgressIndicator(Modifier.size(24.dp), color = ink, strokeWidth = 2.dp)
                 } else {
@@ -159,7 +163,7 @@ internal fun VoiceBox(
     voice: VoiceInput?,
     show: Boolean,
     onOptions: () -> Unit,
-    filled: (List<SaidTreatment>) -> String,
+    filled: @Composable (List<SaidTreatment>) -> String,
 ) {
     val on = voice?.listening == true
     // keeps the last lines while they slide out
@@ -237,17 +241,29 @@ private fun Hearing(voice: VoiceInput) {
 @Composable
 private fun HeardLines(
     r: VoiceResult,
-    filled: (List<SaidTreatment>) -> String,
+    filled: @Composable (List<SaidTreatment>) -> String,
 ) {
-    val problems = problems(LocalResources.current, r)
-    val heard = r.words.ifEmpty { null }?.let { stringResource(R.string.voice_heard, it) }
+    val res = LocalResources.current
+    val problems = problems(res, r)
+    // not twice: the reason says the words that nobody understood
+    val heard =
+        r.words
+            .takeIf { it.isNotEmpty() && it != r.said?.unclear?.words }
+            ?.let { stringResource(R.string.voice_heard, it) }
     val went =
         r.said
             ?.treatments
             .orEmpty()
             .ifEmpty { null }
             ?.let { stringResource(R.string.voice_filled, filled(it)) }
-    val spoken = (listOfNotNull(went, heard) + problems).joinToString(". ")
+    val gone =
+        r.said
+            ?.removes
+            .orEmpty()
+            .ifEmpty { null }
+            ?.let { all -> stringResource(R.string.voice_emptied, all.joinToString(", ") { kindName(res, it) }) }
+    val unsaved = if (r.unsaved) stringResource(R.string.voice_unsaved) else null
+    val spoken = (listOfNotNull(went, gone, heard) + problems + listOfNotNull(unsaved)).joinToString(". ") { it.removeSuffix(".") }
     Column(
         Modifier.semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
@@ -257,6 +273,7 @@ private fun HeardLines(
     ) {
         heard?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         problems.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+        unsaved?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -269,27 +286,59 @@ internal fun Modifier.justFilled(
     /** Brings the field into sight ([VoiceInput.hidden]). */
     bring: BringIntoViewRequester,
 ): Modifier {
-    val reduced = LocalReducedMotion.current
     val result = voice?.result
-    val tint = remember { Animatable(0f) }
     // seen too when its own time goes: the time button has set one for all
     val own = form.own[kind]
     var had by remember { mutableStateOf(own) }
-    LaunchedEffect(result, own) {
-        val went = had != null && own == null
-        had = own
-        if (reduced || (!went && result?.put?.contains(kind) != true)) return@LaunchedEffect
+    val tint =
+        tint(result, own) {
+            val went = had != null && own == null
+            had = own
+            went || result?.put?.contains(kind) == true
+        }
+    // the label is at the top and the amount at the bottom: seen is nearly all of it
+    return bringIntoViewRequester(bring)
+        .onVisibilityChanged(minFractionVisible = SEEN) { voice?.sees(kind, it) }
+        .tinted(tint, OutlinedTextFieldDefaults.roundedShape)
+}
+
+/** The same over the time button when the sentence moved it: a lost *ahora* must not pass for now. */
+@Composable
+internal fun Modifier.justMoved(voice: VoiceInput?): Modifier {
+    val result = voice?.result
+    return tinted(tint(result) { result?.moved == true }, CircleShape)
+}
+
+/** Runs once for each change of [keys] that [shows]; nothing moves with reduced motion. */
+@Composable
+private fun tint(
+    vararg keys: Any?,
+    shows: () -> Boolean,
+): Animatable<Float, AnimationVector1D> {
+    val reduced = LocalReducedMotion.current
+    val tint = remember { Animatable(0f) }
+    LaunchedEffect(*keys) {
+        if (!shows() || reduced) return@LaunchedEffect
         tint.snapTo(TINT)
         tint.animateTo(0f, tween(TINT_MS))
     }
+    return tint
+}
+
+@Composable
+private fun Modifier.tinted(
+    tint: Animatable<Float, AnimationVector1D>,
+    shape: Shape,
+): Modifier {
     val color = MaterialTheme.colorScheme.primary
-    val shape = OutlinedTextFieldDefaults.roundedShape
-    return bringIntoViewRequester(bring).onVisibilityChanged(minFractionVisible = 0.6f) { voice?.sees(kind, it) }.drawWithContent {
+    return drawWithContent {
         drawContent()
         if (tint.value > 0f) drawOutline(shape.createOutline(size, layoutDirection, this), color, alpha = tint.value)
     }
 }
 
+/** How much of a field has to be in sight for its amount to be seen. */
+private const val SEEN = 0.9f
 private const val TINT = 0.32f
 private const val TINT_MS = 900
 
@@ -301,13 +350,11 @@ internal fun problems(
     buildList {
         failText(r)?.let { add(res.getString(it, r.service)) }
         r.said
-            ?.treatments
-            .orEmpty()
-            .forEach { t -> t.odd?.let { add(oddText(res, t, it)) } }
-        r.said
             ?.unclear
-            ?.takeIf { it.why != Why.Odd }
+            // *guárdalo* alone has an answer of its own
+            ?.takeIf { it.why != Why.Odd && !r.unsaved }
             ?.let { add(whyText(res, it, r.language)) }
+        r.odd.forEach { t -> t.odd?.let { add(oddText(res, t, it)) } }
     }
 
 private fun failText(r: VoiceResult): Int? =
@@ -320,50 +367,58 @@ private fun failText(r: VoiceResult): Int? =
         VoiceFail.NotAllowed, VoiceFail.NoLanguage, VoiceFail.Again -> R.string.voice_again
     }
 
+private fun kindName(
+    res: Resources,
+    kind: TreatmentKind,
+): String =
+    res.getString(
+        when (kind) {
+            TreatmentKind.LongInsulin -> R.string.voice_kind_long
+            TreatmentKind.Carbs -> R.string.voice_kind_carbs
+            else -> R.string.voice_kind_rapid
+        },
+    )
+
 /** Why an amount wants a look: *¿18u de rápida? Es lo que sueles ponerte de lenta*. */
 internal fun oddText(
     res: Resources,
     t: SaidTreatment,
     odd: OddAmount,
-): String =
-    when (odd) {
-        OddAmount.Far -> {
-            "${EntryWords.one(res, NewEntry(t.kind, t.amount), emptyList())}. ${res.getString(R.string.voice_odd_far)}"
+): String {
+    val text =
+        when (odd) {
+            OddAmount.Far -> R.string.voice_odd_far
+            OddAmount.OtherInsulin -> R.string.voice_odd_other_insulin
+            OddAmount.Kind -> R.string.voice_odd_kind
+            OddAmount.Amount -> R.string.voice_odd_amount
+            OddAmount.Half -> R.string.voice_odd_half
+            OddAmount.Few -> R.string.voice_odd_few
         }
-
-        OddAmount.OtherInsulin -> {
-            val rapid = res.getString(R.string.voice_kind_rapid)
-            val long = res.getString(R.string.voice_kind_long)
-            val (kind, other) = if (t.kind == TreatmentKind.LongInsulin) long to rapid else rapid to long
-            res.getString(R.string.voice_odd_other_insulin, EntryWords.amount(res, t.kind, t.amount), kind, other)
-        }
-    }
-
-private fun whyText(why: Why): Int =
-    when (why) {
-        Why.Nothing -> R.string.voice_why_nothing
-        Why.Question -> R.string.voice_why_question
-        Why.Denied -> R.string.voice_why_denied
-        Why.Plan -> R.string.voice_why_plan
-        Why.Correction -> R.string.voice_why_correction
-        Why.Kind -> R.string.voice_why_kind
-        Why.NoAmount -> R.string.voice_why_no_amount
-        Why.FoodWeight -> R.string.voice_why_food_weight
-        Why.Each -> R.string.voice_why_each
-        Why.Twice -> R.string.voice_why_twice
-        Why.Limit -> R.string.voice_why_limit
-        Why.Time -> R.string.voice_why_time
-        Why.SameAmount -> R.string.voice_why_same_amount
-        Why.Unknown -> R.string.voice_why_unknown
-        Why.Odd -> R.string.voice_why_odd
-    }
+    val other = if (t.kind == TreatmentKind.LongInsulin) TreatmentKind.RapidInsulin else TreatmentKind.LongInsulin
+    return res.getString(text, EntryWords.amount(res, t.kind, t.amount), kindName(res, t.kind), kindName(res, other))
+}
 
 /** Why the sentence isn't clear, and what to say instead, in the [language] that is listened to. */
 internal fun whyText(
     res: Resources,
     u: Unclear,
     language: VoiceLanguage,
-): String = res.getString(whyText(u.why), u.words, res.getString(language.sentence), res.getString(language.carbs))
+): String {
+    val text =
+        when (u.why) {
+            Why.Nothing -> R.string.voice_why_nothing
+            Why.Unknown -> R.string.voice_why_unknown
+            Why.Kind -> R.string.voice_why_kind
+            Why.NoAmount -> R.string.voice_why_no_amount
+            Why.Twice -> R.string.voice_why_twice
+            Why.SameAmount -> R.string.voice_why_same_amount
+            Why.Correction -> R.string.voice_why_correction
+            Why.Limit -> R.string.voice_why_limit
+            Why.Time -> R.string.voice_why_time
+            Why.Odd -> R.string.voice_why_odd
+        }
+    return res.getString(text, u.words, res.getString(language.sentence))
+}
 
 /** Before the first time, and from the listening box: what it does, the language, and who hears it. */
 @Composable

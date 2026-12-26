@@ -127,6 +127,9 @@
     <string name="voice_change">Cambiar el idioma o quién te oye</string>
     <string name="voice_heard">«%1$s»</string>
     <string name="voice_filled">Rellenado: %1$s</string>
+    <string name="voice_emptied">Vaciado: %1$s</string>
+    <!-- after a sentence that ended with "save it" -->
+    <string name="voice_unsaved">Aún no está guardado. Pulsa Guardar.</string>
     <string name="voice_about">Di, por ejemplo, «%1$s». Se rellena el formulario y tú pulsas Guardar.</string>
     <string name="voice_here">En este móvil</string>
     <string name="voice_here_about">Funciona sin internet.</string>
@@ -153,31 +156,28 @@
     <!-- the notification, when the dialog went before it was said again: never the words -->
     <string name="voice_unsaid">Llegó una alerta mientras hablabas. No se ha guardado nada. Toca para añadirlo.</string>
     <string name="voice_alert_ahead">Está a punto de sonar una alerta. El micrófono vuelve enseguida</string>
-    <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s and %3$s = an example in the
+    <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s = an example in the
          language listened to. odd: %1$s = the amount, %2$s and %3$s = its kind and the other insulin -->
     <string name="voice_why_nothing">No se ha oído ningún tratamiento. Di, por ejemplo: «%2$s»</string>
-    <string name="voice_why_question">Eso parece una pregunta. Di qué te has puesto o qué has comido</string>
-    <string name="voice_why_denied">Había un «no» en la frase. Di solo lo que te has puesto o has comido</string>
-    <string name="voice_why_plan">Eso parece algo que aún no te has puesto o comido. Guárdalo cuando lo hagas</string>
-    <string name="voice_why_correction">No está claro qué corregir. Dilo todo otra vez o cámbialo a mano</string>
-    <string name="voice_why_kind">¿«%1$s» de qué? Di la cantidad y el tipo juntos: «%2$s»</string>
-    <string name="voice_why_no_amount">«%1$s»: falta la cantidad. Di las dos cosas juntas: «%2$s»</string>
-    <string name="voice_why_food_weight">«%1$s» es lo que pesa la comida. Di sus hidratos: «%3$s»</string>
-    <string name="voice_why_each">«%1$s»: ¿cada uno o todo junto? Di el total: «%3$s»</string>
-    <string name="voice_why_twice">Dos cantidades del mismo tipo. Di el total</string>
-    <string name="voice_why_same_amount">La otra insulina tiene esa misma cantidad. Si solo te has puesto una, quita la otra</string>
-    <string name="voice_why_limit">«%1$s» es más de lo que se puede guardar</string>
-    <string name="voice_why_time">No está claro cuándo fue. Comprueba la hora</string>
-    <string name="voice_why_unknown">No se ha entendido: «%1$s». Comprueba las cantidades</string>
+    <string name="voice_why_unknown">No se ha entendido: «%1$s». Di, por ejemplo: «%2$s»</string>
+    <string name="voice_why_kind">¿De qué? Di cada cantidad con su tipo: «%2$s»</string>
+    <string name="voice_why_no_amount">¿Cuánto? Di cada tipo con su cantidad: «%2$s»</string>
+    <string name="voice_why_twice">Dos cantidades del mismo tipo. Di el total. Para cambiar la del formulario, empieza por «no»</string>
+    <string name="voice_why_same_amount">El formulario tiene esa misma cantidad de otra cosa. Para cambiar de qué es, empieza por «no». Si son las dos, escríbela</string>
+    <string name="voice_why_correction">No está claro qué corregir. Cámbialo a mano</string>
+    <string name="voice_why_limit">Es más de lo que se puede guardar</string>
+    <string name="voice_why_time">No está claro cuándo fue. Di solo qué ha sido, «%2$s», y pon la hora a mano</string>
     <string name="voice_why_odd">Comprueba la cantidad</string>
-    <string name="voice_odd_far">No es tu cantidad habitual</string>
+    <string name="voice_odd_far">¿%1$s de %2$s? No has registrado una cantidad así últimamente</string>
     <string name="voice_odd_other_insulin">¿%1$s de %2$s? Es lo que sueles ponerte de %3$s</string>
+    <string name="voice_odd_kind">¿%1$s de %2$s? Solo se ha dicho la cantidad</string>
+    <string name="voice_odd_amount">¿Siguen siendo %1$s? Solo se ha dicho el tipo</string>
+    <string name="voice_odd_half">¿Son %1$s? Se ha oído como una hora</string>
+    <string name="voice_odd_few">¿Solo %1$s? Si eran raciones de 10 g, cámbialo</string>
     <string name="voice_kind_rapid">rápida</string>
     <string name="voice_kind_long">lenta</string>
+    <string name="voice_kind_carbs">hidratos</string>
     <string name="voice_sentence_es">4 de rápida y 45 gramos de hidratos</string>
     <string name="voice_sentence_ca">4 de ràpida i 45 grams d\'hidrats</string>
     <string name="voice_sentence_en">4 rapid and 45 grams of carbs</string>
-    <string name="voice_carbs_es">45 gramos de hidratos</string>
-    <string name="voice_carbs_ca">45 grams d\'hidrats</string>
-    <string name="voice_carbs_en">45 grams of carbs</string>
 </resources>

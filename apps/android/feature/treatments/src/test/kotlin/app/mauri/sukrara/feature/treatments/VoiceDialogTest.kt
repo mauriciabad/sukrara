@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -80,6 +81,7 @@ class VoiceDialogTest {
         }
 
     private fun listen() {
+        ears.listened.clear()
         compose.onNodeWithTag("treatment-voice").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             ears.listened.isNotEmpty() &&
@@ -112,6 +114,74 @@ class VoiceDialogTest {
             compose.waitForIdle()
             assertEquals(listOf(TreatmentKind.LongInsulin to 18.0, TreatmentKind.RapidInsulin to 6.0), log().sortedBy { it.first.name })
         }
+
+    /** What came with the second sentence has been seen no more than that of the first: a press on its way saves neither. */
+    @Test fun aSecondSentenceHasToBeSeenToo() =
+        open {
+            say("6 de rápida")
+            aMomentLater()
+            say("y 18 de lenta")
+            save()
+            compose.waitForIdle()
+            assertEquals(emptyList<Any>(), log())
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            assertEquals(listOf(TreatmentKind.LongInsulin to 18.0, TreatmentKind.RapidInsulin to 6.0), log().sortedBy { it.first.name })
+        }
+
+    /** The finger is on *Save* already as the sentence fills the form in, and leaves it seconds later: that was no yes to it. */
+    @Test fun aFingerThatWaitsOnSaveDoesNotSaveWhatComesInUnderIt() =
+        open { scenario ->
+            scenario.onActivity { it.form.carbs = "30" }
+            listen()
+            ears.hear(Heard.Ready, Heard.Words("9 unidades"))
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-save").performTouchInput { down(center) }
+            ears.say("9 unidades")
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-heard").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("treatment-save").assertIsEnabled()
+            aMomentLater()
+            compose.onNodeWithTag("treatment-save").performTouchInput { up() }
+            compose.waitForIdle()
+            assertEquals(emptyList<Any>(), log())
+            save()
+            compose.waitForIdle()
+            assertEquals(2, log().size)
+        }
+
+    /** *Guárdalo* is answered: whoever says it and looks away would think it logged. */
+    @Test fun anOrderToSaveSaysThatNothingIsSavedYet() =
+        open {
+            say("6 de rápida, guárdalo")
+            compose.onNodeWithText("Aún no está guardado. Pulsa Guardar.").assertIsDisplayed()
+            aMomentLater()
+            say("vale, guárdalo")
+            compose.onNodeWithText("Aún no está guardado. Pulsa Guardar.").assertIsDisplayed()
+            compose.onNodeWithText("No se ha entendido", substring = true).assertDoesNotExist()
+            aMomentLater()
+            assertEquals(emptyList<Any>(), log())
+        }
+
+    /** A dinner told the next morning: the day stands beside the hour, on the time button and in a field with a time of its own. */
+    @Test fun aTimeOfYesterdaySaysSo() {
+        (app.treatments.clock as FakeClock).instant = Instant.parse("2026-01-15T08:30:00Z")
+        open {
+            say("he cenado 60 gramos a las 9")
+            compose.onNodeWithText("Ayer 21:00", useUnmergedTree = true).assertIsDisplayed()
+        }
+        open {
+            say("6 de rápida")
+            say("he cenado 60 gramos a las 9")
+            compose.onNodeWithText("Hidratos · ayer 21:00").assertIsDisplayed()
+            aMomentLater()
+            save()
+            compose.waitForIdle()
+            val at = runBlocking { app.repo.since(Instant.EPOCH).first() }.associate { it.kind to it.at }
+            assertEquals(Instant.parse("2026-01-14T21:00:00Z"), at[TreatmentKind.Carbs])
+            assertEquals(app.treatments.clock.now(), at[TreatmentKind.RapidInsulin])
+        }
+    }
 
     /** Whatever is said, understood or not, an order to save included. */
     @Test fun noSentenceSavesByItself() {
@@ -271,11 +341,7 @@ class VoiceDialogTest {
     @Test fun aCorrectedKindSavesOneTreatment() =
         open {
             say("18 de rápida")
-            compose.waitForIdle()
-            ears.listened.clear()
-            listen()
-            ears.say("no, 18 de lenta")
-            compose.waitUntil(5_000) { compose.onAllNodesWithTag("treatment-listening").fetchSemanticsNodes().isEmpty() }
+            say("no, 18 de lenta")
             aMomentLater()
             save()
             compose.waitForIdle()
@@ -285,7 +351,7 @@ class VoiceDialogTest {
     /** One sentence, two times: both in sight, each in the log once and at its own time by one *Save*, and one *Undo* for both. */
     @Test fun eachIsSavedAtItsOwnTimeAndUndoTakesBothBack() =
         open {
-            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say("he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             compose.onNodeWithText("Hidratos · hace 1 h").assertIsDisplayed()
             aMomentLater()
             save()
@@ -303,7 +369,7 @@ class VoiceDialogTest {
     /** The time button is for all: the field's own time is seen to go, and TalkBack is told. */
     @Test fun theTimeButtonIsForAllAndSaysSo() =
         open { scenario ->
-            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say("he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             scenario.onActivity { it.form.moment = Moment.Ago(10) }
             compose.waitForIdle()
             compose.onNodeWithText("Hidratos · hace 1 h").assertDoesNotExist()
@@ -318,7 +384,7 @@ class VoiceDialogTest {
     /** One of the two taken out by hand: the other is saved alone, still at its own time. */
     @Test fun oneOfTheTwoTakenOutLeavesTheOther() =
         open { scenario ->
-            say("he comido 50 gramos hace una hora y me he puesto 5 ahora")
+            say("he comido 50 gramos hace una hora y me he puesto 5 de rápida ahora")
             scenario.onActivity { it.form.rapid = "" }
             aMomentLater()
             save()
@@ -373,11 +439,17 @@ class VoiceDialogTest {
                 assertEquals("9", it.form.rapid)
                 assertFalse(it.countdownPaused)
             }
+            // a press on its way
+            save()
+            frames()
+            assertEquals(emptyList<Any>(), log())
             ShadowSystemClock.advanceBy(Duration.ofSeconds(130))
             frames()
             assertTrue(scenario.state == Lifecycle.State.DESTROYED || finishing(scenario))
         }
         assertEquals(emptyList<Any>(), log())
+        // what was said waits as any typed draft does
+        assertEquals("9", runBlocking { app.treatments.draft() }?.rapid)
         compose.mainClock.autoAdvance = true
     }
 

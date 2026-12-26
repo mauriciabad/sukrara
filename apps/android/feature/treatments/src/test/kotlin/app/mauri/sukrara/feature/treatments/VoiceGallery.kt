@@ -46,7 +46,6 @@ import java.util.Locale
 class VoiceGallery {
     @get:Rule val compose = createComposeRule()
 
-    private val now = Instant.parse("2026-06-15T17:00:00Z")
     private val spain = Locale.forLanguageTag("es-ES")
 
     private class Shot(
@@ -59,6 +58,7 @@ class VoiceGallery {
         val pump: Boolean = false,
         val scale: Float = 1f,
         val allow: Boolean = true,
+        val now: Instant = Instant.parse("2026-06-15T17:00:00Z"),
         val go: VoiceInput.(TestEars) -> Unit = {},
     )
 
@@ -103,10 +103,28 @@ class VoiceGallery {
                 ears.hear(Heard.Ready, Heard.Words("6 de rápida y 18 lenta"), Heard.Ended)
             },
             Shot("4-filled", go = said("6 de rápida y 18 lenta hace 20 minutos")),
-            Shot("4-half-understood", go = said("100 gramos de pasta y 6 de rápida")),
-            Shot("4-two-times", go = said("he comido 50 gramos hace una hora y me he puesto 5 ahora")),
-            Shot("8-large-two-times", scale = 2f, go = said("he comido 50 gramos hace una hora y me he puesto 5 ahora")),
-            Shot("4-not-understood", go = said("hola buenos días")),
+            Shot("4-not-understood", go = said("100 gramos de pasta y 6 de rápida")),
+            Shot("4-not-a-treatment", go = said("qué tiempo hace")),
+            Shot("4-of-what", go = said("6 de rápida y 18")),
+            Shot("4-when", go = said("he cenado 60 gramos")),
+            Shot("4-two-times", go = said("5 de rápida ahora y 18 de lenta hace una hora")),
+            Shot("8-large-two-times", scale = 2f, go = said("5 de rápida ahora y 18 de lenta hace una hora")),
+            Shot("4-yesterday", now = Instant.parse("2026-06-15T08:30:00Z"), go = said("he cenado 60 gramos a las 9")),
+            Shot("4-save-it", go = said("6 de rápida y 18 de lenta, guárdalo")),
+            Shot("4-only-the-amount", go = said("45 gramos y 6 unidades")),
+            Shot("4-heard-as-a-time", go = said("4:30 de rápida")),
+            Shot(
+                "4-not-usual",
+                usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0)),
+                go = said("12 de rápida y 45 gramos de hidratos"),
+            ),
+            Shot(
+                "8-large-not-usual",
+                usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0)),
+                scale = 1.5f,
+                go = said("12 de rápida y 45 gramos de hidratos"),
+            ),
+            Shot("8-large-not-understood", scale = 1.5f, go = said("100 gramos de pasta y 6 de rápida")),
             Shot(
                 "4-other-insulin",
                 usual = UsualAmounts(rapid = listOf(4.0, 5.0, 6.0), long = listOf(18.0, 18.0, 18.0)),
@@ -146,7 +164,16 @@ class VoiceGallery {
     @Config(qualifiers = "es-rES-w360dp-h640dp-xhdpi")
     fun small() = draw("-small")
 
-    private fun draw(size: String) {
+    /** The texts in English, of a sentence in Spanish: what to say is in the language that is listened to. */
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun english() = draw("-en", listOf("2-first-time", "2-catalan-google", "3-listening", "4-", "8-large-not-usual"))
+
+    private fun draw(
+        size: String,
+        only: List<String> = listOf(""),
+    ) {
+        val shots = shots.filter { s -> only.any(s.name::startsWith) }
         var shot by mutableStateOf(shots.first())
         var dark by mutableStateOf(false)
         val scopes = mutableListOf<CoroutineScope>()
@@ -165,7 +192,7 @@ class VoiceGallery {
                                 form = form,
                                 focus = TreatmentKind.RapidInsulin,
                                 zone = ZoneOffset.UTC,
-                                now = { now },
+                                now = { shot.now },
                                 onSave = { _, _ -> },
                                 onCancel = {},
                                 onOpenApp = if (shot.lock) null else ({}),
@@ -202,7 +229,7 @@ class VoiceGallery {
         val ears = TestEars({ shot.offer }, shot.any)
         val scope = CoroutineScope(Dispatchers.Unconfined).also(scopes::add)
         val voice =
-            VoiceInput(ears, scope, { form }, TestVoiceHost(shot.allow), { now }, ZoneOffset.UTC, listOf(spain), spain) { shot.usual }
+            VoiceInput(ears, scope, { form }, TestVoiceHost(shot.allow), { shot.now }, ZoneOffset.UTC, listOf(spain), spain) { shot.usual }
         voice.chosen(shot.choice)
         shot.go(voice, ears)
         return voice
