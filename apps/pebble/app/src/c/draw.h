@@ -48,6 +48,7 @@ enum { V_VALUE, V_WAITING, V_NO_SENSOR, V_NONE, V_WARMING, V_ENDED };
 extern View view;
 void view_update(void);
 extern int g_hours; // of Now's graph
+void one_press(int hours); // a button of the first Pebble (one.c)
 extern int g_bump;   // px the changed number still has to go
 extern bool g_flash; // it vibrates again: the alert's colours turn over for a moment
 extern uint8_t g_dots;
@@ -56,6 +57,8 @@ extern uint8_t g_dots;
 const char *clock_text(int32_t t);             // of the watch's clock
 const char *amount_text(uint8_t kind, int32_t milli); // "4.5u", "30g"
 const char *item_amount(const SkItem *it);
+const char *not_done(const SkItem *it, bool yet); // "Not muted yet"
+const char *not_done_row(const SkItem *it, bool yet); // the same where a dose says which: "4.5u not logged yet"
 const char *with(const char *format, const char *s); // one %s
 const char *with_n(const char *format, int n);       // one %d, maybe with a %%
 const char *ago_text(int32_t minutes, bool ago);

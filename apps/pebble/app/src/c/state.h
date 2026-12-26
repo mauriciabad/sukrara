@@ -21,7 +21,7 @@ typedef enum { MOVE_NONE, MOVE_UP, MOVE_DOWN, MOVE_IN, MOVE_OUT } Move; // where
 #define GUARD_MS 1000 // no button counts so soon after a screen came by itself
 #define SAME_KIND_S 900
 
-enum { ROW_PEN, ROW_LOST, ROW_WAITS, ROW_KIND, ROW_MUTED, ROW_LESS, ROW_USUAL, ROW_MUTE_ALL };
+enum { ROW_ALERT, ROW_PEN, ROW_LOST, ROW_WAITS, ROW_KIND, ROW_MUTED, ROW_LESS, ROW_USUAL, ROW_MUTE_ALL };
 typedef struct {
   uint8_t what, i; // i: a kind, a side (SK_MUTE_SIDE_…), a place in the outbox or among what wasn't logged
   bool off;        // this phone takes no entries
@@ -37,6 +37,7 @@ typedef struct {
   uint32_t guard;   // no button counts for this long after it, ms
   uint8_t hours, period;
   int8_t sel, rest, pen; // the chosen rows
+  Row on;          // the chosen one of the list: rows above it come and go by themselves, and the phone changes their order
   // the amount
   uint8_t kind;
   bool when;       // its time is chosen, not the amount
@@ -47,7 +48,7 @@ typedef struct {
   uint32_t held;   // since when, ms: for the picture alone
   // the answers: what goes, waits or is done
   SkItem it;
-  uint8_t said;    // DONE: SK_SAID_…
+  uint8_t said;    // DONE, LOST: SK_SAID_…; SK_NOTHING: there was no room for it in the outbox
   bool gone;       // DONE: taken back before it went out
   // the mute
   uint8_t side, length;
@@ -57,6 +58,7 @@ typedef struct {
   uint8_t kinds, left; // what rings; what the person has already left
   bool by_phone;   // the phone opened the app for an alert: it closes when that is over
   bool touched, exit;
+  bool news;       // something to say that came while they were at something else
 } State;
 extern State st;
 
@@ -81,5 +83,8 @@ const SkUsual *st_usual(uint8_t kind); // NULL = this phone takes no entries
 bool st_mute(uint8_t *side, int32_t *until); // what the phone has muted now
 // a dose of this kind in the last 15 minutes, one that waits too: its tenths and minutes ago
 bool st_same_kind(uint8_t kind, int32_t *tenths, int32_t *min);
+bool st_waits(void); // whether something waits, or wasn't done
+int st_newest_lost(void); // among what wasn't done: a dose before a mute; -1 = nothing
+const SkItem *st_lost(int i); // as the item it was, until the next call
 int st_length(void); // minutes, 0 = until unmuted
 uint8_t st_alert_kind(void); // SK_RING_K_…: what the alert screen is about, the level before the trend

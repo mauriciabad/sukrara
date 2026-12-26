@@ -340,7 +340,8 @@ void screen_page(void) {
     y += 64 + (BIG ? 22 : 10);
   }
 #ifndef PBL_PLATFORM_APLITE
-  nub(view.other ? I_PLUS : view.state == V_WAITING ? I_QR : I_RETRY);
+  if (st_waits()) text = view.foot[0].t; // what waits comes before how to set it up; Select opens the list
+  nub(view.other || st_waits() ? I_PLUS : view.state == V_WAITING ? I_QR : I_RETRY);
 #endif
   y = para(font, title, CX, y, w, AT_MIDDLE, INK) + (BIG ? 6 : 4);
   para(FR, text, CX, y, w, AT_MIDDLE, INK);

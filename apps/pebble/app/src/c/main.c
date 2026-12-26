@@ -15,8 +15,6 @@ static int8_t s_bump;                 // where it comes from: 1 = below
 static const int8_t s_path[] = {24, 9, -3, 0}; // on a large screen, px: it overshoots a little and stands
 #define FRAMES ((int)sizeof s_path)
 
-int g_hours = 3;
-
 #if SK_PROFILES & 2
 #define LOOKED_AT_MS 30000
 static uint32_t s_pressed;
@@ -253,16 +251,15 @@ static void glance(void) {
   app_glance_reload(glance_slice, NULL);
 }
 #else
-// The first Pebble has one page: Up and Down change the time shown, Select asks the phone again
 static void up(ClickRecognizerRef r, void *x) {
-  if (g_hours < 3) g_hours++;
+  one_press(1);
   layer_mark_dirty(s_layer);
 }
 static void down(ClickRecognizerRef r, void *x) {
-  if (g_hours > 1) g_hours--;
+  one_press(-1);
   layer_mark_dirty(s_layer);
 }
-static void ask(ClickRecognizerRef r, void *x) { pb_link_ask(); }
+static void ask(ClickRecognizerRef r, void *x) { one_press(0); }
 static void clicks(void *context) {
   window_single_click_subscribe(BUTTON_ID_UP, up);
   window_single_click_subscribe(BUTTON_ID_DOWN, down);

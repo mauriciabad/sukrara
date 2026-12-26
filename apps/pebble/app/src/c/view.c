@@ -35,19 +35,17 @@ static bool waiting(void) {
     doses++;
     one = &o->items[i];
   }
-  if (o->lost_n) {
-    char b[SK_AMOUNT_MOST + 2];
-    const SkLost *l = &o->lost[o->lost_n - 1];
-    snprintf(b, sizeof b, "%s%s", l->amount, l->k == CARBS ? "g" : "u");
-    part(view.foot, &view.foot_n, -1, l->k, with(T(S_NOT_LOGGED), decimals(b)));
+  int lost = st_newest_lost();
+  if (lost >= 0 && o->lost[lost].what == SK_ASK_ENTRY) {
+    part(view.foot, &view.foot_n, -1, o->lost[lost].k, not_done_row(st_lost(lost), false));
   } else if (doses > 1) {
     part(view.foot, &view.foot_n, I_NOPHONE, -1, with_n(T(D_NOT_LOGGED_YET), doses));
   } else if (doses) {
-    part(view.foot, &view.foot_n, -1, one->k, with(T(S_NOT_LOGGED_YET), item_amount(one)));
+    part(view.foot, &view.foot_n, -1, one->k, not_done_row(one, true));
+  } else if (lost >= 0) {
+    part(view.foot, &view.foot_n, I_CROSS, -1, not_done(st_lost(lost), false));
   } else if (o->n) {
-    const SkItem *it = &o->items[0];
-    bool ends = it->act == SK_MUTE_DO_UNMUTE || it->act == SK_MUTE_DO_USUAL;
-    part(view.foot, &view.foot_n, I_NOPHONE, -1, it->what == SK_ASK_UNDO ? T(NOT_UNDONE_YET) : ends ? T(NOT_UNMUTED_YET) : T(NOT_MUTED_YET));
+    part(view.foot, &view.foot_n, I_NOPHONE, -1, not_done(&o->items[0], true));
   } else {
     return false;
   }
@@ -118,6 +116,17 @@ const char *item_amount(const SkItem *it) {
   snprintf(b, sizeof b, "%s%s", it->amount, it->k == CARBS ? "g" : "u");
   return decimals(b);
 }
+#if SK_PROFILES & 2
+const char *not_done(const SkItem *it, bool yet) {
+  static const uint8_t words[][2] = {{SK_W_NOT_LOGGED, SK_W_NOT_LOGGED_YET},   {SK_W_NOT_UNDONE, SK_W_NOT_UNDONE_YET}, // by SK_ASK_…, then
+                                     {SK_W_NOT_MUTED, SK_W_NOT_MUTED_YET},     {SK_W_NOT_UNMUTED, SK_W_NOT_UNMUTED_YET}, // by SK_MUTE_DO_…
+                                     {SK_W_NOTHING_HAS_CHANGED, SK_W_NOT_CHANGED_YET}, {SK_W_NOTHING_HAS_CHANGED, SK_W_NOT_CHANGED_YET}};
+  return sk_word(words[it->what == SK_ASK_MUTE ? 2 + it->act : it->what - SK_ASK_ENTRY][yet]);
+}
+const char *not_done_row(const SkItem *it, bool yet) {
+  return it->what == SK_ASK_ENTRY ? with(yet ? T(S_NOT_LOGGED_YET) : T(S_NOT_LOGGED), item_amount(it)) : not_done(it, yet);
+}
+#endif
 const char *with(const char *format, const char *s) {
   static char b[2][48]; // one inside another
   static uint8_t i;

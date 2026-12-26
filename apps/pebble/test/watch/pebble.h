@@ -80,3 +80,7 @@ void *watch_malloc(size_t n);
 void watch_free(void *p);
 #define malloc(n) watch_malloc(n)
 #define free(p) watch_free(p)
+
+#ifdef WATCH_DRAWS
+#include "draws.h"
+#endif

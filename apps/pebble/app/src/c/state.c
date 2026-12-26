@@ -45,14 +45,17 @@ const SkReading *st_reading(void) {
   return &r;
 }
 
+static void leaves(int i) { // the screen at [i] of the stack
+  st.n--;
+  memmove(&st.stack[i], &st.stack[i + 1], (st.n - i) * sizeof *st.stack);
+}
+static bool one_thing(Screen s) { return s >= SENDING && s <= PEN; } // these share [st.it]: one of them stands at a time
+
 static void show(Screen s, Move m) {
-  // a screen stands once: opened again, it is the new one
-  for (int i = 1; i < st.n; i++) {
-    if (st.stack[i] != s) continue;
-    st.n = i;
-    break;
+  // a screen stands once, so the stack has room for them all: opened again it is the new one, over whatever was over it
+  for (int i = st.n - 1; i > 0; i--) {
+    if (st.stack[i] == s || (one_thing(s) && one_thing(st.stack[i]))) leaves(i);
   }
-  if (st.n == sizeof st.stack / sizeof *st.stack) st.n--;
   st.stack[st.n++] = s;
   st.move = m;
   st.since = st_ms();
@@ -70,12 +73,16 @@ static void by_itself(Screen s) {
   st.guard = GUARD_MS;
 }
 
+static bool browses(void) { return st_top() <= LIST; }
+static void unheard(bool opening);
+
 static void back(void) {
   if (st.n > 1) st.n--;
   st.move = MOVE_OUT;
   st.since = st_ms();
   st.guard = 0;
   hold_ends();
+  if (st.news && browses()) unheard(false);
 }
 
 static void home(void) {
@@ -84,10 +91,10 @@ static void home(void) {
   st.stack[0] = NOW;
   st.move = MOVE_OUT;
   st.since = st_ms();
+  st.guard = 0;
   st.exit = st.by_phone;
+  if (st.news) unheard(false);
 }
-
-static bool browses(void) { return st_top() <= LIST; }
 
 // ---- what stands on the screens
 const SkUsual *st_usual(uint8_t kind) {
@@ -108,11 +115,20 @@ static void row(Row *rows, int *n, uint8_t what, uint8_t i, bool off) {
   if (*n < ROWS_MOST) rows[(*n)++] = (Row){what, i, off};
 }
 
+bool st_waits(void) { return pb_outbox()->n || pb_outbox()->lost_n; }
+
+// nothing to choose from: no payload, or a phone without a source. The list then has what waits, and nothing else
+static bool bare(void) {
+  const SkPayload *p = now_();
+  return !pb_data()->any || (p->v == SK_VERSION && !p->g.on && p->sensor.s == SK_SENSOR_NONE);
+}
+
 int st_rows(Row *rows) {
   static const uint8_t order[] = {SK_ENTRY_K_RAPID, SK_ENTRY_K_LONG, SK_ENTRY_K_CARBS};
   const SkOutbox *o = pb_outbox();
   const SkPayload *p = now_();
   int n = 0;
+  if (st.kinds) row(rows, &n, ROW_ALERT, 0, false);
   for (int i = 0; i < o->n; i++) {
     if (o->items[i].wait == SK_WAIT_PERSON) row(rows, &n, ROW_PEN, i, false);
   }
@@ -120,6 +136,7 @@ int st_rows(Row *rows) {
   for (int i = 0; i < o->n && n < ROWS_MOST - 7; i++) {
     if (o->items[i].wait != SK_WAIT_PERSON) row(rows, &n, ROW_WAITS, i, false);
   }
+  if (bare()) return n;
   bool takes = st_usual(0) != NULL;
   // the frozen part of another version's payload doesn't say whether the phone takes entries: they wait here for the update
   bool other = pb_data()->any && p->v != SK_VERSION;
@@ -132,6 +149,9 @@ int st_rows(Row *rows) {
     if (p->ring[i].relaxed) row(rows, &n, ROW_USUAL, p->ring[i].side == SK_RING_SIDE_LOW ? SK_MUTE_SIDE_LOW : SK_MUTE_SIDE_HIGH, false);
   }
   row(rows, &n, muted && side == SK_MUTE_SIDE_ALL ? ROW_MUTED : ROW_MUTE_ALL, SK_MUTE_SIDE_ALL, false);
+  for (int i = 0; i < n; i++) { // a press opens what the person saw chosen, whatever has moved it since
+    if (rows[i].what >= ROW_KIND && rows[i].what == st.on.what && rows[i].i == st.on.i) st.sel = i;
+  }
   return n;
 }
 
@@ -196,6 +216,27 @@ bool st_same_kind(uint8_t kind, int32_t *tenths, int32_t *min) {
   return true;
 }
 
+const SkItem *st_lost(int i) {
+  static SkItem it;
+  const SkLost *l = &pb_outbox()->lost[i];
+  it.what = l->what;
+  it.act = l->act;
+  it.side = l->side;
+  it.k = l->k;
+  it.at = l->at;
+  memcpy(it.id, l->id, sizeof l->id);
+  memcpy(it.amount, l->amount, sizeof it.amount);
+  return &it;
+}
+
+int st_newest_lost(void) {
+  const SkOutbox *o = pb_outbox();
+  for (int i = o->lost_n - 1; i >= 0; i--) {
+    if (o->lost[i].what == SK_ASK_ENTRY) return i;
+  }
+  return o->lost_n - 1;
+}
+
 int st_length(void) { return s_lengths[st.length]; }
 
 // ---- opening one
@@ -220,22 +261,39 @@ static void mute(uint8_t side, bool muted, int32_t until) {
   show(MUTE, MOVE_IN);
 }
 
-// [it] goes; out of reach that is said at once
-static void goes(const SkItem *it) {
+// it can go now; else its screen says what it waits for
+static bool sends(const SkItem *it) { return near_() && it->wait == SK_WAIT_SEND && pb_outbox()->has_key; }
+
+// [it], this [what] and [act], goes; out of reach that is said at once
+static void goes(const SkItem *it, uint8_t what, uint8_t act) {
   if (!it) { // the outbox is full: nothing was kept
-    memset(&st.it, 0, sizeof st.it);
+    st.it.what = what;
+    st.it.act = act;
     st.said = SK_NOTHING;
     show(LOST, MOVE_IN);
     return;
   }
   st.it = *it;
   st.gone = false;
-  swap(near_() && it->wait == SK_WAIT_SEND ? SENDING : WAITS, MOVE_IN);
+  swap(sends(it) ? SENDING : WAITS, MOVE_IN);
 }
+
+static void goes_mute(uint8_t act, uint8_t side, uint8_t min) { goes(pb_send_mute(act, side, min), SK_ASK_MUTE, act); }
 
 static void asks(const SkItem *it) {
   st.it = *it;
   st.pen = 0;
+}
+
+// what wasn't done, on the screen that says so
+static void lost(int i) {
+  st.it = *st_lost(i);
+  st.said = pb_outbox()->lost[i].why;
+}
+static int lost_at(void) { // where the one on that screen is, -1 = nowhere any more
+  int i = pb_outbox()->lost_n - 1;
+  while (i >= 0 && memcmp(pb_outbox()->lost[i].id, st.it.id, sizeof pb_outbox()->lost[i].id)) i--;
+  return i;
 }
 
 static void open_row(const Row *r) {
@@ -243,19 +301,22 @@ static void open_row(const Row *r) {
   uint8_t side;
   int32_t until;
   switch (r->what) {
+    case ROW_ALERT:
+      show(ALERT, MOVE_IN);
+      break;
     case ROW_PEN:
       asks(&o->items[r->i]);
       show(PEN, MOVE_IN);
       break;
     case ROW_LOST:
-      st.said = r->i;
+      lost(r->i);
       show(LOST, MOVE_IN);
       break;
     case ROW_WAITS:
       st.it = o->items[r->i];
       st.gone = false;
       pb_send_now();
-      show(near_() && st.it.wait == SK_WAIT_SEND && pb_outbox()->has_key ? SENDING : WAITS, MOVE_IN);
+      show(sends(&st.it) ? SENDING : WAITS, MOVE_IN);
       break;
     case ROW_KIND:
       if (!r->off) amount(r->i);
@@ -265,7 +326,7 @@ static void open_row(const Row *r) {
       break;
     case ROW_LESS:
     case ROW_USUAL:
-      goes(pb_send_mute(r->what == ROW_LESS ? SK_MUTE_DO_LESS : SK_MUTE_DO_USUAL, r->i, 0));
+      goes_mute(r->what == ROW_LESS ? SK_MUTE_DO_LESS : SK_MUTE_DO_USUAL, r->i, 0);
       break;
     default:
       mute(SK_MUTE_SIDE_ALL, false, 0);
@@ -279,9 +340,10 @@ static int first_that_works(const Row *rows, int n) {
   return 0;
 }
 
-// what nobody was there to hear, one at a time: an alert first, then the phone's question, then what wasn't logged
+// what nobody was there to hear, one at a time: an alert first, then the phone's question, then what wasn't done
 static void unheard(bool opening) {
   const SkOutbox *o = pb_outbox();
+  st.news = false;
   uint16_t rings = pb_ring_kinds();
   if (rings & ~st.left) {
     st.kinds = rings;
@@ -296,7 +358,7 @@ static void unheard(bool opening) {
     return;
   }
   if (o->lost_n) {
-    st.said = o->lost_n - 1;
+    lost(st_newest_lost());
     by_itself(LOST);
   }
 }
@@ -341,7 +403,7 @@ static void step_amount(int d, bool far) {
 
 static void press_mute(Button b) {
   if (b == SELECT) {
-    goes(pb_send_mute(st.muted ? SK_MUTE_DO_UNMUTE : SK_MUTE_DO_MUTE, st.side, st.muted ? 0 : st_length()));
+    goes_mute(st.muted ? SK_MUTE_DO_UNMUTE : SK_MUTE_DO_MUTE, st.side, st.muted ? 0 : st_length());
     return;
   }
   int most = st.side == SK_MUTE_SIDE_ALL ? 4 : 3; // only all alerts can stay muted until turned on
@@ -373,7 +435,7 @@ static void take_back(void) {
     st.it.what = st.it.what == SK_ASK_ENTRY ? SK_ASK_UNDO : st.it.what;
     swap(DONE, MOVE_IN);
   } else {
-    goes(&pb_outbox()->items[at]);
+    goes(&pb_outbox()->items[at], 0, 0);
   }
 }
 
@@ -391,14 +453,16 @@ static void select(void) {
   int n;
   switch (st_top()) {
     case NOW:
-      if (!pb_data()->any) {
-        show(QR, MOVE_IN);
-      } else if (now_()->v == SK_VERSION && !now_()->g.on && now_()->sensor.s == SK_SENSOR_NONE) {
+      if (!bare() || st_waits()) {
+        n = st_rows(rows);
+        int on = st.kinds && n > 1; // the alert stands above; the one they come for is the next
+        st.sel = on + first_that_works(rows + on, n - on);
+        st.on = rows[st.sel];
+        show(LIST, MOVE_IN);
+      } else if (pb_data()->any) {
         pb_link_ask();
       } else {
-        n = st_rows(rows);
-        st.sel = first_that_works(rows, n);
-        show(LIST, MOVE_IN);
+        show(QR, MOVE_IN);
       }
       break;
     case GRAPH:
@@ -423,9 +487,9 @@ static void select(void) {
     case DONE:
       if (!undoable()) break;
       if (st.it.what == SK_ASK_ENTRY) {
-        goes(pb_send_undo(&st.it));
+        goes(pb_send_undo(&st.it), SK_ASK_UNDO, 0);
       } else {
-        goes(pb_send_mute(SK_MUTE_DO_USUAL, st.it.side, 0));
+        goes_mute(SK_MUTE_DO_USUAL, st.it.side, 0);
       }
       break;
     case WAITS:
@@ -436,7 +500,7 @@ static void select(void) {
       pb_send_pen(st.it.id, anyway);
       const SkItem *it = sk_outbox_find(pb_outbox(), st.it.id);
       if (anyway && it) {
-        goes(it);
+        goes(it, 0, 0);
       } else {
         home();
       }
@@ -467,7 +531,7 @@ static void moves(int d) {
     }
     case LIST:
       n = st_rows(rows);
-      if (st.sel + d >= 0 && st.sel + d < n) st.sel += d;
+      if (st.sel + d >= 0 && st.sel + d < n) st.on = rows[st.sel += d];
       break;
     case REST:
       n = st_rest(rows);
@@ -496,7 +560,7 @@ void st_press(Button b) {
   Screen s = st_top();
   if (b == BACK) {
     if (s == LOST) {
-      if (st.said != SK_NOTHING) pb_send_seen(st.said);
+      if (st.said != SK_NOTHING) pb_send_seen(lost_at());
       home();
     } else if (s == ALERT) {
       st.left |= st.kinds;
@@ -553,71 +617,86 @@ int st_held(void) {
 void st_let_go(void) { hold_ends(); }
 
 // ---- the phone
-static bool newest_lost(void) {
-  if (!pb_outbox()->lost_n) return false;
-  st.said = pb_outbox()->lost_n - 1;
-  return true;
+// where the screen of what goes or waits stands, 0 = nowhere: an alert may be over it
+static int its(void) {
+  int i = st.n - 1;
+  while (i && st.stack[i] != SENDING && st.stack[i] != WAITS) i--;
+  return i;
 }
 
 void st_told(const SkNote *note) {
   const SkItem *it = &note->it;
-  bool shown = (st_top() == SENDING || st_top() == WAITS) && !memcmp(it->id, st.it.id, sizeof it->id);
-  if (!shown) { // it went while they looked at something else
-    if (browses() && (note->said == SK_SAID_PEN || pb_outbox()->lost_n)) unheard(false);
+  int i = its();
+  if (!i || memcmp(it->id, st.it.id, sizeof it->id)) { // it went while they looked at something else
+    st.news |= note->said == SK_SAID_PEN || pb_outbox()->lost_n;
+    if (st.news && browses()) unheard(false);
     return;
   }
-  st.it = *it;
-  st.said = note->said;
   bool did = note->said == SK_SAID_STORED || note->said == SK_SAID_KNOWN || note->said == SK_SAID_DONE;
+  Screen s = DONE;
+  asks(it);
+  st.said = note->said;
   if (note->said == SK_SAID_PEN) {
-    asks(it);
-    swap(PEN, MOVE_IN);
-    st.guard = PRESS_MS;
-  } else if (it->what == SK_ASK_ENTRY && !did) {
-    if (newest_lost()) swap(LOST, MOVE_IN);
+    s = PEN;
+  } else if (!did) {
+    s = LOST;
   } else if (it->what == SK_ASK_MUTE && it->act == SK_MUTE_DO_MUTE && did) {
+    s = MUTE;
+  }
+  if (i < st.n - 1) { // an alert is over it: what became of it is there when they come back
+    st.stack[i] = s;
+    if (s == MUTE) leaves(i); // they may be choosing another one now; this one stands on Now and in the list
+    return;
+  }
+  if (s == MUTE) {
     st.side = it->side;
     st.muted = true;
     st.until = it->min ? it->pressed + it->min * 60 : SK_NEVER;
-    for (unsigned i = 0; i < sizeof s_lengths; i++) {
-      if (s_lengths[i] == it->min) st.length = i;
+    for (unsigned l = 0; l < sizeof s_lengths; l++) {
+      if (s_lengths[l] == it->min) st.length = l;
     }
-    swap(MUTE, MOVE_IN);
-  } else {
-    swap(DONE, MOVE_IN);
+  }
+  swap(s, MOVE_IN);
+  if (s == PEN) st.guard = PRESS_MS;
+}
+
+static void drop(Screen s) {
+  for (int i = st.n - 1; i > 0; i--) {
+    if (st.stack[i] == s) leaves(i);
   }
 }
 
 void st_rang(uint8_t kinds) {
   st.kinds |= kinds;
   st.left &= ~kinds;
-  by_itself(ALERT);
-}
-
-static void drop(Screen s) {
-  for (int i = 1; i < st.n; i++) {
-    if (st.stack[i] != s) continue;
-    memmove(&st.stack[i], &st.stack[i + 1], (st.n - i - 1) * sizeof *st.stack);
-    st.n--;
-  }
+  drop(REST); // of the one before
+  by_itself(ALERT); // over a dose being chosen from the one before, too
 }
 
 void st_changed(void) {
+  const SkItem *it = its() ? sk_outbox_find(pb_outbox(), st.it.id) : NULL;
+  if (it) {
+    st.it = *it; // it may wait for something else now
+  } else if (its() && st.it.what == SK_ASK_ENTRY) { // its answer was lost, the dose wasn't: the phone's list has it
+    static SkNote note;
+    note = (SkNote){SK_SAID_KNOWN, st.it};
+    st_told(&note);
+  }
+  if (st_top() == LOST && st.said != SK_NOTHING && st.it.what == SK_ASK_ENTRY && lost_at() < 0) home(); // logged on the phone, after all
+  if (st_top() == LIST && bare() && !st_waits()) home(); // its last row has left
   if (!pb_data()->any) return;
   uint16_t rings = pb_ring_kinds();
   Screen top = st_top();
   st.left &= rings;
+  st.kinds = rings;
   if (!rings) {
     drop(REST);
     drop(ALERT);
-    st.kinds = 0;
     if (st_top() != top) { // over, or answered on the phone
       st.since = st_ms();
       st.move = MOVE_OUT;
-      if (st.by_phone) st.exit = true;
+      if (st.by_phone && st.n == 1) st.exit = true; // not from a dose being chosen or on its way
     }
-  } else if (top == ALERT || top == REST) {
-    st.kinds = rings;
   } else if (browses() && !st.touched) {
     unheard(false); // opened a moment ago, and this is the first the phone says
   }
@@ -625,6 +704,7 @@ void st_changed(void) {
   int32_t until;
   // unmuted on the phone; not by the payload that was on its way before the answer
   if (top == MUTE && st.muted && st_ms() - st.since > ANSWER_WITHIN_MS && !st_mute(&side, &until)) home();
+  if (st.news && browses()) unheard(false); // the alert it waited for is over
 }
 
 void st_time(void) {
@@ -633,17 +713,17 @@ void st_time(void) {
     case AMOUNT:
       if (st.hold == HOLD_FULL) {
         hold_ends();
-        goes(pb_send_entry(st.kind, st.tenths, time(NULL) - st.ago * 60));
+        goes(pb_send_entry(st.kind, st.tenths, time(NULL) - st.ago * 60), SK_ASK_ENTRY, 0);
       }
       break;
     case SENDING:
-      if (!near_() || ms >= ANSWER_WITHIN_MS) {
+      if (!sends(&st.it) || ms >= ANSWER_WITHIN_MS) {
         const SkItem *it = sk_outbox_find(pb_outbox(), st.it.id);
         if (it) {
           st.it = *it;
           swap(WAITS, MOVE_NONE);
         } else {
-          home(); // the phone's list has it: its answer was lost, the entry wasn't
+          home();
         }
       }
       break;
