@@ -71,6 +71,36 @@
         }
       }
     },
+    "Action button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón de acción"
+          }
+        }
+      }
+    },
+    "Add Treatment, which opens Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir tratamiento, que abre Sukrara"
+          }
+        }
+      }
+    },
+    "Asks for Face ID or the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide Face ID o el código"
+          }
+        }
+      }
+    },
     "At %@" : {
       "localizations" : {
         "es" : {
@@ -111,12 +141,52 @@
         }
       }
     },
+    "Control Center" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centro de control"
+          }
+        }
+      }
+    },
+    "Controls" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controles"
+          }
+        }
+      }
+    },
     "Don't Save" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No guardar"
+          }
+        }
+      }
+    },
+    "Earlier glucose and treatments, by Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y tratamientos anteriores, con Siri"
+          }
+        }
+      }
+    },
+    "Glucose now, aloud or by Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa ahora, en voz alta o con Siri"
           }
         }
       }
@@ -131,12 +201,32 @@
         }
       }
     },
+    "In iPhone's Settings, under Action Button, choose Controls or Shortcut." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes del iPhone, en «Botón de acción», elige Controles o Atajo."
+          }
+        }
+      }
+    },
     "It isn't in the log any more." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya no está en el registro."
+          }
+        }
+      }
+    },
+    "Lock Screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla de bloqueo"
           }
         }
       }
@@ -181,12 +271,42 @@
         }
       }
     },
+    "Log and undo, by Siri or on an alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar y deshacer, con Siri o en una alerta"
+          }
+        }
+      }
+    },
+    "Log carbs or insulin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar hidratos o insulina"
+          }
+        }
+      }
+    },
     "Long-acting insulin" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Insulina lenta"
+          }
+        }
+      }
+    },
+    "Look for Sukrara there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca Sukrara allí."
           }
         }
       }
@@ -271,6 +391,26 @@
         }
       }
     },
+    "On an Alert" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En una alerta"
+          }
+        }
+      }
+    },
+    "Open it, touch and hold an empty place, then tap Add a Control." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ábrelo, mantén pulsado un hueco vacío y toca «Añadir un control»."
+          }
+        }
+      }
+    },
     "Rapid insulin" : {
       "localizations" : {
         "es" : {
@@ -331,12 +471,82 @@
         }
       }
     },
+    "Say to Siri" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dile a Siri"
+          }
+        }
+      }
+    },
+    "Siri always asks before it saves. Apple's Siri hears you; this iPhone works out the amounts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri siempre pregunta antes de guardar. Te oye Siri, de Apple; las cantidades las saca este iPhone."
+          }
+        }
+      }
+    },
+    "Siri and Controls" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri y controles"
+          }
+        }
+      }
+    },
+    "Siri asks what you took. Say, for example: 18 long-acting and 4 rapid." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri te pregunta qué apunta. Di, por ejemplo: 18 de lenta y 4 de rápida."
+          }
+        }
+      }
+    },
+    "Siri says it, with its trend and how old it is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri la dice, con su tendencia y de hace cuánto es."
+          }
+        }
+      }
+    },
+    "Siri, Control Center, Action button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri, centro de control, botón de acción"
+          }
+        }
+      }
+    },
     "Takes back what was last logged with Siri, a shortcut or an alert's text field." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshace lo último registrado con Siri, un atajo o el campo de texto de una alerta."
+          }
+        }
+      }
+    },
+    "Takes back what was last logged without opening Sukrara." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshace lo último registrado sin abrir Sukrara."
           }
         }
       }
@@ -397,6 +607,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este asistente no ha apuntado nada que pueda cambiar."
+          }
+        }
+      }
+    },
+    "Touch and hold it, tap Customize, then one of the two buttons at the bottom." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenla pulsada, toca Personalizar y luego uno de los dos botones de abajo."
+          }
+        }
+      }
+    },
+    "Touch and hold the alert, tap Log Carbs or Log Rapid Insulin, and type the amount." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la alerta, toca Registrar hidratos o Registrar insulina rápida y escribe la cantidad."
           }
         }
       }
@@ -481,6 +711,36 @@
         }
       }
     },
+    "Whether Siri answers a locked iPhone is chosen in iPhone's Settings, under Siri." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Siri responde con el iPhone bloqueado se elige en Ajustes del iPhone, en Siri."
+          }
+        }
+      }
+    },
+    "With the iPhone Locked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el iPhone bloqueado"
+          }
+        }
+      }
+    },
+    "Works without unlocking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona sin desbloquear"
+          }
+        }
+      }
+    },
     "Yes, save it" : {
       "localizations" : {
         "es" : {
@@ -557,6 +817,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«%@»: ¿rápida, lenta o hidratos?"
+          }
+        }
+      }
+    },
+    "“Log in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Apunta en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Undo in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Deshaz lo último en Sukrara»"
+          }
+        }
+      }
+    },
+    "“What's my glucose in Sukrara?”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«¿Cuál es mi glucosa en Sukrara?»"
           }
         }
       }
