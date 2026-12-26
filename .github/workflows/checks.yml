@@ -656,7 +656,8 @@ jobs:
           key: pebble-sdk-4.44-tool-5.5.1
       - name: The pebble tool and its SDK
         run: |
-          pipx run uv==0.13.17 tool install --python 3.13 pebble-tool==5.5.1
+          pipx install uv==0.13.17  # installed, not only run: the pebble tool calls uv itself for its SDK
+          uv tool install --python 3.13 pebble-tool==5.5.1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           [ -d ~/.local/share/pebble-sdk/SDKs/4.44 ] || "$HOME/.local/bin/pebble" sdk install 4.44
       - name: The app, the face and the plugin
