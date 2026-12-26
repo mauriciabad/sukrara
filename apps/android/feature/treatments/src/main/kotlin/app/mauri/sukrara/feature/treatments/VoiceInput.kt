@@ -535,9 +535,9 @@ class VoiceInput(
             var limit = launch { limit(silence) }
             var quiet: Job? = null
             var last: Heard = Heard.Failed(VoiceFail.Again)
-            // this clock ended the sentence, not the recogniser nor the person; and it was silent by then
-            var isOurEnd = false
-            var wasSilent = true
+            // this clock has said that it is over, once; and it ended somebody's sentence that way
+            var isOver = false
+            var isCut = false
             ears.listen(tag(), hears).collect { heard ->
                 when (heard) {
                     Heard.Ready -> {
@@ -552,16 +552,14 @@ class VoiceInput(
 
                     is Heard.Words -> {
                         // Google's doesn't notice the end of a Catalan sentence: a silence is one, as a tap on *stop*
-                        if (heard.text != words) {
+                        if (heard.text != words && !isOver) {
                             quiet?.cancel()
                             quiet =
                                 launch {
                                     val isSilent = silence.await()
                                     if (ended) return@launch
-                                    if (!asked) {
-                                        isOurEnd = true
-                                        wasSilent = wasSilent && isSilent
-                                    }
+                                    isOver = true
+                                    isCut = !asked && !isSilent
                                     limit.cancel()
                                     ears.stop()
                                     answer()
@@ -589,7 +587,8 @@ class VoiceInput(
             most.cancel()
             quiet?.cancel()
             silence.over()
-            done(last, isCut = isOurEnd && !(wasSilent && (last as? Heard.Said)?.isFinal == true))
+            // whoever ended it: without the recogniser's last words more may have been on its way
+            done(last, isCut || (last as? Heard.Said)?.isFinal == false)
         }
 
     /**
@@ -614,7 +613,8 @@ class VoiceInput(
         ) {
             low = minOf(low, level)
             high = maxOf(high, level)
-            if (!isKnown || level < (low + high) / 2) return
+            // nearer to the silence: after a shout an ordinary voice is still one
+            if (!isKnown || level < low + (high - low) / 3) return
             voice?.cancel()
             voice = scope.launch { delay(QUIET_MS) }
         }

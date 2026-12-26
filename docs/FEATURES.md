@@ -607,13 +607,13 @@ follower mirrors the wearer's alerts), the limits line, *Open Sukrara*, and the 
 - **Amounts to look at** are filled in and marked, at their field (an outline and a warning icon, *Check the amount*) and in the box with the reason: *¿18u de rápida? Es lo que sueles ponerte de lenta*, an amount unlike those of the last 30 days, a kind or an
   amount that wasn't said (*9 unidades*; *no, de lenta*), one heard as a time (*4:30*), or so few carbs that portions may be meant. The warning stays while its amount does,
   whatever is said or typed next. For somebody on a pump *6 unidades* is rapid insulin and not marked: they take no long-acting.
-- **It stops by itself**: when the person stops talking, which Sukrara takes from 2.5 s without a new word and without a voice where the recogniser doesn't notice (Google's in Catalan); after 8 s without a word from when it can hear (*Nothing was heard*); after 20 s, or 6 s after the person has
-  stopped if the last words never come (*Couldn't listen*), 34 s at the very most. But for the first, none of these fills anything in, nor does a connection that fails, also right after the last word: half a
+- **It stops by itself**: when the person stops talking, which Sukrara takes from 2.5 s without a new word and without a voice where the recogniser doesn't notice (Google's in Catalan); after 8 s without a word from when it can hear (*Nothing was heard*); after 20 s if words are still
+  coming then, or 6 s after the end if the last words never come (*Couldn't listen*), 34 s at the very most. The last three fill nothing in, nor does a connection that fails, also right after the last word: half a
   sentence may be another amount.
-- **While a voice is heard the sentence isn't over**: on a slow connection the words come later than the voice, and *lenta 20* is half of *lenta 22*. A voice is what is louder than the
-  middle between the quietest and the loudest of the same sentence, as the recogniser says it. Another voice in the room could keep it open for ever, so after 6 s without a new word, or as the 20 s are over, Sukrara ends it all
-  the same, and then **the last amount is marked** as one to look at: *¿20u de lenta? Puede que la frase se haya cortado*. So it is where the recogniser never says how loud it is, and where it gives no last
-  words after the end, only the latest it had. An end in silence with its last words, the recogniser's own end, and the person's *stop* leave no mark.
+- **While a voice is heard the sentence isn't over**: on a slow connection the words come later than the voice, and *lenta 20* is half of *lenta 22*. A voice is what is louder than a third of
+  the way from the quietest to the loudest of the same sentence, as the recogniser says it. Another voice in the room could keep it open for ever, so after 6 s without a new word, or at the 20 s if the last one is older than
+  2.5 s, Sukrara ends it all the same, and then **the last amount is marked** as one to look at: *¿20u de lenta? Puede que la frase se haya cortado*. So it is where the recogniser never says how loud it is, and, whoever ended the
+  sentence, where it gives no last words, only the latest it had. An end in silence, the recogniser's own and the person's *stop* leave no mark once the last words are there.
 - **After a pause**: the recognisers end a sentence after about a second of silence, so *6 de rápida … y 18 de lenta* may fill in only the 6, and look finished. After a sentence that gave the form its
   first and only amount the box asks *¿Algo más? Toca el micrófono*: what is said then goes in beside it. Not with a second amount in the form, after a correction, or where there is a warning or *Not saved yet* to read. A
   time alone (*hace una hora*) isn't a sentence: *no, hace una hora* is. It doesn't listen on by itself: a microphone that nobody asked for would

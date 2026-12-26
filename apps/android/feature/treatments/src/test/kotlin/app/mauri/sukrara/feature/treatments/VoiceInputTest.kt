@@ -917,6 +917,56 @@ class VoiceInputTest {
             }
         }
 
+    /** Whoever ended it: the latest words before the last ones may be half of an amount, and *Anything else?* would make it look finished. */
+    @Test fun withoutTheLastWordsTheAmountIsMarkedWhoeverEndedIt() =
+        runTest {
+            val v = voice()
+            val ends = listOf<() -> Unit>({ v.tap() }, { ears.hear(Heard.Ended) })
+            for (end in ends) {
+                begin(v, "lenta 20")
+                end()
+                runCurrent()
+                ears.hear(Heard.Said(listOf("lenta 20"), isFinal = false))
+                runCurrent()
+                assertEquals("20", form.long)
+                assertEquals(listOf(TreatmentKind.LongInsulin), v.result!!.cut.map { it.kind })
+                assertFalse(v.result!!.more)
+            }
+        }
+
+    /** The first word shouted, or the recogniser's own beep: whoever speaks as usual after it is still a voice. */
+    @Test fun aLoudStartHidesNoVoice() =
+        runTest {
+            val v = voice()
+            begin(v, "lenta 20")
+            repeat(3) {
+                ears.hear(Heard.Level(1f))
+                advanceTimeBy(100)
+            }
+            repeat(40) {
+                ears.hear(Heard.Level(0.48f))
+                advanceTimeBy(100)
+            }
+            assertEquals(0, ears.stops)
+        }
+
+    /** Told to stop, a recogniser that goes on giving words is left 6 s later: nothing of it goes in. */
+    @Test fun wordsAfterTheEndBeginNoNewWait() =
+        runTest {
+            val v = voice()
+            begin(v, "lenta 20")
+            sound(voice = false, ms = 2_700)
+            assertEquals(1, ears.stops)
+            for (n in 1..6) {
+                assertTrue("$n", v.listening)
+                ears.hear(Heard.Words("lenta 20 " + "y ".repeat(n)))
+                advanceTimeBy(1_000)
+            }
+            assertEquals(1, ears.stops)
+            assertFalse(v.listening || form.hasInput)
+            assertEquals(VoiceFail.Again, v.result?.fail)
+        }
+
     /** A noise that never changes is no voice, however loud: an extractor. */
     @Test fun aLoudRoomIsNoVoice() =
         runTest {
