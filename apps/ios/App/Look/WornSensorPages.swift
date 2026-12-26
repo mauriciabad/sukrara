@@ -126,15 +126,15 @@ struct ChooseSensorPage: View {
 }
 
 /// How the glucose arrives, drawn: from the sensor and the pump to Sukrara, and where it stopped.
+/// `now` is the page's own minute (`EveryMinute`).
 struct ArrivesMap: View {
+    let now: Date
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        EveryMinute { now in
-            FlowLine(picture: FlowMap.of(model.arrives.state(at: now)))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-        }
+        FlowLine(picture: FlowMap.of(model.arrives.state(at: now)))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
     }
 }
 
@@ -145,7 +145,7 @@ struct TheirSourceSections: View {
     var body: some View {
         let isYours = model.source.person == .yours
         Section {
-            ArrivesMap()
+            EveryMinute { ArrivesMap(now: $0) }
             // it isn't known any more once their phone wasn't heard for a while
             EveryMinute { source(TheirSource.of(model.link, at: $0)) }
         } header: {

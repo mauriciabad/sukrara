@@ -60,7 +60,7 @@ enum SettingsPlaces: Places {
     #if DEBUG
         static func pictures(_ model: AppModel) -> [String: AnyView] {
             [
-                "everyPlace": AnyView(NavigationStack { EveryPlacePage() }),
+                "everyPlace": AnyView(NavigationStack { EveryPlacePage() }), "everyPage": AnyView(EveryPage()),
                 "reportProblem": AnyView(NavigationStack { WriteReportPage(kind: .problem) }),
                 "suggestIdea": AnyView(NavigationStack { WriteReportPage(kind: .idea) }),
                 "aboutPart": AnyView(ReportPartPicture(part: .about)),

@@ -67,6 +67,7 @@ enum AllPlaces {
         static func picture(_ name: String, _ model: AppModel) -> AnyView? {
             all.lazy.compactMap { $0.pictures(model)[name] }.first
         }
+        static func pictures(_ model: AppModel) -> [String] { all.flatMap { $0.pictures(model).keys }.sorted() }
     #endif
 }
 
