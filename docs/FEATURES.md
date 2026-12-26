@@ -7093,7 +7093,8 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
   back without a sound, and rings again as before.
 - **Siri, Shortcuts, Spotlight, the Action button**: *"Log carbs in Sukrara"* (or rapid insulin, or long-acting insulin) → *How many grams of carbs?* →
   *Save 45 grams of carbs?* → *Yes*. One kind at a time by voice. In Shortcuts each amount has a field of its own, and the shortcut asks all the
-  same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours.
+  same. *"Undo in Sukrara"* takes back what was last logged this way, within 12 hours. *"Read my pen in Sukrara"* opens Sukrara and scans
+  ([Insulin pens](#insulin-pens-iphone)).
 - **Nothing is guessed, and nothing is saved before a yes** that names kind and amount in full. **No sentence is read anywhere** (*18 long-acting and
   4 rapid*): the rules for it got some wrong and called them clear, so they are off in every build (`QuickLog.readsSentences`) until they were
   reviewed again. An amount that isn't this person's usual, or is that of their other insulin, is named in the question. Somebody else's log is named
@@ -7111,7 +7112,8 @@ Sukrara. *The notice swiped away* → it stays away until the next restart.
 - **With the iPhone locked**: the glucose now, logging and *Undo* work. *Add Treatment*, a past period and the last treatments ask for Face ID or the code. The rule is the Lock Screen's: what it
   shows anyway, anybody there can ask for. Whether Siri answers a locked iPhone is iOS's own switch.
 - Settings › *Siri and Controls* says all of it, with where each control is added.
-- **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background.
+- **Not seen yet on an iPhone**: Siri itself, the field and the controls on a locked iPhone, the voice with the app in the background: the app
+  asks for no `audio` background mode until an iPhone shows that it needs one.
 - Tests: `SiriQuickLogTests` (every answer iOS can bring: only a yes saves; an alert answered with nothing saved rings on), `SiriAskedTests`, `SiriTextsTests`.
 
 **States and exits**: *Asked: save it?* → *Save*, *Don't Save*, swiped away (nothing is saved), or a tap, which opens the form. *Not Saved* → type it again

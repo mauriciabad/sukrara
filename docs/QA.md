@@ -2643,7 +2643,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
       Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
 - [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
-      Sukrara ended by iOS: it speaks, with the age; a second press stops it. *Add Treatment*: Face ID, then the form.
+      Sukrara ended by iOS: it speaks, with the age; a second press stops it. Silent there but not in the open app: iOS wants the `audio` background
+      mode, which was left out until this is seen (docs/62; Apple asks what it is for). *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
 - [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 2½ min *What to Do*; the

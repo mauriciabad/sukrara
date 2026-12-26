@@ -101,6 +101,18 @@ final class PumpCare {
         return params
     }
 
+    /// The pump as followers are told it (Android's `toldPump`): the set with the person's own type and days, which no follower's
+    /// device knows, and their usual and typical peak by their own settings, as of the pump's last word.
+    func told(_ look: GraphConfig) -> PumpState {
+        var pump = now.pump
+        guard let at = pump.status?.t else { return pump }
+        let params = params(look)
+        pump.parts = PumpSets.told(parts: pump.parts, entries: entries, now: seconds, config: params.sets)
+        let then = pump.now(at, params: params)
+        (pump.status?.usual, pump.status?.peak) = (then?.usual, then?.peak)
+        return pump
+    }
+
     // MARK: the infusion set
 
     /// Theirs are on their phone.

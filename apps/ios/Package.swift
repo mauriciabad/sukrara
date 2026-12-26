@@ -29,7 +29,8 @@ let package = Package(
             ] + (kotlin ? ["SukraraKotlin"] : []),
             path: "App",
             // the app puts the parts together with what only iOS has
-            exclude: ["Live/Live.swift", "Mac/FlowLine.swift", "Texts"],
+            // a folder of a language would make it a package of languages
+            exclude: ["Live/Live.swift", "Mac/FlowLine.swift", "Texts/es.lproj"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
                 "Outside/LookNotice.swift", "Outside/LockedStart.swift",

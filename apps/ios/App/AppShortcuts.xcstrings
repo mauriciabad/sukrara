@@ -78,6 +78,28 @@
         }
       }
     },
+    "Read my insulin pen in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Read my insulin pen in ${applicationName}",
+              "Read my pen in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lee mi pluma de insulina en ${applicationName}",
+              "Lee mi pluma en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "Undo the last treatment in ${applicationName}" : {
       "localizations" : {
         "en" : {

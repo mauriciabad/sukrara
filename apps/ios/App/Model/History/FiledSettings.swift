@@ -139,8 +139,12 @@ extension FiledSettings {
             }
         case "glucose.trendSame":
             return one(TrendWords.sameTitle(pump: false)) { settings, _ in
-                // the choice as it is kept: what a source makes of it is the page's to say
-                onOff(settings.look.config.trendSame != .off)
+                switch settings.look.config.trendSame {
+                // on with a pump that sends its arrow
+                case .auto: String(localized: .history("Automatic"))
+                case .on: onOff(true)
+                case .off: off
+                }
             }
         case "graph.arrowStyle":
             return one(L10n.t("How the arrow looks")) { settings, _ in TrendWords.name(settings.look.config.arrows) }

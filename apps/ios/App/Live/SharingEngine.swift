@@ -30,6 +30,8 @@ protocol SharingEngine: Sharing {
     func source(says state: String, until: Date?, of history: String)
     /// nil: none is known.
     func sensor(_ life: SensorInfo?, of history: String)
+    /// One's own pump, as `SharedPump` writes it; nil = none.
+    func pump(_ said: String?, of history: String)
     /// An alert that the rules decided, as it travels (PROTOCOL-v2 "Alerts").
     func alert(json: String, of history: String)
     /// What followers may mirror (PROTOCOL-v2 "Settings"), two JSON objects.
@@ -41,6 +43,7 @@ protocol SharingEngine: Sharing {
 }
 
 extension SharingEngine {
+    func pump(_ said: String?, of history: String) {}
     func goesOn(every minutes: Int) {}
     func goesOn(nearby: Bool) {}
 }

@@ -78,7 +78,7 @@ final class LiveLogic: Logic {
     private var toldSensor: SensorWindow?
 
     /// Who sends one's own glucose to followers; nil = this version can't.
-    private var share: LiveShare?
+    private(set) var share: LiveShare?
     /// The rules as the followers hear them, while the glucose that is open is one's own.
     private var followersAlerts: FollowersAlerts?
     /// Who sends the sensor's glucose to LibreView; nil = this version can't.
@@ -881,6 +881,7 @@ final class LiveLogic: Logic {
         share.begin(id, kind, readings: forFollowers)
         share.why(why)
         share.sensor(sensor)
+        parts.pump.tellFollowers()
         shareSettings()
         let theirs = FollowersAlerts(
             of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts, clock: clock,

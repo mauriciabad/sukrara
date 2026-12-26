@@ -91,12 +91,12 @@
         }
       }
     },
-    "Add Treatment, which opens Sukrara" : {
+    "Add Treatment and Read Insulin Pen, which open Sukrara" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir tratamiento, que abre Sukrara"
+            "value" : "Añadir tratamiento y Leer pluma de insulina, que abren Sukrara"
           }
         }
       }
@@ -467,6 +467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ábrelo, mantén pulsado un hueco vacío y toca «Añadir un control»."
+          }
+        }
+      }
+    },
+    "Opens Sukrara and scans your NovoPen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Sukrara y escanea tu NovoPen."
           }
         }
       }
@@ -947,6 +957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«Apunta hidratos en Sukrara»"
+          }
+        }
+      }
+    },
+    "“Read my pen in Sukrara”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Lee mi pluma en Sukrara»"
           }
         }
       }
