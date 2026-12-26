@@ -245,10 +245,37 @@ internal class DatabaseSalvage(
     }
 
     /**
-     * The next [size] rows of [part] after rowid [at] with their rowids. NOT INDEXED: a damaged index hides no readable table. From
-     * the row after [at] on, not from [at]: SQLite looks for that one, which may be the last on a damaged page.
+     * The next [size] rows of [part] after rowid [at] with their rowids; null = they don't follow on it.
+     *
+     * A write that landed in the wrong place leaves a whole page there from elsewhere in the table, and read in order SQLite says
+     * nothing: rows from before would be read again and again, and from rows further on it would go on behind them, past all that lies
+     * between.
      */
     private fun rows(
+        old: SQLiteDatabase,
+        part: Part,
+        at: Long,
+        size: Int,
+    ): List<Pair<Long, ContentValues>>? {
+        val rows = after(old, part, at, size)
+        var before = maxOf(at, 0L)
+        for ((id, _) in rows) {
+            if (id <= before) return null
+            // rows that were deleted leave a gap too: looked for in the middle of it, the next one is this one then
+            if (id - before > STEP) {
+                val next = after(old, part, before + (id - before) / 2, 1).firstOrNull()?.first
+                if (next != null && next < id) return null
+            }
+            before = id
+        }
+        return rows
+    }
+
+    /**
+     * What SQLite gives as the [size] rows of [part] after rowid [at]. NOT INDEXED: a damaged index hides no readable table. From the
+     * row after [at] on, not from [at]: SQLite looks for that one, which may be the last on a damaged page.
+     */
+    private fun after(
         old: SQLiteDatabase,
         part: Part,
         at: Long,
@@ -507,7 +534,7 @@ internal class DatabaseSalvage(
         /** Rows read and stored at once; a batch on a damaged page is read again one row at a time. */
         const val BATCH = 200
 
-        /** The first step over rows that can't be read (a page holds about this many). */
+        /** The first step over rows that can't be read (a page holds more), and the gap between two rows that is looked into. */
         const val STEP = 32L
         const val ROWID = "salvage_rowid"
         const val READINGS = "readings"

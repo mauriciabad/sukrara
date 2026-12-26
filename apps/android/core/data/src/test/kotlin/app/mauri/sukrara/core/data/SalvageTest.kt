@@ -45,6 +45,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -1109,6 +1110,99 @@ class SalvageTest {
             val back = run.data.database.count("readings")
             println("an inner page damaged, $below readings below it: $back of $count readings back")
             assertEquals(count - below, back)
+        }
+
+    /** The leaf pages of the table with [root], which has one level of inner pages, each with its first and last rowid. */
+    private fun RandomAccessFile.leaves(root: Int): List<Pair<Int, LongRange>> {
+        fun start(page: Int) = (page - 1) * PAGE
+
+        fun short(at: Long): Int {
+            seek(at)
+            return readUnsignedShort()
+        }
+
+        fun rowid(
+            page: Int,
+            cell: Int,
+        ): Long {
+            seek(start(page) + short(start(page) + 8 + 2 * cell))
+            // the length of the row, then its rowid
+            val (_, id) =
+                List(2) {
+                    var value = 0L
+                    do {
+                        val b = read()
+                        value = (value shl 7) or (b and 0x7f).toLong()
+                    } while (b and 0x80 != 0)
+                    value
+                }
+            return id
+        }
+        seek(start(root))
+        assertEquals("an inner page", 5, read())
+        val left =
+            List(short(start(root) + 3)) { i ->
+                seek(start(root) + short(start(root) + 12 + 2 * i))
+                readInt()
+            }
+        seek(start(root) + 8)
+        return (left + readInt()).map { page ->
+            seek(start(page))
+            assertEquals("a leaf", 13, read())
+            page to rowid(page, 0)..rowid(page, short(start(page) + 3) - 1)
+        }
+    }
+
+    /**
+     * A write that landed in the wrong place: a page of the readings lies over another one of them, and SQLite sees nothing wrong. Only
+     * the rows that were there are gone, and it ends: from rows further on it would go on behind them, past thousands of others, and
+     * from earlier ones round for ever.
+     */
+    @Test
+    fun `a page of the table in another's place costs what was there, and no more`() =
+        runBlocking {
+            val count = 6_000
+            val copy = copy { it.sql(readings(count)) }
+            val root = SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.root("readings") }
+            val whole = copy.readBytes()
+            val leaves = RandomAccessFile(copy, "r").use { it.leaves(root) }
+            val last = leaves.lastIndex
+            assertTrue("${leaves.size} pages", last > 20)
+            val run = Run()
+            // each batch of rows ends somewhere else in them: later ones over earlier ones, and the other way
+            val some = (1 until last step 5).flatMap { listOf(last - it to it, it to last - it) }.filter { it.first != it.second }
+            for ((from, over) in some + listOf(last to 0, 0 to last, 10 to 11, 11 to 10)) {
+                copy.writeBytes(whole)
+                RandomAccessFile(copy, "rw").use { f ->
+                    f.seek((leaves[over].first - 1) * PAGE)
+                    f.write(whole, ((leaves[from].first - 1) * PAGE).toInt(), PAGE.toInt())
+                }
+                run.sql("DELETE FROM readings")
+                // on a thread of its own: one that goes round for ever hears of no timeout
+                CompletableFuture
+                    .supplyAsync { DatabaseSalvage().into(copy, run.data.database, listOf("readings")) { emptySet() } }
+                    .get(60, TimeUnit.SECONDS)
+                val gone = leaves[over].second
+                val back = run.readings().size
+                assertEquals("page $from over $over of ${leaves.size}", count - (gone.last - gone.first + 1).toInt(), back)
+            }
+        }
+
+    /** Rows that were deleted leave gaps that look like it, small ones and wide ones. */
+    @Test
+    fun `gaps between the rows are no damage`() =
+        runBlocking {
+            val copy =
+                copy {
+                    it.sql(
+                        readings(6_000),
+                        "DELETE FROM readings WHERE rowid <= 900 OR rowid % 7 = 0 OR rowid % 1000 > 600 OR rowid BETWEEN 3000 AND 4000",
+                    )
+                }
+            val there = (1..6_000).count { !(it <= 900 || it % 7 == 0 || it % 1_000 > 600 || it in 3_000..4_000) }
+            val run = Run()
+            assertEquals(there, DatabaseSalvage().into(copy, run.data.database, listOf("readings")) { emptySet() })
+            assertEquals(there, run.readings().size)
         }
 
     @Test
