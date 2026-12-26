@@ -253,7 +253,7 @@ package would have to close it, wait and open it again: other projects wrote one
 ### What a package changes for the rest of the app
 
 All of it is written and has its tests. What was seen of it in an installed package is in [the table below](#with-the-first-installed-package-before-anything-else); as long as
-something is left there, `STORE_WAITS` in the release script refuses a release ([what it still waits for](#what-the-release-script-still-waits-for)).
+something was left there, the release script refused a release; nothing is any more ([what was seen](#what-had-to-be-seen-before-the-first-upload)).
 
 | | Why it is another way | What Sukrara does |
 |---|---|---|
@@ -336,13 +336,13 @@ under the package's family, which has no version in it. WhatsApp and Spotify, wh
 **Windows' question about important notifications.** *Let Sukrara through* (Settings › Alerts › *Do not disturb*; off until the person turns it on; Windows 11) makes the alerts that aren't like an alarm
 *important* ones (`scenario="urgent"`). At the first one of an app, Windows asks in a second notification under it, *¿Permitir notificaciones importantes de …?*, with *Permitir* and *Ahora no*, and it stays on
 the screen until somebody closes it (seen twice with the trial's name, 2026-12-26). Ten seconds after it came, with nobody having pressed *Permitir*, Windows' own setting for that name said no
-(`AllowUrgentNotifications` 0). So in both versions, the website's too:
+(`AllowUrgentNotifications` 0). In 0.1.0 it would come with the first low, high or *No data*, maybe days later and at night, and that alert would wait. So now:
 
-- turning the switch on asks nothing. The question comes with **the first alert that rings and isn't like an alarm**, a low, a high or *No data*, maybe days later and at night; or with *Send test alert* for such a kind;
-- until *Permitir* is pressed, the alerts after it wait in *Do not disturb* as if the switch were off, and its row says *Important notifications are off for Sukrara…*. That row is from the code, not seen;
+- **turning the switch on brings the question at once**, by a notification without a sound that says what it is for (seen in a package, 2026-12-26, 16:05:47; allowed at 16:05:50);
+- until *Permitir* is pressed, the page says that only alerts like an alarm come;
 - very low, extremely high and whatever else rings like an alarm never ask, and come anyway.
 
-Left as it is for now. Not known: whether the question comes with *Do not disturb* off, and whether one that nobody sees (`SuppressPopup`) brings it.
+Not known: whether the question comes with *Do not disturb* off.
 
 Then, by hand: `sukrara:` with both installed; the camera, Bluetooth, MiniMed's sign-in page, the taskbar button's list; Narrator on a widget and a click on
 one; whether the board starts the widgets' program again after its window was closed for an update.
@@ -351,21 +351,17 @@ Only the Store itself shows the rest: that it finds the update, its version, and
 [private audience](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options), and a second one updates it.
 **A product that was once public can't be private afterwards** (2026-08-28).
 
-### What the release script still waits for
+### What had to be seen before the first upload
 
-`STORE_WAITS` had five things. Seen in an installed package, and off the list:
+All of it was, in an installed package on the owner's PC (Windows 11, 26300), so the release script holds nothing back any more:
 
 - **An update while Sukrara watches**: it waited, a plain one and both forced ones (c, 2026-12-25, `0x80073D02`); one without `defer` left the notice, and the notice went once Sukrara watched (c, 2026-12-26, 03:01:30 and 03:01:36).
 - **The logic**: it ran from the package's own folder (d, 03:01:45), wrote its history there, with nothing lost over three changes (e, 03:04 to 03:10), and nothing of it ran after a quit (c, 03:01:37).
-
-Still on it:
-
-| | What is missing | How |
-|---|---|---|
-| Alerts | The sound of one from the package, and *Mute* and the × pressed by a hand. (Seen: the notification, its picture, its buttons, *Mute* as Windows tells it, a click with Sukrara closed; d) | By day, with somebody there: a trial build that sounds (`build.py sound`), a very low |
-| Start with Windows | Turned off in the Task Manager: the switch says so, opens that page, and works again once it is on there. (Seen: on, off when it gives its place up, and a start by Windows after a restart) | By hand, two minutes |
-
-Neither needs the Store. **So the first upload, for the private audience, waits for these two, with a person at the PC, and no more.**
+- **An alert's sound, its button and its ×, by the owner's own hand** (2026-12-26, 16:03 to 16:13, a build that sounds, *Do not disturb* on): *Send test alert* for a very low rang until it was stopped, once by
+  *Stop* and once by the ×. *Mute* wasn't pressed by a hand: Windows tells both buttons the same way, and *Mute* was answered when told so (d).
+- **Start with Windows turned off in the Task Manager** (the same afternoon, the owner): the switch went off, and on again once it was on there. Looked at once more with Windows' own page: *It's switched off in Windows'
+  startup apps. Switch Sukrara on there.*
+- **Windows' question about important notifications** (the owner, 16:05): it came as *Let Sukrara through* was turned on, and the yes was with Windows 3 s later.
 
 ### What goes to the Store
 

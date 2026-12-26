@@ -13,7 +13,7 @@
     python tools/release/windows-release.py logic DIR              where the logic is built (GitHub): the folder says what it is
 
     python tools/release/windows-release.py package --logic ZIP [--logic ZIP]    on Windows: the Microsoft Store's version, one
-                                                                   .msixupload for both processors, unsigned (STORE_WAITS)
+                                                                   .msixupload for both processors, unsigned
     python tools/release/windows-release.py package --dry-run      the same from any tree, to try it
 
 `build` refuses a tree that isn't its release commit (what tools/release/build-info.sh asks of the other apps), builds
@@ -752,13 +752,6 @@ def write(path, text):
 
 MANIFEST = WINDOWS + "package/Package.appxmanifest"
 STORE_PROGRAMS = PROGRAMS + ("Sukrara.Widget.exe",)
-# Written for a package (docs/66 › The package), and not seen yet in an installed one as it is now. Until somebody has, none may reach
-# anyone: it might alert nobody and look as if it did. One goes from here once it was seen working, with where and when in docs/66 ›
-# What the release script still waits for.
-STORE_WAITS = (
-    "alerts: the sound of one from an installed package, and its buttons and its x pressed by hand",
-    "Start with Windows turned off in the Task Manager: the switch says so and opens that page",
-)
 LEAST_WINDOWS = 26100  # Windows 11 24H2: from there on the Store waits for a running app that asks for it (UpdateWhileInUse)
 
 
@@ -812,7 +805,7 @@ def package(root, out, dry_run, logic=()):
     if os.name != "nt":
         raise Refused("the package is made on Windows only")
     app, version = windows_app(root), read(root, WINDOWS + "VERSION").strip()
-    problems = release_problems(root, app) + ["waits for %s" % w for w in STORE_WAITS]
+    problems = release_problems(root, app)
     for p in problems:
         print("%s: %s" % ("a release would be refused" if dry_run else "refusing", p), flush=True)
     if problems and not dry_run:

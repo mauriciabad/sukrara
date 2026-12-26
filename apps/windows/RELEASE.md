@@ -74,7 +74,7 @@ Not in this list, so still before the release: the restart, last night beside th
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
       gives for free. Before any package goes out, *W*: it must alert, start with Windows, and survive a Store update while it runs. Written on 2026-12-25 with
       its tests; seen in an installed package: [what was tried, and what is left](../../docs/66-windows-distribution.md#with-the-first-installed-package-before-anything-else).
-      The release script refuses a real package until then. The website's version has none of this.
+      The website's version has none of this.
       The owner, 2026-12-25: "i want widgets for the release". Their Store account is ready since that evening, and the name *Sukrara* was free. So the
       Store's version is part of this release: published there too, and seen on a real Widgets board. *W, Owner.*
       First round on the owner's PC (2026-12-25, a package of the trial's own beside their Sukrara): a scheduled notice outlives an update, `defer` refuses even a forced one,
@@ -84,8 +84,9 @@ Not in this list, so still before the release: the restart, last night beside th
       answered; from one version to the other and back nothing is lost, never two watch, and nobody for 1 s; *Sukrara trial* is in the board's list, and its card is on the board after 6 s and has the next reading. Found and cured since,
       with tests, **to be seen again** (`run.ps1 -Only d,e`): *may have stopped* of the version that was ended still waited with the other one watching; after a restart the older version watched for 100 s before the newer one came, and a yes
       in that time would have put its older history over the newer; the website's 0.1.0, which knows of no other version, would have been called *not responding*. The Store's version opens late after a restart: 171 s after the sign-in there.
-      What the release script still waits for before the first upload: [three things](../../docs/66-windows-distribution.md#what-the-release-script-still-waits-for), none of which needs the Store.
-      **With somebody there**: the sound and the buttons by hand, the Task Manager's *off*, Narrator on a card and a click on it, light and dark, every size, the widgets' program ended with the board open, the board closed and opened again.
+      With the owner at the PC (2026-12-26, 16:03 to 16:13): the sound of an alert, its button and its ×, *Start with Windows* off in the Task Manager and Windows' question about important notifications: "all worked".
+      [Nothing is left](../../docs/66-windows-distribution.md#what-had-to-be-seen-before-the-first-upload) that the first upload waits for.
+      **With somebody there**: Narrator on a card and a click on it, light and dark, every size, the widgets' program ended with the board open, the board closed and opened again.
       **Only the Store itself can show, in a private audience**: its own update, with Sukrara running, closed
       and the PC asleep; *Close and update*; the version it names.
 

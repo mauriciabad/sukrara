@@ -20,6 +20,7 @@ import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 import java.time.Instant
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -176,6 +177,27 @@ class SalvageOfPagesTest {
                 locked(another, TablePages.at(page), TablePages.SIZE.toLong()).use { assertEquals("the other one's first try", null, salvage(another)) }
                 assertEquals(ROWS, salvage(another))
                 assertEquals(ROWS, salvage(copy))
+                database.close()
+            }
+        }
+
+    /** The backup lets go in the middle of the look that would pass over what it has: what was passed over by then comes with the next look. */
+    @Test fun lettingGoInTheMiddleOfALookLosesNothing() =
+        runBlocking {
+            assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+            val dir = folder.newFolder()
+            val storage = storage(dir)
+            data(dir, storage).run {
+                suspend fun salvage(copy: File) = runCatching { storage.salvage(copy, database, TABLES) { emptySet() } }.getOrNull()
+                val copy = damaged { }
+                val pages = TablePages(copy, "readings").leaves
+                // all but the first page: it is a database, and none of its rows can be read
+                val lock = locked(copy, TablePages.at(2), copy.length())
+                repeat(5) { assertEquals("try $it", null, salvage(copy)) }
+                val backup = thread { Thread.sleep(4_000); lock.close() }
+                assertEquals("${pages.size} pages", ROWS, salvage(copy))
+                backup.join()
+                assertEquals((0 until ROWS).toSet(), rows())
                 database.close()
             }
         }

@@ -151,11 +151,17 @@ class DesktopStorage(
     ): Int {
         // the person's data was deleted meanwhile; opened, it would be there again, and empty
         if (!damaged.exists()) return 0
-        val way = Way(damaged)
-        // null = no database any more, by its first page
-        val rows = way.read { sqlite.open(damaged.path) }?.use { old -> tables.sumOf { table -> copy(old, into, table, way, without) } } ?: 0
-        // all of it locked: a disk that is broken somewhere gives something
-        if (way.refused && !way.gave) throw SQLiteException("Error code: $UNREAD, message: nothing of the copy can be read now")
+        var rows = -1
+        do {
+            val before = rows
+            val way = Way(damaged)
+            // null = no database any more, by its first page
+            val now = way.read { sqlite.open(damaged.path) }?.use { old -> tables.sumOf { table -> copy(old, into, table, way, without) } } ?: 0
+            // all of it locked: a disk that is broken somewhere gives something
+            if (way.refused && !way.gave) throw SQLiteException("Error code: $UNREAD, message: nothing of the copy can be read now")
+            rows = maxOf(before, now)
+            // whoever had it locked may have let go in the middle of this look, with much passed over by then: only one that gives no more than the one before is the last
+        } while (way.refused && rows > before)
         unread -= damaged
         // on the disk before it counts as done: a PC that goes off now would lose the newest of them
         into.useWriterConnection { it.usePrepared("PRAGMA wal_checkpoint(PASSIVE)") { s -> s.step() } }
