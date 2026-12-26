@@ -185,7 +185,7 @@ What each part of the first step brought in, and what it left out.
 ### The list, and how a sentence is read (`contracts/assistants`)
 
 **In:** the [list of actions](../contracts/assistants/actions.json); **a list of whole commands** in Spanish, Catalan and English, as data that can be read
-([`common.json`](../contracts/assistants/sentences/common.json) and a file of words per language); one small engine in Kotlin and one in Swift, which give the same answer to 8,500 known sentences and to 60,000 made or broken by chance. How it works and what can be said: [README](../contracts/assistants/README.md).
+([`common.json`](../contracts/assistants/sentences/common.json) and a file of words per language); one small engine in Kotlin and one in Swift, which give the same answer to 9,000 known sentences and to 60,000 made or broken by chance. How it works and what can be said: [README](../contracts/assistants/README.md).
 
 **A sentence is one of the commands word for word, or nothing is filled in** and the form says what can be said. Two readings that differ: nobody knows, so nothing either, also when only one of them would do.
 
