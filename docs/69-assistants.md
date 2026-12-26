@@ -202,7 +202,7 @@ Whatever understands many wordings has to throw words away or give them a second
 
 | | Flexible rules, last build | Commands |
 |---|---|---|
-| Lines of an engine, Swift / Kotlin | 735 / 749 | 404 / 504, of code 316 / 377; the answer's types not counted |
+| Lines of an engine, Swift / Kotlin | 735 / 749 | 404 / 506, of code 316 / 377; the answer's types not counted |
 | Clear, and not what was said | 398 of the third reviewer's 2,306 | **0** of all 6,660 known sentences, and of the fourth reviewer's 1,668 since his findings are closed |
 | … filled in without a mark though the file says *ask* | | 11, which say what is read; listed in `known.json` for somebody else to judge |
 | 794 sentences written blind that can be read: understood | 354, and 221 more filled in while it asked | 304 |

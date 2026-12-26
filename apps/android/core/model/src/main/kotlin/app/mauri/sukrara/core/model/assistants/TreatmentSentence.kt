@@ -293,7 +293,9 @@ private class SentenceReader(
             when (kind) {
                 // while only the other insulin is known, that one says how much is a lot
                 TreatmentKind.LongInsulin -> minOf(SentenceRules.oddLong, (usual.rapid.maxOrNull() ?: 99.0) * SentenceRules.oddLongTimes)
+
                 TreatmentKind.Carbs -> SentenceRules.oddCarbs
+
                 else -> minOf(SentenceRules.oddRapid, usual.long.maxOrNull() ?: SentenceRules.oddRapid)
             }
         val isTheirs =
