@@ -171,6 +171,7 @@ import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.MaintenanceNotice
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
+import app.mauri.sukrara.monitor.notify.RingAhead
 import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.pumpcare.PumpClockNow
 import app.mauri.sukrara.monitor.pumpcare.SetCareActions
@@ -2385,6 +2386,7 @@ class AppGraph(
                         .stateIn(scope, SharingStarted.Eagerly, null),
                     home.glucose,
                     clock,
+                    RingAhead.shared.now,
                 ) { kind ->
                     scope.launch { alerts.runtime.acknowledge(kind) }
                 },

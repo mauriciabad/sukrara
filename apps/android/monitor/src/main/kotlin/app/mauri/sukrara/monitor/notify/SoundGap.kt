@@ -30,6 +30,8 @@ import android.os.SystemClock
 class SoundGap(
     private val clock: () -> Long,
     private val later: (delayMs: Long, run: () -> Unit) -> Unit,
+    /** Told right before an info notification that sounds is posted: the microphone gives way ([RingAhead]). */
+    private val ahead: () -> Unit = {},
 ) {
     private var lastAlertAt = Long.MIN_VALUE / 2
 
@@ -72,6 +74,7 @@ class SoundGap(
         post: () -> Unit,
     ) {
         cancel(id)
+        if (sounds) ahead()
         if (sounds) infoSounds()
         post()
         if (sounds) infoSounds()
@@ -117,6 +120,7 @@ class SoundGap(
             schedule(id, token, wait, post)
             return
         }
+        ahead()
         infoSounds()
         post()
         infoSounds()
@@ -129,7 +133,7 @@ class SoundGap(
         /** The process's one gap: every alert and info post of the app goes through it. */
         val shared: SoundGap by lazy {
             val main = Handler(Looper.getMainLooper())
-            SoundGap(SystemClock::elapsedRealtime) { delay, run -> main.postDelayed(run, delay) }
+            SoundGap(SystemClock::elapsedRealtime, { delay, run -> main.postDelayed(run, delay) }, RingAhead.shared::begins)
         }
 
         /** Whether a post on [channelId] would make a sound or vibrate (the channel as the person left it). */
