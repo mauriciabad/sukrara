@@ -63,10 +63,13 @@ class PebblePackerTest {
                     .jsonObject
                     .getValue("payload"),
             ).map()
-        val whole = face + ("ring" to emptyList<Any>())
+        val none = listOf("t", "k", "a", "i").associateWith { emptyList<Any>() }
+        val whole = face + mapOf("ring" to emptyList<Any>(), "tx" to none)
         PebblePacker.pack(whole)
-        // a face without `ring` would never vibrate, and nobody would know
-        assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(face) }
+        // a face without `ring` would never vibrate, one without `tx` never mark a treatment, and nobody would know
+        for (key in PebblePlan.also.getValue("face")) {
+            assertThrows(key, IllegalArgumentException::class.java) { PebblePacker.pack(whole - key) }
+        }
         assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("v" to WatchPayload.VERSION + 1)) }
         assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("st" to mapOf("k" to "new"))) }
         assertThrows(IllegalArgumentException::class.java) { PebblePacker.pack(whole + ("hist" to null)) }

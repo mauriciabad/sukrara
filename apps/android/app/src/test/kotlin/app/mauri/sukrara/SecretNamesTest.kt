@@ -39,6 +39,15 @@ class SecretNamesTest {
             }
             """.trimIndent()
         assertEquals(setOf("one", SecretName.JUGGLUCO, "two", "three", SecretName.SENSOR), namesIn("A", text).toSet())
+        // a name its class is made with: the default, and what another file makes it with
+        assertEquals(
+            setOf(SecretName.WATCH_KEY, SecretName.PEBBLE_WATCH),
+            code
+                .filter {
+                    it.first == "WatchWrites"
+                }.flatMap { namesIn(it.first, it.second) }
+                .toSet(),
+        )
     }
 
     /** What the calls on a SecureStore in [text] name. */
@@ -89,7 +98,7 @@ class SecretNamesTest {
         val made =
             Regex("""(?s)\bclass (\w+)\((?:(?!\n\)).)*?\bval $parameter: String(?: = ([\w.]+))?,""").find(text) ?: return emptyList()
         val (name, default) = made.destructured
-        val said = Regex("""\b$name\([^()]*\b((?:\w+\.)?[A-Z][A-Z_]+)\)""")
+        val said = Regex("""\b$name\([^()]*?\b((?:\w+\.)?[A-Z][A-Z_]+)\)""")
         return listOf(default).filter(String::isNotEmpty) + code.flatMap { (_, t) -> said.findAll(t).map { it.groupValues[1] } }
     }
 
