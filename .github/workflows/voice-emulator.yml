@@ -38,6 +38,9 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir -p "$ANDROID_AVD_HOME"
           yes | "$B/sdkmanager" --install emulator platform-tools "$IMAGE" > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
           echo no | "$B/avdmanager" create avd -n ring -k "$IMAGE" --device pixel_6 > /dev/null
+          # the key first: the emulator takes it along as it starts, or never lets this machine in
+          mkdir -p ~/.android && [ -f ~/.android/adbkey ] || "$ANDROID_HOME/platform-tools/adb" keygen ~/.android/adbkey
+          "$ANDROID_HOME/platform-tools/adb" kill-server || true; "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/emulator/emulator" -avd ring -port 5560 -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
           for i in $(seq 1 100); do
