@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.integrations.history.CareLinkCsv
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.CareLinkOnline
+import app.mauri.sukrara.integrations.history.CareLinkStop
 import app.mauri.sukrara.integrations.history.HistoryImporter
 import app.mauri.sukrara.integrations.history.ImportFailure
 import app.mauri.sukrara.integrations.history.ImportState
@@ -113,7 +114,9 @@ class CareLinkFill(
             override val zone: ZoneId get() = ZoneId.of(zoneNow())
         }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Survived.report("carelink history", e) })
-    private val store = AskedStore(place, isShort = false)
+
+    /** No room is a try that failed, as when CareLink doesn't answer: else its reports would be asked for again every half hour. */
+    private val store = AskedStore(place, isShort = false, noRoom = { CareLinkStop(ImportFailure.Unavailable) })
     private val memory = Kept(saved, door::keep)
     private val network = Network(door)
 

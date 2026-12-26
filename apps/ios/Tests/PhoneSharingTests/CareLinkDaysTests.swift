@@ -483,11 +483,16 @@
 
         @Test func somebodyElsesGlucoseTakesNothing() async throws {
             let clock = FakeClock(Self.noon)
-            let (_, rig, _) = try begun(clock)
+            let (http, rig, _) = try begun(clock)
             rig.owns.on.withLock { $0 = false }
             await rig.begin()
             #expect(await rig.until { $0.state.stage == .retrying }, "\(rig.desk.state)")
             await rig.has([0, 0])
+            // as with no room on the iPhone: not every half hour
+            #expect(rig.desk.state.why == .notStored)
+            let asks = http.state.withLock { $0.asks }
+            try await rig.looks(again: clock, after: 3_000)
+            #expect(http.state.withLock { $0.asks } == asks)
             await rig.end()
         }
 

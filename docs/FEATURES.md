@@ -6942,7 +6942,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
   later where it was (`carelink-days.json`). *From CareLink* shows it (`CareLinkDaysSection`).
   **States and exits**: *Missing days come back by themselves* (nothing to do now); *Coming back now* with the days done, those asked for and what it waits for →
   *Stop*; *Stopped* (what came stays, nothing begins by itself, also after a start) → *Continue* or *Bring Back 90 Days*; *CareLink didn't finish* with why
-  and when it goes on (1 h, 4 h, then a day) → *Try Now* or *Stop*; *CareLink doesn't let Sukrara download them* → its file, on the same page, until
+  (no room on this iPhone is one too) and when it goes on (1 h, 4 h, then a day) → *Try Now* or *Stop*; *CareLink doesn't let Sukrara download them* → its file, on the same page, until
   an update; signed out → *Sign In Again*; a care partner's account → the file. *Delete Import* takes out all that came and is a stop too.
 - **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
   readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported

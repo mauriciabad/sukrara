@@ -232,6 +232,8 @@ internal class AskedStore(
     private val swift: ImportPlace,
     /** The log is asked for once: nothing else comes into it while this import lasts. false: [ImportPlace.entries] has this import's own too. */
     private val isShort: Boolean = true,
+    /** What ends the import when the folder takes no more. */
+    private val noRoom: () -> Exception = ::NoRoom,
 ) : HistoryImportStore {
     private class NoRoom : Exception()
 
@@ -279,6 +281,6 @@ internal class AskedStore(
             return
         }
         isFull = true
-        throw NoRoom()
+        throw noRoom()
     }
 }
