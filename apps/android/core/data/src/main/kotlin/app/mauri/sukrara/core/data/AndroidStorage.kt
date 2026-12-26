@@ -23,6 +23,8 @@ import kotlin.reflect.KClass
 class AndroidStorage(
     private val context: Context,
 ) : StoragePlace {
+    private val salvage = DatabaseSalvage()
+
     override val files: File get() = context.filesDir
     override val deviceFiles: File get() = context.createDeviceProtectedStorageContext().filesDir
 
@@ -36,7 +38,7 @@ class AndroidStorage(
     ): RoomDatabase.Builder<T> =
         Room
             .databaseBuilder(context, type.java, name)
-            .openHelperFactory(QuarantiningOpenHelperFactory(damaged.opener()))
+            .openHelperFactory(QuarantiningOpenHelperFactory(damaged.opener(), replaced))
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onDestructiveMigration(db: SupportSQLiteDatabase) = replaced()
@@ -52,7 +54,7 @@ class AndroidStorage(
         into: RoomDatabase,
         tables: List<String>,
         without: () -> Set<String>?,
-    ): Int = DatabaseSalvage.into(damaged, into.openHelper.writableDatabase, tables, without)
+    ): Int = salvage.into(damaged, into, tables, without)
 
     override fun elapsedMs(): Long = SystemClock.elapsedRealtime()
 }

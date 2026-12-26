@@ -328,6 +328,7 @@ class StoredFilesTest {
                 "LockedBootStore createDeviceProtectedStorageContext 1",
                 "LockedBootStore filesDir 1",
                 "MiniMedVocabularyLoader cacheDir 1", // words read from the MiniMed app, read again when missing
+                "QuarantiningOpenHelperFactory getDatabasePath 1", // reads the version in a database before it is opened
                 "RecentActivity filesDir 1", // reads files/diag/
                 "ReportFiles filesDir 1",
                 "StoragePlace deviceFiles 1",
