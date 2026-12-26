@@ -42,6 +42,8 @@ public struct LanSnapshot: Sendable, Equatable {
     /// This Mac's treatment log with Juggluco (live entries, oldest first): Juggluco's web server brings none, so the
     /// treatments logged here are the log (Appendix G finding 8: never the followed phone's).
     public var treatments: [Treatment]
+    /// Those of the log that were deleted: whoever has one (followers, an upload) hears of it only from here.
+    public var deleted: [Treatment] = []
     /// The read-back of everything Juggluco holds (#299): what Settings › Source says of it.
     public var fill: FillStatus = .none
     /// A read-back is running: how far back it has got (nil: none runs).
@@ -68,6 +70,8 @@ public struct LanSnapshot: Sendable, Equatable {
         self.sensor = sensor
         self.treatments = treatments
     }
+
+    fileprivate mutating func show(_ log: TreatmentLog) { (treatments, deleted) = (log.live, log.deleted) }
 
     public static let off: LanSnapshot = {
         var off = LanSnapshot(state: .off, readings: [], monitoring: false)
@@ -262,7 +266,7 @@ public actor JugglucoLanSource: LanSourcing {
         endBack()
         guard let config else {
             var off = LanSnapshot.off
-            off.treatments = current.treatments
+            (off.treatments, off.deleted) = (current.treatments, current.deleted)
             off.person = people.read
             publish(off)
             return
@@ -278,9 +282,9 @@ public actor JugglucoLanSource: LanSourcing {
 
     private func readBack() async {
         people = await peopleFile?.load() ?? LanPeople()
-        let live = await log(people.read).live
+        let log = await log(people.read)
         current.person = people.read
-        current.treatments = live
+        current.show(log)
     }
 
     private func log(_ who: String) async -> TreatmentLog { await history(who).log?.load() ?? TreatmentLog() }
@@ -293,15 +297,15 @@ public actor JugglucoLanSource: LanSourcing {
         await load()
         let who = people.read
         let file = history(who).log
-        var log = await file?.load() ?? TreatmentLog(entries: current.treatments)
+        var log = await file?.load() ?? TreatmentLog(entries: current.treatments + current.deleted)
         var t = treatment
-        t.o = .mac
+        t.o = .here
         log.merge([t])
         // an entry this Mac couldn't store isn't in the log: the windows say so instead of showing it
         do { try await file?.save(log) } catch { return false }
         guard people.read == who else { return true }
         var s = current
-        s.treatments = log.live
+        s.show(log)
         publish(s)
         return true
     }
@@ -335,9 +339,9 @@ public actor JugglucoLanSource: LanSourcing {
             publish(s)
             await listed(before)
             if let kept { KeptHistory.reading(KeptHistory.id(.lanJuggluco, who), in: kept) }
-            let live = await log(who).live
+            let log = await log(who)
             guard people.read == who else { return }
-            current.treatments = live
+            current.show(log)
         }
         stranger = nil
         people.declined.subtract(asked.sensors)
@@ -375,7 +379,7 @@ public actor JugglucoLanSource: LanSourcing {
         guard read, people.read == who else { return }
         var s = current
         s.readings = []
-        s.treatments = []
+        s.show(TreatmentLog())
         s.fill = .none
         publish(s)
         await retry()

@@ -60,6 +60,27 @@ import Testing
         await again.end()
     }
 
+    /// Juggluco has no log, so this iPhone's is all there is: whatever goes from it is told as deleted, for the followers and the uploads,
+    /// and for a pen's dose, which is in the hub's own log until then.
+    @Test func whatIsDeletedIsToldAsDeleted() async throws {
+        let (_, desk, told) = try await began()
+        #expect(await connect(desk) == .success(.ready))
+        #expect(isYes(await desk.choose(.yours, .lanJuggluco)))
+        #expect(await told.until { !$0.readings.isEmpty })
+        let now = Int64(Date.now.timeIntervalSince1970)
+        var typed = Treatment(id: "typed", k: .rapid, a: 8, t: now - 60, u: now * 1000, o: .here)
+        var pens = Treatment(id: "pen", k: .rapid, a: 6, t: now - 90, u: now * 1000, o: .here, pen: "P")
+        guard case .success? = await desk.log([typed]) else { Issue.record("not logged"); return }
+        #expect(await told.until { $0.log.entries == [typed] })
+        (typed.del, typed.u, pens.del, pens.u) = (true, typed.u + 1, true, pens.u + 1)
+        guard case .success? = await desk.log([typed]), case .success? = await desk.log([pens]) else {
+            Issue.record("not deleted")
+            return
+        }
+        #expect(await told.until { $0.log.entries == [pens, typed] })
+        await desk.end()
+    }
+
     @Test func itsSecretIsAskedForAndKept() async throws {
         let (servers, desk, told) = try await began()
         try await servers.set(.juggluco, "secret=pancake")

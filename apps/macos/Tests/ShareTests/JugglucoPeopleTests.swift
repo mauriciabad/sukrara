@@ -302,6 +302,29 @@ import Testing
         #expect(await only(110...116, first))
     }
 
+    /// What is deleted is said, also after a restart and while Juggluco is off: whoever has the entry hears it only from there. One that
+    /// this log never had can go too: on an iPhone a pen's dose is in another log until somebody changes it.
+    @Test func whatIsDeletedIsToldAsDeleted() async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var source = open()
+        await source.set(LanConfig())
+        #expect(await reads(source, at: Self.ana) != nil)
+        let t: Int64 = 1_800_000_000
+        var typed = Treatment(id: "typed", k: .rapid, a: 8, t: t, u: t * 1000, o: .here)
+        var pens = Treatment(id: "pen", k: .rapid, a: 6, t: t, u: t * 1000, o: .here, pen: "P")
+        #expect(await source.write(typed))
+        #expect(await wait(source) { $0.treatments == [typed] && $0.deleted.isEmpty } != nil)
+        (typed.del, typed.u, pens.del, pens.u) = (true, typed.u + 1, true, pens.u + 1)
+        #expect(await source.write(typed))
+        #expect(await source.write(pens))
+        let gone = [pens, typed]
+        #expect(await wait(source) { $0.treatments.isEmpty && $0.deleted == gone } != nil)
+        await source.set(nil)
+        #expect(await wait(source) { $0.state == .off && $0.deleted == gone } != nil)
+        source = open()
+        #expect(await wait(source) { $0.deleted == gone } != nil)
+    }
+
     @Test func theSensorsNamesAreReadFromTheEntries() {
         let json =
             ##"[{"_id":"3MH00ABCDE#12"},{"_id":"3MH00ABCDE#11"},{"_id":"X#1#2"},{"_id":"63f0b09d"},{"_id":"#3"},{}]"##
