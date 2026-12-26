@@ -254,6 +254,8 @@ public actor CareLinkSource: CareLinkSourcing {
     private var damaged = false
     /// The one refresh under way: every caller waits for it (a second refresh would reuse the rotated token).
     private var refreshing: Task<Session, Never>?
+    /// The token on the last question for a report.
+    private var reported: String?
 
     private var holding: Bool { holdUntil.map { clock.now < $0 } ?? false }
 
@@ -1136,7 +1138,8 @@ public actor CareLinkSource: CareLinkSourcing {
     private func call(_ a: Account, gen: Int, _ make: (String) -> URLRequest) async -> (CareLinkCall, Data) {
         var r = await send(make(a.access))
         guard r.0 == .refresh else { return r }
-        switch await session(gen: gen, force: true) {
+        // a report may have had it renewed while this question was on its way
+        switch await session(gen: gen, force: saved().map { $0.access == a.access } ?? true) {
         case .ready(let fresh):
             r = await send(make(fresh.access), refreshed: true)
             if r.0 == .signedOut, var s = saved() {
@@ -1166,6 +1169,72 @@ public actor CareLinkSource: CareLinkSourcing {
             return (.network, Data())
         }
     }
+
+    // MARK: - its reports (docs/52)
+
+    /// Whether CareLink can be asked for reports now.
+    public enum ReportGate: Equatable, Sendable {
+        /// `site`: the account's own CareLink.
+        case open(site: String, isCarePartner: Bool)
+        case signedOut
+        /// It asked to wait, in seconds.
+        case busy(TimeInterval)
+        case changed
+        case noAnswer
+    }
+
+    /// The session, lent for the reports of `whose` account while that one is the source: nobody else signs in or renews its
+    /// token. `refused`: CareLink answered 401 to the last report's token, so that one is renewed, unless it was since.
+    public func reportGate(of whose: String, refused: Bool = false) async -> ReportGate {
+        guard let (gate, _) = await lent(whose, refused: refused) else { return .signedOut }
+        return gate
+    }
+
+    private func lent(_ whose: String, refused: Bool) async -> (ReportGate, Account?)? {
+        guard let config, let a = saved(), self.whose(a, config) == whose else { return nil }
+        if let holdUntil, holding { return (.busy(holdUntil.timeIntervalSince(clock.now)), nil) }
+        let s = await session(gen: generation, force: refused && a.access == reported)
+        // another account may have signed in meanwhile
+        guard let config = self.config, let now = saved(), self.whose(now, config) == whose else { return nil }
+        switch s {
+        case .ready(let a): return (.open(site: a.region.careLink, isCarePartner: a.role == .carepartner), a)
+        case .signedOut: return (.signedOut, nil)
+        case .rateLimited(let wait): return (.busy(wait ?? CareLinkPoll.rateLimitedMin), nil)
+        case .retired: return (.changed, nil)
+        case .failed: return (.noAnswer, nil)
+        }
+    }
+
+    /// One question to the report API, with this session's token on it. What it answers says nothing of the session: a refused
+    /// report never signs anybody out. While CareLink wants to be left alone it isn't asked.
+    public func report(_ request: URLRequest, of whose: String) async throws -> (
+        status: Int, body: Data, headers: [String: String]
+    ) {
+        guard let url = request.url, CareLink.hostOK(url.absoluteString), url.path.hasPrefix("/patient/") else {
+            return (404, Data(), [:])
+        }
+        let (gate, account) = await lent(whose, refused: false) ?? (.signedOut, nil)
+        switch gate {
+        case .open: break
+        case .signedOut, .changed: return (401, Data(), [:])
+        case .busy(let wait): return (429, Data(), ["retry-after": String(Int(wait.rounded(.up)))])
+        case .noAnswer: throw URLError(online ? .cannotConnectToHost : .notConnectedToInternet)
+        }
+        guard let account else { return (401, Data(), [:]) }
+        reported = account.access
+        var asked = request
+        asked.setValue("Bearer \(account.access)", forHTTPHeaderField: "Authorization")
+        return try await http.send(asked)
+    }
+
+    /// Whether `whose` own is the one that is read now; asks nobody.
+    public func reads(_ whose: String) -> Bool {
+        guard let config, let a = saved() else { return false }
+        return self.whose(a, config) == whose
+    }
+
+    /// Where the pump's stamps of `whose` were put: a report has the same ones.
+    public func reportClocks(of whose: String) -> CareLinkClocks? { histories[whose]?.log.clocks }
 
     /// A public GET's JSON object; nil with the status (nil = no answer, -1 = this Mac offline).
     private func getJSON(_ url: URL) async -> ([String: Any]?, Int?) {
