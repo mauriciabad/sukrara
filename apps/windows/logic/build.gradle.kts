@@ -89,7 +89,7 @@ val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
         "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
-        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/AnotherAppsBeepTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
+        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/AnotherAppsBeepTest.kt", "**/AnotherPersonsWatchTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt",
         "**/ExporterTest.kt", "**/FileDatesTest.kt", "**/GarminAppsTest.kt", "**/GarminLinkTest.kt",
@@ -106,6 +106,7 @@ val notHere =
         "**/SystemUiTest.kt", "**/TandemHistoryTest.kt", "**/TandemSourceTest.kt", "**/TidepoolPumpTest.kt",
         "**/TidepoolUploaderTest.kt", "**/TintFilterTest.kt", "**/UploadHoldTest.kt", "**/WatchPayloadFixtureTest.kt",
         "**/WatchSettingsTest.kt", "**/WatchWritesTest.kt",
+        "**/integrations/pebble/*.kt",
     )
 
 /** `-Prelease`: the real servers (`src/release`) in the place of a test build's made-up ones (TestServers.kt), and no made-up world (TestWorld.kt). */
