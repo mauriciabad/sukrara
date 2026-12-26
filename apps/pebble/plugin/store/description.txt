@@ -1,0 +1,25 @@
+Your glucose on the watch faces you already like. This plugin gives them the reading that the Sukrara app has on your Android phone.
+
+WHAT YOU NEED
+• Sukrara for Android, free: sukrara.mauri.app
+• The Pebble app on the same phone. Gravel has no plugins
+• A watch face or app that shows readings from plugins
+• It doesn't work with an iPhone
+
+SET IT UP
+Open this plugin's settings and press Connect. Sukrara asks you once, with a number that both show.
+
+WHAT IT GIVES
+Glucose, trend, the time of the reading and the last hours, in mg/dL or mmol/L, under the names other glucose plugins use (health/glucose).
+
+ALWAYS LOOK AT THE TIME
+The plugin stops giving a value once it's old, but some faces keep showing the last one they got. One of the plugin's readings has its time beside it (112 14:35): pick that one if your face has room. Sukrara's own watch face never shows an old value as current.
+
+PERMISSIONS AND PRIVACY
+Local network: to read your glucose from Sukrara on this same phone. This plugin sends it nowhere else. The Pebble app asks you before a face that can send data off your phone gets your glucose; a face that can't may show it unasked. I get nothing: https://sukrara.mauri.app/privacy/
+
+IMPORTANT
+Sukrara is not a medical device. It's for information only. Values can be wrong, late or missing, and a plugin can't alert you. Check your sensor's own app or a blood glucose meter before you treat.
+
+Free, without ads, and open source (GPL-3.0): github.com/mauriciabad/sukrara. In English and Spanish.
+I made Sukrara for myself and share it with everybody; use it at your own risk. It's not affiliated with Pebble or the maker of any sensor or pump.

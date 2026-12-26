@@ -1,0 +1,27 @@
+Your glucose on your Pebble, straight from the Sukrara app on your Android phone. No internet, no account, no server.
+
+WHAT YOU NEED
+• Sukrara for Android, free: sukrara.mauri.app
+• The Pebble app, or Gravel, on the same phone
+• It doesn't work with an iPhone
+
+WHAT IT DOES
+• Your glucose with its trend arrow, and a graph of the last hours
+• Your time in range, average and GMI
+• Insulin and carbs, logged with the buttons, with Undo
+• Sukrara's alerts on your wrist. Your phone decides when; mute them from the watch
+• An old value never looks current: first it shows its time, then it's struck through
+
+The first Pebble and Pebble Steel have room for the glucose, its trend and the graph only.
+
+WHERE THE GLUCOSE COMES FROM
+Sukrara reads a FreeStyle Libre 3 by itself. For a Libre 2, Dexcom, MiniMed 780G, Nightscout and others, see sukrara.mauri.app/android/. You can also follow somebody who shares theirs with you from Sukrara.
+
+PERMISSIONS AND PRIVACY
+It asks for none: no internet, no location, no health data. It talks only to Sukrara on your phone, and I get nothing: https://sukrara.mauri.app/privacy/. What the Pebble app and this store keep about the apps you use is in Pebble's own policy.
+
+IMPORTANT
+Sukrara is not a medical device. It's for information only and gives no dosing advice. Values can be wrong, late or missing. An alert on the watch can come late or not at all: out of reach of the phone, or while the watch lies still and turns its Bluetooth off. Keep the alerts on your phone on, and check your sensor's own app or a blood glucose meter before you treat.
+
+Free, without ads, and open source (GPL-3.0): github.com/mauriciabad/sukrara. In English and Spanish.
+I made Sukrara for myself and share it with everybody; use it at your own risk. It's not affiliated with Pebble, Gravel or the maker of any sensor or pump. Their names are their own and say only what works together.

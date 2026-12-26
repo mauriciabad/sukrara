@@ -1,0 +1,8 @@
+{
+  "about": "The watch face's listing in Pebble's store, as the watch app's (../../app/store/listing.json). A face has no category and no icon.",
+  "title": "Sukrara",
+  "website": "https://sukrara.mauri.app/",
+  "source": "https://github.com/mauriciabad/sukrara",
+  "images": "assets/brand/sukrara/pebble/face",
+  "screenshots": []
+}

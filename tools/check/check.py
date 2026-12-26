@@ -1927,6 +1927,7 @@ WORD_TEXTS = (
     ("apps/garmin/*/store/whats-new/es/*.txt", "es", "lines"),
     ("apps/garmin/*/store/listing.json", None, "json"),
     ("apps/pebble/words.json", None, "pairs"),
+    ("apps/pebble/*/store/description.txt", "en", "lines"),
 )
 # The switch: without this file the words check only prints NOTEs. Turn it on once the texts of #319 and #315 are fixed:
 #   git rev-parse HEAD > tools/check/words-strict

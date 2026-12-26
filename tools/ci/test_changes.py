@@ -48,6 +48,11 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(["apps/pebble/shared/sk_reading.c"]), dict(none, android=True, pebble=True, website=True))
         self.assertFalse(changes.groups(["apps/pebble/face/src/c/main.c"])["android"])
         self.assertTrue(changes.groups(["contracts/watchface/payload/schema.json"])["pebble"])
+        self.assertEqual(changes.groups([".github/actions/pebble/action.yml"]), dict(none, pebble=True))
+        # a new version: GitHub vouches for the files; a listing's words are in no build
+        self.assertEqual(changes.groups(["apps/pebble/plugin/package.json", "apps/pebble/plugin/CHANGELOG.md"]),
+                         dict(none, pebble=True, website=True, **{"pebble-release": True}))
+        self.assertEqual(changes.groups(["apps/pebble/app/store/description.txt"]), dict(none, website=True))
         self.assertEqual(changes.groups(DIFFS["mac"]), dict(none, mac=True, website=True))
         self.assertEqual(changes.groups(DIFFS["iphone"]), dict(none, iphone=True, website=True))
         # the Mac's Swift that the iPhone app is built from, and nothing else of the Mac's
