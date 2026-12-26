@@ -223,10 +223,12 @@ int main(void) {
           p.last[0] = (SkLast){.on = 1, .t = s_now - ago[k / 3] * 60, .until = SK_NEVER, .items_n = 1};
           p.last[0].items[0] = (SkLastItems){.on = 1, .k = SK_LAST_ITEMS_K_RAPID, .a = amount[k % 3], .t = p.last[0].t, .m = SK_NEVER};
           p.last_n = 1;
-          fits(i, y, parts, lines(parts, &p, &says), says, strlen(parts->t) - 1);
+          int n = lines(parts, &p, &says); // before the call: in which order C works out its arguments is the compiler's choice
+          fits(i, y, parts, n, says, strlen(parts->t) - 1);
           p.pump = (SkPump){.on = 1, .t = s_now - k * 300, .old = s_now - k * 300 + 900, .lost = s_now + 9999, .iob = amount[k % 3] + 50};
           p.pump.m = (SkPumpM){.on = 1, .k = SK_PUMP_M_K_PAUSED, .w = {"Suspendida", 10}, .until = SK_NEVER};
-          fits(i, y, parts, lines(parts, &p, &says), says, 4);
+          n = lines(parts, &p, &says);
+          fits(i, y, parts, n, says, 4);
         }
         for (int k = 0; k < 2; k++) {
           Part one = {.icon = -1, .mark = -1};

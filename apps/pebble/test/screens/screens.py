@@ -240,6 +240,19 @@ def run(app, watch, folder, only):
     return prints, sorted(set(wrong))
 
 
+def again(app, watch, folder, scenes):
+    """The pictures of these scenes, once more by themselves: on a busy machine a press of the test's is lost now and then (one scene of
+    2,129, another each time), and the picture is of the step before. What has really changed is so the second time as well."""
+    os.makedirs(folder, exist_ok=True)
+    env = dict(os.environ, TMPDIR=tempfile.mkdtemp(prefix="screens-"))
+    try:
+        subprocess.run([sys.executable, os.path.abspath(__file__), "--one", app, watch, folder, *scenes], env=env, timeout=300 + 20 * len(scenes))
+    except subprocess.TimeoutExpired:
+        return {}
+    path = os.path.join(folder, "result.json")
+    return json.load(open(path))["prints"] if os.path.exists(path) else {}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("app", choices=sorted(SCENES))
@@ -284,6 +297,9 @@ def main():
         if a.record:
             known[a.app][w] = dict(old, **r["prints"]) if a.scenes else r["prints"]
         else:
+            differ = [s for s, f in r["prints"].items() if s in old and old[s] != f]
+            if 0 < len(differ) <= 3:
+                r["prints"].update(again(a.app, w, os.path.abspath(os.path.join(a.folder, a.app, w + "-again")), differ))
             r["wrong"] += ["%s: %s" % (s, "not the approved picture" if s in old else "new, no approved picture") for s, f in r["prints"].items() if old.get(s) != f]
         for x in r["wrong"]:
             print("FAIL %s %s: %s" % (a.app, w, x))
