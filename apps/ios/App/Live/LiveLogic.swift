@@ -337,6 +337,7 @@ final class LiveLogic: Logic {
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
         case .forgotten(let id):
+            await fileDesk?.forgotten(id)
             guard id != history?.id else { break }
             files.forget(id)
             if id == state.past { await dropPast() }

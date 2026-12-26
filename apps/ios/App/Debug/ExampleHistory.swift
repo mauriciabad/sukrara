@@ -4,6 +4,7 @@
 #if DEBUG
     import SukraraCore
     import SukraraGraph
+    import SukraraShare
     import SwiftUI
 
     /// Home with the graph on a day of a year that came with a file: `-page importedDay -example live`, made-up data.
@@ -30,6 +31,63 @@
         }
     }
 
+    /// CareLink's days by themselves, which stay as `-days running`, `stopped`, `retrying` or `refused` says and ask nobody.
+    final class ExampleDays: CareLinkDays {
+        init(_ say: @Sendable (FillState) -> Void) {
+            let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now
+            func ago(_ days: Double) -> Date { noon.addingTimeInterval(-86_400 * days) }
+            var now = FillState(daysDone: 27, days: 90)
+            switch UserDefaults.standard.string(forKey: "days") {
+            case "running": (now.stage, now.wait, now.asked) = (.running, .preparing, ago(40)...ago(27))
+            case "stopped": now.stage = .stopped
+            case "retrying":
+                (now.stage, now.why, now.nextTry) = (.retrying, .unavailable(.careLink), noon.addingTimeInterval(3_600))
+            case "refused": now.stage = .refused
+            default: now = FillState()
+            }
+            say(now)
+        }
+
+        func heard(_ account: String) {}
+        func bringBack(_ account: String) {}
+        func stop() {}
+        func removed() async {}
+        func network(isOnline: Bool) {}
+    }
+
+    /// A CareLink that nobody asks, with whom `-days` says: `carePartner`, `signedOut`, or the person's own (`-kind careLink`).
+    final class ExampleLender: LendsCareLink {
+        private struct Nobody: CareLinkHTTP {
+            func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+
+        private struct Empty: SecretStoring {
+            func read(account: String) -> Data? { nil }
+            func write(_ data: Data, account: String) {}
+            func delete(account: String) {}
+        }
+
+        let careLinkReports: CareLinkSource
+        var onCareLink: ((CareLinkSnapshot) -> Void)?
+
+        private init(_ folder: URL) {
+            careLinkReports = CareLinkSource(
+                http: Nobody(), directory: folder, kept: folder.appending(path: "kept"), secrets: Empty())
+        }
+
+        static func lend(to desk: FileDesk, _ how: String) {
+            let folder = URL.temporaryDirectory.appending(path: "example-days")
+            let lender = ExampleLender(folder)
+            desk.fill(from: lender, file: folder.appending(path: "days.json"))
+            lender.onCareLink?(
+                CareLinkSnapshot(
+                    username: "example", role: how == "carePartner" ? .carepartner : .patient,
+                    signInAgain: how == "signedOut", running: true, outcome: .ok))
+        }
+    }
+
     /// CareLink's file or Tandem Source as in a build with Android's import: what they do after their first page is made up,
     /// asks nobody and is in debug builds alone. `-page careLinkFile -example live -import ready`: nothing is greyed.
     final class ExampleEngine: HistoryEngine {
@@ -42,6 +100,10 @@
                 page: URL(string: isUnitedStates ? "about:blank" : "https://tandem.invalid")!,
                 isBack: { $0.absoluteString == "about:blank" }
             ) { _ in Self.pump(.tandem, days: 400) }
+        }
+
+        func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays {
+            ExampleDays(state)
         }
 
         static func isReady() -> Bool { UserDefaults.standard.string(forKey: "import") == "ready" }
@@ -95,7 +157,12 @@
                 .task {
                     while !model.isReady { try? await Task.sleep(for: .milliseconds(50)) }
                     // also in place of Android's own, which asks no real account in a debug build
-                    if ExampleEngine.isReady() { model.fileDesk?.engine = ExampleEngine() }
+                    if ExampleEngine.isReady(), let desk = model.fileDesk {
+                        desk.engine = ExampleEngine()
+                        if let days = UserDefaults.standard.string(forKey: "days") {
+                            ExampleLender.lend(to: desk, days)
+                        }
+                    }
                     isThere = true
                 }
         }

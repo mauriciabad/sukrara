@@ -192,6 +192,7 @@ private struct ImportRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(FileWords.title(one.source))
+            if one.byItself != nil { Text(.history("Came by itself")).font(.subheadline) }
             if let days = FileWords.days(one) { Text(days).font(.subheadline) }
             Text(FileWords.amounts(one)).font(.subheadline).foregroundStyle(.secondary)
         }

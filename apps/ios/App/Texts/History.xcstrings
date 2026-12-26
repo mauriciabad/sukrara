@@ -1716,6 +1716,296 @@
           }
         }
       }
+    },
+    "The Last 90 Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los últimos 90 días"
+          }
+        }
+      }
+    },
+    "CareLink gives its reports only to the person with the pump, not to a care partner. The last 24 hours come by themselves; older days come with the file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink solo da sus informes a la persona que lleva la bomba, no a un cuidador. Las últimas 24 horas llegan solas; los días anteriores llegan con el archivo."
+          }
+        }
+      }
+    },
+    "CareLink signed Sukrara out. Sign in again and the missing days go on by themselves." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink ha cerrado la sesión de Sukrara. Inicia sesión otra vez y los días que faltan seguirán llegando solos."
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión otra vez"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        }
+      }
+    },
+    "Only what is missing is added, nothing is changed. It is under Imported, where all of it can be deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se añade lo que falta, no se cambia nada. Está en Importado, donde se puede eliminar todo."
+          }
+        }
+      }
+    },
+    "Coming back now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperándolos ahora"
+          }
+        }
+      }
+    },
+    "Stopped" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parado"
+          }
+        }
+      }
+    },
+    "CareLink didn't finish: it goes on by itself later" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no ha terminado: seguirá solo más tarde"
+          }
+        }
+      }
+    },
+    "CareLink doesn't let Sukrara download them" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no deja que Sukrara los descargue"
+          }
+        }
+      }
+    },
+    "CareLink has nothing from the last 90 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no tiene nada de los últimos 90 días"
+          }
+        }
+      }
+    },
+    "Missing days come back by themselves" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los días que faltan se recuperan solos"
+          }
+        }
+      }
+    },
+    "%lld of %lld days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld días"
+          }
+        }
+      }
+    },
+    "What came stays. Nothing more comes until you ask for it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ha llegado se queda. No llega nada más hasta que lo pidas."
+          }
+        }
+      }
+    },
+    "Again after %@, or now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra vez a partir de %@, o ahora."
+          }
+        }
+      }
+    },
+    "Download them on its site and choose the file here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descárgalos en su web y elige el archivo aquí."
+          }
+        }
+      }
+    },
+    "CareLink has your data from %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink tiene tus datos desde %@"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Bring Back 90 Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperar 90 días"
+          }
+        }
+      }
+    },
+    "Try Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar ahora"
+          }
+        }
+      }
+    },
+    "Waiting for the internet…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando a internet…"
+          }
+        }
+      }
+    },
+    "CareLink is busy: again in a moment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink está ocupado: otra vez en un momento"
+          }
+        }
+      }
+    },
+    "CareLink is preparing %@ – %@…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink está preparando %1$@ – %2$@…"
+          }
+        }
+      }
+    },
+    "Asking CareLink for %@ – %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pidiendo a CareLink %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "There was no internet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No había internet."
+          }
+        }
+      }
+    },
+    "There was no room for them on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No había espacio para ellos en este iPhone."
+          }
+        }
+      }
+    },
+    "CareLink isn't answering, or took too long." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CareLink no responde, o ha tardado demasiado."
+          }
+        }
+      }
+    },
+    "From Its File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De su archivo"
+          }
+        }
+      }
+    },
+    "Came by itself" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha llegado solo"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
