@@ -19,8 +19,9 @@ public struct AssistantFacts: Sendable {
         /// The source brings none (LibreLinkUp, Dexcom Share, Juggluco): they are only what was logged on this device.
         case here
         /// They come as the readings do (a followed Sukrara, MiniMed): with no reading, none either. `from`: since when, where
-        /// nothing from before comes (MiniMed); nil = all of them.
-        case arrives(from: TimeInterval? = nil)
+        /// nothing from before comes (MiniMed); nil = all of them. `read`: what is stored there was read to its end since this
+        /// connection (`FollowerSnapshot.treatmentsRead`); until then the newest may still be on their way, however new the glucose is.
+        case arrives(from: TimeInterval? = nil, read: Bool)
         /// A Nightscout site's: from when to when they were read; nil = not yet.
         case site(ClosedRange<TimeInterval>?)
     }
@@ -51,7 +52,7 @@ public struct AssistantFacts: Sendable {
 
     public init(
         whose: Whose?, ready: Bool = true, card: CardData, readings: [Reading], treatments: [Treatment],
-        log: Log = .arrives(), config: GraphConfig, unit: GlucoseUnit, night: (from: Int, to: Int),
+        log: Log, config: GraphConfig, unit: GlucoseUnit, night: (from: Int, to: Int),
         automaticInsulin: Bool = false, reason: String? = nil, clockBehind: Bool = false, zone: TimeZone = .current,
         words: CardWords = .current
     ) {
@@ -234,7 +235,9 @@ private struct Answers {
         let head = "\(gap.said.map { "\($0) " } ?? "")\(title(own.treatments)), \(own.last(hours))"
         let after = f.automaticInsulin && kind != .carbs && kind != .long ? " \(own.automatic)." : ""
         guard !given.isEmpty else {
-            guard let known = gap.known else { return failed(gap.said ?? "", own.notKnown, title: own.treatments) }
+            guard let known = gap.known else {
+                return failed(gap.said ?? "", isOnItsWay ? own.askAgain : own.notKnown, title: own.treatments)
+            }
             return AssistantReply("\(head)\(known): \(kind.flatMap { own.none[$0] } ?? own.nothing).\(after)")
         }
         let rows = given.map { A11y.logged($0.k.rawValue, amount: $0.a, at: dayTime($0.t), words: w) }
@@ -251,6 +254,9 @@ private struct Answers {
         )
     }
 
+    /// More of the log may come at any moment.
+    private var isOnItsWay: Bool { if case .arrives(_, read: false) = f.log { true } else { false } }
+
     /// What isn't known of the treatments since `from`: `said` before anything else in the answer, `known` the part of that
     /// time an empty list speaks of. `known` nil: none of it, so an empty list is no answer.
     private func gap(from: TimeInterval) -> (said: String?, known: String?) {
@@ -260,7 +266,10 @@ private struct Answers {
         case .own: break
         case .here: return (own.elsewhere, nil)
         case .site(nil): return (own.siteUnread, nil)
-        case .arrives(let first):
+        case .arrives(_, read: false):
+            // the one missing may be older than the last reading: this speaks for no part of the time
+            return ((isCurrent ? "" : "\(silent). ") + own.onTheirWay, nil)
+        case .arrives(let first, read: true):
             start = max(from, first ?? from)
             if !isCurrent {
                 end = newest ?? 0
@@ -368,7 +377,7 @@ struct AssistantWords: Sendable {
     let silent: @Sendable (_ who: String?, _ moment: String?) -> String
     let soMissing: String
     let siteSince, before, from, upTo: @Sendable (_ moment: String) -> String
-    let elsewhere, siteUnread, notKnown, asFar: String
+    let elsewhere, siteUnread, onTheirWay, notKnown, asFar: String
     let measured: @Sendable (_ time: String) -> String
     let periods: [AssistantQuestion.Period: String]
     let fromTo: @Sendable (_ from: String, _ to: String) -> String
@@ -402,7 +411,9 @@ struct AssistantWords: Sendable {
         siteSince: { "Nightscout's treatments were last read on \($0), so what was logged since then may be missing." },
         before: { "What was logged before \($0) may be missing." }, from: { "from \($0)" }, upTo: { "up to \($0)" },
         elsewhere: "What is logged in other apps or on other devices doesn't come here.",
-        siteUnread: "Nightscout's treatments haven't been read yet.", notKnown: "Sukrara can't know what was logged.",
+        siteUnread: "Nightscout's treatments haven't been read yet.",
+        onTheirWay: "What was logged may not all have arrived yet, so the newest may be missing.",
+        notKnown: "Sukrara can't know what was logged.",
         asFar: "as far as Sukrara knows",
         measured: { "Measured at \($0)" },
         periods: [
@@ -449,6 +460,7 @@ struct AssistantWords: Sendable {
         upTo: { "hasta el \($0)" },
         elsewhere: "Lo que se registra en otras apps o en otros dispositivos no llega aquí.",
         siteUnread: "Los tratamientos de Nightscout aún no se han leído.",
+        onTheirWay: "Puede que aún no haya llegado todo lo registrado, así que puede faltar lo más reciente.",
         notKnown: "Sukrara no puede saber qué se registró.", asFar: "que Sukrara sepa",
         measured: { "Medida a las \($0)" },
         periods: [

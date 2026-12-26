@@ -12,6 +12,9 @@ public struct FollowerSnapshot: Sendable, Equatable {
     public var sensor: WearerSensor?
     /// Visible treatments, newest first.
     public var treatments: [Treatment]
+    /// `treatments` are all the wearer's: what is stored was read to its end since this connection. False after a start, sleep or a
+    /// lost connection until then: with none among them, none may be here *yet*.
+    public var treatmentsRead = false
     /// Treatments this Mac wrote that no relay confirmed yet (warn before "Stop following").
     public var unsentTreatments: Int
     /// How far each treatment this Mac wrote has got, by id (the Treatments window's per-entry state).

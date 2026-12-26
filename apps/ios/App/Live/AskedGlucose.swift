@@ -14,6 +14,8 @@ struct AskedGlucose {
     let model: AppModel
     /// What whoever holds this iPhone sees anyway: unlocked, all of it.
     var sees: () async -> InSight = { .all }
+    /// How long an answer waits for what is still to come (s): Siri gives up on an app that says nothing for about ten seconds.
+    var patience: TimeInterval = 4
     /// The language it answers in: the app's.
     var words = CardWords.current
 
@@ -44,19 +46,22 @@ struct AskedGlucose {
     }
 
     /// iOS may have started Sukrara for just this: an account or a site is asked, and a sensor that is due is waited for, a moment.
-    /// `log`: also where the glucose kept from before is new and the treatments weren't read since that start.
+    /// `log`: also where the glucose kept from before is new and the treatments weren't read since that start. Another Sukrara's come
+    /// apart from its glucose: they are waited for too.
     func freshen(log: Bool = false) async {
+        let end = ContinuousClock.now + .seconds(patience)
         await logic.settled()
         let isDue = model.readings.last.map { model.now.timeIntervalSince1970 - $0.t > Self.due } ?? true
         if isDue || (log && !model.hasReadTheLog) {
-            await logic.wake(atMost: Self.patience)
+            await logic.wake(atMost: patience)
+        }
+        while log, model.source.kind == .sukrara, !model.hasReadTheLog, ContinuousClock.now < end, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(100))
         }
     }
 
     /// A sensor's next reading should be here (s).
     private static let due: TimeInterval = 75
-    /// Siri gives up on an app that says nothing for about ten seconds.
-    private static let patience: TimeInterval = 4
 
     /// Those of `period` and a bit before: *last night* reaches back two days at most.
     private func stored(_ period: AssistantQuestion.Period) async -> [Reading] {
@@ -95,7 +100,8 @@ extension AppModel {
         switch source.kind {
         case .nightscout: accounts[.nightscout]?.bothWays == false || accounts[.nightscout]?.treatmentsRead != nil
         case .careLink: accounts[.careLink]?.treatmentsRead != nil
-        case .sensor, .libreLinkUp, .dexcomShare, .lanJuggluco, .sukrara, nil: true
+        case .sukrara: hasTheirLog
+        case .sensor, .libreLinkUp, .dexcomShare, .lanJuggluco, nil: true
         }
     }
 
@@ -106,13 +112,14 @@ extension AppModel {
         case .sensor: return pumpUse.usesPump ? .here : .own
         case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
         case .careLink:
-            return .arrives(from: (accounts[.careLink]?.treatmentsRead?.lowerBound ?? now).timeIntervalSince1970)
+            return .arrives(
+                from: (accounts[.careLink]?.treatmentsRead?.lowerBound ?? now).timeIntervalSince1970, read: true)
         case .nightscout:
             let site = accounts[.nightscout]
             guard site?.bothWays != false else { return .here }
             return .site(
                 site?.treatmentsRead.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
-        case .sukrara, nil: return .arrives()
+        case .sukrara, nil: return .arrives(read: hasReadTheLog)
         }
     }
 
