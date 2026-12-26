@@ -204,8 +204,9 @@ private final class Air: WatchCarrying {
         w.world.clock.advance(by: 600)
         await w.desk.remind()
         let note = w.notes[WatchDesk.id + "." + id]
-        #expect(note?.title == "Not saved: 3u rapid insulin" && note?.sound == nil)
-        #expect(note?.body.contains("waits") == true)
+        #expect(note?.title == "Not saved yet: 3u rapid insulin" && note?.sound == nil)
+        // it still comes by itself: typed here too, it would be there twice
+        #expect(note?.body.contains("Don't log it here too") == true)
         w.forgetNotes()
         await w.post.send()
         await w.desk.remind()

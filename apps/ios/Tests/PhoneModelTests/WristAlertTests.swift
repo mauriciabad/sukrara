@@ -286,36 +286,99 @@ private final class WristAir: WatchCarrying {
         let copy = w.air.lies
         await w.pass(11, reading: 64)
         await w.post.send()
-        #expect(w.trouble == .refused(.tooLate))
+        // whether it arrived only the iPhone knows
+        #expect(w.trouble == nil && w.post.box.answers.first?.isUnsure == true)
         // what lies with iOS comes all the same, and does nothing
         w.air.isNear = true
         await w.deliver(copy)
         #expect(w.bell.side(.low)?.quiet == nil)
         #expect(w.trouble == .refused(.tooLate))
-        // the iPhone hears that it isn't wanted, for all this watch knows
         await w.post.send()
         #expect(w.bell.side(.low)?.quiet == nil)
         w.post.seen(w.post.box.answers[0].id)
         #expect(w.post.box.items.isEmpty)
     }
 
-    /// It was done, both answers were lost, and the watch was away for ten minutes: it says *Not muted*, and that becomes true.
-    @Test func doneButNeverHeardOfItIsTakenBack() async {
+    /// It was done, both answers were lost, and the watch was away for ten minutes: it asks again, and nothing ends unasked.
+    @Test func doneButNeverHeardOfItStaysDone() async {
         let w = await WristEvening()
         await w.low()
         w.air.losesAnswer = true
         let id = await w.press(.mute(.low, minutes: 120))
-        #expect(w.bell.side(.low)?.quiet != nil)
+        let end = w.bell.side(.low)?.quiet
+        #expect(end != nil)
         w.air.isNear = false
         await w.pass(11, reading: 64)
         await w.post.send()
-        #expect(w.trouble == .refused(.tooLate) && w.post.box.isBeingTakenBack(id))
+        #expect(w.post.box[id]?.isUnsure == true && w.trouble == nil && w.post.box.waiting.count == 1)
         // it is about an alert, and none of the log
         #expect(w.post.box.logWaiting.isEmpty && w.post.box.late(now: w.clock.now, isNear: false).isEmpty)
+        let sounded = w.ios.sounded
         (w.air.isNear, w.air.losesAnswer) = (true, false)
         await w.post.send()
-        #expect(w.bell.side(.low)?.quiet == nil)
-        #expect(!w.post.box.isBeingTakenBack(id) && w.post.box.waiting.isEmpty)
+        #expect(w.post.said[id] == .alerts(w.bell) && w.post.box.items.isEmpty)
+        w.evening.pass(minutes: 0.1)
+        #expect(w.bell.side(.low)?.quiet == end && w.ios.sounded == sounded)
+    }
+
+    /// The iPhone did it from iOS's queue, and its *yes* lies there while the watch looks in the background.
+    @Test func aYesThatIsReadLateFindsTheMuteAsItWas() async throws {
+        let w = await WristEvening()
+        await w.low()
+        w.air.isNear = false
+        let id = await w.press(.mute(.low, minutes: 120))
+        let yes = await w.desk.take(try #require(w.air.lies), atOnce: false)
+        await w.evening.settled()
+        let end = w.bell.side(.low)?.quiet
+        await w.pass(40, reading: 64)
+        await w.post.send()
+        w.post.hear(try #require(yes), asked: nil)
+        await w.deliver()
+        #expect(end != nil && w.bell.side(.low)?.quiet == end)
+        #expect(w.post.box[id] == nil && w.trouble == nil)
+    }
+
+    /// Only *Cancel* takes it back.
+    @Test func anAnswerNobodyHeardOfGoesWithCancel() async {
+        let w = await WristEvening()
+        await w.low()
+        w.air.losesAnswer = true
+        let id = await w.press(.mute(.low, minutes: 120))
+        w.air.isNear = false
+        await w.pass(11, reading: 64)
+        await w.post.send()
+        #expect(w.post.undo(id, whose: w.whose))
+        (w.air.isNear, w.air.losesAnswer) = (true, false)
+        await w.post.send()
+        #expect(w.bell.side(.low)?.quiet == nil && w.post.box.items.isEmpty)
+    }
+
+    /// It never arrived, and *Mute* was pressed again: the second one holds, and the first says nothing any more.
+    @Test func pressedAgainTheNewOneHolds() async {
+        let w = await WristEvening()
+        await w.low()
+        w.air.isNear = false
+        await w.press(.mute(.low, minutes: 120))
+        await w.pass(11, reading: 64)
+        w.air.isNear = true
+        await w.press(.mute(.low, minutes: 30))
+        #expect(w.bell.isMuted(.low, at: w.now) && w.post.box.items.isEmpty)
+    }
+
+    /// *Repeat Less* chosen anew on the iPhone isn't the one that *Cancel* on the watch is about.
+    @Test func whatWasChosenAnewOnTheIPhoneStaysWithCancel() async {
+        let w = await WristEvening()
+        await w.low()
+        w.air.losesAnswer = true
+        let id = await w.press(.repeatLess(.low))
+        await w.pass(1, reading: 64)
+        #expect(await w.model.repeatAsUsual(.low) == nil)
+        await w.pass(1, reading: 64)
+        #expect(await w.model.repeatLess(.low) == nil)
+        w.air.losesAnswer = false
+        #expect(w.post.undo(id, whose: w.whose))
+        await w.post.send()
+        #expect(w.bell.side(.low)?.isLess == true && w.post.box.items.isEmpty)
     }
 
     /// What makes the alerts ring as ever is never taken back unasked.

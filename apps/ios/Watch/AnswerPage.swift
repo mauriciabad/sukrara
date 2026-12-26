@@ -23,7 +23,7 @@ struct AnswerPage: View {
         case waits
         case done(WatchBell)
         case trouble(String, canTryAgain: Bool = true)
-        /// Whether it was done isn't known: it is taken back.
+        /// Whether it was done isn't known: the iPhone is asked, and nothing is taken back unasked.
         case unknown
     }
 
@@ -31,10 +31,10 @@ struct AnswerPage: View {
         guard let id else { return .trouble(String(localized: "Your watch couldn't keep it. Try again")) }
         if case .alerts(let bell)? = model.post.said[id] { return .done(bell) }
         if case .refused(let why)? = model.post.box[id]?.trouble {
-            return model.post.box.isBeingTakenBack(id)
-                ? .unknown : .trouble(BellWords.refused(why), canTryAgain: why.canTryAgain)
+            return .trouble(BellWords.refused(why), canTryAgain: why.canTryAgain)
         }
-        return model.post.box[id] == nil ? .trouble(BellWords.refused(.tooLate)) : .waits
+        guard let item = model.post.box[id] else { return .trouble(BellWords.refused(.tooLate)) }
+        return item.isUnsure ? .unknown : .waits
     }
 
     var body: some View {
@@ -51,9 +51,8 @@ struct AnswerPage: View {
                 case .unknown:
                     Mark(symbol: "iphone.slash", tint: .secondary)
                     Text("No answer from your iPhone").font(.headline)
-                    Text("If your iPhone did it, it takes it back once it is near").font(.footnote)
-                        .foregroundStyle(.secondary)
-                    tryAgain
+                    Text("It may have done it. It says so once it is near").font(.footnote).foregroundStyle(.secondary)
+                    cancel
                 }
             }
             .multilineTextAlignment(.center)
@@ -84,13 +83,18 @@ struct AnswerPage: View {
             Mark(symbol: "iphone.slash", tint: .secondary)
             Text(nothingYet).font(.headline)
             Text("It goes when your iPhone is near within 10 min").font(.footnote).foregroundStyle(.secondary)
-            Button("Cancel", role: .cancel) {
-                if let id { _ = model.post.undo(id, whose: whose) }
-                dismiss()
-            }
+            cancel
         } else {
             ProgressView().controlSize(.large).padding(.bottom, 4)
             Text("Telling your iPhone").font(.headline)
+        }
+    }
+
+    /// The only thing that takes an answer back which may be done.
+    private var cancel: some View {
+        Button("Cancel", role: .cancel) {
+            if let id { _ = model.post.undo(id, whose: whose) }
+            dismiss()
         }
     }
 

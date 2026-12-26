@@ -18,9 +18,11 @@ nonisolated enum QuickWords {
     static var goOn: String { t(.siri("Continue")) }
     static var saveCarbs: String { t(.siri("Save Carbs")) }
     static var notSaved: String { t(.siri("Not Saved")) }
-    /// A dose from the watch that waits for an answer there.
+    /// A dose from the watch that waits for an answer there. `waitsOnWatch`: one that still comes by itself, and would be in the log twice.
     static func notSaved(_ entry: Treatment) -> String { t(.siri("Not saved: \(Words.treatment(entry))")) }
-    static var waitsOnWatch: String { t(.siri("It waits on your Apple Watch. Open Sukrara there to try again.")) }
+    static var waitsOnWatch: String {
+        t(.siri("Your Apple Watch keeps it and sends it again. Don't log it here too. To try now, open Sukrara there."))
+    }
     static var answerOnWatch: String { t(.siri("Open Sukrara on your Apple Watch to see why.")) }
     /// A yes that waits until Sukrara has begun.
     static func waits(_ entries: [Treatment]) -> String { t(.siri("Not saved yet: \(list(entries))")) }

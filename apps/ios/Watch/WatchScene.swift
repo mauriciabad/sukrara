@@ -152,7 +152,7 @@
             return bell
         }
 
-        /// `-answer waits | done | late`: how what was pressed stands.
+        /// `-answer waits | done | late | unknown`: how what was pressed stands.
         static var answered: WatchAct.What {
             switch UserDefaults.standard.string(forKey: "what") {
             case "less": .repeatLess(.low)
@@ -169,6 +169,9 @@
             case "late":
                 box.add(act)
                 box.hear(.init(id: "1", outcome: .refused(.tooLate)), at: act.at)
+            case "unknown":
+                box.add(act)
+                for later in [0, 601] { _ = box.send(now: .now + TimeInterval(later)) }
             case "done": said["1"] = .alerts(bell)
             default: break
             }

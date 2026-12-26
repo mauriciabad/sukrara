@@ -905,23 +905,6 @@
       },
       "extractionState": "manual"
     },
-    "If your iPhone did it, it takes it back once it is near": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If your iPhone did it, it takes it back once it is near"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Si tu iPhone lo hizo, lo deshará cuando esté cerca"
-          }
-        }
-      }
-    },
     "In range": {
       "extractionState": "manual",
       "localizations": {
@@ -969,6 +952,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se hará si tu iPhone está cerca antes de 10 min"
+          }
+        }
+      }
+    },
+    "It may have done it. It says so once it is near": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It may have done it. It says so once it is near"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que lo haya hecho. Lo dirá cuando esté cerca"
           }
         }
       }

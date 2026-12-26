@@ -142,12 +142,16 @@ private struct Unanswered: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: title).font(.headline)
-                    Text(item.trouble == nil ? "Not on your iPhone yet" : "Not done").font(.footnote).foregroundStyle(
-                        .secondary)
+                    Text(stand).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private var stand: LocalizedStringKey {
+        if item.trouble != nil { return "Not done" }
+        return item.isUnsure ? "No answer from your iPhone" : "Not on your iPhone yet"
     }
 
     private var title: String {

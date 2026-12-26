@@ -98,6 +98,17 @@ extension AppModel {
             }
         }?.at
     }
+
+    /// When *Repeat Less* of that side, or *Mute Alerts*, was last chosen, here or on the watch; nil = not in the last day, or another answer.
+    func chosen(_ what: WatchAct.What) -> Date? {
+        doors.history.pastAlerts?.lately(at: now).first { note in
+            switch (what, note.what) {
+            case (.repeatLess(let side), .remindLess): note.kind?.side.rawValue == side.rawValue
+            case (.mute(.all, _), .allMuted): true
+            default: false
+            }
+        }?.at
+    }
 }
 
 nonisolated extension WatchBell {

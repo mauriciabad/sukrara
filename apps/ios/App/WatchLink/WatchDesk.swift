@@ -37,6 +37,8 @@ final class WatchDesk {
         var bell: () -> WatchBell
         /// When the alerts of that side (nil = all) were last answered.
         var answered: (AlertSide?) -> Date?
+        /// When the very same was last chosen, for an answer that has no end to tell it by.
+        var chosen: (WatchAct.What) -> Date?
         /// Its alarm on this iPhone falls silent.
         var heard: (AlertSide) -> Void
     }
@@ -256,11 +258,15 @@ final class WatchDesk {
         return nil
     }
 
-    /// Takes an answer back while it still holds; nil = it can't be, and another *Mute* since stays.
+    /// Takes an answer back while it still holds. What was chosen on the iPhone since stays, also when it is the same again.
     private func undo(_ old: Done, _ what: WatchAct.What, _ act: WatchAct) async -> WatchSaid.Outcome {
         guard old.whose == app.whose() else { return .refused(.otherLog) }
         let before: WatchBell? = if case .alerts(let bell) = old.outcome { bell } else { nil }
-        if WristAnswer.holds(what, app.bell(), before: before), let back = WristAnswer.opposite(what),
+        let isChosenAnew = app.chosen(what).map { since in
+            since > old.at.addingTimeInterval(Self.sameMoment) && !own.contains { $0.contains(since) }
+        }
+        if isChosenAnew != true, WristAnswer.holds(what, app.bell(), before: before),
+            let back = WristAnswer.opposite(what),
             let answer = WristAnswer(back, at: act.at, now: clock.now.timeIntervalSince1970),
             let problem = await done(answer)
         {
@@ -410,7 +416,8 @@ final class WatchDesk {
         switch outcome {
         case .pens, .refused:
             guard clock.now.timeIntervalSince1970 - act.at > Self.looks else { return }
-            await note(Self.id + "." + act.id, notSaved(entry, QuickWords.answerOnWatch))
+            let title = QuickWords.notSaved(Self.treatment(entry))
+            await note(Self.id + "." + act.id, content(title, QuickWords.answerOnWatch))
         case .saved, .done, .gone, .alerts: await note(Self.id + "." + act.id, nil)
         case .later:
             guard !told.contains(act.id) else { return }
@@ -422,16 +429,20 @@ final class WatchDesk {
     /// Those that still wait after a while. Also asked with each reading, for the watch app is closed by then.
     func remind() async {
         for (id, act) in late where clock.now.timeIntervalSince1970 - act.at > Self.waits {
-            late[id] = nil
+            // it was saved while iOS took the note of the one before
+            guard late.removeValue(forKey: id) != nil, case .log(let entry, _) = act.what else { continue }
             told.insert(id)
-            guard case .log(let entry, _) = act.what else { continue }
-            await note(Self.id + "." + id, notSaved(entry, QuickWords.waitsOnWatch))
+            await note(Self.id + "." + id, content(QuickWords.waits([Self.treatment(entry)]), QuickWords.waitsOnWatch))
         }
     }
 
-    private func notSaved(_ entry: WatchAct.Entry, _ body: String) -> UNMutableNotificationContent {
+    private static func treatment(_ entry: WatchAct.Entry) -> Treatment {
+        Treatment(k: entry.k, a: entry.a, t: entry.t, u: 0, o: .phone)
+    }
+
+    private func content(_ title: String, _ body: String) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = QuickWords.notSaved(Treatment(k: entry.k, a: entry.a, t: entry.t, u: 0, o: .phone))
+        content.title = title
         content.body = body
         content.sound = nil
         content.interruptionLevel = .active
@@ -480,6 +491,7 @@ extension WatchDesk.App {
             },
             bell: { [weak model] in model.map { WatchBell($0) } ?? WatchBell(at: 0) },
             answered: { [weak model] in model?.answered($0) },
+            chosen: { [weak model] in model?.chosen($0) },
             heard: heard)
     }
 }

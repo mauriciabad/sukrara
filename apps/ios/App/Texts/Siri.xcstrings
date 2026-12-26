@@ -281,12 +281,12 @@
         }
       }
     },
-    "It waits on your Apple Watch. Open Sukrara there to try again." : {
+    "Your Apple Watch keeps it and sends it again. Don't log it here too. To try now, open Sukrara there." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espera en tu Apple Watch. Abre Sukrara allí para volver a intentarlo."
+            "value" : "Tu Apple Watch lo guarda y lo enviará otra vez. No lo registres también aquí. Para intentarlo ya, abre Sukrara allí."
           }
         }
       }

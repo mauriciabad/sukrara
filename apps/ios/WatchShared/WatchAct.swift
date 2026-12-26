@@ -62,13 +62,6 @@ nonisolated struct WatchAct: Codable, Equatable, Identifiable, Sendable {
             case .heard: 2
             }
         }
-        /// The alerts ring less with it.
-        var isQuieter: Bool {
-            switch self {
-            case .mute, .repeatLess: true
-            default: false
-            }
-        }
         func replaces(_ old: What) -> Bool { topic != nil && topic == old.topic && side == old.side }
     }
 

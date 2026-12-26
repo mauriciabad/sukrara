@@ -13,6 +13,8 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         var act: WatchAct
         /// It may have reached the iPhone, whatever came back.
         var isTried = false
+        /// An answer to an alert that was sent, and the time in which the iPhone still does it is over: only the iPhone knows what became of it.
+        var isUnsure = false
         /// Not done, and it doesn't go again before the person has said what to do.
         var trouble: Trouble?
         /// It takes back an answer to an alert, and is none of the log.
@@ -102,26 +104,18 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
         items.append(Item(act: act))
     }
 
-    /// An answer that comes too late changes nothing on the iPhone: it isn't sent any more, and the person hears of it.
+    /// An answer that comes too late changes nothing on the iPhone. One that never went out is over, and the person hears of it. One that did
+    /// go may be done, with the iPhone's word still on its way: it is asked for again and nothing is taken back unasked, for a mute that
+    /// works would end with nobody looking. The iPhone says then how the alerts stand, or that it came too late.
     mutating func expire(now: Date) {
         let now = theirs(now)
         items.removeAll {
             if case .heard = $0.act.what { $0.isOver(at: now) } else { false }
         }
-        var back: [Item] = []
         for i in items.indices where items[i].trouble == nil && items[i].isOver(at: now) {
-            items[i].trouble = .refused(.tooLate)
-            // the iPhone may have done it, and its answer was lost: then it takes it back, so that what is said here is true. Not what
-            // makes the alerts ring as ever: that is never taken back unasked
-            guard items[i].isTried, items[i].act.what.isQuieter else { continue }
-            let undo = WatchAct(at: now, whose: items[i].act.whose, what: .undo(items[i].id))
-            back.append(Item(act: undo, isOfAlert: true))
+            if items[i].isTried { items[i].isUnsure = true } else { items[i].trouble = .refused(.tooLate) }
         }
-        items += back.filter { new in !items.contains { $0.act.what == new.act.what } }
     }
-
-    /// The iPhone never said what became of `id`, and is still to hear that it isn't wanted.
-    func isBeingTakenBack(_ id: String) -> Bool { waiting.contains { $0.act.what == .undo(id) } }
 
     /// The answers to alerts that the iPhone hasn't confirmed, or that came to nothing.
     var answers: [Item] {
@@ -233,7 +227,10 @@ nonisolated struct WatchOutbox: Codable, Equatable, Sendable {
             // how the alerts stand after all is at the bell
             if case .heard = items[i].act.what {
                 items.remove(at: i)
-            } else if items[i].isOfAlert {
+            } else if items[i].isOfAlert
+                || items[i...].contains(where: { $0.act.what.replaces(items[i].act.what) && $0.id != word.id })
+            {
+                // a later answer to the same alerts is what holds
                 items.remove(at: i)
             } else {
                 items[i].trouble = .refused(why)

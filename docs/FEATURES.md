@@ -7393,8 +7393,9 @@ the first page, logging, an alert's look, the bell and its answers. Nothing of i
   *Try Again*; one about somebody else can't be tried again. What the page says holds is how the alerts stand when the answer comes.
   Dismissing an alert there, with the button or a flick, is no answer: it rings again as ever.
 - **Late**: an answer is good for 10 minutes. A mute that arrives in that time ends when it would have; later it changes nothing, and
-  the watch says *Not muted*. If the iPhone may have done it and only its answer was lost, the page says *No answer from your iPhone*, and a
-  *Mute* or *Repeat Less* is taken back there as soon as it is near; *Unmute* and *Repeat as Usual* never are. One from a watch whose clock
+  the watch says *Not muted*. If the iPhone may have done it and only its answer was lost, the page says *No answer from your iPhone*, and
+  the watch asks again as soon as it is near: the iPhone says how the alerts stand, or that it came too late. **The watch never takes an answer
+  back by itself**, for a mute that works would end with nobody looking; only *Cancel* does, and not what was chosen on the iPhone since. One from a watch whose clock
   is ahead, about another person's alerts, or older than what was answered on the iPhone since, changes nothing
   either.
 - **On the watch face**: *Glucose and graph* (large, round, corner, one line), *Graph* and *Glucose* (large), *Log* (round: the
