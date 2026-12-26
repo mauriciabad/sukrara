@@ -46,7 +46,7 @@
   },
   "first": {
     "one": {"title": {"en": "Your glucose", "es": "Tu glucosa"}, "note": {"en": "The first Pebble and the Pebble Steel have room for this page alone.", "es": "El primer Pebble y el Pebble Steel solo tienen sitio para esta página."}},
-    "one-12": {"title": {"en": "The graph", "es": "La gráfica"}, "note": {"en": "Up and Down: 3, 6, 12 or 24 hours.", "es": "Arriba y Abajo: 3, 6, 12 o 24 horas."}},
+    "one-1": {"title": {"en": "The graph", "es": "La gráfica"}, "note": {"en": "Up and Down: the last 3, 2 or 1 hours.", "es": "Arriba y Abajo: las últimas 3, 2 o 1 horas."}},
     "one-low": {"title": {"en": "Low", "es": "Baja"}, "note": {"en": "Said without colour too.", "es": "Se entiende también sin color."}}
   }
 }

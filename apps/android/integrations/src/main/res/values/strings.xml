@@ -165,6 +165,9 @@
     <string name="in_pebble_watch_closed">Sukrara isn\'t open on it</string>
     <string name="in_pebble_watch_failed">doesn\'t answer, trying again</string>
     <string name="in_pebble_keyless">Nothing you log or mute on it reaches this phone · open Sukrara on it again, or restart the phone</string>
+    <string name="in_pebble_get_ours">Get Sukrara for your watch</string>
+    <string name="in_pebble_get_ours_what">The watch faces Hills and Tilt, the watch app and the plugin, at sukrara.mauri.app</string>
+    <string name="in_pebble_site">https://sukrara.mauri.app/pebble/</string>
     <string name="in_pebble_get_group">App for your watch</string>
     <string name="in_pebble_get_gravel">On F-Droid. Sukrara\'s app and watch face work with it</string>
     <string name="in_pebble_get_pebble">On Google Play. Sukrara\'s app and watch face work with it, and other makers\' faces too</string>

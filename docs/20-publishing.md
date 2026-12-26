@@ -1924,7 +1924,7 @@ Then, in this order:
 2. *Settings*: the name; then *Publish from GitHub Actions*: repository `mauriciabad/sukrara`, workflow `.github/workflows/pebble-store.yml`, branch `main`.
 3. `release.py pebble-app pebble-hills pebble-tilt pebble-plugin`: four GitHub releases with their files, and nothing in the store.
 4. *New* for the app and for each face, *New Plugin* for the plugin: `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
-5. Their ids into `pebble.json` (`store`), with `PebbleOffer.OUT` for the page in Sukrara for Android ([FEATURES.md](FEATURES.md)); the button of `pebble-store.yml`, dry: it has to say that the
+5. Their ids into `pebble.json` (`store`): the website then leads to the store instead of the files; the button of `pebble-store.yml`, dry: it has to say that the
    store takes the identity.
 6. Install all four from their links, on a phone that never had them. Then Android's release, then *Listed*.
 

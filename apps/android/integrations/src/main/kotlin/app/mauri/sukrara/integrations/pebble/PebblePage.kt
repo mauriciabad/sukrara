@@ -140,6 +140,8 @@ class PebbleActions(
     val open: (PebblePhoneApp, String?) -> Unit = { _, _ -> },
     /** Where the Pebble app is published. */
     val get: (PebblePhoneApp) -> Unit = {},
+    /** Sukrara's page with its watch faces, its watch app and the plugin. */
+    val getOurs: () -> Unit = {},
     /** Android's *Notification access*. */
     val openAccess: () -> Unit = {},
     /** Settings › Alerts, at *Separate alert notifications*. */
@@ -210,6 +212,7 @@ fun PebblePage(
             viewModel::choose,
             context::openPebble,
             { context.getPebble(it) },
+            { context.openPage(Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.in_pebble_site)))) },
             { context.openPage(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
             openAlerts,
             viewModel::answer,
@@ -271,6 +274,14 @@ fun PebbleContent(
     }
     if (here == null) {
         GetGroup(actions)
+    } else {
+        SettingsGroup {
+            OpenRow(
+                stringResource(R.string.in_pebble_get_ours),
+                actions.getOurs,
+                summary = stringResource(R.string.in_pebble_get_ours_what),
+            )
+        }
     }
     if (ui.unchecked) {
         NoticeCard(

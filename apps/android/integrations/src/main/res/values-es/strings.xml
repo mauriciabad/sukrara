@@ -153,6 +153,9 @@
     <string name="in_pebble_watch_closed">Sukrara no está abierta en él</string>
     <string name="in_pebble_watch_failed">no responde, se vuelve a intentar</string>
     <string name="in_pebble_keyless">Nada de lo que registres o silencies en él llega a este móvil · vuelve a abrir Sukrara en él, o reinicia el móvil</string>
+    <string name="in_pebble_get_ours">Consigue Sukrara para tu reloj</string>
+    <string name="in_pebble_get_ours_what">Las esferas Hills y Tilt, la app de reloj y el plugin, en sukrara.mauri.app</string>
+    <string name="in_pebble_site">https://sukrara.mauri.app/es/pebble/</string>
     <string name="in_pebble_get_group">App para tu reloj</string>
     <string name="in_pebble_get_gravel">En F-Droid. La app y la esfera de Sukrara funcionan con ella</string>
     <string name="in_pebble_get_pebble">En Google Play. Con ella funcionan la app y la esfera de Sukrara, y también las esferas de otros autores</string>

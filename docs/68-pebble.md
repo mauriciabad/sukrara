@@ -353,7 +353,7 @@ The code: [`apps/pebble`](../apps/pebble/README.md), the phone's side beside Gar
 | Brought in | |
 |---|---|
 | The page, built from the Garmin page's parts | the first thing in the way under the switch; the watches; the alerts of P2; the plugin with the question and its number |
-| Only in development builds, until `pebble.json` has the listings (`PebbleOffer`) | the row, the search result and the plugin's link. A published version would promise what nobody can install |
+| In every build from Android 0.29.0 on (`PebbleOffer`) | it leads to sukrara.mauri.app/pebble for the watch apps, which has their files from the release on and Pebble's store once `pebble.json` has the listings (`store`). So no version of Sukrara waits for a store |
 | *Separate alert notifications* greyed while the Pebble gets the alerts | it is on by itself then, on both pages that have it |
 | The website's page for the plugin's link when the browser opens it | says that nothing was connected, and takes the part after the # out of the address |
 | *Not logged from your watch*, and the line for a phone without a key, as the Garmin page has them (`NotLoggedList`, `PushedKey`: one class each for both) | they were on the Garmin page alone, where somebody with only a Pebble never looks. The notification opens the page of the watch that sent the last one |

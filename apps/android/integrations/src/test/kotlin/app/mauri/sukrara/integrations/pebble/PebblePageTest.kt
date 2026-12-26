@@ -303,6 +303,7 @@ class PebblePageTest {
                     PebbleActions(
                         open = { app, uuid -> opened += app to uuid },
                         get = { other += "get ${it.key}" },
+                        getOurs = { other += "ours" },
                         openAccess = { other += "access" },
                         openAlerts = { other += "alerts" },
                         updateSukrara = { other += "update" },
@@ -322,6 +323,8 @@ class PebblePageTest {
         state("no-watch")
         compose.onNode(hasContentDescription(text(R.string.in_pebble_open, "Gravel"))).performClick()
         assertEquals(PebblePhoneApp.Gravel to null, opened.last())
+        tap(R.string.in_pebble_get_ours)
+        assertEquals("ours", other.removeLast())
         state("no-app")
         tap(R.string.in_pebble_gravel)
         state("cannot-read")

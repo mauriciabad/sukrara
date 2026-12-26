@@ -13,7 +13,7 @@ WHAT IT DOES
 • With a pump, its active insulin and what it is doing
 • An old value never looks current: first it shows its time, then it's struck through
 
-The first Pebble and Pebble Steel have room for the glucose, its trend and the graph only.
+The first Pebble and Pebble Steel have room for the glucose, its trend and a graph of the last 3, 2 or 1 hours only.
 
 Two watch faces go with it: Sukrara Hills and Sukrara Tilt, under Faces.
 

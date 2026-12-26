@@ -9,12 +9,12 @@ import app.mauri.sukrara.integrations.garmin.UpdateSide
 import java.time.Instant
 
 /**
- * Whether this build has Settings › Share with apps › *Pebble*. Nobody can install Sukrara's watch app, face or plugin yet, so a
- * published version doesn't have it: every row would be a promise, and its switch would do nothing. A development build does,
- * for who has them as files. [OUT] is what pebble.json says (`store`, PebbleStatusTest), so the store's entry brings the page.
+ * Whether this build has Settings › Share with apps › *Pebble*: every build, once [OUT]. The page leads to Sukrara's website for
+ * the watch faces, the watch app and the plugin, which has their files from the release on and their pages in Pebble's store as
+ * soon as pebble.json names them (`store`): no version of Sukrara waits for a store.
  */
 object PebbleOffer {
-    const val OUT = false
+    const val OUT = true
 
     fun on(build: AppBuild) = OUT || build is AppBuild.Development
 }

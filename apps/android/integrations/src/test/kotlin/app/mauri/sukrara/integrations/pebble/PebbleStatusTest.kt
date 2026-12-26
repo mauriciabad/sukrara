@@ -4,12 +4,7 @@
 package app.mauri.sukrara.integrations.pebble
 
 import app.mauri.sukrara.core.model.AppBuild
-import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.integrations.garmin.UpdateSide
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -112,12 +107,9 @@ class PebbleStatusTest {
         assertFalse(own.copy(separateAlerts = true, readers = setOf(pebble)).deaf)
     }
 
-    /** The page comes to everybody the day the registry has each app's listing, and not before. */
     @Test
-    fun onlyATestBuildHasThePageUntilTheStoreHasTheApps() {
-        val apps = Json.parseToJsonElement(Contracts.file("watchface/payload/pebble.json").readText()).jsonObject["apps"]!!.jsonArray
-        assertEquals("PebbleOffer.OUT follows pebble.json", apps.all { it.jsonObject["store"] !is JsonNull }, PebbleOffer.OUT)
+    fun everyBuildHasThePage() {
         assertTrue(PebbleOffer.on(AppBuild.Development()))
-        assertEquals(PebbleOffer.OUT, PebbleOffer.on(AppBuild.Release))
+        assertTrue(PebbleOffer.on(AppBuild.Release))
     }
 }

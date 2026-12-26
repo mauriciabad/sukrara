@@ -32,7 +32,7 @@ FONT = "apps/android/core/graph/src/main/assets/fonts/GoogleSansFlexRounded-%d.t
 # The Pebble 2 (diorite) has the 2 Duo's screen and gets its pictures where the folder has none of its own.
 SAME = {"diorite": "flint"}
 # The first Pebble's app is one page: what stands for a screen there. It has none of the others.
-ONE = {"now": "one", "graph-12": "one-12", "now-low": "one-low"}
+ONE = {"now": "one", "graph-12": "one-1", "now-low": "one-low"}
 # Pebble's 64 colours as its screen shows them, by r * 16 + g * 4 + b (each 0 to 3): the table of the pebble tool's screenshot.py.
 SHOWN = """000000 001e41 004387 0068ca 2b4a2c 27514f 16638d 007dce 5e9860 5c9b72 57a5a2 4cb4db 8ee391 8ee69e 8aebc0 84f5f1
 4a161b 482748 40488a 2f6bcc 564e36 545454 4f6790 4180d0 759a64 759d76 71a6a4 69b5dd 9ee594 9de7a0 9becc2 95f6f2
