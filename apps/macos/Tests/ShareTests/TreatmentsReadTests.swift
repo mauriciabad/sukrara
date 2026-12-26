@@ -179,4 +179,34 @@ import Testing
         #expect(await eventually { await f.isRead() })
         await f.runtime.stop()
     }
+
+    /// One of another version can't be read the second time either: after sleep the same dose comes again, and it is still missing.
+    @Test func anotherVersionStaysUnread() async throws {
+        let f = try Following()
+        await f.runtime.start()
+        func all() async {
+            for relay in ["a", "b"] { f.gives("writer-older", relay) }
+            f.givesAll("a", "b")
+            await f.handled()
+        }
+        await all()
+        #expect(await !f.isRead())
+        await f.runtime.rest()
+        await f.runtime.reconnect()
+        await f.handled()
+        await all()
+        #expect(await !f.isRead())
+        await f.runtime.stop()
+    }
+
+    /// The relay ends the question by itself after all came: what is logged from then on isn't given.
+    @Test func aQuestionTheRelayEnded() async throws {
+        let f = try Following()
+        await f.runtime.start()
+        f.givesAll("a", "b")
+        #expect(await eventually { await f.isRead() })
+        f.made.last.say(.closed(subscription: "treatments", reason: "error: too many", relay: "a"))
+        #expect(await eventually { await !f.isRead() })
+        await f.runtime.stop()
+    }
 }

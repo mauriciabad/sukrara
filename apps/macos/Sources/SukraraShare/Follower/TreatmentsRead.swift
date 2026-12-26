@@ -63,6 +63,9 @@ struct TreatmentsRead: Equatable, Sendable {
         relays[relay, default: Relay()].ended = gave
     }
 
+    /// The relay ended the question: until it is asked again and comes to its end, it speaks for nothing.
+    mutating func closed(_ relay: String) { relays[relay]?.ended = nil }
+
     mutating func lost(_ relay: String) { relays[relay] = nil }
 
     mutating func lostAll() {

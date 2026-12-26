@@ -277,7 +277,17 @@ public enum KeptHistory {
     /// The live treatments of a kept history, in the format its source keeps them (the follow's `treatments.json`,
     /// LibreLinkUp's, Dexcom Share's, Nightscout's or MiniMed's `state.json`: its pump's entries with this Mac's), oldest first.
     public static func treatments(_ info: Info, in kept: URL) async -> [Treatment] {
-        guard info.kind == .sukrara else { return log(info.id, in: kept)?.live ?? [] }
+        guard info.kind == .sukrara else {
+            let name = info.kind == .lanJuggluco ? TreatmentFileStore.fileName : stateFile
+            let file = folder(info.id, in: kept).appending(path: name, directoryHint: .notDirectory)
+            // no store has it open: whoever goes on with it has to know that it isn't all here
+            if StoreFiles.isUnread(file) {
+                UnreadFiles.shared.add(file, now: Date())
+            } else {
+                UnreadFiles.shared.remove(file)
+            }
+            return log(info.id, in: kept)?.live ?? []
+        }
         return await TreatmentFileStore(directory: folder(info.id, in: kept)).load().log.live
     }
 

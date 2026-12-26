@@ -174,7 +174,8 @@ final class AssistantsModel {
         programs[at].asked = Date()
         if before.map({ Date().timeIntervalSince($0) >= 60 }) ?? true { save() }
         AppLog.app.info("assistant asked: \(call.action, privacy: .public)")
-        if case .period = ask {
+        let readsAgain = if case .period = ask { true } else { facts()?.log == .unread }
+        if readsAgain {
             await refresh()
             checkPerson()  // someone else's may show by now
             guard on else { return .off() }
@@ -192,7 +193,7 @@ final class AssistantsModel {
 
     /// The same for Spotlight and Shortcuts, which open Sukrara when it isn't: its first seconds have no reading yet.
     func answerSoon(_ question: AssistantQuestion, started: ContinuousClock.Instant) async -> AssistantReply {
-        if case .period = question { await refresh() }
+        if case .period = question { await refresh() } else if facts()?.log == .unread { await refresh() }
         while true {
             let facts = self.facts()
             let reply = if let facts { await Self.work(question, facts) } else { AssistantReply.closed() }

@@ -57,12 +57,12 @@ import Testing
             treatments: treatments, log: log(c, now), config: GraphConfig(),
             unit: c.string("unit") == "mmol" ? .mmol : .mgdl, night: (22 * 60, 7 * 60),
             automaticInsulin: c.bool("automatic") ?? false, reason: c.string("reason"),
-            clockBehind: c.bool("clockBehind") ?? false,
+            clockBehind: c.bool("clockBehind") ?? false, readingsUnread: c.bool("readingsUnread") ?? false,
             zone: TimeZone(identifier: Self.file.string("zone")!)!, words: words)
     }
 
     private func log(_ c: JSON, _ now: TimeInterval) -> AssistantFacts.Log {
-        if let log = c.string("log") { return log == "own" ? .own : .here }
+        if let log = c.string("log") { return log == "own" ? .own : log == "unread" ? .unread : .here }
         guard c["log"] is [String: Any] else { return .arrives(read: true) }
         if let read = c.child("log").bool("read") { return .arrives(read: read) }
         if let from = c.child("log").number("arrives") { return .arrives(from: now - from, read: true) }

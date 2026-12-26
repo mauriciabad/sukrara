@@ -1016,26 +1016,45 @@ public final class AppModel {
             reason: cardReason.map {
                 NoDataText.told($0, now: now.timeIntervalSince1970, lastData: alertingOnLastData, wearer: linkName)
             },
-            clockBehind: sourceTrouble?.isClock == true)
+            clockBehind: sourceTrouble?.isClock == true,
+            readingsUnread: UnreadFiles.shared.lacks(.readings, in: historyFolders, now: clock.now))
     }
 
     /// Whether the source brings what the person logs elsewhere (`applyTreatments`), so that an assistant isn't told that
     /// nothing was logged when this Mac can't know.
     private var treatmentsFrom: AssistantFacts.Log {
         // what this Mac logged is in a file it can't read now (#426)
-        if UnreadFiles.shared.hasLog(in: plan.data.paths.appSupport) { return .arrives(read: false) }
+        if UnreadFiles.shared.lacks(.log, in: historyFolders, now: clock.now) { return .unread }
         switch runningKind {
         case .sukrara: return .arrives(read: lastSnapshot?.treatmentsRead == true)
         case nil: return .arrives(read: true)
         case .miniMed:
+            guard let spoken = careLinkSnapshot.treatmentsRead else {
+                return .arrives(from: clock.now.timeIntervalSince1970, read: true)
+            }
+            // an answer with glucose that speaks for no treatment: two in a row, and something may be missing
+            let newest = careLinkSnapshot.readings.last?.t ?? spoken.upperBound
             return .arrives(
-                from: (careLinkSnapshot.treatmentsRead?.lowerBound ?? clock.now).timeIntervalSince1970, read: true)
+                from: spoken.lowerBound.timeIntervalSince1970,
+                read: newest.timeIntervalSince(spoken.upperBound) < 600)
         case .libreLinkUp, .dexcomShare, .lanJuggluco: return .here
         case .nightscout:
             guard nightscoutConfig?.treatments == true else { return .here }
             let read = nightscoutSnapshot.treatmentsRead
             return .site(read.map { $0.lowerBound.timeIntervalSince1970...$0.upperBound.timeIntervalSince1970 })
         }
+    }
+
+    /// Where the history shown is kept: its own folder and those it goes on from.
+    private var historyFolders: [URL] {
+        var folders: [URL] = []
+        if runningKind == .sukrara || runningKind == nil { folders.append(plan.data.paths.appSupport) }
+        if let kept, let id = shownIdentity {
+            for one in [id] + KeptHistory.continuing(id, in: kept).map(\.id) {
+                folders.append(KeptHistory.folder(one, in: kept))
+            }
+        }
+        return folders
     }
 
     /// Whose glucose an assistant is told it is: the person their source names, else the source (the Mac doesn't ask whose).

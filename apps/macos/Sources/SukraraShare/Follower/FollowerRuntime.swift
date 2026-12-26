@@ -877,7 +877,12 @@ public actor FollowerRuntime: FollowerService {
             guard up != connectedRelays else { return }
             connectedRelays = up
             await publishSnapshot()
-        case .closed: break
+        case .closed(let subscription, _, let relay):
+            // it ended the question by itself: what comes from now on isn't given any more
+            if subscription == treatmentsAskedAs {
+                logRead.closed(relay)
+                if hasReadTreatments != current.treatmentsRead { await publishSnapshot() }
+            }
         }
     }
 

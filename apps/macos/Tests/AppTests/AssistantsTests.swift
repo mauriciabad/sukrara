@@ -256,11 +256,62 @@ import Testing
         try FileManager.default.createDirectory(at: log, withIntermediateDirectories: true)
         let store = TreatmentFileStore(directory: plan.data.paths.appSupport, clock: clock)
         _ = await store.load()
-        #expect(said().error)
+        #expect(model.assistantFacts.log == .unread && said().error)
         // it can be again
         try FileManager.default.removeItem(at: log)
         await store.removeAll()
         #expect(!said().error)
+        // it was damaged: the copy aside is of today
+        let aside = log.path + ".corrupt-1"
+        #expect(FileManager.default.createFile(atPath: aside, contents: Data()))
+        try FileManager.default.setAttributes([.modificationDate: clock.now], ofItemAtPath: aside)
+        #expect(said().error)
+        try FileManager.default.setAttributes(
+            [.modificationDate: clock.now.addingTimeInterval(-73 * 3600)], ofItemAtPath: aside)
+        #expect(!said().error)
+    }
+
+    /// The history that this one goes on from (*Keep it* at a change of source) has what was logged this morning; a file of readings
+    /// that can't be read has the lows.
+    @Test func aHistoryItGoesOnFromCounts() async throws {
+        let home = try folder()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let plan = LaunchPlan(mode: .normal, services: .none, data: .user(home: home))
+        let clock = FakeClock()
+        let kept = plan.data.paths.kept
+        let model = AppModel(plan: plan, clock: clock, kept: kept)
+        model.sourceKind = .sukrara
+        var following = FollowerSnapshot.empty
+        following.link = .following(wearer: "Ana", canWrite: true)
+        following.identity = "abc"
+        following.readings = [Reading(t: clock.now.addingTimeInterval(-60), mgdl: 112)]
+        following.treatmentsRead = true
+        let before = KeptHistory.id(.libreLinkUp, "p1")
+        let state = KeptHistory.folder(before, in: kept).appending(path: KeptHistory.stateFile)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        var info = KeptHistory.Info(id: before, name: "Ana", keptAt: Int(clock.now.timeIntervalSince1970))
+        info.continuedBy = KeptHistory.id(.sukrara, "abc")
+        KeptHistory.write(info, in: kept)
+        model.apply(following)
+        for _ in 0..<500 where !model.assistantFacts.ready { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.assistantFacts.log == .unread && !model.assistantFacts.readingsUnread)
+        try FileManager.default.removeItem(at: state)
+        await model.refreshHistory()
+        clock.advance(by: 61)
+        await model.refreshHistory()
+        #expect(model.assistantFacts.log == .arrives(read: true))
+        // somebody else's file says nothing of this one
+        let other = KeptHistory.folder(KeptHistory.id(.libreLinkUp, "p2"), in: kept).appending(
+            path: KeptHistory.stateFile)
+        UnreadFiles.shared.add(other, now: clock.now)
+        let readings = plan.data.paths.appSupport.appending(path: ReadingsFileStore.fileName)
+        for file in [other, readings] {
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        }
+        #expect(model.assistantFacts.log == .arrives(read: true) && !model.assistantFacts.readingsUnread)
+        UnreadFiles.shared.add(readings, now: clock.now)
+        #expect(model.assistantFacts.readingsUnread)
+        for file in [other, readings] { UnreadFiles.shared.remove(file) }
     }
 
     @Test func undoAfterDisconnect() async throws {

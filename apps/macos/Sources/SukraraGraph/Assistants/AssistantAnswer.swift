@@ -22,6 +22,8 @@ public struct AssistantFacts: Sendable {
         /// nothing from before comes (MiniMed); nil = all of them. `read`: what is stored there was read to its end since this
         /// connection (`FollowerSnapshot.treatmentsRead`); until then the newest may still be on their way, however new the glucose is.
         case arrives(from: TimeInterval? = nil, read: Bool)
+        /// A file with some of it can't be read now.
+        case unread
         /// A Nightscout site's: from when to when they were read; nil = not yet.
         case site(ClosedRange<TimeInterval>?)
     }
@@ -47,13 +49,16 @@ public struct AssistantFacts: Sendable {
     /// The source says that this device's clock is behind (`SourceClock`), so it drops the new readings: the last one it took
     /// looks newer than it is. The card can't know it: `Freshness` only has the age.
     public var clockBehind: Bool
+    /// Some of the stored readings can't be read now, so a period may lack them.
+    public var readingsUnread: Bool
     public var zone: TimeZone
     public var words: CardWords
 
     public init(
         whose: Whose?, ready: Bool = true, card: CardData, readings: [Reading], treatments: [Treatment],
         log: Log, config: GraphConfig, unit: GlucoseUnit, night: (from: Int, to: Int),
-        automaticInsulin: Bool = false, reason: String? = nil, clockBehind: Bool = false, zone: TimeZone = .current,
+        automaticInsulin: Bool = false, reason: String? = nil, clockBehind: Bool = false,
+        readingsUnread: Bool = false, zone: TimeZone = .current,
         words: CardWords = .current
     ) {
         self.whose = whose
@@ -68,6 +73,7 @@ public struct AssistantFacts: Sendable {
         self.automaticInsulin = automaticInsulin
         self.reason = reason
         self.clockBehind = clockBehind
+        self.readingsUnread = readingsUnread
         self.zone = zone
         self.words = words
     }
@@ -203,8 +209,10 @@ private struct Answers {
         let when = "\(own.periods[period] ?? "") (\(own.fromTo(moment(from), moment(to))))"
         // its last part has no readings because none has come since: *no lows* is of those before
         let silence = !isCurrent && newest.map { $0 < to } ?? false ? "\(silent)." : nil
+        // a file with some of them can't be read now: neither *no readings* nor *no lows* is known
+        let first = [silence, f.readingsUnread ? own.readingsUnread : nil].compactMap { $0 }
         guard !report.empty else {
-            return failed([silence, own.noReadings].compactMap { $0 }.joined(separator: " "), when)
+            return failed((first + (f.readingsUnread ? [] : [own.noReadings])).joined(separator: " "), when)
         }
         func share(_ kind: GlucoseReport.Row.Kind) -> String { report.rows.first { $0.kind == kind }?.share ?? "" }
         let target = report.rows.first { $0.kind == .target }?.range ?? ""
@@ -221,7 +229,7 @@ private struct Answers {
             own.coverage(report.coverage),
         ]
         if report.lowCoverage { parts.append(own.little) }
-        return AssistantReply(([silence].compactMap { $0 } + parts.map { "\($0)." }).joined(separator: " "))
+        return AssistantReply((first + parts.map { "\($0)." }).joined(separator: " "))
     }
 
     func treatments(hours: Int, kind: Treatment.Kind?) -> AssistantReply {
@@ -266,6 +274,7 @@ private struct Answers {
         case .own: break
         case .here: return (own.elsewhere, nil)
         case .site(nil): return (own.siteUnread, nil)
+        case .unread: return (own.logUnread, nil)
         case .arrives(_, read: false):
             // the one missing may be older than the last reading: this speaks for no part of the time
             return ((isCurrent ? "" : "\(silent). ") + own.onTheirWay, nil)
@@ -377,7 +386,7 @@ struct AssistantWords: Sendable {
     let silent: @Sendable (_ who: String?, _ moment: String?) -> String
     let soMissing: String
     let siteSince, before, from, upTo: @Sendable (_ moment: String) -> String
-    let elsewhere, siteUnread, onTheirWay, notKnown, asFar: String
+    let elsewhere, siteUnread, onTheirWay, logUnread, readingsUnread, notKnown, asFar: String
     let measured: @Sendable (_ time: String) -> String
     let periods: [AssistantQuestion.Period: String]
     let fromTo: @Sendable (_ from: String, _ to: String) -> String
@@ -413,6 +422,8 @@ struct AssistantWords: Sendable {
         elsewhere: "What is logged in other apps or on other devices doesn't come here.",
         siteUnread: "Nightscout's treatments haven't been read yet.",
         onTheirWay: "What was logged may not all have arrived yet, so the newest may be missing.",
+        logUnread: "Sukrara can't read all that was logged now, so some may be missing.",
+        readingsUnread: "Sukrara can't read all the stored readings now, so lows may be missing.",
         notKnown: "Sukrara can't know what was logged.",
         asFar: "as far as Sukrara knows",
         measured: { "Measured at \($0)" },
@@ -461,6 +472,8 @@ struct AssistantWords: Sendable {
         elsewhere: "Lo que se registra en otras apps o en otros dispositivos no llega aquí.",
         siteUnread: "Los tratamientos de Nightscout aún no se han leído.",
         onTheirWay: "Puede que aún no haya llegado todo lo registrado, así que puede faltar lo más reciente.",
+        logUnread: "Sukrara no puede leer ahora todo lo registrado, así que puede faltar algo.",
+        readingsUnread: "Sukrara no puede leer ahora todas las lecturas guardadas, así que pueden faltar bajas.",
         notKnown: "Sukrara no puede saber qué se registró.", asFar: "que Sukrara sepa",
         measured: { "Medida a las \($0)" },
         periods: [
