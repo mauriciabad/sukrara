@@ -1,8 +1,7 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Temporary, on the branch assist-voice-android only: how long after its post an alert sounds while the treatment form's microphone
-# listens, on GitHub's emulator, with the app as it was and with the call (.github/voice-emulator/measure.py).
+# Temporary, on the branch assist-voice-android only: each job breaks one thing about AboutToSound, and its tests have to fail.
 name: Voice emulator
 on:
   push:
@@ -10,74 +9,28 @@ on:
     paths: ['.github/voice-emulator/**', '.github/workflows/voice-emulator.yml']
 permissions:
   contents: read
-  actions: read
 jobs:
-  ring:
-    name: ${{ matrix.part }} ${{ matrix.build }} ${{ matrix.api }}
+  tells:
+    name: ${{ matrix.broken }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: [locked]
-        build: [with]
-        api: ['34', '36.1']
-    env:
-      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
-      SOUND: ${{ matrix.part == 'words' && '-audio pa -allow-host-audio' || '-no-audio' }}
+        broken: [after the wake lock, after the alarm, "the rings' wire cut", "the notices' wire cut"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: The debug app
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ matrix.build == 'with' && '51910510335' || '51899186502' }}
-        run: gh run download "$RUN" -n apk -D "$RUNNER_TEMP/apk" && ls -la "$RUNNER_TEMP/apk"
-      - name: Another app that listens
-        if: matrix.part == 'other'
-        run: .github/voice-emulator/other/build.sh kotlinc "$RUNNER_TEMP/other"
-      - name: Gadgetbridge, for the watch's case
-        if: matrix.part == 'repeats'
-        run: curl -fsSL -o "$RUNNER_TEMP/gadgetbridge.apk" https://f-droid.org/repo/nodomain.freeyourgadget.gadgetbridge_257.apk
-      - name: A voice, for the words' case
-        if: matrix.part == 'words'
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils espeak-ng > /dev/null
-          sudo apt-get install -y -qq libttspico-utils > /dev/null || true
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=voice && pactl load-module module-null-sink sink_name=out
-          pactl set-default-sink out && pactl set-default-source voice.monitor
-          speak() { pico2wave -l en-US -w "$1.wav" "$2" || espeak-ng -v en-us -s 140 -w "$1.wav" "$2"; }
-          speak whole "I took four units of rapid insulin and forty five grams of carbs"
-          speak long "I took eighteen units of long acting insulin and then I also ate thirty grams of carbs some minutes ago with bread"
-          ls -la *.wav; pactl info | grep Default
-      - name: The emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          B="$ANDROID_HOME/cmdline-tools/latest/bin"
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir -p "$ANDROID_AVD_HOME"
-          yes | "$B/sdkmanager" --install emulator platform-tools "$IMAGE" > sdk.log 2>&1 || { tail -5 sdk.log; exit 1; }
-          echo no | "$B/avdmanager" create avd -n ring -k "$IMAGE" --device pixel_6 > /dev/null
-          # the key first: the emulator takes it along as it starts, or never lets this machine in
-          mkdir -p ~/.android && [ -f ~/.android/adbkey ] || "$ANDROID_HOME/platform-tools/adb" keygen ~/.android/adbkey
-          "$ANDROID_HOME/platform-tools/adb" kill-server || true; "$ANDROID_HOME/platform-tools/adb" start-server
-          nohup "$ANDROID_HOME/emulator/emulator" -avd ring -port 5560 -no-window $SOUND -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
-          for i in $(seq 1 100); do
-            [ "$("$ANDROID_HOME/platform-tools/adb" -s emulator-5560 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-            pgrep -f "[q]emu-system" > /dev/null || [ "$i" -lt 5 ] || { tail -20 emulator.log; exit 1; }
-            sleep 3
-          done
-          uptime
-          "$ANDROID_HOME/platform-tools/adb" -s emulator-5560 shell getprop ro.build.fingerprint
-      - name: Measure
-        run: python3 .github/voice-emulator/measure.py "$RUNNER_TEMP"/apk/*.apk ${{ matrix.part }} "$RUNNER_TEMP/gadgetbridge.apk" "$RUNNER_TEMP/other/other.apk"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+      - uses: ./.github/actions/gradle
         with:
-          name: emulator-${{ matrix.part }}-${{ matrix.build }}-${{ matrix.api }}
-          path: |
-            measured
-            emulator.log
-          retention-days: 1
-          if-no-files-found: ignore
+          cache: test
+      - name: Break it
+        env:
+          BROKEN: ${{ matrix.broken }}
+        run: python3 .github/voice-emulator/break.py "$BROKEN" && git diff
+      - name: A test has to tell
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --continue :monitor:testDebugUnitTest --tests '*AlertWhileItListensTest' --tests '*SensorNoticesLateTest' \
+            --tests '*SoundGapTest' --tests '*AboutToSoundTest' > run.log 2>&1 && { tail -5 run.log; echo "NOBODY TOLD"; exit 1; }
+          grep -E "FAILED|AssertionError|tests completed|e: " run.log
+          grep -q "tests completed" run.log
