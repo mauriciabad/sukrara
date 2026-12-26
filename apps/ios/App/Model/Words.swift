@@ -229,7 +229,9 @@ nonisolated enum Words {
             asked.rules.night.on
                 ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
-        case .source, nil: String(localized: "Make alerts quieter?")
+        case .source, nil:
+            asked.what.losses.isEmpty && asked.what.lowWaits != nil
+                ? String(localized: .settings("Alert later for a low?")) : String(localized: "Make alerts quieter?")
         }
     }
 
@@ -256,7 +258,22 @@ nonisolated enum Words {
                 said.append(([loss.kind], loss))
             }
         }
-        return said.map { text($0.kinds, $0.loss.when, $0.loss.to) }.joined(separator: " ")
+        return (said.map { text($0.kinds, $0.loss.when, $0.loss.to) } + [lowWaits(asked)].compactMap(\.self))
+            .joined(separator: " ")
+    }
+
+    private static func lowWaits(_ asked: AlertsDraft.Asked) -> String? {
+        guard let minutes = asked.what.lowWaits else { return nil }
+        let wait = Durations.text(minutes)
+        // without its own alert a very low is a low like any other, and waits as one
+        return asked.rules[.veryLow].on
+            ? String(
+                localized: .settings(
+                    "A low will alert only after \(wait) in a row below its level. A very low still alerts at once."))
+            : String(
+                localized: .settings(
+                    "A low will alert only after \(wait) in a row below its level, and so will a very low while its own alert is off."
+                ))
     }
 
     private static func asNotification(_ when: Quieter.When) -> String? {
@@ -350,12 +367,29 @@ nonisolated enum Words {
         )
     }
 
-    /// The settings of a file, or those from before it, are told to whoever follows you, as every change is.
-    static var followersToo: (title: String, text: String) {
-        (
-            String(localized: "Your followers get these alerts too"),
-            String(localized: "A phone that uses your settings alerts by them from then on.")
-        )
+    /// The settings of a file, or those from before it, are told to whoever follows you, as every change is. `areOn`: any
+    /// alert is; else nothing of a low or a high goes out.
+    static func followersToo(areOn: Bool) -> (title: String, text: String) {
+        areOn
+            ? (
+                String(localized: "Your followers get these alerts too"),
+                String(localized: "A phone that uses your settings alerts by them from then on.")
+            )
+            : (
+                String(localized: "Your followers get no low or high alerts either"),
+                String(localized: "A phone that uses your settings won't ring for them from then on.")
+            )
+    }
+
+    /// From when the rest gets quieter. `inTheirs`: this iPhone goes by the followed person's settings.
+    static func when(_ later: QuieterFile.Later.When, inTheirs: Bool) -> String {
+        switch later {
+        case .turnedOn where inTheirs:
+            String(localized: "From when you or they turn on Night Alerts, or an alert that is off.")
+        case .turnedOn: String(localized: "From when you turn on Night Alerts, or an alert that is off.")
+        case .ownSettings:
+            String(localized: "From when you choose This iPhone in Settings From, or follow nobody.")
+        }
     }
 
     /// "Low at Night", "Mute Lows After Carbs", "Sensor End".
@@ -383,10 +417,13 @@ nonisolated enum Words {
     private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String {
         parts.map { part in
             switch (part, way.what) {
+            case (.instead(let kind), _): alert(kind)
             case (.reach(let it), _): reach(it)
             case (.level(let it), .alert(let kind, _)): level(kind, it, unit)
             case (.repeats(let minutes), _): repeats(short: minutes)
             case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
+            // where the range begins that glucose must be back in
+            case (.level(let it), .mute): String(localized: "Below \(levelValue(.high, it, unit))")
             case (.level, _), (.mute, _): ""
             }
         }
@@ -623,7 +660,9 @@ nonisolated enum Words {
                 ? String(localized: "This Request Is Gone") : String(localized: "Not Allowed Yet")
         case .dontAllow: String(localized: "Not Answered Yet")
         case .stopSharing: String(localized: "Still Shared")
-        case .sharing: String(localized: "Not Changed")
+        case .sharing, .uploading: String(localized: "Not Changed")
+        case .takeOver: String(localized: "Not Taken Over")
+        case .other(let title): String(localized: title)
         }
     }
 
@@ -668,8 +707,11 @@ nonisolated enum Words {
         case (.signIn, .terms):
             String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")
         case (.signIn, .tooManyTries): String(localized: "Too many tries. Wait some minutes and try again.")
-        case (.signIn, .maintenance): String(localized: "LibreView is down for maintenance. Try again later.")
-        case (.signIn, .noAnswer): String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.signIn, .maintenance), (.takeOver, .maintenance):
+            String(localized: "LibreView is down for maintenance. Try again later.")
+        case (.signIn, .noAnswer), (.takeOver, .noAnswer):
+            String(localized: "LibreView didn't answer as expected. Try again later.")
+        case (.takeOver, .refused): String(localized: "LibreView no longer takes the password. Sign in again.")
         case (.signIn, .refused): String(localized: "The email or the password isn't right.")
         case (.follow, .following):
             String(localized: "You already follow someone, or asked to. Stop that first.")

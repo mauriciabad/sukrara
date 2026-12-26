@@ -9,5 +9,8 @@ struct SukraraWidgetBundle: WidgetBundle {
     var body: some Widget {
         CardWidget()
         GlucoseLiveActivity()
+        ReadAloudControl()
+        AddTreatmentControl()
+        ReadPenControl()
     }
 }

@@ -568,6 +568,13 @@
         "entry": "AlertText.body",
         "what": "an alert notification's body, and what an alarm says: the Mac's own file, which the app compiles through apps/ios/App/Mac",
         "files": ["apps/macos/Sources/SukraraApp/Alerts/AlertText.swift"]
+      },
+      {
+        "id": "menubar-title",
+        "kind": "glyph",
+        "entry": "AppModel.spokenGlucose (GlucoseCard.accessibilityLabel)",
+        "what": "Read Glucose Aloud (the control): THE glucose sentence with its age and the pill's words, the one the Mac says for its menu bar's value",
+        "files": ["apps/ios/App/Live/SpokenGlucose.swift"]
       }
     ]
   },

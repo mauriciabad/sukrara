@@ -16,7 +16,9 @@ final class Live {
     let isMadeUp: Bool
 
     private init() {
-        let places = SourcePlaces.atLaunch
+        var places = SourcePlaces.atLaunch
+        let time = ThisApp.time
+        places.careLink = AwakeCareLinkHTTP(inner: places.careLink) { time.take($0) }
         let files = LiveFiles(paths: places.paths)
         isMadeUp = places.isMadeUp
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
@@ -27,16 +29,20 @@ final class Live {
             // made-up glucose never leaves the app: no widget, no Live Activity, no alert, and followers only over the made-up
             // relay of this computer
             logic = LiveLogic(
-                desk: desk, files: files, notifier: SilentNotifier(), outside: nil,
+                desk: desk, files: files, notifier: SilentNotifier(), outside: nil, secrets: places.secrets,
+                isMadeUp: true,
                 shares: Self.sharing(files, places.secrets, isMadeUp: true, relay: places.madeUpRelay),
+                uploads: Self.libreView(files, places.secrets, isMadeUp: true),
                 hold: { ThisApp.time.take($0) })
             model = AppModel(logic: logic, phone: ThisPhone())
         } else {
             logic = Self.ringing(
-                desk: desk, files: files, outside: OutsideTheApp.shared,
-                shares: Self.sharing(files, places.secrets, isMadeUp: false))
+                desk: desk, files: files, outside: OutsideTheApp.shared, secrets: places.secrets,
+                shares: Self.sharing(files, places.secrets, isMadeUp: false),
+                uploads: Self.libreView(files, places.secrets, isMadeUp: false))
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
+            CrashKeeper.shared.start()
         }
         BackgroundLook.start(
             { [logic] isIdle in
@@ -49,8 +55,9 @@ final class Live {
 
     /// The hub whose alerts ring on this iPhone.
     private static func ringing(
-        desk: any Desk, files: LiveFiles, outside: (any Outside)?,
-        shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?
+        desk: any Desk, files: LiveFiles, outside: (any Outside)?, secrets: any SecretStoring,
+        isMadeUp: Bool = false,
+        shares: (engine: LiveShare.Engine, secrets: any SecretStoring)?, uploads: LiveLibreView.Engine?
     ) -> LiveLogic {
         weak var made: LiveLogic?
         let kept = files.loadAlertSettings()
@@ -58,7 +65,8 @@ final class Live {
             paths: files.paths, clock: PhoneClock(), unit: { made?.look.unit ?? LookFacts().unit },
             settings: { made?.alerts.ringSettings ?? kept })
         let logic = LiveLogic(
-            desk: desk, files: files, notifier: notifier, outside: outside, shares: shares,
+            desk: desk, files: files, notifier: notifier, outside: outside, secrets: secrets,
+            isMadeUp: isMadeUp, shares: shares, cloud: isMadeUp ? NoCloud() : IdentityInCloud(), uploads: uploads,
             hold: { ThisApp.time.take($0) })
         made = logic
         return logic
@@ -78,11 +86,43 @@ final class Live {
                 { log, telling in
                     KotlinSharing(
                         log: log, secrets: secrets, handled: files.sharingHandled, testRelays: relays.instead,
+                        // what is made up goes to nobody beside this iPhone either
+                        radio: relays == .real && ThisBluetooth.isThere ? NearbyPeripheral() : nil,
                         failed: { line.error("survived \($0, privacy: .public)") }, telling: telling)
                 }, secrets
             )
         #else
             return nil
+        #endif
+    }
+
+    /// Who sends the sensor's glucose to LibreView: Android's uploader, to the one that `LibreViewPlace` allows. nil = nobody, as in a
+    /// build without Kotlin.
+    private static func libreView(
+        _ files: LiveFiles, _ secrets: any SecretStoring, isMadeUp: Bool
+    ) -> LiveLibreView.Engine? {
+        #if canImport(SukraraKotlin)
+            let place = LibreViewPlace.of(
+                isMadeUp: isMadeUp, isDebug: isDebug, isSimulator: isSimulator,
+                url: ProcessInfo.processInfo.environment["LIBREVIEW_URL"])
+            guard place != .none else { return nil }
+            let line = Logger(subsystem: SukraraIDs.appBundleID, category: "libreview")
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+            return { telling, lacks in
+                KotlinLibreView(
+                    place: place, version: version, folder: files.libreView, secrets: secrets,
+                    log: { line.notice("\($0, privacy: .public)") }, telling: telling, lacks: lacks)
+            }
+        #else
+            return nil
+        #endif
+    }
+
+    private static var isDebug: Bool {
+        #if DEBUG
+            true
+        #else
+            false
         #endif
     }
 
@@ -116,7 +156,9 @@ final class Live {
             }
             model.asksToForgetSensor = true
         }
+        PenControlDoor.read = { [weak model] in model?.doors.pens.readIfPossible() }
         PhoneAlerts.shared.opened = { [weak logic] in logic?.opened() }
+        QuickDoor.connect(logic, model)
         model.tellsOpened = { [weak logic] in logic?.opened() }
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
@@ -142,13 +184,16 @@ final class Live {
         static func example(every seconds: Double) -> AppModel {
             let home = URL.temporaryDirectory.appending(path: "example", directoryHint: .isDirectory)
             let files = LiveFiles(paths: SukraraPaths(home: home))
-            let shares = sharing(
-                files, KeychainStore(service: "\(SukraraIDs.keychainService).example"), isMadeUp: true)
+            let secrets = KeychainStore(service: "\(SukraraIDs.keychainService).example")
+            let shares = sharing(files, secrets, isMadeUp: true)
+            let uploads = libreView(files, secrets, isMadeUp: true)
             #if targetEnvironment(simulator)
                 // `-rings 1`: to try the alerts themselves, never on a person's iPhone
                 if UserDefaults.standard.bool(forKey: "rings") {
                     let logic = ringing(
-                        desk: ExampleDesk(every: seconds), files: files, outside: OutsideTheApp.shared, shares: shares)
+                        desk: ExampleDesk(every: seconds, hold: { ThisApp.time.take($0) }), files: files,
+                        outside: OutsideTheApp.shared, secrets: secrets, isMadeUp: true, shares: shares,
+                        uploads: uploads)
                     exampleLogic = logic
                     let model = AppModel(logic: logic, phone: ThisPhone())
                     connect(logic, model)
@@ -156,8 +201,9 @@ final class Live {
                 }
             #endif
             let logic = LiveLogic(
-                desk: ExampleDesk(every: seconds), files: files, notifier: SilentNotifier(), outside: nil,
-                shares: shares, hold: { ThisApp.time.take($0) })
+                desk: ExampleDesk(every: seconds, hold: { ThisApp.time.take($0) }), files: files,
+                notifier: SilentNotifier(), outside: nil, secrets: secrets, isMadeUp: true,
+                shares: shares, uploads: uploads, hold: { ThisApp.time.take($0) })
             exampleLogic = logic
             let model = AppModel(logic: logic, phone: UnconnectedPhone())
             model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }

@@ -23,6 +23,8 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
     var picks: [String: String] = [:]
     /// Nightscout's address, while one is signed in to.
     var site: String?
+    /// The country CareLink was signed in for, an ISO code.
+    var careLinkCountry: String?
     /// The wearer whose history the follower holds (`KeptHistory`'s key), for when the Keychain can't be read.
     var follows: String?
     /// Following is over, and the wearer may not have been told yet: the app ended in between.
@@ -34,7 +36,7 @@ nonisolated struct SourceChoice: Codable, Equatable, Sendable {
 /// THE one place that knows where the glucose comes from: which source is on, the change from one to the next, the
 /// accounts and the follower. The hub hears one stream (`SourceNews`), always of one person. The rule of a change: the
 /// source in use goes on, with its alerts, until the new one gives glucose, or until it is silent itself.
-final class SourceDesk: Desk, Accounts {
+final class SourceDesk: Desk, Accounts, NearbyFollowing {
     /// A source that runs: in use, or waiting to be.
     private final class Running {
         let read: SourceChoice.Read
@@ -62,7 +64,10 @@ final class SourceDesk: Desk, Accounts {
     private let file: URL
     private let libreLinkUp: LibreLinkUpSource
     private let dexcomShare: DexcomShareSource
+    private let careLink: CareLinkSource
     private let follower: FollowerRuntime
+    /// Which pump, whose, and what it says.
+    private let pumpDesk: PumpDesk
 
     private var tell: ((SourceNews) -> Void)?
     private var newest: (String) async -> Date? = { _ in nil }
@@ -76,6 +81,7 @@ final class SourceDesk: Desk, Accounts {
     private var nightscoutFeed: Task<Void, Never>?
     private var llu = LibreLinkUpSnapshot.off
     private var dexcom = DexcomShareSnapshot.off
+    private var care = CareLinkSnapshot.off
     private var follow = FollowerSnapshot.empty
     private var followIsKnown = false
     private var kept: [KeptPerson] = []
@@ -86,6 +92,8 @@ final class SourceDesk: Desk, Accounts {
     private var changes: Task<Void, Never>?
     private let monitor = NWPathMonitor()
     private(set) var isOnline = true
+    /// This person's own, for whoever is followed next.
+    var picture: Avatar?
     /// The invites looked up in this run, by their link.
     private var invites: [String: Invite] = [:]
     private var openedInvite: InviteFacts?
@@ -105,9 +113,14 @@ final class SourceDesk: Desk, Accounts {
         dexcomShare = .files(
             directory: support.appending(path: "dexcomshare", directoryHint: .isDirectory), kept: places.paths.kept,
             secrets: places.secrets, http: places.dexcomShare)
+        careLink = .files(
+            directory: support.appending(path: "carelink", directoryHint: .isDirectory), kept: places.paths.kept,
+            secrets: places.secrets, http: places.careLink)
+        pumpDesk = PumpDesk(places: places, clock: clock)
         follower = FollowerRuntime(
             secrets: places.secrets, stores: .files(places.paths, clock: clock), crypto: NostrSDKCrypto(), clock: clock,
-            me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays)
+            me: Profile(name: SourceDesk.phoneName, avatar: nil), makeRelays: places.relays, makeNearby: places.nearby,
+            nearbyStays: true)
     }
 
     /// iOS gives no app the phone's own name: what the wearer sees until the person types theirs.
@@ -117,11 +130,15 @@ final class SourceDesk: Desk, Accounts {
 
     func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
         self.newest = newest
-        self.tell = tell
+        self.tell = { [pumpDesk] in
+            tell($0)
+            pumpDesk.hears($0)
+        }
         opening = Task { await open() }
     }
 
     var accounts: any Accounts { self }
+    var pumps: any Pumps { pumpDesk }
 
     /// Reads the choice and starts what it says. Before the phone's first unlock nothing can be read: then nothing is
     /// started either, for an unreadable file looks like an empty one, and `look` tries again.
@@ -133,8 +150,9 @@ final class SourceDesk: Desk, Accounts {
             // a first start: the Keychain outlives a deleted app, and what it still has is nobody's any more
             for account in [
                 MacSettings.libreLinkUpSecretAccount, MacSettings.dexcomShareSecretAccount,
-                MacSettings.nightscoutSecretAccount,
-            ] + LiveShare.accounts {
+                MacSettings.nightscoutSecretAccount, MacSettings.careLinkSecretAccount,
+                MacSettings.easyViewSecretAccount,
+            ] + LiveShare.accounts + LiveLibreView.accounts + LiveUploads.accounts {
                 try? places.secrets.delete(account: account)
             }
             await sensor?.forget()
@@ -145,6 +163,7 @@ final class SourceDesk: Desk, Accounts {
         // the app ended between the scan and the choice's file
         if sensor?.isPaired == true { choice.pairing = .paired }
         listen()
+        if let tell { pumpDesk.start(follower, telling: tell) }
         await follower.start()
         // before anything is told: a follow that isn't known yet looked like nobody's, and the alerts about them started anew
         await readFollow()
@@ -212,6 +231,9 @@ final class SourceDesk: Desk, Accounts {
                     self?.tellAccounts()
                 }
             },
+            Task { [weak self, careLink] in
+                for await snapshot in await careLink.snapshots() { self?.take(snapshot) }
+            },
             Task { [weak self, follower] in
                 for await snapshot in await follower.snapshots() { self?.take(snapshot) }
             },
@@ -238,6 +260,7 @@ final class SourceDesk: Desk, Accounts {
         nightscoutFeed?.cancel()
         await current?.stop()
         await next?.stop()
+        await pumpDesk.end()
         await follower.stop()
     }
 
@@ -255,6 +278,7 @@ final class SourceDesk: Desk, Accounts {
         }
         current?.source.look()
         next?.source.look()
+        pumpDesk.look()
         Task { [follower] in await follower.reconnect() }
     }
 
@@ -279,9 +303,11 @@ final class SourceDesk: Desk, Accounts {
         let isBack = isOnline && !self.isOnline
         self.isOnline = isOnline
         let nightscout = [current, next].compactMap { ($0?.source as? NightscoutLive)?.source }
-        Task { [libreLinkUp, dexcomShare, follower] in
+        Task { [libreLinkUp, dexcomShare, careLink, pumpDesk, follower] in
             await libreLinkUp.network(online: isOnline)
             await dexcomShare.network(online: isOnline)
+            await careLink.network(online: isOnline)
+            await pumpDesk.network(online: isOnline)
             for site in nightscout { await site.network(online: isOnline) }
             if isBack { await follower.reconnect() }
         }
@@ -301,6 +327,7 @@ final class SourceDesk: Desk, Accounts {
         takeOverIfReady()
         tellAccounts()
         tellLink()
+        pumpDesk.minute()
     }
 
     // MARK: Choosing
@@ -325,12 +352,13 @@ final class SourceDesk: Desk, Accounts {
         var read = SourceChoice.Read(person: person, kind: kind)
         switch kind {
         case .sensor: if sensor == nil { return .failure(.noLogic) }
-        case .careLink: return .failure(.noLogic)
         case .sukrara: if !isLinked { return .failure(.notAllowed) }
-        case .libreLinkUp, .dexcomShare: read.of = choice.picks[kind.rawValue] ?? ""
+        case .libreLinkUp, .dexcomShare, .careLink: read.of = choice.picks[kind.rawValue] ?? ""
         case .nightscout: read.of = choice.site ?? ""
         }
-        if [.libreLinkUp, .dexcomShare, .nightscout].contains(kind), read.of.isEmpty { return .failure(.notAllowed) }
+        if [.libreLinkUp, .dexcomShare, .careLink, .nightscout].contains(kind), read.of.isEmpty {
+            return .failure(.notAllowed)
+        }
         return await pick(read)
     }
 
@@ -393,7 +421,7 @@ final class SourceDesk: Desk, Accounts {
     private func source(_ read: SourceChoice.Read) -> (any LiveSource)? {
         switch read.kind {
         case .sensor: return sensor
-        case .careLink: return nil
+        case .careLink: return AccountSource.careLink(careLink, whose: read.of, clock: clock)
         case .libreLinkUp: return AccountSource.libreLinkUp(libreLinkUp, patient: read.of, clock: clock)
         case .dexcomShare: return AccountSource.dexcomShare(dexcomShare, account: read.of, clock: clock)
         case .sukrara:
@@ -430,7 +458,7 @@ final class SourceDesk: Desk, Accounts {
         case .sukrara:
             follow.link.isFollowing || follow.keychainUnreadable
                 ? (follow.identity ?? choice.follows).map { KeptHistory.id(.sukrara, $0) } : nil
-        case .careLink: nil
+        case .careLink: KeptHistory.id(.miniMed, read.of)
         }
     }
 
@@ -460,10 +488,12 @@ final class SourceDesk: Desk, Accounts {
         }
         if running.read.kind == .nightscout, let site = (running.source as? NightscoutLive)?.source {
             nightscoutFeed?.cancel()
+            let root = running.read.of
             nightscoutFeed = Task { [weak self] in
                 for await snapshot in await site.snapshots() {
                     guard !Task.isCancelled else { return }
                     self?.nightscout = snapshot
+                    self?.pumpDesk.hears(nightscout: snapshot, of: root, site)
                     self?.tellAccounts()
                 }
             }
@@ -483,7 +513,13 @@ final class SourceDesk: Desk, Accounts {
         } else if running === next {
             // another person: nothing said before is about them
             if case .history = news { running.waiting = [] }
-            running.waiting.append(news)
+            if case .said(let words, let done) = news {
+                // it may wait for hours: iOS gets its time back now
+                done()
+                running.waiting.append(.said(words, done: {}))
+            } else {
+                running.waiting.append(news)
+            }
         } else {
             return
         }
@@ -573,6 +609,8 @@ final class SourceDesk: Desk, Accounts {
         return .success(())
     }
 
+    func resend(from minute: Int) { if current?.read.kind == .sensor { sensor?.resend(from: minute) } }
+
     /// Once `paired` it stays so: a later scan only answers.
     private func paired(_ pairing: SourceFacts.Pairing) {
         guard choice.pairing != .paired, choice.pairing != pairing else { return }
@@ -619,7 +657,7 @@ final class SourceDesk: Desk, Accounts {
             let invite = try await follower.read(link: Self.link(in: text))
             let facts = InviteFacts(
                 link: text, by: Profile.shownName(invite.profile?.name) ?? String(localized: "Someone"),
-                of: invite.identity)
+                of: invite.identity, picture: invite.profile?.avatar)
             invites[text] = invite
             return .success(facts)
         } catch {
@@ -665,11 +703,20 @@ final class SourceDesk: Desk, Accounts {
             if case .failure(let why) = await lookUp(invite: invite.link) { return .failure(why) }
         }
         guard let found = invites[invite.link] else { return .failure(.notAnInvite) }
+        return await join(found.identity, whose: whose, as: name) { [follower] () async throws(FollowerJoinError) in
+            try await follower.join(invite: found)
+        }
+    }
+
+    /// `ask` makes this iPhone's key and asks `identity`, over the internet or beside their phone.
+    private func join(
+        _ identity: String, whose: Whose, as name: String, ask: () async throws(FollowerJoinError) -> Void
+    ) async -> Answer {
         // one person at a time: the page said that whoever is followed or was asked is left for this one
-        let isInstead = isAskedOrFollowed && follow.identity != found.identity
+        let isInstead = isAskedOrFollowed && follow.identity != identity
         if isInstead, !(await makeRoom()) { return .failure(.notStored) }
-        await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: nil)
-        do { try await follower.join(invite: found) } catch {
+        await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: picture)
+        do { try await ask() } catch {
             // left already: nobody is followed then, and another source goes on
             if isInstead, choice.current == nil { _ = await none() }
             if isInstead, choice.next?.kind == .sukrara, change({ $0.next = nil }) { await drop() }
@@ -678,11 +725,46 @@ final class SourceDesk: Desk, Accounts {
         }
         (openedLink, openedInvite) = (nil, nil)
         invites = [:]
-        _ = change { $0.follows = found.identity }
-        let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: found.identity))
+        _ = change { $0.follows = identity }
+        let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: identity))
         // asked, and this iPhone couldn't keep that it is the source: better not asked at all
         if case .failure = answer { await follower.unfollow(keepHistory: false) }
         return answer
+    }
+
+    /// Nobody hears of it before somebody is followed or was asked: then the next `join` says it.
+    func set(me: Me) async -> Answer {
+        picture = me.picture ?? picture ?? follow.me?.avatar
+        guard isAskedOrFollowed else { return .success(()) }
+        guard isOpen else { return .failure(.notStored) }
+        await follower.setProfile(name: me.name.orNil ?? Self.phoneName, avatar: picture)
+        tellLink()
+        return .success(())
+    }
+
+    // MARK: Nearby
+
+    var nearby: any NearbyFollowing { self }
+
+    func search(nearby isOn: Bool) async { await follower.searchNearby(isOn) }
+
+    func bluetoothAllowed() async { await follower.nearbyAllowed() }
+
+    func join(nearby offer: PhoneNearby, whose: Whose, as name: String) async -> Answer {
+        guard isOpen else { return .failure(.notStored) }
+        guard let found = follow.nearbyOffer, found.invite.identity == offer.of else { return .failure(.used) }
+        return await join(found.invite.identity, whose: whose, as: name) {
+            [follower] () async throws(FollowerJoinError) in try await follower.joinNearby(found)
+        }
+    }
+
+    func compared(isSame: Bool) async -> Answer {
+        guard isSame else {
+            // whoever answered isn't who is beside the person: nothing of theirs was used, and nobody is told
+            guard await follower.confirmNearby(same: false) else { return .failure(.used) }
+            return await stopFollowing()
+        }
+        return await follower.confirmNearby(same: true) ? .success(()) : .failure(.used)
     }
 
     /// Also takes back a request, and forgets one that ended without a yes.
@@ -775,6 +857,7 @@ final class SourceDesk: Desk, Accounts {
         case .dexcomShare(let region, let name, let password):
             return signedIn(await dexcomShare.connect(region: region, name: name, password: password))
         case .nightscout(let address, let token): return await signIn(site: address, token: token)
+        case .careLink(let country, let browse): return await signIn(careLinkIn: country, browse)
         }
     }
 
@@ -782,7 +865,8 @@ final class SourceDesk: Desk, Accounts {
         switch kind {
         case .libreLinkUp: signedIn(await libreLinkUp.recheck(saved: choice.picks[kind.rawValue]))
         case .dexcomShare: signedIn(await dexcomShare.check())
-        case .sensor, .careLink, .nightscout, .sukrara: .failure(.noLogic)
+        case .careLink: await signedIn(careLink.recheck(saved: picked.orNil))
+        case .sensor, .nightscout, .sukrara: .failure(.noLogic)
         }
     }
 
@@ -820,6 +904,42 @@ final class SourceDesk: Desk, Accounts {
         case .stopped: return .failure(.stopped)
         case nil: return .failure(.cancelled)
         }
+    }
+
+    /// Whom a care partner account reads.
+    private var picked: String { CareLinkSource.patient(of: choice.picks[SourceKind.careLink.rawValue] ?? "") }
+
+    /// Medtronic's own page takes the password; `browse` opens it and gives what it answered, nil when it was closed.
+    private func signIn(careLinkIn country: String, _ browse: @MainActor (URL) async -> URL?) async -> Result<
+        SignedIn, SignInTrouble
+    > {
+        let begun = await careLink.begin(country: country)
+        guard case .page(let page) = begun else { return .failure(begun.trouble ?? .unreachable) }
+        let answer = await careLink.finish(callback: await browse(page))
+        if case .connected = answer { _ = change { $0.careLinkCountry = country } }
+        if case .noOne = answer { _ = change { $0.careLinkCountry = country } }
+        return await signedIn(answer)
+    }
+
+    private func signedIn(_ answer: CareLinkConnectResult) async -> Result<SignedIn, SignInTrouble> {
+        // who is signed in is told before the answer
+        for await snapshot in await careLink.snapshots() {
+            take(snapshot)
+            break
+        }
+        switch answer.answer {
+        case .success((let pick?, _)):
+            guard change({ $0.picks[SourceKind.careLink.rawValue] = pick }) else { return .failure(.notStored) }
+            return .success(.ready)
+        case .success((nil, let people)): return .success(.choose(people))
+        case .failure(let why): return .failure(why)
+        }
+    }
+
+    private func take(_ snapshot: CareLinkSnapshot) {
+        care = snapshot
+        pumpDesk.hears(careLink: snapshot)
+        tellAccounts()
     }
 
     /// Asks the site once, with nothing kept: a wrong address or token never takes the place of what works.
@@ -871,17 +991,20 @@ final class SourceDesk: Desk, Accounts {
     }
 
     func read(_ person: Account.Person, from kind: SourceKind) async -> Answer {
-        guard kind == .libreLinkUp, change({ $0.picks[kind.rawValue] = person.id }) else { return .failure(.notStored) }
+        guard kind == .libreLinkUp || kind == .careLink, change({ $0.picks[kind.rawValue] = person.id }) else {
+            return .failure(.notStored)
+        }
         return .success(())
     }
 
     func retry(_ kind: SourceKind) {
-        Task { [libreLinkUp, dexcomShare, follower] in
+        Task { [libreLinkUp, dexcomShare, careLink, follower] in
             switch kind {
             case .libreLinkUp: await libreLinkUp.retry(byPerson: true)
             case .dexcomShare: await dexcomShare.retry(byPerson: true)
+            case .careLink: await careLink.retry(byPerson: true)
             case .sukrara: await follower.reconnect()
-            case .nightscout, .sensor, .careLink: break
+            case .nightscout, .sensor: break
             }
         }
         for running in [current, next] where running?.read.kind == kind {
@@ -915,11 +1038,18 @@ final class SourceDesk: Desk, Accounts {
                 dexcom = snapshot
                 break
             }
+        case .careLink:
+            await careLink.signOut()
+            for await snapshot in await careLink.snapshots() {
+                take(snapshot)
+                break
+            }
         case .nightscout:
             try? places.secrets.delete(account: MacSettings.nightscoutSecretAccount)
             nightscoutFeed?.cancel()
             nightscout = .off
-        case .sensor, .careLink, .sukrara: break
+            pumpDesk.hears(nightscout: .off, of: nil, nil)
+        case .sensor, .sukrara: break
         }
         listKept()
         tellAll()
@@ -947,7 +1077,8 @@ final class SourceDesk: Desk, Accounts {
                 case .dexcomShare: .dexcomShare
                 case .nightscout: .nightscout
                 case .sukrara: .sukrara
-                case .miniMed, .lanJuggluco, nil: nil
+                case .miniMed: .careLink
+                case .lanJuggluco, nil: nil
                 }
             return kind.map {
                 KeptPerson(
@@ -975,6 +1106,7 @@ final class SourceDesk: Desk, Accounts {
         KeptHistory.delete(kept.id, in: places.paths.kept)
         await libreLinkUp.deleted(kept.id)
         await dexcomShare.deleted(kept.id)
+        await careLink.deleted(kept.id)
         tell?(.forgotten(kept.id))
         if kept.id == Self.ownSensor { ownNewest = nil }
         // the hub is only now told: what it said would be from before
@@ -1001,6 +1133,7 @@ final class SourceDesk: Desk, Accounts {
         var known: [SourceKind: Account] = [:]
         known[.libreLinkUp] = llu.account(at: now)
         known[.dexcomShare] = dexcom.account(at: now)
+        known[.careLink] = care.account(at: now, isUS: CareLink.isUS(choice.careLinkCountry ?? ""))
         if let site = choice.site { known[.nightscout] = nightscout.account(site: site, at: now) }
         let accounts = AccountFacts(known: known, kept: kept)
         guard told.accounts != accounts else { return }
@@ -1010,10 +1143,10 @@ final class SourceDesk: Desk, Accounts {
 
     private func tellLink() {
         guard isOpen, followIsKnown else { return }
-        var link = follow.linkFacts(at: clock.now, me: follow.me?.name, opened: openedInvite)
+        var link = follow.linkFacts(at: clock.now, me: follow.me, opened: openedInvite)
         // its last goodbye is under way
         if choice.isLeaving { link.state = .none }
-        if !isOnline { link.path = .offline }
+        if !isOnline, link.path != .nearby { link.path = .offline }
         guard told.link != link else { return }
         told.link = link
         tell?(.link(link))

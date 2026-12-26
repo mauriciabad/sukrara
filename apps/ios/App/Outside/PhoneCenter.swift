@@ -8,6 +8,9 @@ import SukraraCore
 @preconcurrency import UserNotifications
 
 /// What iOS holds of Sukrara's: notifications and the system's alarms (AlarmKit). Tests put a made-up iPhone here.
+///
+/// *Waits*: the main thread stands still until iOS has answered, however long that takes (seen in the frameworks of iOS 27;
+/// Apple's documentation says of `removePendingNotificationRequests` that it doesn't). None of these may come before an alert.
 protocol SystemRings: AnyObject {
     var timeSensitiveAllowed: Bool { get }
     /// Hands all of them over, in their order, before it first waits. What iOS says of each comes together: nil = it took it. Once it has
@@ -17,14 +20,16 @@ protocol SystemRings: AnyObject {
     func addAtTheEnd(_ request: UNNotificationRequest)
     /// The notifications still to come.
     func waiting() async -> [UNNotificationRequest]
+    /// Waits.
     func removeWaiting(_ ids: [String])
     func removeDelivered(_ ids: [String])
 
+    /// Waits.
     var alarmsAllowed: Bool { get }
-    /// Sukrara's alarms, to come or ringing now (true); nil = iOS doesn't say.
+    /// Sukrara's alarms, to come or ringing now (true); nil = iOS doesn't say. Waits.
     func alarms() -> [UUID: Bool]?
     func setAlarm(_ alarm: AlarmToSet) async throws
-    /// Ringing or to come: it goes.
+    /// Ringing or to come: it goes. Waits.
     func endAlarm(_ id: UUID)
 }
 
@@ -51,6 +56,9 @@ nonisolated struct AlarmToSet: Equatable, Sendable {
 ///   seconds, and the time in the background ends. So nothing here waits for what was asked before. iOS gets everything in the order
 ///   of the rules, and by when an answer is heard something newer may stand in the place of what it is about: then it changes nothing
 ///   (`rings`, `gone`, the book).
+/// - Nothing that keeps the main thread waiting for iOS comes before an alert. What is over goes once everything that rings is
+///   with iOS, in the same turn (`goes`); and what iOS has of the alarms is known from the last time it said it (`isAllowed`,
+///   `there`).
 /// - Later turns only mend: what iOS refused, and what it lost of an older plan.
 /// - A ring that was planned is known by its id: when the rules catch up with it, iOS has sounded it already, so it isn't
 ///   sounded again. iOS is asked: one still waiting there (the clock was changed) rings now.
@@ -95,6 +103,18 @@ final class PhoneCenter: NotificationPosting {
     private var gone: Set<String> = []
     /// The alarms iOS hasn't answered for yet.
     private var asked: Set<UUID> = []
+    /// The planned rings that are to ring by an alarm, by the newest plan. One that iOS didn't take in time (`Planned.alarm` is false
+    /// then) may still come.
+    private var byAlarm: Set<String> = []
+    /// Whether Sukrara may have alarms and which there are, as iOS said it last: asked at the first need, and anew after each plan
+    /// (`check`).
+    private lazy var isAllowed = system.alarmsAllowed
+    private lazy var there: Set<UUID> = isAllowed ? Set((system.alarms() ?? [:]).keys) : []
+    /// An alert that was shown without a sound beside its alarm, and iOS hasn't said yet that it takes that one (`makeSureItSounds`).
+    private var silentYet: (request: UNNotificationRequest, alarm: UUID)?
+    /// What is over and hasn't been taken back yet (`goes`).
+    private var over = Over()
+    private var isOverDue = false
     /// The planned notifications that go as soon as iOS has the new ones.
     private var leaving: Set<String> = []
     private var book: Book
@@ -123,6 +143,12 @@ final class PhoneCenter: NotificationPosting {
             var kind: String
             var at: Date
         }
+    }
+
+    private struct Over: Equatable {
+        var waiting: [String] = []
+        var alarms: [UUID] = []
+        var shown: [String] = []
     }
 
     init(
@@ -164,6 +190,7 @@ final class PhoneCenter: NotificationPosting {
     struct NoAnswer: Error {}
 
     private func hand(_ requests: [UNNotificationRequest], inPlaceOf old: [String] = []) async -> [(any Error)?] {
+        let requests = requests.map(QuickLog.withField)
         let answers = await atMost(patience) { [system] in await system.add(requests, inPlaceOf: old) }
         guard let answers else {
             AppLog.alerts.error("notification: no answer from iOS")
@@ -180,26 +207,76 @@ final class PhoneCenter: NotificationPosting {
     private enum Taken { case taken, refused, noAnswer, ended }
 
     /// `isWanted`: whether it still is when iOS answers; else it is ended then, for iOS knew nothing of it before.
-    /// `heard` runs in the very turn in which the answer comes.
+    /// `heard` runs in the very turn in which the answer comes. One that comes after `patience` still counts: the alarm is there, or
+    /// goes if nobody wants it any more.
     private func set(_ alarm: AlarmToSet, isWanted: @escaping () -> Bool, heard: @escaping (Taken) -> Void) {
         asked.insert(alarm.id)
-        atMost(patience) { [system] in
-            do { try await system.setAlarm(alarm) } catch { return false }
-            return true
-        } heard: { [self] (isTaken: Bool?) in
-            asked.remove(alarm.id)
-            if isTaken == nil { AppLog.alerts.error("alarm: no answer from iOS") }
+        atMost(patience) { [self] in
+            var isTaken = true
+            do { try await system.setAlarm(alarm) } catch { isTaken = false }
             guard isWanted() else {
-                system.endAlarm(alarm.id)
+                end(alarm.id)
+                return Taken.ended
+            }
+            if isTaken { there.insert(alarm.id) }
+            return isTaken ? .taken : .refused
+        } heard: { [self] (answer: Taken?) in
+            asked.remove(alarm.id)
+            if let answer { return heard(answer) }
+            AppLog.alerts.error("alarm: no answer from iOS")
+            guard isWanted() else {
+                end(alarm.id)
                 return heard(.ended)
             }
-            heard(isTaken.map { $0 ? .taken : .refused } ?? .noAnswer)
+            heard(.noAnswer)
         }
     }
 
     private func set(_ alarm: AlarmToSet, isWanted: @escaping () -> Bool) async -> Taken {
         await withCheckedContinuation { answer in set(alarm, isWanted: isWanted) { answer.resume(returning: $0) } }
     }
+
+    // MARK: what is over
+
+    /// It goes, but not before what rings in this turn is with iOS: iOS keeps the main thread waiting until it has taken each of these
+    /// back. The plan of the same turn takes them away last (`handOver`), else the next turn does.
+    private func goes(waiting: [String] = [], alarms: [UUID] = [], shown: [String] = []) {
+        over.waiting += waiting
+        over.alarms += alarms.filter { !over.alarms.contains($0) }
+        over.shown += shown
+        guard !isOverDue, over != Over() else { return }
+        isOverDue = true
+        begin { [self] in
+            await Task.yield()
+            isOverDue = false
+            takeBack()
+            save()
+        }
+    }
+
+    private func takeBack() {
+        let now = over
+        over = Over()
+        // one planned anew since has taken the place of the older one in iOS
+        let isPlanned = { [book] (id: String) in book.planned[id] != nil }
+        let waiting = now.waiting.filter { !isPlanned($0) }
+        let shown = now.shown.filter { !isPlanned($0) }
+        if !waiting.isEmpty { system.removeWaiting(waiting) }
+        if !now.alarms.isEmpty {
+            let wanted = Set(byAlarm.map(Self.alarmID))
+            for id in now.alarms where !wanted.contains(id) { end(id) }
+        }
+        // last: one may have come in this very moment
+        if !shown.isEmpty { system.removeDelivered(shown) }
+    }
+
+    private func end(_ alarm: UUID) {
+        there.remove(alarm)
+        system.endAlarm(alarm)
+    }
+
+    /// iOS may have an alarm for it, also when it didn't say so in time.
+    private func mayRingByAlarm(_ p: Book.Planned) -> Bool { p.alarm || isAllowed && !p.kind.isEmpty }
 
     // MARK: now
 
@@ -208,13 +285,9 @@ final class PhoneCenter: NotificationPosting {
     }
 
     func removeDelivered(ids: [String]) {
+        // a very low may be about to take the place of a low: it waits neither for what goes nor for the disk
         for id in ids { clear(id) }
         system.removeDelivered(ids)
-        // a very low may be about to take the place of a low: it doesn't wait for the disk
-        begin { [self] in
-            await Task.yield()
-            save()
-        }
     }
 
     private func post(_ request: UNNotificationRequest) async -> (any Error)? {
@@ -227,6 +300,14 @@ final class PhoneCenter: NotificationPosting {
         rings[place, default: 0] += 1
         let mine = rings[place]
         guard let (id, planned) = twin(of: content, place) else { return await ring(request) }
+        let alarmBefore = book.alarm
+        if planned.alarm {
+            // it rings by all that is known, and an answer of the person ends it. A worse alert may be about to take its place: that one
+            // doesn't wait for the question
+            book.alarm = .init(id: Self.alarmID(id), place: place, kind: planned.kind, at: planned.at)
+            await Task.yield()
+            guard rings[place] == mine else { return nil }
+        }
         let hasRung: Bool
         if planned.alarm, let alarms = system.alarms() {
             hasRung = alarms[Self.alarmID(id)] != false
@@ -237,17 +318,18 @@ final class PhoneCenter: NotificationPosting {
             guard rings[place] == mine else { return nil }
         }
         guard hasRung else {
-            // still waiting there: its time didn't come by iOS's clock
-            system.removeWaiting([id])
-            system.endAlarm(Self.alarmID(id))
+            // still waiting there: its time didn't come by iOS's clock. Or it comes in this very moment: it doesn't stay beside this one
+            let mayBeAlarm = mayRingByAlarm(planned)
+            if book.alarm?.id == Self.alarmID(id) { book.alarm = alarmBefore }
             book.planned[id] = nil
-            return await ring(request)
+            byAlarm.remove(id)
+            let rung = Task.immediate { [self] in await ring(request) }
+            goes(waiting: [id], alarms: mayBeAlarm ? [Self.alarmID(id)] : [], shown: [id])
+            takeBack()
+            return await rung.value
         }
         // what came meanwhile shows it already, with newer words
         guard posts[place] == post else { return nil }
-        if planned.alarm {
-            book.alarm = .init(id: Self.alarmID(id), place: place, kind: planned.kind, at: planned.at)
-        }
         // it is on the screen with its sound still going
         if clock.now.timeIntervalSince(planned.at) < Self.sounding {
             system.removeDelivered([place])
@@ -288,6 +370,7 @@ final class PhoneCenter: NotificationPosting {
                 }
             }
         }
+        if !isRefused { silentYet = (request, alarm.id) }
         // its value and its answers beside it, in this same turn too
         let error = isRefused ? nil : await show(Self.quietBeside(request))
         guard let louder = await louder.value else { return error }
@@ -305,6 +388,19 @@ final class PhoneCenter: NotificationPosting {
             handOver()
         }
         return await shown.value
+    }
+
+    /// That iOS refuses an alarm is heard a turn later, and Sukrara may get none. Whether the person has forbidden alarms since the last
+    /// plan can be asked now that everything is with iOS: then the notification sounds, in this same turn.
+    private func makeSureItSounds() {
+        guard let (request, alarm) = silentYet else { return }
+        silentYet = nil
+        guard asked.contains(alarm), book.alarm?.id == alarm, !system.alarmsAllowed else { return }
+        isAllowed = false
+        there = []
+        // iOS's answer changes nothing any more
+        book.alarm = nil
+        begin { [self] in _ = await show(request) }
     }
 
     /// Whether `alarm` is still the one that is to ring now.
@@ -329,7 +425,7 @@ final class PhoneCenter: NotificationPosting {
             if book.alarm?.place == place { endAlarm() }
             return .none
         }
-        guard system.alarmsAllowed else { return .none }
+        guard isAllowed else { return .none }
         if let now = book.alarm, now.place != place, isThere(now.id), Self.rank(now.kind) < Self.rank(kind) {
             return .none
         }
@@ -343,12 +439,12 @@ final class PhoneCenter: NotificationPosting {
     }
 
     private func endAlarm() {
-        if let alarm = book.alarm { system.endAlarm(alarm.id) }
+        if let alarm = book.alarm { goes(alarms: [alarm.id]) }
         book.alarm = nil
     }
 
     /// It rings, is to ring, or is on its way to iOS.
-    private func isThere(_ id: UUID) -> Bool { asked.contains(id) || system.alarms()?[id] != nil }
+    private func isThere(_ id: UUID) -> Bool { asked.contains(id) || there.contains(id) }
 
     /// The person pressed *Stop* or *Open*, or answered the notification.
     /// `place`: only that alert's; nil = whichever rings.
@@ -372,9 +468,6 @@ final class PhoneCenter: NotificationPosting {
         rings[place, default: 0] += 1
         gone.insert(place)
         if book.alarm?.place == place { endAlarm() }
-        for (id, p) in book.planned where p.place == place && p.at <= clock.now && p.alarm {
-            system.endAlarm(Self.alarmID(id))
-        }
         takeAwayShown(place, until: clock.now, over: true)
     }
 
@@ -382,16 +475,20 @@ final class PhoneCenter: NotificationPosting {
     private func takeAwayShown(_ place: String, until time: Date, over: Bool = false) {
         let shown = book.planned.filter { $0.value.place == place && $0.value.at <= time }
         guard !shown.isEmpty else { return }
-        // iOS may be a moment late with one
-        if over { system.removeWaiting(Array(shown.keys)) }
-        system.removeDelivered(Array(shown.keys))
-        for (id, p) in shown {
-            // its alarm may still ring: it goes with the alert
-            let alarm = Self.alarmID(id)
-            if !over, p.alarm, system.alarms()?[alarm] == true {
-                book.alarm = .init(id: alarm, place: place, kind: p.kind, at: p.at)
-            }
+        let alarms = shown.filter { mayRingByAlarm($0.value) }
+        for id in shown.keys {
             book.planned[id] = nil
+            byAlarm.remove(id)
+        }
+        if over {
+            // iOS may be a moment late with one
+            return goes(waiting: Array(shown.keys), alarms: alarms.keys.map(Self.alarmID), shown: Array(shown.keys))
+        }
+        system.removeDelivered(Array(shown.keys))
+        guard !alarms.isEmpty, let now = system.alarms() else { return }
+        // its alarm may still ring: it goes with the alert
+        for (id, p) in alarms where now[Self.alarmID(id)] == true {
+            book.alarm = .init(id: Self.alarmID(id), place: place, kind: p.kind, at: p.at)
         }
     }
 
@@ -403,7 +500,8 @@ final class PhoneCenter: NotificationPosting {
             let id = Notifier.plannedID(firing: firing)
             return book.planned[id].map { (id, $0) }
         }
-        // *Sensor ended* has no firing: the newest that was due
+        // *Sensor ended* has no firing: the newest that was due. An alert's plain words have none either, and are no planned ring
+        guard place == AlertNotificationIDs.sensorEndedID else { return nil }
         return book.planned.filter { $0.value.place == place && $0.value.at <= clock.now.addingTimeInterval(1) }
             .max { $0.value.at < $1.value.at }.map { ($0.key, $0.value) }
     }
@@ -418,21 +516,26 @@ final class PhoneCenter: NotificationPosting {
     ///
     /// *No data* and *Sensor ended* move on with every reading. The old one goes when iOS says that it has the new one: a ring too many
     /// rather than none. A repeat of a low that is over, muted or another one now never waits for that.
-    private func handOver() {
+    ///
+    /// `isAgain`: by what iOS has just said of the alarms.
+    private func handOver(isAgain: Bool = false) {
         guard let notes else { return }
         newestPlan += 1
         let mine = newestPlan
         let now = clock.now
-        let isAllowed = system.alarmsAllowed
-        let alarms = isAllowed ? system.alarms() ?? [:] : [:]
         let wanted = Set(notes.map(\.id))
         let moving = Set(notes.map { Self.place(of: $0.content) }).intersection(Self.movesOn)
         let old = book.planned.filter { $0.value.at > now && !wanted.contains($0.key) && !leaving.contains($0.key) }
         let isNear = { (p: Book.Planned) in p.at < now.addingTimeInterval(Self.aboutToRing) }
-        leave(old.filter { isNear($0.value) })
+        let near = old.filter { isNear($0.value) }
+        if !near.isEmpty {
+            leave(near)
+            takeBack()
+        }
         var new: [UNNotificationRequest] = []
         var newAlarms: [PlannedNote] = []
-        var lastAlarm = book.alarm.flatMap { asked.contains($0.id) || alarms[$0.id] != nil ? $0.at : nil }
+        var lastAlarm = book.alarm.flatMap { isThere($0.id) ? $0.at : nil }
+        byAlarm = []
         for note in notes where note.at > now {
             let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
             let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
@@ -443,13 +546,14 @@ final class PhoneCenter: NotificationPosting {
             let had = leaving.remove(note.id) == nil ? book.planned[note.id] : nil
             if isAlarm {
                 lastAlarm = note.at
-                if had?.sounds != sounds, alarms[id] != nil { system.endAlarm(id) }
-                if had?.alarm != true || had?.sounds != sounds || !(asked.contains(id) || alarms[id] != nil) {
-                    newAlarms.append(note)
-                }
-            } else if had?.alarm == true {
+                byAlarm.insert(note.id)
+                // iOS keeps an alarm that it has: another one takes its place only once it is gone
+                if had?.sounds != sounds, there.contains(id) { end(id) }
+                // one that iOS took late is there too
+                if had?.sounds != sounds || !isThere(id) { newAlarms.append(note) }
+            } else if had?.alarm == true || there.contains(id) {
                 // its notification sounds: it did beside the alarm too
-                system.endAlarm(id)
+                goes(alarms: [id])
             }
             let look = Self.look(note.content)
             if had?.look != look || had?.alarm != isAlarm { new.append(request(note, besideAlarm: isAlarm)) }
@@ -461,12 +565,15 @@ final class PhoneCenter: NotificationPosting {
         leaving.formUnion(moved.keys)
         begin { [self] in
             await give(new, inPlaceOf: moved)
-            await check(mine)
+            await check(mine, isAgain: isAgain)
+        }
+        let movedAlarms = moved.filter { mayRingByAlarm($0.value) }.map(\.key)
+        if !newAlarms.isEmpty || !movedAlarms.isEmpty {
+            begin { [self] in await setAlarms(newAlarms, inPlaceOf: movedAlarms) }
         }
         leave(old.filter { !isNear($0.value) && moved[$0.key] == nil })
-        if !newAlarms.isEmpty || moved.values.contains(where: \.alarm) {
-            begin { [self] in await setAlarms(newAlarms, inPlaceOf: moved.filter(\.value.alarm).map(\.key)) }
-        }
+        makeSureItSounds()
+        takeBack()
         save()
     }
 
@@ -478,22 +585,27 @@ final class PhoneCenter: NotificationPosting {
     /// Planned rings nobody wants any more.
     private func leave(_ old: [String: Book.Planned]) {
         guard !old.isEmpty else { return }
-        let ids = Array(old.keys)
-        system.removeWaiting(ids)
-        // one may have come in this very moment
-        system.removeDelivered(ids)
-        for (id, p) in old {
-            if p.alarm { system.endAlarm(Self.alarmID(id)) }
+        for id in old.keys {
             book.planned[id] = nil
+            byAlarm.remove(id)
         }
+        // soonest first
+        let alarms = old.filter { mayRingByAlarm($0.value) }.sorted { $0.value.at < $1.value.at }
+        goes(waiting: Array(old.keys), alarms: alarms.map { Self.alarmID($0.key) }, shown: Array(old.keys))
     }
 
     private func give(_ new: [UNNotificationRequest], inPlaceOf moved: [String: Book.Planned]) async {
         guard !new.isEmpty else { return }
         let answers = await hand(new, inPlaceOf: Array(moved.keys))
-        for (request, error) in zip(new, answers) where error != nil && !(error is NoAnswer) {
-            // the next plan gives it again. An alarm rings all the same
-            if book.planned[request.identifier]?.alarm == false { book.planned[request.identifier] = nil }
+        for (request, error) in zip(new, answers) where error != nil {
+            let id = request.identifier
+            if error is NoAnswer {
+                // it may be there or not: the next plan gives it again
+                book.planned[id]?.look = ""
+            } else if book.planned[id]?.alarm == false, !byAlarm.contains(id) {
+                // the same. An alarm rings all the same
+                book.planned[id] = nil
+            }
         }
         let gone = moved.keys.filter { leaving.remove($0) != nil }
         if !answers.contains(where: { $0 is NoAnswer }) {
@@ -513,7 +625,7 @@ final class PhoneCenter: NotificationPosting {
                 id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(lead)),
                 title: Self.alarmTitle(note.content), sound: note.content.userInfo[Notifier.soundKey] as? String)
             return Task.immediate { [self] in
-                await set(alarm) { [self] in book.planned[note.id]?.alarm == true || book.alarm?.id == alarm.id }
+                await set(alarm) { [self] in byAlarm.contains(note.id) || book.alarm?.id == alarm.id }
             }
         }
         var refused: [(note: PlannedNote, answer: Taken)] = []
@@ -521,9 +633,14 @@ final class PhoneCenter: NotificationPosting {
             let answer = await answer.value
             if answer == .refused || answer == .noAnswer { refused.append((note, answer)) }
         }
+        // asked for twice, because the first answer was late: iOS keeps the one it has
+        if !refused.isEmpty, let now = system.alarms() {
+            there.formUnion(now.keys)
+            refused.removeAll { now[Self.alarmID($0.note.id)] != nil }
+        }
         // iOS has the new ones, or no room for them
         let wanted = Set((notes ?? []).map(\.id))
-        for id in moved where !wanted.contains(id) { system.endAlarm(Self.alarmID(id)) }
+        for id in moved where !wanted.contains(id) { end(Self.alarmID(id)) }
         // too many of them: there is room now, once. Or its time came first: once more
         var isFull = false
         var sounding: [UNNotificationRequest] = []
@@ -545,21 +662,41 @@ final class PhoneCenter: NotificationPosting {
     }
 
     /// iOS drops what waits there now and then, and Sukrara may have been stopped before it wrote down what it gave: what is missing is
-    /// given again, and what waits under our name and nobody knows goes.
-    private func check(_ mine: Int) async {
-        guard mine == newestPlan, let there = await waiting(), mine == newestPlan, let notes else { return }
-        let waiting = Set(there.map(\.identifier))
-        let wanted = Set(notes.map(\.id))
-        let strays = waiting.filter { $0.hasPrefix(Notifier.plannedID) && !wanted.contains($0) }
-        let missing = notes.filter { $0.at > clock.now && !waiting.contains($0.id) && book.planned[$0.id] != nil }
-        if !missing.isEmpty {
-            let requests = missing.map { request($0, besideAlarm: book.planned[$0.id]?.alarm == true) }
-            _ = await hand(requests, inPlaceOf: Array(strays))
-        } else if !strays.isEmpty {
-            system.removeWaiting(Array(strays))
+    /// given again, and what waits under our name and nobody knows goes. What iOS says of the alarms now holds until the next plan.
+    private func check(_ mine: Int, isAgain: Bool) async {
+        guard mine == newestPlan else { return }
+        let answer = await waiting()
+        // from here on iOS keeps the main thread waiting: what has come by now goes first
+        await Task.yield()
+        guard mine == newestPlan, let notes else { return }
+        if let waiting = answer.map({ Set($0.map(\.identifier)) }) {
+            let wanted = Set(notes.map(\.id))
+            let strays = waiting.filter { $0.hasPrefix(Notifier.plannedID) && !wanted.contains($0) }
+            let missing = notes.filter { $0.at > clock.now && !waiting.contains($0.id) && book.planned[$0.id] != nil }
+            if !missing.isEmpty {
+                let requests = missing.map { request($0, besideAlarm: book.planned[$0.id]?.alarm == true) }
+                _ = await hand(requests, inPlaceOf: Array(strays))
+            } else if !strays.isEmpty {
+                system.removeWaiting(Array(strays))
+            }
+        }
+        guard mine == newestPlan else { return save() }
+        let (wereAllowed, wasThere) = (isAllowed, book.alarm.map { isThere($0.id) })
+        isAllowed = system.alarmsAllowed
+        if !isAllowed {
+            there = []
+        } else if let now = system.alarms() {
+            there = Set(now.keys)
         }
         let known = Set(book.planned.keys.map(Self.alarmID) + [book.alarm?.id].compactMap { $0 }).union(asked)
-        for id in (system.alarms() ?? [:]).keys where !known.contains(id) { system.endAlarm(id) }
+        for id in there where !known.contains(id) { end(id) }
+        // the person allowed them or not since the last plan, silenced the one that rang without Sukrara hearing of it, or iOS dropped
+        // one to come: once more by what holds now
+        let isLost = book.planned.contains { id, p in
+            p.alarm && p.at > clock.now.addingTimeInterval(Self.lead) && !isThere(Self.alarmID(id))
+        }
+        let isSilenced = wasThere == true && book.alarm.map { isThere($0.id) } == false
+        if !isAgain, isAllowed != wereAllowed || isLost || isSilenced { handOver(isAgain: true) }
         save()
     }
 

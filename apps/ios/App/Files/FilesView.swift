@@ -91,7 +91,8 @@ struct FilesView: View {
 
     private func putBack(_ before: SettingsBefore, _ desk: FileDesk) -> String {
         let quieter = desk.old.map(model.quieter) ?? QuieterFile()
-        let names = (quieter.ways + quieter.later).map(Words.name)
+        let names = (quieter.ways + quieter.later.flatMap(\.ways)).map(Words.name)
+        let followers = desk.old.map { old in Words.followersToo(areOn: old.alerts.on) }
         return [
             String(
                 localized:
@@ -100,8 +101,7 @@ struct FilesView: View {
             quieter.asked.map { Words.file($0) }.map { "\($0.title) \($0.text)" },
             names.isEmpty
                 ? nil : String(localized: "Quieter then: \(Set(names).sorted().formatted(.list(type: .and)))."),
-            desk.old.map(model.reachesFollowers) == true
-                ? "\(Words.followersToo.title). \(Words.followersToo.text)" : nil,
+            desk.old.map(model.reachesFollowers) == true ? followers.map { "\($0.title). \($0.text)" } : nil,
         ]
         .compactMap(\.self).joined(separator: "\n\n")
     }

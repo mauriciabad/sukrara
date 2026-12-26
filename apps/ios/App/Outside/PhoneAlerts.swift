@@ -25,6 +25,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var forgetSensor: (() async -> Void)?
     /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
     var openRequest: (() -> Void)?
+    /// What is typed at an alert, and the answers to what became of it.
+    var quick: QuickLog?
     /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
     var opened: (() -> Void)?
 
@@ -45,7 +47,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         notifier.eventLog = RotatingFileLog(directory: paths.logs)
         let system = UNUserNotificationCenter.current()
         system.delegate = self
-        system.setNotificationCategories(Notifier.categories(.preferred()))
+        system.setNotificationCategories(QuickLog.categories(with: Notifier.categories(.preferred())))
         Task { await rings.refresh() }
         return notifier
     }
@@ -153,6 +155,23 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
                     opened?()
                     openRequest?()
                 }
+                done()
+            }
+            return
+        }
+        if let typed = QuickLog.answer(response) {
+            nonisolated(unsafe) let done = done
+            Task { @MainActor in
+                if typed.isOpening { opened?() }
+                if let side = typed.side {
+                    // iOS took the alert away with the answer: it is back, silent, until the treatment quiets it
+                    tell { [self] in
+                        $0.perform(.reshow(side))
+                        self.center?.alarmAnswered(AlertNotificationIDs.notificationID(side.mainKind.group))
+                    }
+                }
+                await quick?.take(typed)
+                await settled()
                 done()
             }
             return

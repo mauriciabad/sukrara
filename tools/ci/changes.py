@@ -65,7 +65,7 @@ MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Sources/SukraraShare/", "Sources/SukraraApp/Alerts/", "Sources/SukraraApp/CardAlertsMapping.swift",
     "Sources/SukraraApp/Panel/ChartEase.swift", "Sources/SukraraApp/Panel/ChartScroll.swift",
     "Sources/SukraraApp/System/Log.swift", "Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
-    "Sources/SukraraApp/Resources/ServiceIcons/", "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift")]
+    "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift")]
 IPHONE_NOT_BUILT = ["apps/ios/CHANGELOG.md", "apps/ios/Config/Version.xcconfig"]
 GROUPS = {
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",

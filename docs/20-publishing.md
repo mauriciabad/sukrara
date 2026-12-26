@@ -683,6 +683,29 @@ same change. `LocalizationTests` normalises every specifier to `%@`, so it can't
 The website's Mac page (`website/src/content/docs/mac.mdx` › *Get it*) links the App Store once the app is live
 (`STORES.appStore` in `website/src/site.ts`).
 
+### iPhone: the App Store, what its version needs (draft, 2026-12-26)
+
+Nothing is submitted and no account was touched. The first version needs the owner's word.
+
+| Asked by | What | In the app | Left |
+|---|---|---|---|
+| [5.2.1](https://developer.apple.com/app-store/review/guidelines/#intellectual-property), 4.1 | No other maker's logo or name in the icon, the name or the pictures | A service shows its first letter (`IconTile`), its name only says what it is; the Mac's `ServiceIcons` aren't in the bundle. The Libre 3 on the scan's page is Sukrara's own drawing, without Abbott's mark | The listing: names in the description only, with the sentence that Sukrara isn't theirs, as for the Mac |
+| [2.3.10](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata) | No word about other systems where it isn't needed | *Your other phone*, not *Android* | The Mac's listing was rejected for this on 2026-11-30: look for *Android* in the iPhone's, and in the app's texts |
+| Licences of what is linked (#393) | Each library's text and owners | `App/Licences/Licences.txt`, in About › *Licenses*; `tools/release/iphone-licences.py` writes it, a test fails when a library changed | |
+| GPL | The source, and the App Store's terms | The address in About. The GPL code (Swift, and Android's Kotlin compiled in) is the owner's own | A change by somebody else to a file that is compiled in needs their permission first |
+| [Privacy manifest](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files) | What is collected, and why some APIs are used | `App/PrivacyInfo.xcprivacy`, `Widget/PrivacyInfo.xcprivacy`: nothing collected, no tracking; UserDefaults (CA92.1), file times (C617.1, and 3B52.1 for files the person picks), time since start (35F9.1) | Xcode's privacy report over the first archive |
+| [1.4.1](https://developer.apple.com/app-store/review/guidelines/#physical-harm) | Not a medical device, no accuracy that isn't proven | The sentence on the first start's page | The review notes: the sensor measures, Sukrara shows |
+| [2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness) | The reviewer sees it work, without a sensor or a real person's account | Nothing yet: made-up glucose is only in debug builds | **To decide:** a Nightscout site with made-up glucose for the reviewer (recommended: nothing changes in the app), or a video |
+| [5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research) | Health data never to iCloud, ads or others | iCloud isn't used | With Apple Health: its sentences in Info.plist |
+| Encryption | As for the Mac: standard algorithms, not in France | | `ITSAppUsesNonExemptEncryption` NO, when the release build is made |
+
+**Privacy labels: *Data Not Collected***, as the Mac's. By [Apple's definition](https://developer.apple.com/app-store/app-privacy-details/), *collect* is
+to send data off the device so that the developer or a partner can read it later. What leaves the iPhone goes to the person's own followers,
+encrypted end to end; to accounts of their own by their own sign-in; or into their own email, as a report they wrote and saw. **The weak point** is
+that report: the developer does read it. Apple lets it go undeclared only when it is optional, rare, not the app's main purpose, and shown to the person
+before it goes, with their name or account beside it; an email has all of that. The owner confirms this before the labels are published.
+No analytics, no ads, no crash service: MetricKit's record stays on the iPhone.
+
 ## Android
 
 ### Google Play: the account and app as set up (2026-11-10)

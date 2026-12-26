@@ -1,0 +1,110 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import AppIntents
+import SwiftUI
+
+/// Settings › Siri and Controls: what can be said, where the controls are added (only the person can), and what a locked iPhone does.
+struct SiriPage: View {
+    var body: some View {
+        List {
+            Section {
+                Phrase(
+                    .siri("“Log in Sukrara”"),
+                    .siri("Siri asks what you took. Say, for example: 18 long-acting and 4 rapid."))
+                Phrase(.siri("“Undo in Sukrara”"), .siri("Takes back what was last logged without opening Sukrara."))
+            } header: {
+                Text(.siri("Say to Siri"))
+            } footer: {
+                Text(
+                    .siri(
+                        "Siri always asks before it saves. Apple's Siri hears you; this iPhone works out the amounts."))
+            }
+            Section {
+                Phrase(
+                    .siri("Log carbs or insulin"),
+                    .siri("Touch and hold the alert, tap Log Carbs or Log Rapid Insulin, and type the amount."))
+            } header: {
+                Text(.siri("On an Alert"))
+            }
+            Section {
+                Control(LocalizedStringResource("Read Glucose Aloud", table: "Controls"), "speaker.wave.2.fill")
+                Control(LocalizedStringResource("Add Treatment", table: "Controls"), "plus")
+                Place(.siri("Control Center"), .siri("Open it, touch and hold an empty place, then tap Add a Control."))
+                Place(
+                    .siri("Lock Screen"),
+                    .siri("Touch and hold it, tap Customize, then one of the two buttons at the bottom."))
+                Place(
+                    .siri("Action button"),
+                    .siri("In iPhone's Settings, under Action Button, choose Controls or Shortcut."))
+            } header: {
+                Text(.siri("Controls"))
+            } footer: {
+                Text(.siri("Look for Sukrara there."))
+            }
+            Section {
+                Locked(.siri("Read Glucose Aloud"), asks: false)
+                Locked(.siri("Log and undo, by Siri or on an alert"), asks: false)
+                Locked(.siri("Add Treatment, which opens Sukrara"), asks: true)
+            } header: {
+                Text(.siri("With the iPhone Locked"))
+            } footer: {
+                Text(.siri("Whether Siri answers a locked iPhone is chosen in iPhone's Settings, under Siri."))
+            }
+            Section { ShortcutsLink().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+        }
+        .navigationTitle(Text(.siri("Siri and Controls")))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// What is said or done, and what comes of it.
+private struct Phrase: View {
+    let title: LocalizedStringResource
+    let line: LocalizedStringResource
+    init(_ title: LocalizedStringResource, _ line: LocalizedStringResource) { (self.title, self.line) = (title, line) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(line).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private typealias Place = Phrase
+
+/// A control as iOS's gallery shows it.
+private struct Control: View {
+    let title: LocalizedStringResource
+    let symbol: String
+    init(_ title: LocalizedStringResource, _ symbol: String) { (self.title, self.symbol) = (title, symbol) }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(.tint)
+        }
+    }
+}
+
+private struct Locked: View {
+    let what: LocalizedStringResource
+    let asks: Bool
+    init(_ what: LocalizedStringResource, asks: Bool) { (self.what, self.asks) = (what, asks) }
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(what)
+                Text(asks ? .siri("Asks for Face ID or the code") : .siri("Works without unlocking"))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: asks ? "lock.fill" : "lock.open.fill").foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

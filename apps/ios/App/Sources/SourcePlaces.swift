@@ -14,7 +14,11 @@ struct SourcePlaces {
     var libreViewStatus: (any LibreLinkUpHTTP)?
     var dexcomShare: any DexcomShareHTTP
     var nightscout: any NightscoutHTTP
+    var careLink: any CareLinkHTTP
+    var easyView: any EasyViewHTTP
     var relays: FollowerRuntime.RelayFactory
+    /// The way to the phone of whoever is followed when it is near; nil = none, for what is made up.
+    var nearby: FollowerRuntime.NearbyFactory?
     /// Whether the glucose is made up: the screens then say so.
     var isMadeUp = false
     /// Where one's own glucose goes out when it is made up: a relay on this computer; nil = nowhere.
@@ -27,12 +31,15 @@ struct SourcePlaces {
         return SourcePlaces(
             paths: .user, secrets: KeychainStore(), libreLinkUp: URLSessionLibreLinkUpHTTP(),
             libreViewStatus: URLSessionLibreLinkUpHTTP(), dexcomShare: URLSessionDexcomShareHTTP(),
-            nightscout: URLSessionNightscoutHTTP(),
-            relays: { relays, key in RelayPool(relays: relays, authKey: key, crypto: crypto) })
+            nightscout: URLSessionNightscoutHTTP(), careLink: URLSessionCareLinkHTTP(),
+            easyView: URLSessionEasyViewHTTP(),
+            relays: { relays, key in RelayPool(relays: relays, authKey: key, crypto: crypto) },
+            nearby: ThisBluetooth.isThere
+                ? { NearbyCentral(identity: $0, crypto: crypto, manner: .iPhone) } : nil)
     }
 
     /// `real`, or in a debug build the made-up servers in tools/ on this computer, asked for at the start:
-    /// `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, relay 7447; a Nightscout site is typed). It has files
+    /// `-fakeServers 127.0.0.1` (LibreLinkUp 8766, CareLink 8767, EasyView 8768, Dexcom Share 8772, relay 7447; a Nightscout site is typed). It has files
     /// and secrets of its own, so nothing made up ever meets a real person's.
     static var atLaunch: SourcePlaces {
         #if DEBUG
@@ -46,10 +53,13 @@ struct SourcePlaces {
     #if DEBUG
         static func fake(
             host: String, home: URL = .homeDirectory.appending(path: "tmp/fake-servers", directoryHint: .isDirectory),
-            secrets: (any SecretStoring)? = nil, libreLinkUp: Int = 8766, dexcomShare: Int = 8772, relay: Int = 7447
+            secrets: (any SecretStoring)? = nil, libreLinkUp: Int = 8766, dexcomShare: Int = 8772, careLink: Int = 8767,
+            easyView: Int = 8768, relay: Int = 7447
         ) -> SourcePlaces? {
             guard let llu = loopbackServer("http://\(host):\(libreLinkUp)"),
-                let dexcom = loopbackServer("http://\(host):\(dexcomShare)")
+                let dexcom = loopbackServer("http://\(host):\(dexcomShare)"),
+                let care = loopbackServer("http://\(host):\(careLink)"),
+                let easy = loopbackServer("http://\(host):\(easyView)")
             else { return nil }
             let crypto = NostrSDKCrypto()
             let socket = LoopbackRelay(url: URL(string: "ws://\(host):\(relay)")!)
@@ -58,6 +68,7 @@ struct SourcePlaces {
                 secrets: secrets ?? KeychainStore(service: "\(SukraraIDs.keychainService).fake-servers"),
                 libreLinkUp: LoopbackLibreLinkUpHTTP(base: llu), libreViewStatus: nil,
                 dexcomShare: LoopbackDexcomShareHTTP(base: dexcom), nightscout: URLSessionNightscoutHTTP(),
+                careLink: LoopbackCareLinkHTTP(base: care), easyView: LoopbackEasyViewHTTP(base: easy),
                 relays: { relays, key in
                     // one socket is enough: every relay is the same made-up one
                     RelayPool(relays: Array(relays.prefix(2)), authKey: key, crypto: crypto, factory: socket)

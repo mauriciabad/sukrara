@@ -301,6 +301,10 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **The screens know one door**: `Logic` (`App/Model/Logic.swift`): facts go up (`AppModel`), what the person did goes down. Behind
   it stands `LiveLogic` (`App/Live`), the hub: whose glucose it is, readings, log, alert rules, settings, and what is told outside.
   Android's Kotlin core may take its place behind the same door ([63-shared-code.md](63-shared-code.md)).
+- **Parts** of the app that don't edit those files have a place of their own in each: `App/Live/LiveLogic+<Name>.swift` (`HubPart`: what
+  the hub tells it, its own state and files), `App/Model/Logic+<Name>.swift` (`model.doors.<name>`: what the screens see and ask),
+  `App/Places/Places+<Name>.swift` (rows of Settings and what its search finds, cards of home, steps of the first start) and
+  `App/Texts/<Name>.xcstrings` (its words, `.<name>("…")`; `TextTablesTests`). What the tests run lies in a folder of `App/Live` or `App/Model`.
 - **Sockets** (`App/Live/Ports.swift`): `LiveSource` (one source of glucose; `App/Sources`), `SensorSource` (the sensor this iPhone
   reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
   decides nothing about alerts.
@@ -309,6 +313,8 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
   person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
   Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **Apple Health**: `HealthRules` says what goes in, `HealthWriter` when (`App/Live`; `live/health.json`, `live/health-log.json`), `AppleHealth`
+  (`App/Health`) is the only file that knows HealthKit. It only writes, after everything of the alerts, and takes no background time.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
 - **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
   under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.

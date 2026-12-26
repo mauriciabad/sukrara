@@ -23,6 +23,8 @@ nonisolated struct KeptLog: Codable, Sendable {
     var readsSince: Date?
     /// The readings a clock set back leaves out; nil = never set back.
     var earlier: EarlierClock?
+    /// What is known of the insulin pens whose doses are in `own` (`PensPart`), as Android's rules write it; nil = none was read.
+    var pens: String?
     /// Who else wrote an entry of `own`, by its id: followers who may add; nil = nobody ever did.
     var writers: [String: Writers]?
 
@@ -74,12 +76,21 @@ nonisolated struct LiveFiles: Sendable {
     var settingsBefore: URL { file("settings-before.json") }
     /// The followers' messages that were handled.
     var sharingHandled: URL { file("sharing-handled.json") }
+    /// Not in a backup (`ThisIPhone`).
+    var thisIPhone: URL { file("this-iphone") }
     /// The rules' state for the followers (`FollowersAlerts`).
     var followersAlerts: URL { file("followers-alerts.json") }
+
+    /// Where what LibreView has and still lacks is kept (`KotlinLibreView`): no password, no token.
+    var libreView: URL { folder }
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 
     func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }
+    /// A package's own file, `live/<name>.json`: what must survive the app's end. A setting in it has its place in the schema.
+    func store<Value: Codable & Sendable>(_ name: String, _ clock: any TimeSource) -> JSONFileStore<Value> {
+        JSONFileStore(url: file("\(name).json"), clock: clock)
+    }
     func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
         JSONFileStore(url: file("look.json"), clock: clock)
     }

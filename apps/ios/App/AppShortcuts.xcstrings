@@ -1,0 +1,56 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Log a treatment in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Log a treatment in ${applicationName}",
+              "Log in ${applicationName}",
+              "Log insulin in ${applicationName}",
+              "Log carbs in ${applicationName}",
+              "Add a treatment in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Apunta un tratamiento en ${applicationName}",
+              "Apunta en ${applicationName}",
+              "Apunta insulina en ${applicationName}",
+              "Apunta hidratos en ${applicationName}",
+              "Registra un tratamiento en ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Undo the last treatment in ${applicationName}" : {
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Undo the last treatment in ${applicationName}",
+              "Undo in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Deshaz el último tratamiento en ${applicationName}",
+              "Deshaz lo último en ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

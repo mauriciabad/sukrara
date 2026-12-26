@@ -21,7 +21,7 @@
       "changelog": "apps/ios/CHANGELOG.md",
       "paths": ["apps/ios/"],
       "exclude": ["apps/ios/Config/Version.xcconfig", "apps/ios/CHANGELOG.md", "apps/ios/Tests/", "apps/ios/Sensor/Tests/"],
-      "build": ["apps/macos/Package.swift", "apps/macos/Package.resolved", "apps/macos/Sources/SukraraCore/", "apps/macos/Sources/SukraraAlerts/", "apps/macos/Sources/SukraraGraph/", "apps/macos/Sources/SukraraShare/", "apps/macos/Sources/SukraraApp/Alerts/", "apps/macos/Sources/SukraraApp/CardAlertsMapping.swift", "apps/macos/Sources/SukraraApp/Panel/ChartEase.swift", "apps/macos/Sources/SukraraApp/Panel/ChartScroll.swift", "apps/macos/Sources/SukraraApp/System/Log.swift", "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift", "apps/macos/Sources/SukraraApp/Resources/ServiceIcons/", "contracts/alerts/sounds/mac/"],
+      "build": ["apps/macos/Package.swift", "apps/macos/Package.resolved", "apps/macos/Sources/SukraraCore/", "apps/macos/Sources/SukraraAlerts/", "apps/macos/Sources/SukraraGraph/", "apps/macos/Sources/SukraraShare/", "apps/macos/Sources/SukraraApp/Alerts/", "apps/macos/Sources/SukraraApp/CardAlertsMapping.swift", "apps/macos/Sources/SukraraApp/Panel/ChartEase.swift", "apps/macos/Sources/SukraraApp/Panel/ChartScroll.swift", "apps/macos/Sources/SukraraApp/Identity/AvatarDrawing.swift", "apps/macos/Sources/SukraraApp/System/Log.swift", "apps/macos/Sources/SukraraApp/Windows/Settings/GraphSettings.swift", "contracts/alerts/sounds/mac/"],
       "channels": [],
       "unreleased": "in development: nobody can download it, and release.py has no steps for it"
     },

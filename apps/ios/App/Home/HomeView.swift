@@ -9,6 +9,7 @@ import SwiftUI
 enum HomeRoute: Hashable {
     case log, settings, following, source, sharing
     case sensor(SensorStep)
+    case upload(UploadPlace)
 }
 
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
@@ -48,6 +49,7 @@ struct HomeView: View {
                 case .following: FollowingView()
                 case .source: SourceView()
                 case .sharing: SharingView()
+                case .upload(let place): UploadPage(place: place)
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -58,8 +60,10 @@ struct HomeView: View {
                     }
                 }
             }
+            .navigationDestination(for: PlacePage.self) { PlacePageView(page: $0) }
         }
         .modifier(ShakeToUndo())
+        .readsPen(Bindable(model.doors.pens).asksToRead)
         .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
         .onChange(of: model.answersAlert, initial: true) {
@@ -82,7 +86,7 @@ struct HomeView: View {
         }
         .sheet(isPresented: $isInvited) { ChangeSourceFlow(start: .invite) }
         .sheet(item: $job) { job in
-            TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
+            TreatmentSheet(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }
     }
 }
@@ -133,6 +137,7 @@ private struct GlucosePage: View {
             why: model.why, alerts: model.alerts, phone: model.phone, source: model.source,
             treatments: model.treatments, oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
         // the carbs of a low's block too, once no block has their *Undo* any more
+        let cards = AllPlaces.home(model, now: now)
         let undos = [blocks.contains { $0.undo != nil } ? nil : model.oneTap, model.change].compactMap(\.self)
         List {
             Section {
@@ -152,9 +157,11 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
-            WaitingFile()
+            HomeCards(cards: cards, place: .afterBlocks)
+            WaitingFile(isOnWhite: true)
             SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
+            HomeCards(cards: cards, place: .afterLog)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
         .listStyle(.insetGrouped)
@@ -164,6 +171,7 @@ private struct GlucosePage: View {
         .scrollContentBackground(.hidden)
         .background(.page)
         .animation(reduceMotion ? nil : .default, value: blocks)
+        .animation(reduceMotion ? nil : .default, value: cards.map(\.id))
         .modifier(IgnoresSecondTap(key: blocks.map(\.buttons)))
         .onChange(of: phase, initial: true) {
             if phase == .background { model.graph.left(at: model.now) }
@@ -270,7 +278,7 @@ private struct FollowedTitle: ViewModifier {
                         Button {
                             path.append(HomeRoute.following)
                         } label: {
-                            PersonPicture(name: model.glucose.name, side: 40)
+                            PersonPicture(name: model.glucose.name, picture: model.link.picture, side: 40)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Following")

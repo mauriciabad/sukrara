@@ -1,0 +1,973 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld followers came along" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han venido %lld seguidores"
+          }
+        }
+      }
+    },
+    "1 follower came along" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha venido 1 seguidor"
+          }
+        }
+      }
+    },
+    "12 characters or more. The code works only with it, and Sukrara doesn't keep it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 caracteres o más. El código solo funciona con ella, y Sukrara no la guarda."
+          }
+        }
+      }
+    },
+    "A new iPhone of yours can then bring your followers along with one tap. Nobody but you can read it, not even Apple. It needs Passwords & Keychain on in your iCloud settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Así un iPhone nuevo tuyo puede traer a tus seguidores con un toque. Nadie más que tú puede leerlo, ni siquiera Apple. Necesita Contraseñas y Llavero activado en los ajustes de iCloud."
+          }
+        }
+      }
+    },
+    "A text protected by a password of yours, to keep somewhere safe. An Android phone takes it too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un texto protegido por una contraseña tuya, para guardarlo en un lugar seguro. También sirve en un móvil Android."
+          }
+        }
+      }
+    },
+    "After %@" : {
+      "comment" : "How long a very low may stay without an answer before the followers are told: After 5 min",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras %@"
+          }
+        }
+      }
+    },
+    "Another phone still shares as you. Turn sharing off there, wait a minute and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro móvil sigue compartiendo como tú. Desactiva allí Compartir, espera un minuto y prueba otra vez."
+          }
+        }
+      }
+    },
+    "Bring Followers from Your Last Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer seguidores de tu móvil anterior"
+          }
+        }
+      }
+    },
+    "Bring Followers Here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer seguidores aquí"
+          }
+        }
+      }
+    },
+    "Bring Them Here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traerlos aquí"
+          }
+        }
+      }
+    },
+    "Bring Your Followers to a New iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleva a tus seguidores a un iPhone nuevo"
+          }
+        }
+      }
+    },
+    "Bring your followers to this iPhone?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Traer a tus seguidores a este iPhone?"
+          }
+        }
+      }
+    },
+    "Cancelled: your followers go on as before." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelado: tus seguidores siguen como antes."
+          }
+        }
+      }
+    },
+    "Choose a Password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una contraseña"
+          }
+        }
+      }
+    },
+    "Colour %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color %lld"
+          }
+        }
+      }
+    },
+    "Colours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores"
+          }
+        }
+      }
+    },
+    "Copied %@" : {
+      "comment" : "A recovery code was copied, and when: Copied 3 Dec, 10:05",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado %@"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Cube" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cubo"
+          }
+        }
+      }
+    },
+    "Dots" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntos"
+          }
+        }
+      }
+    },
+    "Drop" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gota"
+          }
+        }
+      }
+    },
+    "Followers Come to a New iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los seguidores vienen a un iPhone nuevo"
+          }
+        }
+      }
+    },
+    "From Backup on your last phone. What an Android phone keeps in its password manager works too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Copia de seguridad, en tu móvil anterior. También sirve lo que un móvil Android guarda en su gestor de contraseñas."
+          }
+        }
+      }
+    },
+    "From your last phone, also an Android one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De tu móvil anterior, también si es Android."
+          }
+        }
+      }
+    },
+    "iCloud Keychain" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llavero de iCloud"
+          }
+        }
+      }
+    },
+    "iCloud Keychain doesn't have it any more. Use your recovery code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está en el llavero de iCloud. Usa tu código de recuperación."
+          }
+        }
+      }
+    },
+    "If a Very Low Gets No Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si nadie responde a una muy baja"
+          }
+        }
+      }
+    },
+    "If somebody else may have your recovery code and its password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por si alguien más puede tener tu código de recuperación y su contraseña."
+          }
+        }
+      }
+    },
+    "In iCloud Keychain" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el llavero de iCloud"
+          }
+        }
+      }
+    },
+    "In iCloud Keychain since %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el llavero de iCloud desde %@"
+          }
+        }
+      }
+    },
+    "iPhone didn't let Sukrara keep it there. Turn this off and on again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone no ha dejado guardarlo ahí. Desactívalo y vuelve a activarlo."
+          }
+        }
+      }
+    },
+    "It alerts here once more when nobody answers a very low on their phone, also while this iPhone is muted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí te avisa otra vez si nadie responde a una muy baja en su móvil, también con este iPhone silenciado."
+          }
+        }
+      }
+    },
+    "It came along, and nobody follows it" : {
+      "comment" : "A sharing identity was brought to this iPhone",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está aquí, y nadie la sigue"
+          }
+        }
+      }
+    },
+    "Letter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letra"
+          }
+        }
+      }
+    },
+    "List of Followers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de seguidores"
+          }
+        }
+      }
+    },
+    "Looking for your followers…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando a tus seguidores…"
+          }
+        }
+      }
+    },
+    "Make a Recovery Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un código de recuperación"
+          }
+        }
+      }
+    },
+    "Make Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear código"
+          }
+        }
+      }
+    },
+    "Needs 12 characters or more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita 12 caracteres o más"
+          }
+        }
+      }
+    },
+    "Needs a new reading of yours here first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita antes una lectura nueva tuya aquí"
+          }
+        }
+      }
+    },
+    "Needs somebody you invited" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita que hayas invitado a alguien"
+          }
+        }
+      }
+    },
+    "Needs the code's password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita la contraseña del código"
+          }
+        }
+      }
+    },
+    "New Sharing Identity" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva identidad para compartir"
+          }
+        }
+      }
+    },
+    "No Answer to a Very Low" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy baja sin respuesta"
+          }
+        }
+      }
+    },
+    "No connection. Check the internet and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión. Comprueba internet y prueba otra vez."
+          }
+        }
+      }
+    },
+    "Nobody was found for it. Check that it is your recovery code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado a nadie. Comprueba que es tu código de recuperación."
+          }
+        }
+      }
+    },
+    "None: a new iPhone would lose your followers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna: un iPhone nuevo perdería tus seguidores"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        }
+      }
+    },
+    "Not sent yet" : {
+      "comment" : "The list of followers",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no enviada"
+          }
+        }
+      }
+    },
+    "On it: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En ella: %@."
+          }
+        }
+      }
+    },
+    "Only your followers, and whoever you follow, see your name and picture. They travel encrypted and are never public." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo ven tu nombre y tu imagen tus seguidores y a quien sigues. Viajan cifrados y nunca son públicos."
+          }
+        }
+      }
+    },
+    "Past Followers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguidores anteriores"
+          }
+        }
+      }
+    },
+    "Paste it now where you keep important things, away from its password. Whoever has both can share as you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pégalo ahora donde guardas las cosas importantes, lejos de su contraseña. Quien tenga las dos cosas puede compartir como tú."
+          }
+        }
+      }
+    },
+    "Paste the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega el código"
+          }
+        }
+      }
+    },
+    "Recovery code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de recuperación"
+          }
+        }
+      }
+    },
+    "Recovery Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de recuperación"
+          }
+        }
+      }
+    },
+    "Rings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anillos"
+          }
+        }
+      }
+    },
+    "Shape" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forma"
+          }
+        }
+      }
+    },
+    "Share with the old list?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Compartir con la lista antigua?"
+          }
+        }
+      }
+    },
+    "Sharing is off, so nobody would be told now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir está desactivado, así que ahora no se avisaría a nadie."
+          }
+        }
+      }
+    },
+    "Shuffle" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra al azar"
+          }
+        }
+      }
+    },
+    "Somebody you removed since may get your glucose again, and somebody you allowed since is missing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien que quitaste después puede volver a recibir tu glucosa, y falta quien hayas permitido después."
+          }
+        }
+      }
+    },
+    "Start Anew" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar de nuevo"
+          }
+        }
+      }
+    },
+    "Start with a new sharing identity?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Empezar con una nueva identidad para compartir?"
+          }
+        }
+      }
+    },
+    "Stop on an alarm doesn't: it only ends the sound." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar en una alarma no cuenta: solo para el sonido."
+          }
+        }
+      }
+    },
+    "Stopped following %@" : {
+      "comment" : "When a follower left: Stopped following 3 Dec, 10:05",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejó de seguirte %@"
+          }
+        }
+      }
+    },
+    "Tell Me When They Don't Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisarme si no responde"
+          }
+        }
+      }
+    },
+    "Tell My Followers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar a quien me sigue"
+          }
+        }
+      }
+    },
+    "Tell Them After" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisarles tras"
+          }
+        }
+      }
+    },
+    "Telling your followers… %1$lld of %2$lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisando a tus seguidores… %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "That isn't a recovery code. Copy it again and paste it here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso no es un código de recuperación. Cópialo otra vez y pégalo aquí."
+          }
+        }
+      }
+    },
+    "The code couldn't be made. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el código. Prueba otra vez."
+          }
+        }
+      }
+    },
+    "The list of your followers was found, but can't be read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha encontrado la lista de tus seguidores, pero no se puede leer."
+          }
+        }
+      }
+    },
+    "The phone that shared with them until now stops reaching them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El móvil que compartía con ellos hasta ahora deja de llegarles."
+          }
+        }
+      }
+    },
+    "The relays keep it encrypted, for your next phone. Without iCloud Keychain or a recovery code nobody can read it, not even you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los relés la guardan cifrada, para tu próximo móvil. Sin el llavero de iCloud o un código de recuperación nadie puede leerla, ni siquiera tú."
+          }
+        }
+      }
+    },
+    "These followers follow this iPhone already." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos seguidores ya siguen a este iPhone."
+          }
+        }
+      }
+    },
+    "They get your glucose from this iPhone now, and don't have to do anything." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora reciben tu glucosa desde este iPhone, y no tienen que hacer nada."
+          }
+        }
+      }
+    },
+    "They see nothing of yours any more. To share with one of them again, send a new invite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no ven nada tuyo. Para compartir otra vez con alguno, envíale una invitación nueva."
+          }
+        }
+      }
+    },
+    "This code needs its password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código necesita su contraseña."
+          }
+        }
+      }
+    },
+    "This iPhone can't share your glucose now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede compartir tu glucosa ahora."
+          }
+        }
+      }
+    },
+    "This iPhone couldn't keep it. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no ha podido guardarlo. Prueba otra vez."
+          }
+        }
+      }
+    },
+    "This iPhone was restored from a backup, so its list of followers may be old. Sukrara looks for the newest one, which needs the internet. If another phone shares as you, turn that off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone se ha restaurado de una copia de seguridad, así que su lista de seguidores puede ser antigua. Sukrara busca la más reciente, y para eso necesita internet. Si otro móvil comparte como tú, desactívalo."
+          }
+        }
+      }
+    },
+    "Touching Sukrara, tapping the alert, the Live Activity or a widget, Open on an alarm, Mute, or carbs you log." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocar Sukrara, la alerta, la actividad en directo o un widget, Abrir en una alarma, silenciar o registrar hidratos."
+          }
+        }
+      }
+    },
+    "Turn the Colours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girar los colores"
+          }
+        }
+      }
+    },
+    "Turned on, what a new iPhone needs for it is in your iCloud Keychain, which nobody but you can read, not even Apple." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo activas, lo que un iPhone nuevo necesita está en tu llavero de iCloud, que nadie más que tú puede leer, ni siquiera Apple."
+          }
+        }
+      }
+    },
+    "Updated %@" : {
+      "comment" : "The list of followers, and when: Updated 3 Dec, 10:05",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizada %@"
+          }
+        }
+      }
+    },
+    "Use the Old List" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar la lista antigua"
+          }
+        }
+      }
+    },
+    "What Counts as an Answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué cuenta como respuesta"
+          }
+        }
+      }
+    },
+    "What they need is then in your iCloud Keychain, which nobody but you can read, not even Apple." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que necesitan está entonces en tu llavero de iCloud, que nadie más que tú puede leer, ni siquiera Apple."
+          }
+        }
+      }
+    },
+    "Whoever follows this iPhone now gets nothing more, is told so, and needs a new invite: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien sigue ahora a este iPhone no recibe nada más, se le avisa y necesita una invitación nueva: %@."
+          }
+        }
+      }
+    },
+    "Whoever follows you gets an alert of its own, Very low · no response, when nobody answers it on this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien te sigue recibe una alerta aparte, Muy baja · sin respuesta, si nadie la responde en este iPhone."
+          }
+        }
+      }
+    },
+    "Wrong password. Check it and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña incorrecta. Compruébala y prueba otra vez."
+          }
+        }
+      }
+    },
+    "You stopped sharing %@" : {
+      "comment" : "When: You stopped sharing 3 Dec, 10:05",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejaste de compartir %@"
+          }
+        }
+      }
+    },
+    "Your followers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus seguidores"
+          }
+        }
+      }
+    },
+    "Your iCloud Keychain" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu llavero de iCloud"
+          }
+        }
+      }
+    },
+    "Your newest list of followers isn't here yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no está aquí tu lista de seguidores más reciente"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

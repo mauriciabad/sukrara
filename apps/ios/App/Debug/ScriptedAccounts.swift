@@ -27,9 +27,13 @@
                 if address.hasPrefix("http://") { return .failure(.notSecure) }
                 if token == "wrong" { return .failure(.refused(again: false)) }
                 facts.known[.nightscout] = Account(login: address)
+            case .careLink(let country, _):
+                facts.known[.careLink] = Account(
+                    login: "alex_example", people: people,
+                    careLink: Account.CareLink(isUS: country == "US", isCarePartner: true))
             }
             tell(.accounts(facts))
-            return .success(login.kind == .libreLinkUp ? .choose(people) : .ready)
+            return .success([.libreLinkUp, .careLink].contains(login.kind) ? .choose(people) : .ready)
         }
 
         func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> { .success(.ready) }

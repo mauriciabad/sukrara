@@ -14,11 +14,16 @@
         private var facts: DebugFacts
         private var tell: (Fact) -> Void = { _ in }
         private let who: SharingScene
+        private let upload: LibreViewScene
+        let doors = Doors()
 
-        init(_ scene: DebugScene, sharing: SharingScene = .nobody) {
+        init(_ scene: DebugScene, sharing: SharingScene = .nobody, upload: LibreViewScene = .off) {
             self.scene = scene
             who = sharing
+            self.upload = upload
             facts = DebugFacts(scene, now: .now)
+            facts.link.nearby = .atLaunch
+            doors.show(scene)
         }
 
         private lazy var scripted: ScriptedSharing? = {
@@ -27,6 +32,16 @@
             return ScriptedSharing(who.facts(isYours: isYours, now: .now)) { [weak self] in self?.tell($0) }
         }()
         var sharing: any Sharing { scripted ?? NoSharing() }
+        private lazy var scriptedPumps = ScriptedPumps { [weak self] in self?.tell($0) }
+        var pumps: any Pumps { scriptedPumps }
+
+        private lazy var uploads: ScriptedLibreView? = {
+            guard upload != .later else { return nil }
+            let reads = facts.source.readsSensor && facts.source.pairing == .paired
+            return ScriptedLibreView(upload.facts(reads: reads, now: .now)) { [weak self] in self?.tell($0) }
+        }()
+        private lazy var none = NoLibreView()
+        var libreView: any LibreViewUpload { uploads ?? none }
 
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell
@@ -44,9 +59,15 @@
             tell(.link(facts.link))
             tell(.source(facts.source))
             tell(.accounts(facts.accounts))
+            if let (source, accounts) = scriptedPumps.source {
+                tell(.source(source))
+                tell(.accounts(accounts))
+            }
+            tell(.pumpUse(scriptedPumps.facts))
             tell(.look(facts.look))
             tell(.sensorEnd(facts.sensorEnd))
             if let scripted { tell(.sharing(scripted.facts)) }
+            if let uploads { tell(.libreView(uploads.facts)) }
         }
 
         /// The days before those the scene tells, made up as they are asked for: `-days 90`.

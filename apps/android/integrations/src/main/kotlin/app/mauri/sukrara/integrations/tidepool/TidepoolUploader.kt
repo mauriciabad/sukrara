@@ -259,6 +259,9 @@ class TidepoolUploader(
 
     fun kick() = loop.kick()
 
+    /** What waits goes up now, on a phone that has nobody to keep the loop ([UploadLoop.run]). */
+    suspend fun upload() = loop.run()
+
     /**
      * Runs [block] with the signed-in client under the upload's lock (Import history reads the account back): one
      * session for both, a refreshed token is kept, and a session Tidepool ended signs out here as in a cycle. Null when

@@ -5,11 +5,45 @@
 
 package java.lang
 
+import platform.Foundation.NSDate
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSThread
+import platform.Foundation.timeIntervalSince1970
 import kotlin.math.floor as down
 import kotlin.math.pow as raised
 
 /** Never thrown: on Apple's systems a stack that ends ends the app. */
 class StackOverflowError : Error()
+
+object System {
+    fun currentTimeMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
+
+    /** Goes on evenly, whatever is done to the clock. */
+    fun nanoTime(): Long = (NSProcessInfo.processInfo.systemUptime * 1_000_000_000).toLong()
+}
+
+object Thread {
+    fun sleep(ms: Long) = NSThread.sleepForTimeInterval(ms / 1000.0)
+}
+
+@kotlin.native.concurrent.ThreadLocal
+private object OfThisThread {
+    val values = HashMap<Any, Any?>()
+}
+
+/** One value for each thread. */
+class ThreadLocal<T> {
+    @Suppress("UNCHECKED_CAST")
+    fun get(): T? = OfThisThread.values[this] as T?
+
+    fun set(v: T?) {
+        if (v == null) OfThisThread.values.remove(this) else OfThisThread.values[this] = v
+    }
+}
+
+object Integer {
+    fun toHexString(v: Int): String = v.toUInt().toString(16)
+}
 
 object Math {
     fun floor(x: Double): Double = down(x)
