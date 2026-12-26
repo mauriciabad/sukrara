@@ -562,33 +562,16 @@ def part_other():
 
     quiet()
     settled()
-    at = boundary(20)
-    debug("SYNTHETIC --ez on true --ei cycle 120")
-    until(at - 3)
+    last = sensor_ends()
+    until(last + 900 - 12)
+    # it listens on by itself, again and again: nothing here touches it any more
     t = now()
     sh(f"am start -n {OTHER}")
-    got = wait_for(exclusive, t, 2.4)
-    say("the other app's focus:", got)
-    until(at - 0.2)
-    measure("very low, another app listens", at - 4, 12, proof, at)
-    picture("other-very-low")
-    sh("am force-stop other.listens")
-    quiet()
-    time.sleep(60)
-    last = sensor_ends()
-    until(last + 900 - 4)
-    end = now() + 150
-    while now() < end:
-        # begun anew every few seconds, so that it surely listens: a silence ends it after 5 s
-        t = now()
-        sh("am force-stop other.listens")
-        sh(f"am start -n {OTHER}")
-        got = wait_for(lambda s: rung(t), t, 6.5)
-        if got:
-            say(f"it rang after {got[0][0] - last:.1f} s")
-            measure("Sensor ended, another app listens", got[0][0] - 4, 16, proof)
-            picture("other-sensor")
-            break
+    got = wait_for(lambda s: rung(t), t, 170)
+    if got:
+        say(f"it rang after {got[0][0] - last:.1f} s")
+        measure("Sensor ended, another app listens", got[0][0] - 4, 16, proof)
+        picture("other-sensor")
     sh("am force-stop other.listens")
 
 
