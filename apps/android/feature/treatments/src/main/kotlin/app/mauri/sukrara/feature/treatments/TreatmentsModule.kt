@@ -337,10 +337,10 @@ class TreatmentsModule(
      * An entry from Sukrara on the watch (its own [id], a UUID v4 it made), through exactly what Save in the treatment
      * dialog runs: never a second time for a known id, the form's amount rules ([TreatmentForm.parse], only an exact
      * amount: the watch's value is never rounded behind the person's back), a time of its last day (up to
-     * [WATCH_AGO_S] back and none before [since], when this phone could first take one from a watch; up to [aheadS] ahead, the
-     * watch's clock estimate, stored as now), whether this
-     * phone may add ([canAdd]), *Already logged by your pen?* (unless [force]), then the log ([TreatmentLog.add]: sync,
-     * uploads, and the alert runtime's quiet rules from the stored entry).
+     * [WATCH_AGO_S] back and none before [since], from when on this one is taken; up to [aheadS] ahead, the
+     * watch's clock estimate, stored as now), *Already logged by your pen?* (unless [force]), then the log
+     * ([TreatmentLog.add]: sync, uploads, and the alert runtime's quiet rules from the stored entry). Whether this phone may
+     * add ([canAdd]) comes before the time: the watch sends the person here for one that came too late.
      */
     suspend fun fromWatch(
         id: String,
@@ -356,9 +356,9 @@ class TreatmentsModule(
             val grams = kind == TreatmentKind.Carbs
             val value = (TreatmentForm.parse(amount, grams) as? TreatmentForm.Amount.Valid)?.value
             if (kind == TreatmentKind.Note || value == null || !TreatmentForm.exact(amount, grams)) return@withLock FromWatch.Amount
+            if (!canAdd()) return@withLock FromWatch.Off
             val now = clock.now()
             if (at < maxOf(since, now.minusSeconds(WATCH_AGO_S)) || at > now.plusSeconds(aheadS)) return@withLock FromWatch.When
-            if (!canAdd()) return@withLock FromWatch.Off
             val entry = NewEntry(kind, value)
             val t = minOf(at, now)
             if (!force) {

@@ -258,14 +258,38 @@ module AppLog {
         hint(g, 60, null, AppMath.INK);
     }
 
-    // ---- a short word that closes by itself (Not logged: too old, Undone …) ------------------------------------
+    // ---- not logged (S.logLost): the newest of [l] (Outbox.lost), how many when more than one, and where to look --
+    function lost(g as AppG, l as Array, now as Number) as Void {
+        var e = l[l.size() - 1] as Array;
+        var k = e[0] as String;
+        var at = e[2] as Number;
+        var TI = AppDraw.TI;
+        var cT = AppDraw.capOf(TI);
+        g.icon("warn", 0, -60, 46, AppMath.pal("high"));
+        AppScreens.fitW(g, 10, AppWords.s(Rez.Strings.NotLogged) + (l.size() > 1 ? ": " + l.size() : ""), AppDraw.ME, AppMath.INK);
+        var y = 18 + cT + 8;
+        var w = what(k, (e[1] as String).toFloat() as Float);
+        if (now - at < 86400) {
+            AppScreens.fitW(g, y, w + " · " + AppInput.hm(at), TI, AppMath.pal(k));
+            AppScreens.para(g, y + 14 + cT + AppDraw.lh(TI) / 2,
+                AppWords.s("off".equals(e[4]) ? Rez.Strings.LogOff : Rez.Strings.LogMissing), TI, AppMath.SOFT);
+        } else {
+            // over a day ago nothing can be logged any more: its day under it, and no advice
+            AppScreens.fitW(g, y, w, TI, AppMath.pal(k));
+            var c = Time.Gregorian.info(new Time.Moment(at), Time.FORMAT_MEDIUM);
+            AppScreens.fitW(g, y + AppDraw.lh(TI), c.day + " " + c.month, TI, AppMath.SOFT);
+        }
+        hint(g, 60, null, AppMath.INK);
+    }
+
+    // ---- a short word that closes by itself (Undone …) ---------------------------------------------------------
     function said(g as AppG, text as String) as Void {
         AppScreens.para(g, 8, text, AppDraw.ME, AppMath.INK);
     }
 }
 
 // The logging flow on one view (SPEC §6, §12): amount → hold to log → sending → logged (Undo 10 s) / Waiting for the
-// phone / the pen question / what the phone said. BACK on the hold screen goes back to the amount; elsewhere it leaves.
+// phone / the pen question / Not logged. BACK on the hold screen goes back to the amount; elsewhere it leaves.
 class LogView extends WatchUi.View {
     const HOLD_MS = 1000;
     const UNDO_MS = 10000;
@@ -276,7 +300,7 @@ class LogView extends WatchUi.View {
     var a as Float = 0.0;
     var usual as Array = [] as Array;
     var ago as Number = 0; // minutes before now (MENU steps it back)
-    var state as String = "amount"; // amount, confirm, sending, done, queued, pen, undoing, said
+    var state as String = "amount"; // amount, confirm, sending, done, queued, pen, undoing, said, lost
     var dup as String? = null;
     var progress as Float = 0.0;
     var id as String? = null;
@@ -284,6 +308,7 @@ class LogView extends WatchUi.View {
     var sel as Number = 0;
     var penText as String = "";
     var saidText as String = "";
+    var gone as Array = [] as Array; // what wasn't logged (Outbox.lost), on the lost screen
     var depth as Number = 1; // the views to pop when the flow ends (the list under it too)
     var _t0 as Number = 0;
     var _timer as Timer.Timer? = null;
@@ -354,6 +379,10 @@ class LogView extends WatchUi.View {
             stopTimer();
             state = "amount";
             WatchUi.requestUpdate();
+            return true;
+        }
+        if (state.equals("lost")) {
+            seen();
             return true;
         }
         close();
@@ -453,25 +482,33 @@ class LogView extends WatchUi.View {
             WatchUi.requestUpdate();
             return;
         }
-        var note = Application.Storage.getValue(Outbox.NOTE);
-        var r = note instanceof Dictionary && id.equals(note.get("id")) ? note.get("r") : null;
-        _t0 = System.getTimer();
-        if ("when".equals(r)) {
-            saidText = AppWords.s(Rez.Strings.NotLoggedOld);
-            state = "said";
-        } else if ("off".equals(r)) {
-            saidText = AppWords.s(Rez.Strings.NotLoggedOff);
-            state = "said";
-        } else if (r == null) {
-            // dropped as a bug (id, kind, amount): nothing was saved
-            saidText = AppWords.s(Rez.Strings.NotSent);
-            state = "said";
+        // it left the outbox: not logged (Outbox.LOST), or in the log
+        if (Outbox.wasLost(id as String)) {
+            notLogged();
         } else {
             state = "done";
+            _t0 = System.getTimer();
             AppNav.confirm();
+            startTimer(100);
         }
-        startTimer(100);
         WatchUi.requestUpdate();
+    }
+
+    // Not logged (SPEC §6): this entry just now, or what the phone refused while nobody looked (AppNav.lost). It stays until a
+    // press, so nobody misses it by looking away.
+    function notLogged() as Void {
+        stopTimer();
+        gone = Outbox.lost();
+        state = "lost";
+        _t0 = System.getTimer();
+    }
+
+    // a press on it: seen. Not one meant for the screen it came over (half a second).
+    function seen() as Void {
+        if (System.getTimer() - _t0 > 500) {
+            Outbox.seen(gone);
+            close();
+        }
     }
 
     // the phone's pen question about [it], an entry of this kind in the outbox: just sent, or sent while nobody looked (AppNav.ask)
@@ -562,6 +599,8 @@ class LogView extends WatchUi.View {
             AppLog.queued(g, k, a, AppInput.hm(at));
         } else if (state.equals("pen")) {
             AppLog.pen(g, k, penText, sel);
+        } else if (state.equals("lost")) {
+            AppLog.lost(g, gone, Time.now().value());
         } else if (state.equals("undoing")) {
             AppLog.said(g, AppWords.s(Rez.Strings.Sending));
         } else {
@@ -659,6 +698,8 @@ class LogDelegate extends TapDelegate {
             view.penAnswer(view.sel == 1);
         } else if (st.equals("queued") || st.equals("said")) {
             view.close();
+        } else if (st.equals("lost")) {
+            view.seen();
         }
     }
 
@@ -699,7 +740,7 @@ class LogDelegate extends TapDelegate {
     }
 
     // touch on the amount: above the number +, under it −, a usual amount's chip, the time below it earlier;
-    // the pen question: its rows; the logged screen: Undo
+    // the pen question: its rows; the logged screen: Undo; Not logged: anywhere, seen
     function onTap(e as WatchUi.ClickEvent) as Boolean {
         var c = e.getCoordinates();
         var x = (c[0] - AppDraw.ox) / AppDraw.s;
@@ -739,6 +780,10 @@ class LogDelegate extends TapDelegate {
         }
         if (st.equals("done") && y > 90) {
             view.undo();
+            return true;
+        }
+        if (st.equals("lost")) {
+            view.seen();
             return true;
         }
         return st.equals("confirm");

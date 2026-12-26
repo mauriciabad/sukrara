@@ -487,8 +487,15 @@ Added:
   again; and one over the phone's real store, link and log (`WatchSignsTest`).
 - **When the key was made**, kept with it. The outbox sends all it holds the moment a key comes, so the cure alone would have
   logged a day's doses the person may have logged again on the phone, and turned weeks-old mutes on at the moment of the
-  update. An entry from before the key is answered `when` (the watch says *Not logged: too old*) and listed on the phone, to
+  update. An entry from before the key is answered `when` (the watch says *Not logged*) and listed on the phone, to
   log with a tap: payload README "What waited for a key".
+- **An entry says whether it waited for the key** (`late`, signed). When the phone made it says nothing about when the watch got it: with a
+  push held back for hours on the day of the update, a dose logged on the watch, seen waiting and logged again on the phone would have
+  counted twice. Whatever a new key finds in the outbox waited for it; what is confirmed with the key at hand only ever waits for the phone.
+- **The watch says *Not logged*** until it has been seen, on the glance and as the app opens. Its *Waiting for the phone* just went, which
+  reads as *arrived*. The words fit every screen class in English and Spanish (`app-build.mjs --check`, the glance's row at 248 units), and the glance has no less room than
+  before: what only the app's screens call left `Outbox`'s background part, which the glance loads too (Descent Mk3 43, release: 49 044 →
+  48 917 B of code and data, the background 28 898 → 28 558).
 - **A mute says when it was pressed** (`c`, signed): nothing in one from the watch apps before says whether it is a second or a
   month old, so those are answered `when` (*Not sent*). *Mute* and *Remind less* count for 10 minutes, *Unmute* and *Remind as
   usual* for a day.
@@ -505,5 +512,10 @@ Discarded, and why:
 - **Logging what waited, with a notification and *Undo***: until the person reads it, a dose may count twice.
 - **Another answer than `when` for it**: `off` (*the phone takes no entries now*) and `known` (*Logged*) would be untrue, and
   `sig` would leave it on the watch for good.
-- **A key per watch**, to know when each first got it: what a watch kept while it was away is ordinary waiting.
+- **A key per watch**, to know when each first got it: the watch knows, and says it of each entry.
+- **How long an entry waited**, instead of whether it could be signed: a long time out of reach is the owner's *it waits however long* (SPEC
+  §13.1), and the clock can't tell it from the same time without a key.
+- **A few minutes' grace for a key that comes soon after**: that is when the phone is at hand and the dose logged on it again.
+- **Asking about what waited for an update** (`r: v`): the watch says what it waits for, and the person who updates expects it to go.
+- **Garmin's notification for *Not logged***: the phone has one, silent; nothing about it can't wait for the next look.
 - **Changing the store to refuse nothing**: the list is what keeps every secret documented and in the right storage area.

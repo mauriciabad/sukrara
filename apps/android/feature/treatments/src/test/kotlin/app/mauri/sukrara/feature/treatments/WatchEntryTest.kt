@@ -146,11 +146,12 @@ class WatchEntryTest {
                         body.getValue("a").jsonPrimitive.content,
                         Instant.ofEpochSecond(body.getValue("t").jsonPrimitive.long),
                         body.getValue("f").jsonPrimitive.content == "1",
-                        phone
-                            ?.get("since")
-                            ?.jsonPrimitive
-                            ?.long
-                            ?.let(Instant::ofEpochSecond) ?: since,
+                        // as the endpoint hands it on (WatchWritesTest)
+                        when (body["late"]?.jsonPrimitive?.content) {
+                            null -> phone?.get("since")?.let { Instant.ofEpochSecond(it.jsonPrimitive.long) } ?: since
+                            "0" -> Instant.EPOCH
+                            else -> Instant.MAX
+                        },
                     )
                 val expected =
                     when (got) {

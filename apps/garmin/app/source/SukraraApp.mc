@@ -49,7 +49,7 @@ class SukraraApp extends Application.AppBase {
         if (at != null && Time.now().value() - at >= Slots.OLD_S) {
             AppNav.fetch();
         }
-        Outbox.flush(null);
+        Outbox.flush(new Lang.Method(AppNav, :flushed));
         var acted = _note != null;
         // the notification's action it was opened with, then the ones Garmin queued (the same one once more: skipped)
         if (_note != null) {
@@ -174,7 +174,7 @@ module AppNav {
     var _later as Timer.Timer? = null;
     var current as AppView? = null; // the view on screen (a new payload rebuilds it)
     var alert as AlertView? = null; // the alert screen while it's open
-    var asks as Boolean = false; // opened on page 1, by nothing else to do: the phone's question comes up (ask)
+    var asks as Boolean = false; // opened on page 1, by nothing else to do: the phone's question comes up (ask), or Not logged
 
     // the app opened: the beat (the open flag, a new alert) every 10 s; what rings now shown once the first view is up
     function begin() as Void {
@@ -208,6 +208,25 @@ module AppNav {
             var v = new LogView(it.get("k") as String, 1);
             v.ask(it);
             WatchUi.pushView(v, new LogDelegate(v), WatchUi.SLIDE_UP);
+        } else {
+            lost();
+        }
+    }
+
+    // What the phone didn't log while nobody looked: the glance says Not logged, the app what, over page 1 until a press
+    function lost() as Void {
+        var l = Outbox.lost();
+        if (l.size() > 0) {
+            var v = new LogView((l[l.size() - 1] as Array)[0] as String, 1);
+            v.notLogged();
+            WatchUi.pushView(v, new LogDelegate(v), WatchUi.SLIDE_UP);
+        }
+    }
+
+    // what waited went out as the app opened, and page 1 is still up: what the phone said to it, now
+    function flushed() as Void {
+        if (asks && alert == null && current != null && (current as AppView).kind.equals("pages")) {
+            lost();
         }
     }
 

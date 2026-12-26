@@ -1726,6 +1726,11 @@ watch; the watch shows the real value: check it against the phone, never photogr
         *watch mute all: doesn't say when it was pressed, not done*; the watch's *Waiting for the phone* goes; **no alert is muted**
         (home, the watch's pill); *Not logged from your watch* is up without a sound, and its tap opens the Garmin page with the carbs
         and their time. *Log* → in home's list at that time, once.
+      - With the new watch app the same, but its *Waiting for the phone* turns into *Not logged* on the glance (high colour, beside the value or instead of
+        the pill), and opening the app says *Not logged*, the carbs with their time and *Log what's missing on your phone*. It stays until a press; then
+        it is gone from the glance too. In Spanish: *No registrado*, *Registra en tu móvil lo que falte*.
+      - A key on its way: remove the new watch app and install it again, open it the moment it is there and log 1 g of carbs: *Logged*, or, when
+        that came before the first message with the key, *Not logged* on the watch and in the phone's list. Never logged and listed both.
       - Log 1 g of carbs on the watch: *Logged*, and in home's list within seconds; *Undo* takes it away on both. With the phone's
         Bluetooth off for 15 minutes: *Saved on the watch*, then logged at its own time.
       - *Mute alerts* with the watch app from before: *Not sent*. With the new one: *Alerts muted*, the phone's pill too; *Unmute*

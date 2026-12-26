@@ -234,7 +234,8 @@ waited for a key*).
 | `t` | when it was taken, epoch s on the phone's clock (the watch clock + `lead`, below, as it is when the entry is sent: a wrong one of before never moves a dose) |
 | `s` | when this try is sent, epoch s on the phone's clock, new on every try |
 | `f` | `1` = log it although a pen entry is near (the person said *Log anyway* after `pen`), else `0` |
-| `mac` | HMAC-SHA256 with the key (its 32 bytes) over `id|k|a|t|s|f` (the strings exactly as sent, joined by `|`), lowercase hex |
+| `late` | `1` = it waited on the watch for the key that signs it (below), else `0`. The watch apps from before 26 December 2026 don't send it |
+| `mac` | HMAC-SHA256 with the key (its 32 bytes) over `id|k|a|t|s|f|late` (the strings exactly as sent, joined by `|`), lowercase hex (without `late`: over the first six) |
 
 **Answer**: HTTP 200 with a JSON object, `{id, r, …}` (Garmin Connect turns other statuses into error codes and may drop
 the body, so every answer about an entry is a 200). The phone checks in this order and answers the first that fails:
@@ -247,8 +248,8 @@ the body, so every answer about an entry is a 200). The phone checks in this ord
 | `kind` | `k` isn't one of the three (notes stay the phone's) | no | drops it |
 | `known` | an entry with this `id` is in the log (a retry whose answer was lost, a replay, or a different entry under a known id): `e` = the stored one `{t, k, a}`, or null when it was deleted on the phone | **never a second time**, never changed | removes it from the outbox |
 | `amount` | not a number, zero, over 100 u / 500 g, or more decimals than the phone stores (the phone's Add treatment limits, `TreatmentForm`; never rounded behind the person's back) | no | drops it |
-| `when` | `t` more than 1439 min before the phone's clock (a day), before this phone made its key (below), or more than 300 s after the phone's clock | no: the phone lists it as *Not logged from your watch* | drops it, says *Not logged: too old* |
-| `off` | this phone takes no entries now (as `log` null) | no | drops it, says so |
+| `off` | this phone takes no entries now (as `log` null) | no | drops it, says *Not logged* and why |
+| `when` | `late` is `1`; without `late`, `t` before this phone made its key (both below); `t` more than 1439 min before the phone's clock (a day), or more than 300 s after it | no: the phone lists it as *Not logged from your watch* | drops it, says *Not logged* and to log what's missing on the phone |
 | `pen` | rapid or long insulin a pen entry of the same insulin already logged near `t` (the phone's *Already logged by your pen?*), `f` 0: `pen: {t, a}` | no | asks the person, at once or, when nobody looks, when the app is next opened; *Log anyway* sends it again with `f` = 1 (a new `s` and `mac`), *Cancel* drops it |
 | `stored` | everything else: stored exactly as the phone's own Add treatment stores it (the same log, sync, quiet rules and uploads); `e` = `{t, k, a}` (`t` no later than the phone's clock) | yes | removes it from the outbox, says *Logged* |
 
@@ -256,6 +257,11 @@ A request that isn't one (another path: 404; another method: 405; over 1 KB: 413
 missing: 400 with `{r: bad}`) stores nothing. What the phone couldn't do (its key can't be read for now, its storage failed, no
 time) is a 503 without an answer: the watch keeps the write and sends it again. Never `sig` for a key that can't be read: the
 watch would wait for another one, and this phone's stays the same.
+
+**Not logged** (the watch, `../app/SPEC.md` §6): an entry that leaves the outbox any other way than into the log (a drop above, or the
+25th waiting pushes the oldest out) is said on the glance and when the app opens, until the person has seen it or a payload's `tx.i` has it
+(logged after all, with a tap on the phone's list). Not by the watch apps
+from before 26 December 2026: their *Waiting for the phone* just goes, and only the phone tells.
 
 **The outbox** (the watch): an entry goes into storage when the person confirms it, with its id; it leaves only on
 `stored` / `known` or a drop above, **or when a payload's `tx.i` has its id's first 8 characters** (an answer lost after the phone stored it).
@@ -271,27 +277,43 @@ runtime's quiet in `st` / `ring`.
 ### What waited for a key
 
 The outbox sends all it holds as soon as a push brings a key. A phone near its watch used to have none (#429: from the
-app's first version, 22 November 2026, to the phone version that fixed it), and another phone, or one restored, makes a new
-one. What the watch kept from **before the phone made its key** didn't wait for the phone to be near; it waited, for weeks
-perhaps, for something that never came. The person has seen that it wasn't there and may have logged it again. So nothing of
-it takes effect by itself:
+app's first version, 22 November 2026, to the phone version that fixed it), another phone, or one restored, makes a new
+one, and Garmin Connect can hold the push that brings it for hours. An entry that the watch **couldn't sign** didn't wait for the
+phone to be near; it waited, perhaps with the phone in the person's hand, for something they can't see. They have seen *Waiting
+for the phone* and may have logged it there. So nothing of it takes effect by itself.
+
+**The watch says which** (`late`): `1` for every entry in its outbox when a push brings a key it didn't have, whether it had none or
+another phone's (answered `sig`). One waiting for the person's answer to `pen` isn't: they answer it now. `0` for every other, which only waited for the phone
+to be near, however long: the rule of 22 November (`../app/SPEC.md` §13) holds for it as ever. A watch app from before 26 December
+2026 doesn't say, so of those the phone goes by the one thing it knows: **when it made the key** against `t`.
 
 | Waiting on the watch | The phone's answer | What the person sees |
 |---|---|---|
-| an entry taken before the key (`t`) | `when`, whatever its age | the watch: *Not logged: too old* if they are looking, else its *Waiting for the phone* goes. The phone keeps the entry and says so once, without a sound: *Not logged from your watch*, with a tap to log it at its own time |
+| an entry that waited for the key (`late` = `1`; without `late`: taken before the phone made it) | `when`, whatever its age | the watch: *Not logged*, until they have seen it. The phone keeps the entry and says so once, without a sound: *Not logged from your watch*, with a tap to log it at its own time |
 | an entry in the log already (a phone whose history came from the one before) | `known` | nothing: it is there |
-| an entry taken with the key made, while the phone was away | as ever: logged at its own time, up to a day | *Logged* |
+| an entry the watch could sign, while the phone was away | as ever: logged at its own time, up to a day | *Logged* |
 | a mute or *Remind less*, pressed before the key or more than 10 min ago | `when` (*Mute from the watch*) | the watch: *Not sent* if they are looking; the alerts go on |
 | *Undo* | as ever | it names one entry that this log has from the watch, and only takes that one back |
 
 - **Why the phone asks instead of logging it**: twice in the log is active insulin that isn't there and highs that stay
   quiet; missing is a dose that the next one doesn't count with. Only the person knows which it is.
-- **By `t`, not by when it was confirmed**: the watch apps out there say no more. Someone who logs *30 min ago* in the first
-  half hour of the key gets *Not logged: too old* while looking at it, and the phone's list to log it from.
-- **One key per phone, so one moment for all its watches**: a second watch that comes near two days later has only what it kept
-  while it was away, which is ordinary waiting.
+- **However short the wait for the key**: with a fresh install a dose confirmed in the minute before the first push is asked about
+  too. That is when the phone is near and logging it there is quickest.
+- **Not how long it waited**: nine hours without the phone and nine hours without the key look the same by the clock, and only
+  after the second was the phone at hand all along. What else keeps a phone at hand from answering (its Bluetooth off, Garmin
+  Connect stopped) looks to the watch like a phone away, and stays so.
+- **By `t`, for the watch apps that don't say**: an entry confirmed after the phone made the key and before the push arrived is logged by itself, also
+  when the person logged it on the phone meanwhile. Only the newer watch app closes that, so it goes out first. And someone who logs
+  *30 min ago* in the first half hour of the key has it listed while looking at it.
 - **A key damaged for good** is made anew, with a new moment; the next push brings it and what the watch signs with the old
   one is answered `sig`, sent again with the new one, and judged by the rows above.
+
+Old and new, the watch app of 26 December 2026 and the phone version that gives the key:
+
+| | A phone that gives no key (every release before #429's) | A phone that gives it |
+|---|---|---|
+| **The watch app before** (0.20.0) | nothing arrives: all it logs and mutes stays as *Waiting for the phone* | from the key on, logging works. What was taken before the key is listed on the phone, and on the watch its *Waiting for the phone* just goes; what was confirmed between the key and its arrival is logged by itself. No mute is done |
+| **The new watch app** | nothing arrives. A mute leaves after 10 minutes; of more than 24 waiting the oldest leaves and is said as *Not logged* | logging and muting work. What waited for the key is listed on the phone and said on the watch, also what the watch app before had left in the outbox; what only waited for the phone is logged |
 
 ## Undo from the watch
 
@@ -388,7 +410,7 @@ What a face gets and when:
 
 A change lands with the phone and every app in the same change (parity group `watchface-link`), with `v` raised when
 an older app would misread it (CLAUDE.md: the wire formats are versioned; every app speaks the same version). A key
-an older app ignores needs no raise: a mute's `c` came to version 7 this way (#429). Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
+an older app ignores needs no raise: a mute's `c` and an entry's `late` came to version 7 this way (#429). Version 4 (#199): the profiles and `p`, the app's and the data field's keys, the
 entries, undo and mute endpoints; the face's keys as in version 3. Version 5 (#199): the face profile is `face` (was
 `aura`) at `GET /sukrara/face` (was `/sukrara/aura`), the one profile of every watch face, Sukrara's or another's;
 its keys as in version 4. Version 6 (#255): `hist` is one string, a character per slot (*hist*), and the app's is 216

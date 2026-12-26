@@ -116,6 +116,8 @@ class AppCasesView extends WatchUi.View {
         var ob = cfg["outbox"];
         if ("sent".equals(ob)) {
             Application.Storage.setValue(Outbox.SENT, now - 60);
+        } else if ("lost".equals(ob)) {
+            Application.Storage.setValue(Outbox.LOST, [["rapid", "4.5", now - 2700, "c", "when"]]);
         } else if (ob != null) {
             Outbox.save([{"w" => "e", "id" => "c", "st" => "ask".equals(ob) ? "pen" : "new", "c" => now}]);
         }
@@ -161,7 +163,7 @@ class AppCasesView extends WatchUi.View {
             }
             var snd = Sending.state(now);
             if (snd != null) {
-                xs = {"sending" => {"text" => AppParts.sendingText(snd), "ask" => snd.equals("ask")}};
+                xs = {"sending" => {"text" => AppParts.sendingText(snd), "ask" => snd.equals("ask"), "lost" => snd.equals("lost")}};
             }
         } else {
             AppDraw.glance = false;
@@ -258,6 +260,20 @@ class AppCasesView extends WatchUi.View {
             xs = {"quiet" => AppLog.quiet(k, 0)};
         } else if (scr.equals("logQueued")) {
             AppLog.queued(g, k, a, (d as AppData).clock);
+        } else if (scr.equals("logLost")) {
+            // cfg: n how many, ago the newest's minutes, off the phone takes none
+            var n = cfg["n"] instanceof Number ? cfg["n"] as Number : 1;
+            var now = cnow;
+            var ago = cfg["ago"] instanceof Number ? cfg["ago"] as Number : 45;
+            var gone = [] as Array;
+            for (var j = 0; j < n; j++) {
+                gone.add([k, Outbox.amount(k, a), now - ago * 60, "c", cfg["off"] == true ? "off" : "when"]);
+            }
+            AppLog.lost(g, gone, now);
+            xs = {"at" => AppInput.hm(now - ago * 60)};
+            if (cfg["off"] == true) {
+                xs = {"at" => AppInput.hm(now - ago * 60), "why" => AppWords.s(Rez.Strings.LogOff)};
+            }
         } else if (scr.equals("logPen")) {
             AppLog.pen(g, k, Lang.format(AppWords.s(Rez.Strings.PenAt), [AppMath.amt(k, a), "20:31"]), 0);
         }

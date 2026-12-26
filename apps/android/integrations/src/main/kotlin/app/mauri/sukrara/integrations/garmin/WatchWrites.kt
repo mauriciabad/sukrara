@@ -47,7 +47,7 @@ data class WatchEntry(
     val at: Instant,
     /** The person said *Log anyway* after [WatchLogged.Pen]. */
     val force: Boolean,
-    /** When this phone made its key ([WatchKey.since]): one taken before it isn't logged ([WatchLogged.When]). */
+    /** Since when one is taken ([WatchWrites.takenSince]): one from before it isn't logged ([WatchLogged.When]). */
     val since: Instant,
 )
 
@@ -169,7 +169,7 @@ class WatchKey(
     /**
      * When this phone made it. What a watch kept from before has waited for a key that never came (a phone whose Sukrara made
      * none, another phone, one restored), not for the phone to be near: it isn't taken (contracts/watchface/payload README
-     * "What waited for a key").
+     * "What waited for a key"). For what the watch doesn't say so of itself: a mute, and an entry of the watch apps before.
      */
     suspend fun since(): Instant? = kept()?.since
 
@@ -278,12 +278,13 @@ class WatchWrites(
         val s = f["s"] ?: return BAD
         val force = f["f"] ?: return BAD
         val mac = f["mac"] ?: return BAD
-        checked(id, listOf(id, k, a, t, s, force), s, mac)?.let { return it }
+        // the watch apps from before 26 December 2026 don't say whether it waited for the key
+        val late = f["late"]
+        checked(id, listOfNotNull(id, k, a, t, s, force, late), s, mac)?.let { return it }
         if (!UUID_V4.matches(id)) return ok(id, "id")
         val kind = KINDS[k] ?: return ok(id, "kind")
         val at = t.toLongOrNull()?.let(Instant::ofEpochSecond) ?: return ok(id, "when")
-        val since = checkNotNull(key?.since()) { "no key" }
-        val e = WatchEntry(id, kind, a, at, force == "1", since)
+        val e = WatchEntry(id, kind, a, at, force == "1", takenSince(late))
         val done = lock.withLock { entries.add(e) }
         // ids and outcomes only, never an amount or the key
         log("watch entry: ${done.javaClass.simpleName}")
@@ -298,6 +299,19 @@ class WatchWrites(
             WatchLogged.Off -> ok(id, "off")
         }
     }
+
+    /**
+     * Since when an entry is logged by itself, by what the watch says of it ([late]). "1": it waited there for the key, also after
+     * this phone had made it (Garmin Connect can hold a push back for hours), and the person, who saw that, may have logged it
+     * here: never. "0": the watch had the key when it was confirmed, so whatever it waited was for the phone to be near: always.
+     * Null, a watch app that doesn't say: since this phone made the key, which is all that is known.
+     */
+    private suspend fun takenSince(late: String?): Instant =
+        when (late) {
+            null -> checkNotNull(key?.since()) { "no key" }
+            "0" -> Instant.EPOCH
+            else -> Instant.MAX
+        }
 
     private suspend fun undo(req: HttpRequest): HttpAnswer {
         val f = fields(req) ?: return BAD

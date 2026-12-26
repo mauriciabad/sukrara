@@ -4,7 +4,7 @@ kind: fix
 features: [wrist.log, wrist.mute]
 not-iphone: Garmin watches pair with the Android app only
 not-mac: a watch pairs with a phone, not with a Mac
-not-garmin: the watch app sends what is logged as it always did, only the phone never gave it the key; mutes are in watch-mutes-arrive.md
+not-garmin: the watch app's side has its own file, watch-mutes-arrive.md
 not-windows: a watch pairs with a phone, not with a PC
 ---
 - **What you log on your Garmin watch now reaches the phone.** Until now it never did: insulin and carbs logged in Sukrara on the watch, and

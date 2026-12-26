@@ -5889,8 +5889,9 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   anew. Every secret's name is read from the code by a test (`SecretNamesTest`), and the whole way, from the real store to the
   log, is `WatchSignsTest`. Until the version that brought this, no phone gave a watch its key: nothing logged or muted there ever arrived.
 - **Not logged from your watch** (`NotLogged`, `NotLoggedGroup`, `WatchTreatments`; payload README *What waited for a key*):
-  what the watch sent too late, from before this phone had its key or after a day, is never logged by itself: the person may
-  have logged it again. The watch lets it go (*Not logged: too old*), and the phone keeps up to 24: one silent notification on
+  what the watch sent too late, after waiting for this phone's key (the watch says so, `late`; of a watch app from before, what is from
+  before this phone made it) or after a day, is never logged by itself: the person may
+  have logged it again. The watch lets it go and says *Not logged*, and the phone keeps up to 24: one silent notification on
   *Unsaved treatments*' channel (*4.5u rapid insulin, 20:41 · 30g carbs, 19:10*; only the title on the lock screen) opens the
   Garmin page, whose first group lists them with their times. A tap asks *Log 4.5u rapid insulin?* (*If you already logged it on
   this phone, it would count twice*) and logs it at its own time, never twice, after *Already logged by your pen?* where a pen
@@ -6129,11 +6130,17 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   every run until the phone answers for it. *Logged* / known: gone (*Sent* for 10 min); a mismatched signature waits
   for a push with a new key; a clock answer takes the phone's time and goes again, and the entry's own time with it; *Already
   logged by your pen?* waits for the person (*Log anyway* sends it with the override, *Cancel* drops it), and the app asks it when it
-  opens if nobody was looking; too old / the phone takes no entries:
-  dropped and said; no phone: kept (*Waiting for the phone*). An entry the next push lists by id leaves the outbox
+  opens if nobody was looking; not logged (it waited for the key, is over a day old, or the phone takes no entries):
+  dropped and said (below); no phone: kept (*Waiting for the phone*). An entry the next push lists by id leaves the outbox
   even if its answer was lost. Kept while the phone is away and sent when it is back (the owner's call; one switch in
   code, `Outbox.SEND_LATE`), except what silences: *Mute* and *Remind less* say when they were pressed and leave the outbox 10
   minutes later (`MUTE_LATE_S`, #429), so no alert is silenced by an old press.
+- **Not logged** (`Outbox.LOST`, SPEC §6, #429): an entry that leaves the outbox without getting into the log is said on the watch
+  until the person has seen it, never only on the phone. The glance says *Not logged* in the high colour (the pill and the reading's time
+  give way where it doesn't fit beside them), and the app shows it over page 1 when it opens: *Not logged* (*Not logged: 3*), the newest one with its time (*4.5u rapid · 20:41*,
+  or its day), *Log what's missing on your phone* / *The phone takes no entries now*. The same screen comes at once when the person is looking.
+  An entry says whether it waited for the key that signs it (`late`, signed): what a push with a new key finds in the outbox, never what only
+  waited for the phone to be near.
 - **A new alert from the phone, on the wrist** (`Ring`, `Alerts`): the phone says what the wrist says (what rang with
   the phone locked and is still up, unseen: the phone's side above, #248); while the reading is fresh (or for no data),
   a kind that appears is announced once (again at its next ring with the phone locked, after an unlock or a swipe). The app's background shows Garmin's
@@ -6151,7 +6158,7 @@ both drawn from `app.js` on every screen class, SPEC §14). Every watch with API
   none for UP / DOWN on the two-button watches, which page and change the amount by swipe and tap): the
   glance (the value, the main metric's ring and the last treatment or second metric, the value shrinking to keep both;
   the reading's time when late, the pill, then the outbox's line: *Waiting for the phone*, *Sent*, *The phone has a
-  question* in the high colour; the value with its line and the places centred on the glance's middle, the places
+  question* and *Not logged* in the high colour; the value with its line and the places centred on the glance's middle, the places
   rising beside the value only where that line would reach under them), page 1 (the widget: clock, value between its two places, 12 h chart with the %
   column, the pill or the sensor's days; the main metric's ring always in colour, the phone's *Dimmed* is for the places
   after it), page 2 (the phone's report card; a tap on a period chip or MENU switches the period here, never saved),
@@ -6218,7 +6225,8 @@ next message from the phone or the reading's age. The field's alert dismisses as
 out); it is off until turned on in the activity's Alerts › Connect IQ; the field's *Record glucose* is switched in the
 Connect IQ app. An outbox entry leaves on the phone's answer, a mute also 10 minutes after the press; one the
 phone asks about stays until the person answers *Log anyway* or *Cancel* (BACK leaves it; the glance says *The phone has a question*,
-and opening the app asks it again). The pump's places have no input: they come
+and opening the app asks it again). *Not logged*, on the glance and over page 1 as the app opens: START, BACK or a tap on that screen, and
+both are gone; by themselves once it is logged from the phone's list (*Not logged from your watch*), where the entry stays until it is logged or removed. The pump's places have no input: they come
 with a pump linked on the phone and go when it is unlinked or its data is lost; old data is struck with its age until
 fresh data comes; the state goes at its set end or when the data turns old (the phone's next message says what
 follows). Every setting is changed back in the Connect

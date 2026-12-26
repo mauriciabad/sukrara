@@ -24,7 +24,7 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 |---|---|---|---|
 | Glance | the Sukrara watch app (glance + app + background + 4 complications) | `S.glance` | The glance |
 | App: page 1 (the widget), page 2 (numbers) | same | `S.appA`, `S.appNums` | The app |
-| One list (log kinds + mute), amount, hold to log, sending, logged, queued | same | `S.actions`, `S.logAmount`, `S.logConfirm`, `S.logSending`, `S.logDone`, `S.logQueued` | Logging |
+| One list (log kinds + mute), amount, hold to log, sending, logged, queued, not logged | same | `S.actions`, `S.logAmount`, `S.logConfirm`, `S.logSending`, `S.logDone`, `S.logQueued`, `S.logLost` | Logging |
 | Mute: lengths, muted (undo), unmute / change time | same | `S.muteLengths`, `S.muteDone`, `S.muted` | Mute |
 | Alerts: Garmin's notification, the app's alert, remind less | same | `S.wake`, `S.alert`, `S.remindDone` | Alerts |
 | Data field: whole / half / band / quarter / cap, its own alert | a separate data-field app | `S.df1` … `S.df4small` (any class: `S.dfSlot`, §14.4), `S.dfAlert` | Data field |
@@ -52,7 +52,8 @@ docs/47). No input: selecting it opens the app.
   there is one, else the second metric (dimmed). Rings carry **no period label** and a bigger number (23).
 - **Under the value**, only when needed: the reading's time when late (≥ 90 s), then Sukrara's pill, then the outbox's
   line where it fits; all in the glance's font (`FONT_GLANCE`, §14.1), the pill 1.5 caps tall. Every word of the glance
-  is in that font.
+  is in that font. ***Not logged*** (§6, the high colour) is there until the app has said it: where it doesn't fit beside them the pill gives way,
+  then the reading's time (page 1 has both), and the places rise for it. Without a value (*No reading since*, *Warming up*) only the app says it.
 - **Vertically centred** (the owner, 2026-11-23: "the metrics are not vertically centered … moved up and looks
   missaligned"): the value and its row are one block (the value's caps, 8, the row) on the content's middle, and the
   places are centred there too, the row keeping left of them; only where the row would reach under them (late and a
@@ -165,6 +166,13 @@ watch never decides it (payload `log.order`).
 - **The phone's question** (*Already logged by your pen?*) about an entry it got while nobody looked, or one left with BACK: the
   glance says *The phone has a question*, and the app asks it when it opens on page 1, until it is answered (after an alert that
   rings; never over what a notification's action or the Log complication opened it for).
+- **Not logged** (`S.logLost`, #429): what left the outbox without getting into the log (the phone answered `when` or `off`, payload
+  README *What waited for a key*; it waited too long for the outbox's room). The warning mark in the high colour, *Not logged*
+  (*Not logged: 3* when there are more), the newest one with its time in its kind's colour, and *Log what's missing on your phone*, or
+  *The phone takes no entries now*. One of over a day ago has its day instead, and no advice: nothing can be logged that far back. At
+  once when the person is looking, else the glance says *Not logged* and the app shows it over page 1 when it opens (after the
+  phone's question). It stays until a press (START, BACK, a tap), and with it the glance's line goes; that goes by itself once the
+  person has logged it from the phone's list, or it would be logged once more. No buzz, no notification: the phone has one, silent.
 
 ## 7. Mute, alerts
 
@@ -282,7 +290,8 @@ The phone tells the watches apart by the payload's `w` (push only), which the ap
 
 Waiting for the phone (§4.3) → *Open on phone* (*Look at your phone*, 5 s) / BACK; it leaves by itself on the
 phone's first message. Glance → select → the app. App page 1 ↔ page 2 (UP / DOWN, swipe); BACK leaves the app. START → the one list → a kind →
-amount → hold to log (let go: back to the amount; BACK: the list) → logged (*Undo* 10 s) or OPEN (phone away). The list's
+amount → hold to log (let go: back to the amount; BACK: the list) → logged (*Undo* 10 s), OPEN (phone away) or not logged
+(§6; at once, or the glance's *Not logged* → open the app; START, BACK or a tap: seen, gone from both). The list's
 *Mute alerts* → a length → muted (*Undo* 10 s); *Muted* → *Unmute* / *Change time* / BACK. Garmin's notification →
 open (the app's alert) / Treatment (the amount) / Remind less / Mute (toast, close) / dismiss. The app's alert → Treatment / Remind less ↔ Remind as
 usual / Mute (lengths) / BACK (the alert stays on the phone). Data field: no input; its alert dismisses as Garmin's do.
@@ -295,7 +304,9 @@ when it is unlinked, its data is lost, or (the state) when it ends; old data is 
 Decided (the owner, 2026-11-22):
 1. **Logging with the phone out of reach**: the watch keeps the entry with its own time and sends it when the phone is
    back (`S.logQueued`, "Waiting for the phone"); the phone's same-kind check runs when it arrives. That is for what is logged:
-   a mute doesn't wait (§7).
+   a mute doesn't wait (§7). And for a watch that can sign what it sends, which is every one that has had a message with the phone's key: an
+   entry that waited for that key, also with the phone at hand, isn't logged by itself (#429, payload README *What waited for a
+   key*); the phone lists it and the watch says *Not logged* (§6).
 2. **Two buzzes**: Sukrara's own alert on the watch (with its buttons); the Garmin page tells the person to switch
    Sukrara off in Garmin Connect's notifications. Watches without `showNotification` (API 5.0: Venu 2 family, Venu
    Sq 2, D2 Air X10) keep Garmin Connect's forwarded one.
@@ -498,7 +509,7 @@ rectangle's edge (`rim`, `full`):
 | Page 2 | scaled | scaled | own |
 | The list | scaled | scaled, selected row outlined | own |
 | Amount | scaled (two-button: no + / −) | scaled | own, chevron buttons |
-| Hold to log, sending, logged, queued | scaled, rim from START | scaled | rounded-rect rim from START |
+| Hold to log, sending, logged, queued, not logged | scaled, rim from START | scaled | rounded-rect rim from START |
 | Mute: lengths, muted, undo | scaled | scaled, outlines | the round ones, full width |
 | Garmin's notification | Garmin's (illustrative) | Garmin's | Garmin's (none on the Sq 2, API 5.0: §13 decided 2) |
 | The app's alert | scaled | block ink by `inkOn` | full-width buttons |

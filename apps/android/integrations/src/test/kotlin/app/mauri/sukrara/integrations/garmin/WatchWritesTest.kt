@@ -142,7 +142,9 @@ class WatchWritesTest {
             val body = c.getValue("body").jsonObject
             val id = body.getValue("id").jsonPrimitive.content
             // the signed text is the body's fields in the contract's order
-            val signed = listOf("id", "k", "a", "t", "s", "f").joinToString("|") { body.getValue(it).jsonPrimitive.content }
+            val late = body["late"]?.jsonPrimitive?.content
+            val fields = listOf("id", "k", "a", "t", "s", "f") + listOfNotNull("late".takeIf { late != null })
+            val signed = fields.joinToString("|") { body.getValue(it).jsonPrimitive.content }
             assertEquals(name, c.getValue("signed").jsonPrimitive.content, signed)
             val port = Port()
             port.outcome =
@@ -196,7 +198,9 @@ class WatchWritesTest {
                 assertEquals(name, body.getValue("a").jsonPrimitive.content, e.amount)
                 assertEquals(name, body.getValue("t").jsonPrimitive.long, e.at.epochSecond)
                 assertEquals(name, body.getValue("f").jsonPrimitive.content == "1", e.force)
-                assertEquals("$name: since when this phone takes any", since, e.since.epochSecond)
+                // the watch says whether it waited for the key; one that can't say is judged by when the phone made it
+                val taken = mapOf(null to Instant.ofEpochSecond(since), "0" to Instant.EPOCH, "1" to Instant.MAX)
+                assertEquals("$name: since when it is taken", taken.getValue(late), e.since)
                 // what the watch lets go as too old, the phone keeps
                 assertEquals(name, listOfNotNull(e.copy(at = minOf(e.at, clock.now())).takeIf { r == "when" }), port.late)
             }

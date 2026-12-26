@@ -88,7 +88,7 @@ class WatchSignsTest {
     private val alarms = mutableListOf<String>()
     private val watch = Watch()
 
-    /** A watch with today's Sukrara app: it signs with the key of the last push. */
+    /** A watch with Sukrara's app: it signs with the key of the last push. */
     private class Watch : ConnectIqPort {
         var key: String? = null
 
@@ -218,7 +218,19 @@ class WatchSignsTest {
         id: String,
         units: String,
         at: Long,
-    ) = write(WatchWrites.ENTRIES, "id" to id, "k" to "rapid", "a" to units, "t" to "$at", "s" to "$now", "f" to "0")
+        late: Boolean? = null,
+    ) = write(
+        WatchWrites.ENTRIES,
+        *listOfNotNull(
+            "id" to id,
+            "k" to "rapid",
+            "a" to units,
+            "t" to "$at",
+            "s" to "$now",
+            "f" to "0",
+            late?.let { "late" to if (it) "1" else "0" },
+        ).toTypedArray(),
+    )
 
     private fun GarminLink.mute(
         id: String,
@@ -266,6 +278,27 @@ class WatchSignsTest {
             assertTrue(entries.add(e) is WatchLogged.Known)
             assertEquals(listOf(4.5, 1.0, 2.0), stored().map { it.amount })
             assertTrue(stored().all { it.kind == TreatmentKind.RapidInsulin })
+            link.stop()
+        }
+
+    /**
+     * The key was made at 10:00 and Garmin Connect held the push back until 13:00. The dose of 12:00 said *Waiting for the phone*, so
+     * the person logged it on the phone: the watch says that it waited for the key, and it isn't logged a second time.
+     */
+    @Test
+    fun `a dose that waited for a key held back on its way isn't logged by itself`() =
+        runTest {
+            val entries = entries()
+            val link = link(entries)
+            clock.advance(Duration.ofHours(3))
+            assertEquals("when", link.rapid(OLD_DOSE, "4.5", now - 3600, late = true))
+            assertEquals("nothing counts twice", 0, stored().size)
+            assertEquals("the phone lists it", listOf(NotLogged(OLD_DOSE, "rapid", "4.5", now - 3600)), late)
+            // with the key, the wait is for the phone to be near: as ever, and so is one of before that is logged now
+            assertEquals("stored", link.rapid(uuid(7), "1", now - 2 * 3600, late = false))
+            assertEquals("stored", link.rapid(uuid(8), "2", now - 4 * 3600, late = false))
+            assertTrue("a tap logs it", entries.add(checkNotNull(late.single().entry())) is WatchLogged.Stored)
+            assertEquals(listOf(2.0, 1.0, 4.5), stored().sortedBy { it.at }.map { it.amount })
             link.stop()
         }
 
