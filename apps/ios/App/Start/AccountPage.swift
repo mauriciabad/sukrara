@@ -38,7 +38,7 @@ struct ServiceLogo: View {
         case .dexcomShare: IconTile(mark: .letter("D"), colour: .tileGreen)
         case .careLink: IconTile(mark: .letter("C"), colour: .tileBlue)
         case .nightscout: IconTile(mark: .letter("N"), colour: .tileGrey)
-        case .lanJuggluco: logo("juggluco")
+        case .lanJuggluco: IconTile(mark: .letter("J"), colour: .tileMagenta)
         }
     }
 }
