@@ -60,7 +60,8 @@ import SwiftUI
         window.setFrame(frame, display: true, animate: motion)
     }
 
-    static let width: CGFloat = 620
+    /// Every pane's button fits in Spanish too: one that doesn't is behind a » nobody opens.
+    static let width: CGFloat = 680
 
     // MARK: NSToolbarDelegate
 
