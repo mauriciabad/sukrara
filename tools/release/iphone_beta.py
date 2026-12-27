@@ -140,8 +140,12 @@ def altool(ipa, action):
     key, issuer = stores.asc_key_paths()
     require(key and issuer, "App Store Connect credentials missing")
     # Never echo the invocation or a CalledProcessError containing signing arguments.
-    result = subprocess.run(["xcrun", "altool", action, ipa, "--platform", "ios", "--api-key", stores.asc_key_id(key),
-                             "--api-issuer", issuer, "--p8-file-path", key], capture_output=True, text=True)
+    # The bundle is shared with the Mac. Before the first iOS upload, altool cannot find
+    # a platform-specific Apple ID, so resolve the universal app record explicitly.
+    app = stores.AppStoreConnect().app_id()
+    result = subprocess.run(["xcrun", "altool", action, ipa, "--platform", "ios", "--apple-id", app,
+                             "--api-key", stores.asc_key_id(key), "--api-issuer", issuer, "--p8-file-path", key],
+                            capture_output=True, text=True)
     if result.returncode:
         message = (result.stdout + result.stderr).replace(key, "[key]").replace(stores.asc_key_id(key), "[id]")
         raise SystemExit(message.replace(issuer, "[issuer]")[-3000:])
