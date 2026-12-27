@@ -272,7 +272,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   does: follows a phone by invite or Bluetooth nearby, or reads LibreLinkUp, Dexcom Share, Nightscout, MiniMed CareLink or Juggluco on the home
   network by itself; the same alarms and sounds, a very low until you answer; treatments, the glucose report, the pump. It opens again by itself
   after a crash or a hang, and says when it may have stopped. A PC that sleeps, is off or waits for you to sign in alerts nobody. No source has
-  been tried with a real account on Windows yet. Its widgets are for the Microsoft Store's version, in preparation.
+  been tried with a real account on Windows yet. The version from the Microsoft Store also has widgets for Windows' Widgets board.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
   Forerunner 570, Descent Mk3i 43 mm …), with four fields of your choice: time in range, your last treatment or anything the watch
   has (steps, heart rate, weather, sleep, training…).
@@ -424,7 +424,8 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
   bar (no Dock icon). Or with Homebrew: `brew install --cask mauriciabad/tap/sukrara`. Either way Sukrara then
   updates itself (the cask says `auto_updates`, so `brew upgrade` leaves it to the app; `brew upgrade --greedy` still
   works).
-- **Windows** (Windows 10 1809+ and 11): from [its page](https://sukrara.mauri.app/windows/), once its first version is there:
+- **Windows** (Windows 10 1809+ and 11): from the [Microsoft Store](https://apps.microsoft.com/detail/9PN0TSV57CZR) on Windows 11 24H2 or newer, which also updates it; or, on any of them,
+  from [its page](https://sukrara.mauri.app/windows/):
   `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon. It needs no administrator. It has no certificate
   that Windows knows, so Windows asks first; the page says what to press, and what it does. Sukrara then updates itself: once a day it looks for
   a new version, signed by Sukrara and checked before it installs, and asks before it restarts for it

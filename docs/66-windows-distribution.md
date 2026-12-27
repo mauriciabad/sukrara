@@ -394,6 +394,9 @@ All of it was, in an installed package on the owner's PC (Windows 11, 26300), so
 
 ### The day it is public
 
+**It has been public since 27 December 2026** (1.1.6.0; private audience from the evening before). The website, the privacy policy and the list of features say so since that day; the greyed
+widget rows and the change file come with the next version of Windows (#445).
+
 Until then nothing speaks of it as if people could get it. That day, in one change:
 
 - `IN_THE_MICROSOFT_STORE` in `website/src/lib/windows.ts`: the website's pages have their words ready behind it;
