@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * How to get one app: the newest release's file, downloaded straight from GitHub (looked up at build time,
- * lib/release.ts), the stores (Google Play and F-Droid / the Mac App Store), the other ways in (Obtainium / Homebrew,
+ * lib/release.ts), the stores (Google Play and F-Droid / the Mac App Store / the Microsoft Store), the other ways in (Obtainium / Homebrew,
  * GitHub), all in the page's language where they have one, and how to check the file is Sukrara's: the signing
  * certificate (Android) or the Developer ID and notarization (Mac), the file's SHA-256 as GitHub recorded it, GitHub's
  * own check of an immutable release, and the same file on GitHub.
@@ -22,9 +22,9 @@ import googlePlayEs from '../assets/badges/google-play-es.png';
 import appStoreEn from '../assets/badges/mac-app-store-black-en.svg?url';
 import appStoreEs from '../assets/badges/mac-app-store-black-es.svg?url';
 import { latestRelease, megabytes } from '../lib/release';
+import { IN_THE_MICROSOFT_STORE } from '../lib/windows';
 import { APPLICATION_ID, GITHUB, HOMEBREW, HOMEBREW_HOME, OBTAINIUM, REPO, SIGNING, STORES } from '../site';
 import ConnectIqBadge from './ConnectIqBadge.astro';
-import DsIcon from './DsIcon.astro';
 import Logo from './Logo.astro';
 
 interface Props {
@@ -55,7 +55,7 @@ const explains = app === 'windows' && heading;
 /** Windows' installer for ARM processors. */
 const arm = app === 'windows' && !heading ? release.files?.[1] : undefined;
 /** The platform's mark. */
-const logo = ({ android: 'android', mac: 'apple', windows: 'windows', garmin: 'garmin', pebble: undefined } as const)[app];
+const logo = ({ android: 'android', mac: 'apple', windows: 'windows', garmin: 'garmin', pebble: 'pebble' } as const)[app];
 const prefix = lang === 'es' ? '/es' : '';
 /** The watch page's Get it, and where to see it at work (their anchors in each language). */
 const watchGet = `${prefix}/${watch}/#${lang === 'es' ? 'descarga' : 'get-it'}`;
@@ -72,7 +72,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 		{
 			heading && (
 				<p class="sk-download__heading">
-					{logo ? <Logo name={logo} size="2rem" /> : <DsIcon name="watch" size="2rem" />}
+					<Logo name={logo} size="2rem" />
 					<span>
 						<strong>{t(`site.nav.${app}`)}</strong>
 						<small>{t(`site.req.${app}`)}</small>
@@ -84,7 +84,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 			watch ? (
 				<>
 					<a class="sk-download__button" href={watchGet}>
-						{logo ? <Logo name={logo} size="1.75rem" /> : <DsIcon name="watch" size="1.75rem" />}
+						<Logo name={logo} size="1.75rem" />
 						<span>
 							<strong>{t(`site.${watch}.button`)}</strong>
 							<small>{t(`site.${watch}.store`)}</small>
@@ -215,6 +215,27 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 								</button>
 								<a class="sk-badge__note" href={HOMEBREW_HOME(lang)}>
 									{t('site.brew.get')}
+								</a>
+							</li>
+						)
+					}
+					{
+						app === 'windows' && IN_THE_MICROSOFT_STORE && (
+							<li>
+								<a class="sk-badge" href={STORES.microsoft(lang)}>
+									<svg viewBox="0 0 21 21" width="1.3rem" height="1.3rem" aria-hidden="true">
+										<path fill="#f25022" d="M0 0h10v10H0z" />
+										<path fill="#7fba00" d="M11 0h10v10H11z" />
+										<path fill="#00a4ef" d="M0 11h10v10H0z" />
+										<path fill="#ffb900" d="M11 11h10v10H11z" />
+									</svg>
+									<span>
+										<small>{t('site.badge.microsoft')}</small>
+										<strong>Microsoft Store</strong>
+									</span>
+								</a>
+								<a class="sk-badge__note" href={`${prefix}/windows/#store`}>
+									{t('site.store.microsoftNeeds')}
 								</a>
 							</li>
 						)

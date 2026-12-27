@@ -37,6 +37,8 @@ export const STORES = {
 	play: (lang: string) => `https://play.google.com/store/apps/details?id=${brand.applicationId}&hl=${lang}`,
 	/** App Store Connect app id 6833533014 (docs/20-publishing.md › Mac App Store). */
 	appStore: (lang: string) => `https://apps.apple.com/${lang === 'es' ? 'es' : 'us'}/app/sukrara/id6833533014?mt=12`,
+	/** The Microsoft Store, product 9PN0TSV57CZR (docs/66). */
+	microsoft: (lang: string) => `https://apps.microsoft.com/detail/9PN0TSV57CZR?hl=${lang === 'es' ? 'es-es' : 'en-us'}`,
 	/** F-Droid's main repository (docs/20-publishing.md, #191). */
 	fdroid: (lang: string) => `https://f-droid.org/${lang}/packages/${brand.applicationId}/`,
 	/** One of Sukrara's Garmin apps' Connect IQ store listing ([CONNECT_IQ_STORE]; docs/20-publishing.md › Connect IQ). */
