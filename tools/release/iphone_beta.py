@@ -114,11 +114,14 @@ def gate(out, revision):
     version = inspect(sim, build, False)
     smoke(sim)
     archive = out / "Sukrara.xcarchive"
-    run(*args, "-destination", "generic/platform=iOS", "CODE_SIGN_STYLE=Manual",
+    # Swift package resource bundles do not inherit the app target's team in a manual archive.
+    team, = (line.split("=", 1)[1].strip() for line in (IOS / "Config/Shared.xcconfig").read_text().splitlines()
+             if line.startswith("DEVELOPMENT_TEAM ="))
+    run(*args, "-destination", "generic/platform=iOS", "DEVELOPMENT_TEAM=" + team, "CODE_SIGN_STYLE=Manual",
         "CODE_SIGN_IDENTITY=Apple Distribution", "SUKRARA_APP_PROFILE=" + PROFILES[BUNDLE],
         "SUKRARA_WIDGET_PROFILE=" + PROFILES[BUNDLE + ".widget"], "-archivePath", archive, "archive")
     export = out / "ExportOptions.plist"
-    export.write_bytes(plistlib.dumps(dict(method="app-store-connect", signingStyle="manual",
+    export.write_bytes(plistlib.dumps(dict(method="app-store-connect", teamID=team, signingStyle="manual",
                                            manageAppVersionAndBuildNumber=False, provisioningProfiles=PROFILES,
                                            signingCertificate="Apple Distribution", destination="export")))
     run("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", out / "export",
