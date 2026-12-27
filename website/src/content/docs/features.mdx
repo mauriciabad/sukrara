@@ -242,4 +242,19 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="public" title="English and Spanish">With your clock and number format.</FeatureTile>
 </FeatureGrid>
 
-Sukrara for iPhone is in development.
+## iPhone
+
+**Testing by invitation only through TestFlight.** Requires iOS 26.1 or later.
+
+<FeatureGrid>
+  <FeatureTile icon="smartphone" title="FreeStyle Libre 3">Scan a new sensor or one you already wear. The iPhone receives readings over Bluetooth even while locked. It can't yet take over sensors started with Libre by Abbott 1.4 or later.</FeatureTile>
+  <FeatureTile icon="widgets" title="Glucose at a glance">Home Screen and Lock Screen widgets and a Live Activity. In Edit Widget, you can switch from the iOS background to Sukrara’s own.</FeatureTile>
+  <FeatureTile icon="settings" title="Alarms in silent mode">Allow alarms. During setup, choose Ring Like an Alarm for lows and turn on High too. Change either later in Settings › Alerts.</FeatureTile>
+  <FeatureTile icon="cloud" title="LibreView">Confirm each dose when you log it. To send readings and doses, choose what to share and sign in under Settings › Share with Apps › LibreView. Turn uploads off there too.</FeatureTile>
+</FeatureGrid>
+
+**Before scanning**, set up an independent second alarm. While Sukrara reads the sensor, the Libre app gets no readings and gives no alarms. We haven't yet tested a whole night with the iPhone locked.
+
+In TestFlight, open Sukrara and turn off automatic updates. After each update nothing rings until you open Sukrara. Each build stops working 90 days after upload.
+
+This test leaves out the Apple Watch app, Apple Health, NFC pen reading and asking Siri for glucose. [What data is sent and how to stop it](/privacy/#sukrara-for-iphone).
