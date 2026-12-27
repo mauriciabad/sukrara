@@ -51,26 +51,6 @@
         }
       }
     },
-    "Automatic" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automática"
-          }
-        }
-      }
-    },
-    "Dark" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oscura"
-          }
-        }
-      }
-    },
     "Glucose and graph" : {
       "localizations" : {
         "es" : {
@@ -107,16 +87,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En rango"
-          }
-        }
-      }
-    },
-    "Light" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clara"
           }
         }
       }
@@ -287,6 +257,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu glucosa, su tendencia, el tiempo en rango y las últimas horas."
+          }
+        }
+      }
+    },
+    "iOS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS"
+          }
+        }
+      }
+    },
+    "Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara"
+          }
+        }
+      }
+    },
+    "Sukrara Light" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara claro"
+          }
+        }
+      }
+    },
+    "Sukrara Dark" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara oscuro"
           }
         }
       }

@@ -1,0 +1,11 @@
+Antes de empezar, prepara una segunda alarma que funcione sin depender de Sukrara. Aún no hemos comprobado una noche entera con el iPhone bloqueado. Mientras Sukrara lee el sensor, la app de Libre no recibe lecturas ni emite alarmas.
+
+En TestFlight, toca Sukrara y desactiva Actualizaciones automáticas en Información de la app. Después de cada actualización no sonará ninguna alarma hasta que abras Sukrara. Ábrela enseguida y comprueba que llega una lectura nueva. Cada versión deja de funcionar 90 días después de que se suba. Consulta en TestFlight cuántos días quedan.
+
+Elige tu propia glucosa y que Sukrara lea el sensor. Para que las alarmas suenen en silencio, elige que las bajas suenen como una alarma, activa también las altas y permite las alarmas, las notificaciones y Bluetooth. Revisa los niveles y prueba la alarma en Ajustes. Una prueba corta no garantiza que funcione toda la noche.
+
+Escanea tu FreeStyle Libre 3. Usa la cuenta de LibreView con la que lo iniciaste o, si es nuevo, la que quieras usar. Todavía no se pueden leer sensores iniciados con Libre by Abbott 1.4 o posterior. Si cancelas o falla el escaneo, vuelve a activar Bluetooth para la app anterior y comprueba sus lecturas y alarmas.
+
+Para enviar lecturas y dosis, abre Ajustes › Compartir con apps › LibreView. Elige qué enviar, activa la subida e inicia sesión. Confirma cada dosis una sola vez. Comprueba que las lecturas y las dosis llegan a LibreView. Desactiva la subida en esa pantalla para dejar de enviar datos. Cierra sesión para borrar las credenciales guardadas.
+
+Avísanos si faltan datos, se duplican o se retrasan las alarmas. No incluyas datos personales de salud en tus comentarios. No bases las decisiones sobre tu tratamiento en esta versión de prueba.

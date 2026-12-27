@@ -54,6 +54,7 @@ struct GlucoseAndGraphWidget: Widget {
             kind: SukraraIDs.WidgetKind.combined, intent: GlucoseAndGraphChoices.self,
             provider: GlucoseProvider<GlucoseAndGraphChoices>()
         ) { GlucoseWidgetView(widget: .both, entry: $0) }
+        .contentMarginsDisabled()
         .configurationDisplayName("Glucose and graph")
         .description("Your glucose, its trend, time in range and the last hours.")
         .supportedFamilies(
@@ -67,6 +68,7 @@ struct GlucoseOnlyWidget: Widget {
             kind: SukraraIDs.WidgetKind.value, intent: GlucoseOnlyChoices.self,
             provider: GlucoseProvider<GlucoseOnlyChoices>()
         ) { GlucoseWidgetView(widget: .value, entry: $0) }
+        .contentMarginsDisabled()
         .configurationDisplayName("Glucose only")
         .description("Your glucose, its trend and time in range.")
         .supportedFamilies([
@@ -81,6 +83,7 @@ struct GraphOnlyWidget: Widget {
             kind: SukraraIDs.WidgetKind.graph, intent: GraphOnlyChoices.self,
             provider: GlucoseProvider<GraphOnlyChoices>()
         ) { GlucoseWidgetView(widget: .graph, entry: $0) }
+        .contentMarginsDisabled()
         .configurationDisplayName("Graph only")
         .description("The last hours, without your glucose value.")
         .supportedFamilies(
@@ -110,6 +113,14 @@ struct GlucoseWidgetView: View {
         return entry.ground.isDark ?? (scheme == .dark)
     }
 
+    /// Leave room at the rounded corners without adding WidgetKit margins to the card's own.
+    private var inset: CGFloat {
+        switch family {
+        case .accessoryInline, .accessoryCircular, .accessoryRectangular: 0
+        default: hasGround ? 8 : 0
+        }
+    }
+
     var body: some View {
         Group {
             if let snapshot = entry.snapshot {
@@ -122,7 +133,14 @@ struct GlucoseWidgetView: View {
                 NoGlucose(family: family).environment(\.colorScheme, isDark ? .dark : .light)
             }
         }
-        .containerBackground(for: .widget) { Color(cgColor: GlucoseCard.widgetBackground(dark: isDark)) }
+        .padding(inset)
+        .containerBackground(for: .widget) {
+            if entry.ground == .automatic || renderingMode != .fullColor {
+                Color(uiColor: .systemBackground)
+            } else {
+                Color(cgColor: GlucoseCard.widgetBackground(dark: isDark))
+            }
+        }
         // without a link the app hears nothing of the tap, and it answers a very low for the followers
         .widgetURL(URL(string: SukraraIDs.Link.panel))
     }

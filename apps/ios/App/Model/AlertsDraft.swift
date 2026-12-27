@@ -75,12 +75,13 @@ final class AlertsDraft {
         change(to: last.rules, by: last.by)
     }
 
-    /// What the first start's page keeps: whether a low rings like an alarm, and its two switches. Nothing else is as the page
+    /// What the first start's page keeps: whether a low rings like an alarm, and the other alarm switches. Nothing else is as the page
     /// took it when it opened: the followed person's night came or changed since, also by an answer given here before.
     func answered(low rings: Bool) -> AlertSettings {
         var rules = model.alerts.rules
         for kind in Quieter.kinds { rules[kind].alarm = held[kind].alarm }
         rules[.low].alarm = rings
+        rules[.high].alarm = held[.high].alarm
         return rules
     }
 

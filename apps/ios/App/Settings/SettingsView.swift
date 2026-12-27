@@ -95,9 +95,9 @@ private struct SettingsRows: View {
         ForEach(found) { one in
             let label = SettingsRowLabel(found: one)
             if !areHere {
-                label.opacity(0.45).greyed(.notYet)
+                label.greyedRow(.notYet, says: Greyed.notYet.reason)
             } else if let why = one.row.page == .report ? Greyed.noReadings(model) : one.row.why {
-                label.opacity(0.45).greyed(why)
+                label.greyedRow(why, says: why.reason)
             } else if let page = one.row.page {
                 NavigationLink(value: page) { label }
             } else {

@@ -24,6 +24,9 @@ extension Words {
         case .signInAgain: return String(localized: "needs you to sign in again")
         case .otherDevice: return String(localized: "another device uploads to this account")
         case .sent:
+            if facts.refusesTreatments && facts.sends.treatments {
+                return String(localized: "LibreView refused the latest treatments. Don't log the dose again.")
+            }
             guard let at = facts.at else { return String(localized: "nothing sent yet") }
             return calendar.isDate(at, inSameDayAs: now)
                 ? String(localized: "last sent at \(Clock.time(at))")
@@ -69,9 +72,7 @@ extension Words {
                         "The Libre app sends your glucose. Beside it, Sukrara can send your insulin, carbs and notes from the moment you turn this on."
                     )
                 } else {
-                    .sending(
-                        "Your clinic sees your glucose, insulin, carbs and notes there, as the Libre app sends them. They are sent from the moment you turn this on."
-                    )
+                    "Choose what to send. Only selected data is sent from the moment you turn this on."
                 }
             return [lock.map(Self.lock), what].compactMap { $0.map { String(localized: $0) } }
                 .joined(separator: "\n\n")

@@ -56,6 +56,12 @@ private struct SilentLow: View {
             }
             .sensoryFeedback(.selection, trigger: rings)
             Section {
+                let high = AlertControl.alarm(.high, atNight: false)
+                Toggle(isOn: draft.rules(by: high)[.high].alarm) {
+                    Text(verbatim: Words.alert(.high))
+                    Text(verbatim: Words.level(.high, rules[.high].threshold, unit))
+                }
+                .asksFirst(draft, at: high)
                 Toggle(isOn: draft.rules(by: veryLow)[.veryLow].alarm) {
                     Text(verbatim: Words.alert(.veryLow))
                     Text(verbatim: Words.level(.veryLow, rules[.veryLow].threshold, unit))

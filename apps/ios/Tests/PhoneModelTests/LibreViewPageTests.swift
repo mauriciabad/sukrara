@@ -130,7 +130,10 @@ import Testing
     @Test func refusedTreatmentsAreSaid() {
         #expect(Words.treatmentsLine(facts(.notTaken))?.contains("once you add or change one") == true)
         #expect(Words.treatmentsLine(facts(.sent)) == nil)
-        #expect(Words.upload(facts(.notTaken), now: now)?.hasPrefix("last sent at ") == true, "glucose goes on")
+        #expect(
+            Words.upload(facts(.notTaken), now: now)
+                == "LibreView refused the latest treatments. Don't log the dose again.")
+        #expect(Words.upload(facts(.sent), now: now)?.hasPrefix("last sent at ") == true)
     }
 
     // MARK: What it asks for

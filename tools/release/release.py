@@ -60,7 +60,8 @@ failure with what's done and what's left (resume with --from <step>; every step 
   play           android: the play bundle on Google Play's internal and production tracks with the en-US / es-ES
                  notes (Android Publisher API; managed publishing is off, so production goes live once Google
                  approves it)
-  testflight     mac: the App Store pkg the gate built and validated (built once by mac-appstore.sh if it's missing,
+  testflight     iphone: private beta only (iphone --testflight DIR, see apps/ios/README.md).
+                 mac: the App Store pkg the gate built and validated (built once by mac-appstore.sh if it's missing,
                  e.g. --from testflight in a fresh checkout), its version and build number checked, uploaded by
                  mac-appstore.sh --upload; then App Store Connect processes the build (export compliance: summary)
   appstore       mac: the App Store version: created (or the editable one reused), the build attached, What's New from
@@ -1428,6 +1429,8 @@ def overview(rel_apps, current, changes):
 def parser():
     p = argparse.ArgumentParser(description="Releases the apps that changed, each with its own version (docs/48).")
     p.add_argument("apps", nargs="*", help="app ids of contracts/apps/apps.json, each optionally =<version>")
+    p.add_argument("--testflight", metavar="DIR", help="iphone only: private beta folder outside the repo. "
+                   "--until gate builds and validates, --from testflight uploads that build for beta review")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--from", dest="start", choices=["preconditions"] + RESUMABLE, default=STEPS[0])
     p.add_argument("--until", choices=STEPS[2:-1], help="stop after this step: gate builds and tests everything here "
@@ -1445,6 +1448,12 @@ def skipped_note(step, releases):
 
 def main(argv):
     a = parser().parse_args(argv)
+    if a.testflight:
+        if (a.apps != ["iphone"] or a.skip or a.start not in ("preconditions", "testflight")
+                or a.until not in (None, "gate") or (a.until and a.start == "testflight")):
+            sys.exit("use iphone --testflight DIR [--until gate | --from testflight] [--dry-run]")
+        import iphone_beta
+        return iphone_beta.release(a.testflight, a.start, a.until, a.dry_run)
     with open(os.path.join(ROOT, versions.REGISTRY), encoding="utf-8") as f:
         registry = versions.load_apps(f.read())
     current = {}

@@ -234,7 +234,7 @@ struct SettingsFacts: Equatable {
         case .mayNotRing: "Alerts may not ring"
         case .mayNotShow: "Alerts sound, but don't show"
         case .whileOpen: "Alerts come only while Sukrara is open"
-        case .all: "Everything alerts need is on"
+        case .all: "iPhone permissions are on"
         }
     }
 

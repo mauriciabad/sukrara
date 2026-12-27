@@ -72,15 +72,11 @@ struct WidgetPicture: View {
             let room = GlucoseCard.overflowRoom
             let area = (geo.size.width + 2 * room) * (geo.size.height + 2 * room)
             let scale = min(place.scale, (Self.mostPixels / max(area, 1)).squareRoot())
-            // on no ground of its own it stands on the car's or the screen's
-            let image =
-                place.isBare && !place.isOneInk
-                ? GlucoseCard.image(
-                    surface: widget.surface, size: geo.size, config: shown.config, data: data, unit: shown.unit,
-                    dark: place.isDark, scale: scale, overflow: room)
-                : GlucoseCard.widgetImage(
-                    surface: widget.surface, size: geo.size, config: shown.config, data: data, unit: shown.unit,
-                    dark: place.isDark, tinted: place.isOneInk, scale: scale, overflow: room)
+            // Only WidgetKit paints the background. The desktop renderer deliberately fills its
+            // entire bitmap, which shows up as a second, square card inside iOS's rounded corners.
+            let image = GlucoseCard.image(
+                surface: widget.surface, size: geo.size, config: shown.config, data: data, unit: shown.unit,
+                dark: place.isDark, tinted: place.isOneInk, scale: scale, overflow: room)
             if let image {
                 Image(decorative: image, scale: scale)
                     .renderingMode(place.isOneInk ? .template : .original)

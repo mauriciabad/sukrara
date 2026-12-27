@@ -25,7 +25,7 @@ struct ChangeSourceFlow: View {
 
     init(start: Start, path: [StartStep] = []) {
         self.start = start
-        self.path = start == .sensor ? [.sensor(.scan(atOnce: true))] : path
+        self.path = start == .sensor ? [.sensor(.scan)] : path
     }
 
     var body: some View {
@@ -84,8 +84,8 @@ struct ChangeSourceFlow: View {
         case .account(let kind, let whose): AccountPage(kind: kind, whose: whose) { dismiss() }
         case .permissions:
             PermissionsPage(
-                refused: { path.append(.permissionsOff) }, goOn: { path.append(.sensor(.scan(atOnce: true))) })
-        case .permissionsOff: PermissionsOffPage { path.append(.sensor(.scan(atOnce: true))) }
+                refused: { path.append(.permissionsOff) }, goOn: { path.append(.sensor(.scan)) })
+        case .permissionsOff: PermissionsOffPage { path.append(.sensor(.scan)) }
         case .sensor(let step):
             SensorStepPage(step: step) { answer in
                 switch answer {
@@ -105,7 +105,7 @@ struct ChangeSourceFlow: View {
         if isPaired {
             dismiss()
         } else {
-            path.append(model.phone.bluetooth == .notAsked ? .permissions : .sensor(.scan(atOnce: true)))
+            path.append(model.phone.bluetooth == .notAsked ? .permissions : .sensor(.scan))
         }
     }
 }

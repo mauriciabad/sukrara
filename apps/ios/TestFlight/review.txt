@@ -1,0 +1,5 @@
+This invitation-only iPhone beta displays readings from a compatible external sensor and records entries the tester confirms. It does not measure glucose itself, give dosing advice or control a pump. It is not a medical device or a substitute for the manufacturer's alarms.
+
+No Sukrara account is required. In English, choose Yours, then Sukrara reads your sensor. Review the low and high alarm choices, permissions and scan instructions. You can go back without scanning. A physical FreeStyle Libre 3 and the wearer's own LibreView account are required for live readings. No patient account or simulated glucose is included.
+
+Bluetooth central mode receives readings while locked. AlarmKit is used for alerts the user chooses to hear through silent mode and Focus. Optional LibreView uploads require separate consent under Settings, Share with Apps, LibreView. The tester can stop uploads and sign out there. Sensor handover interrupts the Libre app's readings and alarms. Testers are instructed to use independent backup alarms.

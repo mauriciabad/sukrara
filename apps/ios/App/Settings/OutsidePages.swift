@@ -241,6 +241,17 @@ struct WidgetsView: View {
                 }
                 if let snapshot {
                     Section {
+                        WidgetBackgrounds(snapshot: snapshot, now: now)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    } header: {
+                        Text("Appearance")
+                    } footer: {
+                        Text(
+                            "In Edit Widget, choose iOS or Sukrara under Appearance. When the Home Screen is tinted or clear, iOS chooses the colours."
+                        )
+                    }
+                    Section {
                         LockWidgets(snapshot: snapshot, now: now)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
@@ -310,12 +321,9 @@ private struct HomeWidgets: View {
                             widget: widget, snapshot: snapshot, date: now,
                             place: WidgetPlace(isDark: scheme == .dark, scale: scale)
                         )
-                        .frame(width: 126, height: 126)
-                        .padding(16)
-                        .background(
-                            Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark))
-                        )
-                        // the picture has a ground of its own, past its edges
+                        .frame(width: 142, height: 142)
+                        .padding(8)
+                        .background(Color(uiColor: .systemBackground))
                         .clipShape(.rect(cornerRadius: 26))
                         Text(widget.name).font(.caption).foregroundStyle(.secondary)
                     }
@@ -324,6 +332,40 @@ private struct HomeWidgets: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+    }
+}
+
+/// Preview the same live card on each available background, without a second settings store.
+private struct WidgetBackgrounds: View {
+    let snapshot: WidgetSnapshot
+    let now: Date
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 14) {
+                tile("iOS", dark: scheme == .dark, system: true)
+                tile("Sukrara", dark: scheme == .dark)
+                tile("Sukrara Light", dark: false)
+                tile("Sukrara Dark", dark: true)
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func tile(_ title: LocalizedStringKey, dark: Bool, system: Bool = false) -> some View {
+        VStack(spacing: 6) {
+            WidgetPicture(widget: .both, snapshot: snapshot, date: now, place: WidgetPlace(isDark: dark, scale: scale))
+                .frame(width: 142, height: 142)
+                .padding(8)
+                .background(
+                    system
+                        ? Color(uiColor: .systemBackground) : Color(cgColor: GlucoseCard.widgetBackground(dark: dark))
+                )
+                .clipShape(.rect(cornerRadius: 26))
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 

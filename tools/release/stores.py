@@ -295,10 +295,10 @@ class AppStoreConnect:
             raise RuntimeError("App Store Connect has no app %s" % bundle_id)
         return apps[0]["id"]
 
-    def builds(self, app_id, version=None, build=None, limit=10):
+    def builds(self, app_id, version=None, build=None, limit=10, platform="MAC_OS"):
         """The app's builds, newest upload first: [{id, version (CFBundleVersion), marketing version, processingState,
         usesNonExemptEncryption, uploadedDate, expired}]."""
-        params = {"filter[app]": app_id, "sort": "-uploadedDate", "limit": str(limit), "include": "preReleaseVersion",
+        params = {"filter[app]": app_id, "filter[preReleaseVersion.platform]": platform, "sort": "-uploadedDate", "limit": str(limit), "include": "preReleaseVersion",
                   "fields[builds]": "version,processingState,usesNonExemptEncryption,uploadedDate,expired,preReleaseVersion",
                   "fields[preReleaseVersions]": "version,platform"}
         if version:

@@ -821,7 +821,7 @@ nonisolated enum Words {
         case (.scan, .otherAccount):
             String(
                 localized:
-                    "It was started with another LibreView account, or by the app Libre by Abbott 1.4 or newer, which Sukrara can't take over yet. Nothing changed: what reads it now goes on. If it was another account, scan again and sign in with that one."
+                    "Use the LibreView account that started the sensor. Sukrara can't take over sensors started by Libre by Abbott 1.4 or later. Turn Bluetooth back on for the previous app and check its readings and alarms."
             )
         case (.signIn, .terms):
             String(localized: "LibreView has new terms. Accept them in the Libre or LibreLinkUp app, then try again.")

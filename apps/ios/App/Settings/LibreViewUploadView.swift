@@ -27,7 +27,8 @@ struct LibreViewUploadView: View {
                     if let need = facts.need { needed(need, facts.beside) }
                     if let from = facts.offer { earlier(from, now) }
                     theSwitch(facts, now)
-                    if facts.isOn, facts.lock(model.source) == nil { choice(facts) }
+                    choice(facts)
+                        .greyed(why(facts.lock(model.source)))
                     if let email = facts.email { account(facts, email) }
                 }
             }
@@ -97,9 +98,16 @@ struct LibreViewUploadView: View {
             }
             // off it can always be turned
             .greyed(facts.isOn ? nil : why(facts.lock(model.source)))
-            if facts.isOn { interval(facts) }
+            interval(facts).greyed(why(facts.lock(model.source)))
         } footer: {
-            if let note = Words.uploadNote(facts, model.source, now: now) { Text(verbatim: note) }
+            VStack(alignment: .leading, spacing: 6) {
+                if let note = Words.uploadNote(facts, model.source, now: now) { Text(verbatim: note) }
+                if facts.isOn || facts.email != nil {
+                    Text(
+                        "Switch off to stop uploads. Sign out to remove the saved login. Neither stops sensor readings."
+                    )
+                }
+            }
         }
     }
 
@@ -261,15 +269,34 @@ struct LibreViewSignInPage: View {
     var body: some View {
         StartPage(
             title: Text("Sign in to LibreView"),
-            line: Text("With the account of your Libre app, so your clinic finds everything in one place.")
+            line: Text(
+                "Signing in starts uploads to LibreView. The data you selected can be seen by clinics linked to your account."
+            )
         ) {
+            if let facts = model.libreView {
+                Section {
+                    if facts.readsSensor && facts.sends.glucose {
+                        Label("Glucose", systemImage: "checkmark")
+                    }
+                    if facts.sends.treatments {
+                        Label {
+                            Text(.sending("Insulin, Carbs and Notes"))
+                        } icon: {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                    if !facts.sendsSomething { Text("No data selected") }
+                } header: {
+                    Text(.sending("What Is Sent"))
+                }
+            }
             Section {
-                EmailAndPassword(email: $email, password: $password, done: signIn)
+                EmailAndPassword(email: $email, password: $password)
             } footer: {
                 Text("Sent only to \("LibreView"), and kept on this phone.")
             }
         } buttons: {
-            Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
+            Button(action: signIn) { MainLabel(title: "Sign In and Upload", isWorking: work.isRunning) }
                 .mainButton()
                 .greyed(.unless(isFilled, "Type the email and the password"))
         }

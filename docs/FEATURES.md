@@ -6648,12 +6648,9 @@ IQ app. TalkBack / VoiceOver: the watch's own screen reader isn't offered by Gar
 
 ## First-run setup (iPhone)
 
-**Sukrara for iPhone is in development and can't be downloaded.** The sections marked *(iPhone)* say what `apps/ios` does today,
-and what of it nobody has seen working yet. **Not there** of what Android or the Mac has: sharing with followers, sensors other
-than the Libre 3, CareLink, insulin pens, pages for the pump, the report, import, export and backup, uploads,
-watches, reading aloud, Bluetooth between phones. The alert rules, the glucose card and the network
-sources are the Mac's own packages: what the sections above say of them holds here and isn't repeated. English and Spanish, iOS
-26.1 or newer, upright only.
+**Testing by invitation on iPhone**, in English and Spanish, iOS 26.1 or later, portrait only. The first TestFlight build focuses on
+the Libre 3, alarms and optional LibreView upload. No Apple Watch app, Apple Health, NFC pen reader or glucose questions for Siri.
+The shared glucose card and alert rules are the Mac's. The sections below distinguish implemented features from hardware tests.
 
 - **One question a page** (`StartView`), with iOS's own way back: whose glucose, where from, silent mode, permissions, and with a
   sensor the scan and the levels, which nobody else is shown.
@@ -6661,7 +6658,7 @@ sources are the Mac's own packages: what the sections above say of them holds he
   [Juggluco](#juggluco-on-this-network-iphone) or *Another Sukrara* (your other phone); MiniMed CareLink is greyed, *Not in this version yet*. *Someone else's*: their invite, or one of
   the same accounts.
 - ***Should a low ring in silent mode too?***: *Ring Like an Alarm* or *Stay Silent*, neither picked beforehand; *Continue* is
-  greyed until one is. Very low and No Readings have a switch each, on from the start. The unit is chosen here.
+  greyed until one is. Very Low and No Readings start on. High has its own switch, off by default. The unit is chosen here.
 - ***Let alerts reach you***: what iOS is about to ask (notifications, alarms, Bluetooth for a sensor), then iOS's own questions.
   After a refusal a page says what is off and what that means. The alarm question itself hasn't been seen: the simulator refuses
   alarms without asking.
@@ -6997,7 +6994,9 @@ Settings › Share with Apps › LibreView (`apps/ios/App/Settings/LibreViewUplo
 iPhone, or whose own glucose comes from LibreLinkUp. It is Android's own uploader ([LibreView upload](#libreview-upload)), its Kotlin files
 compiled for the iPhone (`LibreViewSending`, `KotlinLibreView`), handed the sensor's words and the log by the hub (`LiveLibreView`,
 `LibreViewLog`). **Not yet tried on a real iPhone or with a real account**: only against made-up LibreViews. Whether a build speaks with
-the real one is one flag, `SUKRARA_LIBREVIEW` in `Config/App.xcconfig`, now `NO`: the row is greyed (*Not in this version yet*).
+the real one is one flag, `SUKRARA_LIBREVIEW` in `Config/App.xcconfig`, explicitly YES for TestFlight. The simulator never sends to it.
+Choose categories and frequency before enabling uploads. *Sign In and Upload* names the selected data above the credentials.
+A refused dose takes priority over the last successful upload time. Turning off stops uploads without stopping sensor readings.
 
 - **What goes up**, each part from the moment it is chosen (*What Is Sent*: *Glucose*, *Insulin, Carbs and Notes*, both on at first): the
   sensor's own 5-minute values and its live one, by their own numbers (over 400 too, none for a *Low*), and the sensor's start; never
@@ -7090,7 +7089,8 @@ made-up sensor on the simulator**.
   LibreView once and aren't kept, the account's id is.
 - **Take over** a running one: a page says how to turn off Bluetooth for the Libre app here, or on the other phone, for no app can
   stop another; then *Take Over the Sensor*. **Once the account is known a scan takes a running sensor at once**, without that
-  page. The pages say that what read it before then rings no alerts, and to scan it with the other phone again before the night.
+  page. Every entry point shows the warning and waits for *Scan*. With Bluetooth permission denied the buttons say why and offer Settings.
+  After cancellation or a failed handover, restore the previous app's Bluetooth permission and check readings and alarms.
 - **Refused, the sensor unchanged**: one started with another LibreView account or by *Libre by Abbott* 1.4 or newer, an ended
   one, a Libre 1 or 2, any other tag.
 - **The internet once, before the first takeover**: the certificate a Libre 3 wants from an app isn't in Sukrara; the iPhone
@@ -7287,11 +7287,13 @@ crash can go, and the row says so.
 
 ## The App Store's version (iPhone)
 
-There is one version, for TestFlight and the App Store: no updater, no other maker's logo (a service shows its first letter), the
+The private TestFlight version has no updater, no other maker's logo (a service shows its first letter), the
 licences of all it links in About › *Licenses*, and a privacy manifest that says it collects nothing. What the store asks, with drafts:
-[docs/20](20-publishing.md#iphone-the-app-store-what-its-version-needs-draft-2026-12-26). Nothing was submitted.
+[docs/20](20-publishing.md#iphone-the-app-store-what-its-version-needs-draft-2026-12-26). No public submission.
 
-**States and exits**: none of its own.
+**States and exits**: Before scanning, in Settings and in Alert Reliability, read the warning that the Libre app loses readings and alarms,
+a full locked night is unproven and a separate alarm is needed. Turn off automatic updates in TestFlight and reopen after each update to
+resume alarms. Builds expire 90 days from upload. Home reminds you from day 76 after build until you install another one.
 
 ## Insulin pump (iPhone)
 
@@ -7701,8 +7703,8 @@ stays, *Save* tries again. *Not saved yet* → it is saved by itself and says so
   between its arrow and its time, wide ones of all three, and a line over the clock (*112 ↗ · 14:05*). A tap opens Sukrara. Beside the
   value the wide one has room for the graph's line alone (`WidgetSnapshot.besideValue`): no treatments, share in range or sensor time.
 - **What each shows** is chosen on it (*Edit Widget*, App Intents; iOS keeps it with the widget: schema `widget.overrides`): *Time Shown* (3 to 24 h),
-  *Metrics* (none to 3), *Number in the Rings*, *Time in Range Beside the Graph*, *Sensor Time Left*, *Appearance* (light or dark, where the
-  widget has a ground of its own). All *Same as the App* until changed; a size without room for one doesn't offer it: the wide one with the graph
+  *Metrics* (none to 3), *Number in the Rings*, *Time in Range Beside the Graph*, *Sensor Time Left*, *Appearance* (iOS by default, Sukrara following the system or
+  fixed light or dark). Only the container draws a background. In tinted, clear and StandBy modes iOS makes the final choice. All *Same as the App* until changed; a size without room for one doesn't offer it: the wide one with the graph
   has *Time Shown* alone, the round one and the line nothing.
 - **Never an old value as one of now**: every widget has its reading's time at every age. Redrawn at once for another range, an alert or a mute, else
   every 20 min in the background and every 10 with CarPlay connected; between, they age by themselves, the time since a dose too, and strike

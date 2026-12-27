@@ -75,6 +75,10 @@
 		<string>fetch</string>
 		<string>processing</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>SukraraBetaBuilt</key>
+	<string>$(SUKRARA_BETA_BUILT)</string>
 	<key>SukraraLibreView</key>
 	<string>$(SUKRARA_LIBREVIEW)</string>
 </dict>

@@ -176,12 +176,18 @@ nonisolated enum SwitchChoice: String, AppEnum {
 
 /// *Appearance*, where the widget has its own ground: on a tinted or clear Home Screen iOS's colours count.
 nonisolated enum GroundChoice: String, AppEnum {
-    case automatic, light, dark
+    case automatic, sukrara, light, dark
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Appearance"
     static let caseDisplayRepresentations: [GroundChoice: DisplayRepresentation] = [
-        .automatic: "Automatic", .light: "Light", .dark: "Dark",
+        .automatic: "iOS", .sukrara: "Sukrara", .light: "Sukrara Light", .dark: "Sukrara Dark",
     ]
 
-    var isDark: Bool? { self == .automatic ? nil : self == .dark }
+    var isDark: Bool? {
+        switch self {
+        case .automatic, .sukrara: nil
+        case .light: false
+        case .dark: true
+        }
+    }
 }

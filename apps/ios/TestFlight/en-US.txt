@@ -1,0 +1,11 @@
+Before testing, set up a second alarm that works independently of Sukrara. We haven't verified a whole night with the iPhone locked. While Sukrara reads the sensor, the Libre app gets no readings and gives no alarms.
+
+In TestFlight, tap Sukrara and turn off Automatic Updates under App Information. After every update nothing rings until you open Sukrara. Open it right away and check for a fresh reading. Each build stops working 90 days after upload. Check the days left in TestFlight.
+
+Choose Yours, then Sukrara reads your sensor. For alarms in silent mode, choose Ring Like an Alarm for lows, switch on High too and allow Alarms, Notifications and Bluetooth. Check your levels and try the alarm in Settings › Alert Reliability. A short test cannot prove overnight reliability.
+
+Scan your FreeStyle Libre 3. Use the LibreView account that started it, or the account you want to use for a new one. Sensors started with Libre by Abbott 1.4 or later can't be taken over yet. If you cancel or the scan fails, restore Bluetooth for your previous app and check its readings and alarms.
+
+To send readings and doses, go to Settings › Share with Apps › LibreView. Choose what to send, switch on uploads and sign in. Confirm each dose only once. Check that the readings and doses arrive in LibreView. Switch uploads off on the same page to stop sending. Sign out to remove the saved login.
+
+Please report missing or duplicate entries and delayed alarms without including personal health data in feedback. Don't rely on this beta for treatment decisions.

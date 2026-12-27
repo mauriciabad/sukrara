@@ -7,7 +7,7 @@ import SwiftUI
 struct EmailAndPassword: View {
     @Binding var email: String
     @Binding var password: String
-    let done: () -> Void
+    var done: (() -> Void)? = nil
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -26,7 +26,7 @@ struct EmailAndPassword: View {
         SecureField("Password", text: $password)
             .textContentType(.password)
             .focused($focus, equals: .password)
-            .submitLabel(.go)
-            .onSubmit(done)
+            .submitLabel(done == nil ? .done : .go)
+            .onSubmit { if let done { done() } else { focus = nil } }
     }
 }

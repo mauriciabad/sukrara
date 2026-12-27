@@ -61,7 +61,7 @@ struct StartTests {
         #expect(StartStep.resumed(theirs, refused) == [.permissionsOff])
         #expect(StartStep.resumed(sensor, new) == [.silentLow])
         // iOS's scan sheet never opens by itself with the app
-        #expect(StartStep.resumed(sensor, answered) == [.sensor(.scan(atOnce: false))])
+        #expect(StartStep.resumed(sensor, answered) == [.sensor(.scan)])
         #expect(StartStep.resumed(paired, answered) == [.levels])
         #expect(StartStep.resumed(paired, setUp) == nil)
     }
@@ -71,7 +71,7 @@ struct StartTests {
         let account = SourceFacts(person: .theirs, kind: .libreLinkUp)
         #expect(StartStep.afterPermissions(account, answered) == .levels)
         #expect(StartStep.afterPermissions(theirs, answered) == nil)
-        #expect(StartStep.afterPermissions(sensor, answered) == .sensor(.scan(atOnce: false)))
+        #expect(StartStep.afterPermissions(sensor, answered) == .sensor(.scan))
         #expect(StartStep.resumed(account, answered) == [.levels])
         var refused = answered
         refused.alarms = .denied
@@ -93,14 +93,23 @@ struct StartTests {
         #expect(StartStep.afterSource(theirs, new) == .silentLow)
         #expect(StartStep.afterSource(theirs, setUp) == nil)
         #expect(StartStep.afterSource(ownPhone, setUp) == nil)
-        #expect(StartStep.afterSource(sensor, setUp) == .sensor(.scan(atOnce: false)))
+        #expect(StartStep.afterSource(sensor, setUp) == .sensor(.scan))
         // someone who followed was never asked for Bluetooth
         var follower = setUp
         follower.bluetooth = .notAsked
         #expect(StartStep.afterSource(sensor, follower) == .permissions)
     }
 
-    /// *Everything alerts need is on* only when it is so.
+    @Test func betaWarnsTwoWeeksBeforeExpiry() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(!BetaBuild.needsUpdate(at: now, built: nil))
+        #expect(!BetaBuild.needsUpdate(at: now, built: ""))
+        let built = String(now.timeIntervalSince1970 - 76 * 86400)
+        #expect(!BetaBuild.needsUpdate(at: now - 1, built: built))
+        #expect(BetaBuild.needsUpdate(at: now, built: built))
+    }
+
+    /// iPhone permissions
     @Test func whatBecomesOfAnAlertIsSaidAsItIs() {
         let sensor = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
         let all = PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed, setUp: true)

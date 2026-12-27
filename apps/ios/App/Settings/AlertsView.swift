@@ -217,6 +217,7 @@ struct ReliabilityView: View {
             } else if model.source.readsSensor {
                 KeepOpenNote()
             }
+            EarlyVersionSection(readsSensor: model.source.readsSensor)
             WatchSection()
             TryAlertSection(kind: .veryLow, isAlarm: true, rules: model.alerts.rules)
             Section {

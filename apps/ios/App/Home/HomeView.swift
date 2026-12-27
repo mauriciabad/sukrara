@@ -174,6 +174,13 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
+            if BetaBuild.needsUpdate(at: now) {
+                Section {
+                    Label(
+                        "This build expires soon. Check TestFlight. After updating, no alarms will ring until you open Sukrara.",
+                        systemImage: "calendar.badge.exclamationmark")
+                }
+            }
             HomeCards(cards: cards, place: .afterBlocks)
             WaitingFile(isOnWhite: true)
             SharingSignRow(now: now)
@@ -239,7 +246,7 @@ private struct GlucosePage: View {
         Set(blocks.compactMap { if case .alert(let kind, _, _, _) = $0 { kind } else { nil } })
     }
 
-    private func scan() { path.append(HomeRoute.sensor(.scan(atOnce: true))) }
+    private func scan() { path.append(HomeRoute.sensor(.scan)) }
 
     private func answer(_ pill: CardPill) -> (() -> Void)? {
         switch pill {

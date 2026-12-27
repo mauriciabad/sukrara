@@ -7,8 +7,8 @@
 
 | Branch | Holds | State |
 |---|---|---|
-| `next` | the iPhone app of 26 December, 2:46 PM (ca1d4347f) | complete, checked |
-| `ios-next` | the version after: *Unmute* rings, safer clearing of alerts (`Outside/Seats.swift`), the pump's pages, CareLink's last 90 days, Siri's answers (asking off) | tested, tried on a real iPhone; **not on `next` yet** |
+| `next` | iPhone integration with the stricter treatment-history checks | see #425 for release status |
+| `ios-next` | the version after: *Unmute* rings, safer clearing of alerts (`Outside/Seats.swift`), the pump's pages, CareLink's last 90 days, Siri's answers (asking off) | tested, tried on a real iPhone; integrated at 781602692 |
 | `ios-watch-all` | that version and the Apple Watch app (1f44590b4, build 12262032) | on a real iPhone and a Series 10: opens, shows the card. Lacks the last two commits of `ios-next` |
 | `clock-behind` | the device's own clock is wrong (#396): Android, Mac, iPhone | alert timelines green; four Mac tests corrected, not run |
 | `sensors-next` | Dexcom G7 / ONE+ / Stelo beside the Dexcom app | tested with packets; never built as an app, no pictures |
@@ -18,20 +18,18 @@
 Tried on a real iPhone (26 December): an alarm through silent mode, a high that rings, repeats while locked and stops, *Mute* from the Lock Screen.
 **Not seen yet:** a whole night with a sensor of its own, the watch's tap at an alarm with Sukrara open on the watch.
 
-## 1. TestFlight, first for one person with a Libre 3 who also needs LibreView
+## 1. Private iPhone beta for one Libre 3 wearer
 
-1. **Join `ios-next` with `next`.** Both changed the assistants' answers, `FollowerRuntime`, `TreatmentsRead` and `CareLinkSource`. Then `ios-watch-all` on top.
-2. **The widget's ground.** It is drawn twice: `GlucoseWidgets.swift` gives iOS a container background, and the picture paints the same colour again inside
-   iOS's margins, which shows as a box. iOS's own ground as the default, ours as a choice, each with its picture; all sizes, light, dark, tinted, clear, StandBy.
-3. **LibreView upload on in TestFlight builds** (`SUKRARA_LIBREVIEW`; the owner's yes of 27 December). First `LibreViewWholeWayTests.besideTheLibreApp`: in some runs a
-   logged dose never gets there. App or test? Nobody knows yet. Then once with a real account.
-4. **Pens off** (`SUKRARA_PENS=NO`) in everything given away: the reader comes from xDrip+ (GPL-3, somebody else's). Later written anew from ISO/IEEE 11073.
-5. **After an update nothing rings until Sukrara is opened.** Say it in the app and in TestFlight's notes, with how to turn automatic updates off. A build ends after
-   90 days: warn two weeks before.
-6. **Distribution signing**: App Store profiles for the app, its widget, the watch app and the watch's widget. The iPhone platform in App Store Connect; the Mac's page stays
-   untouched while it is in review. Privacy answers, encryption, a contact for Apple's beta check.
-7. **A night with a Libre 3**, the iPhone locked, another device following. Before anybody relies on it.
-8. CareLink's 90 days: `the90DaysComeOnceByThemselves` and `anExpiredTokenIsRenewedOnceByTheSource` were red in one of ten runs. Find out why before somebody signs in.
+- [Build and review steps](README.md#private-iphone-beta). LibreView is on for TestFlight only by explicit build setting.
+  Pens, HealthKit, Apple Watch and asking Siri are off. Do not change capabilities shared with the Mac.
+- The intermittent LibreView test failure was a frozen test timestamp before the uploader's consent cutoff. Forced a three-second gap
+  and observed zero insulin entries, then one after aligning the clock. Covered direct-sensor doses, stopping and retraction on the
+  local fake. **Real LibreView delivery and a new sensor start are unverified**. The tester should check the first readings and
+  confirmed dose in her own account. Do not log it twice.
+- With Apple beta approval and the tester's address, invite only that tester to the private iPhone group. Track status in #425.
+- Before relying on it, test a whole night with an independent backup alarm, the iPhone locked and receiving a Libre 3 directly.
+  Check the real Home Screen in light, dark, clear and tinted modes, plus StandBy. Simulator previews cannot prove placement.
+- CareLink is outside this test. Recheck automatic history and token renewal under load before broader use.
 
 ## 2. The Apple Watch app
 

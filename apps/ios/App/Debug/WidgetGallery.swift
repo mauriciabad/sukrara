@@ -147,13 +147,13 @@
             -> some View
         {
             picture(widget, size, snapshot, WidgetPlace(family: family, isDark: scheme == .dark))
-                .background(Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark)))
+                .background(Color(uiColor: .systemBackground))
                 .clipShape(.rect(cornerRadius: 24))
         }
 
         private func picture(
             _ widget: GlucoseWidget, _ size: CGSize, _ snapshot: WidgetSnapshot, _ place: WidgetPlace,
-            margin: CGFloat = 16
+            margin: CGFloat = 8
         ) -> some View {
             WidgetPicture(widget: widget, snapshot: snapshot, date: model.now.addingTimeInterval(age), place: place)
                 .frame(width: size.width, height: size.height)

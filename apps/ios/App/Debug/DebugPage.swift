@@ -36,7 +36,7 @@
             case .permissions, .permissionsWithSensor: [.permissions]
             case .permissionsOff: [.permissionsOff]
             case .whereFrom: [.whereFrom]
-            case .scanSensor: [.sensor(.scan(atOnce: false))]
+            case .scanSensor: [.sensor(.scan)]
             case .libreAppHasIt: [.sensor(.libreAppHasIt)]
             case .stopLibreApp: [.sensor(.stopLibreApp)]
             case .noAnswer: [.sensor(.noAnswer)]

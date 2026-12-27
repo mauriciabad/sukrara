@@ -138,7 +138,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_the_iphone_app_waits_for_its_first_release(self):
         iphone = BY_ID["iphone"]
-        self.assertEqual(iphone["channels"], [])
+        self.assertEqual(iphone["channels"], ["testflight"])
         with self.assertRaisesRegex(ValueError, "iphone isn't released yet"):
             release.plan(APPS, {"iphone": "0.0.1"}, {"changes/a.md": {"apps": ["iphone"], "kind": "feature", "body": "- x"}},
                          {"iphone": None})
