@@ -6,7 +6,7 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
 Connect IQ o de GitHub), Sukrara para Pebble (las esferas Sukrara Hills y Sukrara Tilt, la app de reloj y el plugin, de la
-tienda de Pebble o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-26; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+tienda de Pebble o de GitHub), Sukrara para iPhone (prueba privada en TestFlight) y esta web. Última modificación: 2026-12-27; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -198,8 +198,11 @@ Con las dos versiones en un PC, la que abres puede copiar las lecturas, los ajus
 
 ## Sukrara para iPhone
 
-En desarrollo: nadie puede descargarla todavía y, antes de que se pueda, esta sección dirá todo lo que hace. Hay una petición
-que solo hace esta app. Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
+En esta prueba por invitación, Apple comparte con el desarrollador tu nombre y correo, datos de uso, informes de fallos y los comentarios que envíes por TestFlight. Evita incluir datos de salud en tus comentarios o capturas. Para salir, abre Sukrara en TestFlight y toca *Dejar de probar*.
+
+Al iniciar sesión para escanear un sensor, Sukrara envía tu correo y contraseña a Abbott. Para volver a escanear guarda el identificador de la cuenta en el iPhone. Esta operación no guarda la contraseña ni activa la subida a LibreView.
+
+Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
 así que no va en la app: antes de su primer sensor, el iPhone lo descarga, un archivo público, de `arweave.net`, o de
 `turbo-gateway.com` si el primero no responde. Guarda el archivo y no vuelve a pedirlo. La petición no dice nada de ti ni de
 tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fuente no se hace.
@@ -215,13 +218,10 @@ iCloud, para que un iPhone nuevo tuyo pueda traer a tus seguidores: tu primera i
 cambias cuando quieras en Ajustes › Copia de seguridad; al desactivarlo se borra de allí. Apple la cifra de modo que solo tus propios dispositivos puedan leerla. Un código de recuperación, protegido con tu
 contraseña, se crea solo cuando lo pides, y va donde tú lo pegues.
 
-Si activas *Escribir en Salud de Apple* (Ajustes › Salud de Apple, desactivado hasta que lo hagas), Sukrara escribe tu glucosa, tu
-insulina y tus hidratos en Salud de Apple, en tu iPhone, y solo lo que permitas en la propia hoja de Apple. Allí no lee nada. Las apps
-que permitas en Salud los pueden leer, y Apple puede guardarlos en tu iCloud si usas Salud con él. Al desactivarlo se quedan en Salud;
-elimínalos allí. Si sigues a alguien, no se escribe nada suyo.
+Esta versión no accede a Salud de Apple ni lee plumas de insulina por NFC.
 
 Las versiones de prueba también pueden enviar tu glucosa, tu insulina, tus hidratos y tus notas a LibreView (Ajustes › Compartir con apps ›
-LibreView). Está desactivado hasta que lo activas e inicias sesión. Lo que se envía, a Abbott: tu correo y contraseña de LibreView al
+LibreView). Al iniciar sesión para subir datos, empieza el envío de lo que hayas elegido. Desactiva la subida en esa misma pantalla para detenerla sin dejar de leer el sensor. Lo que se envía, a Abbott: tu correo y contraseña de LibreView al
 iniciar sesión; después, la glucosa de un sensor que lee este iPhone, con su hora (y por tanto tu zona horaria) y su tendencia, el inicio y
 el número del sensor, la insulina, los hidratos y las notas que registras, un identificador de dispositivo hecho a partir de tu correo, y
 el nombre y la fecha de nacimiento que ya tiene tu cuenta de LibreView. Mientras la app Libre lee tu sensor solo van la insulina, los

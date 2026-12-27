@@ -393,7 +393,33 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 
 Downloads are on [GitHub releases](https://github.com/mauriciabad/sukrara/releases); Android also on
 [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara). What Sukrara keeps and what it
-sends where: the [privacy policy](https://sukrara.mauri.app/privacy). Sukrara for iPhone is in development.
+sends where: the [privacy policy](https://sukrara.mauri.app/privacy).
+
+### iPhone · TestFlight
+
+**Testing by invitation only** on iOS 26.1 or later. Sukrara reads a FreeStyle Libre 3 directly, including while locked.
+Allow alarms and choose *Ring Like an Alarm* for lows and turn on *High* in the silent mode settings. With your permission,
+Sukrara sends readings and confirmed doses to LibreView. No Apple Watch app, Apple Health, NFC pen reader or glucose questions
+for Siri in this build. A sensor started with Libre by Abbott 1.4 or later can't be taken over yet.
+
+While Sukrara reads the sensor, the Libre app gets no readings and gives no alarms. A whole night with the iPhone locked
+is unproven. Keep an independent second alarm. Turn off automatic updates in TestFlight and open Sukrara after every update
+before expecting alarms. Each build expires 90 days after upload.
+
+<div lang="es">
+
+**Pruebas solo por invitación** en iOS 26.1 o posterior. Sukrara lee el FreeStyle Libre 3 directamente, incluso con el
+iPhone bloqueado. Permite las alarmas y elige que las bajas y las altas suenen también en silencio. Con tu permiso envía
+lecturas y dosis confirmadas a LibreView. Esta versión no incluye app para Apple Watch, Salud de Apple, lectura de plumas
+por NFC ni consultas de glucosa a Siri. Aún no puede leer sensores iniciados con Libre by Abbott 1.4 o posterior.
+
+Mientras Sukrara lee el sensor, la app de Libre no recibe lecturas ni emite alarmas. No se ha probado una noche entera
+con el iPhone bloqueado. Mantén una segunda alarma independiente. Desactiva las actualizaciones automáticas en TestFlight.
+Después de cada actualización, no sonará ninguna alarma hasta que abras Sukrara. Cada versión caduca a los 90 días de subirla.
+
+</div>
+
+### Android
 
 Android comes in two versions, the same app with the same key (installs over each other, keeping the data): the
 **GitHub version** (GitHub releases, Obtainium), which **can update itself once you turn it on** (opt-in, so the
@@ -455,7 +481,7 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
 ```
 apps/
   android/       Sukrara for Android (Kotlin, Compose; Gradle root)               → apps/android/README.md
-  ios/           Sukrara for iPhone (Swift 6, SwiftUI), in development: nobody can install it yet
+  ios/           Sukrara for iPhone (Swift 6, SwiftUI), in private TestFlight testing
   macos/         Sukrara for Mac (Swift 6, SwiftPM; menu bar app + widget)         → apps/macos/README.md
   windows/       Sukrara for Windows (C#, WinUI 3, over Android's Kotlin in a process of its own) → apps/windows/README.md
   garmin/        Sukrara on Garmin (Monkey C, Connect IQ): the faces, the app, the field → apps/garmin/README.md

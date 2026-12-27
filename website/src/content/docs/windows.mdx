@@ -14,7 +14,7 @@ import WindowsSources from '../../components/WindowsSources.astro';
 
 Your glucose on the taskbar, with the same alerts as the phone. It follows a phone with
 [Sukrara for Android](/android/): yours, or the person you look after. Without one, it can read
-[another source](#where-your-glucose-comes-from). It's free: [get it](#get-it).
+[another source](#where-your-glucose-comes-from). It's free.
 
 <OnWindows>
   <p slot="before"><strong>Sukrara for Windows isn’t out yet.</strong> This page says what it will do and how you will get it. Until then you can follow someone on an [Android phone](/android/) or [a Mac](/mac/).</p>
@@ -27,6 +27,41 @@ Your glucose on the taskbar, with the same alerts as the phone. It follows a pho
   eager
   line="One click on your glucose opens the panel: your graph, what needs your attention and your treatments."
 />
+
+## Get it
+
+<Download app="windows" />
+
+<Steps>
+
+1. Get it from the **Microsoft Store**, or download the installer. [Windows will warn you](#windows-will-warn-you) about that one.
+2. Open Sukrara and follow someone: paste their invite link, scan their QR code, or pair over Bluetooth nearby. Or choose
+   [another source](#where-your-glucose-comes-from).
+3. Let it show notifications and start with Windows, or it can't alert you.
+
+</Steps>
+
+## What it does
+
+<Scene
+  name="winHome"
+  title="The window, in Start › Sukrara"
+  line="The graph as large as you like, your treatments, the report and your pump. Close it and your glucose stays on the taskbar."
+/>
+
+<PictureGrid
+  width={352}
+  pictures={[
+    ['winTreatment', 'Add treatment', 'Insulin, carbs and notes, logged from the PC, if the phone you follow allows it.'],
+    ['winReport', 'Glucose report', 'Over 1 to 90 days, with a CSV export.'],
+  ]}
+/>
+
+- **From the panel, one click away:** add a treatment, mute all alerts, or open the report or the window.
+- [Your insulin pump](/pumps/): the one your phone shows, or straight from CareLink, Nightscout or Medtrum EasyView.
+- Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
+- In mg/dL or mmol/L, light or dark, English or Spanish.
+- **Quit Sukrara**, with a right-click on its icon, ends it, and its alerts.
 
 ## Where you see your glucose
 
@@ -122,74 +157,18 @@ Out of range, your glucose takes the colour of its range. The first four show it
 
 [Alerts](#when-it-alerts-you) still come while it's hidden, so one can show on a screen you share.
 
-## Get it
-
-<Download app="windows" />
-
-<OnWindows store>
-From the Microsoft Store it comes without the warning below, the Store updates it, and it has [widgets](#store). The first two steps are for the download.
-</OnWindows>
-
-<Steps>
-
-1. Download the installer. Most PCs have an Intel or AMD processor; if yours has an ARM one, take that one. Windows says
-   which in **Settings › System › About**.
-2. Compare its checksum (open **Check it's the real Sukrara**, under the button), then open the file.
-   [Windows will warn you](#windows-will-warn-you).
-3. Open Sukrara and say where your glucose comes from.
-   - **A phone with Sukrara:** in Sukrara on that phone, press **Share with someone › Create invite**. Send its link to the PC and paste
-     it there, or hold its QR code up to the PC's camera. Press **Follow**, and then **Allow** on the phone. With the phone beside you,
-     its **Settings › Sharing › Pair nearby** does it over Bluetooth, without an invite.
-   - **No Sukrara on a phone:** choose [another source](#where-your-glucose-comes-from) and sign in.
-4. Check your alert levels, choose [where you see your glucose](#where-you-see-your-glucose), and let Sukrara show notifications,
-   or it can't alert you. Let it start with Windows too, or after a restart it's silent until you open it.
-
-</Steps>
-
-### Windows will warn you
-
-Sukrara is made by one person and isn't signed with a paid certificate, so Windows doesn't know who made it. It says
-*Windows protected your PC*. To install it, press **More info**, check that the name is `Sukrara-…-Setup.exe`, and then
-**Run anyway**.
-
-That warning is there for a reason. Go past it only for a file you took from this page, and only after comparing it: open
-PowerShell in your Downloads folder, write `Get-FileHash .\Sukrara-*-Setup.exe`, and compare all of what it answers with your
-file's checksum in **Check it's the real Sukrara**, under the download button. If one character is different, delete the file.
-Updates after that are checked by Sukrara itself.
-
-On some PCs *Smart App Control* blocks it with no such button: Sukrara can't be installed there. We don't recommend turning
-that protection off.
-
 ## Where your glucose comes from
 
 A phone with [Sukrara for Android](/android/), yours or that of the person you look after: over Bluetooth nearby, or over the internet
 from anywhere, end-to-end encrypted. The treatments and the alert levels come with it.
 
+- **With an invite:** in Sukrara on that phone, press **Share with someone › Create invite**. Send its link to the PC and paste it
+  there, or hold its QR code up to the PC's camera. Press **Follow**, and then **Allow** on the phone.
+- **With the phone beside you:** its **Settings › Sharing › Pair nearby** does it over Bluetooth, without an invite.
+
 <WindowsSources />
 
 With a MiniMed 780G and Sukrara on your phone, follow the phone: a CareLink login stays signed in on one device only.
-
-## What it does
-
-<Scene
-  name="winHome"
-  title="The window, in Start › Sukrara"
-  line="The graph as large as you like, your treatments, the report and your pump. Close it and your glucose stays on the taskbar."
-/>
-
-<PictureGrid
-  width={352}
-  pictures={[
-    ['winTreatment', 'Add treatment', 'Insulin, carbs and notes, logged from the PC, if the phone you follow allows it.'],
-    ['winReport', 'Glucose report', 'Over 1 to 90 days, with a CSV export.'],
-  ]}
-/>
-
-- **From the panel, one click away:** add a treatment, mute all alerts, or open the report or the window.
-- [Your insulin pump](/pumps/): the one your phone shows, or straight from CareLink, Nightscout or Medtrum EasyView.
-- Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
-- In mg/dL or mmol/L, light or dark, English or Spanish.
-- **Quit Sukrara**, with a right-click on its icon, ends it, and its alerts.
 
 ## When it alerts you
 
@@ -238,6 +217,22 @@ Laid out as on the phone and the Mac, with one more page for the taskbar.
 <Gallery pages={['winSetMetrics', 'winSetSet']} />
 
 [See the settings gallery, with the phone’s and the Mac’s too](/gallery/)
+
+## Windows will warn you
+
+This is for the installer; from the Microsoft Store there is no warning. Sukrara is made by one person and isn't signed with a paid certificate, so Windows doesn't know who made it. It says
+*Windows protected your PC*. To install it, press **More info**, check that the name is `Sukrara-…-Setup.exe`, and then
+**Run anyway**.
+
+That warning is there for a reason. Go past it only for a file you took from this page, and only after comparing it: open
+PowerShell in your Downloads folder, write `Get-FileHash .\Sukrara-*-Setup.exe`, and compare all of what it answers with your
+file's checksum in **Check it's the real Sukrara**, under the download button. If one character is different, delete the file.
+Updates after that are checked by Sukrara itself.
+
+On some PCs *Smart App Control* blocks it with no such button: Sukrara can't be installed there. We don't recommend turning
+that protection off.
+
+Most PCs have an Intel or AMD processor. If yours has an ARM one, take the installer for ARM: Windows says which in **Settings › System › About**.
 
 ## Requirements
 
