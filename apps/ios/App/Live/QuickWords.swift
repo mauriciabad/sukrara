@@ -114,7 +114,7 @@ nonisolated enum QuickWords {
         if entry.k == .carbs {
             return entry.a == 1 ? t(.siri("1 gram")) : t(.siri("\(AmountText.grams(entry.a)) grams"))
         }
-        return entry.a == 1 ? t(.siri("1 unit")) : t(.siri("\(Words.units(entry.a)) units"))
+        return entry.a == 1 ? t(.siri("1 unit")) : t(.siri("\(units(entry.a)) units"))
     }
 
     /// What can be said, in the language that is listened to, whatever the app's own is.

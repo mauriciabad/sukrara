@@ -12,7 +12,7 @@ nonisolated extension KeptLog: Joinable {
         var all = newer
         all.own = .joined(kept.own, newer.own)
         if all.given.isEmpty { (all.given, all.locks) = (kept.given, kept.locks) }
-        all.name = newer.name ?? kept.name
+        if newer.name == nil { (all.name, all.firstName) = (kept.name, kept.firstName) }
         all.sensor = newer.sensor ?? kept.sensor
         all.answered = newer.answered ?? kept.answered
         all.readsSince = newer.readsSince ?? kept.readsSince

@@ -88,7 +88,7 @@ extension FillMemory: Joinable {
 extension LibreLinkUpState: Joinable {
     public static func joined(_ kept: LibreLinkUpState, _ newer: LibreLinkUpState) -> LibreLinkUpState {
         var all = newer
-        if all.name.isEmpty { all.name = kept.name }
+        if all.name.isEmpty { (all.name, all.firstName) = (kept.name, kept.firstName) }
         all.sensor = newer.sensor ?? kept.sensor
         all.entries = .joined(kept.entries, newer.entries)
         return all

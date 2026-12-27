@@ -25,6 +25,7 @@ final class LocalLibreView {
         struct Kept: Decodable {
             var uploads: [String: Int]
             var entries: [String: Int]
+            var insulin: [String: Int]
             var signins: [String]
             var glucose: [String: Row]
         }
@@ -68,8 +69,8 @@ struct LibreViewWholeWayTests {
         var facts: LibreViewFacts { world.seen.libreView ?? LibreViewFacts() }
         var upload: any LibreViewUpload { world.logic.libreView }
 
-        init(_ site: LocalLibreView) {
-            let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+        init(_ site: LocalLibreView, at time: Date = .now) {
+            let now = Date(timeIntervalSince1970: time.timeIntervalSince1970.rounded(.down))
             sensor = WornSensor(
                 serial: "0PHV0Y5AN", start: now - 3001 * 60, warmupEnd: now - 2941 * 60, end: now + 12 * 86_400,
                 scanned: now - 7200)
@@ -106,7 +107,12 @@ struct LibreViewWholeWayTests {
             #expect(await upload.signIn(email: "alex@example.org", password: LibreViewWholeWayTests.password).isDone)
             #expect(await upload.set(on: true).isDone)
             #expect(await upload.takeOver().isDone)
-            // it goes up from this second on, and what the sensor says next is from after it
+            afterEnablingUpload()
+        }
+
+        // The real Kotlin uploader records the switch-on second with SystemClock. The hub's test clock
+        // stands still during sign-in. Advance it before stamping any new reading or confirmed entry.
+        func afterEnablingUpload() {
             world.clock.advance(by: max(0, Date().timeIntervalSince(world.clock.now)))
         }
 
@@ -173,11 +179,32 @@ struct LibreViewWholeWayTests {
                 && !p.log.lines.joined().contains("0PHV0Y5AN"))
     }
 
+    /// The iPhone reads the Libre 3 itself. Only doses confirmed while sending go up, even if the
+    /// person logs a dose taken earlier. Stopping uploads leaves the local log available.
+    @Test func dosesWithOwnSensor() async throws {
+        let site = try await LocalLibreView()
+        let p = Iphone(site, at: .now.addingTimeInterval(-3))
+        await p.start()
+        try await p.world.logic.log([p.world.entry(.rapid, 2)]).get()
+        try await p.on()
+        await p.says(from: 2800)
+        try await until("first upload") { p.facts.state == .sent }
+        #expect(try await site.state().libreview.insulin["libre3"] == 0)
+        try await p.world.logic.log([p.world.entry(.rapid, 4, minutesAgo: 15)]).get()
+        try await until("dose uploaded") { try await site.state().libreview.insulin["libre3"] == 1 }
+        #expect(await p.upload.set(on: false).isDone)
+        try await p.world.logic.log([p.world.entry(.long, 6)]).get()
+        p.world.logic.cameToFront()
+        try await until("upload work finished") { p.world.held.open == 0 }
+        #expect(try await site.state().libreview.insulin["libre3"] == 1)
+    }
+
     /// Beside the Libre app: what is logged goes as the app that it isn't, also what is taken back; its own session is never touched, and
     /// nobody signs in while it isn't known which one it is.
     @Test func besideTheLibreApp() async throws {
         let site = try await LocalLibreView()
-        let p = Iphone(site)
+        // Always cross a second during setup, even on a fast machine.
+        let p = Iphone(site, at: .now.addingTimeInterval(-3))
         await p.world.start(SourceFacts(person: .yours, kind: .libreLinkUp), "llu.a")
         func answers(_ type: Int?) async {
             let now = p.world.clock.now
@@ -191,14 +218,15 @@ struct LibreViewWholeWayTests {
         try await until("the app is known") { p.facts.beside == "FreeStyle LibreLink" }
         #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).isDone)
         #expect(await p.upload.set(on: true).isDone)
+        p.afterEnablingUpload()
         var dose = p.world.entry(.rapid, 4)
         try await p.world.logic.log([dose]).get()
-        try await until("the dose is there") { try! await site.state().libreview.entries["librelink"] == 1 }
+        try await until("the dose is there") { try! await site.state().libreview.insulin["librelink"] == 1 }
         p.world.clock.advance(by: 60)
         await answers(40068)
         (dose.del, dose.u) = (true, dose.u + 1)
         try await p.world.logic.log([dose]).get()
-        try await until("it is taken back") { try! await site.state().libreview.entries["librelink"] == 2 }
+        try await until("it is taken back") { try! await site.state().libreview.insulin["librelink"] == 2 }
         try await until("iOS's time back") { p.world.held.open == 0 }
         let state = try await site.state().libreview
         #expect(state.uploads["libre3"] == 0 && state.entries["libre3"] == 0 && state.glucose.isEmpty)

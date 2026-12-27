@@ -129,6 +129,7 @@ TOKENS: dict[str, int] = {}  # token -> expires (epoch s)
 GATEWAYS = {"FSLibreLink3.Android": "libre3", "FSLibreLink.Android": "librelink"}
 OFFICIAL = {40068: "libre3", 40066: "librelink", 40067: "librelink"}
 LV = {"active": {"libre3": "official-app-device", "librelink": None}, "token": {"libre3": None, "librelink": None},
+      "insulin": {"libre3": 0, "librelink": 0},
       "uploads": {"libre3": 0, "librelink": 0}, "entries": {"libre3": 0, "librelink": 0}, "signins": [],
       "glucose": {}}
 
@@ -289,6 +290,7 @@ class Handler(BaseHTTPRequestHandler):
                 g = sum(len(log.get(k) or []) for k in ("scheduledContinuousGlucoseEntries", "currentGlucoseEntries"))
                 LV["uploads"][ident] += 1
                 LV["entries"][ident] += n
+                LV["insulin"][ident] += len(log.get("insulinEntries") or [])
                 for e in log.get("scheduledContinuousGlucoseEntries") or []:
                     # as LibreView: one row for a device and a record number, the first one stays
                     row = LV["glucose"].setdefault(f"{LV['active'][ident][:8]} {e['recordNumber']}",

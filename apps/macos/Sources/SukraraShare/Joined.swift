@@ -25,7 +25,7 @@ extension NightscoutState: Joinable {
 extension CareLinkState: Joinable {
     public static func joined(_ kept: CareLinkState, _ newer: CareLinkState) -> CareLinkState {
         var all = newer
-        if all.name.isEmpty { all.name = kept.name }
+        if all.name.isEmpty { (all.name, all.firstName) = (kept.name, kept.firstName) }
         all.sensor = newer.sensor ?? kept.sensor
         all.pumpMemory = newer.pumpMemory ?? kept.pumpMemory
         all.clocks = newer.clocks ?? kept.clocks
