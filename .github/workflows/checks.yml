@@ -110,7 +110,9 @@ jobs:
       - name: The local test relay's tests (loopback only)
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)
-        run: python3 tools/release/test_release.py
+        run: |
+          python3 tools/release/test_release.py
+          python3 tools/release/test_iphone_beta.py
       - name: Pebble's store and the test builds, against a stand-in for the store (loopback only)
         run: python3 tools/release/test_pebble_store.py
       - name: Windows release script (tools/release/windows-release.py)
