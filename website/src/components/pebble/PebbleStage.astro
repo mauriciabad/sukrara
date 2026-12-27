@@ -6,12 +6,20 @@
  * The two watch faces side by side, on the watch and at the moment a person picks: a whole day, moving, on one clock, or one that
  * stands still. Every picture is of the watch's own software (apps/pebble/tools/pictures.py, scripts/pebble-art.py): the page draws
  * nothing itself, so it can't show a face that isn't so.
+ *   <PebbleStage />                 both faces, to compare
+ *   <PebbleStage face="hills" />    one face, on its own page
  */
 import PlayBar from '../face-playground/PlayBar.astro';
 import { DAY, FACES, FIRST, MOMENTS, named, pictures, SCREENS, STORIES, WATCHES, type Lang } from '../../lib/pebble';
 import PebbleScreen from './PebbleScreen.astro';
 import PebbleWatches from './PebbleWatches.astro';
 import './pick.css';
+
+interface Props {
+	face?: string;
+}
+const { face: only } = Astro.props;
+const faces = Object.entries(FACES).filter(([face]) => !only || face === only);
 
 const t = Astro.locals.t;
 const lang: Lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
@@ -36,12 +44,12 @@ const group = `pb-moment-${crypto.randomUUID().slice(0, 8)}`;
 
 <div class="pbst not-content" data-pb-stage={JSON.stringify(data)}>
 	<div class="pbst__show" data-pb-day>
-		<div class="pbst__faces">
+		<div class:list={['pbst__faces', { 'is-one': faces.length === 1 }]}>
 			{
-				Object.entries(FACES).map(([face, name]) => (
+				faces.map(([face, name]) => (
 					<figure>
 						<PebbleScreen watch="emery" name={`${face}-day`} follows film />
-						<figcaption>{name[lang]}</figcaption>
+						{faces.length > 1 && <figcaption>{name[lang]}</figcaption>}
 					</figure>
 				))
 			}
@@ -108,6 +116,9 @@ const group = `pb-moment-${crypto.randomUUID().slice(0, 8)}`;
 		grid-template-columns: repeat(2, minmax(0, 15rem));
 		justify-content: center;
 		gap: clamp(0.75rem, 4vw, 2.5rem);
+	}
+	.pbst__faces.is-one {
+		grid-template-columns: minmax(0, 17rem);
 	}
 	.pbst figure {
 		display: grid;

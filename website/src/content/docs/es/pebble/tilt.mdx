@@ -1,0 +1,43 @@
+---
+title: Sukrara Tilt
+description: Una esfera para Pebble con tu glucosa del sensor lo más grande que cabe. Se inclina hacia donde va tu glucosa. En todos los Pebble, redondos o cuadrados. Gratis, para Sukrara para Android.
+head:
+  - tag: title
+    content: Sukrara Tilt, una esfera de glucosa para Pebble · Sukrara
+---
+
+import PebbleScreens from '../../../../components/pebble/PebbleScreens.astro';
+import PebbleStage from '../../../../components/pebble/PebbleStage.astro';
+import PebbleStore from '../../../../components/pebble/PebbleStore.astro';
+
+Una esfera de [Sukrara para Pebble](/es/pebble/), con el número más grande que cabe. El borde entre el reloj y tu glucosa se inclina hacia
+donde va tu glucosa: cuanto más rápido cambia, más se inclina.
+
+Aquí vive un día inventado. Elige tu reloj, o un momento.
+
+<PebbleStage face="tilt" />
+
+## Fuera de rango
+
+Su palabra, su color y su borde dicen lo mismo, así que también se lee en blanco y negro.
+
+<PebbleScreens face ids={['tilt-low', 'tilt-verylow', 'tilt-high', 'tilt-veryhigh']} />
+
+## Alertas y silencio
+
+<PebbleScreens face ids={['tilt-fall', 'tilt-treated']} />
+
+## Nunca un valor antiguo como actual
+
+<PebbleScreens face ids={['tilt-old', 'tilt-none']} />
+
+## Bomba, noche y sensor nuevo
+
+<PebbleScreens face ids={['tilt-in', 'tilt-pump', 'tilt-in-night', 'tilt-warm']} />
+
+## Descarga
+
+<PebbleStore only="tilt" />
+
+Necesita [Sukrara para Android](/es/android/) en el móvil enlazado con tu Pebble: [cómo configurarla](/es/pebble/#descarga) y [qué app
+del móvil](/es/pebble/#qué-app-del-móvil). Para todos los Pebble, redondos o cuadrados. Nadie la ha probado aún en un reloj real: deja activadas las alertas del móvil.

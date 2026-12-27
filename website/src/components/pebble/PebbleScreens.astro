@@ -6,25 +6,30 @@
  * A row of the watch app's screens, each with its name and one line (screens.json), on the watch picked on the page (PebbleWatches). The
  * first Pebble's own page takes the place of all rows.
  *   <PebbleScreens ids={['now', 'graph-12']} />
+ *   <PebbleScreens face ids={['hills-low']} />      a watch face's, which every Pebble has
  */
-import { named, type Lang } from '../../lib/pebble';
+import { MOMENTS, named, type Lang } from '../../lib/pebble';
 import PebbleScreen from './PebbleScreen.astro';
 
 interface Props {
 	ids: string[];
 	/** The first Pebble's row: seen only while that watch is picked. */
 	first?: boolean;
+	/** A watch face's moments: they stay, whichever watch is picked. */
+	face?: boolean;
 }
-const { ids, first = false } = Astro.props;
+const { ids, first = false, face = false } = Astro.props;
 const lang: Lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
+/** On a face's page its name is the page's: only the moment's. */
+const title = (name: string) => (face ? MOMENTS[name.slice(name.indexOf('-') + 1)].title[lang] : named(name, lang).title);
 ---
 
-<ul class="pbs not-content" data-pb-row={first ? 'first' : 'app'} hidden={first} role="list">
+<ul class="pbs not-content" data-pb-row={face ? undefined : first ? 'first' : 'app'} hidden={first} role="list">
 	{
 		ids.map((name) => (
 			<li>
 				<PebbleScreen watch={first ? 'aplite' : 'emery'} name={name} follows={!first} />
-				<p class="pbs__title">{named(name, lang).title}</p>
+				<p class="pbs__title">{title(name)}</p>
 				<p class="pbs__note">{named(name, lang).note}</p>
 			</li>
 		))

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * What there is for a Pebble, one picture each, and each leads to its part of the Pebble page: the watch's screen goes on past the watch, as in
+ * What there is for a Pebble, one picture each, and each leads to the face's own page or the app's part of the Pebble page: the watch's screen goes on past the watch, as in
  * Pebble's store (scripts/pebble-art.py). The words are the page's own, over the picture's empty side. The pictures are drawn at twice the
  * page's widest; what doesn't fit is cut from their left, never from the watch.
  *   <PebbleBanners eager />      eager: above the fold
@@ -18,7 +18,7 @@ const { eager = false } = Astro.props;
 const lang: Lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
 const files = import.meta.glob<{ default: ImageMetadata }>('../../assets/pebble-banners/*/*.webp', { eager: true });
 const page = lang === 'es' ? '/es/pebble/' : '/pebble/';
-const at = { faces: { en: 'watch-faces', es: 'esferas' }, app: { en: 'the-watch-app', es: 'la-app-de-reloj' } };
+const at = { app: { en: '#the-watch-app', es: '#la-app-de-reloj' } };
 ---
 
 <div class="pbb-room not-content">
@@ -38,7 +38,7 @@ const at = { faces: { en: 'watch-faces', es: 'esferas' }, app: { en: 'the-watch-
 							decoding="async"
 						/>
 						<p class="pbb__title">
-							<a href={`${page}#${at[id === 'app' ? 'app' : 'faces'][lang]}`}>{title[lang]}</a>
+							<a href={`${page}${id === 'app' ? at.app[lang] : `${id}/`}`}>{title[lang]}</a>
 						</p>
 						<p class="pbb__note">{note[lang]}</p>
 					</li>

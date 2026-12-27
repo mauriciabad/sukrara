@@ -118,7 +118,8 @@ export function mountPebble() {
 		for (const frame of document.querySelectorAll<HTMLElement>('[data-pb]')) {
 			const name = frame.dataset.pb!;
 			if (stage.contains(frame)) void turn(frame, `${name.split('-')[0]}-${moment}`);
-			else if (!first) void turn(frame, name);
+			// a face's moments are on every watch, the app's screens not on the first Pebble
+			else if (!first || /^(hills|tilt)-/.test(name)) void turn(frame, name);
 		}
 	};
 

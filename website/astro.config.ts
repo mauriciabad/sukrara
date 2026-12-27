@@ -62,7 +62,7 @@ export default defineConfig({
 							{
 								label: 'Apps',
 								translations: { es: 'Apps' },
-								// a page that is also a group (overrides/SidebarList.astro): Sukrara for Garmin over its watch faces
+								// a page that is also a group (overrides/SidebarList.astro): Sukrara for Garmin and for Pebble over their watch faces
 								items: [
 									'android',
 									'mac',
@@ -75,7 +75,15 @@ export default defineConfig({
 											'garmin/aura',
 										],
 									},
-									'pebble',
+									{
+										label: 'Sukrara for Pebble',
+										translations: { es: 'Sukrara para Pebble' },
+										items: [
+											{ slug: 'pebble', attrs: { 'data-group-page': '' } },
+											'pebble/hills',
+											'pebble/tilt',
+										],
+									},
 								],
 							},
 							{

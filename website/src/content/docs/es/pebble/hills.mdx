@@ -1,0 +1,43 @@
+---
+title: Sukrara Hills
+description: Una esfera para Pebble con tu glucosa del sensor. Las colinas son tus últimas tres horas, y el sol está en la última lectura. En todos los Pebble, redondos o cuadrados. Gratis, para Sukrara para Android.
+head:
+  - tag: title
+    content: Sukrara Hills, una esfera de glucosa para Pebble · Sukrara
+---
+
+import PebbleScreens from '../../../../components/pebble/PebbleScreens.astro';
+import PebbleStage from '../../../../components/pebble/PebbleStage.astro';
+import PebbleStore from '../../../../components/pebble/PebbleStore.astro';
+
+Una esfera de [Sukrara para Pebble](/es/pebble/). Las colinas son tus últimas tres horas, y el sol, o la luna de noche, está en la última
+lectura. Por encima de 180 tienen nieve, y por debajo de 70 hay agua. Tus tratamientos son banderas.
+
+Aquí vive un día inventado. Elige tu reloj, o un momento.
+
+<PebbleStage face="hills" />
+
+## Fuera de rango
+
+Su palabra, su color y su borde dicen lo mismo, así que también se lee en blanco y negro.
+
+<PebbleScreens face ids={['hills-low', 'hills-verylow', 'hills-high', 'hills-veryhigh']} />
+
+## Alertas y silencio
+
+<PebbleScreens face ids={['hills-fall', 'hills-treated']} />
+
+## Nunca un valor antiguo como actual
+
+<PebbleScreens face ids={['hills-old', 'hills-none']} />
+
+## Bomba, noche y sensor nuevo
+
+<PebbleScreens face ids={['hills-in', 'hills-pump', 'hills-in-night', 'hills-warm']} />
+
+## Descarga
+
+<PebbleStore only="hills" />
+
+Necesita [Sukrara para Android](/es/android/) en el móvil enlazado con tu Pebble: [cómo configurarla](/es/pebble/#descarga) y [qué app
+del móvil](/es/pebble/#qué-app-del-móvil). Para todos los Pebble, redondos o cuadrados. Nadie la ha probado aún en un reloj real: deja activadas las alertas del móvil.
