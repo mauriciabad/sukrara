@@ -53,6 +53,11 @@
                 page: page, isBack: { asks.isBack(visit: visit, url: $0.absoluteString) }, fetching: fetching)
         }
 
+        func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays {
+            KotlinCareLinkDays(
+                place, version: version, clock: clock, pace: Double(pauseMs) / 1000, zone: zone, log: log, state: state)
+        }
+
         private typealias Make = @Sendable (ImportPort, @escaping @Sendable (ImportNow) -> Void) -> HistoryImports
 
         /// A new import, with nothing of this object's that lives on the main thread.
@@ -164,11 +169,11 @@
         }
     }
 
-    /// The import's folder as Kotlin asks for it. Without one (`nil`) it says that nothing is here and keeps nothing.
-    private nonisolated final class ImportPort: NSObject, SukraraKotlin.ImportPlace {
-        private let folder: ImportFolder?
+    /// Where an import goes, as Kotlin asks for it. Without one (`nil`) it says that nothing is here and keeps nothing.
+    nonisolated final class ImportPort: NSObject, SukraraKotlin.ImportPlace {
+        private let folder: (any ImportKeeping)?
 
-        init(_ folder: ImportFolder?) { self.folder = folder }
+        init(_ folder: (any ImportKeeping)?) { self.folder = folder }
 
         private static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
 
@@ -185,12 +190,15 @@
         }
 
         func entries(answer: @escaping ([HereEntry]) -> Void) {
-            answer(
-                (folder?.entries ?? []).map {
-                    HereEntry(
-                        entry: SharingLog.entry(SharedEntry(treatment: $0.entry, creator: nil, author: nil)),
-                        isPumps: $0.isPumps, from: $0.from?.rawValue)
-                })
+            nonisolated(unsafe) let answer = answer
+            Task { [folder] in
+                answer(
+                    (await folder?.all() ?? []).map {
+                        HereEntry(
+                            entry: SharingLog.entry(SharedEntry(treatment: $0.entry, creator: nil, author: nil)),
+                            isPumps: $0.isPumps, from: $0.from?.rawValue)
+                    })
+            }
         }
 
         func keep(readings: [NewReading], answer: @escaping (KotlinBoolean) -> Void) {
@@ -216,7 +224,7 @@
         }
 
         private func kept(
-            _ answer: @escaping (KotlinBoolean) -> Void, _ keep: @escaping @Sendable (ImportFolder) async -> Bool
+            _ answer: @escaping (KotlinBoolean) -> Void, _ keep: @escaping @Sendable (any ImportKeeping) async -> Bool
         ) {
             nonisolated(unsafe) let answer = answer
             Task { [folder] in

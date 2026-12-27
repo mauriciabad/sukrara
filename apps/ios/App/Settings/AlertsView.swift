@@ -245,13 +245,15 @@ private struct ReliabilityRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            IconTile(mark: .symbol(mark), colour: colour)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(isFine ? fine : off).font(.subheadline).foregroundStyle(.secondary)
+            Beside {
+                IconTile(mark: .symbol(mark), colour: colour)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(isFine ? fine : off).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Image(systemName: isFine ? "checkmark" : "exclamationmark.triangle.fill")
                 .foregroundStyle(isFine ? .good : .caution).accessibilityHidden(true)
         }

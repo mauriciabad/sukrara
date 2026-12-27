@@ -21,6 +21,9 @@ private const val NANOS = 1_000_000_000L
 
 /** java.time for the shared files: the same answers, the zones by iOS. */
 class Instant private constructor(val epochSecond: Long, val nano: Int) : Comparable<Instant> {
+    /** Only of a zone with one offset for ever. */
+    fun atOffset(zone: ZoneId): OffsetDateTime = OffsetDateTime(this, atZone(zone).let { it.toLocalDateTime().toEpochSecond(ZoneOffset.UTC) - epochSecond })
+
     fun toEpochMilli(): Long = epochSecond * 1000 + nano / 1_000_000
 
     fun plusSeconds(s: Long): Instant = Instant(epochSecond + s, nano)
@@ -286,6 +289,9 @@ class LocalDateTime internal constructor(private val date: LocalDate, private va
     fun format(form: java.time.format.DateTimeFormatter): String = form.format(this)
 
     companion object {
+        fun of(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): LocalDateTime =
+            LocalDateTime(LocalDate.of(year, month, day), LocalTime.of(hour, minute, second))
+
         private val ISO = Regex("""(\d{4}-\d\d-\d\d)[Tt](\d\d):(\d\d)(?::(\d\d)(?:[.]\d{0,9})?)?""")
 
         fun of(date: LocalDate, time: LocalTime): LocalDateTime = LocalDateTime(date, time)
@@ -324,6 +330,9 @@ class ZonedDateTime internal constructor(private val local: LocalDateTime, val z
 
     fun toEpochSecond(): Long = at
 
+    fun toOffsetDateTime(): OffsetDateTime =
+        OffsetDateTime(Instant.ofEpochMilli(at * 1000 + nano / 1_000_000), local.toEpochSecond(ZoneOffset.UTC) - at)
+
     fun toInstant(): Instant = Instant.ofEpochMilli(at * 1000 + nano / 1_000_000)
 
     /** Of an hour that the clock shows twice, the first pass. */
@@ -350,8 +359,26 @@ class ZonedDateTime internal constructor(private val local: LocalDateTime, val z
 }
 
 /** A moment written with its offset, in ISO 8601: `2026-01-02T03:04:05.678+01:00`. */
-class OffsetDateTime private constructor(private val at: Instant) {
+class OffsetDateTime internal constructor(private val at: Instant, private val offset: Long = 0) {
     fun toInstant(): Instant = at
+
+    fun toLocalDate(): LocalDate = LocalDate.ofEpochDay((at.epochSecond + offset).floorDiv(DAY))
+
+    /** Only 0: the seconds stay whole. */
+    fun withNano(nano: Int): OffsetDateTime = OffsetDateTime(Instant.ofEpochSecond(at.epochSecond).also { require(nano == 0) }, offset)
+
+    /** As the JDK writes it: no seconds when they are 0, `Z` for no offset. */
+    override fun toString(): String {
+        fun two(n: Long) = n.toString().padStart(2, '0')
+        val time = (at.epochSecond + offset).mod(DAY.toLong())
+        val far = kotlin.math.abs(offset)
+        return buildString {
+            append(toLocalDate()).append('T').append(two(time / 3600)).append(':').append(two(time / 60 % 60))
+            if (time % 60 > 0 || at.nano > 0) append(':').append(two(time % 60))
+            if (at.nano > 0) append('.').append((at.nano / 1_000_000).toString().padStart(3, '0'))
+            if (offset == 0L) append('Z') else append(if (offset < 0) '-' else '+').append(two(far / 3600)).append(':').append(two(far / 60 % 60))
+        }
+    }
 
     companion object {
         private val FORM = Regex("""(\d{4}-\d\d-\d\d)[Tt](\d\d):(\d\d)(?::(\d\d)(?:[.](\d{0,9}))?)?(?:[Zz]|([+-])(\d\d):?(\d\d)?)""")

@@ -7,6 +7,7 @@ package java.net
 
 /** The parts of an address as the JDK tells them; what isn't one throws. A host that isn't a name or a number is null, as there. */
 class URI(text: String) {
+    private val whole = text
     val scheme: String?
     val rawUserInfo: String?
     val host: String?
@@ -32,6 +33,9 @@ class URI(text: String) {
         fragment = m.groups[5]?.value
     }
 
+    /** null for one that is no way to a place (`mailto:…`). */
+    val path: String? get() = if (scheme != null && host == null && !rawPath.startsWith('/')) null else URLDecoder.percent(rawPath)
+    val rawSchemeSpecificPart: String get() = whole.substringBefore('#').removePrefix(scheme?.let { "$it:" }.orEmpty())
     val userInfo: String? get() = rawUserInfo?.let { URLDecoder.percent(it) }
     val query: String? get() = rawQuery?.let { URLDecoder.percent(it) }
 

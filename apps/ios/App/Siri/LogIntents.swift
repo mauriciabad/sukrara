@@ -203,15 +203,23 @@ struct DosesView: View {
     var whose: String?
     /// What goes quiet with it.
     let line: String?
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let whose { Text(verbatim: whose).font(.subheadline.weight(.medium)) }
             ForEach(entries, id: \.id) { entry in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    KindMark(kind: entry.k)
-                    Text(verbatim: Words.treatment(entry)).font(.title3.weight(.semibold))
-                    Spacer(minLength: 8)
+                // the largest text: the time under the amount, which had no room for its unit beside it
+                let layout =
+                    size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+                layout {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        KindMark(kind: entry.k)
+                        Text(verbatim: Words.treatment(entry)).font(.title3.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: Words.time(entry.t)).font(.subheadline).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)

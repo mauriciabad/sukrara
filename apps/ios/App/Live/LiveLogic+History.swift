@@ -18,6 +18,9 @@ final class HistoryPart: HubPart, HistoryAsks {
         (self.hub, self.door) = (hub, door)
         door.hub = self
         hub.fileDesk?.engine = androids(hub)
+        if let lender = hub.desk as? any LendsCareLink {
+            hub.fileDesk?.fill(from: lender, file: hub.files.careLinkDays)
+        }
         door.pastAlerts = PastAlerts(hub.files.pastAlerts, clock: hub.clock, hold: hub.hold)
         door.sensorCalendar = SensorCalendar(
             hub.files.sensorCalendar, calendar: Self.calendar(hub.isMadeUp), clock: hub.clock)

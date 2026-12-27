@@ -7,74 +7,61 @@ import AppIntents
 import SwiftUI
 @preconcurrency import UserNotifications
 
-/// The real iPhone behind `PhoneCenter`.
+/// The real iPhone behind `PhoneCenter` and every other notice: one of it, for iOS has one row of notifications and one of alarms.
 final class IPhoneRings: SystemRings {
-    private let center = UNUserNotificationCenter.current()
+    static let shared = IPhoneRings()
+
+    private let center = Notes()
+    private let seats: Seats
     private(set) var timeSensitiveAllowed = true
+
+    private init() {
+        seats = Seats(
+            center: center,
+            file: SourcePlaces.atLaunch.paths.appSupport.appending(path: "seats.json", directoryHint: .notDirectory),
+            ends: [ClosedNotice.id, LockedStart.id])
+    }
+
+    /// The app's own notifications.
+    private nonisolated final class Notes: NoteCenter {
+        private var center: UNUserNotificationCenter { .current() }
+
+        func add(_ request: UNNotificationRequest, _ done: @escaping @Sendable ((any Error)?) -> Void) {
+            IPhoneRings.note(request)
+            center.add(request) { error in
+                if let error {
+                    AppLog.alerts.error("notification not taken: \(error.localizedDescription, privacy: .public)")
+                }
+                done(error)
+            }
+        }
+        func removeDelivered(_ ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        func pending() async -> [UNNotificationRequest] { await center.pendingNotificationRequests() }
+        func removeWaiting(_ ids: [String]) { center.removePendingNotificationRequests(withIdentifiers: ids) }
+    }
 
     /// Reads again what the person allows, for the next ring.
     func refresh() async {
-        let center = center
-        guard let setting = await atMost(3, { await center.notificationSettings().timeSensitiveSetting }) else {
-            return
-        }
+        guard
+            let setting = await atMost(
+                3, { await UNUserNotificationCenter.current().notificationSettings().timeSensitiveSetting })
+        else { return }
         timeSensitiveAllowed = setting == .enabled
     }
 
     func add(_ requests: [UNNotificationRequest], inPlaceOf old: [String]) async -> [(any Error)?] {
-        guard !requests.isEmpty else { return [] }
-        let answers = Answers(requests.count)
-        await withCheckedContinuation { all in
-            for (i, request) in requests.enumerated() {
-                Self.note(request)
-                // heard on a thread of iOS's
-                center.add(request) { error in
-                    guard answers.take(error, of: i) else { return }
-                    if !old.isEmpty, answers.all.allSatisfy({ $0 == nil }) {
-                        let center = UNUserNotificationCenter.current()
-                        center.removePendingNotificationRequests(withIdentifiers: old)
-                        center.removeDeliveredNotifications(withIdentifiers: old)
-                    }
-                    all.resume()
-                }
-            }
-        }
-        for case let error? in answers.all {
-            AppLog.alerts.error("notification not taken: \(error.localizedDescription, privacy: .public)")
-        }
-        return answers.all
-    }
-
-    /// What iOS said of each request, from any thread.
-    private nonisolated final class Answers: @unchecked Sendable {
-        private let lock = NSLock()
-        private var said: [(any Error)?]
-        private var open: Int
-
-        init(_ count: Int) { (said, open) = (Array(repeating: nil, count: count), count) }
-
-        var all: [(any Error)?] { lock.withLock { said } }
-
-        /// Whether it was the last one.
-        func take(_ error: (any Error)?, of i: Int) -> Bool {
-            lock.withLock {
-                said[i] = error
-                open -= 1
-                return open == 0
-            }
-        }
+        await seats.add(requests, inPlaceOf: old)
     }
 
     func addAtTheEnd(_ request: UNNotificationRequest) {
-        Self.note(request)
         let done = DispatchSemaphore(value: 0)
-        center.add(request) { _ in done.signal() }
+        seats.addAtTheEnd(request) { done.signal() }
         // iOS gives some five seconds for everything
         _ = done.wait(timeout: .now() + 2)
     }
 
     /// Which sound it was given, for a debug build's log.
-    private static func note(_ request: UNNotificationRequest) {
+    fileprivate nonisolated static func note(_ request: UNNotificationRequest) {
         #if DEBUG
             let content = request.content
             let sound =
@@ -85,14 +72,16 @@ final class IPhoneRings: SystemRings {
         #endif
     }
 
-    func waiting() async -> [UNNotificationRequest] { await center.pendingNotificationRequests() }
-    func removeWaiting(_ ids: [String]) { center.removePendingNotificationRequests(withIdentifiers: ids) }
-    func removeDelivered(_ ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids) }
+    func waiting() async -> [UNNotificationRequest] { await seats.waiting() }
+    func takeAway(_ ids: [String]) { seats.takeAway(ids) }
+    func removeDelivered(_ ids: [String]) { seats.removeDelivered(ids) }
 
-    var alarmsAllowed: Bool { AlarmManager.shared.authorizationState == .authorized }
+    var alarmsAllowed: Bool {
+        Self.timed("authorizationState") { AlarmManager.shared.authorizationState } == .authorized
+    }
 
     func alarms() -> [UUID: Bool]? {
-        guard let alarms = try? AlarmManager.shared.alarms else { return nil }
+        guard let alarms = Self.timed("alarms", { try? AlarmManager.shared.alarms }) else { return nil }
         return Dictionary(
             alarms.filter { $0.id != PhoneAlerts.tryID }.map { ($0.id, $0.state == .alerting) }
         ) { $1 }
@@ -114,6 +103,8 @@ final class IPhoneRings: SystemRings {
         #if DEBUG
             AppLog.alerts.debug("given to iOS: alarm, \(alarm.sound ?? "iOS's own", privacy: .public)")
         #endif
+        let start = ContinuousClock.now
+        defer { Self.note("schedule", since: start) }
         do { _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration) } catch {
             AppLog.alerts.error("alarm not taken: \(String(describing: error), privacy: .public)")
             throw error
@@ -122,8 +113,22 @@ final class IPhoneRings: SystemRings {
 
     func endAlarm(_ id: UUID) {
         // `stop` ends one that rings, `cancel` one to come; which of them it is may just have changed
-        try? AlarmManager.shared.stop(id: id)
-        try? AlarmManager.shared.cancel(id: id)
+        Self.timed("stop") { try? AlarmManager.shared.stop(id: id) }
+        Self.timed("cancel") { try? AlarmManager.shared.cancel(id: id) }
+    }
+
+    private static func timed<T>(_ call: StaticString, _ ask: () -> T) -> T {
+        let start = ContinuousClock.now
+        defer { note(call, since: start) }
+        return ask()
+    }
+
+    /// Everything of AlarmKit's but `schedule` keeps the main thread waiting, and every reading and alert with it. Once an iPhone writes
+    /// this line about one of them, they need a thread of their own (written and left out for now: 7415b70a0, 3247d1531).
+    private static func note(_ call: StaticString, since start: ContinuousClock.Instant) {
+        let took = ContinuousClock.now - start
+        guard took > .milliseconds(500) else { return }
+        AppLog.alerts.error("AlarmKit's \(call, privacy: .public) took \(took.description, privacy: .public)")
     }
 }
 

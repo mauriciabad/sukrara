@@ -73,7 +73,7 @@ private struct SessionRow: View {
 
     var body: some View {
         LabeledContent {
-            Text(verbatim: Words.time(session.t)).monospacedDigit()
+            Text(verbatim: Words.time(session.t)).monospacedDigit().foregroundStyle(Color.secondary)
         } label: {
             Text(verbatim: PenWords.units(session.units > 0 ? session.units : session.primed)).monospacedDigit()
             // said here: in a button it has the title's own ink

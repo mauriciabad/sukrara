@@ -23,12 +23,17 @@ interface Way {
 /** [failure]: no answer came. The names of [headers] are in lower case. */
 class Got(val code: Int, val body: String, val headers: Map<String, String>, val failure: IOException?)
 
-class OkHttpClient(private val way: Way) {
-    fun newBuilder() = Builder(way)
+class OkHttpClient private constructor(private val way: Way, private val between: List<Interceptor>) {
+    constructor(way: Way) : this(way, emptyList())
 
-    fun newCall(request: Request) = Call(way, request)
+    fun newBuilder() = Builder(way, between)
 
-    class Builder internal constructor(private val way: Way) {
+    fun newCall(request: Request) = Call(way, request, between)
+
+    class Builder internal constructor(private val way: Way, private var between: List<Interceptor>) {
+        /** Heard only by [Call.execute], which is how whoever adds one asks. */
+        fun addInterceptor(one: Interceptor) = apply { between = between + one }
+
         fun followRedirects(follow: Boolean) = apply { require(!follow) }
 
         fun followSslRedirects(follow: Boolean) = apply { require(!follow) }
@@ -39,18 +44,31 @@ class OkHttpClient(private val way: Way) {
         @Suppress("UNUSED_PARAMETER")
         fun readTimeout(time: Long, unit: TimeUnit) = this
 
-        fun build() = OkHttpClient(way)
+        fun build() = OkHttpClient(way, between)
     }
 }
 
-class Call internal constructor(private val way: Way, private val request: Request) {
+fun interface Interceptor {
+    fun intercept(chain: Chain): Response
+
+    class Chain internal constructor(private val request: Request, private val rest: (Request) -> Response) {
+        fun request() = request
+
+        fun proceed(request: Request): Response = rest(request)
+    }
+}
+
+class Call internal constructor(private val way: Way, private val request: Request, private val between: List<Interceptor> = emptyList()) {
     private val turn = NSCondition()
     private var isOver = false
 
     /** Waits for the answer: never on a thread that anybody needs. */
-    fun execute(): Response {
+    fun execute(): Response =
+        between.foldRight<Interceptor, (Request) -> Response>(::sent) { one, rest -> { one.intercept(Interceptor.Chain(it, rest)) } }(request)
+
+    private fun sent(request: Request): Response {
         var got: Got? = null
-        ask {
+        ask(request) {
             turn.lock()
             got = it
             turn.signal()
@@ -63,7 +81,7 @@ class Call internal constructor(private val way: Way, private val request: Reque
     }
 
     fun enqueue(callback: Callback) =
-        ask {
+        ask(request) {
             turn.lock()
             val isFirst = !isOver
             isOver = true
@@ -84,11 +102,11 @@ class Call internal constructor(private val way: Way, private val request: Reque
         fun clearTimeout() = Unit
     }
 
-    private fun ask(answer: (Got) -> Unit) = way.ask(request.method, request.address, request.headers, request.body?.text, answer)
+    private fun ask(request: Request, answer: (Got) -> Unit) = way.ask(request.method, request.address, request.headers, request.body?.text, answer)
 
     private fun response(got: Got): Response {
         got.failure?.let { throw it }
-        return Response(got.code, ResponseBody(got.body), got.headers)
+        return Response(got.code, ResponseBody(got.body, got.headers["content-type"]), got.headers)
     }
 }
 
@@ -106,6 +124,9 @@ class Request private constructor(
 ) {
     val url: HttpUrl get() = checkNotNull(HttpUrl.of(address))
 
+    /** Its headers are whole: the body's own type too. */
+    fun newBuilder() = Builder().url(address).method(method, body).apply { headers.forEach { (name, value) -> header(name, value) } }
+
     class Builder {
         private var url = ""
         private var method = "GET"
@@ -118,6 +139,8 @@ class Request private constructor(
         fun url(url: HttpUrl) = apply { this.url = url.toString() }
 
         fun header(name: String, value: String) = apply { headers[name] = value }
+
+        fun get() = method("GET", null)
 
         fun post(body: RequestBody) = method("POST", body)
 
@@ -174,6 +197,12 @@ private fun unescaped(text: String): String {
 }
 
 class MediaType private constructor(internal val text: String) {
+    val type: String get() = plain.substringBefore('/')
+    val subtype: String get() = plain.substringAfter('/', "")
+
+    /** Without what follows a semicolon. */
+    private val plain: String get() = text.substringBefore(';').trim().lowercase()
+
     companion object {
         fun String.toMediaType() = MediaType(this)
     }
@@ -187,7 +216,12 @@ class Response internal constructor(val code: Int, val body: ResponseBody?, priv
     override fun close() = Unit
 }
 
-class ResponseBody internal constructor(private val text: String) {
+class ResponseBody internal constructor(private val text: String, private val type: String? = null) {
+    fun contentType(): MediaType? = type?.let { with(MediaType) { it.toMediaType() } }
+
+    /** -1, as OkHttp's when it isn't said: [source] tells how much came. */
+    fun contentLength(): Long = -1
+
     fun string() = text
 
     fun source() = Source(text)

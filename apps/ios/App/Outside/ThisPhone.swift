@@ -11,6 +11,10 @@ import UIKit
 final class ThisPhone: NSObject, Phone {
     private static let setUpKey = "phone.setUp"
     private var last: UNNotificationSettings?
+    private var lastAlarms: AlarmManager.AuthorizationState?
+    private var lastRadio: CBManagerAuthorization?
+    private static let line = IOSLine("permissions")
+    private static let alarms = IOSLine("alarms-permission")
     private var radio: CBCentralManager?
     private var asked: CheckedContinuation<Void, Never>?
 
@@ -28,14 +32,18 @@ final class ThisPhone: NSObject, Phone {
             case .denied: .denied
             default: .allowed
             }
+        // no answer: as it was
+        lastAlarms =
+            await atMost(3) { await Self.alarms.ask { AlarmManager.shared.authorizationState } } ?? lastAlarms
         facts.alarms =
-            switch AlarmManager.shared.authorizationState {
+            switch lastAlarms {
             case .denied: .denied
             case .authorized: .allowed
             default: .notAsked
             }
+        lastRadio = await atMost(3) { await Self.line.ask { CBManager.authorization } } ?? lastRadio
         facts.bluetooth =
-            switch CBManager.authorization {
+            switch lastRadio {
             case .denied, .restricted: .denied
             case .allowedAlways: .allowed
             default: .notAsked

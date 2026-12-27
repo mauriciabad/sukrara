@@ -49,6 +49,7 @@ val picked =
                 "integrations/librelinkup/Llu[a-zA-Z]*.kt", "integrations/librelinkup/LibreLinkUpSource.kt",
                 "integrations/nightscout/Ns[a-zA-Z]*.kt", "integrations/nightscout/NightscoutUploader.kt", "integrations/nightscout/NightscoutQueue.kt",
                 "integrations/nightscout/site/N(s|ightscoutA|ightscoutS)[a-zA-Z]*.kt", "integrations/nightscout/site/SiteSleep.kt",
+                "integrations/nightscout/site/NetworkState.kt",
                 "integrations/dexcomshare/DexcomShareAccount.kt", "integrations/dexcomshare/DexcomShareSource.kt",
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/minimed/CareLinkSource.kt", "integrations/minimed/MiniMedPumpSource.kt",

@@ -150,7 +150,9 @@ private struct StartPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) { keep(min(start, now)) } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .confirm) { keep(min(start, now)) }.tint(.prominent)
+                }
             }
         }
         .presentationDetents([.medium, .large])

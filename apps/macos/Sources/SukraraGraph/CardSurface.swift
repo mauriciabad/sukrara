@@ -76,14 +76,18 @@ public struct PlaceOverrides: Codable, Equatable, Hashable, Sendable {
     public var ringRange: TirRange?
     public var side: Bool?
     public var sensor: Bool?
+    /// The other times left beside the graph: the infusion set's, the reservoir's and the pump battery's.
+    public var set: Bool?, reservoir: Bool?, battery: Bool?
     public init(
-        hours: Int? = nil, slots: Int? = nil, ringRange: TirRange? = nil, side: Bool? = nil, sensor: Bool? = nil
+        hours: Int? = nil, slots: Int? = nil, ringRange: TirRange? = nil, side: Bool? = nil, sensor: Bool? = nil,
+        set: Bool? = nil, reservoir: Bool? = nil, battery: Bool? = nil
     ) {
         self.hours = hours
         self.slots = slots
         self.ringRange = ringRange
         self.side = side
         self.sensor = sensor
+        (self.set, self.reservoir, self.battery) = (set, reservoir, battery)
     }
 }
 
@@ -96,9 +100,12 @@ extension CardSurface {
         _ cfg: GraphConfig, _ overrides: PlaceOverrides = PlaceOverrides(), sensor: SensorInfo?,
         pause: CardPause? = nil, pump: PumpCard? = nil, words: CardWords = .en
     ) -> CardStyle {
-        var g = cfg.graphStyle(hours: overrides.hours)
-        g.side = overrides.side ?? cfg.side
         var rc = cfg
+        rc.setTime = overrides.set ?? cfg.setTime
+        rc.reservoir = overrides.reservoir ?? cfg.reservoir
+        rc.battery = overrides.battery ?? cfg.battery
+        var g = rc.graphStyle(hours: overrides.hours)
+        g.side = overrides.side ?? cfg.side
         rc.ringRange = overrides.ringRange ?? cfg.ringRange
         rc.sensorTime = overrides.sensor ?? cfg.sensorTime
         var st: CardStyle

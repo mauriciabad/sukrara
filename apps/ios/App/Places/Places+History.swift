@@ -56,9 +56,10 @@ enum HistoryPlaces: Places {
 
         static func pictures(_ model: AppModel) -> [String: AnyView] {
             [
-                "careLinkFile": AnyView(NavigationStack { CareLinkFileView() }),
+                "careLinkFile": AnyView(WithExampleEngine { CareLinkFileView() }),
+                "importedDay": AnyView(ExampleImportedDay()),
                 "tidepoolImport": AnyView(NavigationStack { TidepoolImportView() }),
-                "tandemImport": AnyView(NavigationStack { TandemImportView() }),
+                "tandemImport": AnyView(WithExampleEngine { TandemImportView() }),
                 "pastAlerts": AnyView(
                     NavigationStack { if let past = model.doors.history.pastAlerts { PastAlertsView(past: past) } }),
                 "filedLines": AnyView(

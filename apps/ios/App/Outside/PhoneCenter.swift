@@ -9,8 +9,8 @@ import SukraraCore
 
 /// What iOS holds of Sukrara's: notifications and the system's alarms (AlarmKit). Tests put a made-up iPhone here.
 ///
-/// *Waits*: the main thread stands still until iOS has answered, however long that takes (seen in the frameworks of iOS 27;
-/// Apple's documentation says of `removePendingNotificationRequests` that it doesn't). None of these may come before an alert.
+/// *Waits*: the main thread stands still until iOS has answered, however long that takes (seen in the frameworks of iOS 27). Only
+/// AlarmKit's do; none of these may come before an alert. Of the notifications nothing waits (`Seats`).
 protocol SystemRings: AnyObject {
     var timeSensitiveAllowed: Bool { get }
     /// Hands all of them over, in their order, before it first waits. What iOS says of each comes together: nil = it took it. Once it has
@@ -20,8 +20,9 @@ protocol SystemRings: AnyObject {
     func addAtTheEnd(_ request: UNNotificationRequest)
     /// The notifications still to come.
     func waiting() async -> [UNNotificationRequest]
-    /// Waits.
-    func removeWaiting(_ ids: [String])
+    /// What was given to come goes, whether it still waits or is shown by now.
+    func takeAway(_ ids: [String])
+    /// What is shown goes.
     func removeDelivered(_ ids: [String])
 
     /// Waits.
@@ -264,7 +265,8 @@ final class PhoneCenter: NotificationPosting {
         let isPlanned = { [book] (id: String) in book.planned[id] != nil }
         let waiting = now.waiting.filter { !isPlanned($0) }
         let shown = now.shown.filter { !isPlanned($0) }
-        if !waiting.isEmpty { system.removeWaiting(waiting) }
+        let notes = waiting + shown.filter { !waiting.contains($0) }
+        if !notes.isEmpty { system.takeAway(notes) }
         if !now.alarms.isEmpty {
             let wanted = Set(byAlarm.map(Self.alarmID))
             // a plan has dozens of rings, few of them alarms: one question tells which there are, and each end is a wait of its own
@@ -272,8 +274,6 @@ final class PhoneCenter: NotificationPosting {
             if let has { there.subtract(now.alarms.filter { !has.contains($0) }) }
             for id in now.alarms where !wanted.contains(id) && has?.contains(id) != false { end(id) }
         }
-        // last: one may have come in this very moment
-        if !shown.isEmpty { system.removeDelivered(shown) }
     }
 
     private func end(_ alarm: UUID) {
@@ -491,11 +491,12 @@ final class PhoneCenter: NotificationPosting {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
         rules.tick()
         guard let alarm = book.alarm, alarm.id == id else { return }
+        endRung(alarm.place)
         alarmAnswered(alarm.place)
     }
 
     /// The person answered the alert in `place`: its alarm ends.
-    private func alarmAnswered(_ place: String) {
+    func alarmAnswered(_ place: String) {
         guard book.alarm?.place == place else { return }
         endAlarm()
         // the next ring may be an alarm again, now that none rings
@@ -505,12 +506,25 @@ final class PhoneCenter: NotificationPosting {
 
     /// The person answered the alert of `side`: its alarm ends. One of the other side has the same place in iOS (a low where a high was)
     /// and may have come while they read or typed: nobody has heard that one, and it rings on.
-    func alarmAnswered(of side: AlertSide) {
+    /// `onlyIfHeard`: nor does one that hasn't sounded yet.
+    func alarmAnswered(of side: AlertSide, onlyIfHeard: Bool = false) {
         let place = AlertNotificationIDs.notificationID(side.mainKind.group)
-        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side else {
-            return
-        }
+        guard let alarm = book.alarm, alarm.place == place, AlertKind(rawValue: alarm.kind)?.side == side,
+            !onlyIfHeard || alarm.at <= clock.now
+        else { return }
         alarmAnswered(place)
+    }
+
+    /// More than one alarm of the plan can ring for the alert in `place` by now, for nobody stopped the one before: whoever answers it has
+    /// heard them all. Before `alarmAnswered`, which knows the newest.
+    func endRung(_ place: String, of side: AlertSide? = nil) {
+        let rung = book.planned.filter { _, p in
+            p.place == place && p.at <= clock.now && mayRingByAlarm(p)
+                && (side == nil || AlertKind(rawValue: p.kind)?.side == side)
+        }
+        // no plan wants them any more, and what a plan wants isn't taken back
+        for id in rung.keys { byAlarm.remove(id) }
+        goes(alarms: rung.keys.map(Self.alarmID))
     }
 
     /// iOS takes a notification away once it is answered, by its place: an alert of the other side that is up there by now is back, without
@@ -525,6 +539,7 @@ final class PhoneCenter: NotificationPosting {
     func heard(_ group: AlertGroup, by rules: AlertController) {
         // they first take what iOS rang meanwhile as rung: until then nobody here knows that this alarm rings
         rules.tick()
+        endRung(AlertNotificationIDs.notificationID(group))
         alarmAnswered(AlertNotificationIDs.notificationID(group))
     }
 
@@ -549,7 +564,7 @@ final class PhoneCenter: NotificationPosting {
             // iOS may be a moment late with one
             return goes(waiting: Array(shown.keys), alarms: alarms.keys.map(Self.alarmID), shown: Array(shown.keys))
         }
-        system.removeDelivered(Array(shown.keys))
+        system.takeAway(Array(shown.keys))
         guard !alarms.isEmpty, let now = system.alarms() else { return }
         // its alarm may still ring: it goes with the alert
         for (id, p) in alarms where now[Self.alarmID(id)] == true {
@@ -676,10 +691,7 @@ final class PhoneCenter: NotificationPosting {
         let gone = moved.keys.filter { leaving.remove($0) != nil }
         if !answers.contains(where: { $0 is NoAnswer }) {
             // they went when iOS took all; it doesn't take any while notifications aren't allowed
-            if answers.contains(where: { $0 != nil }) {
-                system.removeWaiting(gone)
-                system.removeDelivered(gone)
-            }
+            if answers.contains(where: { $0 != nil }) { system.takeAway(gone) }
             for id in gone { book.planned[id] = nil }
         }
         save()
@@ -743,7 +755,7 @@ final class PhoneCenter: NotificationPosting {
                 let requests = missing.map { request($0, besideAlarm: book.planned[$0.id]?.alarm == true) }
                 _ = await hand(requests, inPlaceOf: Array(strays))
             } else if !strays.isEmpty {
-                system.removeWaiting(Array(strays))
+                system.takeAway(Array(strays))
             }
         }
         guard mine == newestPlan else { return save() }

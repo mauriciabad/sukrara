@@ -44,6 +44,26 @@ nonisolated struct LookText: Sendable {
             config.pump.statuses = PumpLook.statuses(text)
             return true
         },
+        LookText("pump.shape", \.pump.shape),
+        LookText("pump.reservoirFormat", \.pump.reservoir),
+        LookText("pump.batteryFormat", \.pump.battery),
+        LookText("pump.lineKinds", { PumpLook.kindsText($0.pump.line) }) { config, text in
+            guard let kinds = kinds(text) else { return false }
+            config.pump.line = kinds
+            return true
+        },
+        LookText("pump.bands", { PumpLook.bandsText($0.pump.bands) }) { config, text in
+            guard let kinds = kinds(text) else { return false }
+            config.pump.bands = kinds
+            return true
+        },
+        // empty = the pump's own names
+        LookText("pump.modeNames", { PumpLook.modeNamesText($0.pump.modeNames) }) { config, text in
+            let names = PumpLook.modeNames(text)
+            guard !names.isEmpty || text.isEmpty else { return false }
+            config.pump.modeNames = names
+            return true
+        },
         LookText("graph.marks", \.marks.settingsText) { config, text in
             // a kind it doesn't name keeps its standard: a text without any is none
             guard MarkShow.kindIds.contains(where: { text.contains("\($0):") }) else { return false }
@@ -58,6 +78,12 @@ nonisolated struct LookText: Sendable {
             return true
         },
     ]
+
+    /// nil = none of the line's: insulin stopped is always there, and alone only when nothing is written.
+    private static func kinds(_ text: String) -> Set<FloorKind>? {
+        let kinds = PumpLook.kinds(text)
+        return kinds.count > 1 || text.isEmpty ? kinds : nil
+    }
 
     private init(
         _ id: String, _ read: @escaping @Sendable (GraphConfig) -> String,
@@ -101,5 +127,45 @@ nonisolated struct LookHours: Sendable {
     func read(_ config: GraphConfig) -> Double { config.lastShown[keyPath: at] / 3600 }
     func take(_ config: inout GraphConfig, _ hours: Double) {
         config.lastShown[keyPath: at] = format.coerce(hours) * 3600
+    }
+}
+
+/// A switch or a number of the pump's on the graph that a follower's device and every file have as such.
+nonisolated enum LookPump {
+    static let switches: [(id: String, at: WritableKeyPath<GraphConfig, Bool> & Sendable)] = [
+        ("graph.iob", \.iobGraph), ("pump.line", \.pumpLine), ("graph.setTime", \.setTime),
+        ("graph.reservoir", \.reservoir), ("graph.battery", \.battery),
+        ("pump.rateCorrections", \.pump.corrections), ("pump.scaleAuto", \.pump.scale.auto),
+    ]
+    static let counts: [(id: String, at: WritableKeyPath<GraphConfig, Int> & Sendable, format: NumberSpec)] = [
+        ("pump.rateWindow", \.pump.windowMin, SettingsSpec.rateWindow),
+        ("pump.colourDays", \.pump.scale.colourDays, SettingsSpec.scaleDays),
+        ("pump.tipDays", \.pump.scale.tipDays, SettingsSpec.scaleDays),
+    ]
+    static let amounts: [(id: String, at: WritableKeyPath<GraphConfig, Double> & Sendable, format: NumberSpec)] = [
+        ("pump.colourTimes", \.pump.scale.colourTimes, SettingsSpec.colourTimes),
+        ("pump.colourExtra", \.pump.scale.colourExtra, SettingsSpec.colourExtra),
+        ("pump.tipTimes", \.pump.scale.tipTimes, SettingsSpec.tipTimes),
+        ("pump.tipExtra", \.pump.scale.tipExtra, SettingsSpec.tipExtra),
+    ]
+
+    static var ids: [String] { switches.map(\.id) + counts.map(\.id) + amounts.map(\.id) }
+
+    /// Each as it is written, by its id.
+    static func values(_ config: GraphConfig) -> [(id: String, value: Any)] {
+        switches.map { ($0.id, config[keyPath: $0.at]) } + counts.map { ($0.id, config[keyPath: $0.at]) }
+            + amounts.map { ($0.id, config[keyPath: $0.at]) }
+    }
+
+    /// `number` said for `id`, as near as it can be; false = none of these.
+    static func take(_ id: String, _ number: Double, _ config: inout GraphConfig) -> Bool {
+        if let one = counts.first(where: { $0.id == id }) {
+            config[keyPath: one.at] = Int(one.format.coerce(number).rounded())
+        } else if let one = amounts.first(where: { $0.id == id }) {
+            config[keyPath: one.at] = one.format.coerce(number)
+        } else {
+            return false
+        }
+        return true
     }
 }

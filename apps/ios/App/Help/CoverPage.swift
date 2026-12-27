@@ -11,6 +11,7 @@ struct CoverPage: View {
     let done: (CGImage) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
+    @Environment(\.dynamicTypeSize) private var size
     @State private var boxes: CoverBoxes
 
     init(picture: CGImage, done: @escaping (CGImage) -> Void) {
@@ -31,19 +32,12 @@ struct CoverPage: View {
                 )
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                // the picture gives way, not the words: what a box does to it has to be read whole
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 canvas
-                // not in a toolbar: there a greyed button couldn't say why
-                HStack {
-                    Button(.settings("Undo"), systemImage: "arrow.uturn.backward") { boxes.undo() }
-                        .greyed(.unless(boxes.canUndo, .settings("Nothing to undo")))
-                    Spacer()
-                    Button(.settings("Delete Box"), systemImage: "trash") { boxes.deleteChosen() }
-                        .greyed(.unless(boxes.chosen != nil, .settings("Tap a box first")))
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+                // the largest text: a bin and an arrow, for two words side by side end in "Del…"
+                if size.isAccessibilitySize { buttons.labelStyle(.iconOnly) } else { buttons }
             }
             .padding()
             .navigationTitle(Text(.settings("Cover Private Parts")))
@@ -58,10 +52,25 @@ struct CoverPage: View {
                         if let covered = ReportPicture.covered(picture, by: boxes.all) { done(covered) }
                         dismiss()
                     }
+                    .tint(.prominent)
                 }
             }
         }
         .interactiveDismissDisabled(!boxes.all.isEmpty)
+    }
+
+    /// Not in a toolbar: there a greyed button couldn't say why.
+    private var buttons: some View {
+        HStack {
+            Button(.settings("Undo"), systemImage: "arrow.uturn.backward") { boxes.undo() }
+                .greyed(.unless(boxes.canUndo, .settings("Nothing to undo")))
+            Spacer()
+            Button(.settings("Delete Box"), systemImage: "trash") { boxes.deleteChosen() }
+                .greyed(.unless(boxes.chosen != nil, .settings("Tap a box first")))
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
     }
 
     private var canvas: some View {

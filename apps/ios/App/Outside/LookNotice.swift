@@ -23,8 +23,7 @@ final class LookNotice {
         guard let after else {
             guard mayBeThere else { return }
             mayBeThere = false
-            system.removeWaiting([Self.id])
-            system.removeDelivered([Self.id])
+            system.takeAway([Self.id])
             return
         }
         mayBeThere = true

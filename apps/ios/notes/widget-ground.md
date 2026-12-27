@@ -1,0 +1,6 @@
+# The Home Screen widget's ground (the owner, 26 Dec 2026, 8:41 PM, on the test iPhone, medium *Glucose and graph*)
+> "the didget in homescreen is not fitted corectly, it has a padding. moreover i'd expect the bg to be the ios one, not ours (or an option)"
+Picture: ~/Downloads/WhatsApp Image 2026-12-26 at 8.37.58 PM.jpeg (the owner's own glucose: never into git).
+**Seen:** our card is a dark box of its own with straight edges inside iOS's rounded widget, a lighter frame around it.
+**Cause (read, not tried):** the ground is drawn twice. `GlucoseWidgets.swift` gives iOS `.containerBackground(widgetBackground)`, right; but the picture (`GlucoseCard`, "widgetBackground over the whole picture", GlucoseCard.swift:1192) paints the same colour again, and iOS keeps its content margins around it (no `.contentMarginsDisabled()`). iOS 27 lights its own ground, so the two differ and the box shows.
+**To do:** the picture without a ground of its own in every widget (iPhone, and look at the Mac's and the watch's), the margins as the renderer wants them; and *Appearance* gets iOS's own ground: which kinds iOS 27 offers (system fill, material, clear, tinted) looked up first, all shown to choose from with a picture of each, the system's own as the default if it is readable over bright pictures. All sizes, light, dark, tinted, clear, StandBy.

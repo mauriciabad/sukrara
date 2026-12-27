@@ -310,6 +310,16 @@ public struct CardWords: Sendable {
         return words
     }
 
+    /// `current` for what a voice says: its numbers as the voice reads them (`AppLanguage.spoken`).
+    public static var spoken: CardWords { spoken(.current, in: AppLanguage.current.spoken) }
+
+    /// Those of `language`, with the numbers of `locale`.
+    public static func spoken(_ language: AppLanguage, in locale: Locale) -> CardWords {
+        var words = language == .es ? es : en
+        words.locale = locale
+        return words
+    }
+
     /// The language's code ("en", "es").
     public var language: String { locale.language.languageCode?.identifier ?? "en" }
 

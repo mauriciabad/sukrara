@@ -255,6 +255,12 @@ class WearerSharing(
             pool.check(INBOX)
         }
 
+    /** Whether all that followers logged is here, told once it is or [atMost] ms later ([OwnerEngine.untilAdded]). */
+    fun added(atMost: Long, answer: (Boolean) -> Unit) =
+        next({ answer(false) }) {
+            scope.launch { answer(withTimeoutOrNull(atMost) { engine.untilAdded() } != null) }
+        }
+
     /**
      * Whether all that was handed over is with a relay now, told once it is or [atMost] ms later: until then the app asks iOS for
      * its time. What isn't there by then goes when the app runs again. With an interval most readings go nowhere yet: then it waits a

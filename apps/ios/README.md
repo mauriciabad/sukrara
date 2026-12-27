@@ -7,6 +7,7 @@ widgets and the Live Activity.
 
 | To know | Where |
 |---|---|
+| What is left to do, in which order, on which branch | [`NEXT.md`](NEXT.md) |
 | What it lacks beside Android and the Mac | `python3 tools/features/features.py gaps iphone` |
 | What it does, and the ways out of every state | [`docs/FEATURES.md`](../../docs/FEATURES.md) |
 | How it is made: the one door between screens and logic, the sources, the sensor, alerts | [`docs/ARCHITECTURE.md` › iPhone](../../docs/ARCHITECTURE.md#iphone-appsios) |

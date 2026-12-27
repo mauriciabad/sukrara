@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 import SukraraTesting
 import Testing
 
@@ -762,14 +763,14 @@ struct FilesTests {
         // what an iPhone writes is the contract's, read by Android's test too
         let iphone = try #require(contract["iphone"] as? [String: Any])
         let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
-        #expect(mine.count == 49)
+        #expect(mine.count == 72)
         #expect(mine.unused == 0)
         let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
         #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
-        #expect(found.count == 49)
+        #expect(found.count == 72)
         #expect(found.stays == ["update.automaticChecks"] && found.unused == 1)
         #expect(found.settings.pump.sets.map(\.id) == ["minimed-mio-advance"] && !found.settings.pump.reminders.daily)
         #expect(found.settings.pens.offer == 12 && found.settings.libreViewEvery == 15)
@@ -781,7 +782,12 @@ struct FilesTests {
         #expect(
             found.settings.look.config.trend == .smooth && found.settings.look.config.arrows == .stacked)
         #expect(found.settings.look.config.lastShown.rapid == 3.5 * 3600)
-        #expect(found.settings.look.place == PlaceOverrides(hours: 3, slots: 1, sensor: false))
+        #expect(
+            found.settings.look.place
+                == PlaceOverrides(hours: 3, slots: 1, sensor: false, set: true, battery: false))
+        #expect(
+            found.settings.look.config.pump.shape == .cookie && found.settings.look.config.pump.scale.tipExtra == 0.25)
+        #expect(found.settings.look.config.pump.modeNames == [.less: "Gym"] && !found.settings.look.config.setTime)
         #expect(found.settings.alerts[.low].threshold == 80)
         #expect(!found.settings.alerts[.high].on)
         #expect(
@@ -845,5 +851,61 @@ struct FilesTests {
         #expect(anew.settings == old)
         await anew.look()
         #expect(anew.before == nil)
+    }
+
+    /// What is kept of an old CareLink account is deleted while CareLink's 90 days are busy: that waits, and every reading is heard meanwhile.
+    @Test(.timeLimit(.minutes(1))) func aLowRingsWhileWhatCameByItselfIsDeleted() async throws {
+        let desk = try await start()
+        await world.reading(120)
+        let engine = BusyDays()
+        desk.engine = engine
+        let lender = Lender(folder)
+        desk.fill(from: lender, file: folder.appending(path: "days.json"))
+        let old = Reading(t: now.addingTimeInterval(-86_400 * 40), mgdl: 150)
+        _ = await world.logic.changeImports {
+            _ = await $0.fill("old", [old]); return .success(())
+        }
+        await desk.look()
+        #expect(desk.imports.map(\.byItself) == ["old"])
+        world.clock.advance(by: 60)
+        world.desk.tell(.forgotten("old"))
+        world.desk.tell(.answered(now))
+        world.desk.tell(.readings([Reading(t: now, mgdl: 50)]))
+        for _ in 0..<500 where world.notifier.rang.isEmpty || engine.goes == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(world.notifier.rang == ["very_low"] && desk.imports.count == 1)
+        try #require(engine.goes).resume()
+        for _ in 0..<500 where !desk.imports.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(desk.imports.isEmpty)
+    }
+}
+
+/// CareLink's 90 days in the middle of something: a deletion waits for them until `goes`.
+private final class BusyDays: HistoryEngine, CareLinkDays {
+    private(set) var goes: CheckedContinuation<Void, Never>?
+
+    func isCareLink(_ head: String) -> Bool { false }
+    func careLink(_ text: String) -> Fetching { Fetching(source: .careLink) { _, _ in FetchEnd() } }
+    func tidepool() -> Fetching? { nil }
+    func tandem(isUnitedStates: Bool) -> TandemDoor? { nil }
+    func careLinkDays(_ place: FillPlace, state: @escaping @Sendable (FillState) -> Void) -> any CareLinkDays { self }
+
+    func heard(_ account: String) {}
+    func bringBack(_ account: String) {}
+    func stop() {}
+    func removed() async { await withCheckedContinuation { goes = $0 } }
+    func network(isOnline: Bool) {}
+}
+
+private final class Lender: LendsCareLink {
+    let careLinkReports: CareLinkSource
+    var onCareLink: ((CareLinkSnapshot) -> Void)?
+
+    init(_ folder: URL) {
+        careLinkReports = CareLinkSource(
+            http: FakeCareLinkHTTP { _ in nil },
+            directory: folder.appending(path: "reads"), kept: folder.appending(path: "kept"),
+            secrets: InMemorySecretStore())
     }
 }

@@ -41,6 +41,8 @@ protocol SharingEngine: Sharing {
     func look()
     /// Whether a relay has all that was handed over, once it has or that many seconds later.
     func sent(within seconds: Double) async -> Bool
+    /// Whether all that followers logged is here, once the relays gave it to its end or that many seconds later.
+    func added(within seconds: Double) async -> Bool
 }
 
 extension SharingEngine {

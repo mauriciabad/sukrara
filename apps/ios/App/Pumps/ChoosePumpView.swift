@@ -51,7 +51,7 @@ struct PumpLabel: View {
     var line: String?
 
     var body: some View {
-        HStack(spacing: 14) {
+        Beside {
             PumpPictureView(pump: pump, model: model)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title).foregroundStyle(.primary)

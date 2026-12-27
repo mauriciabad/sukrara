@@ -115,6 +115,7 @@ private struct Life: ViewModifier {
                 }
             }
             .modifier(ExampleMark(isShown: true))
+            .task { await ExampleScroll.atLaunch() }
             .environment(stage.model)
             .environment(stage)
             .id(stage.run)

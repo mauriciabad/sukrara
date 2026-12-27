@@ -33,8 +33,19 @@
             guard let desk = model.fileDesk else { return }
             switch page {
             case .importing:
+                // `-file <path>`: a made-up file of this Mac's, read as one that was chosen
+                if let path = UserDefaults.standard.string(forKey: "file") {
+                    let url = Self.place("carelink.csv")
+                    try Data(contentsOf: URL(filePath: path)).write(to: url)
+                    return desk.open(url)
+                }
                 guard let how else {
                     return desk.open(try Self.libreView())
+                }
+                // a pump's report, once its first page is behind
+                if how == "careLink" || how == "tandem" {
+                    return desk.fetch(
+                        ExampleEngine.pump(how == "tandem" ? .tandem : .careLink, days: how == "tandem" ? 400 : 90))
                 }
                 desk.fetch(Self.account(isAsking: how == "asking", isPart: how == "part"))
                 while how == "added" {
@@ -103,7 +114,7 @@
         private static func place(_ name: String) -> URL { .temporaryDirectory.appending(path: name) }
 
         /// Two years in LibreView's layout, up to an hour ago: a reading every 15 minutes, meals and their insulin.
-        private static func libreView() throws -> URL {
+        static func libreView() throws -> URL {
             let now = Date.now.timeIntervalSince1970
             var lines = ["Glucose Data,x", GlucoseCsv.header(.mgdl).prefix(19).joined(separator: ",")]
             let format = DateFormatter()

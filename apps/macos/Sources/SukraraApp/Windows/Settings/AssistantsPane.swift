@@ -104,7 +104,7 @@ struct AssistantsPane: View {
         switch assistants.whose() {
         case .person(let name): L10n.t("Allow AI apps to ask about \(name)'s glucose")
         case .source(let source): L10n.t("Allow AI apps to ask about the glucose from \(source)")
-        case nil: L10n.t("Allow AI apps to ask about the glucose")
+        case .unnamed, nil: L10n.t("Allow AI apps to ask about the glucose")
         }
     }
 

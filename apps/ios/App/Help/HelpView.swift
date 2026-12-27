@@ -58,7 +58,7 @@ struct HelpRow: View {
     let icon: IconTile
 
     var body: some View {
-        HStack(spacing: 16) {
+        Beside(spacing: 16) {
             icon
             VStack(alignment: .leading, spacing: 2) {
                 title

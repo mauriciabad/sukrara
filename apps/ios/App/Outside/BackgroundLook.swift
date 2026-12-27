@@ -13,10 +13,10 @@ import BackgroundTasks
 ///
 /// Each is over for iOS as soon as its time is, however long the work itself takes: an app that says nothing is ended.
 enum BackgroundLook {
-    private static let look = "app.mauri.sukrara.look"
-    private static let idle = "app.mauri.sukrara.idle"
+    private nonisolated static let look = "app.mauri.sukrara.look"
+    private nonisolated static let idle = "app.mauri.sukrara.idle"
     /// Not sooner: while Sukrara runs, the sensor wakes it anyway.
-    private static let idleFrom: TimeInterval = 15 * 60
+    private nonisolated static let idleFrom: TimeInterval = 15 * 60
     /// iOS ends an app that asks without it.
     private static var registered: Set<String> = []
 
@@ -52,11 +52,19 @@ enum BackgroundLook {
     }
 
     /// Asks for the next of each: when the app leaves the screen, and whenever one of them comes.
+    ///
+    /// Not on the main thread: Apple's header says that it takes as long as it takes, and a scheduler that hung was seen.
     static func ask() {
-        if registered.contains(look) { try? BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: look)) }
-        guard registered.contains(idle) else { return }
-        let request = BGProcessingTaskRequest(identifier: idle)
-        request.earliestBeginDate = .now.addingTimeInterval(idleFrom)
-        try? BGTaskScheduler.shared.submit(request)
+        let asked = registered
+        let release = ThisApp.time.take("next look")
+        line.tell {
+            defer { release() }
+            if asked.contains(look) { try? BGTaskScheduler.shared.submit(BGAppRefreshTaskRequest(identifier: look)) }
+            guard asked.contains(idle) else { return }
+            let request = BGProcessingTaskRequest(identifier: idle)
+            request.earliestBeginDate = .now.addingTimeInterval(idleFrom)
+            try? BGTaskScheduler.shared.submit(request)
+        }
     }
+    private static let line = IOSLine("background-look")
 }

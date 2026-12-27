@@ -55,7 +55,7 @@ struct AppsView: View {
 
     /// Names of services: the same in every language, but for Apple's.
     private func row(_ name: LocalizedStringResource, _ line: String, icon: () -> some View) -> some View {
-        HStack(spacing: 16) {
+        Beside(spacing: 16) {
             icon()
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)

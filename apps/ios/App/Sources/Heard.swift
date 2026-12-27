@@ -12,6 +12,8 @@ nonisolated struct Heard: Equatable, Sendable {
     /// Whose (`KeptHistory.id`): two people never share one.
     var history: String
     var name: String?
+    /// Their first name alone, where the account has first and last name.
+    var firstName: String?
     /// The last day, oldest first.
     var readings: [Reading] = []
     var answered: Date?
@@ -26,7 +28,9 @@ nonisolated struct Heard: Equatable, Sendable {
         let old = old?.history == new.history ? old : nil
         var news: [SourceNews] = []
         if old == nil { news.append(.history(new.history)) }
-        if old == nil || old?.name != new.name { news.append(.name(new.name)) }
+        if old == nil || old?.name != new.name || old?.firstName != new.firstName {
+            news.append(.name(new.name, first: new.firstName))
+        }
         if old == nil || old?.sensor != new.sensor { news.append(.sensor(new.sensor)) }
         if old == nil || old?.log != new.log { news.append(.treatments(new.log)) }
         if old?.libreApp != new.libreApp { news.append(.libreApp(new.libreApp)) }
@@ -124,7 +128,7 @@ nonisolated extension LibreLinkUpSnapshot {
     func heard(of wanted: String, at now: Date) -> Heard? {
         guard running, !wanted.isEmpty, patient == wanted else { return nil }
         return Heard(
-            history: KeptHistory.id(.libreLinkUp, patient), name: name.orNil, readings: readings,
+            history: KeptHistory.id(.libreLinkUp, patient), name: name.orNil, firstName: firstName, readings: readings,
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             // the one it says now, never one kept from the last time this account was read
             sensor: heard ? sensor.map { SensorInfo($0.sensor, renew: .libreApp) } : nil,

@@ -42,8 +42,8 @@ nonisolated enum SourceNews: Sendable {
     case resent(from: Int)
     /// The glucose comes from LibreLinkUp: the app that uploads it to LibreView, at every answer. nil = none.
     case libreApp(LibreApp?)
-    /// Whose glucose it is, as the source says it (nil = yours).
-    case name(String?)
+    /// Whose glucose it is, as the source says it (nil = yours); `first`: their first name alone, where it knows both.
+    case name(String?, first: String? = nil)
     /// Entries that came with the glucose, and which of them can't be changed here.
     case treatments(LogFacts)
     case pump(PumpState)

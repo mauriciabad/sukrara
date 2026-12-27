@@ -119,4 +119,13 @@ import Testing
             PumpCard.of(state, now: now, params: l.params(dayStartMin: 420, zone: TimeZone(identifier: "UTC")!)))
         #expect(card.rate == rate(l).rate.uh)
     }
+
+    /// A place's own choice (the iPhone's Live Activity) stands over the app's, one by one.
+    @Test func aPlaceHasItsOwnTimesLeft() {
+        var config = GraphConfig()
+        config.reservoir = false
+        let own = CardSurface.island.style(config, PlaceOverrides(set: false, reservoir: true), sensor: nil)
+        #expect(own.graph?.pumpParts == [.insulin, .battery, .controller])
+        #expect(CardSurface.island.style(config, sensor: nil).graph?.pumpParts == [.site, .battery, .controller])
+    }
 }

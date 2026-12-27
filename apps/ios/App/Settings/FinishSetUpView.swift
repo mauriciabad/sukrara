@@ -199,7 +199,7 @@ struct LevelsCard: View {
                 Button {
                     isOpen = true
                 } label: {
-                    WideLabel(verbatim: String(localized: .settings("Check")))
+                    WideLabel(verbatim: String(localized: .settings("Check")), colour: .accentColor)
                 }
                 .blockButton(.accentColor)
                 Button {

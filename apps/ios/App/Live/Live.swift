@@ -30,7 +30,7 @@ final class Live {
         isMadeUp = places.isMadeUp
         // started before the iPhone was unlocked for the first time: nothing kept can be read, and nothing may be written
         // over it. iOS or the person starts the app again
-        let locked = LockedStart(paths: files.paths, system: IPhoneRings())
+        let locked = LockedStart(paths: files.paths, system: IPhoneRings.shared)
         if files.isLocked {
             locked.startedLocked()
             exit(0)
@@ -55,7 +55,7 @@ final class Live {
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
             CrashKeeper.shared.start()
-            (logic.parts.running.system, logic.parts.running.beforeUnlock) = (IPhoneRings(), locked)
+            (logic.parts.running.system, logic.parts.running.beforeUnlock) = (IPhoneRings.shared, locked)
         }
         BackgroundLook.start(
             { [logic] isIdle in
@@ -180,7 +180,7 @@ final class Live {
         PhoneAlerts.shared.answers(to: logic.alerts)
         model.tellsSharing = { SharingNotices.shared.look($0, shown: $1) }
         PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
-        let closed = ClosedNotice(system: IPhoneRings())
+        let closed = ClosedNotice(system: IPhoneRings.shared)
         logic.readsAgain = { closed.readsAgain() }
         // `queue` nil: at once, for iOS ends the app when this comes back
         NotificationCenter.default.addObserver(

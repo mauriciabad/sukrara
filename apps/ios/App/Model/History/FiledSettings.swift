@@ -124,6 +124,12 @@ extension FiledSettings {
         func hours(_ name: String, _ of: @escaping (OwnSettings) -> Double) -> [Entry] {
             one(name) { settings, _ in time(of(settings) * 60) }
         }
+        func inPlace(_ name: String, _ at: KeyPath<PlaceOverrides, Bool?>) -> [Entry] {
+            one(name) { settings, _ in settings.look.place[keyPath: at].map(onOff) ?? asInTheApp }
+        }
+        func number(_ of: String, _ name: String, _ id: String) -> [Entry] {
+            one("\(of) · \(name)") { settings, _ in PumpGraphWords.number(id, settings.look.config) }
+        }
         switch id {
         case "general.unit":
             return one(String(localized: .history("Unit"))) { settings, _ in settings.look.unit.symbol }
@@ -227,10 +233,53 @@ extension FiledSettings {
             return one(inLiveActivity("Metrics Shown")) { settings, _ in
                 settings.look.place.slots.map { MetricWords.shown($0).title } ?? asInTheApp
             }
-        case "graph.sensorTime.place":
-            return one(inLiveActivity("Sensor Time Left")) { settings, _ in
-                settings.look.place.sensor.map(onOff) ?? asInTheApp
+        case "graph.sensorTime.place": return inPlace(inLiveActivity("Sensor Time Left"), \.sensor)
+        case "graph.setTime.place": return inPlace(inLiveActivity(.look("Set Time Left")), \.set)
+        case "graph.reservoir.place": return inPlace(inLiveActivity(.look("Reservoir")), \.reservoir)
+        case "graph.battery.place": return inPlace(inLiveActivity(.look("Pump Battery")), \.battery)
+        case "graph.iob": return isOn(L10n.t("Active Insulin Graph"), \.iobGraph)
+        case "pump.line": return isOn(L10n.t("Pump Status Line"), \.pumpLine)
+        case "graph.setTime": return isOn(String(localized: .look("Set Time Left")), \.setTime)
+        case "graph.reservoir": return isOn(L10n.t("Reservoir"), \.reservoir)
+        case "graph.battery": return isOn(L10n.t("Pump Battery"), \.battery)
+        case "pump.lineKinds":
+            return one("\(L10n.t("Pump Status Line")) · \(L10n.t("What it shows"))") { settings, _ in
+                let look = settings.look.config.pump
+                return String(localized: .history("\(PumpLook.lineOptions.count(where: look.line.contains)) shown"))
             }
+        case "pump.bands":
+            return one("\(L10n.t("Pump Status Line")) · \(L10n.t("Line and Shading"))") { settings, _ in
+                let look = settings.look.config.pump
+                return String(localized: .history("\(PumpLook.bandOptions.count(where: look.bands.contains)) shown"))
+            }
+        case "pump.reservoirFormat":
+            return one("\(L10n.t("Reservoir")) · \(L10n.t("What it shows"))") { settings, _ in
+                PumpGraphWords.name(settings.look.config.pump.reservoir, of: .insulin)
+            }
+        case "pump.batteryFormat":
+            return one("\(L10n.t("Pump Battery")) · \(L10n.t("What it shows"))") { settings, _ in
+                PumpGraphWords.name(settings.look.config.pump.battery, of: .battery)
+            }
+        case "pump.modeNames":
+            return one(String(localized: .pump("Mode Names"))) { settings, _ in
+                let names = settings.look.config.pump.modeNames
+                let all = PumpLook.modes.compactMap { names[$0.kind] }
+                return all.isEmpty ? L10n.t("As on your pump") : all.joined(separator: ", ")
+            }
+        case "pump.shape":
+            return one(L10n.t("Active Insulin Shape")) { settings, _ in
+                PumpGraphWords.name(settings.look.config.pump.shape)
+            }
+        case "pump.scaleAuto": return isOn("\(L10n.t("Scale")) · \(L10n.t("Automatic"))", \.pump.scale.auto)
+        case "pump.colourTimes": return number(L10n.t("Darkest colour"), L10n.t("Multiplier"), id)
+        case "pump.colourDays": return number(L10n.t("Darkest colour"), L10n.t("Days counted"), id)
+        case "pump.colourExtra": return number(L10n.t("Darkest colour"), L10n.t("Extra"), id)
+        case "pump.tipTimes": return number(L10n.t("Longest tip"), L10n.t("Multiplier"), id)
+        case "pump.tipDays": return number(L10n.t("Longest tip"), L10n.t("Days counted"), id)
+        case "pump.tipExtra": return number(L10n.t("Longest tip"), L10n.t("Extra"), id)
+        case "pump.rateWindow": return number(L10n.t("Insulin rate"), L10n.t("Time averaged"), id)
+        case "pump.rateCorrections":
+            return isOn("\(L10n.t("Insulin rate")) · \(L10n.t("Automatic corrections"))", \.pump.corrections)
         case "sensor.countdownHours":
             return hours(String(localized: .history("Countdown Starts"))) { Double($0.look.config.countdownHours) }
         case "sensor.reminders": return sensorEnd

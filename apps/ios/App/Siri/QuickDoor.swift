@@ -20,7 +20,7 @@ enum QuickDoor {
     static func connect(_ logic: LiveLogic, _ model: AppModel) {
         let quick = QuickLog(
             app: QuickLog.App(logic, model),
-            system: IPhoneRings(), clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths,
+            system: IPhoneRings.shared, clock: PhoneClock(), paths: SourcePlaces.atLaunch.paths,
             hold: { ThisApp.time.take("quick log") })
         self.quick = quick
         PhoneAlerts.shared.quick = quick
@@ -48,7 +48,8 @@ enum QuickDoor {
     /// Whoever holds the locked iPhone hears what its Lock Screen shows them anyway, and nothing more: a widget there names nobody.
     private static func sees() async -> AskedGlucose.InSight {
         guard !UIApplication.shared.isProtectedDataAvailable else { return .all }
-        let isLive = Activity<GlucoseActivity>.activities.contains { [.active, .stale].contains($0.activityState) }
+        let isLive =
+            await OutsideTheApp.allActivities()?.all.contains { [.active, .stale].contains($0.activityState) } ?? false
         guard !isLive else { return .all }
         let widgets = (try? await WidgetCenter.shared.currentConfigurations()) ?? []
         let isThere = widgets.contains {

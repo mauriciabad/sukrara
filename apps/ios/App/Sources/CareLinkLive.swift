@@ -45,7 +45,7 @@ nonisolated extension CareLinkSnapshot {
     func heard(of wanted: String, at now: Date) -> Heard? {
         guard running, !wanted.isEmpty, whose == wanted else { return nil }
         return Heard(
-            history: KeptHistory.id(.miniMed, whose), name: name.orNil, readings: readings,
+            history: KeptHistory.id(.miniMed, whose), name: name.orNil, firstName: firstName, readings: readings,
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             sensor: heard ? life(at: now).map { SensorInfo($0.wearer, renew: .pump) } : nil,
             log: LogFacts(

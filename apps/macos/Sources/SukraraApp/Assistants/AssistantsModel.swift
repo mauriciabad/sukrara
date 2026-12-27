@@ -206,7 +206,7 @@ final class AssistantsModel {
             let isFinal = if case .treatments = question { facts?.ready == true && facts?.log == .here } else { false }
             // a followed person's log comes a little after their glucose
             let isOnItsWay =
-                if case .treatments = question, case .arrives(_, read: false)? = facts?.log { true } else { false }
+                if case .treatments = question, case .arrives(_, _, read: false)? = facts?.log { true } else { false }
             guard reply.error || isOnItsWay, !isFinal, started.duration(to: .now) < .seconds(12) else { return reply }
             try? await Task.sleep(for: .milliseconds(500))
             facts = self.facts()

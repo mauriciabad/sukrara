@@ -60,6 +60,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +71,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -132,6 +134,12 @@ class OwnerEngine(
     private val pumpEvents = PublishPump(ctx)
     private val _state = MutableStateFlow<OwnerShareState>(OwnerShareState.Loading)
     val state: StateFlow<OwnerShareState> = _state.asStateFlow()
+
+    /** A relay, each time it has given all it keeps of what the writers logged, and all of that is in the log ([untilAdded]). */
+    private val added = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+    /** The relays that gave something newer than [ADDED_REACH] of the writers' since their last end that isn't in the log. */
+    private val withMissing = HashSet<String>()
 
     private val _sent = MutableStateFlow(SentCounts())
 
@@ -520,16 +528,45 @@ class OwnerEngine(
 
             is RelayInbound.Event -> {
                 when (m.subscription) {
-                    OWN -> conflicts.check(s, m.event, now())?.let { commit(it) }
-                    INBOX -> if (s.conflict == null) inboxOnce(owner ?: s, m.event)
-                    WRITERS -> writer(s, m.event, m.relay)
+                    OWN -> {
+                        conflicts.check(s, m.event, now())?.let { commit(it) }
+                    }
+
+                    INBOX -> {
+                        if (s.conflict == null) inboxOnce(owner ?: s, m.event)
+                    }
+
+                    WRITERS -> {
+                        var isMissing = true
+                        try {
+                            isMissing = writer(s, m.event, m.relay)
+                        } finally {
+                            if (isMissing && m.event.createdAt > now() - ADDED_REACH) withMissing += m.relay
+                        }
+                    }
                 }
+            }
+
+            is RelayInbound.EndOfStored -> {
+                if (m.subscription == WRITERS && !withMissing.remove(m.relay)) added.tryEmit(m.relay)
             }
 
             else -> {
                 Unit
             }
         }
+    }
+
+    /**
+     * The relays are asked again for all that the writers logged. Comes back once two of them, or the only one, gave all they keep of
+     * it and it is in the log: one alone may have lost some.
+     */
+    suspend fun untilAdded() {
+        val enough =
+            transport.status.value.size
+                .coerceIn(1, ENOUGH_RELAYS)
+        val ended = HashSet<String>()
+        added.onSubscription { transport.check(WRITERS) }.first { ended.add(it) && ended.size >= enough }
     }
 
     /**
@@ -544,8 +581,8 @@ class OwnerEngine(
         if (!inbox(s, wrap)) seen.mark(wrap.id, now())
     }
 
-    /** A writer's entry: merged and echoed, or its other version said on the follower's row. */
-    private suspend fun writer(s: OwnerState, event: SignedEvent, via: String?) {
+    /** A writer's entry: merged and echoed, or its other version said on the follower's row. True: what they logged isn't in the log. */
+    private suspend fun writer(s: OwnerState, event: SignedEvent, via: String?): Boolean {
         val r = treatments.receive(s, event, now(), via)
         r.echo?.let(::send)
         when (r.verdict) {
@@ -553,6 +590,7 @@ class OwnerEngine(
             SyncTreatments.Verdict.Accepted -> version(event.pubkey, null)
             else -> Unit
         }
+        return r.verdict.isMissing
     }
 
     /** [follower]'s messages are of another version ([newer]), or again of this one (null): the row says it. */
@@ -1124,6 +1162,10 @@ class OwnerEngine(
         const val INBOX = "inbox"
         const val OWN = "own"
         const val WRITERS = "writers"
+
+        /** No question about the log reaches further back (`AssistantQuestion`; the followers' side: `TreatmentsRead.reach`). */
+        const val ADDED_REACH = 3 * Wire.DAY
+        const val ENOUGH_RELAYS = 2
         const val NEARBY_VIA = "ble"
         const val SETTINGS_DEBOUNCE_MS = 3_000L
         const val CONTROL_REFRESH = 6 * Wire.DAY

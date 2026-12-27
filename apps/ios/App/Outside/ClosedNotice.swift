@@ -36,7 +36,6 @@ final class ClosedNotice {
     func readsAgain() {
         guard mayBeThere else { return }
         mayBeThere = false
-        system.removeWaiting([Self.id])
-        system.removeDelivered([Self.id])
+        system.takeAway([Self.id])
     }
 }
