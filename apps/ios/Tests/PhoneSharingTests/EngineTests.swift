@@ -187,6 +187,15 @@ struct OverARelayTests {
 
     /// *Upload Interval*: readings wait for the next upload, an alert doesn't, and iOS's time isn't held for what isn't due.
     @Test(arguments: [false, true]) func anIntervalSendsReadingsTogether(previousHour: Bool) async throws {
+        // Connection setup can outlast the hour on a busy runner. Only restart a sample whose
+        // bucket closed, never retry a failed assertion, timeout or relay connection.
+        for _ in 0..<2 {
+            if try await intervalSample(previousHour: previousHour) { return }
+        }
+        Issue.record("Two consecutive samples crossed an hour boundary")
+    }
+
+    private func intervalSample(previousHour: Bool) async throws -> Bool {
         let relay = try await LocalRelay()
         defer { relay.stop() }
         let phone = Phone(relay)
@@ -227,7 +236,13 @@ struct OverARelayTests {
                 await berta.values(since: since) == glucose.values(21)
             }
         } else {
-            #expect(await berta.values(since: since) == glucose.values(20))
+            let received = await berta.values(since: since)
+            guard Int(Date().timeIntervalSince1970) / 3600 == hour / 3600 else {
+                await berta.runtime.stop()
+                await phone.sharing.close()
+                return false
+            }
+            #expect(received == glucose.values(20))
         }
 
         // every reading again
@@ -238,6 +253,7 @@ struct OverARelayTests {
         try await until("the newest") { await berta.values(since: since).last == glucose.values(22).last }
         await berta.runtime.stop()
         await phone.sharing.close()
+        return true
     }
 
     /// The keychain can't be read before the first unlock: never taken for *nobody was ever invited*.
