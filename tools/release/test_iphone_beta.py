@@ -14,6 +14,23 @@ import iphone_beta as beta
 
 
 class PrivateIPhone(unittest.TestCase):
+    def test_upload_processor_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp)
+            for marker in (b"/System/Library/Frameworks/HealthKit.framework/HealthKit", b"_OBJC_CLASS_$_HKHealthStore"):
+                with self.assertRaisesRegex(SystemExit, "HealthKit"):
+                    beta.check_metadata(package, marker)
+            metadata = package / "Metadata.appintents/extract.actionsdata"
+            metadata.parent.mkdir()
+            for text in ("Undo a shortcut", "Undo a Siri shortcut"):
+                action = {"descriptionMetadata": {"descriptionText": {"key": text, "table": "Siri"}}}
+                metadata.write_text(json.dumps({"actions": {"UndoLastIntent": action}}))
+                if "Siri" in text:
+                    with self.assertRaisesRegex(SystemExit, "UndoLastIntent"):
+                        beta.check_metadata(package, b"")
+                else:
+                    beta.check_metadata(package, b"")
+
     def test_build(self):
         app = dict(CFBundleIdentifier=beta.BUNDLE, CFBundleVersion="1", CFBundleShortVersionString="0.0.1",
                    SukraraLibreView="YES", SukraraHealthKit="NO", SukraraBetaBuilt="1",

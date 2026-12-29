@@ -16,7 +16,7 @@ final class HealthPart: HubPart, HealthAsks {
     init(_ hub: LiveLogic, _ door: HealthDoor) {
         (self.hub, self.door) = (hub, door)
         door.hub = self
-        #if os(iOS)
+        #if os(iOS) && HEALTHKIT_YES
             if !hub.isMadeUp, AppleHealth.isBuiltIn { store = AppleHealth() }
         #endif
     }

@@ -51,6 +51,18 @@ def check_info(info, widget, build):
             and info.get("NFCReaderUsageDescription"), "Missing Bluetooth, NFC or alarm configuration")
 
 
+def check_metadata(package, binary):
+    # The upload processor checks linked frameworks and the extracted App Intent descriptions.
+    # Both errors can pass local altool validation.
+    require(b"/HealthKit.framework/" not in binary and b"HKHealthStore" not in binary,
+            "The iPhone beta still links HealthKit")
+    actions = package / "Metadata.appintents/extract.actionsdata"
+    if actions.is_file():
+        for name, action in json.loads(actions.read_bytes())["actions"].items():
+            description = action.get("descriptionMetadata", {}).get("descriptionText", {}).get("key", "")
+            require("siri" not in description.lower(), "Reserved assistant name in description of " + name)
+
+
 def inspect(app, build, device):
     widget, = (app / "PlugIns").glob("*.appex")
     info, ext = (plistlib.loads((f / "Info.plist").read_bytes()) for f in (app, widget))
@@ -58,6 +70,7 @@ def inspect(app, build, device):
     require(not (app / "Watch").exists(), "Unexpected watch app")
     for package, props in [(app, info), (widget, ext)]:
         binary = (package / props["CFBundleExecutable"]).read_bytes()
+        check_metadata(package, binary)
         for marker in (b"ScriptedLogic", b"SimulatedSensor", b"DebugScene", b"fakeServers", b"sukrara.pen.opennov"):
             require(marker not in binary, "Debug or pen code in " + package.name)
         if package == app:
@@ -266,6 +279,15 @@ def upload(out, revision):
             require(clean_head() == revision, "Source changed while processing")
             submit(asc, app, b["id"])
             return
+        if not rows:
+            # Failed processing never produces a /builds record. Check only the matching iOS transfer.
+            transfers = asc.call("GET", f"/v1/apps/{app}/buildUploads", {"filter[platform]": "IOS"})["data"]
+            for transfer in transfers:
+                attrs = transfer["attributes"]
+                if (attrs["cfBundleShortVersionString"], attrs["cfBundleVersion"]) != (checked["version"], checked["build"]):
+                    continue
+                if attrs["state"]["state"] == "FAILED":
+                    raise SystemExit("Apple processing failed: " + str(attrs["state"]["errors"]))
         time.sleep(60)
     raise SystemExit("Still processing. Resume with --from testflight")
 

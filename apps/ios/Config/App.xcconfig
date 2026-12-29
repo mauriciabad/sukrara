@@ -3,7 +3,6 @@ PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara
 INFOPLIST_FILE = Config/App-Info.plist
 // HealthKit isn't on the app's id in the Apple account yet, and a build that asks for it can't be signed: YES once it is. A simulator
 // needs no account. App-Health.entitlements is App.entitlements with that one key more (HealthTests)
-SUKRARA_HEALTHKIT = NO
 SUKRARA_HEALTHKIT[sdk=iphonesimulator*] = YES
 CODE_SIGN_ENTITLEMENTS = $(APP_ENTITLEMENTS_$(SUKRARA_HEALTHKIT))
 APP_ENTITLEMENTS_NO = Config/App.entitlements

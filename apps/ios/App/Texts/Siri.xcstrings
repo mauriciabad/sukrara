@@ -781,16 +781,6 @@
         }
       }
     },
-    "Takes back what was last logged with Siri, a shortcut or an alert's text field." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deshace lo último registrado con Siri, un atajo o el campo de texto de una alerta."
-          }
-        }
-      }
-    },
     "Takes back what was last logged without opening Sukrara." : {
       "localizations" : {
         "es" : {

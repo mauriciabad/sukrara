@@ -122,7 +122,7 @@ struct UndoLastIntent: AppIntent {
     static let title = LocalizedStringResource("Undo the last treatment", table: "Siri")
     static let description = IntentDescription(
         LocalizedStringResource(
-            "Takes back what was last logged with Siri, a shortcut or an alert's text field.", table: "Siri"))
+            "Takes back what was last logged without opening Sukrara.", table: "Siri"))
     static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
