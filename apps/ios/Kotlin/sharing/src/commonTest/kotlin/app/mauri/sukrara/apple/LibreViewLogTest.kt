@@ -156,6 +156,7 @@ class LibreViewLogTest {
             phone.turn(true)
             // another phone has the sensor now, with an app that nobody has tried
             phone.libreApp(1, 40069)
+            phone.awaitState(UploadState.LibreAppUnknown)
             assertEquals(UploadState.LibreAppUnknown, phone.now?.state)
             phone.logs(1, TreatmentKind.RapidInsulin, 4.5, history = ACCOUNT)
             assertEquals(0, site.log.size)

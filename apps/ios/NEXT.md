@@ -1,6 +1,6 @@
 # Sukrara for iPhone and Apple Watch: what is left
 
-*27 December 2026.* For whoever goes on: what to do, in which order, and on which branch it lies. The overview for everybody is
+*29 December 2026.* For whoever goes on: what to do, in which order, and on which branch it lies. The overview for everybody is
 [#425](https://github.com/mauriciabad/sukrara/issues/425), the working notes and scripts behind each step in [`notes/`](notes/README.md). Take a line out when it is done; delete this file when it is empty.
 
 ## Where it stands
@@ -26,7 +26,11 @@ Tried on a real iPhone (26 December): an alarm through silent mode, a high that 
   and observed zero insulin entries, then one after aligning the clock. Covered direct-sensor doses, stopping and retraction on the
   local fake. **Real LibreView delivery and a new sensor start are unverified**. The tester should check the first readings and
   confirmed dose in her own account. Do not log it twice.
-- With Apple beta approval and the tester's address, invite only that tester to the private iPhone group. Track status in #425.
+- Apple accepted build 0.0.1 (261229.231.22 in TestFlight, from `add9020d2`) for beta review. The previous upload
+  failed processing and cannot be installed. The private iPhone group has one tester and automatic notification on.
+  Check the invitation status in App Store Connect after approval before sending anything manually. No public link.
+  [#425](https://github.com/mauriciabad/sukrara/issues/425) tracks the current status.
+- The unknown Libre app test now waits for the uploader's asynchronous status update. The upload rules are unchanged.
 - Before relying on it, test a whole night with an independent backup alarm, the iPhone locked and receiving a Libre 3 directly.
   Check the real Home Screen in light, dark, clear and tinted modes, plus StandBy. Simulator previews cannot prove placement.
 - CareLink is outside this test. Recheck automatic history and token renewal under load before broader use.

@@ -6,7 +6,10 @@ package app.mauri.sukrara.apple
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.TreatmentKind
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -135,7 +138,8 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
 
     /** The 5-minute values don't arrive. */
     var skips = false
-    var now: LibreViewNow? = null
+    private val updates = MutableStateFlow<LibreViewNow?>(null)
+    val now: LibreViewNow? get() = updates.value
     var lacks: Int? = null
     var since = 0L
     private var serial = ""
@@ -172,7 +176,7 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
             own,
             MadeUpLibreView.BASE,
             { println(it) },
-            { now = it },
+            { updates.value = it },
             { lacks = it },
             object : Clock {
                 override fun now(): Instant = Instant.ofEpochSecond(time)
@@ -257,6 +261,9 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
         if (again) tellSensor()
         look()
     }
+
+    // Finishing a request and notifying the UI run on separate coroutines.
+    suspend fun awaitState(expected: UploadState) = withTimeout(5_000) { updates.first { it?.state == expected } }
 
     suspend fun look() = wait { sending.look(it) }
 
