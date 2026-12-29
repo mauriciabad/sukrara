@@ -340,7 +340,7 @@ public actor JugglucoLanSource: LanSourcing {
         if now == who, let turns = people.turns?[who] { tracker.turns = turns }
         await savePeople()
         if now != who {
-            // a page of the read-back still on its way goes in first, and no more of them come
+            // Save accepted pages before moving histories. An outstanding request no longer belongs to this connection.
             let reading = backTask
             endBack()
             await reading?.value
@@ -768,6 +768,7 @@ public actor JugglucoLanSource: LanSourcing {
                 case .unsaid: unsaid = true
                 case .stranger(let sensors):
                     guard !Task.isCancelled, gen == generation else { return }
+                    if connectedTo?.base == base { endBack() }
                     if typed.isEmpty {
                         // theirs may be on this network too
                         strangers.append((base, sensors, entries.last?.t))
@@ -804,6 +805,7 @@ public actor JugglucoLanSource: LanSourcing {
                 publish(s, gen: gen)
                 if !unsaid { await readSensor(link) }
                 if gen == generation {
+                    if let previous = connectedTo, previous.base != base { endBack() }
                     connectedTo = (base, headers, gen)
                     if !unsaid { startBack() }
                 }
@@ -908,10 +910,14 @@ public actor JugglucoLanSource: LanSourcing {
     /// it from its wait.
     private func startBack(now: Bool = false) {
         guard let to = connectedTo, to.gen == generation else { return }
-        if !now, backTask != nil, backGen == to.gen { return }
-        if !backRunning { backTask?.cancel() } else if backGen == to.gen { return }
+        let previous = backTask
+        if let previous, !previous.isCancelled, backGen == to.gen, !now || backRunning { return }
+        previous?.cancel()
         backGen = to.gen
         backTask = Task { [weak self] in
+            // A cancelled request may still be saving the last accepted page. Wait here,
+            // never on the live reading path, before resuming from its position.
+            await previous?.value
             while !Task.isCancelled {
                 await self?.readBack(to.base, headers: to.headers, gen: to.gen)
                 guard let self, await self.isCurrent(to.gen) else { return }
@@ -922,10 +928,9 @@ public actor JugglucoLanSource: LanSourcing {
 
     private func isCurrent(_ gen: Int) -> Bool { gen == generation && !Task.isCancelled }
 
-    /// The connection ended (a switch, Try Again, the stream lost): its read-back ends after its page.
+    /// The connection ended (a switch, Try Again, the stream lost): its read-back keeps only pages already accepted.
     private func endBack() {
         backTask?.cancel()
-        backTask = nil
         connectedTo = nil
     }
 
@@ -979,11 +984,25 @@ public actor JugglucoLanSource: LanSourcing {
                 outcome = gen != generation || Task.isCancelled ? "interrupted" : "failed"
                 break
             }
+            // An address can pass to another phone while GET is suspended. A cancelled request
+            // can still return a full page. Do not buffer it or move the saved position past it.
+            guard isCurrent(gen), people.read == who, connectedTo?.base == base else {
+                outcome = "interrupted"
+                break
+            }
+            // As for the live list in whose(), a server that stopped naming sensors needs
+            // confirmation. Older named sensors need not appear in the current live list.
+            let named = JugglucoApi.named(body, now: now)
+            if !readings.isEmpty, named.isEmpty, people.sensors[who]?.isEmpty == false,
+                vouched != Self.hostText(base)
+            {
+                outcome = "failed"
+                break
+            }
             // never the other sensor's from the days of two (#374)
             let turns = people.turns?[who] ?? JugglucoTurns()
             let others = Set(
-                JugglucoApi.named(body, now: now)
-                    .filter { !turns.counts($0.serial, at: $0.reading.t.timeIntervalSince1970) }.map(\.reading.t))
+                named.filter { !turns.counts($0.serial, at: $0.reading.t.timeIntervalSince1970) }.map(\.reading.t))
             pending += others.isEmpty ? readings : readings.filter { !others.contains($0.t) }
             guard let oldest = readings.first?.t, sent.count >= JugglucoApi.historyPage, oldest < upper else { break }
             if pending.count >= Self.mergeEvery {

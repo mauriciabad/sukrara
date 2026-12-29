@@ -4,6 +4,7 @@
 import Foundation
 import SukraraCore
 import SukraraTesting
+import Synchronization
 import Testing
 
 @testable import SukraraShare
@@ -30,7 +31,7 @@ import Testing
         .init(sensors: [("LEO0", 1_800_000_000 - 20 * day), ("LEO1", 1_800_000_000 - 6 * day)], mgdl: 200, second: 20)
     }
 
-    func open(_ http: FakeLanHTTP? = nil) -> JugglucoLanSource {
+    func open(_ http: (any LanHTTP)? = nil) -> JugglucoLanSource {
         let (kept, clock) = (kept, clock)
         return JugglucoLanSource(
             http: http ?? phones.http, open: { .files($0, in: kept, clock: clock) }, kept: kept,
@@ -532,6 +533,65 @@ import Testing
         await last.set(nil)
     }
 
+    /// The connection has changed by the time the history request returns. The new phone's
+    /// readings must not be stored in the old person's history, even on a typed address.
+    @Test(arguments: [false, true]) func aHistoryPageFromAnotherPhoneStaysOut(retry: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let http = HeldHistory(phones.http)
+        defer { http.page.open() }
+        let source = open(http)
+        await source.set(LanConfig(address: Self.ana))
+        try #require(await reads(source, at: Self.ana) != nil)
+        let checks = JugglucoLanSourceTests()
+        try #require(await checks.until { http.asked.withLock { $0 } })
+        let memory = try #require(LanHistory.files(LanPeople.first, in: kept, clock: clock).fill)
+        let before = try #require(await memory.load())
+        #expect(before.triedAt > 0)
+
+        var other = Self.leosPhone
+        // Retry with a named replacement, or receive an unnamed page before even noticing the swap.
+        other.names = retry
+        phones[Self.ana] = other
+        if retry { await source.retry() }
+        http.page.open()
+        if retry { try #require(await wait(source) { $0.state == .another(Self.ana) } != nil) }
+        // Each store caches its first read. Observe the persisted result with a fresh one.
+        let url = await memory.url
+        try #require(
+            await checks.until {
+                guard let m = await JSONFileStore<FillMemory>(url: url).load() else { return false }
+                return retry ? m.triedAt == 0 : m.failures > 0
+            })
+        #expect(await JSONFileStore<FillMemory>(url: url).load()?.wholeTo == before.wholeTo)
+        #expect(await only(110...116, first))
+        await source.set(nil)
+    }
+
+    private final class HeldHistory: LanHTTP {
+        let base: FakeLanHTTP
+        let page = NightscoutSourceTests.Gate()
+        let asked = Mutex(false)
+
+        init(_ base: FakeLanHTTP) { self.base = base }
+
+        func get(_ url: URL, headers: [String: String], timeout: TimeInterval) async throws -> (status: Int, body: Data)
+        {
+            if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: {
+                $0.name == "find[date][$lt]"
+            }) == true {
+                asked.withLock { $0 = true }
+                await page.wait()
+            }
+            return try await base.get(url, headers: headers, timeout: timeout)
+        }
+
+        func lines(_ url: URL, headers: [String: String]) async throws -> (
+            status: Int, lines: AsyncThrowingStream<String, any Error>
+        ) {
+            try await base.lines(url, headers: headers)
+        }
+    }
+
     /// Theirs named its sensors; one that names none is somebody else's until they say so, and nobody is asked about it by itself.
     @Test(arguments: [false, true]) func onlyAPhoneThatNamesItsSensorsIsTakenForTheirs(_ typed: Bool) async throws {
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -540,8 +600,9 @@ import Testing
         #expect(await reads(source, at: Self.ana) != nil)
         let host = typed ? Self.ana : Self.leo
         phones[Self.ana] = nil
-        phones[host] = Self.leosPhone
-        phones[host]?.names = false
+        var other = Self.leosPhone
+        other.names = false
+        phones[host] = other
         clock.advance(by: 600)
         await source.retry()
         let s = try #require(await wait(source) { $0.state == .another(host) })

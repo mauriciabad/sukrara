@@ -8912,6 +8912,10 @@ uploaded it. *Follower phone* → the switch is disabled with the reason. Back l
   the local network. Turn Sukrara on in System Settings › Privacy & Security › Local Network.* with **Open System
   Settings…** (that pane) and *Try Again*; tried again every minute and when Sukrara becomes active. macOS doesn't
   always say so, so *Not found* keeps the hint and the same button.
+- The Mac and iPhone keep history pages already accepted from the current phone. A late reply after a retry, an address
+  change or discovery of a different phone is discarded without advancing the saved position. If a previously named source
+  stops naming its sensors, a nonempty page without sensor names is held out unless the person has confirmed the phone.
+  Older named sensors can still contribute history.
 - Sensor life: after the history Sukrara reads `/sgv.json?count=1&sensor=Y` (as Android's Juggluco source):
   `sensor_status` "dd-mm-yy HH:MM (…)" is the running sensor's start in the phone's local time (taken as the Mac's:
   same home), with the Libre 3 / 3 Plus wear (15 days) and warm-up (60 min), since Juggluco publishes neither. It is
