@@ -8,6 +8,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
 import app.mauri.sukrara.core.data.CorruptFile
 import app.mauri.sukrara.core.data.CorruptionLog
 import app.mauri.sukrara.core.data.KeptDataStore
@@ -54,6 +55,13 @@ class PreferenceStores(
         require(name in known) { "'$name' is not a settings store of the schema" }
         return opened.getOrPut(name) {
             val file = File(dirOf(name), "$name.preferences_pb")
+            // Only a healthy, unset car preference may default to on. Never undo an unreadable opt-out.
+            val fallback =
+                if (name == CarSettings.Screen.store) {
+                    preferencesOf(CarSettings.Screen.preferenceKey to false)
+                } else {
+                    emptyPreferences()
+                }
             val disk =
                 PreferenceDataStoreFactory.create(
                     corruptionHandler =
@@ -63,12 +71,12 @@ class PreferenceStores(
                                 val copy = FileStore.setAside(file, now.toEpochMilli())
                                 corruption.report(CorruptFile(StoreKind.Settings, name, copy, now, reasonOf(error)))
                             }
-                            emptyPreferences()
+                            fallback
                         },
                     scope = scope,
                     produceFile = { file },
                 )
-            KeptDataStore("settings $name", disk, emptyPreferences(), health, scope)
+            KeptDataStore("settings $name", disk, fallback, health, scope)
         }
     }
 }

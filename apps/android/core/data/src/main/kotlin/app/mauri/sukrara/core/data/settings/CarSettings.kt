@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Settings › Android Auto, declared once: the page and the car (`:car`) read the same objects. */
 object CarSettings {
+    val Screen = SchemaSettings.bool("car.screen", default = true)
+    val Large = SchemaSettings.bool("car.large", default = false)
     val On = SchemaSettings.bool("car.on", default = false)
 
     /** What of the glucose stands on the cover (`:core:graph`'s `CoverLook`). */
@@ -35,12 +37,14 @@ object CarSettings {
 
     fun choices(settings: SettingsRepository): Flow<CarChoices> =
         combine(
-            combine(settings.flow(On), settings.flow(OwnCard), ::Pair),
+            combine(settings.flow(On), settings.flow(OwnCard), settings.flow(Screen), settings.flow(Large)) { on, own, screen, large ->
+                CarChoices(on = on, ownCard = own, screen = screen, large = large)
+            },
             settings.flow(Look),
             settings.flow(Size),
             settings.flow(AxisLabels),
             settings.flow(Metrics),
-        ) { (on, ownCard), look, size, labels, metrics ->
-            CarChoices(on, look, CoverSize.of(size), labels, metrics.toIntOrNull(), ownCard)
+        ) { base, look, size, labels, metrics ->
+            base.copy(look = look, size = CoverSize.of(size), axisLabels = labels, metrics = metrics.toIntOrNull())
         }.distinctUntilChanged()
 }

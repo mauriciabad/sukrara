@@ -1,4 +1,27 @@
-# 58 · Android Auto: the glucose on the music's cover
+# 58 · Android Auto
+
+## Sukrara in the app list
+
+Android 0.30 adds the Android Auto app directly to Sukrara (#420). Both store builds include it.
+The old separate lab APK, its xDrip+ input and time limit, and its weather and navigation declarations are left out.
+A single [IoT service](https://developer.android.com/training/cars/apps/iot) shows the connected sensor’s current state on
+the main display. The reading, units, trend and time are native text. The host can also show the shared card, including a
+choice of full graph or large number with a mini graph. Host layout and Google Play approval of a changing image are unverified.
+The cluster is outside this service’s scope (#419). The car controls the last frame once a connection freezes.
+
+The display is enabled by default. Opening Sukrara on the car needs no music or notification access.
+The service reads the same state and settings as the rest of the phone. A stale reading loses its number. A source change,
+a revoked follow, a stopped monitor or a disabled display must leave no previous reading visible. See [QA Q40](QA.md#q40-android-auto-in-a-real-car).
+
+The [edition table](../contracts/apps/android/editions.json) controls packaging and both comparisons. If a store cannot
+carry the launcher, set its launcher flag to false and rebuild. The music cover stays available.
+[Google’s trusted-install requirement](https://developer.android.com/training/cars/testing#unknown-sources) means inclusion
+in the GitHub APK alone cannot guarantee discovery.
+
+## Original investigation and music cover
+
+The remainder describes the 0.28 implementation and the decisions made at that time. The 0.30 launcher supersedes
+the earlier decision to omit a car declaration. The optional music cover remains independent.
 
 Issue #366. Designed, built and put on the emulator on 24 December 2026. Android only. Marks: **[B]** seen on the bench (Android 16 emulator, Android
 Auto 18.2.664664, Desktop Head Unit), **[P]** read in a primary source, **[R]** reported by others, **[U]** untested, **[E]**

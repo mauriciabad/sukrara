@@ -991,6 +991,8 @@ private fun SettingsPages(
                 CarContent(
                     it,
                     CarActions(
+                        setScreen = vm::setScreen,
+                        setLarge = vm::setLarge,
                         setOn = vm::setOn,
                         setLook = vm::setLook,
                         setSize = vm::setSize,
@@ -1004,6 +1006,7 @@ private fun SettingsPages(
                     ),
                     onBack,
                     access = access.step,
+                    launcher = androidEditions().available("launcher", deps.distribution),
                     pump = pump?.source?.caps?.sendsIob == true,
                     // each phone has its own car: never a follower's note
                     preview = OwnPreview(choice = previewChoice),

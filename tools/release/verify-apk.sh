@@ -139,12 +139,24 @@ if [ $play = 1 ]; then
 elif printf '%s\n' "$manifest" | grep -q '"app.mauri.sukrara.update.UpdateReceiver"'; then ok "the updater's receiver is in (GitHub build)"
 else bad "no app.mauri.sukrara.update.UpdateReceiver: the GitHub build couldn't finish its own update"; fi
 
+# Require the Android Auto capability precisely in the editions that advertise it.
+launcher="$(python3 -I -c '
+import json, sys
+print(int(json.load(open(sys.argv[1]))["launcher"]["play" if sys.argv[2] == "1" else "github"]))
+' "$here/../../contracts/apps/android/editions.json" "$play")"
+for declaration in app.mauri.sukrara.auto.GlucoseCarService com.google.android.gms.car.application androidx.car.app.category.IOT; do
+  found=0
+  if printf '%s\n' "$manifest" | grep -qF "\"$declaration\""; then found=1; fi
+  [ "$found" = "$launcher" ] || bad "Android Auto declaration differs from editions.json: $declaration"
+done
+
 # Strings looked up by name (alert and mute texts: MuteText.get, getIdentifier) are invisible to resource shrinking:
 # every string a module defines must be in the APK (app/src/main/res/raw/keep_strings.xml), or real alerts can't post.
 # The Play build has no :update module (fullImplementation only, #188), so its strings aren't expected there.
 apk_strings="$("$aapt2" dump resources "$apk" | sed -n 's/^ *resource 0x[0-9a-f]* string\/\([A-Za-z0-9_.]*\)$/\1/p' | sort -u)"
 src_strings="$(find "$here/../../apps/android" -path '*/build' -prune -o -path '*/src/main/res/values/strings.xml' -print |
   { if [ $play = 1 ]; then grep -v '/apps/android/update/'; else cat; fi; } |
+  { if [ "$launcher" = 0 ]; then grep -v '/apps/android/auto/'; else cat; fi; } |
   xargs sed -n 's/.*<string name="\([A-Za-z0-9_.]*\)".*/\1/p' | sort -u)"
 strings_tmp="$(mktemp -d)"
 printf '%s\n' "$apk_strings" > "$strings_tmp/apk"
@@ -195,6 +207,7 @@ app.mauri.sukrara.widgets.ProbeProvider
 app.mauri.sukrara.integrations.aaps.AapsReceiver
 app.mauri.sukrara.integrations.pebble.PebbleListener
 app.mauri.sukrara.car.CarCoverProvider
+app.mauri.sukrara.auto.GlucoseCarService
 app.mauri.sukrara.help.AppInfoSettings
 app.mauri.sukrara.help.SharePicture
 io.github.libxposed.service.XposedProvider'
@@ -227,6 +240,8 @@ for line in sys.stdin:
         while stack and stack[-1][0] >= depth:
             stack.pop()
         stack.append([depth, what, None])
+    elif [tag for _, tag, _ in stack][-2:] == ["queries", "provider"] and ":authorities(" in line:
+        items.append("query provider:" + line.split(chr(34))[1])
     elif stack and name.search(line):
         stack[-1][2] = name.search(line).group(1)
         tags = [t for _, t, _ in stack]
@@ -242,10 +257,12 @@ wanted="$(python3 -I -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
 perms = set(d["permissions"])
+if sys.argv[3] == "0":
+    d["queries"].pop("provider:androidx.car.app.connection")
 if sys.argv[2] == "1":  # the Google Play build
     perms = (perms - set(d["play_permissions"]["remove"])) | set(d["play_permissions"]["add"])
 print("\n".join(sorted(["permission " + k for k in perms] + ["query " + k for k in d["queries"]])))
-' "$allow" "$play")"
+' "$allow" "$play" "$launcher")"
 if [ "$declared" = "$wanted" ]; then ok "permissions and queries are allow.json's$([ $play = 1 ] && echo ' with play_permissions') ($(printf '%s\n' "$declared" | grep -c '^permission') permissions, $(printf '%s\n' "$declared" | grep -c '^query') queries)"
 else
   extra="$(printf '%s\n' "$declared" | grep -vxF "$wanted" | tr '\n' ' ')"

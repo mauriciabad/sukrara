@@ -294,7 +294,7 @@
     <string name="st_version_github">%1$s · GitHub version</string>
     <string name="st_version_play">%1$s · Google Play version</string>
     <string name="st_about_versions">About the versions</string>
-    <string name="st_about_versions_summary">Google Play and GitHub: the same app, updated differently · opens the website</string>
+    <string name="st_about_versions_summary">Installation and updates · Opens the website</string>
     <string name="st_update_checking">Checking for updates…</string>
     <string name="st_update_none">Up to date</string>
     <string name="st_update_check_again">Check again</string>
@@ -1937,12 +1937,12 @@
     <string name="st_root_keywords">superuser, su, magisk, kernelsu, apatch, lsposed, xposed, rooted, unlock</string>
     <!-- Settings › Android Auto (#366, docs/58) -->
     <string name="st_car_title">Android Auto</string>
-    <string name="st_overview_car">Glucose on your music\'s cover</string>
+    <string name="st_overview_car">Glucose on the centre screen or on your music’s cover</string>
     <string name="st_car_keywords">car, drive, driving, dashboard, music, song, cover, album, podcast, spotify, youtube music</string>
     <string name="st_car_needs">Needs Android Auto</string>
     <string name="st_car_get">Open Google Play</string>
-    <string name="st_car_on">Glucose in the car</string>
-    <string name="st_car_on_what">On the cover of what plays, while Android Auto is connected</string>
+    <string name="st_car_on">Glucose on the music cover</string>
+    <string name="st_car_on_what">Show it automatically when music plays. Requires notification access.</string>
     <!-- the switch is on, the access below isn't given (yet, or any more) -->
     <string name="st_car_on_waits">On. Shows once you allow Notification access</string>
     <string name="st_car_access">Notification access</string>
@@ -1966,7 +1966,7 @@
     <string name="st_car_ask_continue">Continue</string>
     <string name="st_car_ask_later">Not now</string>
     <!-- what the car has of Sukrara's now; %1$s = the music app's name -->
-    <string name="st_car_now">In the car now</string>
+    <string name="st_car_now">Music in the car</string>
     <string name="st_car_now_none">Android Auto isn\'t connected</string>
     <string name="st_car_now_music">On %1$s\'s cover</string>
     <string name="st_car_now_play">Connected. Play music to see your glucose</string>
@@ -2013,4 +2013,16 @@
     <!-- it is on, but not shown yet: said in the place of the line above -->
     <string name="st_car_own_waits">Waiting: it shows after music from an app that headphones can start</string>
     <string name="st_car_footer">To browse or search, open your music app from the car\'s app list.</string>
+    <string name="st_car_screen">Glucose in the Android Auto app</string>
+    <string name="st_car_screen_what">Open Sukrara in the car’s app list. Passengers can see your glucose or that of the person you follow. No music or notification access needed.</string>
+    <string name="st_car_large">Large number</string>
+    <string name="st_car_large_what">Enlarge the number and show a small graph instead of the full graph and metrics.</string>
+    <string name="st_car_visibility">Android Auto chooses how much room the graph gets and may hide apps installed from a file. Alerts stay on the phone.</string>
+    <string name="st_car_github">The Google Play version does not include this display. Install the GitHub version to use it. Android Auto may still hide apps installed from a file.</string>
+    <string name="st_editions">Compare versions</string>
+    <string name="st_edition_feature">Feature</string>
+    <string name="st_edition_here">Installed</string>
+    <string name="st_edition_yes">Yes</string>
+    <string name="st_edition_no">No</string>
+    <string name="st_editions_auto">Android Auto may hide apps installed from a file. You can still use the music cover.</string>
 </resources>

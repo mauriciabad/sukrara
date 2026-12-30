@@ -167,13 +167,18 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 - `AlertHolds` (`:monitor`): what an install waits for, from the alert runtime's saved `AlertState` (episodes whose
   notification is up, a very low that is on, a follower's mirrored alerts) and the hub's live `firingKinds`.
 
-### Android Auto: `:car`
+### Android Auto: `:car` and `:auto`
+
+The launcher adapter (`:auto`) declares a single IoT service. A visible main-display session reads `CarModule.display()`
+through `CarDisplayHost` after storage is ready. It has no separate process, database, network listener or limit on session length.
+The [Android editions](../contracts/apps/android/editions.json) select the launcher and updater dependencies in the app build.
+About and the website render that file. Android Auto can decline to list sideloaded car apps.
 
 The glucose on the cover of whatever music plays, on the car's screen only ([docs/58](58-android-auto.md), #366). A module of its own
-(the module list's one exception besides vendored code), because it must be able to go without touching anything: Android Auto may stop
+because it must be able to go without touching anything: Android Auto may stop
 showing undeclared media sessions. It depends on `:core:model` and `:core:graph` alone; `AppGraph` hands it flows (`CarInflow`), the
 state file `car` (a car was seen once) and Sukrara's one notification access (`:app` `CarMusicAccess`, the only file of it that names
-`ListenerAccess`). The manifests of both builds say no word about cars (`ManifestTest`). The widgets take one thing from it, whether the
+`ListenerAccess`). The music cover needs no media browser service (`ManifestTest`). The widgets take one thing from it, whether the
 phone is connected to Android Auto (`CarState.connected`): should `:car` go, `AndroidCarLink` stays for them.
 - **Life.** `CarModule.start()` (after the unlock) registers one receiver (`AndroidCarLink`: Android Auto's connection broadcast, then its
   provider with an unstable client; asked again as the phone's screen goes on or off, for a goodbye that never came). With the switch on and a car connected, everything runs in one coroutine on a thread of its own

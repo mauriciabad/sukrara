@@ -426,6 +426,8 @@ public static class SettingsSpec
         new("lock.appearance", "enum", null, false, null, "lock:lockAppearance", "", "", null, []),
         new("root.use", "enum", null, false, null, "statusbar:useRoot", "", "", null, []),
         new("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", "", null, []),
+        new("car.screen", "bool", null, false, null, "car:carScreen", "", "", null, []),
+        new("car.large", "bool", null, false, null, "car:carLarge", "", "", null, []),
         new("car.on", "bool", null, false, null, "car:carOn", "", "", null, []),
         new("car.look", "enum", null, false, null, "car:carLook", "", "", null, []),
         new("car.size", "enum", null, false, null, "car:carSize", "", "", null, []),

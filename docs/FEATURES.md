@@ -5685,7 +5685,14 @@ disable the module in LSPosed (gone after the next System UI restart), or the ki
 
 #366. The design, its reasons and what is left out: [docs/58](58-android-auto.md); **what is proven, and by what, fact by fact:** its table
 [*What it does and doesn't*](58-android-auto.md#what-it-does-and-doesnt), which changes with this section. Android, both builds; wearer and
-follower, with or without a pump; no root. Off by default: a passenger sees that screen too.
+follower, with or without a pump.
+
+- **Open Sukrara** in the Android Auto app list. This centre-screen display starts on. Passengers can see it. It follows
+  the phone’s live glucose, unit, trend, reading time, graph and metrics. The car decides whether the image fits.
+  A stale or unavailable reading clears the number and arrow. Nothing here plays, changes a phone setting or answers an alert.
+  A file install may lack the launcher even when it’s included. Settings › About compares GitHub and Google Play
+  from [the same data](../contracts/apps/android/editions.json) as the website.
+- **Music cover** is independent and starts off. The remaining cover details apply only to this option.
 
 - **In the car**: while Android Auto is connected and something plays or is paused, the glucose stands on the song's cover, on a card that
   says what the music's says: its title, its artist, its buttons. A *music app* is whatever plays from the phone: music, a podcast, a radio app.
@@ -5700,8 +5707,9 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   address, the ground is dark.
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
   the choices are this phone's own, never mirrored):
-  - *Glucose in the car*: the main switch, off. Everything below is greyed until it is on.
-  - *Notification access* (below) and *In the car now*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play
+  - *Glucose in the Android Auto app* starts on. *Large number* switches from the graph with metrics to the number with a mini graph.
+  - *Glucose on the music cover* has its own switch and preview. Its controls wait for that switch.
+  - *Notification access* (below) and *Music in the car*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play
     music to see your glucose*, or only *Connected* while the switch or the access is missing, or for the seconds until the next card may begin
     (below).
   - The cover as Android Auto's older or its new design shows it (a line says which), with the choices made: *Example* or *Yours*.
@@ -5723,7 +5731,7 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
   - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
   - *Sukrara's card*, off: the same picture on a card of its own when no music app is open.
-- **Notification access**: Android lets only an app that has it see what plays, so without it nothing shows in the car, *Sukrara's card*
+- **Notification access**: Android lets only an app that has it see what plays, so without it no music cover shows, *Sukrara's card*
   neither. Turning the switch on asks, with the reason, what Android's own warning will say and what Android calls it: *Continue* turns it on
   and opens Android's page, *Not now* leaves it off. For the music, Sukrara reads no notification; with MiniMed Mobile or Omnipod 5 as a
   source the same access reads theirs. On without the access, the switch says *On. Shows once you allow Notification access* and
@@ -5771,8 +5779,7 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
 - **Kept on the phone**: that a car was connected once, and in the diagnostic log when Android Auto connected and left. What plays is never
   stored or written to the log. Any app with notification access
   sees Sukrara's card as it sees the music's: the song's words, its own cover and the range's colour, never the value.
-- **Both builds are the same**: neither manifest says anything about cars (`ManifestTest`), so there is nothing to turn on in Android Auto's
-  developer settings.
+- **Distribution**. The app list uses an IoT service. The Android store comparison controls inclusion. No driving directions or weather services are declared.
 - **What it doesn't do**:
   - It is no alert. Nothing rings from here, nothing pops up over the map, and no button or key in the car answers or mutes an alert
     ([SPEC §4](../contracts/alerts/SPEC.md)). What rings is up to the phone's [alerts](#alerts) alone.
@@ -5782,8 +5789,7 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
     touch in it does, or a key, or a click of TalkBack. A tap on Sukrara's notification, widget, tile or a button answers as always
     (`OpenedByPersonActivity`, `CarPort.carMayTap`). Without a car opening it answers at once, as ever; where opening it also
     starts its process, once Android Auto has said that no car is there, if Sukrara is still in front and no alert has begun meanwhile.
-  - Browsing, searching, the queue and voice stay in the music app, which is in the car's app list as always. Sukrara isn't in that list,
-    and a tap on the card opens Sukrara on the phone, never the music app: Android Auto opens the app whose card it is.
+  - Browsing, searching, the queue and voice stay in the music app, which is in the car's app list as always. Open the music app itself for browsing.
   - The value is never in the title, the artist or the album.
   - Music that is cast to a speaker, or that has no title, keeps its own card.
 - **Not proven yet** (all of it, with the check that answers it: docs/58 *What it does and doesn't*; a line goes once it is seen, or the
@@ -5799,8 +5805,11 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - A tap on the card while an alert sounds, since it answers none (check 9).
   - The headphones' *play* after an alert with *Sukrara's card* on, or after the phone has started again. With it off the music starts.
 
-**States and exits**: *Off* (the page's switch) → the switch; the question → *Continue* or *Not now*, which leaves it off. *On, no access* (the
-switch's line and the access row, marked; nothing in the car) → the row, or the switch. *On, back without the access* (an install from a file; the same
+**States and exits**. Open Sukrara from the car’s list or leave it for another app. The phone switch hides readings on a
+connected display and retains the layout. Turning it back on restores the current reading. *No current reading* clears on the next
+valid reading. If the launcher is unavailable in this edition, the disabled controls explain why. The music cover has its own
+states. *Off* (the music switch) → the switch; the question → *Continue* or *Not now*, which leaves it off. *On, no access* (the
+switch's line and the access row, marked, no music picture) → the row, or the switch. *On, back without the access* (an install from a file; the same
 row says what to do if Android refused it) → App info, then Android's page, which opens by itself. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
 another card, or the switch: the song's own cover and the music's own card are back within a few seconds. *Off and on again* → the same card goes
 on, or, once it has ended, the next one within 10 s (*Connected* until then). *A look that waits for Whole cover* (the
@@ -7717,7 +7726,7 @@ stays, *Save* tries again. *Not saved yet* → it is saved by itself and says so
   (`WidgetSnapshot.atAGlance`, Android Auto's list): the value, its arrow, its time, the line of the graph, the range's word, two metrics at most.
   No treatments, lines, pills, pump graph or sensor time. A tap does nothing in the car.
 - **The Live Activity in CarPlay** is on its Dashboard by itself, with every reading (`SmallActivityView`, surface `activity-small`, the Apple Watch's
-  too): the same list, the value over half of it. It is no alert, and nothing in the car answers one. Unlike Android Auto's it is on from the
+  too): the same list, the value over half of it. It is no alert, and nothing in the car answers one. Like the Android Auto launcher it is on from the
   start, for iOS shows every Live Activity there: *Live Activities* in Settings on the car's screen hides them, as others report. In StandBy the Lock Screen's
   card fills the screen, on black.
 - **Settings › Widgets** shows the person's own three and the Lock Screen's as they look now, and how to add one in each of the four places.

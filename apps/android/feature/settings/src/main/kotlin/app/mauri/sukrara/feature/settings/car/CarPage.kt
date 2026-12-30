@@ -87,6 +87,7 @@ import app.mauri.sukrara.graph.CoverShape
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.graph.autoCover
 import app.mauri.sukrara.graph.cover
 import app.mauri.sukrara.graph.wholeOnly
 import kotlinx.coroutines.flow.Flow
@@ -126,6 +127,8 @@ class CarActions(
     val getAndroidAuto: () -> Unit = {},
     val openMetrics: () -> Unit = {},
     val openGraph: () -> Unit = {},
+    val setScreen: (Boolean) -> Unit = {},
+    val setLarge: (Boolean) -> Unit = {},
 )
 
 /** A build, or a test, without the car's module: Android Auto isn't there. */
@@ -166,6 +169,10 @@ class CarViewModel(
     ) {
         viewModelScope.launch { settings.set(setting, value) }
     }
+
+    fun setScreen(on: Boolean) = set(CarSettings.Screen, on)
+
+    fun setLarge(on: Boolean) = set(CarSettings.Large, on)
 
     fun setOn(on: Boolean) = set(CarSettings.On, on)
 
@@ -228,6 +235,7 @@ fun CarContent(
     access: CarAccess = if (ui.car.access) CarAccess.Allowed else CarAccess.Off,
     pump: Boolean = false,
     preview: OwnPreview = OwnPreview(),
+    launcher: Boolean = true,
     ownCard: @Composable () -> CardModel? = { null },
 ) {
     val choices = ui.choices
@@ -250,6 +258,38 @@ fun CarContent(
     val own = if (preview.showsYours(null)) ownCard() else null
     val scene = CoverScene(ui.config, pump, own)
     SettingsPage(stringResource(R.string.st_car_title), onBack, modifier) {
+        val unavailable = greyedUnless(launcher, stringResource(R.string.st_car_github))
+        MainSwitchRow(
+            stringResource(R.string.st_car_screen),
+            launcher && choices.screen,
+            actions.setScreen,
+            greyed = unavailable ?: needsAuto,
+            note = stringResource(if (launcher) R.string.st_car_screen_what else R.string.st_car_github),
+        )
+        GreyedBelow(unavailable ?: needsAuto ?: greyedBySwitch(choices.screen)) {
+            SettingsGroup {
+                SwitchRow(
+                    stringResource(R.string.st_car_large),
+                    choices.large,
+                    actions.setLarge,
+                    summary = stringResource(R.string.st_car_large_what),
+                    icon = DsR.drawable.ds_ic_monitoring,
+                )
+            }
+        }
+        val picture = choices.autoCover(ui.config)
+        PreviewFrame(preview) {
+            val description = spoken(scene, picture)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CoverPicture(
+                    scene,
+                    picture,
+                    Modifier.height(PREVIEW).clearAndSetSemantics { contentDescription = description },
+                    song = false,
+                )
+            }
+        }
+        if (launcher) FooterText(stringResource(R.string.st_car_visibility))
         MainSwitchRow(
             stringResource(R.string.st_car_on),
             choices.on,

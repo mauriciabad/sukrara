@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -213,6 +214,22 @@ class CarModuleTest {
     private val pressed get() = SessionWatchTest.pressed
 
     private fun address(): Uri = Uri.parse(told.words!!.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI))
+
+    @Test fun `reopening the launcher recovers a missed connection without notification access`() =
+        runTest {
+            val module = module()
+            var shown: CarScene? = null
+            val view = backgroundScope.launch { module.display().collect { shown = it } }
+            settle()
+            assertFalse(checkNotNull(shown).connected)
+            screen = AndroidCarLink.PROJECTION
+            testScheduler.advanceTimeBy(AndroidCarLink.AGAIN_MS + 1)
+            settle()
+            assertTrue(checkNotNull(shown).connected)
+            assertTrue(checkNotNull(shown).choices.screen)
+            assertTrue(told.told.isEmpty())
+            view.cancel()
+        }
 
     @Test fun `a whole drive, from the car that connects to the card that is gone`() =
         runTest {

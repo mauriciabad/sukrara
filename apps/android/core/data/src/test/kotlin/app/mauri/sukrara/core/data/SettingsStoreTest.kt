@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data
 
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.settings.DataStoreSettingsRepository
 import app.mauri.sukrara.core.data.settings.PreferenceStores
 import app.mauri.sukrara.core.data.settings.SchemaSettings
@@ -39,6 +40,7 @@ class SettingsStoreTest {
             val repo = repo(backgroundScope)
             assertEquals(12.0, repo.flow(graphHours).first(), 0.0)
             assertTrue(repo.flow(nostr).first())
+            assertTrue(repo.flow(CarSettings.Screen).first())
             assertEquals("mgdl", repo.flow(source).first())
         }
 
@@ -89,6 +91,16 @@ class SettingsStoreTest {
             }
             val stored = repo.flow(alerts).first()
             for (i in 1..40) assertTrue("edit $i lost: $stored", "[$i]" in stored)
+        }
+
+    @Test fun `unreadable car choices never expose a reading`() =
+        runTest {
+            File(tmp.root, "car.preferences_pb").writeBytes(byteArrayOf(1, 2, 3, 4))
+            val data = repo(backgroundScope)
+            assertFalse(data.flow(CarSettings.Screen).first())
+            assertFalse(data.flow(CarSettings.On).first())
+            data.set(CarSettings.Screen, true)
+            assertTrue(data.flow(CarSettings.Screen).first())
         }
 
     @Test

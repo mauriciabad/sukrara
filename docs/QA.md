@@ -2685,6 +2685,14 @@ LaunchServices entry (`lsregister -u`).
 
 ## Q40 Android Auto in a real car
 
+For the integrated display, stay parked. Check the phone’s test alerts before testing the car. Open Sukrara in Android Auto
+without music or notification access. Compare the number, unit, trend, time and both layouts with the phone. Check that phone
+alerts remain independent, including while locked. Turn off *Glucose in the Android Auto app* and verify the number clears.
+Check reconnection and compare Play and GitHub availability with Settings › About. Distinguish an included service from
+a launcher the host accepts. Never use a real reading for a deliberate disconnection or freeze experiment.
+
+The following checks cover the independent music option.
+
 FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator with Android Auto's Desktop Head Unit: docs/58 *Before it
 ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
 year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the

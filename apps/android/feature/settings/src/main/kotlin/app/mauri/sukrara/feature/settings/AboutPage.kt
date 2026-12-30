@@ -144,6 +144,7 @@ fun AboutContent(
                 icon = DsR.drawable.ds_ic_apps,
             )
         }
+        EditionTable(distribution)
         if (updates != null) {
             SettingsGroup(title = stringResource(R.string.st_update_group)) {
                 SwitchRow(

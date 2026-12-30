@@ -37,3 +37,25 @@ fun CarChoices.cover(config: GraphConfig): CarCover {
         if (whole) CoverShape.WHOLE else WIDE,
     )
 }
+
+/** What fits in the IoT template's square image slot. Also the source of the settings preview. */
+fun CarChoices.autoCover(config: GraphConfig) =
+    CarCover(
+        if (large) {
+            CoverOptions(CoverLook.NUMBER, metrics = 0, labels = true)
+        } else {
+            CoverOptions(CoverLook.GRAPH, metrics = config.appMetrics.coerceIn(0, 2))
+        },
+        CoverShape.WHOLE,
+    )
+
+/** Always includes the reading time. Keep comfortably under the Android Auto binder transaction limit. */
+fun CarChoices.autoImage(model: CardModel, config: GraphConfig) =
+    GlucoseCover.image(
+        art = null,
+        model = model,
+        config = config,
+        options = autoCover(config).options,
+        width = 400,
+        surface = CardSurface.ANDROID_AUTO,
+    )

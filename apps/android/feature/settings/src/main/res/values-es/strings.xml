@@ -290,7 +290,7 @@
     <string name="st_version_github">%1$s · versión de GitHub</string>
     <string name="st_version_play">%1$s · versión de Google Play</string>
     <string name="st_about_versions">Sobre las versiones</string>
-    <string name="st_about_versions_summary">Google Play y GitHub: la misma app, actualizada de otra forma · abre la web</string>
+    <string name="st_about_versions_summary">Instalación y actualizaciones · Abre la web</string>
     <string name="st_update_checking">Buscando actualizaciones…</string>
     <string name="st_update_none">Actualizada</string>
     <string name="st_update_check_again">Volver a comprobar</string>
@@ -1885,12 +1885,12 @@
     <string name="st_root_keywords">superusuario, su, magisk, kernelsu, apatch, lsposed, xposed, rooteado, desbloquear</string>
     <!-- Settings › Android Auto (#366, docs/58) -->
     <string name="st_car_title">Android Auto</string>
-    <string name="st_overview_car">La glucosa en la portada de tu música</string>
+    <string name="st_overview_car">Glucosa en la pantalla central o en la portada de la música</string>
     <string name="st_car_keywords">coche, conducir, conducción, salpicadero, música, canción, portada, álbum, pódcast, podcast, spotify, youtube music</string>
     <string name="st_car_needs">Necesita Android Auto</string>
     <string name="st_car_get">Abrir Google Play</string>
-    <string name="st_car_on">Glucosa en el coche</string>
-    <string name="st_car_on_what">En la portada de lo que suena, con Android Auto conectado</string>
+    <string name="st_car_on">Glucosa en la portada de la música</string>
+    <string name="st_car_on_what">Muéstrala automáticamente al reproducir música. Necesita acceso a las notificaciones.</string>
     <!-- the switch is on, the access below isn't given (yet, or any more) -->
     <string name="st_car_on_waits">Activado. Se mostrará cuando permitas el acceso a las notificaciones</string>
     <string name="st_car_access">Acceso a las notificaciones</string>
@@ -1911,7 +1911,7 @@
     <string name="st_car_ask_continue">Continuar</string>
     <string name="st_car_ask_later">Ahora no</string>
     <!-- what the car has of Sukrara's now; %1$s = the music app's name -->
-    <string name="st_car_now">Ahora en el coche</string>
+    <string name="st_car_now">Música en el coche</string>
     <string name="st_car_now_none">Android Auto no está conectado</string>
     <string name="st_car_now_music">En la portada de %1$s</string>
     <string name="st_car_now_play">Conectado. Pon música para ver tu glucosa</string>
@@ -1958,4 +1958,16 @@
     <!-- it is on, but not shown yet: said in the place of the line above -->
     <string name="st_car_own_waits">En espera: se mostrará tras oír música de una app que los auriculares puedan iniciar</string>
     <string name="st_car_footer">Para explorar o buscar, abre tu app de música desde la lista de apps del coche.</string>
+    <string name="st_car_screen">Glucosa en la app de Android Auto</string>
+    <string name="st_car_screen_what">Abre Sukrara en la lista de apps del coche. Los pasajeros pueden ver tu glucosa o la de la persona a la que sigues. Funciona sin música ni acceso a las notificaciones.</string>
+    <string name="st_car_large">Número grande</string>
+    <string name="st_car_large_what">Amplía el número y muestra una minigráfica en lugar de la gráfica completa y las métricas.</string>
+    <string name="st_car_visibility">Android Auto decide cuánto espacio ocupa la gráfica y puede ocultar las apps instaladas desde un archivo. Las alertas siguen en el móvil.</string>
+    <string name="st_car_github">La versión de Google Play no incluye esta vista. Instala la versión de GitHub para usarla. Android Auto puede ocultar las apps instaladas desde un archivo.</string>
+    <string name="st_editions">Comparar versiones</string>
+    <string name="st_edition_feature">Función</string>
+    <string name="st_edition_here">Instalada</string>
+    <string name="st_edition_yes">Sí</string>
+    <string name="st_edition_no">No</string>
+    <string name="st_editions_auto">Android Auto puede ocultar las apps instaladas desde un archivo. Puedes seguir usando la portada de la música.</string>
 </resources>

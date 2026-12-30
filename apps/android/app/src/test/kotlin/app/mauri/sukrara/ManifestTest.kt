@@ -4,7 +4,9 @@
 package app.mauri.sukrara
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,6 +34,11 @@ class ManifestTest {
     private fun named(cls: String) = components.single { it.attr("name") == cls }
 
     /** Exported without a permission on purpose; each must say why in its manifest. */
+    private val launcher = Json.parseToJsonElement(File("../../../contracts/apps/android/editions.json").readText()).jsonObject
+        .getValue("launcher").jsonObject
+
+    private fun included(key: String) = launcher.getValue(key).jsonPrimitive.boolean
+
     private val openOnPurpose =
         setOf(
             "app.mauri.sukrara.MainActivity", // launcher, invite links and a CSV opened with Sukrara (OpenedFile)
@@ -68,7 +75,8 @@ class ManifestTest {
     @Test
     fun `every exported component needs a permission unless it is on the list`() {
         val open = components.filter { it.attr("exported") == "true" && it.attr("permission").isEmpty() }.map { it.attr("name") }
-        assertEquals(openOnPurpose, open.toSet())
+        val auto = if (included("github")) setOf("app.mauri.sukrara.auto.GlucoseCarService") else emptySet()
+        assertEquals(openOnPurpose + auto, open.toSet())
     }
 
     /** A debug build is a development build (About says so); only a release build at the release commit says release. */
@@ -292,7 +300,17 @@ class ManifestTest {
     fun `the Play build has the same components as the GitHub build but the updater`() {
         val tags = listOf("activity", "activity-alias", "service", "receiver", "provider")
         // the debug-only components are in both debug manifests alike, so the sets compare whole
-        assertEquals((tags.flatMap { root.names(it) } - updater).toSortedSet(), tags.flatMap { play.names(it) }.toSortedSet())
+        val auto = setOf(
+            "app.mauri.sukrara.auto.GlucoseCarService",
+            "androidx.car.app.CarAppMetadataHolderService",
+            "androidx.car.app.CarAppPermissionActivity",
+            "androidx.car.app.notification.CarAppNotificationBroadcastReceiver",
+            "androidx.car.app.connection.provider",
+        )
+        val fullOnly = if (included("github")) auto else emptySet()
+        val playOnly = if (included("play")) auto else emptySet()
+        val expected = tags.flatMap { root.names(it) }.toSet() - updater - fullOnly + playOnly
+        assertEquals(expected, tags.flatMap { play.names(it) }.toSet())
         assertTrue(play.names("receiver").none { it.startsWith("app.mauri.sukrara.update.") })
     }
 
@@ -309,17 +327,16 @@ class ManifestTest {
         assertEquals(listOf("android.intent.action.MY_PACKAGE_REPLACED"), actions)
     }
 
-    /**
-     * Android Auto shows Sukrara's media session without being told of it (#366, docs/58). A word about cars in the manifest would put
-     * every update under Google Play's car review, where a refusal stops the whole update; a media browser service would list Sukrara
-     * as a music app. And one notification listener, for good: renaming it or adding another takes the access away.
-     */
+    /** Only the device status category. Never pose as a navigation, weather or media app. */
     @Test
-    fun `no build says a word about cars, and there is one notification listener`() {
-        for ((build, manifest) in mapOf("full" to root, "play" to play)) {
+    fun `launcher follows editions and there is one notification listener`() {
+        for ((build, manifest) in mapOf("github" to root, "play" to play)) {
             fun names(tag: String) = manifest.names(tag)
-            assertEquals(build, emptyList<String>(), names("meta-data").filter { "car" in it.split('.') })
-            assertEquals(build, emptyList<String>(), names("category").filter { "car" in it.split('.') })
+            val included = included(build)
+            assertEquals(build, included, "com.google.android.gms.car.application" in names("meta-data"))
+            assertEquals(build, included, "app.mauri.sukrara.auto.GlucoseCarService" in names("service"))
+            val expected = if (included) listOf("androidx.car.app.category.IOT") else emptyList()
+            assertEquals(build, expected, names("category").filter { it.startsWith("androidx.car.app.") })
             assertEquals(build, emptyList<String>(), names("uses-permission").filter { it.startsWith("androidx.car.app") })
             val services = manifest.getElementsByTagName("service").let { l -> (0 until l.length).map { l.item(it) as Element } }
             val listening = "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
@@ -339,6 +356,10 @@ class ManifestTest {
             elements("queries").flatMap { q ->
                 (0 until q.childNodes.length).mapNotNull { q.childNodes.item(it) as? Element }.map { e ->
                     when (e.tagName) {
+                        "provider" -> {
+                            "provider:" + e.attr("authorities")
+                        }
+
                         "package" -> {
                             "package:" + e.attr("name")
                         }
@@ -368,7 +389,8 @@ class ManifestTest {
                 .let { l -> (0 until l.length).map { "package:" + (l.item(it) as Element).attr("name") } }
                 .toSet()
         assertTrue(debugOnly.none { it in allowed("queries") })
-        assertEquals(allowed("queries"), (queries - debugOnly).toSortedSet())
+        val removed = if (included("github")) emptySet() else setOf("provider:androidx.car.app.connection")
+        assertEquals(allowed("queries") - removed, (queries - debugOnly).toSortedSet())
     }
 
     // The release merged manifest isn't built in `check` (it needs the release key); no main-source manifest naming the

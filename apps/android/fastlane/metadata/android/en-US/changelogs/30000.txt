@@ -1,0 +1,2 @@
+• Open Sukrara in Android Auto to see glucose, trend and reading time, even without music. The display starts on. Passengers can see it too. Choose a larger number or turn the display off in Settings › Android Auto. Alerts stay on the phone.
+• Compare the GitHub and Google Play versions in Settings › About.

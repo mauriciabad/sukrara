@@ -1,0 +1,2 @@
+• Abre Sukrara en Android Auto para ver la glucosa, la tendencia y la hora de la lectura, incluso sin música. La vista está activada de forma predeterminada. Los pasajeros también pueden verla. Elige un número más grande o desactívala en Ajustes › Android Auto. Las alertas siguen en el móvil.
+• Compara las versiones de GitHub y Google Play en Ajustes › Acerca de.

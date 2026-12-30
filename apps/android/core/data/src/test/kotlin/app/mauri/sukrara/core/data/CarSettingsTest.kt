@@ -31,6 +31,8 @@ class CarSettingsTest {
     private fun default(id: String) = entry(id)["default"]!!.jsonPrimitive.content
 
     @Test fun `the defaults are the schema's`() {
+        assertEquals(default("car.screen"), "${CarSettings.Screen.default}")
+        assertEquals(default("car.large"), "${CarSettings.Large.default}")
         assertEquals(default("car.on"), "${CarSettings.On.default}")
         assertEquals(default("car.look"), CarSettings.Look.default)
         assertEquals(default("car.size"), CarSettings.Size.default)
@@ -39,7 +41,7 @@ class CarSettingsTest {
         assertEquals(default("car.ownCard"), "${CarSettings.OwnCard.default}")
     }
 
-    @Test fun `off until the person turns it on, every value of the schema is read, an unknown one is the default`() =
+    @Test fun `the app starts on and the music cover has its own switch`() =
         runTest {
             val settings = InMemorySettingsRepository()
             assertEquals(CarChoices(), CarSettings.choices(settings).first())
@@ -62,5 +64,11 @@ class CarSettingsTest {
             settings.set(CarSettings.OwnCard, true)
             assertEquals(CarChoices(true, "corner", CoverSize.WHOLE, true, 2, true), CarSettings.choices(settings).first())
             assertEquals(CoverSize.ANY, CoverSize.of("huge"))
+            settings.set(CarSettings.Screen, false)
+            settings.set(CarSettings.Large, true)
+            val choices = CarSettings.choices(settings).first()
+            assertEquals(false, choices.screen)
+            assertEquals(true, choices.on)
+            assertEquals(true, choices.large)
         }
 }

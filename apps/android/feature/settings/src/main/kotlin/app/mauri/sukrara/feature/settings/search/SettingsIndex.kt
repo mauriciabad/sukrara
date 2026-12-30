@@ -1256,6 +1256,8 @@ object SettingsIndex {
             rows(
                 car,
                 null,
+                R.string.st_car_screen to R.string.st_car_screen_what,
+                R.string.st_car_large to R.string.st_car_large_what,
                 R.string.st_car_on to R.string.st_car_on_what,
                 R.string.st_car_access to R.string.st_car_access_what,
                 R.string.st_car_now to null,

@@ -362,6 +362,26 @@
         ]
       },
       {
+        "id": "android-auto",
+        "kind": "card",
+        "entry": "GlucoseCover.image",
+        "parts": [
+          "value",
+          "graph"
+        ],
+        "size": "Android Auto device status pane (#420). A square with the reading time, shared card or large number. The host can omit it, so the accompanying text also carries the value, unit, arrow and time.",
+        "sizes": [
+          [
+            140,
+            140
+          ]
+        ],
+        "files": [
+          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/CarCover.kt",
+          "apps/android/auto/src/main/kotlin/app/mauri/sukrara/auto/ReadingPane.kt"
+        ]
+      },
+      {
         "id": "guide",
         "kind": "card",
         "entry": "GuidePicture",

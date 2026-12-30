@@ -31,6 +31,7 @@ enum class CardSurface(
 
     /** The song's cover in the car (#366): the value, the mini graph or the graph and the metrics over it ([GlucoseCover]). */
     MUSIC_COVER("music-cover", Kind.CARD),
+    ANDROID_AUTO("android-auto", Kind.CARD),
 
     /** The card guide (#303): each mark's example as the card draws it, one part per picture ([Guide]). */
     GUIDE("guide", Kind.CARD),

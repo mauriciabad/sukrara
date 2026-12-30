@@ -4,6 +4,7 @@ description: Your CGM glucose and insulin pump in the status bar, widgets, lock 
 ---
 
 import { Steps } from '@astrojs/starlight/components';
+import AndroidEditions from '../../components/AndroidEditions.astro';
 import Download from '../../components/Download.astro';
 import Gallery from '../../components/Gallery.astro';
 import OnWindows from '../../components/OnWindows.astro';
@@ -34,7 +35,7 @@ Or follow someone else's.
 - Shows [your insulin pump](/pumps/): MiniMed 780G, any pump AAPS, Loop or Trio runs, and Omnipod 5 (not yet tried with
   a real one).
 - Your glucose in widgets, the notification, the status bar and the lock screen.
-- In the car, on your music's cover, with [Android Auto](#android-auto).
+- In the car, open Sukrara or use the music cover with [Android Auto](#android-auto).
 - Alerts with your thresholds and [sounds](/sounds/), quiet once you've acted.
 - Insulin, carbs and notes in seconds, typed or [said](#by-voice). A NovoPen Echo® Plus logs its own doses.
 - Uploads to LibreView, Tidepool, Nightscout and Health Connect, if you want.
@@ -62,6 +63,15 @@ grams of carbs”. If something came out wrong, begin with “no” (“no, 9 ra
 
 ## Android Auto
 
+Choose **Sukrara** in Android Auto’s app list to see your glucose, trend and reading time. This works without music or
+notification access. In **Settings › Android Auto**, switch from the full graph to **Large number** with the last three
+hours, or turn the display off. It starts on. Passengers can see the screen.
+
+Android Auto decides how much room the picture gets and may hide apps installed from a file. If Sukrara is missing from
+the list, you can still use the music cover.
+
+### On the music cover
+
 Your glucose, its arrow and a mini graph, on the cover of the song or podcast that plays. If you follow someone, theirs. The title, play,
 pause and next stay the music's.
 
@@ -69,7 +79,7 @@ pause and next stay the music's.
 
 <Steps>
 
-1. Before you drive, turn on **Glucose in the car** in **Settings › Android Auto**.
+1. Before you drive, turn on **Glucose on the music cover** in **Settings › Android Auto**.
 2. Tap **Continue** and allow the access on Android's page. Without it, Android doesn't let Sukrara see what plays; for the music, Sukrara
    reads no notification. If Android refuses, because you installed Sukrara from a file, close its message, go back and tap **Notification
    access**: in the App info that opens, tap ⋮ › **Allow restricted settings**. Go back, and Android's page opens again.
@@ -81,7 +91,7 @@ pause and next stay the music's.
 
 <Gallery pages={['setCar']} />
 
-- It's off until you turn it on: everyone in the car sees that screen.
+- The music cover is optional and starts off.
 - On a tall screen, the card of Android Auto's older design, still the usual one, has too little height to show your glucose.
 - Your glucose and its arrow have the colour of their range, every cover says the time of its reading, and an old one is struck through.
 - Swipe to another card, and your glucose stays one swipe away. Just after you swipe back it may show a reading from a few minutes
@@ -116,7 +126,7 @@ Pages that change how your glucose looks show it at the top, with an example or 
   the same phone, with notification access for Sukrara.
 - To read Dexcom Share: the account of the Dexcom app on the phone with the sensor, and internet on both.
 - To show an Omnipod 5: the Omnipod 5 app on the same phone, with notification access for Sukrara.
-- To show your glucose in the car: Sukrara 0.28 or newer, an up-to-date Android Auto on a wide screen, and notification access for Sukrara.
+- For the car app, use Sukrara 0.30 or later and an up-to-date Android Auto. Only the music cover needs a wide screen and notification access.
 - To say a treatment: speech recognition on your phone. A phone without Google may have none. Catalan needs internet too.
 - Lock screen widget and status bar text: root with LSPosed.
 
@@ -128,10 +138,7 @@ and keeps your data. F-Droid and Obtainium install the GitHub version. **Setting
 A new version gets to GitHub first. If Google Play says that Sukrara isn't for your phone (Android 13, 14 or 15), install
 the GitHub version.
 
-| | GitHub version | Google Play version |
-|---|---|---|
-| Updates | Sukrara updates itself once you turn it on, or F-Droid or Obtainium does | Google Play |
-| Leaves out | Nothing | Only Sukrara's own updater |
+<AndroidEditions />
 
 Your phone, your watch and the people who follow you read the same version of what they exchange. When one runs
 behind (often the day after a release, while a store catches up), the one you look at says which app to update,

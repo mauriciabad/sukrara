@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="auto_glucose">Glucose</string>
+    <string name="auto_wait">No current reading. Check Sukrara on your phone when parked.</string>
+    <string name="auto_off">Off in Settings › Android Auto. Use your phone only when parked.</string>
+    <string name="auto_last">No new reading since %1$s</string>
+    <string name="auto_reading">%1$s %2$s %3$s · %4$s</string>
+</resources>

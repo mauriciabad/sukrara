@@ -14,7 +14,16 @@ plugins {
     id("sukrara.contracts")
 }
 
+// This same table drives About and the website. An unavailable launcher leaves no car declaration in that build.
+val editions = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/apps/android/editions.json")).asText
+val features = groovy.json.JsonSlurper().parseText(editions.get()) as Map<*, *>
+
 dependencies {
+    for ((flavor, channel) in listOf("full" to "github", "play" to "play")) {
+        fun has(key: String) = (features[key] as Map<*, *>)[channel] as Boolean
+        if (has("launcher")) add("${flavor}Implementation", project(":auto"))
+        if (has("updater")) add("${flavor}Implementation", project(":update"))
+    }
     implementation(project(":core:model"))
     implementation(project(":core:alerts"))
     implementation(project(":core:protocol"))
@@ -33,8 +42,6 @@ dependencies {
     implementation(project(":feature:sharing"))
     implementation(project(":feature:sensor"))
     implementation(project(":feature:treatments"))
-    // the GitHub version's updater (#188): the full flavor only; the Google Play build has none of it (Play updates it)
-    "fullImplementation"(project(":update"))
     // R8 must see the LSPosed API the System UI module implements (LSPosed provides it at run time; :monitor compiles
     // against it): without it R8 took the hooks' `intercept` for dead code and 0.12.0's module failed every hook with
     // AbstractMethodError. compileOnly reaches R8 as a library, nothing is packaged (monitor consumer-rules.pro).

@@ -1,0 +1,140 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.auto
+
+import android.content.Intent
+import android.content.res.Configuration
+import androidx.car.app.CarAppService
+import androidx.car.app.CarContext
+import androidx.car.app.Screen
+import androidx.car.app.Session
+import androidx.car.app.SessionInfo
+import androidx.car.app.model.CarIcon
+import androidx.car.app.model.Header
+import androidx.car.app.model.Pane
+import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.validation.HostValidator
+import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import app.mauri.sukrara.car.CarDisplayHost
+import app.mauri.sukrara.core.model.Survived
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+
+/** A read-only view of the connected sensor. No driving directions, media, phone intents or alarm actions. */
+class GlucoseCarService : CarAppService() {
+    override fun createHostValidator(): HostValidator =
+        HostValidator
+            .Builder(applicationContext)
+            .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+            // Android Auto 18.2 uses a newer Google certificate than the library's sample list.
+            .addAllowedHost("com.google.android.projection.gearhead", "1ca8dcc0bed3cbd872d2cb791200c0292ca9975768a82d676b8b424fb65b5295")
+            .build()
+
+    override fun onCreateSession(sessionInfo: SessionInfo): Session =
+        object : Session() {
+            private var page: SensorScreen? = null
+
+            override fun onCreateScreen(intent: Intent): Screen =
+                SensorScreen(carContext, sessionInfo.displayType == SessionInfo.DISPLAY_TYPE_MAIN).also { page = it }
+
+            override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+                page?.refresh()
+            }
+        }
+}
+
+/** Fixed row titles and count make every update a refresh in Android Auto, including a loss of readings. */
+@Suppress("DEPRECATION") // Car API 5 and 6 use the title field, before Header.
+internal fun ReadingPane.template(title: String, api: Int = 7): PaneTemplate {
+    val row =
+        Row
+            .Builder()
+            .setTitle(title)
+            .addText(text)
+            .build()
+    val pane = Pane.Builder().addRow(row)
+    image?.let { pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(it)).build()) }
+    val template = PaneTemplate.Builder(pane.build())
+    if (api >= 7) template.setHeader(Header.Builder().setTitle("Sukrara").build()) else template.setTitle("Sukrara")
+    return template.build()
+}
+
+private class SensorScreen(context: CarContext, private val mainDisplay: Boolean) :
+    Screen(context), DefaultLifecycleObserver {
+    private var running: Job? = null
+    private var pane: ReadingPane? = null
+
+    init {
+        lifecycle.addObserver(this)
+    }
+
+    override fun onGetTemplate(): PaneTemplate {
+        val current = pane?.takeIf { it.validAt(Instant.now().epochSecond) }
+        return (
+            current ?: ReadingPane(
+                carContext.getString(R.string.auto_wait),
+            )
+        ).template(carContext.getString(R.string.auto_glucose), carContext.carAppApiLevel)
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        if (!mainDisplay) return
+        start()
+    }
+
+    fun refresh() {
+        if (running != null) start()
+    }
+
+    private fun start() {
+        stop()
+        running =
+            CoroutineScope(Dispatchers.Main.immediate).launch {
+                try {
+                    invalidate()
+                    val app = carContext.applicationContext as CarDisplayHost
+                    app.carDisplay().collectLatest { scene ->
+                        // Feed and time changes use the same path. Never extend the age of an unchanged reading.
+                        while (true) {
+                            val at = Instant.now()
+                            val frame = withContext(Dispatchers.Default) { scene.toPane(carContext.applicationContext, at) }
+                            val now = Instant.now()
+                            if (!frame.validAt(now.epochSecond)) continue
+                            pane = frame
+                            invalidate()
+                            val next = frame.untilS ?: break
+                            delay((next * 1000 - now.toEpochMilli()).coerceAtLeast(1))
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // A failed car display must leave the app's monitoring process running.
+                    Survived.report("Android Auto display", e)
+                    pane = null
+                    runCatching { invalidate() }
+                }
+            }
+    }
+
+    private fun stop() {
+        running?.cancel()
+        running = null
+        pane = null
+    }
+
+    override fun onStop(owner: LifecycleOwner) = stop()
+
+    override fun onDestroy(owner: LifecycleOwner) = stop()
+}

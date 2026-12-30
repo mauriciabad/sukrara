@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.LocaleList
 import androidx.work.Configuration
+import app.mauri.sukrara.car.CarDisplayHost
 import app.mauri.sukrara.core.data.diag.CrashRecord
 import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.core.model.Survived
@@ -44,6 +45,7 @@ import android.content.res.Configuration as ResConfiguration
  */
 class App :
     Application(),
+    CarDisplayHost,
     MonitorHost,
     AlertsHost,
     PebbleHost,
@@ -64,6 +66,12 @@ class App :
 
     /** Built in [onCreate]; before the first unlock after a restart only its device-protected part runs (docs/30). */
     val graph: AppGraph get() = graphOnce.value
+
+    override suspend fun carDisplay() =
+        graph.run {
+            ready.await()
+            car.display()
+        }
 
     override val monitor: MonitorModule get() = graph.monitor
 

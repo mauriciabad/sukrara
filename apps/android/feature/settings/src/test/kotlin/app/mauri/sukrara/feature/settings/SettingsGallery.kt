@@ -845,6 +845,14 @@ class SettingsGallery {
         compose.onNodeWithText("Do Not Disturb is on now: Sukrara's alerts make no sound until it ends.").performScrollTo().assertExists()
     }
 
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h2300dp-xhdpi")
+    fun spanishVersions() = gallery(true, 1f, "versions-es-", setOf("about-update"))
+
+    @Test
+    @Config(qualifiers = "en-rGB-w411dp-h2300dp-xhdpi")
+    fun englishVersions() = gallery(false, 1f, "versions-en-", setOf("about-play", "about-update"))
+
     @Test fun lightDefault() = gallery(dark = false, fontScale = 1f)
 
     @Test fun darkDefault() = gallery(dark = true, fontScale = 1f)

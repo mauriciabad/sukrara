@@ -13,6 +13,8 @@ plugins {
     id("sukrara.contracts")
 }
 
+androidComponents.onVariants { it.sources.assets?.addStaticSourceDirectory(rootProject.file("../../contracts/apps/android").path) }
+
 dependencies {
     api(project(":core:model"))
     // the alert settings model (SPEC §3) the alert pages edit

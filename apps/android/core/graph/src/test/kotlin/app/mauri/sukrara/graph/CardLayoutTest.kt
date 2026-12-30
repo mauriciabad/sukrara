@@ -309,6 +309,13 @@ class CardLayoutTest {
                 sizes("music-cover"),
                 boxes = { w, _ -> GlucoseCover.cardBoxes(w * d) },
             ) { GlucoseCover.style(it, CoverOptions(CoverLook.GRAPH)) },
+            Shape(
+                "android-auto",
+                GraphPlace.APP,
+                listOf(CardPart.VALUE to 0f, CardPart.GRAPH to 0f),
+                sizes("android-auto"),
+                boxes = { w, _ -> GlucoseCover.cardBoxes(w * d) },
+            ) { GlucoseCover.style(it, CoverOptions(CoverLook.GRAPH)) },
             // the settings' example (ExampleCard.kt): the app panel's style, the whole card
             Shape("settings-example", GraphPlace.APP, listOf(CardPart.ALL to 0f), sizes("settings-example")) { it.appPanelStyle() },
             // Layout coverage only, not a registered surface (not in the app; surfaces.json "about"): the shape the Mac
@@ -323,7 +330,7 @@ class CardLayoutTest {
      * The surfaces only Android has whose style no other surface shares: they keep every rule, but the answers they alone
      * give aren't the Mac's to follow, so expect.json leaves them out.
      */
-    private val androidOnly = setOf("music-cover")
+    private val androidOnly = setOf("music-cover", "android-auto")
 
     /** The shapes that are layout coverage only, not surfaces of the app (see [shapes]). */
     private val coverageOnly = setOf("lockscreen-shape", "value-only-shape")

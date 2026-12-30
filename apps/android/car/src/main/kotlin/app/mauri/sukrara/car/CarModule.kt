@@ -34,8 +34,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
@@ -45,6 +47,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+
+/** The application waits for its own storage and settings. The Android Auto adapter has no sensor access. */
+interface CarDisplayHost {
+    suspend fun carDisplay(): Flow<CarScene>
+}
 
 /** What this phone remembers of cars (state file `car`): no setting, never exported. */
 @Serializable
@@ -214,6 +221,19 @@ class CarModule(
                 }
             }
         }
+
+    /** Collected only for the lifetime of a visible Android Auto screen. No media session or notification access. */
+    fun display(): Flow<CarScene> =
+        channelFlow {
+            // The initial connection broadcast can precede this process, even without any music.
+            launch {
+                while (true) {
+                    link.look()
+                    delay(if (connected.value) LOOK_MS else AndroidCarLink.AGAIN_MS)
+                }
+            }
+            combine(scenes(), from.ticks.onStart { emit(Unit) }) { scene, _ -> scene }.collect { send(it) }
+        }.conflate()
 
     private fun scenes(): Flow<CarScene> {
         val glucose =

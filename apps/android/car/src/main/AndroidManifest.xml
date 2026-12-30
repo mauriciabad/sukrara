@@ -2,10 +2,7 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The glucose on the music's cover in Android Auto (#366, docs/58). No word about cars, on purpose: no
-     com.google.android.gms.car.application, no media browser service. A declared car app is reviewed as one, and a refusal would
-     stop the whole update on Google Play (ManifestTest). No permission either: the music is seen through Sukrara's one
-     notification access. -->
+<!-- Music cover only. The optional :auto module declares the Android Auto launcher. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

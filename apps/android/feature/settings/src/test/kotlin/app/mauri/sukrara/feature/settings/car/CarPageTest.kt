@@ -82,6 +82,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -150,7 +151,17 @@ class CarPageTest {
                     ui?.let {
                         CarContent(
                             it,
-                            CarActions(vm::setOn, vm::setLook, vm::setSize, vm::setLabels, vm::setMetrics, vm::setOwnCard, vm::openAccess),
+                            CarActions(
+                                vm::setOn,
+                                vm::setLook,
+                                vm::setSize,
+                                vm::setLabels,
+                                vm::setMetrics,
+                                vm::setOwnCard,
+                                vm::openAccess,
+                                setScreen = vm::setScreen,
+                                setLarge = vm::setLarge,
+                            ),
                             {},
                         )
                     }
@@ -190,7 +201,31 @@ class CarPageTest {
         reason: Int,
     ) = compose.onNode(hasText(text(title)) and hasText(text(reason))).assertIsNotEnabled()
 
-    @Test fun `off until turned on, and all below it keeps its value`() {
+    @Test fun `launcher works by default with no access and turning it off keeps the layout`() {
+        val car = show(FakeCar(CarState()))
+        row(R.string.st_car_screen).assertIsOn()
+        row(R.string.st_car_large).performClick()
+        row(R.string.st_car_screen).performClick()
+        compose.waitForIdle()
+        row(R.string.st_car_large).assertIsNotEnabled()
+        assertFalse(stored { settings.flow(CarSettings.Screen).first() })
+        assertTrue(stored { settings.flow(CarSettings.Large).first() })
+        row(R.string.st_car_screen).performClick()
+        compose.waitForIdle()
+        row(R.string.st_car_large).assertIsOn()
+        assertTrue(car.opened.isEmpty())
+        row(R.string.st_car_on).assertIsOff()
+    }
+
+    @Test fun `missing launcher explains the alternative and leaves the music cover available`() {
+        compose.setContent { SukraraTheme { CarContent(CarScenes.ON, CarActions(), {}, launcher = false) } }
+        row(R.string.st_car_screen).assertIsNotEnabled()
+        row(R.string.st_car_large).assertIsNotEnabled()
+        row(R.string.st_car_on).assertIsEnabled()
+        compose.onAllNodesWithText(text(R.string.st_car_github))[0].assertExists()
+    }
+
+    @Test fun `music cover off until turned on, and all below it keeps its value`() {
         show()
         row(R.string.st_car_on).assertIsOff()
         for (title in listOf(R.string.st_car_access, R.string.st_car_labels, R.string.st_shown, R.string.st_car_own)) {
@@ -450,10 +485,10 @@ class CarPageTest {
 
     @Test fun `the preview says its glucose, the example's or the person's own`() {
         page(CarScenes.ON)
-        compose.onNode(hasContentDescription("Example: ", substring = true)).assertExists()
-        row(R.string.st_preview_yours).performClick()
+        compose.onAllNodes(hasContentDescription("Example: ", substring = true)).assertCountEquals(2)
+        compose.onAllNodesWithText(text(R.string.st_preview_yours))[0].performClick()
         compose.waitForIdle()
-        compose.onNode(hasContentDescription("163", substring = true)).assertExists()
+        compose.onAllNodes(hasContentDescription("163", substring = true)).assertCountEquals(2)
     }
 
     /** The arrows drawn on [surface]'s covers while [draw] runs, as the layout report names them. */
@@ -572,7 +607,7 @@ class CarPageTest {
     fun `in Spanish`() {
         page(CarScenes.WAITS)
         compose.onNodeWithText("Mitad inferior necesita Portada entera. Mientras tanto, tu coche muestra Minigráfica.").assertExists()
-        compose.onNodeWithText("Glucosa en el coche").assertIsOn()
+        compose.onNodeWithText("Glucosa en la portada de la música").assertIsOn()
         compose.onNodeWithText("Usar Portada entera").assertIsEnabled()
     }
 }

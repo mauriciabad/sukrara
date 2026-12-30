@@ -52,11 +52,13 @@ internal object CarScenes {
         access: CarAccess = if (ui.car.access) CarAccess.Allowed else CarAccess.Off,
         own: Boolean = false,
         actions: CarActions = CarActions(),
+        launcher: Boolean = true,
     ) = CarContent(
         ui,
         actions,
         {},
         access = access,
+        launcher = launcher,
         pump = pump,
         preview = OwnPreview(choice = PreviewChoice().apply { yours = own }),
         ownCard = { MINE },
@@ -100,6 +102,9 @@ internal object CarScenes {
     val PAGES: Map<String, @Composable () -> Unit> =
         mapOf(
             "off" to { Page(OFF) },
+            "screen-off" to { Page(ON.copy(choices = ON.choices.copy(screen = false))) },
+            "large" to { Page(ON.copy(choices = ON.choices.copy(large = true))) },
+            "no-launcher" to { Page(ON, launcher = false) },
             "no-access" to { Page(NO_ACCESS) },
             "refused" to { Page(NO_ACCESS, access = CarAccess.RefusedOnce) },
             "maybe-refused" to { Page(NO_ACCESS, access = CarAccess.MaybeRefused) },

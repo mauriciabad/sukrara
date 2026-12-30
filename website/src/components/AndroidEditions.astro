@@ -1,0 +1,44 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import editions from '../../../contracts/apps/android/editions.json';
+const lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
+const es = lang === 'es';
+const answer = (available: boolean) => available ? (es ? 'Sí' : 'Yes') : 'No';
+---
+
+<div class="editions" tabindex="0" role="region" aria-labelledby="edition-caption">
+	<table>
+		<caption id="edition-caption">{es ? 'Comparar versiones' : 'Compare versions'}</caption>
+		<thead>
+			<tr>
+				<th scope="col">{es ? 'Función' : 'Feature'}</th>
+				<th scope="col">GitHub</th>
+				<th scope="col">Google Play</th>
+			</tr>
+		</thead>
+		<tbody>
+			{Object.values(editions).map((feature) => (
+				<tr>
+					<th scope="row">{feature[lang]}</th>
+					<td>{answer(feature.github)}</td>
+					<td>{answer(feature.play)}</td>
+				</tr>
+			))}
+		</tbody>
+	</table>
+</div>
+<p>{es
+    ? 'Android Auto puede ocultar las apps instaladas desde un archivo. Puedes seguir usando la portada de la música.'
+    : 'Android Auto may hide apps installed from a file. You can still use the music cover.'}</p>
+
+<style>
+	.editions { overflow: auto; max-inline-size: 100%; }
+	.editions table { display: table; inline-size: 100%; border-collapse: separate; border-spacing: 0; }
+	caption { text-align: start; font-weight: 700; padding-block-end: 0.6em; }
+	th, td { padding: 0.65em 0.5em; vertical-align: middle; }
+	th:first-child { position: sticky; inset-inline-start: 0; background: var(--sl-color-bg); text-align: start; }
+	tbody th { font-weight: 500; }
+	td, th:not(:first-child) { text-align: center; }
+</style>

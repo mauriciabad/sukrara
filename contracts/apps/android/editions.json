@@ -1,0 +1,9 @@
+{
+  "launcher": { "github": true, "play": true, "en": "Android Auto app included", "es": "App de Android Auto incluida" },
+  "cover": { "github": true, "play": true, "en": "Glucose on your music’s cover", "es": "Glucosa en la portada de la música" },
+  "monitor": { "github": true, "play": true, "en": "Readings, alerts and sharing", "es": "Lecturas, alertas y compartir" },
+  "phone": { "github": true, "play": true, "en": "Widgets and status bar", "es": "Widgets y barra de estado" },
+  "root": { "github": true, "play": true, "en": "Features that need root", "es": "Funciones que necesitan root" },
+  "updater": { "github": true, "play": false, "en": "Updates from within Sukrara", "es": "Actualizaciones desde Sukrara" },
+  "playUpdates": { "github": false, "play": true, "en": "Updates through Google Play", "es": "Actualizaciones a través de Google Play" }
+}
