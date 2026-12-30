@@ -109,7 +109,12 @@ private class PaneFace(
             badge = false,
             last = null,
             sensorTime = false,
-            graph = config.graphStyle(CARD_HOURS, GraphPlace.APP).copy(treatments = false, pumpArea = false, pumpLine = emptySet(), pumpParts = emptySet()),
+            graph =
+                config
+                    .graphStyle(
+                        CARD_HOURS,
+                        GraphPlace.APP,
+                    ).copy(treatments = false, pumpArea = false, pumpLine = emptySet(), pumpParts = emptySet()),
         )
     private val rec = CardLayout(CardSurface.MUSIC_COVER, CardPart.ALL, style, w, h, u)
 
@@ -117,10 +122,14 @@ private class PaneFace(
         cv.drawColor(under)
         when {
             look == PaneLook.NUMBER -> alone()
+
             look == PaneLook.CARD -> card()
+
             inner.width() > 2.1f * inner.height() -> beside()
+
             // on a low, wide piece the number is large enough with less of the height, and the curve needs it more
             inner.width() > 1.5f * inner.height() -> stacked(0.36f)
+
             else -> stacked(0.44f)
         }
         return rec
@@ -227,10 +236,28 @@ private class PaneFace(
         if (w < 1 || h < 1) return
         val apart = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val old = pal.copy(inkSoft = soft)
-        GlucoseCard.draw(Canvas(apart), w.toFloat(), h.toFloat(), model, style, old, h / VALUE_DP, rec.surface, CardPart.VALUE).elements.forEach { e ->
-            rec.add(e.name, e.box?.let { RectF(it).apply { offset(box.left, box.top) } }, e.info, e.exact)
-        }
-        val end = if (centred) (w - 1 downTo 0).firstOrNull { x -> (0 until h step 3).any { y -> Color.alpha(apart.getPixel(x, y)) > 0 } } ?: w else w
+        GlucoseCard
+            .draw(
+                Canvas(apart),
+                w.toFloat(),
+                h.toFloat(),
+                model,
+                style,
+                old,
+                h / VALUE_DP,
+                rec.surface,
+                CardPart.VALUE,
+            ).elements
+            .forEach { e ->
+                rec.add(e.name, e.box?.let { RectF(it).apply { offset(box.left, box.top) } }, e.info, e.exact)
+            }
+        val end =
+            if (centred) {
+                (w - 1 downTo 0).firstOrNull { x -> (0 until h step 3).any { y -> Color.alpha(apart.getPixel(x, y)) > 0 } }
+                    ?: w
+            } else {
+                w
+            }
         cv.drawBitmap(apart, box.left + (w - end) / 2, box.top, null)
         apart.recycle()
     }
@@ -270,7 +297,14 @@ private class PaneFace(
         val mark = high * ARROW
         cv.save()
         cv.translate(place.right - mark / 2, place.centerY())
-        ValueGlyphs.mark(cv, face.rate.takeIf { band != null }, band, style.arrows, mark, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hue })
+        ValueGlyphs.mark(
+            cv,
+            face.rate.takeIf { band != null },
+            band,
+            style.arrows,
+            mark,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hue },
+        )
         cv.restore()
         rec.add("value.trend", RectF(place.right - mark, place.centerY() - mark / 2, place.right, place.centerY() + mark / 2))
         return place

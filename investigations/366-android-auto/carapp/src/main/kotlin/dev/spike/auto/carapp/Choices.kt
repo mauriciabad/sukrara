@@ -5,6 +5,9 @@ package dev.spike.auto.carapp
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.text.format.DateFormat
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PaneLook
 
 /** What stands on a place. */
@@ -48,11 +51,18 @@ enum class Place(
 
 /** The choices, kept on the phone. Main thread only. */
 object Choices {
-    private lateinit var store: SharedPreferences
+    internal lateinit var packages: PackageManager
+        private set
+    internal lateinit var store: SharedPreferences
+        private set
     private val listeners = LinkedHashSet<() -> Unit>()
 
     fun init(context: Context) {
-        if (!::store.isInitialized) store = context.applicationContext.getSharedPreferences("choices", Context.MODE_PRIVATE)
+        if (::store.isInitialized) return
+        val app = context.applicationContext
+        packages = app.packageManager
+        ClockText.hour24Source = { DateFormat.is24HourFormat(app) }
+        store = app.getSharedPreferences("choices", Context.MODE_PRIVATE)
     }
 
     fun listen(l: () -> Unit) {
@@ -65,7 +75,10 @@ object Choices {
 
     private fun changed() = listeners.toList().forEach { it() }
 
-    fun show(place: Place): Show = Show.of(store.getString(place.key, null))?.takeIf { it in place.shows } ?: place.first
+    fun show(place: Place): Show {
+        if (place == Place.WHEEL && !BuildConfig.DEBUG) return Show.LETTERS
+        return Show.of(store.getString(place.key, null))?.takeIf { it in place.shows } ?: place.first
+    }
 
     fun choose(
         place: Place,
@@ -79,17 +92,9 @@ object Choices {
     /** The one button in the car: the next one; from the letters to the first. */
     fun next(place: Place) = choose(place, place.inCar.let { it[(it.indexOf(show(place)) + 1) % it.size] })
 
-    /** Made-up readings, marked as such, until the person asks for real ones. */
-    var real: Boolean
-        get() = store.getBoolean("real", false)
-        set(v) {
-            store.edit().putBoolean("real", v).apply()
-            changed()
-        }
-
     /** Behind the wheel: say to Android Auto that this app is guiding, so that it stands down the other one. Only to try. */
     var guides: Boolean
-        get() = store.getBoolean("guides", false)
+        get() = BuildConfig.DEBUG && store.getBoolean("guides", false)
         set(v) {
             store.edit().putBoolean("guides", v).apply()
             changed()

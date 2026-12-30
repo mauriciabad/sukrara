@@ -4,7 +4,6 @@
 package dev.spike.auto.carapp
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -27,10 +26,6 @@ class MainActivity : Activity() {
     private var asked: Intent? = null
     private val changed: () -> Unit = ::show
 
-    /** The page is built anew only when Sukrara's answer is another one: else each reading would scroll it back. */
-    private var trouble: String? = null
-    private val answered: () -> Unit = { if (Readings.trouble != trouble) show() }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Choices.init(this)
@@ -52,13 +47,13 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Choices.listen(changed)
-        Readings.listen(answered)
+        Readings.listen(changed)
         show()
     }
 
     override fun onStop() {
         Choices.forget(changed)
-        Readings.forget(answered)
+        Readings.forget(changed)
         super.onStop()
     }
 
@@ -82,7 +77,6 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun show() {
-        trouble = Readings.trouble
         page.removeAllViews()
         says("Made for trying. Never published.\n\n${Record.of(this).says}")
         for (place in Place.entries) {
@@ -90,14 +84,7 @@ class MainActivity : Activity() {
             page.addView(HorizontalScrollView(this).apply { addView(choices(place)) })
         }
         says("Readings", title = true)
-        says(
-            when {
-                !Choices.real -> "Made up. The car says \"demo\" beside them."
-                Readings.trouble != null -> "Sukrara's, but it doesn't answer. In Sukrara: Settings › Apps on this phone › xDrip+ server.\n${Readings.trouble}"
-                else -> "Sukrara's own."
-            },
-        )
-        button(if (Choices.real) "Use made-up readings" else "Use Sukrara's readings") { Choices.real = !Choices.real }
+        says("Made up. The car says \"demo\" beside them.")
         val placed = SukraraWidget.id(this) != null
         says(if (placed) "Sukrara's widget: allowed." else "Sukrara's widget: not allowed yet.")
         if (!placed && SukraraWidget.provider(this) != null) button("Allow Sukrara's widget in the car") { place() }
@@ -135,9 +122,26 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         val cv = Canvas(whole)
         when {
-            choice.look != null -> pictures.glucose(cv, w, h, null, place, choice.look, resources.configuration.isNightModeActive, now / 1000)
-            choice == Show.LETTERS -> pictures.letter(cv, w, h, null, now)
-            else -> cv.drawColor(Color.GRAY)
+            choice.look != null -> {
+                pictures.glucose(
+                    cv,
+                    w,
+                    h,
+                    null,
+                    place,
+                    choice.look,
+                    resources.configuration.isNightModeActive,
+                    now / 1000,
+                )
+            }
+
+            choice == Show.LETTERS -> {
+                pictures.letter(cv, w, h, null, now)
+            }
+
+            else -> {
+                cv.drawColor(Color.GRAY)
+            }
         }
         val high = dp(110)
         return Bitmap.createScaledBitmap(whole, high * w / h, high, true)
@@ -166,35 +170,5 @@ class MainActivity : Activity() {
 
     private companion object {
         const val ASK = 1
-    }
-}
-
-/**
- * Who installed this app, as Android keeps it. In a real car Android Auto lists an app with car templates only if Google Play installed it,
- * or if the system's installer did and named Google Play (read by others in 17.7 and 17.9; the head unit program on a computer skips it).
- */
-data class Record(
-    val initiating: String?,
-    val installing: String?,
-) {
-    /** What Android Auto goes by. */
-    private val source get() = if (initiating == INSTALLER) installing else initiating
-
-    val accepted get() = source == PLAY
-
-    val says
-        get() =
-            if (accepted) {
-                "Android Auto should list this app in a car."
-            } else {
-                "Android Auto won't list this app in a car: it has to be installed as from Google Play (started by ${initiating ?: "nobody"}, installed by ${installing ?: "nobody"})."
-            }
-
-    companion object {
-        const val PLAY = "com.android.vending"
-        const val INSTALLER = "com.google.android.packageinstaller"
-
-        fun of(context: Context): Record =
-            context.packageManager.getInstallSourceInfo(context.packageName).let { Record(it.initiatingPackageName, it.installingPackageName) }
     }
 }

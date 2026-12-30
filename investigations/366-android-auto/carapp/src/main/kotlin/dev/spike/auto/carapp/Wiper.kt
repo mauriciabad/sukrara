@@ -46,8 +46,17 @@ class Wiper : Service() {
         val b = m.data.apply { classLoader = Surface::class.java.classLoader }
         val key = b.getString(KEY)
         when (m.what) {
-            WATCH -> b.getParcelable(SURFACE, Surface::class.java)?.let { watched.put(key!!, Watched(it, b.getBoolean(DARK)))?.surface?.release() }
-            FORGET -> watched.remove(key)?.surface?.release()
+            WATCH -> {
+                b
+                    .getParcelable(
+                        SURFACE,
+                        Surface::class.java,
+                    )?.let { watched.put(key!!, Watched(it, b.getBoolean(DARK)))?.surface?.release() }
+            }
+
+            FORGET -> {
+                watched.remove(key)?.surface?.release()
+            }
         }
         val from = b.getBinder(FROM)
         if (from != null && from !== first) {

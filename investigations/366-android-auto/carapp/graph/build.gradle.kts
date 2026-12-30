@@ -16,6 +16,7 @@ android {
     compileSdk = 37
     defaultConfig.minSdk = 36
     buildFeatures.compose = true
+    buildTypes.create("live")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

@@ -23,6 +23,7 @@ import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.PaneLook
 import app.mauri.sukrara.graph.RoundedFont
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -38,9 +39,17 @@ interface OnCar {
     fun close()
 }
 
+/** One immutable answer for both the phone preview and the Android Auto renderer. */
+data class Frame(
+    val points: List<GlucosePoint>,
+    val config: GraphConfig,
+    val mark: String,
+    val notice: Int? = null,
+)
+
 /** Pictures for a car's surface, without one: the phone's page and the tests use them too. */
 class Pictures(
-    context: Context,
+    private val context: Context,
 ) {
     private val words: CardWords
 
@@ -59,15 +68,29 @@ class Pictures(
         look: PaneLook,
         dark: Boolean,
         nowS: Long,
+        frame: Frame = Readings.frame(nowS, inCar = false),
     ): Long? {
-        val model = CardModel(Readings.at(nowS), emptyList(), nowS, words)
+        val model = CardModel(frame.points, emptyList(), nowS, words)
         val free = area?.takeIf { !it.isEmpty }?.let(::RectF) ?: RectF(0f, 0f, w.toFloat(), h.toFloat())
-        // beside the map the car keeps the row of the template's button free, which only takes its right end
-        val button = if (place == Place.CENTRE) free.top else 0f
-        if (place == Place.CENTRE) free.top = 0f
+        frame.notice?.let {
+            cv.drawColor(if (dark) Color.BLACK else Color.WHITE)
+            val text = context.getString(it)
+            val paint =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (dark) Color.WHITE else Color.BLACK
+                    textSize = minOf(free.width() / 12, free.height() / 6)
+                    textAlign = Paint.Align.CENTER
+                    textSize *= minOf(1f, 0.9f * free.width() / measureText(text))
+                }
+            cv.drawText(text, free.centerX(), free.centerY() - (paint.ascent() + paint.descent()) / 2, paint)
+            return null
+        }
+        // The lab can explore the top inset. A live reading, unit and time stay inside the visible area.
+        val button = if (BuildConfig.DEBUG && place == Place.CENTRE) free.top else 0f
+        if (button > 0) free.top = 0f
         // behind the wheel black, as the dials around it
         val ground = if (place == Place.WHEEL && dark) Color.BLACK else null
-        CarPane.draw(cv, w.toFloat(), h.toFloat(), free, button, model, GraphConfig(), look, dark, ground, "demo".takeIf { !Choices.real })
+        CarPane.draw(cv, w.toFloat(), h.toFloat(), free, button, model, frame.config, look, dark, ground, frame.mark)
         return Freshness.nextChangeAt(model.latest, nowS)
     }
 
@@ -130,6 +153,7 @@ class Painted(
     // the phone's language, not the phone's night
     private val pictures = Pictures(context.createConfigurationContext(Configuration(context.resources.configuration)))
     private val main = Handler(Looper.getMainLooper())
+    private val key = "${place.key}-${nextId++}"
     private val redraw = Runnable(::paint)
     private val changed: () -> Unit = ::paint
     private var dark = true
@@ -137,8 +161,14 @@ class Painted(
     private var area: Rect? = null
     private var open = true
 
+    private companion object {
+        var nextId = 0L
+    }
+
+    private val needsReadings = place == Place.CENTRE || BuildConfig.DEBUG
+
     init {
-        Readings.listen(changed)
+        if (needsReadings) Readings.listen(changed)
         Choices.listen(changed)
     }
 
@@ -148,7 +178,7 @@ class Painted(
     ) {
         if (watchedDark != dark) {
             watchedDark = dark
-            Wiper.watch(context, place.key + width, surface, dark)
+            Wiper.watch(context, key, surface, dark)
         }
         this.dark = dark
         this.area = area
@@ -160,34 +190,53 @@ class Painted(
         main.removeCallbacks(redraw)
         val show = Choices.show(place)
         val now = System.currentTimeMillis()
-        val next =
+        var next: Long? = null
+        val posted =
             onto { cv ->
                 val look = show.look
-                if (look == null) {
-                    pictures.letter(cv, width, height, area, now)
-                    now - now % Pictures.LETTER_MS + Pictures.LETTER_MS
-                } else {
-                    pictures.glucose(cv, width, height, area, place, look, dark, now / 1000)?.times(1000)
-                }
-            } ?: return
-        main.postDelayed(redraw, (next - System.currentTimeMillis()).coerceIn(250, 60_000))
+                next =
+                    if (look == null) {
+                        pictures.letter(cv, width, height, area, now)
+                        now - now % Pictures.LETTER_MS + Pictures.LETTER_MS
+                    } else {
+                        pictures
+                            .glucose(
+                                cv,
+                                width,
+                                height,
+                                area,
+                                place,
+                                look,
+                                dark,
+                                now / 1000,
+                                Readings.frame(now / 1000, inCar = true),
+                            )?.times(1000)
+                    }
+            }
+        val delay = paintDelay(posted, next, System.currentTimeMillis()) ?: return
+        main.postDelayed(redraw, delay)
     }
 
-    private fun <T> onto(draw: (Canvas) -> T): T? {
-        if (!surface.isValid) return null
-        val once = surface.copy()
+    private fun onto(draw: (Canvas) -> Unit): Boolean {
+        if (!surface.isValid) return false
         return try {
-            val cv = once.lockCanvas(null)
+            val once = surface.copy()
             try {
-                draw(cv)
+                val cv = once.lockCanvas(null)
+                try {
+                    draw(cv)
+                } catch (e: RuntimeException) {
+                    cv.drawColor(if (dark) Color.BLACK else Color.WHITE)
+                    throw e
+                } finally {
+                    once.unlockCanvasAndPost(cv)
+                }
+                true
             } finally {
-                once.unlockCanvasAndPost(cv)
+                once.release()
             }
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "$place: the car took the surface back", e)
-            null
-        } finally {
-            once.release()
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -195,10 +244,14 @@ class Painted(
         if (!open) return
         open = false
         main.removeCallbacks(redraw)
-        Readings.forget(changed)
+        if (needsReadings) Readings.forget(changed)
         Choices.forget(changed)
-        Wiper.forget(place.key + width)
-        val wiped = onto { it.drawColor(if (dark) Color.BLACK else Color.WHITE) } != null
+        Wiper.forget(key)
+        val wiped = onto { it.drawColor(if (dark) Color.BLACK else Color.WHITE) }
         Log.i(TAG, "$place: closed, wiped: $wiped")
     }
 }
+
+// A failed clear needs its own retry. Revoking sharing can also stop the last source of callbacks.
+internal fun paintDelay(posted: Boolean, next: Long?, now: Long): Long? =
+    if (!posted) 500L else next?.let { (it - now).coerceIn(250, 60_000) }

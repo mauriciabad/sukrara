@@ -27,7 +27,10 @@ dependencyResolutionManagement {
         mavenCentral()
     }
     // Sukrara's own versions: its renderer is compiled here
-    versionCatalogs { create("libs") { from(files("../../../apps/android/gradle/libs.versions.toml")) } }
+    versionCatalogs {
+        create("libs") { from(files("../../../apps/android/gradle/libs.versions.toml")) }
+        create("carLibs") { from(files("../gradle/libs.versions.toml")) }
+    }
 }
 
 rootProject.name = "SukraraCarApp"

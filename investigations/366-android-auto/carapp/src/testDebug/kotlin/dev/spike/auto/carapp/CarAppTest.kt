@@ -55,14 +55,22 @@ class CarAppTest {
     private fun listed(vararg categories: String) =
         app.packageManager
             .queryIntentServices(
-                Intent("androidx.car.app.CarAppService").setPackage(app.packageName).also { i -> categories.forEach { i.addCategory("androidx.car.app.category.$it") } },
+                Intent("androidx.car.app.CarAppService").setPackage(app.packageName).also { i ->
+                    categories.forEach { i.addCategory("androidx.car.app.category.$it") }
+                },
                 PackageManager.ResolveInfoFlags.of(0),
             ).map { it.serviceInfo.name }
 
     @Test fun `a weather app beside the map, a navigation app behind the wheel, and nothing of Sukrara's is asked for`() {
         assertEquals(listOf(SukraraCarService::class.java.name), listed("WEATHER"))
         assertEquals(listOf(WheelCarService::class.java.name), listed("NAVIGATION", "FEATURE_CLUSTER"))
-        val asks = app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())).requestedPermissions.orEmpty()
+        val asks =
+            app.packageManager
+                .getPackageInfo(
+                    app.packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+                ).requestedPermissions
+                .orEmpty()
         assertEquals(
             setOf("androidx.car.app.ACCESS_SURFACE", "androidx.car.app.NAVIGATION_TEMPLATES", "android.permission.INTERNET"),
             asks.filterNot { "DYNAMIC_RECEIVER" in it }.toSet(),
@@ -89,17 +97,6 @@ class CarAppTest {
         assertEquals("out of the test", Show.TRACE, Choices.show(Place.WHEEL))
     }
 
-    @Test fun `Sukrara's answer is read as it is written, also without a trend`() {
-        val p =
-            Readings.parse(
-                """[{"date":1766700300000,"sgv":118,"delta":-6.500,"direction":"FortyFiveDown","noise":1,"units_hint":"mgdl"},
-                {"date":1766700000000,"sgv":125,"direction":"NONE","noise":1}]""",
-            )
-        assertEquals(listOf(125, 118), p.map { it.sgv })
-        assertEquals(-1.3, p.last().rate!!, 1e-9)
-        assertNull(p.first().rate)
-    }
-
     @Test fun `the template is one the car takes`() {
         assertTrue(GlucoseScreen.template(app) {} is NavigationTemplate)
     }
@@ -120,14 +117,27 @@ class CarAppTest {
             .findViewById<ViewGroup>(android.R.id.content)
             .getChildAt(0) as ViewGroup
 
-    private fun texts() = onTheCar().let { g -> (0 until g.childCount).map(g::getChildAt) }.filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+    private fun texts() =
+        onTheCar()
+            .let { g -> (0 until g.childCount).map(g::getChildAt) }
+            .filterIsInstance<TextView>()
+            .filter {
+                it.visibility ==
+                    View.VISIBLE
+            }.map { it.text.toString() }
 
     private val widgets = shadowOf(AppWidgetManager.getInstance(app))
     private val sukraras =
         AppWidgetProviderInfo().apply {
             provider = ComponentName(SUKRARA, "$SUKRARA.widgets.CombinedWidgetReceiver")
             // what Android fills in, for its owner's profile
-            AppWidgetProviderInfo::class.java.getField("providerInfo").set(this, ActivityInfo().also { it.applicationInfo = ApplicationInfo(app.applicationInfo) })
+            AppWidgetProviderInfo::class.java.getField("providerInfo").set(
+                this,
+                ActivityInfo().also {
+                    it.applicationInfo =
+                        ApplicationInfo(app.applicationInfo)
+                },
+            )
         }
 
     /** The person said yes to placement 7. The stand-in gives out no numbers, and doesn't link the two by itself. */
@@ -167,11 +177,17 @@ class CarAppTest {
         val root = onTheCar()
         assertEquals(90, root.paddingTop)
         val night = root.getChildAt(0) as WidgetView
-        assertEquals(android.content.res.Configuration.UI_MODE_NIGHT_YES, night.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        assertEquals(
+            android.content.res.Configuration.UI_MODE_NIGHT_YES,
+            night.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK,
+        )
         car.show(dark = false, area = null)
         assertEquals(0, root.paddingTop)
         val day = root.getChildAt(0) as WidgetView
-        assertEquals(android.content.res.Configuration.UI_MODE_NIGHT_NO, day.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        assertEquals(
+            android.content.res.Configuration.UI_MODE_NIGHT_NO,
+            day.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK,
+        )
         car.close()
     }
 

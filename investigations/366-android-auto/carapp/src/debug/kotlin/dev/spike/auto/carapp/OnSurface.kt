@@ -66,7 +66,9 @@ class OnSurface(
         val themed =
             window.context.createConfigurationContext(
                 Configuration(window.context.resources.configuration).apply {
-                    uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                    uiMode =
+                        uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or
+                        if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
                 },
             )
         val widget = SukraraWidget.view(themed)
@@ -74,7 +76,14 @@ class OnSurface(
             root.addView(widget, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             root.addView(notice(dark, "").also(widget::noticeIn), FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         } else {
-            val says = if (SukraraWidget.provider(themed) == null) "Sukrara isn't on this phone" else "Open Sukrara car lab on the phone once, to allow Sukrara's widget here"
+            val says =
+                if (SukraraWidget.provider(themed) ==
+                    null
+                ) {
+                    "Sukrara isn't on this phone"
+                } else {
+                    "Open Sukrara car lab on the phone once, to allow Sukrara's widget here"
+                }
             root.addView(notice(dark, says), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
     }

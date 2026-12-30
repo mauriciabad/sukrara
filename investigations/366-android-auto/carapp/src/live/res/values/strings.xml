@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone">Sukrara Car</string>
+    <string name="parked">Parked testing only</string>
+    <string name="centre">Centre screen</string>
+    <string name="share">Show in Android Auto</string>
+    <string name="sharing_on">Allowed until %1$s. Alerts stay on the phone.</string>
+    <string name="sharing_off">Check that Sukrara says Listening and compare the value and time with Sukrara. Everyone in the car can see the value and graph for up to 20 minutes.</string>
+    <string name="needs_reading">A recent reading is needed before sharing.</string>
+    <string name="off">Sharing is off</string>
+    <string name="checking">Checking Sukrara…</string>
+    <string name="empty">No readings</string>
+    <string name="missing">Sukrara is missing</string>
+    <string name="unavailable">No connection to Sukrara</string>
+    <string name="invalid">Unexpected data</string>
+    <string name="invalid_detail">Check the phone clock and that Sukrara is the only app running an xDrip+ server.</string>
+    <string name="empty_detail">Check for readings in Sukrara. This preview will update automatically.</string>
+    <string name="missing_detail">Install Sukrara on this phone to preview your glucose.</string>
+    <string name="ready">Phone preview</string>
+    <string name="old">Old reading</string>
+    <string name="card">Whole card · 6 hours</string>
+    <string name="trace">Large number · 3 hours</string>
+    <string name="layout_hint">The drop button in the car switches layouts. This app uses mg/dL and Sukrara’s default ranges. The ring covers the last 24 hours.</string>
+    <string name="connect">Preview on this phone</string>
+    <string name="disconnect">Disconnect from Sukrara</string>
+    <string name="retry">Check again</string>
+    <string name="setup">Connect to Sukrara</string>
+    <string name="steps">In Sukrara, open Settings › Share with apps › xDrip+ server. Turn it on and check that it says Listening.</string>
+    <string name="privacy">While the server is on, any app on this phone can read your last 24 hours of glucose. This app can’t verify the server’s identity.</string>
+    <string name="car_help">Open Sukrara in Android Auto. Sukrara wheel tests letters behind the wheel and may replace Maps. Open Maps to bring it back.</string>
+    <string name="installer">Android Auto may hide these apps because of how this copy was installed.</string>
+    <string name="server_hint">Disconnecting here doesn’t change Sukrara’s xDrip+ server setting.</string>
+    <string name="spoken_preview">%1$s. Reading time %2$s.</string>
+</resources>

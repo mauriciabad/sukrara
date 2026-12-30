@@ -68,7 +68,19 @@ class CarPaneTest {
         val model = CardModel(state.demo.at(NOW), emptyList(), NOW, CardWords.of(app.resources))
         val ground = if (size == Size.WHEEL && dark) Color.BLACK else null
         val laid =
-            CarPane.draw(Canvas(b), size.w.toFloat(), size.h.toFloat(), RectF(size.free), size.button.toFloat(), model, GraphConfig(), look, dark, ground, "demo")
+            CarPane.draw(
+                Canvas(b),
+                size.w.toFloat(),
+                size.h.toFloat(),
+                RectF(size.free),
+                size.button.toFloat(),
+                model,
+                GraphConfig(),
+                look,
+                dark,
+                ground,
+                "demo",
+            )
         System.getProperty("pictures")?.let { folder ->
             val name = listOf(size, look, state, if (dark) "night" else "day").joinToString("-").lowercase()
             File(folder).mkdirs()
@@ -82,7 +94,12 @@ class CarPaneTest {
         for (size in Size.entries) {
             for (look in PaneLook.entries) {
                 for (state in State.entries) {
-                    for (dark in listOf(false, true)) check(size, look, state, drawn(size, look, state, dark), "$size $look $state ${if (dark) "night" else "day"}")
+                    for (dark in listOf(
+                        false,
+                        true,
+                    )) {
+                        check(size, look, state, drawn(size, look, state, dark), "$size $look $state ${if (dark) "night" else "day"}")
+                    }
                 }
             }
         }

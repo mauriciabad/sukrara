@@ -49,7 +49,16 @@ abstract class CarSurfaceService : CarAppService() {
             .addAllowedHost("com.google.android.projection.gearhead", GEARHEAD_KEY)
             .build()
 
-    protected inner class Shows(
+    // Android Auto chooses a display per session. Only an explicit main display may show readings.
+    final override fun onCreateSession(sessionInfo: SessionInfo): Session {
+        val place = placeFor(sessionInfo.displayType)
+        val labWheel = BuildConfig.DEBUG && this is WheelCarService && place == Place.CENTRE
+        return Shows(place, if (labWheel) Place.WHEEL else place, labWheel)
+    }
+
+    internal fun placeFor(display: Int) = if (display == SessionInfo.DISPLAY_TYPE_MAIN) Place.CENTRE else Place.WHEEL
+
+    private inner class Shows(
         private val place: Place,
         private val button: Place,
         private val guides: Boolean,
@@ -72,24 +81,13 @@ abstract class CarSurfaceService : CarAppService() {
  * "Sukrara" in Android Auto's app list. A weather app by its category, because those get a free surface beside Google Maps (seen on the
  * bench, docs of the investigation).
  */
-class SukraraCarService : CarSurfaceService() {
-    override fun onCreateSession(sessionInfo: SessionInfo): Session = Shows(Place.CENTRE, button = Place.CENTRE, guides = false)
-}
+class SukraraCarService : CarSurfaceService()
 
 /**
  * "Sukrara wheel": a navigation app by its category, because only those get Android Auto's display behind the wheel (#419), each display a
  * session of its own. It takes the place of the map there and on the centre screen.
  */
-class WheelCarService : CarSurfaceService() {
-    override fun onCreateSession(sessionInfo: SessionInfo): Session {
-        Log.i(TAG, "a session for $sessionInfo")
-        return if (sessionInfo.displayType == SessionInfo.DISPLAY_TYPE_CLUSTER) {
-            Shows(Place.WHEEL, button = Place.WHEEL, guides = false)
-        } else {
-            Shows(Place.CENTRE, button = Place.WHEEL, guides = true)
-        }
-    }
-}
+class WheelCarService : CarSurfaceService()
 
 /** [button]: the place that the car's one button changes. [mayGuide]: this screen may say that it guides ([Choices.guides]). */
 internal class GlucoseScreen(
@@ -102,9 +100,9 @@ internal class GlucoseScreen(
     SurfaceCallback {
     private var on: SurfaceContainer? = null
     private var shown: OnCar? = null
-    private var isWidget = false
     private var area: Rect? = null
     private var guiding = false
+    private var visible = false
     private val chosen: () -> Unit = ::choice
 
     init {
@@ -118,34 +116,42 @@ internal class GlucoseScreen(
     }
 
     override fun onStart(owner: LifecycleOwner) {
-        Log.i(TAG, "$place: in view")
+        visible = true
+        open()
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        Log.i(TAG, "$place: out of view")
+        visible = false
+        close()
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
-        Log.i(TAG, "$place: over")
+        visible = false
         Choices.forget(chosen)
         close()
+        on?.surface?.release()
+        on = null
     }
 
     override fun onGetTemplate(): Template = template(carContext) { Choices.next(button) }
 
     override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
         Log.i(TAG, "$place: surface ${surfaceContainer.width}x${surfaceContainer.height} at ${surfaceContainer.dpi} dpi")
-        on = surfaceContainer
+        val c = surfaceContainer
+        val previous = on?.surface
+        close()
+        if (previous !== c.surface) previous?.release()
+        on = c
+        area = null
         open()
     }
 
     private fun open() {
-        close()
+        if (!visible || shown != null) return
         val c = on ?: return
         val surface = c.surface ?: return
-        isWidget = Choices.show(place) == Show.WIDGET
         try {
-            shown = if (isWidget) OnSurface(carContext, surface, c.width, c.height) else Painted(carContext, surface, c.width, c.height, place)
+            shown = Painted(carContext, surface, c.width, c.height, place)
             look()
         } catch (e: RuntimeException) {
             // an empty pane, never a crash in the car
@@ -154,14 +160,12 @@ internal class GlucoseScreen(
     }
 
     private fun choice() {
-        // the widget is a window of its own on the surface; the others draw what is chosen by themselves
-        if ((Choices.show(place) == Show.WIDGET) != isWidget) open()
         if (mayGuide) guide()
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         Log.i(TAG, "$place: free $visibleArea")
-        area = visibleArea
+        area = Rect(visibleArea)
         look()
     }
 
@@ -172,6 +176,7 @@ internal class GlucoseScreen(
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         Log.i(TAG, "$place: surface gone")
         close()
+        on?.surface?.release()
         on = null
     }
 

@@ -13,7 +13,7 @@ import android.util.Log
 /**
  * The bench's switches, only from adb (DUMP):
  *   --es centre|wheel card|trace|colour|number|widget|letters    --ei v 68 --ef rate -1.4 --ei age 6    --ez live false
- *   --ez real true    --ez guides true
+ *   --ez guides true
  *   --es end crash|hang    the app breaks: what stays on the car's displays?
  */
 class CommandReceiver : BroadcastReceiver() {
@@ -23,7 +23,6 @@ class CommandReceiver : BroadcastReceiver() {
     ) {
         Choices.init(context)
         for (place in Place.entries) Show.of(intent.getStringExtra(place.key))?.let { Choices.choose(place, it) }
-        if (intent.hasExtra("real")) Choices.real = intent.getBooleanExtra("real", false)
         if (intent.hasExtra("guides")) Choices.guides = intent.getBooleanExtra("guides", false)
         if (listOf("v", "rate", "age", "live").any(intent::hasExtra)) {
             val d = Readings.demo
@@ -39,6 +38,6 @@ class CommandReceiver : BroadcastReceiver() {
             "crash" -> Handler(Looper.getMainLooper()).post { error("asked to crash") }
             "hang" -> Handler(Looper.getMainLooper()).post { Thread.sleep(600_000) }
         }
-        Log.i(TAG, "centre ${Choices.show(Place.CENTRE)}, wheel ${Choices.show(Place.WHEEL)}, real ${Choices.real}, guides ${Choices.guides}, ${Readings.demo}")
+        Log.i(TAG, "centre ${Choices.show(Place.CENTRE)}, wheel ${Choices.show(Place.WHEEL)}, guides ${Choices.guides}, ${Readings.demo}")
     }
 }
