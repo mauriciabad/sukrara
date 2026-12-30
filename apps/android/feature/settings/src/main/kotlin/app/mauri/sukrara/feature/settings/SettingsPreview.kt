@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.rows.Greyable
@@ -124,6 +125,7 @@ internal fun PreviewFrame(
     yoursGreyed: Greyed? = null,
     padding: PaddingValues = PaddingValues(16.dp),
     ground: Boolean = true,
+    horizontalPadding: Dp = 16.dp,
     content: @Composable (yours: Boolean) -> Unit,
 ) {
     val choice = own.choice ?: own.ownChoice
@@ -131,7 +133,7 @@ internal fun PreviewFrame(
     Column(modifier) {
         own.note()
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PreviewGround(Modifier.fillMaxWidth(), bare = !ground) {

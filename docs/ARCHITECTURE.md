@@ -171,6 +171,8 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 
 The launcher adapter (`:auto`) declares a single IoT service. A visible main-display session reads `CarModule.display()`
 through `CarDisplayHost` after storage is ready. It has no separate process, database, network listener or limit on session length.
+Only the GitHub variant registers a surface callback. The Play variant has no drawing permissions. Both use the same
+source, clock, monitoring and freshness checks before a reading can reach either layout. See [docs/58](58-android-auto.md).
 The [Android editions](../contracts/apps/android/editions.json) select the launcher and updater dependencies in the app build.
 About and the website render that file. Android Auto can decline to list sideloaded car apps.
 

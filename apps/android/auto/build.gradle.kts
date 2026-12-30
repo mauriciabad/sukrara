@@ -7,6 +7,12 @@ plugins {
     id("sukrara.android.library")
 }
 
+extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+    flavorDimensions += "store"
+    productFlavors.create("full") { dimension = "store" }
+    productFlavors.create("play") { dimension = "store" }
+}
+
 dependencies {
     implementation(project(":car"))
     implementation(project(":core:graph"))

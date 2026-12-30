@@ -15,11 +15,13 @@ import androidx.car.app.model.Header
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
+import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import app.mauri.sukrara.car.CarDisplayHost
+import app.mauri.sukrara.car.CarScene
 import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -70,22 +72,37 @@ internal fun ReadingPane.template(title: String, api: Int = 7): PaneTemplate {
     return template.build()
 }
 
+/** Optional centre-screen output. Play never registers a surface. */
+internal interface Area {
+    val template: Template
+
+    fun show(scene: CarScene, pane: ReadingPane)
+
+    fun refresh()
+
+    fun close()
+}
+
 private class SensorScreen(context: CarContext, private val mainDisplay: Boolean) :
     Screen(context), DefaultLifecycleObserver {
     private var running: Job? = null
     private var pane: ReadingPane? = null
+    private var area: Area? = null
+    private var fallback = false
 
     init {
         lifecycle.addObserver(this)
     }
 
-    override fun onGetTemplate(): PaneTemplate {
+    override fun onGetTemplate(): Template {
+        area?.let { return it.template }
+        val title = if (fallback) R.string.auto_compact else R.string.auto_glucose
         val current = pane?.takeIf { it.validAt(Instant.now().epochSecond) }
         return (
             current ?: ReadingPane(
                 carContext.getString(R.string.auto_wait),
             )
-        ).template(carContext.getString(R.string.auto_glucose), carContext.carAppApiLevel)
+        ).template(carContext.getString(title), carContext.carAppApiLevel)
     }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -93,8 +110,33 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
         start()
     }
 
+    private fun compact() {
+        area?.close()
+        area = null
+    }
+
+    private fun present(scene: CarScene, frame: ReadingPane) {
+        pane = frame
+        val wasFull = area != null
+        if (!scene.choices.fullArea) {
+            compact()
+            fallback = false
+        } else if (area == null && !fallback) {
+            area =
+                fullArea(carContext) {
+                    fallback = true
+                    compact()
+                    runCatching { invalidate() }.onFailure { Survived.report("Android Auto fallback", it) }
+                }
+        }
+        area?.show(scene, frame)
+        if (!wasFull || area == null) invalidate()
+    }
+
     fun refresh() {
-        if (running != null) start()
+        if (running == null) return
+        val current = area
+        if (current != null) current.refresh() else start()
     }
 
     private fun start() {
@@ -111,8 +153,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
                             val frame = withContext(Dispatchers.Default) { scene.toPane(carContext.applicationContext, at) }
                             val now = Instant.now()
                             if (!frame.validAt(now.epochSecond)) continue
-                            pane = frame
-                            invalidate()
+                            present(scene, frame)
                             val next = frame.untilS ?: break
                             delay((next * 1000 - now.toEpochMilli()).coerceAtLeast(1))
                         }
@@ -122,6 +163,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
                 } catch (e: Throwable) {
                     // A failed car display must leave the app's monitoring process running.
                     Survived.report("Android Auto display", e)
+                    compact()
                     pane = null
                     runCatching { invalidate() }
                 }
@@ -129,6 +171,8 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
     }
 
     private fun stop() {
+        compact()
+        fallback = false
         running?.cancel()
         running = null
         pane = null

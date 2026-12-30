@@ -34,14 +34,18 @@ class ManifestTest {
     private fun named(cls: String) = components.single { it.attr("name") == cls }
 
     /** Exported without a permission on purpose; each must say why in its manifest. */
-    private val launcher =
+    private val editions =
         Json
             .parseToJsonElement(File("../../../contracts/apps/android/editions.json").readText())
             .jsonObject
-            .getValue("launcher")
-            .jsonObject
 
-    private fun included(key: String) = launcher.getValue(key).jsonPrimitive.boolean
+    private fun included(key: String, feature: String = "launcher") =
+        editions
+            .getValue(
+                feature,
+            ).jsonObject
+            .getValue(key)
+            .jsonPrimitive.boolean
 
     private val openOnPurpose =
         setOf(
@@ -342,7 +346,10 @@ class ManifestTest {
             assertEquals(build, included, "app.mauri.sukrara.auto.GlucoseCarService" in names("service"))
             val expected = if (included) listOf("androidx.car.app.category.IOT") else emptyList()
             assertEquals(build, expected, names("category").filter { it.startsWith("androidx.car.app.") })
-            assertEquals(build, emptyList<String>(), names("uses-permission").filter { it.startsWith("androidx.car.app") })
+            val surface = included(build, "fullArea")
+            assertFalse(build, surface && (build == "play" || !included))
+            val permissions = if (surface) setOf("androidx.car.app.ACCESS_SURFACE", "androidx.car.app.NAVIGATION_TEMPLATES") else emptySet()
+            assertEquals(build, permissions, names("uses-permission").filter { it.startsWith("androidx.car.app") }.toSet())
             val services = manifest.getElementsByTagName("service").let { l -> (0 until l.length).map { l.item(it) as Element } }
             val listening = "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             assertEquals(

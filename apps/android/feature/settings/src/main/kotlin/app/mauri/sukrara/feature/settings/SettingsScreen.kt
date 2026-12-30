@@ -988,10 +988,12 @@ private fun SettingsPages(
             val context = LocalContext.current
             ui?.let {
                 val access = rememberAccessWalk(it.car, vm::openAccess, vm::openAppInfo)
+                val editions = androidEditions()
                 CarContent(
                     it,
                     CarActions(
                         setScreen = vm::setScreen,
+                        setFullArea = vm::setFullArea,
                         setLarge = vm::setLarge,
                         setOn = vm::setOn,
                         setLook = vm::setLook,
@@ -1006,7 +1008,8 @@ private fun SettingsPages(
                     ),
                     onBack,
                     access = access.step,
-                    launcher = androidEditions().available("launcher", deps.distribution),
+                    launcher = editions.available("launcher", deps.distribution),
+                    supportsFullArea = editions.available("fullArea", deps.distribution),
                     pump = pump?.source?.caps?.sendsIob == true,
                     // each phone has its own car: never a follower's note
                     preview = OwnPreview(choice = previewChoice),

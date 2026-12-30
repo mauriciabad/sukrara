@@ -127,7 +127,7 @@ internal fun EditionTable(installed: Distribution) {
             }
         }
     }
-    if ("launcher" in differences) FooterText(stringResource(R.string.st_editions_auto))
+    if ("launcher" in differences || "fullArea" in differences) FooterText(stringResource(R.string.st_editions_auto))
 }
 
 private data class Cell(

@@ -46,6 +46,8 @@
     <string name="slot_tir_in_range">en rango</string>
     <string name="slot_tir_very_good">muy bien</string>
     <string name="card_no_readings_yet">Aún no hay lecturas</string>
+    <string name="auto_last">Sin lecturas nuevas desde las %1$s</string>
+    <string name="auto_reading">%1$s %2$s %3$s · %4$s</string>
     <string name="card_no_reading_since">Sin lecturas desde</string>
     <string name="card_maintenance">Mantenimiento de LibreView</string>
     <string name="card_maintenance_until">hasta las %1$s</string>

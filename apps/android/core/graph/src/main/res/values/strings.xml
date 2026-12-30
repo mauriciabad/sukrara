@@ -50,6 +50,8 @@
     <string name="slot_tir_in_range">in range</string>
     <string name="slot_tir_very_good">very good</string>
     <string name="card_no_readings_yet">No readings yet</string>
+    <string name="auto_last">No new reading since %1$s</string>
+    <string name="auto_reading">%1$s %2$s %3$s · %4$s</string>
     <string name="card_no_reading_since">No reading since</string>
     <!-- the source waits for LibreView's maintenance (docs/45): in the value's place instead of "No reading since" -->
     <string name="card_maintenance">LibreView maintenance</string>

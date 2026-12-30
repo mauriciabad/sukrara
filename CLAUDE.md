@@ -109,6 +109,10 @@ sections your change touches.
   bad for the person). Then the moments before and after, every surface in both directions, and nothing that blocks
   unless a confirmation already exists or safety demands it. Feature rounds get a product / UX / QA agent that writes
   this down before UI is built and reviews the screenshots. *(not checked: needs judgement; QA.md Q20)*
+- **Review what the person actually sees.** Compare the whole running screen with the accepted reference before calling a
+  UI change ready. Show any loss of space, legibility or functionality and ask before replacing an accepted design with
+  a compromise. For Android Auto, use full head-unit captures with synthetic data. A phone preview or a crop cannot prove
+  the host layout. The release check and owner review are in [QA Q40](docs/QA.md#q40-android-auto-in-a-real-car).
 - **Make it juicy.** Every interaction feels snappy, enjoyable and beautiful, like good game feel: immediate response,
   motion that explains what happened (Material motion / SwiftUI springs, shared transitions, numbers that count),
   haptics that confirm (Android `HapticFeedbackConstants` / `VibrationEffect` primitives, Mac `NSHapticFeedbackManager`

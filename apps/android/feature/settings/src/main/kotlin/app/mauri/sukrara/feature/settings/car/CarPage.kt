@@ -87,7 +87,6 @@ import app.mauri.sukrara.graph.CoverShape
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
-import app.mauri.sukrara.graph.autoCover
 import app.mauri.sukrara.graph.cover
 import app.mauri.sukrara.graph.wholeOnly
 import kotlinx.coroutines.flow.Flow
@@ -129,6 +128,7 @@ class CarActions(
     val openGraph: () -> Unit = {},
     val setScreen: (Boolean) -> Unit = {},
     val setLarge: (Boolean) -> Unit = {},
+    val setFullArea: (Boolean) -> Unit = {},
 )
 
 /** A build, or a test, without the car's module: Android Auto isn't there. */
@@ -171,6 +171,8 @@ class CarViewModel(
     }
 
     fun setScreen(on: Boolean) = set(CarSettings.Screen, on)
+
+    fun setFullArea(full: Boolean) = set(CarSettings.FullArea, full)
 
     fun setLarge(on: Boolean) = set(CarSettings.Large, on)
 
@@ -220,7 +222,8 @@ private fun coverLookSpoken(look: CoverLook): Int =
 private val LOOKS = listOf(CoverLook.MINI, CoverLook.NUMBER, CoverLook.GRAPH, CoverLook.HALF, CoverLook.CORNER)
 
 /**
- * Settings › Android Auto (#366, docs/58): the glucose on the cover of what plays in the car. Its main switch, the
+ * Settings › Android Auto (docs/58): first the car app and the two ways it can fill its area. Then the independent
+ * glucose display on the cover of what plays in the car. Its main switch, the
  * notification access it needs ([access] = what the row says now), what the car shows now, the cover as the car draws it with
  * the example's glucose or the person's own ([ownCard]), and the choices: how large, which decides the looks there is room for,
  * the look, each by its picture, the axis labels, how many metrics, Sukrara's card. [pump]: with a pump that sends its active
@@ -236,6 +239,7 @@ fun CarContent(
     pump: Boolean = false,
     preview: OwnPreview = OwnPreview(),
     launcher: Boolean = true,
+    supportsFullArea: Boolean = true,
     ownCard: @Composable () -> CardModel? = { null },
 ) {
     val choices = ui.choices
@@ -266,7 +270,8 @@ fun CarContent(
             greyed = unavailable ?: needsAuto,
             note = stringResource(if (launcher) R.string.st_car_screen_what else R.string.st_car_github),
         )
-        GreyedBelow(unavailable ?: needsAuto ?: greyedBySwitch(choices.screen)) {
+        val displayOff = unavailable ?: needsAuto ?: greyedBySwitch(choices.screen)
+        GreyedBelow(displayOff) {
             SettingsGroup {
                 SwitchRow(
                     stringResource(R.string.st_car_large),
@@ -277,19 +282,15 @@ fun CarContent(
                 )
             }
         }
-        val picture = choices.autoCover(ui.config)
-        PreviewFrame(preview) {
-            val description = spoken(scene, picture)
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CoverPicture(
-                    scene,
-                    picture,
-                    Modifier.height(PREVIEW).clearAndSetSemantics { contentDescription = description },
-                    song = false,
-                )
+        // PreviewTiles has its own page margins. Leave the Example / Your data selector usable when the display is off.
+        PreviewFrame(preview, ground = false, horizontalPadding = 0.dp) {
+            GreyedBelow(displayOff) {
+                CarDisplayPreview(scene, choices, supportsFullArea, actions.setFullArea)
             }
         }
-        if (launcher) FooterText(stringResource(R.string.st_car_visibility))
+        if (launcher) {
+            FooterText(stringResource(if (supportsFullArea) R.string.st_car_visibility else R.string.st_car_compact_visibility))
+        }
         MainSwitchRow(
             stringResource(R.string.st_car_on),
             choices.on,

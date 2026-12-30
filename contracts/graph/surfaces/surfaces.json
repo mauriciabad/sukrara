@@ -98,6 +98,7 @@
         "lockWidget",
         "LOCK_W",
         "LOCK_H",
+        "carModel",
         "cover",
         "coverAccent"
       ],
@@ -364,12 +365,12 @@
       {
         "id": "android-auto",
         "kind": "card",
-        "entry": "GlucoseCover.image",
+        "entry": "CarChoices.fullAreaImage / CarChoices.autoImage",
         "parts": [
           "value",
           "graph"
         ],
-        "size": "Android Auto device status pane (#420). A square with the reading time, shared card or large number. The host can omit it, so the accompanying text also carries the value, unit, arrow and time.",
+        "size": "Android Auto centre display (#420). The full area uses the visible host rectangle in pixels, with the time and unit above the app card or a large value and three-hour trace. The compact template has a 140 dp square and accompanying text for hosts that omit the picture. CarPaneTest checks the full surface at the actual host dimensions.",
         "sizes": [
           [
             140,
@@ -378,6 +379,9 @@
         ],
         "files": [
           "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/CarCover.kt",
+          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/CarPane.kt",
+          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/AutoText.kt",
+          "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/car/CarDisplayPreview.kt",
           "apps/android/auto/src/main/kotlin/app/mauri/sukrara/auto/ReadingPane.kt"
         ]
       },

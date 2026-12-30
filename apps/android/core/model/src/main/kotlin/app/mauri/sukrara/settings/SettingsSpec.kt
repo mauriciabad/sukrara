@@ -289,6 +289,7 @@ object SettingsSpec {
         SettingInfo("root.use", "enum", null, false, null, "statusbar:useRoot", "", null, "android", "Root and LSPosed are Android's", listOf()),
         SettingInfo("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", null, "android", "The treatment dialog over the Android lock screen; the Mac has no lock screen entry", listOf()),
         SettingInfo("car.screen", "bool", null, false, null, "car:carScreen", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("car.fullArea", "bool", null, false, null, "car:carFullArea", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.large", "bool", null, false, null, "car:carLarge", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.on", "bool", null, false, null, "car:carOn", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.look", "enum", null, false, null, "car:carLook", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
@@ -471,6 +472,7 @@ object SettingsSpec {
         const val USE_ROOT = "useRoot"
         const val LOCK_TREATMENT_TIME = "lockTreatmentTime"
         const val CAR_SCREEN = "carScreen"
+        const val CAR_FULL_AREA = "carFullArea"
         const val CAR_LARGE = "carLarge"
         const val CAR_ON = "carOn"
         const val CAR_LOOK = "carLook"

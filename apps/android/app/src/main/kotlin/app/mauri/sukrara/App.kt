@@ -12,6 +12,7 @@ import android.os.LocaleList
 import androidx.work.Configuration
 import app.mauri.sukrara.car.CarDisplayHost
 import app.mauri.sukrara.core.data.diag.CrashRecord
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.feature.treatments.TreatmentsHost
@@ -72,6 +73,11 @@ class App :
             ready.await()
             car.display()
         }
+
+    override suspend fun toggleCarReadingSize() {
+        graph.ready.await()
+        graph.data.settings.update(CarSettings.Large) { !it }
+    }
 
     override val monitor: MonitorModule get() = graph.monitor
 

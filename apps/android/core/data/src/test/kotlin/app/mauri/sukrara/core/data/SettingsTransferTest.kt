@@ -169,6 +169,19 @@ class SettingsTransferTest {
 
     /** On Android Auto's older design it cuts the glucose's first digit off, so its page asks first, and a file can't (docs/58). */
     @Test
+    fun `compact car display survives transfer and reset restores full area`() =
+        runTest {
+            val source = setup(backgroundScope)
+            val target = setup(backgroundScope, "b")
+            source.repo.set(CarSettings.FullArea, false)
+            source.repo.set(CarSettings.Large, true)
+            assertEquals(ImportResult.Done(2), target.transfer.import(source.transfer.export()))
+            assertEquals(CarChoices(fullArea = false, large = true), CarSettings.choices(target.repo).first())
+            target.transfer.reset()
+            assertEquals(CarChoices(fullArea = true), CarSettings.choices(target.repo).first())
+        }
+
+    @Test
     fun `a file never turns on the car's Whole cover, nor off the one chosen here`() =
         runTest {
             fun file(size: String) =
@@ -266,7 +279,7 @@ class SettingsTransferTest {
             """
             alerts bool: separateAlerts
             alerts text: alerts
-            car bool: carAxisLabels carLarge carOn carOwnCard carScreen
+            car bool: carAxisLabels carFullArea carLarge carOn carOwnCard carScreen
             car text: carLook carMetrics carSize
             graph bool: battery columnCrown iob lastTreatment pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
                 reservoir ringMarks sensorTime setTime side

@@ -1962,7 +1962,13 @@
     <string name="st_car_screen_what">Abre Sukrara en la lista de apps del coche. Los pasajeros pueden ver tu glucosa o la de la persona a la que sigues. Funciona sin música ni acceso a las notificaciones.</string>
     <string name="st_car_large">Número grande</string>
     <string name="st_car_large_what">Amplía el número y muestra una minigráfica en lugar de la gráfica completa y las métricas.</string>
-    <string name="st_car_visibility">Android Auto decide cuánto espacio ocupa la gráfica y puede ocultar las apps instaladas desde un archivo. Las alertas siguen en el móvil.</string>
+    <string name="st_car_full_area">Área completa</string>
+    <string name="st_car_full_area_what">Ocupa el espacio que Android Auto da a Sukrara en pantallas compatibles.</string>
+    <string name="st_car_full_area_github">Necesita la versión de GitHub</string>
+    <string name="st_car_compact">Compacta</string>
+    <string name="st_car_compact_what">Muestra la lectura en texto. Android Auto puede añadir una pequeña gráfica cuadrada.</string>
+    <string name="st_car_visibility">Prueba Compacta si Área completa no funciona en tu coche. Android Auto puede ocultar las apps instaladas desde un archivo. Las alertas siguen en el móvil.</string>
+    <string name="st_car_compact_visibility">Si Sukrara no aparece en la lista de apps del coche, puedes usar la portada de la música. Las alertas siguen en el móvil.</string>
     <string name="st_car_github">La versión de Google Play no incluye esta vista. Instala la versión de GitHub para usarla. Android Auto puede ocultar las apps instaladas desde un archivo.</string>
     <string name="st_editions">Comparar versiones</string>
     <string name="st_edition_feature">Función</string>

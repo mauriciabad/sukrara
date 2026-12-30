@@ -11,14 +11,11 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Survived
-import app.mauri.sukrara.graph.CardSurface
+import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.CardWords
-import app.mauri.sukrara.graph.Freshness
-import app.mauri.sukrara.graph.GlucoseCard
-import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.PumpCard
-import app.mauri.sukrara.graph.SensorBadge
 import app.mauri.sukrara.graph.autoImage
+import app.mauri.sukrara.graph.autoText
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.nextCardChangeAt
 import app.mauri.sukrara.graph.stats.MetricsCache
@@ -31,6 +28,7 @@ internal class ReadingPane(
     val image: Bitmap? = null,
     private val fromS: Long? = null,
     val untilS: Long? = null,
+    val model: CardModel? = null,
 ) {
     fun validAt(nowS: Long) = (fromS == null || nowS >= fromS) && (untilS == null || nowS < untilS)
 }
@@ -66,33 +64,22 @@ internal fun CarScene.toPane(context: Context, now: Instant): ReadingPane {
     ) {
         return message(R.string.auto_wait)
     }
-    val sensor = SensorBadge.look(model.sensor, s, latest?.t, words)
-    val face = GlucoseCard.face(latest, s, sensor, CardSurface.ANDROID_AUTO, config.unit, words.locale)
+    val line = model.autoText(config)
     val next = glucose.nextCardChangeAt(s)
-    val reason =
-        when {
-            face.state == GlucoseLook.State.WARMING_UP -> words.warmingUp
-            face.state == GlucoseLook.State.ENDED || face.ended -> words.sensorEnded
-            latest == null -> words.noReadingsYet
-            face.strike || !face.shown -> context.getString(R.string.auto_last, Freshness.timeText(latest.t, s))
-            else -> null
+    if (!line.current || latest == null) return ReadingPane(line.text, untilS = next)
+    val card =
+        if (choices.large) {
+            model
+        } else {
+            val points = ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }
+            model.copy(
+                metricsOf = MetricsCache(points, s, older),
+                pump = PumpCard.forCard(pump, s, treatments, config.pumpParams()),
+            )
         }
-    if (reason != null || latest == null) return ReadingPane(reason ?: words.noReadingsYet, untilS = next)
-    val time = Freshness.timeText(latest.t, s)
-    val text = context.getString(R.string.auto_reading, face.text, config.unit.symbol, face.arrowText.orEmpty(), time)
     val image =
-        runCatching {
-            val full =
-                if (choices.large) {
-                    model
-                } else {
-                    val points = ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }
-                    model.copy(
-                        metricsOf = MetricsCache(points, s, older),
-                        pump = PumpCard.forCard(pump, s, treatments, config.pumpParams()),
-                    )
-                }
-            choices.autoImage(full, config)
-        }.onFailure { Survived.report("Android Auto image", it) }.getOrNull()
-    return ReadingPane(text, image, latest.t, next)
+        runCatching { choices.autoImage(card, config) }
+            .onFailure { Survived.report("Android Auto image", it) }
+            .getOrNull()
+    return ReadingPane(line.text, image, latest.t, next, card)
 }

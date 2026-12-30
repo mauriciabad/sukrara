@@ -82,7 +82,7 @@ class CarGallery {
 
     @Test fun english() = all("en-light", false)
 
-    @Test fun englishDark() = all("en-dark", true, pages = setOf("on-pump", "whole", "no-access"))
+    @Test fun englishDark() = all("en-dark", true, pages = setOf("on-pump", "whole", "no-access", "play", "large"))
 
     @Test
     @Config(qualifiers = "es-rES-w411dp-h4200dp-xhdpi")
@@ -90,7 +90,7 @@ class CarGallery {
 
     @Test
     @Config(qualifiers = "es-rES-w360dp-h6400dp-xhdpi")
-    fun largestText() = all("es-font2x", false, 2f, setOf("no-access", "waits", "whole", "off"))
+    fun largestText() = all("es-font2x", false, 2f, setOf("no-access", "waits", "whole", "off", "play", "large"))
 
     /**
      * The dialog that a tap on the row titled [open] opens, with Android's name of the access, [listed]. [toItsEnd]: a second

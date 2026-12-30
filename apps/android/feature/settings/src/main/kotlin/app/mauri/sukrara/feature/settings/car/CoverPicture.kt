@@ -73,12 +73,11 @@ internal fun CoverPicture(
     cover: CarCover,
     modifier: Modifier = Modifier,
     view: CoverView = CoverView.WHOLE,
-    song: Boolean = true,
 ) {
     val resources = LocalResources.current
     val words = remember(resources) { CardWords.of(resources) }
     val quiet = LocalExampleQuiet.current
-    val art = if (song) remember { exampleArt() } else null
+    val art = remember { exampleArt() }
     val inCard = view == CoverView.CARD
     // the hairline keeps the dark card apart from a dark page
     val line = MaterialTheme.colorScheme.outlineVariant

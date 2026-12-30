@@ -2,16 +2,27 @@
 
 ## Sukrara in the app list
 
-Android 0.30 adds the Android Auto app directly to Sukrara (#420). Both store builds include it.
-The old separate lab APK, its xDrip+ input and time limit, and its weather and navigation declarations are left out.
-A single [IoT service](https://developer.android.com/training/cars/apps/iot) shows the connected sensor’s current state on
-the main display. The reading, units, trend and time are native text. The host can also show the shared card, including a
-choice of full graph or large number with a mini graph. Host layout and Google Play approval of a changing image are unverified.
-The cluster is outside this service’s scope (#419). The car controls the last frame once a connection freezes.
+Sukrara includes one [IoT service](https://developer.android.com/training/cars/apps/iot) for the connected sensor.
+There is no second app, local server or time limit. No launcher claims weather or navigation as its category.
+The instrument cluster remains outside this service’s scope (#419).
 
-The display is enabled by default. Opening Sukrara on the car needs no music or notification access.
+- **Full area** is the GitHub default. The shared renderer draws directly into the space the car gives Sukrara,
+  alongside Maps when the host splits the screen. The usual card follows the phone’s hours and metrics. The drop
+  switches to *Large number* with three hours of history. Both show reading time and units. The GitHub build alone
+  requests the [surface and template permissions](https://developer.android.com/training/cars/apps/library/draw-maps).
+  This use is outside Google’s documented map categories. Android Auto 18.2 displayed it on the Desktop Head Unit.
+  A different host may refuse it, hide the app or change this behavior. It never starts directions.
+- **Compact** is the standard view on Google Play and a choice on GitHub. The host lays out native text and can add
+  a square image. It can leave most of the pane unused. If Full area cannot acquire a usable region, the app requests
+  Compact and labels the fallback. If the host rejects the app itself, the app cannot switch templates.
+  Users can also pick Compact on the phone before connecting.
+
+The display is enabled by default. Passengers can see it. Alerts stay on the phone. Opening Sukrara on the car needs no music or notification access.
 The service reads the same state and settings as the rest of the phone. A stale reading loses its number. A source change,
 a revoked follow, a stopped monitor or a disabled display must leave no previous reading visible. See [QA Q40](QA.md#q40-android-auto-in-a-real-car).
+
+A frozen connection can leave the host showing its last frame. Always check the displayed time. No claim about
+a physical vehicle follows from a working emulator. The parked checks are separate.
 
 The [edition table](../contracts/apps/android/editions.json) controls packaging and both comparisons. If a store cannot
 carry the launcher, set its launcher flag to false and rebuild. The music cover stays available.

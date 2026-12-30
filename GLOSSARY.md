@@ -658,6 +658,8 @@ _Avoid_: superuser · superusuario
 **Android Auto** · Android Auto:
 The phone's own screen in the car. Sukrara's page for it has the same name. What the car draws by itself, as the screen
 *behind the wheel* · *detrás del volante*, isn't Android Auto.
+In the app list, *Full area* · *Área completa* fills Sukrara’s part of the centre screen.
+*Compact* · *Compacta* shows text and, where the car allows, a small square picture.
 Its *older design* · *diseño antiguo* shows the middle of a cover, grey behind the title; its *new design* · *diseño nuevo* all of it.
 The car's screen is *wide* · *ancha*, or *tall* · *vertical* when it is taller than wide: there the older design's card can't show the glucose.
 

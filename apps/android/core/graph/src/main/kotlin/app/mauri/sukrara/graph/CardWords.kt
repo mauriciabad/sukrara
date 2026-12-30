@@ -45,6 +45,15 @@ class CardWords private constructor(
     val waitingReading: String = r.getString(R.string.card_waiting_reading)
     val maintenance: String = r.getString(R.string.card_maintenance)
 
+    internal fun autoLast(time: String): String = r.getString(R.string.auto_last, time)
+
+    internal fun autoReading(
+        value: String,
+        unit: String,
+        arrow: String,
+        time: String,
+    ): String = r.getString(R.string.auto_reading, value, unit, arrow, time)
+
     /** The active-insulin shape alone and stopped ([PumpFace]). */
     val pumpStopped: String = r.getString(R.string.pump_stopped)
 

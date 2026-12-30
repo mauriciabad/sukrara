@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /** Settings › Android Auto, declared once: the page and the car (`:car`) read the same objects. */
 object CarSettings {
     val Screen = SchemaSettings.bool("car.screen", default = true)
+    val FullArea = SchemaSettings.bool("car.fullArea", default = true)
     val Large = SchemaSettings.bool("car.large", default = false)
     val On = SchemaSettings.bool("car.on", default = false)
 
@@ -37,8 +38,14 @@ object CarSettings {
 
     fun choices(settings: SettingsRepository): Flow<CarChoices> =
         combine(
-            combine(settings.flow(On), settings.flow(OwnCard), settings.flow(Screen), settings.flow(Large)) { on, own, screen, large ->
-                CarChoices(on = on, ownCard = own, screen = screen, large = large)
+            combine(
+                settings.flow(On),
+                settings.flow(OwnCard),
+                settings.flow(Screen),
+                settings.flow(Large),
+                settings.flow(FullArea),
+            ) { on, own, screen, large, fullArea ->
+                CarChoices(on = on, ownCard = own, screen = screen, large = large, fullArea = fullArea)
             },
             settings.flow(Look),
             settings.flow(Size),

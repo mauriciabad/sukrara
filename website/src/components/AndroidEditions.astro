@@ -43,7 +43,7 @@ function cell(method: boolean | string) {
 		</tbody>
 	</table>
 </div>}
-{editions.launcher.github !== editions.launcher.play && <p>{es
+{(editions.launcher.github !== editions.launcher.play || editions.fullArea.github !== editions.fullArea.play) && <p>{es
     ? 'Android Auto puede ocultar las apps instaladas desde un archivo. Puedes seguir usando la portada de la música.'
     : 'Android Auto may hide apps installed from a file. You can still use the music cover.'}</p>}
 

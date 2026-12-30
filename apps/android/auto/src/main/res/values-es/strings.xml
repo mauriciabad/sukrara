@@ -6,6 +6,5 @@
     <string name="auto_glucose">Glucosa</string>
     <string name="auto_wait">Sin lectura actual. Consulta Sukrara en el móvil cuando aparques.</string>
     <string name="auto_off">Desactivado en Ajustes › Android Auto. Usa el móvil solo cuando aparques.</string>
-    <string name="auto_last">Sin lecturas nuevas desde las %1$s</string>
-    <string name="auto_reading">%1$s %2$s %3$s · %4$s</string>
+    <string name="auto_compact">Compacta · Área completa no disponible</string>
 </resources>

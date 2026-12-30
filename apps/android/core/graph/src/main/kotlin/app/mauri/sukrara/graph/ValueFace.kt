@@ -381,7 +381,9 @@ internal class ValueFace(
         val range = if (rec.style.rangeSaid) null else RangeState.shown(face, r.sgv, bands, look)
         val rangeText = range?.let(w::range)
         val pill = look != null || range != null
-        val timeRow = if (fr.showTime) small.textSize * 1.25f else 0f
+        // Android Auto puts the clock above the card at every age, including while a reading is late.
+        val showTime = fr.showTime && (fr.strike || rec.surface != CardSurface.ANDROID_AUTO)
+        val timeRow = if (showTime) small.textSize * 1.25f else 0f
         val num =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
@@ -536,7 +538,7 @@ internal class ValueFace(
             )
             rec.add("value.trend", markBox, "ring")
         }
-        val time = if (fr.showTime) Freshness.timeText(r.t, nowS) else null
+        val time = if (showTime) Freshness.timeText(r.t, nowS) else null
         if (badgeRow) {
             val top = baseY + badgeH * ROW_GAP
             var rx = box.left

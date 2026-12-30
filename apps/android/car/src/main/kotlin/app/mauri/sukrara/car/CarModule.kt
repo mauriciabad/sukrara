@@ -51,6 +51,8 @@ import kotlinx.serialization.Serializable
 /** The application waits for its own storage and settings. The Android Auto adapter has no sensor access. */
 interface CarDisplayHost {
     suspend fun carDisplay(): Flow<CarScene>
+
+    suspend fun toggleCarReadingSize()
 }
 
 /** What this phone remembers of cars (state file `car`): no setting, never exported. */

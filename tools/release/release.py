@@ -78,12 +78,16 @@ failure with what's done and what's left (resume with --from <step>; every step 
 --skip STEP    leaves out a store step (garmin, pebble, sparkle, homebrew, play, testflight, appstore; repeatable), e.g. play
                while a Play review or appeal is pending: the summary says so, and `--from STEP` at the release commit
                runs it later (the steps after it are safe to run again)
+
+Android Full area rendering changes need SUKRARA_CAR_REVIEW pointing to the owner's approved DHU
+captures outside the checkout. See python3 tools/check/car_display.py --help before capturing.
 """
 import argparse
 import datetime
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -101,6 +105,9 @@ from versions import parse_version, plain_text, unwrap, version_code  # noqa: E4
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "formats"))
 import release_check  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "check"))
+import car_display  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 REPO = "mauriciabad/sukrara"
@@ -697,6 +704,29 @@ class Release:
             changed = self.sh(["git", "diff", "--name-only", base, "--"] + versions.built_from(app), mutate=False)
             self.ok(not changed, "%s changed since its release commit %s (%s): that's its next version, released with "
                     "a change file, not --from" % (app["name"], base[:8], ", ".join(changed.splitlines()[:3])))
+
+    def car_review(self):
+        """Only changes to the GitHub Android Auto renderer need a fresh, owner-reviewed host capture."""
+        if not self.has("android"):
+            return
+        # A retry can already have tagged this version. Never compare the release with itself.
+        tags = self.sh(["git", "tag", "--merged", "HEAD", "--list", "v[0-9]*"], mutate=False)
+        previous = [versions.tag_version(self.apps["android"], tag) for tag in tags.splitlines()]
+        earlier = [v for v in previous if v and parse_version(v) < parse_version(self.v["android"])]
+        if earlier:
+            base = versions.tag(self.apps["android"], max(earlier, key=parse_version))
+            if not self.sh(["git", "diff", "--name-only", base, "HEAD", "--", *car_display.RENDER_PATHS], mutate=False):
+                return
+        folder = os.environ.get("SUKRARA_CAR_REVIEW")
+        if not self.ok(folder, "Android Auto rendering changed. Set SUKRARA_CAR_REVIEW to the approved DHU "
+                       "capture directory (python3 tools/check/car_display.py --help)"):
+            return
+        try:
+            review_id = car_display.review(Path(ROOT), Path(folder), require_approval=True)
+        except (ValueError, OSError) as error:
+            self.ok(False, "Android Auto review failed: %s" % error)
+            return
+        print("  Android Auto Full area review %s verified" % review_id)
 
     def push_next(self):
         """Pushes HEAD to next. If next moved meanwhile (other work landed), merges HEAD into it instead, so main stays
@@ -1427,7 +1457,10 @@ def overview(rel_apps, current, changes):
 
 
 def parser():
-    p = argparse.ArgumentParser(description="Releases the apps that changed, each with its own version (docs/48).")
+    p = argparse.ArgumentParser(description="Releases the apps that changed, each with its own version (docs/48).",
+                                epilog="Publishing Android Full area rendering changes to GitHub needs "
+                                "SUKRARA_CAR_REVIEW pointing to the owner's approved captures outside the checkout. "
+                                "See python3 tools/check/car_display.py --help before capturing.")
     p.add_argument("apps", nargs="*", help="app ids of contracts/apps/apps.json, each optionally =<version>")
     p.add_argument("--testflight", metavar="DIR", help="iphone only: private beta folder outside the repo. "
                    "--until gate builds and validates, --from testflight uploads that build for beta review")
@@ -1498,6 +1531,9 @@ def main(argv):
             sys.exit("--from %s: %s" % (a.start, e))
     print("Releasing " + ", ".join("%s (%s)" % (rel.name(i), rel.tag(i)) for i in releases))
     done = STEPS[:STEPS.index(a.start)]
+    # Check before consuming change files, or on resumption before publishing. --until gate can
+    # still prepare a private build for the reviewer. Compact-only Play uploads stay independent.
+    before_publication = "version" if a.start == "preconditions" else a.start
     for step in steps:
         print("\n== %s%s" % (step, " (dry run)" if a.dry_run else ""), flush=True)
         if step in a.skip:
@@ -1505,6 +1541,8 @@ def main(argv):
             rel.notes_state.append(skipped_note(step, releases))
             continue
         try:
+            if step == before_publication and "github" in steps:
+                rel.car_review()
             getattr(rel, STEP_METHODS[step])()
         except (Stop, ValueError, OSError, stores.ApiError, RuntimeError) as e:
             left = steps[steps.index(step):]

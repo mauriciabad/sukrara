@@ -19,6 +19,8 @@ data class CarChoices(
     /** Opening Sukrara in Android Auto. Independent of passive display on a music cover. */
     val screen: Boolean = true,
     val large: Boolean = false,
+    /** Preferred area for the car app. Editions without the full view always use the compact pane. */
+    val fullArea: Boolean = true,
 ) {
     companion object {
         const val LOOK = "mini"

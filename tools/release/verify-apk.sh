@@ -141,10 +141,20 @@ elif printf '%s\n' "$manifest" | grep -q '"app.mauri.sukrara.update.UpdateReceiv
 else bad "no app.mauri.sukrara.update.UpdateReceiver: the GitHub build couldn't finish its own update"; fi
 
 # Require the Android Auto capability precisely in the editions that advertise it.
-launcher="$(python3 -I -c '
+car_flags="$(python3 -I -c '
 import json, sys
-print(int(json.load(open(sys.argv[1]))["launcher"]["play" if sys.argv[2] == "1" else "github"]))
+features = json.load(open(sys.argv[1]))
+channel = "play" if sys.argv[2] == "1" else "github"
+print(int(features["launcher"][channel]), int(features["fullArea"][channel]))
 ' "$here/../../contracts/apps/android/editions.json" "$play")"
+launcher="${car_flags% *}"
+full_area="${car_flags#* }"
+for declaration in androidx.car.app.ACCESS_SURFACE androidx.car.app.NAVIGATION_TEMPLATES; do
+  found=0
+  if printf '%s\n' "$manifest" | grep -qF "\"$declaration\""; then found=1; fi
+  [ "$found" = "$full_area" ] || bad "Android Auto permission differs from editions.json: $declaration"
+  [ "$play" = 0 ] || [ "$found" = 0 ] || bad "Full area permission leaked into Play: $declaration"
+done
 for declaration in app.mauri.sukrara.auto.GlucoseCarService com.google.android.gms.car.application androidx.car.app.category.IOT; do
   found=0
   if printf '%s\n' "$manifest" | grep -qF "\"$declaration\""; then found=1; fi

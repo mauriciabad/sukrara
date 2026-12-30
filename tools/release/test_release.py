@@ -24,6 +24,8 @@ import appcast  # noqa: E402
 import release  # noqa: E402
 import stores  # noqa: E402
 import versions  # noqa: E402
+# CI runs this file. Keep the synthetic DHU checks in that same suite.
+from test_car_display import CarDisplayTest, ReviewTest  # noqa: E402,F401
 
 # the real registries: Sukrara's apps (contracts/apps/apps.json) and its Garmin apps (contracts/watchface/payload)
 with open(os.path.join(release.ROOT, versions.REGISTRY), encoding="utf-8") as _f:
@@ -918,6 +920,49 @@ class StepsTest(unittest.TestCase):
             release.RELEASE_CHECKS.pop()
 
 
+class CarReviewTest(unittest.TestCase):
+    """The host review must survive --from, including a retry after the tag was already pushed."""
+
+    def test_only_renderer_changes_since_the_previous_android_tag(self):
+        rel = release.Release({"android": "9.20.0"}, False, apps=APPS)
+        tags = "v9.20.0\nv9.9.9\nmac-v9.19.1\nv9.19.0"
+        with mock.patch.object(rel, "sh", side_effect=[tags, ""]) as sh, mock.patch.dict(os.environ, {}, clear=True):
+            rel.car_review()
+        diff = sh.call_args[0][0]
+        self.assertEqual(diff[:6], ["git", "diff", "--name-only", "v9.19.0", "HEAD", "--"])
+        self.assertIn("apps/android/auto/src/full", diff)
+        self.assertIn(release.car_display.GRAPH + "CarPane.kt", diff)
+        self.assertNotIn("apps/android/auto/src/play", diff)
+        with mock.patch.object(rel, "sh", side_effect=[tags, "CarPane.kt"]), mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(release.Stop, "SUKRARA_CAR_REVIEW"):
+                rel.car_review()
+        with mock.patch.object(rel, "sh", side_effect=[tags, "CarPane.kt"]), \
+                mock.patch.dict(os.environ, {"SUKRARA_CAR_REVIEW": "example"}), \
+                mock.patch.object(release.car_display, "review", side_effect=ValueError("stale approval")) as review:
+            with self.assertRaisesRegex(release.Stop, "stale approval"):
+                rel.car_review()
+            self.assertTrue(review.call_args[1]["require_approval"])
+
+    def test_other_apps_do_not_query_tags(self):
+        rel = release.Release({"mac": "9.20.0"}, False, apps=APPS)
+        with mock.patch.object(rel, "sh") as sh:
+            rel.car_review()
+        sh.assert_not_called()
+
+    def test_cannot_skip_review_by_resuming(self):
+        for args in ([], ["--from", "gate"], ["--from", "github"]):
+            ran = []
+            fakes = {method: (lambda step: lambda rel: ran.append(step))(name)
+                     for name, method in release.STEP_METHODS.items()}
+            with self.subTest(args=args), mock.patch.multiple(release.Release, **fakes), \
+                    mock.patch.object(release.Release, "resume_check"), \
+                    mock.patch.object(release, "plan", return_value={"android": ("9.20.0", [])}), \
+                    mock.patch.object(release.Release, "car_review", side_effect=release.Stop("missing review")), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(release.main(["android", *args]), 1)
+                self.assertEqual(ran, [] if args else ["preconditions"])
+
+
 class UntilTest(unittest.TestCase):
     """--until: everything up to that step, nothing after it."""
 
@@ -925,6 +970,7 @@ class UntilTest(unittest.TestCase):
         steps = []
         fakes = {m: (lambda step: lambda rel: steps.append(step))(st) for st, m in release.STEP_METHODS.items()}
         fakes["resume_check"] = lambda rel: None
+        fakes["car_review"] = lambda rel: steps.append("car review")
         with mock.patch.multiple(release.Release, **fakes), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(release.main(list(args)), 0)
         return steps
@@ -933,7 +979,10 @@ class UntilTest(unittest.TestCase):
         self.assertEqual(self.ran("android", "--from", "gate", "--until", "gate"), ["gate"])
 
     def test_without_it_every_step(self):
-        self.assertEqual(self.ran("android", "--from", "gate"), release.STEPS[2:])
+        self.assertEqual(self.ran("android", "--from", "gate"), ["car review"] + release.STEPS[2:])
+
+    def test_play_has_no_full_area(self):
+        self.assertEqual(self.ran("android", "--from", "play", "--until", "play"), ["play"])
 
     def test_a_step_before_the_start_is_refused(self):
         with self.assertRaises(SystemExit):

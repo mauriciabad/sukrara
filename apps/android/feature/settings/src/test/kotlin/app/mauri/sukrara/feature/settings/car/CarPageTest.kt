@@ -43,6 +43,7 @@ import app.mauri.sukrara.core.model.AppBuild
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.SensorState
@@ -57,12 +58,16 @@ import app.mauri.sukrara.feature.settings.Distribution
 import app.mauri.sukrara.feature.settings.FakeAlertSettingsStore
 import app.mauri.sukrara.feature.settings.FakeReadiness
 import app.mauri.sukrara.feature.settings.NoSystemAccess
+import app.mauri.sukrara.feature.settings.OwnPreview
 import app.mauri.sukrara.feature.settings.PreviewChoice
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.RecordingControls
 import app.mauri.sukrara.feature.settings.SettingsDeps
 import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.feature.settings.SettingsScreen
+import app.mauri.sukrara.feature.settings.androidEditions
+import app.mauri.sukrara.feature.settings.available
+import app.mauri.sukrara.graph.A11y
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CoverLook
 import app.mauri.sukrara.graph.GlucoseCard
@@ -161,6 +166,7 @@ class CarPageTest {
                                 vm::openAccess,
                                 setScreen = vm::setScreen,
                                 setLarge = vm::setLarge,
+                                setFullArea = vm::setFullArea,
                             ),
                             {},
                         )
@@ -204,17 +210,49 @@ class CarPageTest {
     @Test fun `launcher works by default with no access and turning it off keeps the layout`() {
         val car = show(FakeCar(CarState()))
         row(R.string.st_car_screen).assertIsOn()
+        choice(R.string.st_car_full_area).assertIsSelected()
+        choice(R.string.st_car_compact).performClick()
+        choice(R.string.st_car_compact).assertIsSelected()
         row(R.string.st_car_large).performClick()
         row(R.string.st_car_screen).performClick()
         compose.waitForIdle()
         row(R.string.st_car_large).assertIsNotEnabled()
+        choice(R.string.st_car_full_area).assertIsNotEnabled()
+        choice(R.string.st_car_compact).assertIsSelected().assertIsNotEnabled()
+        assertFalse(stored { settings.flow(CarSettings.FullArea).first() })
         assertFalse(stored { settings.flow(CarSettings.Screen).first() })
         assertTrue(stored { settings.flow(CarSettings.Large).first() })
         row(R.string.st_car_screen).performClick()
         compose.waitForIdle()
         row(R.string.st_car_large).assertIsOn()
+        choice(R.string.st_car_compact).assertIsSelected().assertIsEnabled()
+        choice(R.string.st_car_full_area).performClick()
+        choice(R.string.st_car_full_area).assertIsSelected()
+        assertTrue(stored { settings.flow(CarSettings.FullArea).first() })
+        row(R.string.st_car_large).assertIsOn()
         assertTrue(car.opened.isEmpty())
         row(R.string.st_car_on).assertIsOff()
+    }
+
+    @Test fun `Play uses compact without overwriting the full area preference on a change of edition`() {
+        var edition by mutableStateOf(Distribution.GooglePlay)
+        val actions = CarActions(setFullArea = { error("Switching editions must not write a preference") })
+        compose.setContent {
+            SukraraTheme {
+                CarScenes.Page(CarScenes.ON, actions = actions, supportsFullArea = androidEditions().available("fullArea", edition))
+            }
+        }
+        choice(R.string.st_car_compact).assertIsSelected().assertIsEnabled()
+        choice(R.string.st_car_compact).performClick()
+        greyed(R.string.st_car_full_area, R.string.st_car_full_area_github)
+        row(R.string.st_car_compact_visibility).assertExists()
+        row(R.string.st_car_visibility).assertDoesNotExist()
+        row(R.string.st_car_large).assertIsEnabled()
+        row(R.string.st_car_on).assertIsOn()
+        edition = Distribution.GitHub
+        choice(R.string.st_car_full_area).assertIsEnabled().assertIsSelected()
+        row(R.string.st_car_visibility).assertExists()
+        row(R.string.st_car_compact_visibility).assertDoesNotExist()
     }
 
     @Test fun `missing launcher explains the alternative and leaves the music cover available`() {
@@ -485,10 +523,55 @@ class CarPageTest {
 
     @Test fun `the preview says its glucose, the example's or the person's own`() {
         page(CarScenes.ON)
-        compose.onAllNodes(hasContentDescription("Example: ", substring = true)).assertCountEquals(2)
+        compose.onAllNodes(hasContentDescription("Example: ", substring = true)).assertCountEquals(3)
         compose.onAllNodesWithText(text(R.string.st_preview_yours))[0].performClick()
         compose.waitForIdle()
-        compose.onAllNodes(hasContentDescription("163", substring = true)).assertCountEquals(2)
+        compose.onAllNodes(hasContentDescription("163", substring = true)).assertCountEquals(3)
+    }
+
+    @Test fun `both layouts speak the reading without the phone's alert actions or chart summary`() {
+        val own = CarScenes.MINE.copy(status = CardStatus.Needed(lowSide = true))
+        val config = CarScenes.ON.config
+        val reading = A11y.value(own, config.bands.sane(), CardSurface.SETTINGS_EXAMPLE, config.unit, badge = false)
+        var large by mutableStateOf(false)
+        compose.setContent {
+            SukraraTheme {
+                CarContent(
+                    CarScenes.ON.copy(choices = CarChoices(large = large)),
+                    CarActions(),
+                    {},
+                    preview = OwnPreview(choice = PreviewChoice().apply { yours = true }),
+                    ownCard = { own },
+                )
+            }
+        }
+        for (size in listOf(false, true)) {
+            large = size
+            for (area in listOf(R.string.st_car_full_area, R.string.st_car_compact)) {
+                choice(area).assert(hasContentDescription(reading))
+            }
+        }
+    }
+
+    @Test fun `both car app previews drop an old reading when showing your own data`() {
+        val own = CarScenes.MINE
+        val stale = own.copy(nowS = own.nowS + 600)
+        compose.setContent {
+            SukraraTheme {
+                CarContent(
+                    CarScenes.ON,
+                    CarActions(),
+                    {},
+                    preview = OwnPreview(choice = PreviewChoice().apply { yours = true }),
+                    ownCard = { stale },
+                )
+            }
+        }
+        for (area in listOf(R.string.st_car_full_area, R.string.st_car_compact)) {
+            choice(area)
+                .assert(hasContentDescription("No new reading since", substring = true))
+                .assert(!hasContentDescription("163", substring = true))
+        }
     }
 
     /** The arrows drawn on [surface]'s covers while [draw] runs, as the layout report names them. */

@@ -2685,6 +2685,26 @@ LaunchServices entry (`lsregister -u`).
 
 ## Q40 Android Auto in a real car
 
+**Before releasing a Full area change**, build the GitHub edition from the rendering sources under review.
+Use a private directory outside the repo. Use synthetic data with a fresh in-range reading and a full history.
+Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and Sukrara on the right.
+
+1. Run `python3 -B tools/check/car_display.py --source-id > "$DIR/source-id.txt"` before capturing.
+2. Launch from the app list. Save the complete display as `card-day.png`, `card-night.png`, `large-day.png`
+   and `large-night.png` in that directory. Use the actual car app, including the surrounding host controls.
+3. Run `python3 -B tools/check/car_display.py --review "$DIR"`. It checks digit size, graph coverage,
+   theme and host context. Compare all four with the approved reference. Check for movement, unreadable labels,
+   overlap, wasted space, cropped units and clipping when the host controls appear or disappear. Compare Compact
+   with the Full area view at the same scale. Check the phone previews and that Play lacks the two surface permissions.
+4. Show the owner the complete captures and report limitations. Obtain explicit approval of these images before
+   publishing. Record only an actual approval against the returned review ID as described in the checker's help.
+   Set `SUKRARA_CAR_REVIEW="$DIR"` for the release. A changed image or renderer needs a fresh review.
+
+**Exercise the live display on the emulator.** Switch between views, change the reading and disable the display.
+Re-enable it and reconnect. Freeze the synthetic source across the freshness deadline. Check that the time remains
+visible while current and the number disappears when stale. Simulate an empty visible area and verify fallback.
+Keep all health data, test frames containing Maps and review files out of the repo.
+
 For the integrated display, stay parked. Check the phone’s test alerts before testing the car. Open Sukrara in Android Auto
 without music or notification access. Compare the number, unit, trend, time and both layouts with the phone. Check that phone
 alerts remain independent, including while locked. Turn off *Glucose in the Android Auto app* and verify the number clears.
