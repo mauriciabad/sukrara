@@ -180,8 +180,8 @@ class SetCare(
     suspend fun restore(entry: Treatment): Boolean = runCatching { log.undo(entry) }.getOrDefault(false)
 
     companion object {
-        /** A *Set changed* entry this recent says she has a pump (a follower's view): a month. */
-        const val RECENT_S = 31 * 86_400L
+        /** A *Set changed* entry this recent says she has a pump (a follower's view): a month, as far back as a card counts one. */
+        const val RECENT_S = PumpCard.LOG_S
     }
 }
 

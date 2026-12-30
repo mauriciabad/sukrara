@@ -26,6 +26,10 @@ sensor.json
 *.o
 *.a
 
+# Pebble: build.sh's copies and what it makes
+/apps/pebble/build/
+/apps/pebble/dist/
+
 # Android / Gradle
 .gradle/
 .kotlin/

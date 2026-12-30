@@ -43,8 +43,10 @@ struct AlertView: View {
                     Text(why.reason)
                 } else if isNight, draft.rules.night.applies {
                     Text(
-                        "Only from \(Words.time(ofDay: draft.rules.night.from)) to \(Words.time(ofDay: draft.rules.night.to))."
-                    )
+                        verbatim: String(
+                            localized:
+                                "Only from \(Words.time(ofDay: draft.rules.night.from)) to \(Words.time(ofDay: draft.rules.night.to))."
+                        ).oneStop)
                 }
             }
             // in the evening somebody looks here for what rings tonight
@@ -80,7 +82,12 @@ struct AlertView: View {
                 // off by day it may still ring at night
                 .greyed(isNight ? off : allOff ?? (draft.rules.night.on && draft.rules.night[kind].on ? nil : off))
             } footer: {
-                if rule.wrappedValue.repeatMin > 0 { Text(end) }
+                VStack(alignment: .leading, spacing: 6) {
+                    if rule.wrappedValue.on, let how = Words.byPump(kind, draft.rules, model.ringPreset) {
+                        Text(verbatim: how)
+                    }
+                    if rule.wrappedValue.repeatMin > 0 { Text(end) }
+                }
             }
         }
         .navigationTitle(Text(verbatim: isNight ? Words.alertAtNight(kind) : Words.alert(kind)))

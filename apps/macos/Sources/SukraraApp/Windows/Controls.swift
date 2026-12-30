@@ -31,6 +31,57 @@ struct TextInput: View {
     }
 }
 
+/// THE field for a sentence (Add Treatment's *what you said*): it grows with its text, up to four lines, as all of it has to be
+/// seen, which the system's bordered field doesn't; so it draws that look itself. Its name stands above it, as every field's.
+/// Return and Escape do what they do in the rest of the form (`submit`, `escape`): a field of several lines would keep them.
+/// `clear`: the button that empties it, with what that does.
+struct SentenceInput: View {
+    let label: String
+    @Binding var text: String
+    var clear: (name: String, act: () -> Void)?
+    let submit: () -> Void
+    let escape: () -> Void
+    @FocusState private var typing: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        TextField(text: $text, axis: .vertical) { EmptyView() }
+            .lineLimit(1...4)
+            .textFieldStyle(.plain)
+            .focused($typing)
+            .onKeyPress(.return) {
+                submit()
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                escape()
+                return .handled
+            }
+            .accessibilityLabel(label)
+            .padding(.leading, 7)
+            .padding(.trailing, clear == nil ? 7 : 25)
+            .padding(.vertical, 4)
+            .background(.white.opacity(scheme == .dark ? 0.12 : 1), in: .rect(cornerRadius: 6))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(
+                        Color(nsColor: typing ? .keyboardFocusIndicatorColor : .separatorColor),
+                        lineWidth: typing ? 3 : 1)
+            }
+            .overlay(alignment: .trailing) {
+                if let clear {
+                    Button(action: clear.act) {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .padding(.trailing, 6)
+                    .help(clear.name)
+                    .accessibilityLabel(clear.name)
+                }
+            }
+    }
+}
+
 /// THE search field of the Mac: Apple's own (its magnifier, its clear button, Escape empties it), which a sheet can have
 /// where `.searchable` needs a window's toolbar. `label` says what can be searched, in the empty field (Human Interface
 /// Guidelines, Search fields) and to VoiceOver.

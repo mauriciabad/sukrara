@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations.libreview
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import kotlinx.serialization.Serializable
+import java.lang.Math
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
@@ -179,7 +180,7 @@ object LibreViewPayload {
         kind: String,
         version: Long,
     ): Long {
-        val h = MessageDigest.getInstance("SHA-256").digest("$id:$version".toByteArray())
+        val h = MessageDigest.getInstance("SHA-256").digest("$id:$version".encodeToByteArray())
         val top = (0 until 5).fold(0L) { acc, i -> (acc shl 8) or (h[i].toLong() and 0xFF) }
         return (top shl 8) or TYPE.getValue(kind).toLong()
     }
@@ -194,7 +195,7 @@ object LibreViewPayload {
         t: Long,
         n: String,
     ): Long {
-        val h = MessageDigest.getInstance("SHA-256").digest("note:$id:$t:$n".toByteArray())
+        val h = MessageDigest.getInstance("SHA-256").digest("note:$id:$t:$n".encodeToByteArray())
         val top = (0 until 5).fold(0L) { acc, i -> (acc shl 8) or (h[i].toLong() and 0xFF) }
         return (top shl 8) or TYPE.getValue("note").toLong()
     }

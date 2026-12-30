@@ -885,7 +885,16 @@ object SettingsIndex {
                 R.string.st_sounds_title,
                 R.string.st_sound_pack to null,
                 R.string.st_shuffle to null,
+            )
+            rows(
+                alerts,
+                R.string.st_sounds_title,
                 R.string.st_alerts_separate to R.string.st_alerts_separate_on,
+                keywords = R.string.st_alerts_separate_keywords,
+            )
+            rows(
+                alerts,
+                R.string.st_sounds_title,
                 R.string.st_notification_settings to R.string.st_notification_settings_summary,
             )
             // the rarely touched rows: one named subpage at the end of Alerts (docs/35: no global advanced mode)

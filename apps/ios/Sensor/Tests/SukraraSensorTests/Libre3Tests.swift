@@ -30,7 +30,8 @@ private let contracts = URL(filePath: #filePath).appending(path: "../../../../..
     @Test(arguments: ["lo", "lo-unflagged"]) func lo(name: String) throws { #expect(try value(name) == .lo) }
 
     @Test(arguments: ["hi", "hi-over", "hi-unflagged"]) func hi(name: String) throws {
-        #expect(try value(name) == .hi)
+        // shown as 401, and told in the sensor's own number (Android's `Libre3GlucoseTest`)
+        #expect(try value(name) == .hi(["hi": 450, "hi-over": 401, "hi-unflagged": 450][name]!))
         #expect(try value(name).mgdl == 401)
     }
 
@@ -92,6 +93,8 @@ extension ScanResult {
         #expect(pairing.start == 1_651_837_599)
         #expect(pairing.warmup == 60 && pairing.wear == 20_160)
         #expect(pairing.key == nil)
+        // for LibreView: what the sensor told before it, whoever read it then has
+        #expect(pairing.scanned == 1_651_900_000)
         #expect(sent.map(\.0) == [0xa8])
         // now − 1 and the receiver id of contracts/sensor/libreview-auth.json
         let body = sent[0].1

@@ -54,8 +54,8 @@ private struct BlockView: View {
     }
 }
 
-/// A block: its mark, what it is, one line, its buttons.
-private struct Block<Mark: View, Buttons: View>: View {
+/// A block: its mark, what it is, one line, its buttons. A package's card (`HomeCard`) is one too.
+struct Block<Mark: View, Buttons: View>: View {
     let title: Text
     let line: Text?
     /// A sensor was scanned and has given no reading yet.
@@ -130,6 +130,7 @@ private struct AlertMark: View {
             switch kind.mark {
             case .own(let name): Image(name).resizable().scaledToFit().frame(width: side, height: side)
             case .symbol(let name): Image(systemName: name)
+            case .letter(let letter): Text(verbatim: letter)
             }
         }
         .foregroundStyle(kind.tint)

@@ -79,4 +79,45 @@ import Testing
         let kept = file.url.deletingLastPathComponent().appending(path: "alert-state.json.corrupt-1800000000")
         #expect(try String(contentsOf: kept, encoding: .utf8) == "{not json")
     }
+
+    /// #426: what the alerts remember is there and can't be read: they start with alerts on and nothing muted, go on from what they
+    /// keep then, and a Mute from before never comes back by itself.
+    @Test func anAlertStateThatCantBeReadNowStays() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "sukrara-alerts-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        func start(_ settings: AlertSettings = AlertSettings()) -> AlertController {
+            AlertController(
+                settings: settings, clock: clock, store: AlertStateFile(paths: SukraraPaths(home: home)),
+                notifier: notifier, wake: wake)
+        }
+        let rings = { notifier.posts.contains { if case .post(.low, _, true, _) = $0 { true } else { false } } }
+        start().perform(.mute(.low, minutes: 60))
+        let url = AlertStateFile(paths: SukraraPaths(home: home)).url
+        let was = try Data(contentsOf: url)
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: on ? 0 : 0o644], ofItemAtPath: url.path)
+        }
+        try lock(true)
+        notifier.calls = []
+        start().reading(Reading(t: clock.now, mgdl: 60))
+        #expect(rings(), "nothing says it is muted")
+        try lock(false)
+        #expect(try Data(contentsOf: url) == was, "written over")
+
+        // still so at the next start: it goes on from what was kept meanwhile, silently
+        try lock(true)
+        clock.advance(by: 30)
+        notifier.calls = []
+        _ = start()
+        #expect(!notifier.posts.isEmpty && !rings())
+        // and then it can be read
+        try lock(false)
+        clock.advance(by: 30)
+        notifier.calls = []
+        let last = start()
+        #expect(!notifier.posts.isEmpty && !rings())
+        #expect(last.engine.snapshot.snoozes[.low]?.until == nil, "the Mute of before is over")
+        let left = try FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path)
+        #expect(!left.contains { $0.contains(".meanwhile-") })
+    }
 }

@@ -6,6 +6,8 @@ package app.mauri.sukrara.monitor.notify
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.monitor.R
@@ -45,6 +47,28 @@ object NotificationGroups {
     /** THE app's info notices by id, each until it is cancelled ([retell] looks at what Android still shows). */
     private val told = ConcurrentHashMap<Int, Told>()
 
+    /** What Android was last asked to do with a notification: have it [up], or take it away. */
+    private class Asked(
+        val group: Group,
+        val up: Boolean,
+        /** Elapsed ms. */
+        val at: Long,
+        /** Tests start several apps in one process. */
+        val app: Context?,
+    )
+
+    /**
+     * What was [Asked] last, by id. Android takes posts and removals in on a thread of its own, one after the other, so what it lists is
+     * behind for a moment: for [BEHIND_MS] this counts instead ([tidy]). A post only notes itself here and holds no lock while Android
+     * takes it. The one call into Android under this lock is a summary's removal, which must come before a post that notes itself after
+     * it. Should that call hang, the next alert's post waits for it, is given up ([TimedCalls][app.mauri.sukrara.monitor.alerts.TimedCalls])
+     * and rings with Sukrara's own player.
+     */
+    private val asked = HashMap<Int, Asked>()
+
+    private fun ask(ctx: Context, id: Int, group: Group, up: Boolean) =
+        synchronized(asked) { asked[id] = Asked(group, up, SystemClock.elapsedRealtime(), ctx.applicationContext) }
+
     /**
      * Posts an info notification after its group's summary; one that would sound after [SoundGap]'s wait (a failure is
      * logged: the caller has moved on). [build] reads its words itself, every time: it runs as the notice is posted, and
@@ -83,8 +107,8 @@ object NotificationGroups {
             if (told[id] !== t) return
             notify(ctx, id, t, n)
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            val cancelled = synchronized(told) { (!holds(id)).also { if (it) nm.cancel(id) } }
-            if (cancelled) tidy(ctx, t.group, except = id)
+            val cancelled = synchronized(told) { (!holds(id)).also { if (it) remove(ctx, nm, id, t.group) } }
+            if (cancelled) tidy(ctx, t.group)
         }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
     }
 
@@ -118,6 +142,7 @@ object NotificationGroups {
 
     private fun notify(ctx: Context, id: Int, n: Notification, group: Group, channelId: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        ask(ctx, id, group, up = true)
         nm.notify(group.summaryId, summary(ctx, group, channelId, n.smallIcon.resId))
         nm.notify(id, n)
     }
@@ -131,17 +156,47 @@ object NotificationGroups {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         synchronized(told) {
             told.remove(id)
-            nm.cancel(id)
+            remove(ctx, nm, id, group)
         }
-        tidy(ctx, group, except = id)
+        tidy(ctx, group)
     }
 
-    /** Removes [group]'s summary when it has no child (also after a swipe: the children's delete intent calls this). */
-    fun tidy(ctx: Context, group: Group, except: Int? = null) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        val children = nm.activeNotifications.count { it.notification.group == group.key && it.id != group.summaryId && it.id != except }
-        if (children == 0) nm.cancel(group.summaryId)
+    private fun remove(ctx: Context, nm: NotificationManager, id: Int, group: Group) {
+        ask(ctx, id, group, up = false)
+        nm.cancel(id)
     }
+
+    /**
+     * Removes [group]'s summary when it has no child (also after a swipe: the children's delete intent calls this). A summary that goes
+     * takes along every child Android has taken in by then (`NotificationManagerService.cancelGroupChildrenLocked`, Android 13 to 16),
+     * also one it didn't list yet when this looked: of two alerts of one moment, the second took the first one off the phone (#427). So
+     * not while one may be on its way there: then this looks again later.
+     */
+    fun tidy(ctx: Context, group: Group) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val from = SystemClock.elapsedRealtime()
+        val listed = nm.activeNotifications.filter { it.notification.group == group.key && it.id != group.summaryId }.map { it.id }
+        val wait =
+            // a post of another thread notes itself before this looks, or waits here and then comes after the removal, in Android too
+            synchronized(asked) {
+                asked.values.removeAll { from - it.at >= BEHIND_MS || it.app !== ctx.applicationContext }
+                val lately = asked.filterValues { it.group == group }
+                if (listed.any { lately[it]?.up != false }) return
+                val newest = lately.values.filter { it.up }.maxOfOrNull { it.at }
+                if (newest == null) {
+                    nm.cancel(group.summaryId)
+                    return
+                }
+                newest + BEHIND_MS - from
+            }
+        Handler(Looper.getMainLooper()).postDelayed({ runCatching { tidy(ctx, group) } }, wait)
+    }
+
+    /**
+     * How long Android may need (ms) until it lists what it was asked, on a phone too busy for anything else. Too short takes an alert
+     * away, too long only leaves the group's empty row a little longer, and only where a child went that nobody asked to go.
+     */
+    private const val BEHIND_MS = 10_000L
 
     private fun summary(ctx: Context, group: Group, channelId: String, icon: Int): Notification =
         Notification

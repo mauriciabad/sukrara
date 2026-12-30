@@ -34,6 +34,17 @@ static partial class ParentProcess
             Marshal.PtrToStringUni(Marshal.ReadIntPtr(at, nint.Size), (ushort)Marshal.ReadInt16(at) / 2)));
     }
 
+    /// <summary>The helper opened this one again after a crash (<see cref="StopKeeper"/>). false also where Windows doesn't say.</summary>
+    public static bool IsTheHelper
+    {
+        get
+        {
+            try { return Path.GetFileName(Arguments()[0]).Equals(StopKeeper.HelperName, StringComparison.OrdinalIgnoreCase); }
+            // without a parent to ask, it wasn't: the helper waits until it knows that Sukrara opened. Whatever Windows answers, it ends no start
+            catch (Exception) { return false; }
+        }
+    }
+
     static Process Find(int id)
     {
         try { return Process.GetProcessById(id); }

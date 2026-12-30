@@ -26,6 +26,8 @@ public enum KeychainError: Error, Equatable, Sendable {
 public struct KeychainStore: SecretStoring, Equatable {
     /// The account holding the follower state (`FollowerState` JSON).
     public static let followerAccount = "follower"
+    /// Whose history waits to be put aside (*Keep it*), when the disk refused that.
+    public static let followerKeptAccount = "follower.kept"
 
     /// Which keychain the items live in.
     public enum Keychain: Equatable, Sendable {

@@ -111,6 +111,12 @@ data class SourceRecord(
      * phone until then ([settled]).
      */
     val leftAt: Long = 0,
+    /**
+     * The moment of the last change of whose glucose (epoch ms), 0 = there was none: written with the change as [leftAt], or as a follow
+     * in Sukrara is left with its history or begins (`AppGraph.forgetPump`: the person stays *someone else* then), and it stays.
+     * What a watch kept from before is of the person before, whenever it comes (`:integrations` WatchKey).
+     */
+    val cameAt: Long = 0,
 ) {
     val spec: SourceSpec? get() = SourceSpec.of(Person.of(person), SourceKind.of(kind))
 
@@ -121,7 +127,7 @@ data class SourceRecord(
     fun leaves(
         except: SourceKind?,
         at: Instant,
-    ): SourceRecord = copy(leaving = except?.id.orEmpty(), leftAt = at.toEpochMilli())
+    ): SourceRecord = copy(leaving = except?.id.orEmpty(), leftAt = at.toEpochMilli(), cameAt = at.toEpochMilli())
 
     /**
      * This record with [spec] as the answer, the source's own settings kept; another source or person clears the manual

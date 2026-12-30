@@ -25,10 +25,11 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 | `src/content/docs/*.md(x)` | The pages, English, at their path: `android.mdx` → `/android/`. Spanish: the same file in `es/` → `/es/android/` |
 | `../docs/*.md` | The repository's docs, read where they live (`src/lib/repo-docs.ts`): `FEATURES.md` → `/developers/features/`, `09-brand.md` → `/research/09-brand/`, `docs/img` → `/img/`. Written for GitHub; their links are rewritten at build time (other docs → their page, the rest of the repo → GitHub at this commit). A new report appears by itself, in the sidebar and in `/developers/` |
 | `src/content/i18n/{en,es}.json` | The components' words (`site.*`): every English key must exist in Spanish, or the build fails |
-| `src/components/` | `Download` (the newest release's button, then one row of store-style badges: Google Play / Mac App Store as the stores give them, F-Droid, Obtainium, Homebrew and GitHub drawn to match; Homebrew's copies `brew install …` and shows it to paste into Terminal, as no link can install; *Check it's the real Sukrara*; `app="garmin"`: the face's way to the Garmin page's Get it, Garmin's Connect IQ store badge and the steps; `app="windows"`: an installer per kind of processor with its checksum in sight, *Coming to Windows* until there is a release), `OnWindows` / `WindowsSources` / `VersionBefore` ([Windows](#windows) below), `ConnectIqBadge` (Garmin's store badge, linking the listing), `Screenshot` / `Gallery` (a row of pictures, or an app's pages, small and whole, with their names, each opening large in a dialog that scrolls a long page and goes through them all; it closes with `src/lib/close-dialog.ts`, so with the same motion in every browser), `Logo` / `AppIcon` (brands' marks, apps' icons), `DsIcon` (the Android app's own icons), `Invite` (`/join`), `SoundBoard`, `landing/*` (home page: `Sharing` is the drawing of how a reading travels), `features/*` (the Features page, for people deciding to install and for links shared in communities: every feature worth knowing as a tile, icon, name and one line, grouped; a tile with an app picture shows it in a dialog, so nobody leaves the page; each group a `##` heading the home page's sections link, `/features/#alerts`), `overrides/*` (Starlight's hero, header links, banner, footer, and the sidebar: `SidebarList` is Starlight's list plus pages that are also groups, a group whose first item has `data-group-page`, as Sukrara for Garmin over Sukrara Aura) |
+| `src/components/` | `Download` (the newest release's button, then one row of store-style badges: Google Play / Mac App Store as the stores give them, F-Droid, Obtainium, Homebrew and GitHub drawn to match; Homebrew's copies `brew install …` and shows it to paste into Terminal, as no link can install; *Check it's the real Sukrara*; `app="garmin"`: the face's way to the Garmin page's Get it, Garmin's Connect IQ store badge and the steps; `app="windows"`: an installer per kind of processor, each one's checksum in that same section, *Coming to Windows* until there is a release), `OnWindows` / `WindowsSources` / `VersionBefore` ([Windows](#windows) below), `ConnectIqBadge` (Garmin's store badge, linking the listing), `Screenshot` / `Gallery` (a row of pictures, or an app's pages, small and whole, with their names, each opening large in a dialog that scrolls a long page and goes through them all; it closes with `src/lib/close-dialog.ts`, so with the same motion in every browser), `PictureGrid` (all the ways something can look, each picture with its name and a line: beside it in rows, or under it in a grid; `tall` draws strips of one height at the same size), `Scene` (one picture as wide as the text, with its name and a line; with `narrow`, a phone shows only its side with the glucose, as large as it is), `Logo` / `AppIcon` (brands' marks, apps' icons), `DsIcon` (the Android app's own icons), `Invite` (`/join`), `SoundBoard`, `landing/*` (home page: `Sharing` is the drawing of how a reading travels), `features/*` (the Features page, for people deciding to install and for links shared in communities: every feature worth knowing as a tile, icon, name and one line, grouped; a tile with an app picture shows it in a dialog, so nobody leaves the page; each group a `##` heading the home page's sections link, `/features/#alerts`), `overrides/*` (Starlight's hero, header links, banner, footer, and the sidebar: `SidebarList` is Starlight's list plus pages that are also groups, a group whose first item has `data-group-page`, as Sukrara for Garmin over Sukrara Aura) |
 | `src/components/PumpList.astro` | The insulin pumps page's cards (`/pumps/`): each pump, through what, where, how recent, and whether it was tried with a real one. Only what a release has, in the pages' own words; a pump source that changes updates `pumps.mdx`, `es/pumps.mdx` and the repository README's table together |
 | `src/components/face-playground/` | Sukrara Aura drawn live by its reference implementation (`tools/watchface/aura.js` and `contracts/watchface/aura/cases.json`, read through `@repo`, never copied). The pages know a face only through `FaceAdapter` (`types.ts`); `aura/` is the only code that knows Aura (its inputs, its parts read from aura.js's markup template, its examples, which are reference cases with words in both languages). `FacePlayground` (the end of `/garmin/aura/`), `FaceTour` (the face living through the made-up day at a fixed 600× in the middle, every part named around it with its icon and a leader line to where it is now, `FaceAdapter.places()` from aura.js's `layout()`; pointing at one shows it alone; narrow, numbers on the screen's ring and the list under the face; its settings to try: each dial alone as a preview, the two sides and the last hours as cards with drawings, switches, the fields; a side's label names what its setting puts there; one ticker drives every face), `PlayBar` + `choices.ts` + `face-ui.css` (the play button and timeline, the setting cards, switches and lists, shared by the tour and the playground), `FaceGallery` (one group of examples, drawn as they come into view; the moving ones share one ticker), `FaceExample` (one example, for a features tile's dialog). Pure and tested (`npm test`): `clock.ts`, `ticker.ts`, `scenarios.ts`, `day/`, `tour-model.ts`, `svg-ids.ts`, `lines.ts`, `aura/places.ts` |
 | `src/components/garmin/` | The watch app's and the data field's screens, drawn at build time by their reference renderer (`tools/watchface/app.js`, through `@repo`) as inline SVG in the site's Atkinson: `screens.ts` (each screen: app.js's cfg, or one of a face's examples, with its name and one line in both languages), `WatchScreens` (a row of them, for the Garmin page), `render.ts` (one screen, also for a features tile's dialog: `<FeatureTile watch="glance">`). app.js draws English only, so the Spanish pages show its English words |
+| `src/components/pebble/`, `src/lib/pebble.ts` | The Pebble page: `PebbleStage` (both watch faces on the watch a person picks: a whole day, moving, or a moment), `PebbleWatches` (the watch alone, for the app's screens), `PebbleBanners` (what there is for a Pebble, a picture each: the page's opening, and the home page's), `PebbleStory` (a few presses on the watch app, moving, with their steps beside it), `PebbleScreens` (a row of still ones), `PebbleScreen` (also for a features tile: `<FeatureTile pebble={['emery', 'hills-in']}>`), `PebbleStore` and `OnPebble` (what is true once `contracts/watchface/payload/pebble.json` has the store's ids, or the Pebble app's certificate: the pages change by themselves). `screens.json` names each screen, with its words in both languages. Only pictures: nothing here draws a watch ([Pebble](#pebble)) |
 | `src/components/face-playground/day/day.json` | The made-up day: 24 hours that loop, made by `node scripts/showcase-day.mjs <Sukrara or LibreView CSV>` from real episodes of the owner's export (a night low, meals, a high and its correction, calm hours; carbs made up where they weren't logged), around a written story (the sensor running out fast and a new one warming up, the phone left behind, a mute, Do Not Disturb for a short night, 23:00–23:45, so the tour shows it without spending a third of its loop on it). Only the JSON is committed, never the export |
 | `src/lib/screens.ts` | Every app picture by name, with its alt text in both languages (below) |
 | `src/lib/logos.ts`, `src/lib/apps.ts`, `src/assets/logos/` | Other brands' one-colour marks (Android, Apple, GitHub, Nostr…: Simple Icons, CC0) and the icons of the apps and services Sukrara works with (the Android app's own, plus AAPS's); sources in `src/assets/logos/README.md` |
@@ -48,7 +49,7 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 The apps and other systems open some of them, so they don't move: `/android/#versions` (Android: Settings › About ›
 *About the versions*), `/android/` and `/mac/` (each app's *Sukrara on other devices*), `/windows/` (the Windows app, when an update
 can't go in place) and `/windows/#back` (*What to do*, on its notice after an update that doesn't watch), `/garmin/` (the face's store
-listing), `/privacy` (both apps and the
+listing), `/pebble/` (the QR code on the watch, the listings) and `/pebble/connect/#<key>` (the plugin), `/privacy` (both apps and the
 store listings), `/join#<invite>` (every invite link; App Links and universal links claim `/join`), `/.well-known/*`,
 `/appcast.xml` (the SUFeedURL of every installed Mac app), `/appcast-windows.xml` (every installed Windows app). `npm run check` fails when a URL written in the apps' code
 doesn't exist on the site.
@@ -99,6 +100,19 @@ twin of `ShowcaseSnapshots.swift` yet, so they came from a throwaway debug build
 that day, at 19:00, with plain window backgrounds: Windows' see-through ones let the PC's own desktop shine in. `panel` has the
 floating glucose under it. The language is Windows' own; a .NET startup hook that sets the culture gave the other one.
 
+The glucose on the taskbar (`src/assets/windows/bar`; `winBar…`, `winDesktop` and `winAlert` in `screens.ts`) came from a throwaway
+program named `Sukrara.App.Tests`, so that it sees the app's own drawing code: `MenubarTitle.Sample` or the example day through
+`MenubarPicture`, `GlancePicture`, `TrayPicture` and `GlancePlace` (which decides the side and how much of it fits, as on a PC), at 1.5
+to 4 pixels a point, to lossless WebP with SkiaSharp. The desktop, the other app's window, the taskbar, its apps and Start are plain
+shapes and Segoe Fluent Icons: nobody's logo, never a real screen. Draw them again when the value, its arrow, its mini graph or the
+icon changes visibly.
+
+- `desktop` has the app's real panel in it: `panel-*.webp`, cut to the panel, where `PanelPlace` opens it. New panel pictures need a new
+  one.
+- `alert` has the app's own words, buttons and list (`ToastXml`, `AlertText`, `Notifier.Categories`) and its own picture
+  (`AlertPicture`). The notification's card around them is drawn: Windows draws the real one.
+- The words that show while the mouse rests on the glucose have no picture: Windows draws all of them.
+
 **Android Auto's card** (`src/assets/car/{en,es}`, by day and by night): cut out of the test head unit's screen, made-up glucose, only the card
 ([docs/58](../docs/58-android-auto.md#the-websites-pictures) says how).
 
@@ -124,6 +138,30 @@ for l in en es; do for p in hero:hero grain-high:high glow-low:low lasers-very-h
   node tools/watchface/build.mjs --case ${p%%:*} --size 640 --cfg "{\"lang\":\"$l\"}" --out website/src/assets/garmin/$l/${p##*:}.webp
 done; done
 ```
+
+<a id="pebble"></a>**Pebble** (`src/assets/pebble/<watch>/<name>.webp`, one pixel a pixel): pictures of the watches' own software, in the colours it draws
+(a display is softer, but imitated on a page it only looks tired). The names are in `src/components/pebble/screens.json`, the pictures
+come from the folder that the [test of the screens](../apps/pebble/README.md) fills in the emulator:
+
+```sh
+uv run apps/pebble/tools/pictures.py <folder>
+```
+
+A `<name>-es.png` beside a name shows on the Spanish pages; without it they show the English one. The page gets each as a PNG of three pixels
+for one (`src/pages/pebble/shots/`), so that they stay sharp at any size.
+
+<a id="pebble-films"></a>**Pebble, moving, and the banners**: from the screens of one made-up day, which the emulator draws once
+([docs/20 › The listings](../docs/20-publishing.md); `<folder>/<app>/<watch>/<name>.png`), one script makes both, in each language:
+
+```sh
+uv run website/scripts/pebble-art.py <folder> [films|banners]
+```
+
+- *Films* (`src/assets/pebble-moving/<watch>/<name>.webp`, lossless; what is in one, in what order and for how long: `moving` in `screens.json`). The page
+  gets each packed (`src/components/pebble/pack.ts`: every pixel exact, smaller than a video) and plays it on a canvas (`film.ts`): only
+  while it is in sight, one at a time, with a button that stops it; with *reduce motion* or *save data* only when asked. Without it stands its first frame.
+- *Banners* (`src/assets/pebble-banners/<en|es>/`): the store's, without their words, which are the page's own text (`banners` in
+  `screens.json`). `preview.webp` keeps them: it is the Pebble page's link preview (`src/pages/og/`).
 
 Never a person's data or a real phone's screenshot (CLAUDE.md). A picture is shown by name: `<Screenshot name="card"
 width={360} />` shows the light or dark one with the viewer's theme, as JPEG XL (Chrome 155+, Firefox 158+, Safari
@@ -158,8 +196,9 @@ analytics, no cookies. The download buttons link GitHub. The privacy policy says
 
 ## Trust
 
-Windows' installers have no certificate ([docs/66](../docs/66-windows-distribution.md)): their checksums are open on `/windows/`, with
-what Windows warns about and how to compare them, and the home page's button leads there, not to the file.
+Windows' installers have no certificate ([docs/66](../docs/66-windows-distribution.md)): their checksums are in *Check it's the real
+Sukrara* under the button, closed as everywhere, and `/windows/` says to open it, with what Windows warns about and how to compare
+them. The home page's button leads there, not to the file.
 
 Under each download, *Check it's the real Sukrara*: the APK's signing certificate in AppVerifier's format (the same for
 the GitHub and the Google Play version; Android refuses an update with another one) and the `apksigner` command, or the

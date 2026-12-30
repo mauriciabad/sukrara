@@ -13,6 +13,9 @@ kotlin {
     macosArm64()
     sourceSets {
         all { languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi") }
-        commonTest.dependencies { implementation(kotlin("test")) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.core)
+        }
     }
 }

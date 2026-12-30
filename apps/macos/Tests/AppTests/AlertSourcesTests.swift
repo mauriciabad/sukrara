@@ -76,7 +76,7 @@ import Testing
         let n = RecordingNotifier()
         let c = controller(pumpRings, n)
         var heard = true
-        c.ringsHold = { $0.ringsPump == "miniMed" && heard }
+        c.ringsHold = { s, _ in s.ringsPump == "miniMed" && heard }
         #expect(c.ringSettings.rings == [.pump])
         heard = false
         c.reading(Reading(t: clock.now, mgdl: 60, sensorRate: -0.5))

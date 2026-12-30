@@ -226,9 +226,10 @@ General, and in the right-click menu.
   (the Mac neither); an iPhone as camera.
 - **Only on Windows 11:** *Let Sukrara through*, the Widgets board, Mica.
 - **Only in a packaged version** (the Store's, or an MSIX): the Widgets board and invite links straight from the browser.
-- **To test on a real PC before promising:** whether our *alarm* and *urgent* notifications pass *Do not disturb* and show over a
-  full-screen game (Microsoft's pages disagree on the build *urgent* needs); the glucose over a taskbar at the side and
-  over one that hides; telling whether the icon is out of the ^.
+- **To test on a real PC before promising:** whether our *alarm* and *urgent* notifications show over a full-screen game, and whether *urgent*
+  ones pass *Do not disturb* once they are allowed (Microsoft's pages disagree on the build they need); the glucose over a taskbar at the side and
+  over one that hides; telling whether the icon is out of the ^. Seen since (Windows 11, build 26300): *alarm* passes *Do not disturb*; *urgent*
+  makes Windows ask the person, at the first one ([docs/66](66-windows-distribution.md#with-the-first-installed-package-before-anything-else)).
 
 ## States and exits
 

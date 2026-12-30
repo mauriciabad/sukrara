@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. On your phone, your computer and your Garmin watch, free and open source.
+description: Everything Sukrara does, at a glance. Your CGM glucose everywhere you look, discreet alerts, live sharing without a cloud, quick logging, reports, the sensors and insulin pumps it reads and the apps it works with. On your phone, your computer and your Garmin watch or Pebble, free and open source.
 editUrl: false
 lastUpdated: false
 ---
@@ -9,6 +9,7 @@ import FeatureGrid from '../../components/features/FeatureGrid.astro';
 import FeatureLead from '../../components/features/FeatureLead.astro';
 import FeatureTile from '../../components/features/FeatureTile.astro';
 import OnWindows from '../../components/OnWindows.astro';
+import OnPebble from '../../components/pebble/OnPebble.astro';
 import WindowsSources from '../../components/WindowsSources.astro';
 import guide from '@repo/contracts/guide/guide.json';
 
@@ -81,6 +82,7 @@ import guide from '@repo/contracts/guide/guide.json';
 <FeatureGrid>
   <FeatureTile icon="dia_insulin_rapid" title="Insulin, carbs and notes" shot="treatments" shotWidth={300}>Rapid and long-acting insulin in one form, now or earlier.</FeatureTile>
   <FeatureTile icon="lock_open" title="Without unlocking" shot="lockTreatment" shotWidth={300}>From the notification, a widget, an alert or Quick Settings.</FeatureTile>
+  <FeatureTile icon="mic" title="By voice">Say “4 rapid and 45 grams of carbs”: the form fills in and you press *Save*. In English, Spanish or Catalan. Your voice stays on the phone unless you choose Google; Catalan needs it. On Android and on the Mac (macOS 26 or later), which always hears you by itself.</FeatureTile>
   <FeatureTile icon="dia_pen" title="NovoPen Echo® Plus">Tap it to the phone: the dose shows big, priming apart. Add carbs right there. Each pen in its model and colour.</FeatureTile>
   <FeatureTile icon="receipt_long" title="Your log">31 days with the glucose at the time. Edit, add a note or undo.</FeatureTile>
 </FeatureGrid>
@@ -147,6 +149,8 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="cloud" title="Dexcom Share on the Mac">Your Dexcom's glucose in the menu bar, with alerts, from the Dexcom app on any phone: no Sukrara on the phone needed. Not yet tested. Your treatments stay on the Mac. <a href="/mac/#dexcom">Before you sign in</a></FeatureTile>
   <FeatureTile icon="dia_pump" title="MiniMed CareLink on the Mac">A 780G's glucose, boluses and meals, about 2 minutes late: no phone app needed, or someone's with a care partner account. If your phone runs Sukrara, the Mac follows it.</FeatureTile>
   <FeatureTile icon="volume_up" title="Read aloud">⌃⇧⌘G, from any app.</FeatureTile>
+  <FeatureTile icon="help" title="Ask ChatGPT and Claude">“How was my night?”, asked in their Mac apps. They read, never log. Off until you connect them. <a href="/mac/#ask">How</a></FeatureTile>
+  <FeatureTile icon="apps" title="Spotlight and Shortcuts">Glucose now, over a period, or the last treatments, in the Shortcuts app. From macOS 26 also ⌘ Space.</FeatureTile>
 </FeatureGrid>
 
 ## On your Windows PC
@@ -188,9 +192,9 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="apps" title="A glance and an app" watch="glance">Glucose in the glance list; your glucose, its graph and your numbers a press away.</FeatureTile>
   <FeatureTile icon="dia_pump" title="Your pump on your wrist" watch="appPump">Active insulin and the pump's mode in the glance and the app, active insulin in Sukrara Aura's treatment field; struck through or grey once old.</FeatureTile>
   <FeatureTile icon="widgets" title="On any watch face" watch="complications">Complications for faces that take them: glucose, trend, the last 24 h, a Log shortcut.</FeatureTile>
-  <FeatureTile icon="dia_insulin_rapid" title="Log from your wrist" watch="amount">Insulin or carbs in a few presses, with Undo. Kept on the watch while the phone is away.</FeatureTile>
-  <FeatureTile icon="notifications_active" title="Alerts on your wrist" watch="alertLow">When it rings on your locked phone, with Treatment, Remind less and Mute. Never twice in your hand.</FeatureTile>
-  <FeatureTile icon="notifications_off" title="Mute from the watch" watch="muteLengths">All alerts for 15 min to 2 h, or until you unmute, with Undo.</FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Log from your wrist" watch="amount">Insulin or carbs in a few presses, with Undo. Not in your phone's log yet: Sukrara for Android can't take them so far, and the watch says what waits.</FeatureTile>
+  <FeatureTile icon="notifications_active" title="Alerts on your wrist" watch="alertLow">When it rings on your locked phone. Never twice in your hand.</FeatureTile>
+  <FeatureTile icon="notifications_off" title="Mute from the watch" watch="muteLengths">All alerts for 15 min to 2 h, or until you unmute. Not yet: Sukrara for Android can't take it from the watch so far.</FeatureTile>
   <FeatureTile icon="monitoring" title="During a workout" watch="fieldBand">A data field with your glucose and its line, and an alert of its own.</FeatureTile>
   <FeatureTile icon="bar_chart" title="Glucose in your activities">Saved with each activity, charted in Garmin Connect.</FeatureTile>
   <FeatureTile icon="check_circle" title="Which watches">Sukrara Aura on 390 × 390 round AMOLED screens; the app and the data field on every watch with Connect IQ 5 or newer.</FeatureTile>
@@ -202,6 +206,27 @@ import guide from '@repo/contracts/guide/guide.json';
 
 [Watch faces, the app and the data field](/garmin/) · [Sukrara Aura through a whole day](/garmin/aura/) ·
 [Make a watch face that reads Sukrara](/developers/garmin-faces/)
+
+## On your Pebble
+
+<FeatureGrid>
+  <FeatureTile icon="watch_face" title="Hills" pebble={['emery', 'hills-in']}>A watch face: your last three hours are the land, the sun stands at the latest reading.</FeatureTile>
+  <FeatureTile icon="watch_face" title="Tilt" pebble={['emery', 'tilt-low']}>A watch face with your glucose in the largest digits, and a line that leans with your trend.</FeatureTile>
+  <FeatureTile icon="watch" title="Every Pebble" pebble={['gabbro', 'hills-high']}>From the first one to the Time 2 and Round 2. On the first Pebble and Pebble Steel, the app is one page.</FeatureTile>
+  <FeatureTile icon="palette" title="Never by colour alone" pebble={['flint', 'tilt-low']}>A word, a shape and a colour say each range: clear in black and white too.</FeatureTile>
+  <FeatureTile icon="history" title="Never old as current" pebble={['emery', 'hills-old']}>Its age, then struck through, then "No readings since".</FeatureTile>
+  <FeatureTile icon="bedtime" title="At night" pebble={['emery', 'hills-in-night']}>The faces and the app turn dark with Quiet Time.</FeatureTile>
+  <FeatureTile icon="monitoring" title="Graph and numbers" pebble={['emery', 'graph-12']}>3 to 24 hours with your treatments; time in range, average glucose, GMI and variability over up to 30 days.</FeatureTile>
+  <FeatureTile icon="dia_insulin_rapid" title="Log from your wrist" pebble={['emery', 'amount-rapid']}>Insulin or carbs with the buttons: hold to log, with Undo. Kept on the watch while the phone is away.</FeatureTile>
+  <FeatureTile icon="notifications_active" title="Alerts on your wrist" pebble={['emery', 'alert-low']}>From Sukrara where it's open, else as a notification. Or your phone opens Sukrara on the watch, if you want.</FeatureTile>
+  <FeatureTile icon="notifications_off" title="Mute from the watch" pebble={['emery', 'mute-lows']}>Lows, highs or everything, for 15 min to 2 h.</FeatureTile>
+  <FeatureTile icon="dia_pump" title="Your pump on your wrist" pebble={['emery', 'hills-pump']}>Active insulin and what the pump is doing.</FeatureTile>
+  <FeatureTile icon="widgets" title="On other makers' watch faces">A plugin gives your glucose, its trend and its time to faces that show readings from plugins. With Pebble's own app.</FeatureTile>
+  <FeatureTile icon="privacy" title="Can't go online">The watch faces and the app ask for no internet, location or health data: they talk only to Sukrara on your phone.</FeatureTile>
+  <FeatureTile icon="smartphone" title="With Gravel or Pebble's app"><OnPebble has="pebbleApp"><Fragment slot="before">Sukrara's faces and app work with Gravel, from F-Droid; with Pebble's own app, only the plugin and alerts as notifications for now.</Fragment>On the same Android phone as Sukrara. Not with an iPhone.</OnPebble></FeatureTile>
+</FeatureGrid>
+
+[See them on each watch, and how to get them](/pebble/)
 
 ## Private and dependable
 
@@ -217,4 +242,19 @@ import guide from '@repo/contracts/guide/guide.json';
   <FeatureTile icon="public" title="English and Spanish">With your clock and number format.</FeatureTile>
 </FeatureGrid>
 
-Sukrara for iPhone is in development.
+## iPhone
+
+**Testing by invitation only through TestFlight.** Requires iOS 26.1 or later.
+
+<FeatureGrid>
+  <FeatureTile icon="smartphone" title="FreeStyle Libre 3">Scan a new sensor or one you already wear. The iPhone receives readings over Bluetooth even while locked. It can't yet take over sensors started with Libre by Abbott 1.4 or later.</FeatureTile>
+  <FeatureTile icon="widgets" title="Glucose at a glance">Home Screen and Lock Screen widgets and a Live Activity. In Edit Widget, you can switch from the iOS background to Sukrara’s own.</FeatureTile>
+  <FeatureTile icon="settings" title="Alarms in silent mode">Allow alarms. During setup, choose Ring Like an Alarm for lows and turn on High too. Change either later in Settings › Alerts.</FeatureTile>
+  <FeatureTile icon="cloud" title="LibreView">Confirm each dose when you log it. To send readings and doses, choose what to share and sign in under Settings › Share with Apps › LibreView. Turn uploads off there too.</FeatureTile>
+</FeatureGrid>
+
+**Before scanning**, set up an independent second alarm. While Sukrara reads the sensor, the Libre app gets no readings and gives no alarms. We haven't yet tested a whole night with the iPhone locked.
+
+In TestFlight, open Sukrara and turn off automatic updates. After each update nothing rings until you open Sukrara. Each build stops working 90 days after upload.
+
+This test leaves out the Apple Watch app, Apple Health, NFC pen reading and asking Siri for glucose. [What data is sent and how to stop it](/privacy/#sukrara-for-iphone).

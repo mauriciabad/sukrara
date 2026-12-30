@@ -23,7 +23,7 @@ var AppInput = (function () {
 
   function fromWatch(x) {
     var d = {
-      g: x.g, age: x.age, readAt: x.readAt, readyAt: x.readyAt, unit: x.unit, clock: x.clock, clockH: x.clockH,
+      g: x.g, age: x.age, old: x.old, readAt: x.readAt, readyAt: x.readyAt, unit: x.unit, clock: x.clock, clockH: x.clockH,
       sensorDays: x.sensorDays, sensorState: x.sensorState === 'warmup' ? 'warmup' : 'ok', order: x.order, lang: 'en',
       update: x.update || null
     };
@@ -55,7 +55,12 @@ var AppInput = (function () {
     // the screen's own words and state as the watch drew them (x.x: the case loader's, for app.js's hooks)
     var cfg = Object.assign({ screen: x.screen, hours: x.hours, dist: x.side, period: x.days + 'd' }, x.cfg || {}, x.x || {});
     if (cfg.side === 'all') delete cfg.side; // Mute all: app.js has no side
-    if (typeof cfg.ring === 'number') cfg.ring = '#' + cfg.ring.toString(16).padStart(6, '0'); // the alert's colour
+    // the colours the watch says as numbers: the alert's, those of what waits for the phone
+    function hex(c) { return typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c; }
+    if (cfg.ring) cfg.ring = hex(cfg.ring);
+    if (cfg.lineCol !== undefined) cfg.lineCol = hex(cfg.lineCol);
+    if (cfg.wait) cfg.wait.col = hex(cfg.wait.col);
+    if (cfg.screen === 'waitList') cfg.rows.forEach(function (r) { r[1] = hex(r[1]); });
     d.lastBy = {};
     (x.rows || []).forEach(function (r) {
       if (r[0] === 'muted') { cfg.muted = true; cfg.mutedRow = [r[1], r[2] || '']; } else if (r[0] !== 'mute') d.lastBy[r[0]] = r[2] || '';

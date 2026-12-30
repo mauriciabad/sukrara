@@ -23,6 +23,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.Volatile
 
 /** A Tidepool session (SecureStore `tidepool`, never anywhere else): the session token and the account's user id. */
 @Serializable

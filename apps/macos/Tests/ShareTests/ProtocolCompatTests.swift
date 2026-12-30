@@ -72,23 +72,29 @@ import Testing
         let want = (expected["readings"] as! [[Any]]).map { row in row.map { JSONNumber.double($0) } }
         #expect(gotReadings == want, "\(name)")
 
-        if let s = expected["sensor"] as? [String: Int] {
-            #expect(await h.stores.sensor.load() == WearerSensor(start: s["ss"]!, end: s["se"]!, warmupEnd: s["sw"]!))
-        } else {
-            #expect(await h.stores.sensor.load() == nil, "\(name)")
+        // they come with the same messages as the readings, some after them: each waited for as those are
+        let wantSensor = (expected["sensor"] as? [String: Int]).map {
+            WearerSensor(start: $0["ss"]!, end: $0["se"]!, warmupEnd: $0["sw"]!)
         }
+        _ = await eventually { await h.stores.sensor.load() == wantSensor }
+        #expect(await h.stores.sensor.load() == wantSensor, "\(name)")
 
-        let log = try await h.stores.treatments.load()
-        let gotTreatments = log.entries.values.map(\.treatment).sorted { $0.id < $1.id }.map {
-            JSONText.encode(["id": $0.id, "k": $0.k.rawValue, "a": $0.a, "u": $0.u, "o": $0.o.rawValue, "del": $0.del])
-        }
         let wantTreatments = (expected["treatments"] as! [[String: Any]]).map {
             JSONText.encode($0.merging(["a": JSONNumber.double($0["a"]) ?? 0]) { $1 })
         }
-        #expect(gotTreatments == wantTreatments, "\(name)")
+        let gotTreatments: @Sendable () async throws -> [String] = {
+            try await h.stores.treatments.load().entries.values.map(\.treatment).sorted { $0.id < $1.id }.map {
+                JSONText.encode([
+                    "id": $0.id, "k": $0.k.rawValue, "a": $0.a, "u": $0.u, "o": $0.o.rawValue, "del": $0.del,
+                ])
+            }
+        }
+        _ = await eventually { (try? await gotTreatments()) == wantTreatments }
+        #expect(try await gotTreatments() == wantTreatments, "\(name)")
 
-        let settings = await h.stores.settings.load()
-        #expect(settings?.u == (expected["settings"] as? [String: Any])?["u"] as? Int, "\(name)")
+        let wantSettings = (expected["settings"] as? [String: Any])?["u"] as? Int
+        _ = await eventually { await h.stores.settings.load()?.u == wantSettings }
+        #expect(await h.stores.settings.load()?.u == wantSettings, "\(name)")
         if saved.status == .active {
             #expect(await h.runtime.isFollowing, "\(name): still following")
         }

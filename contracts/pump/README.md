@@ -102,6 +102,13 @@ Day 0 is the day it went in; a day starts when THE night window ends (`alerts.ni
 changes nothing). Days left = the type's days − the days since: "3d" … "0d" (warning) on the due day, then "−1d",
 "−2d" (error). The minus is U+2212. The due day (its next change) = day 0 + the type's days, a local date.
 
+## The log a card is given
+
+The set she wears (`cases/sets.json` `site`) was logged days ago and insulin's time left counts a week of her boluses, so every
+place that shows them (the app, widgets, notifications, the lock screen, the car, a watch) gets **the last 31 days** of the log at
+least, however few hours its chart shows. A shorter one isn't a detail left out but another answer: with a day of it, Android's
+widgets went back to the set before ("−5d" beside the app's "5d", #443) and the reservoir seemed to last longer.
+
 ## Time left
 
 - **Insulin** = the sooner of units ÷ her average daily dose and the reservoir's or cartridge's own life (`ownEnd`);

@@ -3,28 +3,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// What must be known of this version, as long as it is in use. With a sensor, before it is scanned: a scan takes the
-/// glucose, and with it the alerts, from the other phone, until that one follows this iPhone.
+/// A stored LibreView account can let the first scan take a running sensor immediately.
 struct EarlyVersionSection: View {
     let readsSensor: Bool
 
     var body: some View {
         Section {
-            Label {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Early version").font(.headline)
-                    if readsSensor {
-                        Text(
-                            "Once this iPhone reads your sensor, your other phone can't ring for a low unless it follows you. Before the night, share with it, or scan the sensor with it again."
-                        )
-                    } else {
-                        Text("It is new, and an alert can still fail. Keep your other alarm on too.")
-                    }
-                }
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            if readsSensor {
+                Label(
+                    "While Sukrara reads your sensor, the Libre app gets no readings and gives no alarms.",
+                    systemImage: "sensor.tag.radiowaves.forward")
             }
-            .accessibilityElement(children: .combine)
+            Label(
+                "We haven't tested a whole night with the iPhone locked. Keep a second alarm that works independently of Sukrara.",
+                systemImage: "moon")
+            Label(
+                "After every update, no alarms will ring until you open Sukrara. In TestFlight, open Sukrara and turn off Automatic Updates under App Information.",
+                systemImage: "arrow.triangle.2.circlepath")
+            Label(
+                "Each TestFlight build stops working 90 days after upload. Check the expiry date in TestFlight.",
+                systemImage: "calendar")
+        } header: {
+            Text("Before You Test")
         }
+        .font(.subheadline)
     }
 }

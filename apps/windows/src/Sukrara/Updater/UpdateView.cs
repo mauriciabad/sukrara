@@ -66,6 +66,14 @@ sealed record UpdateView(string Title, string Text, double? Progress, FeedItem? 
             [Closes(L10n.T("Later"))]),
         UpdateStep.Restarting { Version: var version } => new(
             L10n.F($"Installing Sukrara {version}"), L10n.T("Sukrara comes back in a few seconds."), Endless, null, []),
+        UpdateStep.InTheStore { Version: var version, Alerting: var alerting } => new(
+            version is null ? L10n.T("A new version of Sukrara is available") : L10n.F($"Sukrara {version} is available"),
+            alerting ? L10n.T("There is an alert now. You can close Sukrara once it's over: this window says when.")
+                : L10n.T("The Microsoft Store can't update Sukrara while it's open. “Close and update” closes it and opens its page in the Store: press Update there, and then Open. Until then this PC gives no alerts."),
+            alerting ? Endless : null, null,
+            alerting ? [Closes(L10n.T("Later"))]
+                : [new(L10n.T("Close and update"), UpdateAnswer.Restart), Closes(L10n.T("Later"))]),
+        UpdateStep.Leaving => new(L10n.T("Opening the Microsoft Store"), "", Endless, null, []),
         UpdateStep.Failed { Why: var why } => Failed(why, current),
         UpdateStep.NotInPlace { Version: var version } => new(
             L10n.F($"Sukrara {version} isn't installed"),
@@ -106,6 +114,12 @@ sealed record UpdateView(string Title, string Text, double? Progress, FeedItem? 
                 L10n.T("This copy can't update itself"),
                 L10n.T("It isn't where Sukrara's installer puts it. Install the new version from the website: your readings and settings are kept."),
                 [download, close]),
+            UpdateFailure.NoStore => (
+                L10n.T("Can't check for updates"),
+                L10n.T("The Microsoft Store doesn't answer. Check the internet connection."), [again, close]),
+            UpdateFailure.NoStorePage => (
+                L10n.T("The Microsoft Store didn't open"),
+                L10n.T("Open it from the Start menu. To update Sukrara there, close Sukrara first."), [again, close]),
             _ => (
                 L10n.T("Sukrara can't restart by itself"),
                 L10n.T("The update is ready, but Windows didn't open what puts it in place. Install it from the website instead."),

@@ -25,7 +25,7 @@ struct ChangeSourceFlow: View {
 
     init(start: Start, path: [StartStep] = []) {
         self.start = start
-        self.path = start == .sensor ? [.sensor(.scan(atOnce: true))] : path
+        self.path = start == .sensor ? [.sensor(.scan)] : path
     }
 
     var body: some View {
@@ -76,14 +76,16 @@ struct ChangeSourceFlow: View {
         switch step {
         case .whereFrom: WhereFromPage(chosen: scan)
         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $path)
+        case .findNearby(let whose): FindNearbyPage(whose: whose)
         case .scanCode(let whose): ScanCodePage(whose: whose, path: $path)
         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
         case .openedInvite: OpenedInvitePage()
+        case .account(.lanJuggluco, let whose): JugglucoPage(whose: whose) { dismiss() }
         case .account(let kind, let whose): AccountPage(kind: kind, whose: whose) { dismiss() }
         case .permissions:
             PermissionsPage(
-                refused: { path.append(.permissionsOff) }, goOn: { path.append(.sensor(.scan(atOnce: true))) })
-        case .permissionsOff: PermissionsOffPage { path.append(.sensor(.scan(atOnce: true))) }
+                refused: { path.append(.permissionsOff) }, goOn: { path.append(.sensor(.scan)) })
+        case .permissionsOff: PermissionsOffPage { path.append(.sensor(.scan)) }
         case .sensor(let step):
             SensorStepPage(step: step) { answer in
                 switch answer {
@@ -93,7 +95,7 @@ struct ChangeSourceFlow: View {
                 }
             }
         // only the first start asks these
-        case .silentLow, .levels: EmptyView()
+        case .silentLow, .levels, .place: EmptyView()
         }
     }
 
@@ -103,7 +105,7 @@ struct ChangeSourceFlow: View {
         if isPaired {
             dismiss()
         } else {
-            path.append(model.phone.bluetooth == .notAsked ? .permissions : .sensor(.scan(atOnce: true)))
+            path.append(model.phone.bluetooth == .notAsked ? .permissions : .sensor(.scan))
         }
     }
 }

@@ -38,14 +38,19 @@ object QuickTreatmentIntents {
 
     /**
      * Opened to log a treatment, so on that side: home's *Eat carbs* / *Take insulin*, a pen read's *Add treatment*, the
-     * kept draft's notification (an alert's *Treatment* is [alertKind]).
+     * kept draft's notification, the icon's *Say treatment* (an alert's *Treatment* is [alertKind]).
      */
     internal fun forTreatment(intent: Intent?): Boolean =
         intent != null &&
             (
-                intent.getBooleanExtra(NavTargets.EXTRA_TREATMENT, false) || intent.hasExtra(NavTargets.EXTRA_AT) ||
+                listens(intent) || intent.getBooleanExtra(NavTargets.EXTRA_TREATMENT, false) || intent.hasExtra(NavTargets.EXTRA_AT) ||
                     intent.getStringExtra(EXTRA_SOURCE) == QuickSource.Draft.name
             )
+
+    /** The app icon's *Say treatment*: it listens as soon as the dialog is there (res/xml/shortcuts.xml says the same). */
+    internal const val EXTRA_LISTEN = "app.mauri.sukrara.extra.LISTEN"
+
+    internal fun listens(intent: Intent?): Boolean = intent?.getBooleanExtra(EXTRA_LISTEN, false) == true
 
     /** *Add infusion set* over the dialog, which waits under it (`:app`; the sets' pages are Settings'). */
     internal fun addSet(context: Context): Intent = Intent().setClassName(context.packageName, NavTargets.ADD_SET_ACTIVITY)

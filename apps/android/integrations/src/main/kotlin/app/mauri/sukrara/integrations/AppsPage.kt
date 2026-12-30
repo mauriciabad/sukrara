@@ -35,6 +35,10 @@ import app.mauri.sukrara.integrations.localserver.ServerReaders
 import app.mauri.sukrara.integrations.localserver.XdripState
 import app.mauri.sukrara.integrations.localserver.nsApiStatusText
 import app.mauri.sukrara.integrations.localserver.xdripRowSummary
+import app.mauri.sukrara.integrations.pebble.PebbleStatus
+import app.mauri.sukrara.integrations.pebble.PebbleUi
+import app.mauri.sukrara.integrations.pebble.isProblem
+import app.mauri.sukrara.integrations.pebble.pebbleStatusText
 import app.mauri.sukrara.integrations.tidepool.tidepoolStatusText
 import app.mauri.sukrara.integrations.ui.uploadStatusText
 import app.mauri.sukrara.integrations.upload.UploadStatus
@@ -72,6 +76,8 @@ data class AppsUi(
     val history: ImportState = ImportState.Idle,
     /** Sukrara's Garmin link (the face). */
     val aura: GarminLinkState = GarminLinkState(),
+    /** Sukrara on a Pebble; null = this build doesn't have its page. */
+    val pebble: PebbleUi? = null,
 )
 
 class AppsActions(
@@ -82,6 +88,7 @@ class AppsActions(
     val openBroadcasts: () -> Unit = {},
     val openHealthConnect: () -> Unit = {},
     val openGarmin: () -> Unit = {},
+    val openPebble: () -> Unit = {},
     val openXdrip: () -> Unit = {},
 )
 
@@ -116,7 +123,10 @@ class AppsViewModel(
             ) { (api, tp), bc, bs, hc, (h, a) -> Others(api, tp, bc.apps.size, bs, hc, h, a) },
         ) { (w, x), r, ns, lv, o ->
             AppsUi(w, x, r, ns.status, lv.status, o.api, o.tidepool, o.broadcastApps, o.broadcasts, o.health, o.history, o.aura)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.combine(
+            combine(module.pebbleShown, module.pebble.state, module.pebblePlugin.state) { on, l, p -> if (on) PebbleUi(l, p) else null },
+        ) { ui, pebble -> ui.copy(pebble = pebble) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         val app = context.applicationContext
@@ -135,6 +145,7 @@ fun AppsPage(
     openBroadcasts: () -> Unit,
     openHealthConnect: () -> Unit,
     openGarmin: () -> Unit,
+    openPebble: () -> Unit,
     openXdrip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -151,6 +162,7 @@ fun AppsPage(
                 openBroadcasts,
                 openHealthConnect,
                 openGarmin,
+                openPebble,
                 openXdrip,
             ),
             modifier,
@@ -159,7 +171,7 @@ fun AppsPage(
 }
 
 /**
- * Settings › Share with apps: LibreView and Tidepool, the Nightscout upload (wearer), *Garmin* under *Watches* (its own
+ * Settings › Share with apps: LibreView and Tidepool, the Nightscout upload (wearer), *Garmin* and *Pebble* under *Watches* (each its own
  * page), and the apps on this phone (broadcasts, Health Connect, and the two local servers, Nightscout API and xDrip+
  * server, each on its own page). Every row that stands for another app or service shows that app's icon ([ServiceIcon] /
  * [ServiceIcon]), as the PoC did. Export data and Import history are on Settings › Import and export ([DataFileRows]).
@@ -207,6 +219,16 @@ fun AppsContent(
             leading = { ServiceIcon(Service.Garmin) },
             warning = garmin.isProblem(),
         )
+        ui.pebble?.let {
+            val pebble = PebbleStatus.of(it)
+            NavigationRow(
+                stringResource(R.string.in_pebble_title),
+                actions.openPebble,
+                summary = pebbleStatusText(pebble, now),
+                leading = { ServiceIcon(Service.Pebble) },
+                warning = pebble.isProblem(),
+            )
+        }
     }
     SettingsGroup(title = stringResource(R.string.in_apps_phone_group)) {
         if (ui.wearer) {

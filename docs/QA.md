@@ -224,7 +224,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       with its arrow, never *138 …*; a decimal that can't fit a third drops a ring instead.
 - [ ] Settings › Alerts › *Separate alert notifications* (its icon a bell with a plus): on →
       a separate alert beside the glucose notification (ids 1000+), which carries no alert; its summary suggests it with
-      a watch app installed. Real watch (when one is paired): the separate alert buzzes the watch.
+      a watch app installed (Pebble: Q8b). Real watch (when one is paired): the separate alert buzzes the watch.
 
 ## Q5b Root status bar in a full row
 
@@ -340,6 +340,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       over a bright and a dark wallpaper, *Show menu bar background*, Increase Contrast, Reduce Transparency, a second
       display; VoiceOver reads the same sentence in every style. Synthetic: `sukrara-snap shell <dir>` →
       `menubar-style-*.png`.
+- [ ] Assistants (docs/69), on an installed build: Settings › Assistants names whose glucose it is; off, *Connect…* is greyed and says why. On:
+      Claude › *Connect…* → *Install* in Claude → "how is my glucose?" gives the menu bar's value, its age and whose it is; ChatGPT › *Connect…* (App Store version: *Allow* works with nothing chosen in the folder panel) → quit and open
+      it → the same in a Work or Codex task on this Mac (note whether a plain chat has it too), and "how was my night?" matches the Glucose Report's kind of numbers. The row says *Last asked*. *Disconnect* → the next question fails, without a glucose; *Undo* → it works again. Choose another source → the switch is off and says whose glucose it is now. Quit Sukrara and ask: it
+      says Sukrara isn't open. ⌘ Space, "Glucose now", also in Spanish ("Glucosa ahora"); the Shortcuts app lists the three. Locked: with a shortcut that asks *Glucose now*, `sleep 20; shortcuts run "<its name>"` in Terminal and lock the screen at once: no glucose is said, shown or in Terminal until the Mac is unlocked. The App Store version the same (TestFlight).
 - [ ] Read Glucose Aloud (#159): ⌃⇧⌘G in another app says the menu bar value's sentence in the Mac's language (also
       in Spanish); again while it speaks stops it; with VoiceOver on, VoiceOver says it in its own voice; the status
       item's right-click menu has *Read Glucose Aloud ⌃⇧⌘G* first; VoiceOver on the value → VO-Command-Space → *Read
@@ -351,6 +355,16 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       in the login keychain. *Stop following* → relaunch → still not following. The web invite link clicked in Safari,
       Mail or Messages (once the site serves `/.well-known/apple-app-site-association`) opens the Follow step with
       *Follow* / *Cancel*, never following by itself; while launching, it waits for the launch.
+- [ ] Say a treatment (#200; only a build installed with `tools/install.sh mac` opens the microphone): *Add Treatment* → the microphone. First time → macOS asks (in
+      Spanish with the Mac in Spanish); *Don't Allow* → *Sukrara can't use the microphone* → *Open System Settings…*. *Registra 18 de insulina lenta y 4 de rápida* →
+      18 long, 4 rapid, tinted, and nothing in the log until *Save*. Then: *ay perdón, 9 de rápida*; *no, 18 de lenta* over 18 rapid; *6 de rápida hace 20 minutos*; *18 de lenta,
+      guárdalo* says that nothing is saved yet; *me pongo 6?* and *6 de rápida y 18* fill in nothing and say why; a brand name; *cuatro y media*; the same in Catalan (its download first) and English; a kitchen with the radio on. Return while still speaking saves
+      nothing that wasn't on screen. macOS's orange mark goes out 3 s after the last word, with Escape, a typed digit, the window closed, minimized or covered. Earphones taken out
+      while it listens. AirPods connected and chosen as the microphone: music goes on in full quality while it listens (the Mac's own microphone hears), and a test alert (Settings › Alerts) that
+      begins meanwhile sounds as loud as without it and ends the listening; the same with the lid closed, where the AirPods' microphone is used. VoiceOver is silent while it listens and then reads the amounts. macOS 15: the button is dimmed and says
+      why. Synthetic: `sukrara-snap windows` → `treatment-voice-*.png`.
+- [ ] Say *lenta veintidós* slowly, with the radio on and without: with the radio it may take 6 s to end, and the amount is marked (*… may have been cut off*); in a quiet room it ends 3 s after the
+      last word, without a mark.
 - [ ] QR scanner (#172; only a build installed with `tools/install.sh mac` may open the camera, a dev run shows the
       made-up feed): the Follow step's *Scan QR Code…* and Settings › Source › *Scan QR Code…*. First time →
       *Allow Camera* → macOS asks (in Spanish with the Mac in Spanish) → the live picture, mirrored; the phone's Share ›
@@ -434,6 +448,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
       reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
       / *16*.
+- [ ] Another app listens (#431; a real phone, a text dictated to a note): `ALERTS --es kinds low` as the first alert after Sukrara started,
+      a second one, and one with a sound for the low picked in Android's settings: `logcat -s SukraraDebug` says `SUKRARA` 3 to 5 s later,
+      heard once. Nobody listens: `ANDROID` and heard once each time, also with a picked sound shorter than a second, *Default notification
+      sound* (Android's settings) and *System sound* (Sukrara's). Once on a Samsung and once on a Xiaomi. With Android's *Vibrate only when
+      unlocked* on and the phone in use, dictating: `SUKRARA`, heard once (the emulator's Android 16 and 17 sound all the same).
+- [ ] *System sound* (#433): chosen for all alerts, then for one: *Play sound* and *Send a test alert* play the phone's notification sound,
+      and an alert does, once. The same after another phone notification sound was chosen in Android's settings, and with that one at *None*: Sukrara's own.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
@@ -485,6 +506,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`mSoundNotificationKey` = an alert's id, 1001 or up; never *Sensor ready*'s). In
       the shade *High glucose* never inside a bundle with *Sensor ready*; a real alert (`SYNTHETIC --ei cycle 135`) is
       removed with its group's summary once the curve is back in range (`--ei cycle 0`).
+- [ ] Two alerts in one moment (#427; emulator, the phone locked, its screen off): *No data* up (`SYNTHETIC --ei level 110 --ez frozen true`,
+      then the clock 40 min on), then `SYNTHETIC --ei level 45`: the page opens, and `dumpsys notification` lists 1001 beside the summary
+      1000 for the ring's 10 s. The same with *Separate alert notifications* on: 1001 stays up. Back in range (`--ei level 110`): neither
+      1000 nor any alert is left. `logcat -b events -s notification_cancel` never gives an alert the reason 12 (its group's summary was removed).
 - [ ] What stays on screen (#195, emulator, `SYNTHETIC --ei cycle 135`, a slow low): the alert's value follows the
       card without sound with every change of the value (`dumpsys notification --noredact`: the level alert's
       `android.text` matches the glucose notification's value, no new `mSoundNotificationKey`); stop the readings (`SYNTHETIC
@@ -616,6 +641,12 @@ a tap on it opens its dialog.
       is still there. Delete the file, *Save* → *Changed: …*.
 - [ ] A damaged history: force stop, write random bytes over some pages in the middle of `databases/sukrara.db` (its `-wal`
       deleted), open: *Some saved data was damaged* → Review says how many entries came back; the older days are there.
+- [ ] The same with the copy shut: after the damage is found, force stop, `chmod 000 databases/sukrara.db.corrupt-*-owed`, open: the
+      older days are missing; `chmod 600` it → they are back within 5 minutes, or at once at the next start.
+- [ ] The same on a phone that follows, *Stop following* with *Keep it* while the copy is shut, then `chmod 600`: the days they had sent are
+      back, and their entries can be neither edited nor deleted.
+- [ ] A damaged version number: force stop, `printf '\x5a' | dd of=databases/sukrara.db bs=1 seek=63 conv=notrunc`, open: *Some saved data
+      was damaged*, and every day and entry is there.
 - [ ] The same, then Settings › Source → someone else's right after opening: nothing of the first person comes back, also after a
       restart; `databases/` has no `.corrupt-` file.
 - [ ] Stop the service (`am stopservice`, root) with Sukrara in the background, open it from Recents: the service runs at once.
@@ -628,6 +659,23 @@ a tap on it opens its dialog.
       values('minimed',946684800,'suspended','low')"`: opens at once, memory stays low.
 - [ ] `adb shell am crash app.mauri.sukrara`: monitoring is back by itself within a minute; `files/crash/crash-*.txt`
       (device-protected) has the crash.
+
+## Q8b Alerts on a Pebble
+
+A Pebble paired with Pebble's own app or Gravel, that app with *notification access* and its default settings; no Wear OS or Samsung watch app on
+the phone. A follower or synthetic data, never a made-up low on a phone somebody relies on.
+
+- [ ] Settings › Alerts: *Separate alert notifications* says "A watch app is on this phone: turn this on so your watch gets the alerts"; turned on, a
+      test alert reaches the watch.
+- [ ] A low of 20 minutes that moves (*Low* repeats every 5 min): the watch buzzes once for each ring of the phone and has one *Low* only; in
+      between, the phone's notification follows the glucose and the watch doesn't buzz. Count both. The same on a flat low.
+- [ ] On the watch: *Mute 30 min*, *Mute 1 h* and *Remind less*, none of which offers "Ok, Yes, No". *Mute 30 min*: the watch says "Muted", the alert
+      leaves it without another buzz, and *Lows muted* with **Unmute** is on the phone. *Dismiss*: gone on the phone too, back at the next ring.
+- [ ] Back in range, muted on the phone, swiped away on the phone: each takes it off the watch.
+- [ ] Out of reach over a ring, then back: the next ring arrives.
+- [ ] The same with Gadgetbridge (any watch), the phone's screen off (with it on Gadgetbridge sends nothing, unless told to): one buzz for each ring.
+- [ ] Two alerts on one reading (*Low* and *Falling fast*), a few times: both are up on the phone and on the watch.
+- [ ] A Wear OS watch, when one is paired: does an alert posted again with `FLAG_LOCAL_ONLY` stay on it? (docs/36 §15.3)
 
 ## Q9 Translations
 
@@ -757,6 +805,9 @@ over nothing:
       `adb logcat -s Sukrara.nfc Sukrara.direct` shows the patch info and the pairing. A Libre 1 / 2 / 2 Plus (or any
       other NfcV tag) shows *Libre 2 sensors aren't supported* / *Not supported*, and logcat shows
       `Libre 1/2 chip: not supported, nothing sent` with no command lines.
+- [ ] The sensor scanned again after *No data* rang (#416; by hand only if it happens, the rule itself is `NoDataAfterChangeTest`): it goes from
+      the shade at the scan without a sound, and comes 20 min after the scan if the sensor stays silent, not at its hour. Muted before
+      the scan it stays muted.
 - [ ] A new Libre 3 without a known LibreView receiver ID: *Sign in to LibreView*, nothing sent; after the
       sign-in the next tap starts it (logcat `patch info … state=1`, then the pairing).
 - [ ] Issue #177, one LibreView account (emulator, a throwaway LibreView account, never the owner's): sign in once
@@ -1269,6 +1320,54 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 - [ ] LibreView / Nightscout / Tidepool / CSV / graph / insulin mute: `a` only; CSV column 23 *Primed Insulin*.
 - [ ] Spanish: *pluma*, *purgado*, amounts `8.5u`.
 
+## Q42 Say a treatment (Android)
+
+FEATURES.md *Say a treatment (Android)*. So far it was only measured on an emulator with synthetic voices. On a real phone, with real people. **End each try with *Cancel***: a
+made-up dose saved on somebody's phone quiets real alerts. Write down the phone, its Android, and the name the options give the speech service. No picture of a real log goes in the
+repository; the numbers go into [the evidence](evidence/69-assistants/google-android.md#the-microphone-on-android-measured).
+
+- [ ] **Real voices** (docs/69, proof 1): three people, 60 sentences each in Spanish and in Catalan, half in a quiet room, half in a kitchen with the extractor on; Spanish on the
+      phone and through Google, Catalan through Google. Count the wrong **amounts** and the wrong **kinds** apart, and how many of those the form marked. *Rápida* and *lenta*, *dos* and
+      *doce*, *seis* and *dieciséis*, *cuatro y media*.
+- [ ] **A pause**: *6 de rápida*, two seconds, *y 18 de lenta*. If only the 6 is there the form asks *¿Algo más?*; tap, say the rest: both stand. In Catalan, in the kitchen with the extractor on and plates about: right
+      sentences end in 3 to 4 s and without a mark. With the radio on it may take 6 s and mark the last amount.
+- [ ] The first time: a tap opens the options and Android asks nothing; *Back*, and the form is as it was. *Speak*: Android asks. Refuse: *Sukrara isn't allowed to use the
+      microphone*. *Android settings* ends the form; allow it, open the form again: what was typed is there as a kept draft, and a tap listens. Take the permission away in Android's settings: the next tap opens the options.
+- [ ] *Download*: a phone without the language. Android's dialog: its size; refuse it, then accept it. On mobile data: *only on Wi-Fi*. On Wi-Fi *Download* turns into *Speak*
+      with the options open.
+- [ ] The label while it listens says who really hears: choose the other one in the options and leave with *Back*, then listen. The same with the language.
+- [ ] **Over the lock screen** (notification, widget, tile): permission already given: it listens; the ring on *Cancel* is away, starts anew once the form is filled in, and
+      goes on where it was after a silence. Permission not given: *Speak* asks to unlock first. Leave a filled form until the time is over: nothing in the log, and the notification
+      offers the draft.
+- [ ] **TalkBack**, without headphones: silent while it listens, the haptic says when to speak, then one sentence with what was filled in, what was heard and what needs a look. With headphones:
+      does its voice get into the sentence? Back, *Stop listening*, the options and the greyed reasons all by touch exploration. Where its focus is once
+      the microphone has moved into the box, and back.
+- [ ] **Aeroplane mode**: with Google, *No connection to Google*, and the form as it was. On this phone: it hears as always. The network lost in the middle of a sentence: nothing filled in.
+- [ ] **Android's own microphone switch off** (Quick Settings › *Mic access*): what the person sees, Android's question or *Nothing was heard*. Write it down.
+- [ ] **Earphones**, wired and Bluetooth: which microphone hears; a sentence comes in whole from the first word, after the haptic.
+- [ ] A call, a voice recorder or music at the same time: the call isn't disturbed, the words come or the form says why not.
+- [ ] **A low while it listens** (docs/15, *Has it rung?*; measured on emulators with Android 14 and 16, nobody has heard it on a phone yet). Set *Low* above
+      your glucose, open the form, tap the microphone, talk until the next reading. The alert sounds as loud and as soon as without the microphone, the form
+      says *An alert stopped the microphone…*, the microphone is back after about 5 s. The diagnostic log says `low: rang`; *rang with Sukrara's own player: Android played nothing* means
+      that the microphone didn't give way in time. What only a phone can show:
+  - [ ] A phone whose speech service isn't Google's (a Samsung): `adb shell dumpsys audio` while it listens: who has the audio focus, and whether it is
+        `GAIN_TRANSIENT_EXCLUSIVE`.
+  - [ ] Bluetooth headphones on: whether they change to call mode, and that the alert comes out of the phone too.
+  - [ ] Whether the alert is as loud as ever, and whether speaking again then, with the alert still sounding, turns it down or gets it into the words.
+  - [ ] Over the lock screen, with the phone in the hand: the sound, then the alarm's page; then *Treatment not saved*, without the words.
+  - [ ] TalkBack on: the reason is read after the alert's sound, not under it.
+  - [ ] A low at notification volume as the first alert after Sukrara was started again (*Force stop*, open it), while the form listens through Google: it sounds. The
+        same with a sound for *Low* chosen in Android's settings, and with *Vibrate only when unlocked* on (then it may only vibrate). The recogniser's own beep
+        must not pass for the alert (#431).
+- [ ] When the microphone is back, with the alert still up: say what you ate. Whether the rest of the alert's sound goes down as it starts to listen, and what of it gets into the words.
+- [ ] Home button, screen off, another app over it, turning the phone: the green dot goes at once, nothing is filled in afterwards.
+- [ ] **A phone without Google** (GrapheneOS): the microphone is greyed and says why. With another recogniser installed and chosen in Android's settings: its own name, and whether
+      it may use the internet.
+- [ ] A phone whose speech service isn't Google's (a Samsung): its name in the options; Spanish; Catalan: *Couldn't listen* or the options, never a wrong amount.
+- [ ] The icon's *Add by voice*: the first time the options, later it listens; dragged to the home screen; from TalkBack's *Actions* on the icon.
+- [ ] Spanish and English, dark, the largest text, a small phone, *Remove animations*.
+- [ ] *6 de rápida, guárdalo*: *Aún no está guardado. Pulsa Guardar.*, and nothing in the log. *He cenado 60 gramos a las 9* before 9 in the morning: *Ayer 21:00*.
+
 ## Q22 Follower over a local relay
 
 Two emulators with fresh debug installs (`medium_phone` wearer, `small_phone` follower; never a physical device) and
@@ -1716,6 +1815,45 @@ watch; the watch shows the real value: check it against the phone, never photogr
 - [ ] Waiting for your phone: a fresh install with no payload (Simulation › Delete app storage, no fake phone): the
       glance and the app say *Waiting for your phone*, START opens nothing but *Open on phone* (→ *Look at your phone*,
       5 s), the Log complication opens the same page; start `fake_phone.py`: page 1 replaces it within seconds.
+- [ ] **Closed: no Garmin watch gets a key** (#429; every phone version until the one that opens it). With the new watch app log 5 g of carbs, the phone near and unlocked:
+      *5g not logged yet* stays, its page says *Log it on your phone: can't be sent yet* with *Send now* greyed, and the phone has nothing of it after two readings, nor *Not
+      logged from your watch*. *Mute alerts*: *Not muted yet*, gone 10 minutes later, and the phone's alerts never went quiet. *Undo* takes the 5 g away.
+- [ ] **What you log and mute reaches the phone** (#429; a phone version that gives the watch its key: none is out yet; a real phone and watch, `adb logcat -s
+      Sukrara.Garmin` beside them). Only a real pair shows it:
+      - before the update, on the watch: log 1 g of carbs and press *Mute alerts › Until I unmute*; both say *Waiting for the phone*.
+      - **5 g logged on the watch before the update** (the owner's own, 26 December, about 11 am; both apps from before): install the new watch app first. Page 1 says *5g not logged
+        yet* over the glucose; the tap opens *5g carbs · 11:…*, how long it has waited, *Log it on your phone: can't be sent yet*, *Send now* greyed (so it stays with every phone version that gives no key yet). Leave it there and update the phone to the version that gives it. Within a minute of
+        the next reading page 1's line is gone, the watch says *Not logged*, and the phone *Not logged from your watch* with the 5 g at that time. **They must be listed, not logged**: home's list and
+        its graph have none at that time, and active insulin and the quiet after carbs don't change. *Log* there: once, at its own time. (After a day it can only be removed.)
+      - Update the phone alone, and don't touch the watch: within a minute of the next reading the log says *watch entry: When* and
+        *watch mute all: doesn't say when it was pressed, not done*; the watch's *Waiting for the phone* goes; **no alert is muted**
+        (home, the watch's pill); *Not logged from your watch* is up without a sound, and its tap opens the Garmin page with the carbs
+        and their time. *Log* → in home's list at that time, once.
+      - With the new watch app the same, but its *Waiting for the phone* turns into *Not logged* on the glance (high colour, beside the value or instead of
+        the pill), and opening the app says *Not logged*, the carbs with their time and *Log what's missing on your phone*. It stays until a press; then
+        it is gone from the glance too. In Spanish: *No registrado*, *Registra en tu móvil lo que falte*.
+      - A key on its way: remove the new watch app and install it again, open it the moment it is there and log 1 g of carbs: *Logged*, or, when
+        that came before the first message with the key, *Not logged* on the watch and in the phone's list. Never logged and listed both.
+      - Log 1 g of carbs on the watch: *Logged*, and in home's list within seconds; *Undo* takes it away on both. With the phone's
+        Bluetooth off for 15 minutes: *Not logged yet*, then logged at its own time.
+      - **What waits** (SPEC §6.1), the phone's Bluetooth off: log 5 g of carbs. *Not logged yet* with *Send now* and *Undo*; leave it alone for 10 s: page 1, *5g not logged yet* over
+        the value. START: the same words over the list, the first kind selected. UP and START: its page. *Send now*: *Sending*, and back. BACK, Bluetooth on, open it again: it turns into *Logged* by itself,
+        and home has it once, at its own time.
+      - The same with *Undo* instead: *Undone*, no line any more. Bluetooth on: nothing arrives, also 10 minutes later.
+      - On its way: Bluetooth on, Sukrara on the phone force-stopped, log 5 g: *No answer: open Sukrara on your phone*. *Undo*: *Not undone yet* or *Undone*. Open Sukrara: the line goes within 5 minutes, at
+        once with *Send now*, and home has no 5 g (or has had it for a moment; never after the line went).
+      - Two entries and *Mute lows › 30 min* with Bluetooth off: *3 not sent yet*; the list has three rows with their times. The mute's page: *Lows still ring until your phone is near*, *Waits … to …* 10
+        minutes later. *Undo* it: the other two stay. In Spanish: *3 sin enviar*, *Aún sin silenciar*, *Las bajas aún suenan: falta tu móvil*; no word cut.
+      - *Mute alerts* with the watch app from before: *Not sent*. With the new one: *Alerts muted*, the phone's pill too; *Unmute*
+        ends it. With the phone's Bluetooth off: *Not muted yet*; 15 minutes later on again: nothing is muted.
+      - On Garmin's notification of a low, *Mute lows 30m* (the new app): *Lows muted for 30 min* only after the phone did it, with a short
+        buzz, long enough to read before the app closes; with the phone's Bluetooth off, *Waiting for the phone* after 8 s.
+      - Restart the phone, unlock it, log again: *Logged* (the same key).
+      - With the phone's Bluetooth off, *Unmute* on the watch, mute the same alerts on the phone 6 minutes later, Bluetooth on: they stay
+        muted.
+      - With a pen's dose in the log and the phone's Bluetooth off, log the same insulin on the watch and leave the app; Bluetooth on: the
+        glance says *The phone has a question*, and the app asks *Already logged by your pen?* when it opens. *Cancel*: the glance's line
+        goes and nothing is logged.
 - [ ] The app's alert: with the app open, a payload whose `ring` gains a kind (`fake_phone.py --app-case 1`): the
       alert screen comes up with the backlight and a vibration (Simulation shows it), no Garmin notification as well;
       *Treatment* opens the amount on carbs (lows) / rapid (highs); *Remind less* → done with Undo, the button turns to
@@ -2610,13 +2748,36 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
 - [ ] Settings › Readings, Graph, Metrics: a change shows on the page's own card at once and on home; while their settings apply all
       but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
+- [ ] Settings › Apple Health: turned on, Apple's sheet comes; with all three allowed, Health shows Sukrara's glucose once a minute for 30
+      days, the insulin as bolus or basal and the carbs. A treatment changed and one deleted in Sukrara follow there. Off and on again:
+      nothing twice. Locked for ten minutes, unlocked: the minutes are there. Only carbs allowed: the page says what isn't. Nothing
+      allowed: it stays off, and *Open Health* opens Health.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
       Lock Screen's round and rectangular widget, by day, over a light and a dark wallpaper, and with Always On.
+- [ ] The three widgets in every size, over nearly a whole page too, with the Home Screen light, dark, tinted and clear; *Edit Widget*: each choice
+      changes that one alone, and *Same as the App* brings it back. None stays empty overnight (iOS gives them 30 MB).
+- [ ] The Lock Screen's line over the clock and the three wide ones; after 5 minutes without a reading the line says *Was*, the others strike it.
+- [ ] StandBy: the small widgets by day and red in the dark, the Live Activity over the whole screen. In a car or Apple's CarPlay Simulator: the
+      Live Activity on the Dashboard, the small widgets, by day and by night; an old value struck there too; *Live Activities* turned off in the car's
+      Settings hides it.
+- [ ] Settings › Live Activity: each choice shows on the page's card at once, and on the Lock Screen.
 - [ ] Home's graph with one hand: a swipe to yesterday and back, a finger that rests and slides, a tap, two taps, two fingers, the day's
       name and its calendar, *Now*. The phone is felt at a reading, at a limit and, stronger, at a treatment. The page still scrolls from
       the graph and Notification Center still comes down over it. The same while following somebody.
 - [ ] An alert that begins while yesterday shows: the graph is back at now.
+- [ ] A low with the iPhone locked: touch and hold it, *Log Carbs*, 15, *Save Carbs*, without unlocking: *Saved: 15g carbs*, the low goes, and
+      *Undo* there brings it back. At a high *Log Rapid Insulin*, 4: *Save 4u rapid insulin?* first; swiped away, nothing is in the log. The same
+      with Sukrara ended by iOS, and from an Apple Watch that shows the iPhone's notification.
+- [ ] *"Log carbs in Sukrara"*, *"Apunta hidratos en Sukrara"*, locked and not: Siri asks how many grams, says kind and amount back, and saves only after
+      *Yes*; *No* and silence save nothing. *"Log rapid insulin"*, *4.5* the same. *"Undo in Sukrara"* asks for the unlock and says what it took back;
+      corrected in Sukrara before that, it stays, and Siri offers to open it.
+- [ ] Siri, Shortcuts and Spotlight have no *Glucose now*, *Glucose over a period* or *Last treatments* while `SUKRARA_ASKS` is `NO`. Once it is `YES`:
+      *"What's my glucose in Sukrara"*, *"Cuál es mi glucosa en Sukrara"*, locked and with Sukrara ended by iOS: value, trend, age. *"Glucose last night in
+      Sukrara"* and *"Last treatments in Sukrara"* ask for the unlock first.
+- [ ] The controls in Control Center, on the Lock Screen and on the Action button. *Read Glucose Aloud*, locked, in silent mode, with music playing and with
+      Sukrara ended by iOS: it speaks, with the age; a second press stops it. Silent there but not in the open app: iOS wants the `audio` background
+      mode, which was left out until this is seen (docs/62; Apple asks what it is for). *Add Treatment*: Face ID, then the form.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
 - [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 2½ min *What to Do*; the
@@ -2626,6 +2787,12 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
   certificate names the scanned sensor: yes* there tells whose a sensor is before any key. *CBErrorDomain 1* there: iOS refused a pause.
 - [ ] A sensor forgotten here and scanned again an hour later, its other phone still holding it: nothing rings in the second of the
   scan, and No Readings 20 min after it, also with Sukrara asleep.
+- [ ] The same without *Forget*: No Readings has rung, then *Scan Again*. It goes from the Lock Screen at the scan, and the next one comes
+  20 min after the scan, not at its hour. Muted for 2 hours before the scan it stays muted.
+- [ ] Sukrara used and then swiped away in the app switcher: within some seconds a banner without a sound, *Sukrara is closed*; opened again
+  it is gone. Swiped away after an hour in a pocket: nothing at once, No Readings 20 min after the last reading, which says to open it.
+- [ ] Swiped away in the evening and the iPhone left on its charger: does the Sensor Log say in the morning *the iPhone lies idle: iOS gives
+  Sukrara a moment*, and *a reading came in it*? Did readings go on afterwards?
 - [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
   too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
   the yes a silent note says that nothing here warns of a low; it goes with the next scan. Bluetooth off and on instead: the sensor is
@@ -2641,13 +2808,40 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] Settings exported on Android and used on the iPhone, and back: the alert levels shown are the ones that ring; *Put Back* a day later.
 - [ ] The same with somebody following by your settings: the sheet and *Put Back* say that your followers get these alerts too, and their phone
       alerts by them; what was imported before never shows on their phone.
+- [ ] Used on the iPhone of somebody who follows, *Settings From* the followed person: the sheet says what gets quieter now, and under *Quieter
+      Later* what does once they turn on Night Alerts; they do, and it is so. A file whose own level alerts at once: no *A file is waiting*.
 - [ ] The report printed and sent as PDF; *Everything on This iPhone* saved to Files and opened in Numbers.
 - [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
       and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one
       and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the
       first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
       too; off again: it goes there at once.
+- [ ] A second iPhone with the same Apple Account, its own glucose there: Sharing offers the followers from iCloud Keychain; *Bring Them Here*, and
+      they get its readings without doing anything; the first iPhone says *Another phone shares as you*. The same with a recovery code from an Android
+      phone, and an iPhone's there. With *iCloud Keychain* off in Backup nothing is offered.
+- [ ] An iPhone that shared with the version before: after the update *Backup* says *None*, its iCloud Keychain has nothing of Sukrara, and
+      Sharing offers it once; *Not Now*, and it doesn't come back.
+- [ ] An iPhone put back from its backup of before somebody was removed and somebody else allowed (#410): only the second gets the glucose.
+- [ ] With VoiceOver, a very low, the iPhone opened by the icon: touch nothing for 6 min → the follower's phone says *no response*. The same, moving
+      through home with some swipes → it doesn't (#411).
+- [ ] LibreView (test versions; only with the owner's word, their own account): Settings › Share with Apps › LibreView on, the account, *Take
+      Over*, *Send Earlier Glucose* right there; an hour locked: *Last sent* moves on, no reading and no alert is late. Airplane Mode for 20
+      minutes: it says so and goes on by itself. *Sign Out*: off. The day after, LibreView's *Download glucose data*: each 5 minutes once.
+      A dose, carbs with a note, a change and a deletion: LibreView shows each once, as it is in the log now.
+- [ ] LibreView beside the Libre app (the same; LibreLinkUp is the source): on, the account. LibreLinkUp's readings go on for a quarter of an
+      hour, a dose shows in LibreView under the device that the page names, and *Glucose* is greyed.
+      Without an account: a debug build on a simulator, `python3 tools/librelinkup-probe/fake.py`, `LIBREVIEW_URL=http://127.0.0.1:8766`
+      ([DEVELOPMENT.md](DEVELOPMENT.md#iphone)); every state of the page with `-page libreView -libreview <state>`.
+- [ ] Nightscout and Tidepool on an iPhone (a site and an account of one's own): connect, and each has the last 30 days once and one arrow a
+      reading; a dose, a change and a deletion follow; another uploader turned on for the site makes Sukrara wait; with another
+      source chosen what waited goes too; the iPhone locked for an hour, and nothing is missing.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+- [ ] With an Apple Watch on, no app of ours on it: the Smart Stack has the glucose, with its time; how many minutes it is behind the iPhone,
+      over a day; the iPhone out of reach for 10 minutes: the value is struck through; after its 8 hours it says to open Sukrara. In a car
+      (or Xcode's CarPlay simulator) the Dashboard has the same, wide and tall.
+- [ ] Alert Reliability with a watch paired lists the alerts that only the watch gets, and without one says nothing of it. Then, iPhone
+      locked, the watch on: *Try It in 10 Seconds* comes only to the wrist; *Try an Alarm in 10 Seconds* sounds on the iPhone and taps the
+      wrist, and *Stop* on either ends both.
 
 ## Q29 Website
 
@@ -2671,7 +2865,10 @@ sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Aut
       Homebrew* sit under theirs. Homebrew's copies the command and shows it with "Copied. Paste it into Terminal…";
       pasted into Terminal, it installs Sukrara.
 - [ ] Pictures arrive as JPEG XL in Chrome 155+, Firefox 158+ and Safari (DevTools › Network › Type `jxl`), as AVIF
-      in a browser without it, never WebP; no card, crown or widget is cut at its edge.
+      in a browser without it, never WebP but for the Pebble banners; no card, crown or widget is cut at its edge.
+- [ ] `/pebble/`, also with a round and a black and white watch picked: the day runs on both faces while it is in sight, its button
+      stops it and the slider moves it; a dose and a low play with their steps, never two things at once; with reduced motion
+      nothing moves until its button is pressed. At ~360 px the words over the three banners are easy to read. In Safari and Firefox too.
 - [ ] Features: every tile visible, four across on a wide window, icon beside the words at ~400 px; a tile with the
       picture mark opens its picture centred (Escape, × or a click outside closes it, focus back on the tile); each
       home section's *See all* lands on its group; every tile still matches the README's "What it does".
@@ -2852,7 +3049,9 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
 - [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
 
-**Widgets board**, once there is a package (docs/66 "The package, and the Widgets board"; its four questions first). Windows key + W:
+**The Microsoft Store's version**, installed: docs/66 "With the first installed package" from start to end, before anything else of it.
+
+**Widgets board**, with that package. Windows key + W:
 
 - [ ] The picker has the three, with names, pictures and texts in Windows' language; each at each size, light and dark, nothing cut, at text
       size 150 % too.
@@ -2884,3 +3083,81 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
       panel with the update's row; gone two minutes after the new version runs.
 - [ ] Installed, a notification shown, uninstalled → `HKCU\Software\Classes\AppUserModelId` has no `app.mauri.sukrara`, and nothing starts with Windows.
       Installed again over the data that stayed → the setup asks for *Start with Windows* again.
+
+## Q42 Pebble (phone → watch, the plugin)
+
+Nothing of it has been on a real phone or watch yet (docs/68). First an emulator with a stand-in app named `coredevices.coreapp`, then a
+phone with the Pebble app, then a wrist. Made-up glucose until the last step.
+
+**The link**
+- [ ] Turn Pebble on in Sukrara with Sukrara's face already open on the watch: it gets glucose after it is opened once more, not before.
+      The other way round (Pebble on, then the face opened): within seconds.
+- [ ] Android ends Sukrara (swiped away, then the phone locked for an hour): opening the face starts it again and brings the value.
+- [ ] Turn Pebble off: the face ages and strikes its value, nothing more arrives, and the Pebble app says that Sukrara is missing.
+- [ ] Each row of docs/68 "One ring, one way" that a wrist can show: 1, 3, 4, 5, 8, 12. Count the buzzes, never two for one ring, but row 6.
+- [ ] docs/68 "On a real watch, first": the seven questions.
+
+**The page** (a development build; a published one must not have it, nor find it)
+- [ ] Gravel on the phone: from off to a value on the wrist by what the page says alone, with no help. Each line under the switch goes by itself when it is solved, without leaving the page.
+- [ ] Its button opens Gravel; while not allowed, Sukrara's page in it (`pebble://permission-requests/…`, read in the source only).
+- [ ] Pebble's own app instead: does the notice read calmly, and is it clear what works? The row *Separate alert notifications* lands on that setting in Settings › Alerts, flashed, and says the new state on the way back.
+- [ ] Take the app's *notification access* away: the page says so on the way back; *Allow* opens Android's page.
+- [ ] Each of the four louder options, one at a time, on a wrist: does it do what its line says, no more?
+- [ ] **Not logged from your watch, with only a Pebble**: with Pebble off in Sukrara, log 1 g of carbs in its app on the watch; turn Pebble on and open the app there again. The
+      watch says that it wasn't logged, a silent notification comes, and its tap opens **the Pebble page** with the carbs and their time, also with Sukrara open on another page, and once more with a
+      second entry. *Log* → in home's list at that time, once; gone from the Garmin page too. With a Garmin as well: each entry's notification opens its own watch's page.
+- [ ] TalkBack: the question's number is read digit by digit; each greyed row says why; a watch's row with a problem reads the problem and then what it says of the connection.
+
+**A test build, and the store** ([DEVELOPMENT.md](DEVELOPMENT.md#a-test-build), [docs/20](20-publishing.md#pebbles-store))
+- [ ] The pre-release's text alone, on a phone that never had ours: from the link to a value on the wrist, in Gravel and in Pebble's app.
+- [ ] The next test build opened over the last one: its number shows, and what the app had kept is still there.
+- [ ] The store's app beside a test build: two apps, each keeps to itself; then the test one removed.
+- [ ] The first automatic version: installed from the store before, does it arrive by itself, and when? In Gravel too?
+
+**The plugin**
+- [ ] *Connect* in its page in the Pebble app: the Pebble app shows the address, *Open* brings Sukrara's question with **the same number** as
+      the page. *Not now*: the page stays "Waiting", then says not connected; the same link doesn't ask again. *Connect* once more, *Allow*:
+      within seconds the page says "Connected" with the value and its time.
+- [ ] **Who opened the link is Android's own record** (`PebblePlugin.openedBy`; docs/68 "A stranger's link"), read only in the source so far. The
+      same link from the browser, from a note, by `adb shell am start -d` and from a small app that writes
+      `android.intent.extra.REFERRER` = the Pebble app: the Pebble page opens and **nothing is asked**. From the Pebble app: it asks. On Android's oldest and newest that Sukrara runs on.
+- [ ] A question left alone goes away after five minutes; leaving it with Back is a no.
+- [ ] Another maker's face shows the glucose; one with internet access is asked about first. Sukrara stopped: when the value turns old the face
+      loses it at its next refresh, or keeps it (many do): the time says so.
+- [ ] The Pebble app's settings, *Complications*: the list of readings under *Health: glucose* with their values beside them, *Glucose with time* chosen first.
+      On Core's *Complication Face* and one of Modern, BlockFace or Tangent: each of the first four readings; is the text cut, does an empty box show
+      anywhere? *Trend* as a picture in Complication Face: it turns with the trend, and it goes when the value is old or Sukrara is closed.
+- [ ] *Disconnect* in Sukrara: the page says "Disconnected in Sukrara". *Disconnect* in the page: Sukrara says it isn't connected.
+- [ ] From another app on the phone, `http://127.0.0.1:17583/sukrara/plugin` answers 401 while connected, and nothing at all while not.
+- [ ] Sukrara stopped and another app on that port (`toybox nc -s 127.0.0.1 -p 17583 -L cat` in `adb shell`): its page says that Sukrara doesn't answer, faces
+      get `---`, and no question that arrives there has the key in it.
+- [ ] TalkBack through the plugin's page: the state is read when it changes, once, not every three seconds.
+
+## Q43 Sukrara on a Pebble's wrist (the watch app)
+
+One sitting of 20 minutes, in this order, with a Time 2 (it has colour, touch and a speaker). Needs Sukrara on the phone with *Send to your Pebble* and *Alerts on the watch* on, a source with a reading each minute, and the sensor's own app or a
+meter at hand: this moves a real limit and mutes real alerts. **To make an alert ring**: write down the *High* limit (Settings › Alerts), put it just under the glucose of now, lock the phone. To ring it again: the old limit, then the low one.
+
+**Alerts (11 min)**
+- [ ] The app open on the watch, it rings: one vibration, not two, and the alert with its reason, value and graph. No notification beside it.
+- [ ] Press a button the moment it comes: nothing happens. A second later, Up: the amount of rapid insulin; Back: the alert again.
+- [ ] Down, then Back: nothing is muted. Down, then Select: *Sending*, then *Highs muted* until the hour the phone says too. Select: unmuted, on both.
+- [ ] Ring it again. The middle button, *Repeat less*: the phone says so; Select within 10 s takes it back. Then answer the alert on the phone: it leaves the watch by itself.
+- [ ] *Keep vibrating* and *Sound* on, an amount half chosen from the list, ring it again: the alert covers it, and vibrates every 5 s with a tone until any button. Back returns to the amount.
+- [ ] The watch's Quiet Time on, ring it again: the alert shows, dark, without vibrating or sounding.
+- [ ] The phone on silent, ring it again: the watch vibrates as ever. In the phone's Do Not Disturb: it only shows the alert.
+- [ ] The app closed, ring it again: the alert comes as a notification. With *Open Sukrara for an alert* on, once more: the app opens at the alert, and Back leaves it.
+
+**Logging (5 min)**: 1 g of carbs, taken back each time. Out of reach = the watch's own Airplane Mode; the phone's Bluetooth off would stop a Libre 3 too.
+- [ ] A short press on the middle button goes to the time and back. Held halfway and let go: nothing logged. Held: the screen fills, *Sending*, *Logged*; the phone has it with the right time. Select: undone, gone on the phone.
+- [ ] Out of reach, hold again, with the finger over the edge of the glass too: *Not logged yet* at once, and it stays when the finger lets go. After Back it stands at the bottom of *Now*, first in the list, and, with the app closed, in the watch's list of apps.
+- [ ] A second one, opened from the list and taken back: gone. *Mute all alerts* for 15 min: *Not muted yet*, *All alerts still ring*; take it back.
+- [ ] In reach again, the app opened: the first is logged by itself, once, at its own time. Undo it on the phone.
+
+**Reading it (3 min)**
+- [ ] The four screens against the phone: the value, the arrow, time in range, the average. In daylight and in the dark, at arm's length.
+- [ ] A finger at the right edge does what the button beside it does, and nowhere else.
+- [ ] Out of reach for 5 minutes: the value says its age, then it is struck through; *Phone out of reach* below.
+
+**Before you stop (1 min)**
+- [ ] The *High* limit back, no alert muted (the phone and the watch's list), the three options and Quiet Time as before, nothing of these tests in the log.

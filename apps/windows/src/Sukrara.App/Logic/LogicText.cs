@@ -58,7 +58,12 @@ static class LogicText
             "alerts" => L10n.T("What the alerts remembered was damaged"),
             _ => L10n.T("A file of Sukrara's was damaged"),
         },
-        what == "alerts"
-            ? L10n.T("Mutes are gone, and an alert may ring again. A copy was kept on this PC.")
-            : L10n.T("Sukrara goes on without what was in it. A copy was kept on this PC."));
+        what switch
+        {
+            "alerts" => L10n.T("Mutes are gone, and an alert may ring again. A copy was kept on this PC."),
+            // the histories: their rows come back behind the start, and again and again while another program has the file open
+            "readings" or "pump" => L10n.T(
+                "What can still be read comes back by itself, at times only after some minutes. A copy was kept on this PC."),
+            _ => L10n.T("Sukrara goes on without what was in it. A copy was kept on this PC."),
+        });
 }

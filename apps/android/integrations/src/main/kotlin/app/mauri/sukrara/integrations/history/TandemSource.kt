@@ -124,6 +124,8 @@ class TandemSource(
     private val version: String,
     /** A debug build's fake (scheme to host:port); null = Tandem's hosts (release: always). */
     private val swap: Pair<String, String>? = null,
+    /** What asks, in the user agent. */
+    private val system: String = "Android",
 ) {
     private val http =
         http
@@ -249,7 +251,7 @@ class TandemSource(
         what: String,
         signedOutOn: Set<Int> = setOf(401),
     ): JsonObject {
-        val request = b.header("User-Agent", "Sukrara/$version (Android)").build()
+        val request = b.header("User-Agent", "Sukrara/$version ($system)").build()
         check(hostOk(request.url)) { "$what: not a Tandem host" }
         http.newCall(request).execute().use { r ->
             if (r.code in signedOutOn) throw TandemFailure(401, "$what: status ${r.code}")

@@ -88,6 +88,8 @@
          opens the quick treatment dialog, Carbs focused on the low side, Rapid on the high side, after the unlock. -->
     <string name="alert_action_treatment">Treatment</string>
     <string name="alert_action_mute">Mute</string>
+    <!-- A button on a watch that shows this phone's notifications: %1$s = "30 min" -->
+    <string name="alert_action_mute_for">Mute %1$s</string>
     <string name="alert_action_mute_for_label">Mute for (e.g. 45 min, 1 h 30)</string>
     <!-- What TalkBack says for a length chip of Mute: %1$s = the side ("Low"), %2$s = "30 min" -->
     <string name="alert_mute_choice_a11y">%1$s: mute for %2$s</string>

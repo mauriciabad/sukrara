@@ -65,6 +65,18 @@ public class UpdaterFeedTests
         Assert.Null(Newest());
     }
 
+    /// <summary>What the Microsoft Store's version compares its own update with: the first that cures this one, not the newest.</summary>
+    [Fact]
+    public void TheFirstMarkedVersionAfterThisOneCuresIt()
+    {
+        static string Marked(string version, string os = "windows-x64") =>
+            Item(version, os: os).Replace("</item>", "<sparkle:criticalUpdate/></item>", StringComparison.Ordinal);
+        static Version? Cure(params string[] items) => UpdateFeed.Cure(Feed(items), current, "x64", windows);
+        Assert.Equal(new Version(0, 3, 0), Cure(Item("0.5.0"), Marked("0.4.0"), Marked("0.3.0"), Item("0.2.0"), Marked("0.1.0")));
+        Assert.Null(Cure(Item("0.5.0"), Marked("0.1.0"), Marked("0.2.0", "windows-arm64")));
+        Assert.Throws<UpdateException>(() => Cure(Marked("0.3.0"), Item("0.2.0", length: 0)));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("<html><body>Sign in to the hotel's network</body></html>")]

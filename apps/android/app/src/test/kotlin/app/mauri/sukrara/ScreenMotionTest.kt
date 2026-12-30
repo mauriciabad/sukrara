@@ -53,6 +53,7 @@ class ScreenMotionTest {
             GarminRoute,
             GarminWatchRoute(1, "Watch"),
             GarminWatchRoute(1, "Watch", page = "x"),
+            PebbleRoute,
             XdripRoute,
             HealthConnectRoute,
             NewSensorKey,

@@ -1,0 +1,43 @@
+---
+title: Sukrara Tilt
+description: A Pebble watch face with your CGM glucose as large as it fits. It leans the way your glucose goes. On every Pebble, round or square. Free, for Sukrara for Android.
+head:
+  - tag: title
+    content: Sukrara Tilt, a glucose watch face for Pebble · Sukrara
+---
+
+import PebbleScreens from '../../../components/pebble/PebbleScreens.astro';
+import PebbleStage from '../../../components/pebble/PebbleStage.astro';
+import PebbleStore from '../../../components/pebble/PebbleStore.astro';
+
+A [Sukrara for Pebble](/pebble/) watch face, with the largest number that fits. The edge between the clock and your glucose leans the way
+your glucose goes: the faster it moves, the more it leans.
+
+Here it lives through a made-up day. Pick your watch, or a moment.
+
+<PebbleStage face="tilt" />
+
+## Out of range
+
+Its word, its colour and its edge say the same, so it also reads in black and white.
+
+<PebbleScreens face ids={['tilt-low', 'tilt-verylow', 'tilt-high', 'tilt-veryhigh']} />
+
+## Alerts and mute
+
+<PebbleScreens face ids={['tilt-fall', 'tilt-treated']} />
+
+## Never an old value as current
+
+<PebbleScreens face ids={['tilt-old', 'tilt-none']} />
+
+## Pump, night and new sensor
+
+<PebbleScreens face ids={['tilt-in', 'tilt-pump', 'tilt-in-night', 'tilt-warm']} />
+
+## Get it
+
+<PebbleStore only="tilt" />
+
+It needs [Sukrara for Android](/android/) on the phone your Pebble is paired to: [how to set it up](/pebble/#get-it) and [which
+phone app](/pebble/#which-phone-app). For every Pebble, round or square. Nobody has tried it on a real watch yet: keep your phone's alerts on.

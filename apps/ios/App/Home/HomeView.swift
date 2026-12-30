@@ -9,6 +9,8 @@ import SwiftUI
 enum HomeRoute: Hashable {
     case log, settings, following, source, sharing
     case sensor(SensorStep)
+    case pump(PumpPage)
+    case upload(UploadPlace)
 }
 
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
@@ -48,6 +50,8 @@ struct HomeView: View {
                 case .following: FollowingView()
                 case .source: SourceView()
                 case .sharing: SharingView()
+                case .pump(let page): PumpPageView(page: page)
+                case .upload(let place): UploadPage(place: place)
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -58,14 +62,31 @@ struct HomeView: View {
                     }
                 }
             }
+            .navigationDestination(for: PlacePage.self) { PlacePageView(page: $0) }
         }
         .modifier(ShakeToUndo())
+        .readsPen(Bindable(model.doors.pens).asksToRead)
         .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
+        .onChange(of: model.doors.pump.opens, initial: true) {
+            guard let page = model.doors.pump.opens else { return }
+            model.doors.pump.opens = nil
+            path.append(HomeRoute.pump(page))
+        }
+        .onChange(of: model.doors.sending.opens, initial: true) {
+            guard let place = model.doors.sending.opens else { return }
+            model.doors.sending.opens = nil
+            path.append(HomeRoute.upload(place))
+        }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
             model.answersAlert = nil
             job = .add(focus: kind == .carbs ? .carbs : .rapid)
+        }
+        .onChange(of: model.doors.siri.opensEntry, initial: true) {
+            guard let entry = model.doors.siri.opensEntry else { return }
+            model.doors.siri.opensEntry = nil
+            job = .edit(entry)
         }
         // chosen on a notification; a form that is open is finished first
         .asksToForgetSensor(
@@ -82,7 +103,7 @@ struct HomeView: View {
         }
         .sheet(isPresented: $isInvited) { ChangeSourceFlow(start: .invite) }
         .sheet(item: $job) { job in
-            TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
+            TreatmentSheet(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }
     }
 }
@@ -133,6 +154,7 @@ private struct GlucosePage: View {
             why: model.why, alerts: model.alerts, phone: model.phone, source: model.source,
             treatments: model.treatments, oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
         // the carbs of a low's block too, once no block has their *Undo* any more
+        let cards = AllPlaces.home(model, now: now)
         let undos = [blocks.contains { $0.undo != nil } ? nil : model.oneTap, model.change].compactMap(\.self)
         List {
             Section {
@@ -152,9 +174,18 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
-            WaitingFile()
+            if BetaBuild.needsUpdate(at: now) {
+                Section {
+                    Label(
+                        "This build expires soon. Check TestFlight. After updating, no alarms will ring until you open Sukrara.",
+                        systemImage: "calendar.badge.exclamationmark")
+                }
+            }
+            HomeCards(cards: cards, place: .afterBlocks)
+            WaitingFile(isOnWhite: true)
             SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
+            HomeCards(cards: cards, place: .afterLog)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
         .listStyle(.insetGrouped)
@@ -164,6 +195,7 @@ private struct GlucosePage: View {
         .scrollContentBackground(.hidden)
         .background(.page)
         .animation(reduceMotion ? nil : .default, value: blocks)
+        .animation(reduceMotion ? nil : .default, value: cards.map(\.id))
         .modifier(IgnoresSecondTap(key: blocks.map(\.buttons)))
         .onChange(of: phase, initial: true) {
             if phase == .background { model.graph.left(at: model.now) }
@@ -214,7 +246,7 @@ private struct GlucosePage: View {
         Set(blocks.compactMap { if case .alert(let kind, _, _, _) = $0 { kind } else { nil } })
     }
 
-    private func scan() { path.append(HomeRoute.sensor(.scan(atOnce: true))) }
+    private func scan() { path.append(HomeRoute.sensor(.scan)) }
 
     private func answer(_ pill: CardPill) -> (() -> Void)? {
         switch pill {
@@ -270,7 +302,7 @@ private struct FollowedTitle: ViewModifier {
                         Button {
                             path.append(HomeRoute.following)
                         } label: {
-                            PersonPicture(name: model.glucose.name, side: 40)
+                            PersonPicture(name: model.glucose.name, picture: model.link.picture, side: 40)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Following")

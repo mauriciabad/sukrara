@@ -1,0 +1,8 @@
+• A saved history that can't be read for a moment is no longer lost: what comes meanwhile is kept beside it, and both become one again. Alerts go on all the while.
+• A history you chose to keep after Stop Following is no longer deleted when the disk is full.
+• Night alerts start as a copy of your alerts by day. Turn them on for the first time and change only what should be different at night. What you have already set for the night doesn't change.
+• If you follow somebody with Their settings and never set night alerts on this Mac, your night now goes by your day: a low that rings like an alarm by day rings like an alarm at night too.
+• Every alert's page says how it comes at night.
+• Turn Off on the high checklist's notification stays off.
+• Following a phone nearby works without internet: your request and your treatments go over Bluetooth, and after pairing the glucose shows at once.
+• With Juggluco on your network, Sukrara keeps to your own phone more surely.

@@ -206,6 +206,9 @@ class SettingsPagesTest {
     /** Shown by another chunk's screen (sensor 18, sharing / setup 24, home 16, pens 19, integrations 26, widgets 20). */
     private val elsewhere =
         setOf(
+            // in the treatment form's microphone, where they are used (docs/FEATURES.md "Say a treatment")
+            "voice.language",
+            "voice.hears",
             "sharing.nostr",
             "sharing.nostrInterval",
             "sharing.bleFollowers",

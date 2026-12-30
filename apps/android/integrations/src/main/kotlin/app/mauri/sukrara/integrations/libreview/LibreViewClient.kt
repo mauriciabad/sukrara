@@ -5,6 +5,9 @@ package app.mauri.sukrara.integrations.libreview
 
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import app.mauri.sukrara.integrations.net.Http
+import app.mauri.sukrara.integrations.net.HttpAsk
+import app.mauri.sukrara.integrations.net.SafeAddress
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -14,14 +17,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /**
  * What a LibreView app sign-in leaves behind (SecureStore `libreview`, never anywhere else): the token, where to send
@@ -86,20 +82,18 @@ sealed interface LvPost {
 
 /**
  * LibreView's app API, as the FreeStyle Libre 3 app and LibreLink use it (contracts/treatments/SPEC.md §3, each
- * [LvIdentity] with its own config, headers and body). Blocking: call on IO. Every URL is https (the config's too);
- * redirects are never followed, so the token can't be carried to another host. It never decides on which identity it
+ * [LvIdentity] with its own config, headers and body). Call on IO. Every URL is https (the config's too);
+ * redirects are never followed ([Http]), so the token can't be carried to another host. It never decides on which identity it
  * may sign in: the uploader does ([LvIdentity.mayUse]).
  */
-class LibreViewClient internal constructor(
-    http: OkHttpClient,
-    private val assetsUrl: String,
+class LibreViewClient(
+    private val http: Http,
+    private val assetsUrl: String = ASSETS,
     /** LibreLink's config (newYuUrl): the GB one, which took an EU account's upload (docs/45). */
-    private val linkConfigUrl: String,
+    private val linkConfigUrl: String = LINK_CONFIG,
     /** Tests and a debug build's fake LibreView only: a server on this phone's loopback speaks http. */
-    private val allowLoopbackHttp: Boolean,
+    private val allowLoopbackHttp: Boolean = false,
 ) {
-    constructor(http: OkHttpClient) : this(http, ASSETS, LINK_CONFIG, false)
-
     companion object {
         /** A reason LibreView answers with, not a sentence. */
         private const val MAX_WORD = 40
@@ -107,8 +101,6 @@ class LibreViewClient internal constructor(
         const val ASSETS = "https://fsll3.freestyleserver.com/Payloads/Mobile/FSLibre3/Android/Assets/3.3.0/DE.json"
         const val LINK_CONFIG =
             "https://fsll.freestyleserver.com/Payloads/Mobile/FSLibreLink/Android/Config/FSLibreLink_Android_2.10_GB_config.json"
-        private val JSON = "application/json".toMediaType()
-        private val JSON_UTF8 = "application/json; charset=utf-8".toMediaType()
         private val json = Json { ignoreUnknownKeys = true }
 
         /**
@@ -116,35 +108,21 @@ class LibreViewClient internal constructor(
          * [host] (`127.0.0.1:8766`) on this phone's loopback; the fake serves both configs.
          */
         fun fake(
-            http: OkHttpClient,
+            http: Http,
             scheme: String,
             host: String,
         ) = LibreViewClient(http, "$scheme://$host/lv/assets", "$scheme://$host/lv/librelink-config", allowLoopbackHttp = true)
     }
 
-    private val client =
-        http
-            .newBuilder()
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
-
     /** The URL if it's one we may send to (https, no user info), else null. */
-    internal fun safe(url: String): HttpUrl? {
-        val u = url.trim().toHttpUrlOrNull() ?: return null
-        if (u.username.isNotEmpty() || u.password.isNotEmpty()) return null
-        val loopback = allowLoopbackHttp && (u.host == "127.0.0.1" || u.host == "localhost")
-        return u.takeIf { it.scheme == "https" || loopback }
-    }
+    private fun safe(url: String): String? = SafeAddress.of(url, allowLoopbackHttp)
 
     /**
      * Signs in with the LibreView app login of [identity]. [takeOver] true makes this phone that identity's uploading
      * device (the other device stops uploading): only after the person chose it. The password goes into this one request
      * only. Any sign-in that gets a token ends [identity]'s previous session, whichever device had it (docs/45 test D).
      */
-    fun signIn(
+    suspend fun signIn(
         email: String,
         password: String,
         deviceId: String,
@@ -189,7 +167,7 @@ class LibreViewClient internal constructor(
         return LvAuth.SignedIn(
             LvSession(
                 token,
-                base.toString().trimEnd('/'),
+                base.trimEnd('/'),
                 apiKey,
                 field("DateOfBirth"),
                 field("FirstName"),
@@ -203,13 +181,13 @@ class LibreViewClient internal constructor(
     }
 
     /** `POST /api/measurements` with [body] (a [LibreViewPayload.payload]). */
-    fun postMeasurements(
+    suspend fun postMeasurements(
         s: LvSession,
         body: String,
     ): LvPost = post("POST", "/api/measurements", s, body)
 
     /** Tells the account which sensor is active (before that sensor's first glucose; the Libre 3 identity's only). */
-    fun putSensor(
+    suspend fun putSensor(
         s: LvSession,
         serial: String,
     ): LvPost {
@@ -230,7 +208,7 @@ class LibreViewClient internal constructor(
         return post("PUT", "/api/nisperson", s, body)
     }
 
-    private fun post(
+    private suspend fun post(
         method: String,
         path: String,
         s: LvSession,
@@ -275,7 +253,7 @@ class LibreViewClient internal constructor(
      * Abbott's app config of [identity]: the API's address and key (https only). The Libre 3 app's comes through its
      * assets file; LibreLink's is one file and has no key (its calls send none).
      */
-    private fun config(identity: LvIdentity): Pair<HttpUrl, String> {
+    private suspend fun config(identity: LvIdentity): Pair<String, String> {
         val cfgUrl =
             when (identity) {
                 LvIdentity.Libre3 -> {
@@ -301,19 +279,19 @@ class LibreViewClient internal constructor(
     private fun jsonOf(text: String): JsonObject =
         runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: throw IOException("config is not JSON")
 
-    private fun get(url: HttpUrl): String =
-        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (r.code != 200) throw IOException("config HTTP ${r.code}")
-            r.body?.string().orEmpty()
-        }
+    private suspend fun get(url: String): String {
+        val answer = http.ask(HttpAsk("GET", url))
+        if (answer.code != 200) throw IOException("config HTTP ${answer.code}")
+        return answer.body
+    }
 
     /**
      * One call with [identity]'s headers: the Libre 3 app's on every call (the token in `x-newyu-token` too);
      * LibreLink's (Juggluco `Libreview.java`, docs/45) only on the sign-in, its uploads carry the token in the body only.
      */
-    private fun call(
+    private suspend fun call(
         method: String,
-        base: HttpUrl,
+        base: String,
         path: String,
         body: String,
         apiKey: String,
@@ -321,36 +299,33 @@ class LibreViewClient internal constructor(
         identity: LvIdentity,
         signIn: Boolean,
     ): Pair<Int, JsonObject?> {
-        val url = safe(base.toString().trimEnd('/') + path) ?: throw IOException("address")
-        val b = Request.Builder().url(url)
-        when (identity) {
-            LvIdentity.Libre3 -> {
-                b
-                    .header("Platform", "Android")
-                    .header("Version", "3.3.0")
-                    .header("Abbott-ADC-App-Platform", "Android/16/FSL3/3.3.0.9092")
-                    .header("Accept-Language", LibreViewPayload.CULTURE)
-                    .header("x-api-key", apiKey)
-                    .header("x-newyu-token", token)
-                    .method(method, body.toRequestBody(JSON))
-            }
+        val url = safe(base.trimEnd('/') + path) ?: throw IOException("address")
+        val headers =
+            when (identity) {
+                LvIdentity.Libre3 -> {
+                    listOf(
+                        "Platform" to "Android",
+                        "Version" to "3.3.0",
+                        "Abbott-ADC-App-Platform" to "Android/16/FSL3/3.3.0.9092",
+                        "Accept-Language" to LibreViewPayload.CULTURE,
+                        "x-api-key" to apiKey,
+                        "x-newyu-token" to token,
+                    )
+                }
 
-            LvIdentity.LibreLink -> {
-                if (signIn) {
-                    b
-                        .header("Abbott-ADC-App-Platform", "Android/16/FSLL/2.10.1.10406")
-                        .header("Accept-Language", "${LibreViewPayload.CULTURE}, en;q=0.8")
-                        .method(method, body.toRequestBody(JSON_UTF8))
-                } else {
-                    b.method(method, body.toRequestBody(JSON))
+                LvIdentity.LibreLink -> {
+                    if (signIn) {
+                        listOf(
+                            "Abbott-ADC-App-Platform" to "Android/16/FSLL/2.10.1.10406",
+                            "Accept-Language" to "${LibreViewPayload.CULTURE}, en;q=0.8",
+                        )
+                    } else {
+                        emptyList()
+                    }
                 }
             }
-        }
-        val request = b.build()
-        return client.newCall(request).execute().use { r ->
-            val text = r.body?.string().orEmpty()
-            r.code to runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-        }
+        val answer = http.ask(HttpAsk(method, url, headers, body))
+        return answer.code to runCatching { json.parseToJsonElement(answer.body).jsonObject }.getOrNull()
     }
 
     /** LibreView's reason when it is a code ("wrongPassword"); its sentences may say anything, so not even their start. */

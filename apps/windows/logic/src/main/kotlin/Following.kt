@@ -92,6 +92,8 @@ class Following(
     private val chosen: suspend () -> Unit,
     /** The source of before and its history again; null = nothing is chosen, and what is here stays. */
     private val giveBack: suspend (AskedFollow?) -> Unit,
+    /** As [giveBack] with null, at the start: nothing reads yet, and nothing is waited for. */
+    private val nothingChosen: suspend () -> Unit,
 ) {
     private val engine get() = module().engine
 
@@ -198,8 +200,10 @@ class Following(
 
     private suspend fun asks(same: Boolean?, join: suspend () -> JoinResult): String? =
         turn.withLock {
-            val i = people.now()
             if (taken(engine.state.first { it != FollowState.Loading })) return@withLock "following"
+            // who was followed before is left altogether first: beside the next one nobody could tell what is whose
+            left()
+            val i = people.now()
             val spec = source()
             // written first: a yes that comes at once finds what was said
             val ask = AskedFollow(same, i.now, spec?.person?.id, spec?.kind?.id)
@@ -250,22 +254,59 @@ class Following(
 
     // endregion
 
-    /** Stops following; without [keep] what the link brought goes, unless it can't be told from what was here before. */
+    /**
+     * Stops following; without [keep] what the link brought goes, unless it can't be told from what was here before. It is noted first and struck
+     * out last: a look over the whole log may be the first to meet damage, which ends the process, and a PC goes off when it likes. The next start
+     * does the rest ([goOnLeaving]).
+     */
     suspend fun leave(keep: Boolean): String? =
         turn.withLock {
-            val i = people.now()
-            if (!engine.unfollow(keepHistory = true)) return@withLock "key"
-            whom.first { it == null }
-            val theirs = i.current.people.any { it.startsWith("${SourceKind.Sukrara.id}:") }
-            if (source()?.kind == SourceKind.Sukrara) giveBack(null)
-            if (!keep && theirs && i.follow?.mixed != true) {
-                data.deleteReceived()
-                data.pumpStore.delete(SourceKind.Sukrara.id)
+            people.leaves(keep)
+            if (!engine.unfollow(keepHistory = true)) {
+                people.leaves(null)
+                return@withLock "key"
             }
-            keepLog()
-            people.update { it.copy(follow = null) }
+            whom.first { it == null }
+            if (source()?.kind == SourceKind.Sukrara) giveBack(null)
+            left()
             null
         }
+
+    /**
+     * The rest of a [leave] that the process before ended on. Somebody is followed still: it had not begun, and whoever asked for it sees that.
+     * Keys that can't be read now say neither, and are waited for.
+     */
+    suspend fun goOnLeaving() {
+        engine.state.first { it !is FollowState.Loading && it !is FollowState.Unreadable }
+        turn.withLock {
+            when {
+                people.now().current.leaving == null -> Unit
+
+                engine.state.value is FollowState.Following -> people.leaves(null)
+
+                else -> {
+                    if (source()?.kind == SourceKind.Sukrara) nothingChosen()
+                    left()
+                }
+            }
+        }
+    }
+
+    /** Nobody is followed any more: what is here of them becomes what [History.leaving] says, and that is done then. */
+    private suspend fun left() {
+        val i = people.now()
+        val keep = i.current.leaving ?: return
+        val theirs = i.current.people.any { it.startsWith("${SourceKind.Sukrara.id}:") }
+        if (!keep && theirs && i.follow?.mixed != true) {
+            data.deleteReceived()
+            data.pumpStore.delete(SourceKind.Sukrara.id)
+            keepLog()
+        } else {
+            // what is still to come back out of a damaged history comes back the same way
+            data.linkLeft { keepLog() }
+        }
+        people.update { it.copy(follow = null).with(it.current.copy(leaving = null)) }
+    }
 
     /**
      * What stays of their log is read-only from here on and goes nowhere, and what this PC added and nobody took is its own, as on

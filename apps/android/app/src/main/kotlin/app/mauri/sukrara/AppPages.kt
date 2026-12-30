@@ -58,7 +58,7 @@ fun parentOf(route: AppRoute): AppRoute? =
             SettingsKey.of(SettingsRoute.ImportExport)
         }
 
-        NightscoutUploadRoute, LibreViewRoute, TidepoolRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, XdripRoute,
+        NightscoutUploadRoute, LibreViewRoute, TidepoolRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, PebbleRoute, XdripRoute,
         HealthConnectRoute,
         -> {
             AppsRoute
@@ -130,8 +130,8 @@ internal fun AppRoute.keepsWork(): Boolean =
 
         HomeRoute, GlucoseRoute, SharingRoute, is InviteHereRoute, NearbyRoute, DataProblemsRoute, AppsRoute, TreatmentsRoute,
         PumpRoute,
-        LibreViewRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, is GarminWatchRoute, XdripRoute, HealthConnectRoute,
-        SensorSettingsKey, ChooseSensorKey, SourceKey, SourceServiceKey,
+        LibreViewRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, is GarminWatchRoute, PebbleRoute, XdripRoute,
+        HealthConnectRoute, SensorSettingsKey, ChooseSensorKey, SourceKey, SourceServiceKey,
         -> {
             false
         }

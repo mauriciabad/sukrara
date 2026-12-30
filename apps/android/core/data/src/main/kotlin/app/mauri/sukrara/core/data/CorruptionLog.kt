@@ -100,12 +100,7 @@ class CorruptionLog {
                         StoreKind.Secret -> name.removeSuffix(".bin")
                         else -> name
                     }
-                val at =
-                    copy.name
-                        .substringAfter(QUARANTINE_MARK)
-                        .removeSuffix(OWED)
-                        .toLongOrNull()
-                        ?.let(Instant::ofEpochMilli) ?: Instant.EPOCH
+                val at = setAsideAt(copy)?.let(Instant::ofEpochMilli) ?: Instant.EPOCH
                 report(CorruptFile(kind, store, copy, at, "found at start"))
             }
     }
@@ -120,6 +115,12 @@ class CorruptionLog {
         found.update { it - file }
     }
 
+    /** The kept [copy] is called [to] from here on. */
+    fun renamed(
+        copy: File,
+        to: File,
+    ) = found.update { all -> all.map { if (it.quarantinedTo == copy) it.copy(quarantinedTo = to) else it } }
+
     /** The kept [copy] was deleted with the person's data it held: there is nothing left to report. */
     fun gone(copy: File) = found.update { all -> all.filter { it.quarantinedTo != copy } }
 
@@ -130,15 +131,32 @@ class CorruptionLog {
         /** Ends the name of a damaged database's copy whose rows go back into the new one ([DamagedDatabase]). */
         const val OWED = "-owed"
 
-        /** Beside a damaged database's copy: its readable rows are back (its content: how many). */
+        /** Before [OWED]: the link its rows came through was left ([DamagedDatabase.LINK_LEFT]), on a phone too full to note it in [WITHOUT]. */
+        const val LEFT = "-left"
+
+        /** Beside a damaged database's copy: its readable rows are back (its content: [WHOLE] and how many). */
         const val DONE = "-done"
 
-        /** Beside it: the pump sources whose rows must not come back, one a line. */
+        /**
+         * Before the number in [DONE]: Sukrara really went through the whole copy. Without it the number is one of Android 0.25.0 to 0.28.4,
+         * which took whatever failed for damage and passed it over: "0" when the copy only couldn't be opened, and often too few.
+         */
+        const val WHOLE = "+"
+
+        /** Beside it, one a line: the pump sources whose rows must not come back, and [DamagedDatabase.LINK_LEFT]. */
         const val WITHOUT = "-without"
 
         /** What is kept beside a database's copy (SQLite's files, [DONE], [WITHOUT]): named with it, no problem of its own. */
         val SIDE = listOf("-wal", "-shm", "-journal", DONE, WITHOUT)
 
         fun isSide(name: String) = SIDE.any(name::endsWith)
+
+        /** When [copy] was set aside (epoch ms), as its name says; null = it doesn't. */
+        fun setAsideAt(copy: File): Long? =
+            copy.name
+                .substringAfter(QUARANTINE_MARK)
+                .removeSuffix(OWED)
+                .removeSuffix(LEFT)
+                .toLongOrNull()
     }
 }

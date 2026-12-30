@@ -60,7 +60,7 @@ struct SensorStepPage: View {
 
     var body: some View {
         switch step {
-        case .scan(let atOnce): ScanSensorPage(atOnce: atOnce, found: found)
+        case .scan: ScanSensorPage(found: found)
         case .libreAppHasIt: LibreAccountPage(isNew: false, answer: answer)
         case .accountForNew: LibreAccountPage(isNew: true, answer: answer)
         case .stopLibreApp: StopLibreAppPage(found: found)
@@ -77,18 +77,16 @@ struct SensorStepPage: View {
     }
 }
 
-/// *Scan your sensor*. The sheet that reads it is iOS's own: it opens with the page, and again with the button.
+/// *Scan your sensor*. The sheet that reads it is iOS's own: only the button starts it.
 private struct ScanSensorPage: View {
-    let atOnce: Bool
     let found: (ScanOutcome) -> Void
     @Environment(AppModel.self) private var model
     @State private var work = PageWork()
-    @State private var hasOpened = false
     @State private var problem: Problem?
 
     var body: some View {
         StartPage(title: Text("Scan your sensor"), line: Text("A new one, or one that is already running.")) {
-            // short enough that all of it is read above the button, also on the smallest iPhone
+            EarlyVersionSection(readsSensor: true)
             Section {
                 HStack(spacing: 14) {
                     Image("libre-3")
@@ -99,16 +97,12 @@ private struct ScanSensorPage: View {
                     Text("Hold the top of the iPhone to the sensor until it vibrates.")
                 }
             }
-            EarlyVersionSection(readsSensor: true)
             KeepOpenNote()
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
+                .greyed(scanBlock(model))
+            if model.phone.bluetooth == .denied { BluetoothSettingsButton() }
             SensorLogButton()
-        }
-        .task {
-            guard atOnce, !hasOpened else { return }
-            hasOpened = true
-            scan()
         }
         .problemAlert($problem)
         .ends(work)
@@ -117,11 +111,26 @@ private struct ScanSensorPage: View {
     private func scan() { work.scan(model, $problem, found) }
 }
 
+private func scanBlock(_ model: AppModel) -> Greyed? {
+    .unless(model.phone.bluetooth != .denied, "Allow Bluetooth for Sukrara before scanning")
+}
+
+private struct BluetoothSettingsButton: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button("Allow Bluetooth in Settings") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }.quietButton()
+    }
+}
+
 extension PageWork {
     /// Closing iOS's sheet is no problem: the page is still there.
     fileprivate func scan(
         _ model: AppModel, _ problem: Binding<Problem?>, _ found: @escaping (ScanOutcome) -> Void
     ) {
+        guard scanBlock(model) == nil else { return }
         run {
             await model.scanSensor()
         } then: { result in
@@ -142,9 +151,6 @@ private struct LibreAccountPage: View {
     @State private var password = ""
     @State private var work = PageWork()
     @State private var problem: Problem?
-    @FocusState private var focus: Field?
-
-    private enum Field { case email, password }
 
     var body: some View {
         StartPage(
@@ -158,21 +164,11 @@ private struct LibreAccountPage: View {
                 )
         ) {
             Section {
-                TextField("Email", text: $email)
-                    .textContentType(.username)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($focus, equals: .email)
-                    .submitLabel(.next)
-                    .onSubmit { focus = .password }
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
-                    .focused($focus, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit(signIn)
+                EmailAndPassword(email: $email, password: $password, done: signIn)
             } footer: {
-                Text("Sent only to LibreView, and not kept.")
+                Text(
+                    "Sukrara saves the account ID, not your password. To send readings and doses, sign in separately in Settings › Share with Apps › LibreView."
+                )
             }
         } buttons: {
             Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
@@ -190,7 +186,7 @@ private struct LibreAccountPage: View {
             await model.signInToLibreView(email: email, password: password)
         } then: {
             problem = $0
-            if $0 == nil { answer(.next(isNew ? .scan(atOnce: true) : .stopLibreApp)) }
+            if $0 == nil { answer(.next(isNew ? .scan : .stopLibreApp)) }
         }
     }
 }
@@ -206,7 +202,7 @@ private struct StopLibreAppPage: View {
         StartPage(
             title: Text("Stop what reads it now"),
             line: Text(
-                "With two apps on the sensor, neither gets readings. Sukrara can't stop the other one: only you can."
+                "The Libre app will lose readings and alarms. If you have no independent alarm, go back before turning off Bluetooth."
             )
         ) {
             LetsGoSections()
@@ -217,6 +213,8 @@ private struct StopLibreAppPage: View {
                 MainLabel(title: "Take Over the Sensor", isWorking: work.isRunning)
             }
             .mainButton()
+            .greyed(scanBlock(model))
+            if model.phone.bluetooth == .denied { BluetoothSettingsButton() }
             SensorLogButton()
         }
         .problemAlert($problem)
@@ -228,13 +226,21 @@ private struct StopLibreAppPage: View {
 private struct LetsGoSections: View {
     var body: some View {
         Section {
+            Text(
+                "If Libre by Abbott 1.4 or later started this sensor, go back. Sukrara can't take it over. Leave Bluetooth on for the Libre app."
+            )
+            Text(
+                "If you cancel or the scan fails, turn Bluetooth back on for the previous app and check its readings and alarms."
+            )
+        }
+        Section {
             NumberedRow(number: 1, text: "Open the Settings app")
             NumberedRow(number: 2, text: "Tap Apps, then the Libre app")
-            NumberedRow(number: 3, text: "Turn off Bluetooth")
+            NumberedRow(number: 3, text: "Turn off Bluetooth for the Libre app only")
         } header: {
-            Text("If the Libre App Is on This iPhone")
+            Text("For a Compatible Sensor on This iPhone")
         } footer: {
-            Text("Or delete the Libre app: what it sent stays in LibreView.")
+            Text("Leave Bluetooth on for Sukrara and for the iPhone itself.")
         }
         Section {
             Text(
@@ -245,7 +251,7 @@ private struct LetsGoSections: View {
                 "On an iPhone: open Settings, tap Bluetooth and turn it off. Its button in Control Center isn't enough."
             )
         } header: {
-            Text("If Another Phone Reads It")
+            Text("For a Compatible Sensor on Another Phone")
         }
     }
 }
@@ -269,7 +275,7 @@ private struct NoAnswerPage: View {
             LetsGoSections()
             Section {
                 Text(
-                    "Keep Sukrara open and the iPhone close to the sensor for two minutes. Then scan it again: nothing gets lost."
+                    "Keep Sukrara open and the iPhone close to the sensor for two minutes. Then scan again."
                 )
             } header: {
                 Text("If Nothing Else Reads It")
@@ -282,6 +288,8 @@ private struct NoAnswerPage: View {
                 MainLabel(title: "Scan Again", isWorking: work.isRunning)
             }
             .mainButton()
+            .greyed(scanBlock(model))
+            if model.phone.bluetooth == .denied { BluetoothSettingsButton() }
             SensorLogButton()
         }
         .problemAlert($problem)
@@ -308,9 +316,15 @@ private struct AsksToForgetSensor: ViewModifier {
             Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(
-                "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
-            )
+            if model.sharing?.reachesSomebody == true {
+                Text(
+                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source, and whoever follows you gets no readings either. The readings stay."
+                )
+            } else {
+                Text(
+                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
+                )
+            }
         }
     }
 }
@@ -328,7 +342,7 @@ struct BackToOtherPhoneSection: View {
             Text("Back to Your Other Phone")
         } footer: {
             Text(
-                "Turn on its Bluetooth and scan the sensor with it, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings."
+                "Turn Bluetooth back on for the Libre app or the other phone. Sign in with the same LibreView account and scan again there. Check readings and alarms before relying on them. Forgetting the sensor here stops Sukrara's readings and alerts."
             )
         }
     }
@@ -337,7 +351,7 @@ struct BackToOtherPhoneSection: View {
 /// A step the person does in another place of the iPhone.
 struct NumberedRow: View {
     let number: Int
-    let text: LocalizedStringKey
+    let text: LocalizedStringResource
 
     var body: some View {
         Label {
@@ -351,13 +365,15 @@ struct NumberedRow: View {
 
 /// *Check your alert levels*: nothing is saved until confirmed.
 struct LevelsPage: View {
+    /// Confirmed, or left for later.
+    let goOn: () -> Void
     @Environment(AppModel.self) private var model
     @State private var problem: Problem?
 
     private let kinds: [AlertKind] = [.extremelyHigh, .veryHigh, .high, .low, .veryLow, .noData]
 
     var body: some View {
-        LevelsList(model: model, kinds: kinds, problem: $problem)
+        LevelsList(model: model, kinds: kinds, goOn: goOn, problem: $problem)
             .problemAlert($problem)
     }
 }
@@ -365,13 +381,15 @@ struct LevelsPage: View {
 private struct LevelsList: View {
     let model: AppModel
     let kinds: [AlertKind]
+    let goOn: () -> Void
     @Binding var problem: Problem?
     @State private var draft: AlertsDraft
     @State private var work = PageWork()
 
-    init(model: AppModel, kinds: [AlertKind], problem: Binding<Problem?>) {
+    init(model: AppModel, kinds: [AlertKind], goOn: @escaping () -> Void, problem: Binding<Problem?>) {
         self.model = model
         self.kinds = kinds
+        self.goOn = goOn
         _problem = problem
         draft = AlertsDraft(model, isKept: false)
     }
@@ -397,13 +415,15 @@ private struct LevelsList: View {
                     await model.set(alerts: draft.rules)
                 } then: {
                     problem = $0
-                    if $0 == nil { Task { await model.finishSetUp() } }
+                    guard $0 == nil else { return }
+                    model.doors.settings.confirmLevels(at: model.now)
+                    goOn()
                 }
             } label: {
                 MainLabel(title: "Confirm Levels", isWorking: work.isRunning)
             }
             .mainButton()
-            Button("Later") { Task { await model.finishSetUp() } }.quietButton()
+            Button("Later", action: goOn).quietButton()
         }
         .ends(work)
     }

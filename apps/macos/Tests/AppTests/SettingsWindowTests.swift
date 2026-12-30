@@ -34,7 +34,7 @@ import Testing
     @Test func thePanesComeInTheirOrder() {
         #expect(
             SettingsModel.Pane.allCases == [
-                .general, .source, .alerts, .readings, .graph, .metrics, .pump, .infusionSet,
+                .general, .source, .alerts, .readings, .graph, .metrics, .pump, .infusionSet, .assistants,
             ])
         #expect(SettingsModel.Pane.readings.symbol == "drop")
     }

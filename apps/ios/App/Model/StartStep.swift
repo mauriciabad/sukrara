@@ -26,8 +26,8 @@ nonisolated enum AppPage: Equatable, Sendable {
 
 /// The steps that pair a sensor: in the first start, and from home for a new one.
 nonisolated enum SensorStep: Hashable, Sendable {
-    /// `atOnce`: iOS's scan sheet opens with the page, for the person just asked for it.
-    case scan(atOnce: Bool)
+    /// Always show the handover warning before presenting the NFC sheet.
+    case scan
     case libreAppHasIt
     /// The account a new sensor will belong to.
     case accountForNew
@@ -52,6 +52,7 @@ nonisolated enum StartStep: Hashable, Sendable {
     /// Someone else, or your own other phone.
     case followSomeone(Whose)
     case scanCode(Whose)
+    case findNearby(Whose)
     case follow(InviteFacts, Whose)
     /// The invite of a link that was opened, while it is looked up.
     case openedInvite
@@ -62,6 +63,8 @@ nonisolated enum StartStep: Hashable, Sendable {
     case permissionsOff
     case sensor(SensorStep)
     case levels
+    /// A package's (`StartPlace`), by its id: offered on the first page, or asked right before home.
+    case place(String, isOffered: Bool)
 
     /// The steps so far with an opened invite on top; nil = it was answered or isn't wanted. *Back* leads to where the
     /// person was.
@@ -85,7 +88,8 @@ nonisolated enum StartStep: Hashable, Sendable {
     fileprivate var isAfterSource: Bool {
         switch self {
         case .silentLow, .permissions, .permissionsOff, .sensor, .levels: true
-        case .whereFrom, .followSomeone, .scanCode, .follow, .openedInvite, .account: false
+        case .place(_, let isOffered): !isOffered
+        case .whereFrom, .followSomeone, .scanCode, .findNearby, .follow, .openedInvite, .account: false
         }
     }
 
@@ -93,12 +97,14 @@ nonisolated enum StartStep: Hashable, Sendable {
     static func afterSource(_ source: SourceFacts, _ phone: PhoneFacts) -> StartStep? {
         if !phone.setUp { return .silentLow }
         if source.readsSensor, phone.bluetooth == .notAsked { return .permissions }
-        return afterPermissions(source)
+        return afterPermissions(source, phone)
     }
 
-    /// What comes when the permissions are settled: the scan's page is read before iOS's sheet covers it. nil = home, for someone who follows is done.
-    static func afterPermissions(_ source: SourceFacts) -> StartStep? {
-        source.readsSensor ? .sensor(.scan(atOnce: false)) : nil
+    /// What comes when the permissions are settled: the scan's page is read before iOS's sheet covers it; with an account, the
+    /// alert levels. nil = home: someone who follows another Sukrara has the levels from there.
+    static func afterPermissions(_ source: SourceFacts, _ phone: PhoneFacts) -> StartStep? {
+        if source.readsSensor { return .sensor(.scan) }
+        return phone.setUp || source.isLinked ? nil : .levels
     }
 
     /// Where a first start that iOS ended goes on: at the step the facts say. Empty = its first page; nil = nothing is
@@ -108,8 +114,8 @@ nonisolated enum StartStep: Hashable, Sendable {
         if source.readsSensor {
             switch source.pairing {
             case .none: break
-            case .libreAppHasIt: return [.sensor(.scan(atOnce: false)), .sensor(.libreAppHasIt)]
-            case .signedIn: return [.sensor(.scan(atOnce: false)), .sensor(.stopLibreApp)]
+            case .libreAppHasIt: return [.sensor(.scan), .sensor(.libreAppHasIt)]
+            case .signedIn: return [.sensor(.scan), .sensor(.stopLibreApp)]
             case .paired: return phone.setUp ? nil : [.levels]
             }
         }
@@ -117,9 +123,11 @@ nonisolated enum StartStep: Hashable, Sendable {
             return [.silentLow]
         }
         if source.readsSensor {
-            return phone.bluetooth == .notAsked ? [.permissions] : [.sensor(.scan(atOnce: false))]
+            return phone.bluetooth == .notAsked ? [.permissions] : [.sensor(.scan)]
         }
-        return phone.setUp || phone.canAlert(readsSensor: false) ? nil : [.permissionsOff]
+        if phone.setUp { return nil }
+        if !phone.canAlert(readsSensor: false) { return [.permissionsOff] }
+        return source.isLinked ? nil : [.levels]
     }
 }
 
@@ -175,5 +183,15 @@ nonisolated struct StartWay: Equatable, Sendable {
     /// The source is chosen, and what is asked next lies on top.
     mutating func chosen(_ source: SourceFacts, _ phone: PhoneFacts) {
         if let next = StartStep.afterSource(source, phone) { path.append(next) }
+    }
+}
+
+/// TestFlight counts from upload. Counting from the build instead gives at least two weeks' notice.
+nonisolated enum BetaBuild {
+    static func needsUpdate(
+        at now: Date, built: String? = Bundle.main.object(forInfoDictionaryKey: "SukraraBetaBuilt") as? String
+    ) -> Bool {
+        guard let built, let seconds = TimeInterval(built), seconds > 0 else { return false }
+        return now.timeIntervalSince1970 - seconds >= 76 * 86400
     }
 }

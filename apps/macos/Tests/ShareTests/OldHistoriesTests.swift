@@ -218,6 +218,22 @@ import Testing
 
     // MARK: the step
 
+    /// What a source keeps beside its own file while that can't be read is no leftover of 0.23.0 (#426).
+    @Test(arguments: ["librelinkup", "carelink", "juggluco"]) func aStandInStaysWithItsFile(_ folder: String)
+        async throws
+    {
+        let home = Home()
+        defer { home.delete() }
+        let names = ["reads.json", "reads.json.meanwhile-1800000000", "reads.json.corrupt-1800000000"]
+        for name in names {
+            try StoreFiles.write(Data("{}".utf8), to: home.support.appending(path: folder + "/" + name))
+        }
+        let old = OldHistories(paths: home.paths, clock: clock)
+        #expect(!old.isThere)
+        await old.carryOver()
+        #expect(home.files == Set(names.map { folder + "/" + $0 }))
+    }
+
     @Test func everythingGoesToItsPerson() async throws {
         let home = Home()
         defer { home.delete() }
@@ -644,16 +660,19 @@ import Testing
         #expect(!home.files.contains { $0.hasPrefix("carelink/") && $0 != "carelink/reads.json" })
         for (path, was) in zip(refused, bytes) {
             let name = path.split(separator: "/").last.map(String.init) ?? ""
-            let aside = home.files.filter { $0.contains("/\(name).corrupt-") }.map { home.support.appending(path: $0) }
+            let aside = home.files.filter { $0.contains("/\(name).corrupt-") || $0.contains("/\(name).meanwhile-") }
+                .map { home.support.appending(path: $0) }
             for url in aside {
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             }
             #expect(try aside.contains { try Data(contentsOf: $0) == was }, "\(path)")
         }
-        // the other side's are there
-        let days = old ? Days(from: 130 * 1440, to: 6000) : Days(from: 6000, to: 10)
+        // the other side's are there, and once they can be read those of the refused files too
         let all = Set(await KeptHistory.readings(KeptHistory.id(.miniMed, "eva/ana_g"), in: home.kept).map(\.t))
-        #expect(all.isSuperset(of: days.readings.map(\.t)))
+        for days in [Days(from: 130 * 1440, to: 6000), Days(from: 6000, to: 10)] {
+            #expect(all.isSuperset(of: days.readings.map(\.t)))
+        }
+        #expect(!home.files.contains { $0.contains(".csv.meanwhile-") })
         if !old { #expect((try await rows(home, "eva/ana_g"))?.doses.isEmpty == false) }
     }
 

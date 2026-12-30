@@ -17,6 +17,7 @@ static class Program
     {
         // installed, updated, removed: no launch, and nothing of one may begin
         if (LaunchPlan.FromInstaller(args)) return InstallHooks.Run(args, NotificationActivator.Forget);
+        WinRT.ComWrappersSupport.InitializeComWrappers();
         LaunchPlan plan;
         SingleInstance? only;
         FileSettingsStore settings;
@@ -27,11 +28,34 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
+            var other = OtherVersion.Of(plan);
+            var helper = ParentProcess.IsTheHelper;
+            var (byHand, atSignIn) = OtherVersion.WhoOpened(
+                plan.Distribution, args, PackageIdentity.StartedAtSignIn, Native.StartedByShortcut,
+                installed: Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN") != null, helper, beside: other?.IsInstalled == true);
+            var lastUsed = OtherVersion.LastUsed(plan.Data.Paths);
+            var brings = false;
+            bool TakesOver(bool startsNoMore)
+            {
+                if (other is null || !Ask(other.TakesOver(startsNoMore))) return false;
+                brings = other.HasAllOfThis || Ask(other.TakesItsHistory, no: true);
+                return true;
+            }
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
-                LaunchPlan.LinkIn(args));
-            if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
+                LaunchPlan.LinkIn(args), me: new(plan.Distribution, atSignIn, lastUsed, TakesOver)
+                { IsSetUp = other?.IsSetUp != false, HasItAll = other?.HasAllOfTheOther == true, StartsWithWindows = () => RunKey.StartsTheWebsites });
+            if (only is null)
+            {
+                // the running Sukrara opens its window, or the link, instead. The other version monitors: the helper has nothing left to open
+                if (helper) new StopFiles(plan.Data.Paths.Stops).TakeStop();
+                return 0;
+            }
+            // behind the app, which monitors meanwhile
+            _ = other?.Begins(new(only.TookOver, only.IsUsedNow, only.HasItAll), brings, lastUsed, byHand, new(
+                Ask, Message.Tell, failed => Message.Show(failed.Title, failed.Text), () => AppServices.StartWithWindows(plan.Distribution),
+                PackageIdentity.Start, () => RunKey.StartsTheWebsites, seconds => Task.Delay(TimeSpan.FromSeconds(seconds))));
             settings = Settings(plan);
         }
         catch (LaunchException e)
@@ -44,11 +68,11 @@ static class Program
             if (!plan.IsOffline)
             {
                 RotatingFileLog.Installed(plan.Data.Paths);
-                // before the first window: a dev run is never taken for the installed app
-                _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
+                // before the first window: a dev run is never taken for the installed app, and a package has Windows' own
+                if (plan.Distribution == Distribution.Github)
+                    _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
             }
             else Log.Sink = line => Console.Error.WriteLine($"{line.Category}: {line.Text}");
-            WinRT.ComWrappersSupport.InitializeComWrappers();
             Application.Start(started =>
             {
                 SynchronizationContext.SetSynchronizationContext(
@@ -60,6 +84,8 @@ static class Program
         }
         return 0;
     }
+
+    static bool Ask((string Title, string Text) question, bool no = false) => Message.Ask(question.Title, question.Text, no);
 
     /// <summary>The person's settings. Read before anything shows: a file that can't be opened ends the launch with a
     /// message.</summary>

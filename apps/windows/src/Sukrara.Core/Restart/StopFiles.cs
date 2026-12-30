@@ -136,6 +136,8 @@ public sealed class StopFiles(string directory)
     /// <summary>The last stop, read once.</summary>
     public AppStop? TakeStop()
     {
+        // there was none: one that is written right now is for whoever comes next, and mustn't go unread
+        if (!System.IO.File.Exists(StopFile)) return null;
         var stop = Read<AppStop>(StopFile);
         Remove(StopFile);
         return stop;

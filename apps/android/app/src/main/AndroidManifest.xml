@@ -96,6 +96,18 @@
                 <data android:pathPrefix="/garmin/setup" />
                 <data android:pathPrefix="/es/garmin/setup" />
             </intent-filter>
+            <!-- Sukrara's plugin in the Pebble app asks to be allowed (docs/68 "A stranger's link"): opens Settings › Share with
+                 apps › Pebble, and asks only when Android says that a Pebble app opened it; without Sukrara the website's page
+                 says that nothing was connected -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="sukrara.mauri.app" />
+                <data android:pathPrefix="/pebble/connect" />
+                <data android:pathPrefix="/es/pebble/connect" />
+            </intent-filter>
             <!-- a CSV opened with Sukrara (#299, docs/52 "Open with Sukrara"): Chrome's Open on a finished download, Files'
                  Open with, a mail's attachment. Only another app's content: URI of a CSV type (OpenedFile.TYPES, ManifestTest:
                  never octet-stream, plain text or Excel, which every other file has); read once, imported by Import history

@@ -1,0 +1,79 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * A row of the watch app's screens, each with its name and one line (screens.json), on the watch picked on the page (PebbleWatches). The
+ * first Pebble's own page takes the place of all rows.
+ *   <PebbleScreens ids={['now', 'graph-12']} />
+ *   <PebbleScreens face ids={['hills-low']} />      a watch face's, which every Pebble has
+ */
+import { MOMENTS, named, type Lang } from '../../lib/pebble';
+import PebbleScreen from './PebbleScreen.astro';
+
+interface Props {
+	ids: string[];
+	/** The first Pebble's row: seen only while that watch is picked. */
+	first?: boolean;
+	/** A watch face's moments: they stay, whichever watch is picked. */
+	face?: boolean;
+}
+const { ids, first = false, face = false } = Astro.props;
+const lang: Lang = Astro.locals.starlightRoute?.lang === 'es' ? 'es' : 'en';
+/** On a face's page its name is the page's: only the moment's. */
+const title = (name: string) => (face ? MOMENTS[name.slice(name.indexOf('-') + 1)].title[lang] : named(name, lang).title);
+---
+
+<ul class="pbs not-content" data-pb-row={face ? undefined : first ? 'first' : 'app'} hidden={first} role="list">
+	{
+		ids.map((name) => (
+			<li>
+				<PebbleScreen watch={first ? 'aplite' : 'emery'} name={name} follows={!first} />
+				<p class="pbs__title">{title(name)}</p>
+				<p class="pbs__note">{named(name, lang).note}</p>
+			</li>
+		))
+	}
+</ul>
+
+<style>
+	.pbs {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+		gap: 1.5rem 1.25rem;
+		margin: 1rem 0 2rem;
+		padding: 0;
+		list-style: none;
+	}
+	.pbs[hidden] {
+		display: none;
+	}
+	.pbs li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		margin: 0;
+	}
+	.pbs li > :global(.pb) {
+		width: 100%;
+		max-width: 13.5rem;
+		margin-bottom: 0.35rem;
+	}
+	.pbs__title {
+		margin: 0;
+		font-weight: 700;
+		line-height: 1.3;
+		color: var(--sl-color-white);
+	}
+	.pbs__note {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		line-height: 1.4;
+		color: var(--sl-color-gray-3);
+	}
+	@media (max-width: 40rem) {
+		.pbs {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+</style>

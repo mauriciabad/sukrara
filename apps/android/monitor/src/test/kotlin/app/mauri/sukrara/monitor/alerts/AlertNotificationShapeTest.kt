@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
@@ -32,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -121,6 +123,8 @@ class AlertNotificationShapeTest {
 
         nm.cancel(AlertNotifier.idOf(AlertGroup.LEVEL)) // the swipe
         NotificationGroups.tidy(ctx, NotificationGroups.Group.ALERTS) // what TIDY does
+        // swiped the moment it came: only once Android surely has taken it in (#427)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
         assertNull(summary())
     }
 

@@ -104,6 +104,18 @@ class PenDuplicateTest {
         }
     }
 
+    /** Two doses said with two times: *Log anyway* after a rotation still stores each at its own (#200). */
+    @Test fun eachOnesTimeSurvivesARotation() {
+        val hourAgo = Instant.parse("2026-01-15T11:00:00Z")
+        val asked =
+            PenDuplicate(
+                listOf(NewEntry(TreatmentKind.RapidInsulin, 5.0), NewEntry(TreatmentKind.LongInsulin, 18.0, at = hourAgo)),
+                emptyList(),
+                null,
+            )
+        assertEquals(asked, PenDuplicate.restore(Bundle().also(asked::save)))
+    }
+
     @Test fun overTheLockScreenTheCountdownWaitsForTheAnswer() {
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         compose.mainClock.autoAdvance = false

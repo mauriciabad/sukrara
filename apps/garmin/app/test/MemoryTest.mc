@@ -71,6 +71,9 @@ module MemCases {
     const GLANCE_STEPS = 3840;
     const GLANCE_LIST = 1600;
     const GLANCE_FONT = 1792;
+    // what Sending.state reads and lets go (24 entries), of the 13 KB free before the display list
+    const GLANCE_LOST = 4096;
+    const GLANCE_WAITS = 9216;
 
     function glanceDraw(T as Number) as Array<Number> {
         // the words are measured on a Dc: the glance's own, there before the draw (here a bitmap's, made first)
@@ -197,6 +200,37 @@ function memGlanceDraw(logger as Logger) as Boolean {
     Link.reset();
     MemCases.run(MemCases.heavy(T));
     MemCases.fresh();
+    // with Not logged to say, the longest row, for as many as the outbox held: the list is read and let go before the draw's
+    // own work
+    Outbox.reset();
+    var gone = [] as Array;
+    for (var i = 0; i < Outbox.MAX; i++) {
+        gone.add(["rapid", "12.5", T, "0b6c1f" + (10 + i), "when"]);
+    }
+    Application.Storage.setValue(Outbox.LOST, gone);
+    gone = null;
+    var l0 = MemCases.used();
+    var read = Application.Storage.getValue(Outbox.LOST);
+    var l1 = MemCases.used() - l0;
+    logger.debug("glance: " + (read as Array).size() + " not logged, " + l1 + " B (budget " + MemCases.GLANCE_LOST + ")");
+    Test.assertMessage(l1 <= MemCases.GLANCE_LOST, "what wasn't logged over its budget");
+    read = null;
+    // and as many as it holds still waiting, with all that is kept of each: the glance's state reads them too
+    var waits = [] as Array<Dictionary>;
+    for (var i = 0; i < Outbox.MAX; i++) {
+        var w = Outbox.entry("rapid", 12.5, T);
+        w.put("tr", 1);
+        w.put("late", "1");
+        waits.add(w);
+    }
+    Outbox.save(waits);
+    waits = [] as Array<Dictionary>;
+    var w0 = MemCases.used();
+    var held = Application.Storage.getValue(Outbox.STORE);
+    var w1 = MemCases.used() - w0;
+    logger.debug("glance: " + (held as Array).size() + " waiting, " + w1 + " B (budget " + MemCases.GLANCE_WAITS + ")");
+    Test.assertMessage(w1 <= MemCases.GLANCE_WAITS, "what waits over its budget");
+    held = null;
     // the first draw also loads what stays for the next ones (modules, classes): the glance's 47.4 KB between draws
     MemCases.glanceDraw(T);
     var first = null;
@@ -214,6 +248,7 @@ function memGlanceDraw(logger as Logger) as Boolean {
             Test.assertMessage(r[0] <= (first as Array)[0] + 64, "a draw kept something");
         }
     }
+    Outbox.reset();
     Link.reset();
     return true;
 }

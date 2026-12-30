@@ -41,6 +41,8 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     /// Whose readings and log this Mac holds, and their name as LibreLinkUp says it.
     public var patient: String
     public var name: String
+    /// The first name alone, for what is said aloud: never a surname. nil = not known yet.
+    public var firstName: String?
     /// It reads now (a person picked and LibreLinkUp the source).
     public var running: Bool
     /// The last call's outcome (nil = nothing asked yet, or off).
@@ -60,6 +62,9 @@ public struct LibreLinkUpSnapshot: Sendable, Equatable {
     public var lastAnswer: Date?
     /// The sensor LibreLinkUp says is running (nil = its life is unknown).
     public var sensor: LluSensor?
+    /// Which app uploads the glucose, as the last answer of this run that said it (`LluGraph.deviceType`). Never kept: an app that was
+    /// changed meanwhile must not be taken for the one before (the iPhone's LibreView upload).
+    public var deviceType: Int?
     /// LibreView's maintenance windows for the account's region, from Abbott's status page (the last good answer;
     /// empty = none known).
     public var windows: [MaintenanceWindow]
@@ -232,7 +237,8 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
     ) {
         self.http = http
         self.status = status
-        self.accountFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
+        self.accountFile = JSONFileStore(
+            url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock)
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
@@ -354,13 +360,15 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             reads.patient = ""
             var snap = current
             snap.patient = ""
-            snap.name = ""
+            (snap.name, snap.firstName) = ("", nil)
             snap.treatments = []
             snap.deleted = []
             snap.sensor = nil
             snap.readings = []
             current = snap
         }
+        // the person's own word: what the file had doesn't come back, if it couldn't be read until now
+        await accountFile.remove()
         await saveReads()
         // off until a new sign-in picks whom to read (the app clears the pick too)
         config = nil
@@ -494,7 +502,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
             let history = await opened(reads.patient)
             histories.read(reads.patient, history)
             snap.patient = reads.patient
-            snap.name = history.log.name
+            (snap.name, snap.firstName) = (history.log.name, history.log.firstName)
             snap.treatments = history.log.live
             snap.deleted = history.log.deleted
             snap.sensor = history.log.sensor
@@ -525,7 +533,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         guard self.config == config, let log = histories[patient]?.log else { return false }
         var snap = current
         snap.patient = patient
-        snap.name = log.name
+        (snap.name, snap.firstName) = (log.name, log.firstName)
         snap.people = reads.people
         snap.sensor = log.sensor
         snap.treatments = log.live
@@ -535,6 +543,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         snap.outcome = holding ? .rateLimited : nil
         snap.monitoring = false
         snap.heard = false
+        snap.deviceType = nil
         snap.clockBehind = nil
         snap.online = online
         snap.readings = day
@@ -547,6 +556,23 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         if let history = histories[patient] { return history }
         return await .open(
             KeptHistory.id(.libreLinkUp, patient), new: LibreLinkUpState(patient: patient), in: kept, clock: clock)
+    }
+
+    /// Whom it reads, or the log of `patient`'s history, couldn't be read when it was opened: once it can be, it and the one of since
+    /// are one.
+    private func lookAgain(_ patient: String) async {
+        if let was = await accountFile.back() {
+            reads = .joined(was, reads)
+            await accountFile.taken()
+        }
+        guard let file = histories[patient]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: patient)
+        await file.taken()
+        guard histories.key == patient, let log = histories[patient]?.log else { return }
+        var snap = current
+        snap.treatments = log.live
+        snap.deleted = log.deleted
+        publish(snap)
     }
 
     /// Whoever was read stays in their folder, listed from now on.
@@ -667,6 +693,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
 
     /// One round: the session, whom the account follows (now and then), then the graph.
     private func cycle(_ patient: String, gen: Int) async -> Cycle {
+        await lookAgain(patient)
         let first = await session(gen: gen)
         guard case .ready(var ready) = first else { return Self.failed(first) }
         let now = clock.now
@@ -700,7 +727,7 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         if !graphBatch.isEmpty { try? await history.graph.merge(graphBatch) }
         // the log as it is now, with no wait before it is set: a treatment written meanwhile stays
         guard gen == generation, var s = histories[patient]?.log else { return Cycle(outcome: nil) }
-        if !g.name.isEmpty { s.name = g.name }
+        if !g.name.isEmpty { (s.name, s.firstName) = (g.name, g.firstName) }
         if let sensor = g.sensor { s.sensor = sensor }
         histories.setLog(s, of: patient)
         try? await history.file.save(s)
@@ -708,8 +735,9 @@ public actor LibreLinkUpSource: LibreLinkUpSourcing {
         guard gen == generation else { return Cycle(outcome: nil) }
         var snap = current
         snap.readings = day
-        snap.name = s.name
+        (snap.name, snap.firstName) = (s.name, s.firstName)
         snap.sensor = s.sensor
+        snap.deviceType = g.deviceType ?? snap.deviceType
         snap.outcome = .ok
         snap.online = true
         online = true

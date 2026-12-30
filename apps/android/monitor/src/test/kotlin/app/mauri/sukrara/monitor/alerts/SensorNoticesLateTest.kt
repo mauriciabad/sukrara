@@ -6,6 +6,8 @@ package app.mauri.sukrara.monitor.alerts
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseHub
 import app.mauri.sukrara.core.model.GlucoseState
@@ -27,6 +29,7 @@ import app.mauri.sukrara.core.testing.TestDispatchers
 import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
+import app.mauri.sukrara.monitor.notify.AboutToSound
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
@@ -50,6 +53,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import java.time.Instant
 
@@ -131,6 +135,29 @@ class SensorNoticesLateTest {
         runCurrent()
         return module
     }
+
+    /**
+     * What gives way to a sound looks at the process's one [AboutToSound], so the app's own rings and notices must be said there (#200).
+     * With a wire cut, the microphone would keep the alerts' sound away again, and nothing else would tell.
+     */
+    @Test
+    fun `a ring, a test alert and a notice that sounds are said where the microphone hears it`() =
+        runTest {
+            val alerts = service()
+            val ways =
+                listOf<Pair<String, suspend () -> Unit>>(
+                    "a ring" to { alerts.presenter.awake() },
+                    "a test alert" to { alerts.notifier.showTest(AlertKind.LOW, AlertSettings()) },
+                    "a notice" to { SoundGap.shared.postNow(NotificationIds.MONITORING_STOPPED, sounds = true) {} },
+                )
+            for ((what, says) in ways) {
+                // the last one's moment is over
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+                assertEquals("before $what", false, AboutToSound.shared.now.first())
+                says()
+                assertEquals(what, true, AboutToSound.shared.now.first())
+            }
+        }
 
     private fun countdowns(id: Int = NotificationIds.SENSOR_WARMUP) =
         ctx

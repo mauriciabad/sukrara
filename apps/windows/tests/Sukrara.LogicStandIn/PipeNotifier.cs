@@ -138,6 +138,7 @@ sealed class PipeNotifier(Pipe pipe, TimeSource clock, Func<AlertSettings> setti
     public void Answered(string id) { }
     public void SilenceAll() { }
     public void PostTest(AlertKind kind, Action<bool>? shown = null) { }
+    public void AskImportant() { }
     public void MonitoringStopped(string? reason) { }
 }
 

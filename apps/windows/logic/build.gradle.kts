@@ -49,6 +49,7 @@ val picked =
                 "integrations/librelinkup/Llu[a-zA-Z]*.kt", "integrations/librelinkup/LibreLinkUpSource.kt",
                 "integrations/nightscout/Ns[a-zA-Z]*.kt", "integrations/nightscout/NightscoutUploader.kt", "integrations/nightscout/NightscoutQueue.kt",
                 "integrations/nightscout/site/N(s|ightscoutA|ightscoutS)[a-zA-Z]*.kt", "integrations/nightscout/site/SiteSleep.kt",
+                "integrations/nightscout/site/NetworkState.kt",
                 "integrations/dexcomshare/DexcomShareAccount.kt", "integrations/dexcomshare/DexcomShareSource.kt",
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/minimed/CareLinkSource.kt", "integrations/minimed/MiniMedPumpSource.kt",
@@ -89,7 +90,7 @@ val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
         "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
-        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
+        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/AlertsUpTest.kt", "**/AnotherAppsBeepTest.kt", "**/AnotherPersonsWatchTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt",
         "**/ExporterTest.kt", "**/FileDatesTest.kt", "**/GarminAppsTest.kt", "**/GarminLinkTest.kt",
@@ -101,11 +102,12 @@ val notHere =
         "**/MiniMedSourceTest.kt", "**/NightscoutApiTest.kt", "**/NoDataAfterChangeTest.kt", "**/NotificationInputsTest.kt",
         "**/NotificationStyleSettingsTest.kt",
         "**/Omnipod5SourceTest.kt", "**/PhoneLockTest.kt", "**/PostGateTest.kt", "**/PumpWorld.kt",
-        "**/RequestNotifierTest.kt", "**/RingJoinedTest.kt", "**/RingProofTest.kt", "**/RootCheckTest.kt",
-        "**/SensorCalendarPlanTest.kt", "**/ShadeColorTest.kt", "**/SlowRingTest.kt", "**/SoundGapTest.kt",
+        "**/RequestNotifierTest.kt", "**/RingJoinedTest.kt", "**/RingProofTest.kt", "**/RootCheckTest.kt", "**/SafeAddressTest.kt",
+        "**/SensorCalendarPlanTest.kt", "**/ShadeColorTest.kt", "**/SlowRingTest.kt", "**/SoundGapTest.kt", "**/AboutToSoundTest.kt",
         "**/SystemUiTest.kt", "**/TandemHistoryTest.kt", "**/TandemSourceTest.kt", "**/TidepoolPumpTest.kt",
         "**/TidepoolUploaderTest.kt", "**/TintFilterTest.kt", "**/UploadHoldTest.kt", "**/WatchPayloadFixtureTest.kt",
         "**/WatchSettingsTest.kt", "**/WatchWritesTest.kt",
+        "**/integrations/pebble/*.kt",
     )
 
 /** `-Prelease`: the real servers (`src/release`) in the place of a test build's made-up ones (TestServers.kt), and no made-up world (TestWorld.kt). */

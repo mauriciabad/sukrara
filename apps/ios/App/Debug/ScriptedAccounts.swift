@@ -26,10 +26,25 @@
             case .nightscout(let address, let token):
                 if address.hasPrefix("http://") { return .failure(.notSecure) }
                 if token == "wrong" { return .failure(.refused(again: false)) }
-                facts.known[.nightscout] = Account(login: address)
+                facts.known[.nightscout] = Account(login: address, bothWays: true)
+            case .careLink(let country, _):
+                facts.known[.careLink] = Account(
+                    login: "alex_example", people: people,
+                    careLink: Account.CareLink(isUS: country == "US", isCarePartner: true))
+            case .juggluco(let address, let secret):
+                if secret == "wrong" { return .failure(.juggluco(.secret)) }
+                if address == "nowhere" { return .failure(.juggluco(.notHere)) }
+                // `other`: another one answers; `two`: it reads two sensors
+                facts.known[.lanJuggluco] = Account(
+                    login: "", state: address == "other" ? .trouble(.juggluco(.another("192.168.1.77"))) : .works,
+                    newest: .now,
+                    juggluco: address == "other"
+                        ? JugglucoFacts()
+                        : JugglucoFacts(
+                            host: "192.168.1.23", counts: "3MH00MADE1", other: address == "two" ? "3MH00MADE2" : nil))
             }
             tell(.accounts(facts))
-            return .success(login.kind == .libreLinkUp ? .choose(people) : .ready)
+            return .success([.libreLinkUp, .careLink].contains(login.kind) ? .choose(people) : .ready)
         }
 
         func signInAgain(_ kind: SourceKind) async -> Result<SignedIn, SignInTrouble> { .success(.ready) }
@@ -41,6 +56,11 @@
             return .success(())
         }
         func retry(_ kind: SourceKind) {}
+        func set(nightscoutTreatments isOn: Bool) async -> Answer {
+            facts.known[.nightscout]?.bothWays = isOn
+            tell(.accounts(facts))
+            return .success(())
+        }
         func signOut(_ kind: SourceKind) async -> Answer {
             facts.known[kind] = nil
             tell(.accounts(facts))

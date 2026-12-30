@@ -116,6 +116,7 @@ class ChannelsTest {
                 NotificationIds.PEN_RESULTS,
                 NotificationIds.PEN_CHECK,
                 NotificationIds.TREATMENT_DRAFT,
+                NotificationIds.WATCH_NOT_LOGGED,
                 NotificationIds.REQUESTS,
             )
         assertEquals(fixed.size, fixed.toSet().size)

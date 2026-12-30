@@ -33,9 +33,10 @@ sealed interface AlertInput {
 
     /**
      * The reading source started at [startedAt] (epoch s; null = none): no data counts from it until a newer reading,
-     * so a source that never delivers a first reading alerts too.
+     * so a source that never delivers a first reading alerts too. [anew]: it is the same glucose's, set up anew by hand at
+     * [startedAt] (its sensor was scanned): what *No data* had up is over with its rhythm ([AlertEngine.sourceStarted]).
      */
-    data class Source(val startedAt: Long?) : AlertInput
+    data class Source(val startedAt: Long?, val anew: Boolean = false) : AlertInput
 
     /** This device's actions (SPEC §2): never shared with the followers. */
     data class Mute(val kind: AlertKind, val minutes: Int) : AlertInput
@@ -371,8 +372,8 @@ class AlertMachine(
             }
 
             is AlertInput.Source -> {
-                shared?.sourceStarted(input.startedAt)
-                local.sourceStarted(input.startedAt)
+                shared?.sourceStarted(input.startedAt, input.anew)
+                local.sourceStarted(input.startedAt, input.anew)
             }
 
             is AlertInput.Remote -> {

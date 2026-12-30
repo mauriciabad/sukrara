@@ -361,11 +361,53 @@ normal notification and says a Focus can hold it back.
   second, the cooldown, an app that records. The same request blocks an app's own sounds and vibrations of a notification's
   usage (`ZenModeHelper.applyRestrictions`); `USAGE_ALARM` gets through, and plays on the phone's speaker.
   - **`RingProof` is the one answer.** Every alert's sound is served by Sukrara (`AlertSoundProvider`), so System UI asking for
-    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone). For a sound the person
-    chose in Android's settings the sign is a new playback of its usage. No sign in 3 s (4 s for a chosen one; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
+    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone), and the only one (#431, below). For a
+    sound the person chose in Android's settings the sign is a new playback like it that outlasts a beep. No sign in 3 s (4 s for a chosen
+    one, and what has begun by then is listened to; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
     the channel's sound and vibration itself, once, by the choices it read right before the post (channel, Do Not Disturb,
     silent mode, volume, Sukrara's notifications). Android's sound after all: Sukrara's stops; and Android gets none for 10 s
     after Sukrara's was heard to its end.
+  - **Another app's beep is no alert (#431, 26 December 2026).** While an app listens through Google's recogniser Android withholds every
+    notification's sound, and the recogniser beeps as it starts and as it ends: an `AudioTrack` of `USAGE_NOTIFICATION_EVENT`, the usage of
+    an alert at notification volume, 0.3 to 0.7 s long, at any moment around the post (Android 14 and 16, Android's audio log). Until then
+    a new playback of the usage was proof for Sukrara's own sounds too, until System UI had asked once since the app's start, so that a
+    phone whose System UI never asks wouldn't ring twice. So the first alert after a start could stay silent, and with a sound chosen in
+    Android's settings any alert.
+    - *Sukrara's own sound:* only the asking counts, from the first ring on. Nothing is remembered: a phone where System UI asks needs no
+      memory for it, and one where it doesn't isn't known (AOSP 13 to 17 has one player,
+      [`NotificationPlayer`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/NotificationPlayer.java),
+      which opens the sound anew each time). There every alert would sound twice, some 2 s apart, which is heard and can be reported. Left out: to
+      remember that System UI asks (it changes nothing where an unknown phone is treated the same), and to learn that a phone never does
+      (what would teach it is a sound that nobody asked for, which is just what a beep beside a withheld alert is).
+    - *A sound chosen in Android's settings:* Android tells an app neither whose a playback is nor when a notification sounded. It tells
+      usage and content type, which are the channel's for Android's player (the recogniser's content type is music, the channel's
+      sonification); which playback is the same one as before (`AudioPlaybackConfiguration.equals`; on Android 13, where that also
+      compares the device, by its number in `toString`), and so how long it goes on. One counts
+      once it has gone on as long as the chosen sound lasts, or 1.4 s of a longer one; 0.9 s where Sukrara can't read the file. Sukrara goes
+      on listening while it asks Android Auto about a car, which takes up to 0.5 s just as Android's sound begins: not listened to, a sound
+      shorter than 1.9 s could ring twice. Guessed: that every app's beep is over by then; known are Google's. What still passes, and leaves
+      the alert silent: another app's sound with the same usage and content type that lasts as long, such as a clock's alarm beside a *Very
+      low*, or, where the chosen sound lasts only 0.3 to 0.7 s, a beep as long that says it is a notification's (Google's says music). What it
+      costs: a file of the person's own that is shorter than 0.9 s and that Sukrara can't read rings twice, by Android and 3 s later by
+      Sukrara; so can a short one on a phone so busy that Sukrara looks only about every 0.1 s, and any whose first 1.4 s the
+      person ends by opening the shade. The runtime waits up to 1.4 s longer for such a sound, and an answer in that time counts as given
+      before it sounded: another alert of the same moment then rings by itself within a minute.
+    - *Sukrara's own sound for an earlier alert*, which a slow phone lets out only now, is a new alarm sound as well and no sign either (#377). On
+      such a phone a chosen alarm sound that Android does play in that moment may not be seen, and then rings twice.
+    - *Measured* (emulators on GitHub, each alert read from Android's audio log; another app that listens and beeps as Google's recogniser
+      does, and that one itself; a sound of Sukrara's, *System sound*, and chosen ones): beside a beep Android withheld the alert, and without
+      this 21 of 21 stayed silent and counted as rung on Android 14, 19 of 21 on 16 and on 17 (at the other two the beep came too late to
+      count). With it none did: Sukrara's own sound came 3 to 4 s after the post. With nobody listening each is heard once, also a chosen one of
+      0.3 s while a stand-in for Android Auto takes 0.4 s to answer (Android 13, 14 and 16).
+    - *Not measured:* before the first unlock and *Vibrate only when unlocked* (tests alone; the emulators sound in spite of that setting),
+      how long a real Android Auto takes, other makers' phones, and the beeps of other recognisers.
+  - **The asking counts only with the sound in hand (#433, 26 December 2026).** For *System sound* `AlertSoundProvider` opened
+    `content://settings/system/notification_sound`, which Android opens for no app
+    ([`SettingsProvider.openFile`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java)),
+    and had told `RingProof` before that System UI asked. So since 0.12.0 every such alert that Android played only vibrated, and since 0.27.0 it counted as rung
+    too: 32 of 32 on emulators with Android 14 to 17, while *Play sound* in the settings played it (`MediaPlayer` knows that address). Now the
+    copy that Android keeps is opened (`openPhonesOwnSound`: there before the first unlock too), else (none, or an empty one) the sound itself, and where the phone's
+    notification sound is *None* Sukrara's own plays: an alert with no sound at all has its own choice, *No sound*. *Play sound* does the same.
   - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
@@ -483,6 +525,36 @@ normal notification and says a Focus can hold it back.
   - **Android that hangs:** a post and the alarm have a time limit (`TimedCalls`: 3 and 1 s). When a post's is over Sukrara rings at once; a
     post that lands late is made silent. Sukrara's own sound needs none: nothing waits inside its calls, and it waits neither for the
     music to stop (1.8 s on the bench) nor for the vibration.
+  - **While a speech recogniser listens (#200; measured 2026-12-26 on emulators with Android 14 and 16, Google's real recogniser):** Android plays no
+    notification's sound, an alarm's neither, while an app has the phone's sound to itself (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`), from Android 15 on
+    only if that app records too
+    ([`NotificationAttentionHelper.playSound`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/NotificationAttentionHelper.java),
+    [`AudioService.shouldNotificationSoundPlay`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/audio/AudioService.java)).
+    Google's recogniser (`com.google.android.tts`) takes it so for as long as it listens; Android's own on the phone (`com.google.android.as`) takes none.
+    The alert vibrates at once, and its sound is Sukrara's own, 3.0 to 3.4 s after the post instead of 0.8 to 1.0 s. A notice that isn't an alert has no
+    player behind it: *Sensor ended* made no sound at all.
+    - **`AboutToSound`** says that a sound is about to be asked of Android, so that Sukrara's own microphone (the treatment form's) can give way: first of
+      all in a ring (`AlertNotifier.awake`: before the phone is kept awake, the alarm, the turn, the drawing, the removal of the last one for a watch and
+      the post; a test alert too), and right before a notice that sounds (`SoundGap`). Never for a post that is meant without sound: the value now is
+      posted at every reading.
+    - It is a number put down. Who reads it does so on another thread: no ring waits for it or fails with it, and with nobody listening nothing
+      changes (`AlertWhileItListensTest`).
+    - **Said though nothing sounds:** for a ring that Do Not Disturb, its channel, *No sound* or *Vibrate only when unlocked* keeps quiet, for a second
+      alert that shows as a line, for a notice on a channel that only vibrates, and for *Sensor ended* where no data is off. What will sound is only
+      known later. The alert is the same; the microphone stops for nothing.
+    - **Not said, and without need:** *No data* before the first unlock (the form can't be open), *Sukrara isn't monitoring* (the app is ending, the form
+      with it), the sound picker's preview and Sukrara's own player (no focus keeps an app's own player quiet).
+    - **With it:** 0.8 to 1.1 s, played by Android itself, 1.05 and 1.24 s with the microphone opened right before; *Sensor ended* 0.8 to 0.9 s. On a phone
+      locked with a PIN 1.20 s (Android 14) and 1.45 s (16); with nobody listening it takes 1.0 to 1.25 s there. **Slower with it** in one case: the form
+      closed just before the alert, 1.20 instead of 0.92 s (Android 14) and 0.99 instead of 0.92 s (16). Each number is one ring, on an emulator
+      without a speaker, up to the player's start.
+    - **Told to stop, Google's recogniser beeps** (0.5 to 0.7 s, `USAGE_NOTIFICATION_EVENT`, as an alert at notification volume), from 0.7 s before the
+      post to 0.5 s after it. The beep passes for no alert (*Another app's beep is no alert*, above; `AnotherAppsBeepTest` has beeps at these times):
+      Sukrara's own sounds count only by System UI asking for them, and beside a sound picked in Android's settings the beep is music where the channel's
+      is sonification. Before #431 one low at notification volume made no sound at all that way (by the code and the times: Android 14, Sukrara just
+      started again, its own form listening, without `AboutToSound`).
+    - **Another app that listens** through Google's recogniser can't be told, and there it is as it was (#432; an app made for this, Sukrara's form
+      never open): a very low came 3.1 to 3.2 s after its post, and *Sensor ended* made no sound.
   - **Not known:** whether the phone's speaker is heard in a car. The bench had Android Auto on an emulator, with a lab app; no real car.
   - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when
     the app dies after the post); only where a car is known (`CarConnection` says so 7 s late, and it misses calls, watches and

@@ -62,30 +62,31 @@ def nearest_mip(c):
     return tuple(min(MIP_LEVELS, key=lambda v: abs(v - x)) for x in c)
 
 
+def shape(d):
+    """one path of the brand's drawings, as a polygon (quadratic curves flattened) or a circle: ("poly", pts) | ("circle", cx, cy, r)"""
+    if "A" in d:  # the dot: two half arcs
+        m = re.match(r"M([\d.]+),([\d.]+)A([\d.]+),", d)
+        x0, y0, r = map(float, m.groups())
+        return "circle", x0 + r, y0, r
+    pts, cur = [], None
+    for cmd, args in re.findall(r"([MLQZ])([^MLQZ]*)", d):
+        nums = [float(v) for v in re.findall(r"-?[\d.]+", args)]
+        if cmd in "ML":
+            cur = (nums[0], nums[1])
+            pts.append(cur)
+        elif cmd == "Q":
+            (cx, cy), (ex, ey) = (nums[0], nums[1]), (nums[2], nums[3])
+            for i in range(1, 13):
+                t = i / 12
+                pts.append(((1 - t) ** 2 * cur[0] + 2 * (1 - t) * t * cx + t * t * ex,
+                            (1 - t) ** 2 * cur[1] + 2 * (1 - t) * t * cy + t * t * ey))
+            cur = (ex, ey)
+    return "poly", pts
+
+
 def shapes():
-    """glyph.svg's filled shapes as polygons (quadratic curves flattened) and circles: [("poly", pts) | ("circle", cx, cy, r)]"""
-    out = []
-    for d in re.findall(r'<path d="([^"]+)"', GLYPH_SVG.read_text()):
-        if "A" in d:  # the dot: two half arcs
-            m = re.match(r"M([\d.]+),([\d.]+)A([\d.]+),", d)
-            x0, y0, r = map(float, m.groups())
-            out.append(("circle", x0 + r, y0, r))
-            continue
-        pts, cur = [], None
-        for cmd, args in re.findall(r"([MLQZ])([^MLQZ]*)", d):
-            nums = [float(v) for v in re.findall(r"-?[\d.]+", args)]
-            if cmd in "ML":
-                cur = (nums[0], nums[1])
-                pts.append(cur)
-            elif cmd == "Q":
-                (cx, cy), (ex, ey) = (nums[0], nums[1]), (nums[2], nums[3])
-                for i in range(1, 13):
-                    t = i / 12
-                    pts.append(((1 - t) ** 2 * cur[0] + 2 * (1 - t) * t * cx + t * t * ex,
-                                (1 - t) ** 2 * cur[1] + 2 * (1 - t) * t * cy + t * t * ey))
-                cur = (ex, ey)
-        out.append(("poly", pts))
-    return out
+    """glyph.svg's filled shapes"""
+    return [shape(d) for d in re.findall(r'<path d="([^"]+)"', GLYPH_SVG.read_text())]
 
 
 def bounds(sh):
@@ -118,28 +119,36 @@ def coverage(n, fill=GLYPH, sh=None):
     return big.reduce(SS)
 
 
-def pixels(n):
-    """the pixel-fitted glyph on an n × n grid (PIXEL[n]), as coverage (L, 0 / 255), centred on whole pixels"""
-    a, w, h, d, cx, cy = PIXEL[n]
+def pixel_parts(spec, gap=GAP):
+    """the glyph on the pixel grid, by a PIXEL spec: the pixels of its top, left and right face and its dot, the axis at x = 0;
+    also for the other watches' icons (tools/brand/pebble_icons.py)"""
+    a, w, h, d, cx, cy = spec
     step = []  # step[j]: how many rows the slanted edges have stepped at the j-th column out from the axis
     for k, run in enumerate(itertools.cycle(STEP)):
         step += [k] * run
         if len(step) > w:
             break
     last = 2 * step[a] + 1  # the top face's last row: its side corners 2 rows tall
-    on = set()
+    top, left, right, dot = set(), set(), set(), set()
     for j in range(w + 1):  # j: the column's distance from the axis column 0; its mirror is column -j
-        rows = list(range(step[j], last - step[j] + 1)) if j <= a else []
-        if j > GAP // 2:  # the side faces, under the top face's lower edges, GAP rows below and GAP columns apart
-            s = last - step[j] + GAP + 1
-            rows += range(s + (j == w), s + h - (j == w))  # their outer corners rounded off
-        for y in rows:
-            on |= {(j, y), (-j, y)}
+        for y in range(step[j], last - step[j] + 1) if j <= a else ():
+            top |= {(j, y), (-j, y)}
+        if j > gap // 2:  # the side faces, under the top face's lower edges, gap rows below and gap columns apart
+            s = last - step[j] + gap + 1
+            for y in range(s + (j == w), s + h - (j == w)):  # their outer corners rounded off
+                right.add((j, y))
+                left.add((-j, y))
     r = d / 2
     for y in range(cy - d, cy + d):
         for x in range(cx - d, cx + d):
             if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= (r - 0.05) ** 2:
-                on.add((x, y))
+                dot.add((x, y))
+    return top, left, right, dot
+
+
+def pixels(n):
+    """the pixel-fitted glyph on an n × n grid (PIXEL[n]), as coverage (L, 0 / 255), centred on whole pixels"""
+    on = set().union(*pixel_parts(PIXEL[n]))
     xs, ys = [p[0] for p in on], [p[1] for p in on]
     ox = (n - (max(xs) - min(xs) + 1)) // 2 - min(xs)
     oy = (n - (max(ys) - min(ys) + 1)) // 2 - min(ys)

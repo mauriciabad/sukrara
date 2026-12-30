@@ -1,0 +1,1 @@
+../../../macos/Sources/SukraraApp/Windows/Guide/GuidePicture.swift

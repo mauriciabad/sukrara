@@ -157,6 +157,8 @@ public struct StopFiles: Sendable {
 
     /// The last stop, read once.
     public func takeStop() -> AppStop? {
+        // there was none: one that is written right now is for whoever comes next, and mustn't go unread
+        guard FileManager.default.fileExists(atPath: stopFile.path) else { return nil }
         defer { try? FileManager.default.removeItem(at: stopFile) }
         return read(stopFile)
     }

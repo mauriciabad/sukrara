@@ -60,6 +60,9 @@ class TestTreatmentsApp :
     /** The alerts' facts of THE kinds' order (the reading, the low threshold, what rings). */
     var facts = KindFacts.NONE
 
+    /** An alert is about to sound on this phone. */
+    val ringAhead = MutableStateFlow(false)
+
     /** The newest pen read the pens would report. */
     var penRead: PenReadAt? = null
     val hints =
@@ -67,6 +70,8 @@ class TestTreatmentsApp :
             override fun kindFacts() = facts
 
             override val quiet = kotlinx.coroutines.flow.flowOf(QuietRules(afterInsulinMin = 60, afterCarbsMin = 15))
+
+            override val ringAhead = this@TestTreatmentsApp.ringAhead
 
             override fun answered(kind: String) {
                 answers += kind
@@ -89,6 +94,9 @@ class TestTreatmentsApp :
     /** Who this phone writes as (null = the wearer, sharing nothing), and its settings. */
     val writer = MutableStateFlow<TreatmentWriter?>(TreatmentWriter(key = null, throughOutbox = false))
     val settings = InMemorySettingsRepository()
+
+    /** *Treatment not saved* says that an alert cut the person off. */
+    var unsaid = false
 
     /** The phone has no room left: every write of the log fails. */
     var full = false
@@ -119,6 +127,18 @@ class TestTreatmentsApp :
             newestPenRead = { penRead },
             pump = pump,
             pendingRefill = { refill },
+            draftNotice =
+                object : DraftNotice {
+                    override fun show(summary: String) = Unit
+
+                    override fun unsaid() {
+                        unsaid = true
+                    }
+
+                    override fun clear() {
+                        unsaid = false
+                    }
+                },
         )
     }
 }

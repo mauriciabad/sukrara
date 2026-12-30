@@ -11,6 +11,8 @@
     <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
     <AppxPackageDir Condition="'$(AppxPackageDir)' == ''">$(ArtifactsPath)\package\</AppxPackageDir>
     <DefaultLanguage>en-US</DefaultLanguage>
+    <!-- as the manifest: the project's own is the website's version's -->
+    <TargetPlatformMinVersion>10.0.26100.0</TargetPlatformMinVersion>
     <VersionedManifest>$(ArtifactsPath)\obj\package\$(Platform)\Package.appxmanifest</VersionedManifest>
   </PropertyGroup>
   <ItemGroup>
@@ -23,9 +25,11 @@
   <Target Name="WriteTheVersionInTheManifest" BeforeTargets="_ValidateWindowsPackageType;PrepareForBuild">
     <PropertyGroup>
       <SukraraManifest>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)Package.appxmanifest'))</SukraraManifest>
+      <!-- the Store wants a first number that isn't 0, and keeps the fourth for itself: 0.1.0 is 1.1.0.0 there, 1.0.0 will be 2.0.0.0
+           (MicrosoftStore.Ours, windows-release.py store_version) -->
+      <StoreVersion>$([MSBuild]::Add($([System.Version]::Parse('$(SukraraVersion)').Major), 1)).$([System.Version]::Parse('$(SukraraVersion)').Minor).$([System.Version]::Parse('$(SukraraVersion)').Build).0</StoreVersion>
     </PropertyGroup>
-    <!-- the Store keeps the fourth number for itself -->
     <WriteLinesToFile File="$(VersionedManifest)" Overwrite="true" WriteOnlyWhenDifferent="true"
-                      Lines="$([MSBuild]::Escape($(SukraraManifest.Replace('Version=&quot;0.0.0.0&quot;', 'Version=&quot;$(SukraraVersion).0&quot;'))))" />
+                      Lines="$([MSBuild]::Escape($(SukraraManifest.Replace('Version=&quot;0.0.0.0&quot;', 'Version=&quot;$(StoreVersion)&quot;'))))" />
   </Target>
 </Project>

@@ -100,6 +100,20 @@ public struct Treatment: Sendable, Hashable, Codable, Identifiable {
     /// Read from an insulin pen, not typed by hand.
     public var fromPen: Bool { pen != nil }
 
+    /// How close in time a typed insulin entry and a pen entry of the same kind are taken for the same injection.
+    public static let penWindow: Int64 = 45 * 60
+
+    /// Every pen entry of `log` that an insulin typed for a moment could be: of its kind and within `window` of it, oldest first. The
+    /// form names them all before it saves: which one was typed again only the person knows (#389).
+    public static func penDuplicates(
+        of typed: [(k: Kind, t: Int64)], in log: [Treatment], within window: Int64 = penWindow
+    ) -> [Treatment] {
+        log.filter { pen in
+            pen.fromPen && !pen.del && typed.contains { $0.k == pen.k && abs($0.t - pen.t) <= window }
+        }
+        .sorted { $0.t < $1.t }
+    }
+
     /// `s` cut to whole characters within `bytes` UTF-8 bytes.
     public static func truncated(_ s: String, bytes: Int = noteBytes) -> String {
         var out = ""

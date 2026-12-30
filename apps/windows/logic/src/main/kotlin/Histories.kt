@@ -33,6 +33,11 @@ data class History(
     val at: Long? = null,
     /** The last reading of the source before the one in use, for the same person (`HistoryFence`); 0 = none. */
     val fenceS: Long = 0,
+    /**
+     * The followed Sukrara it was read from is being left, and whether what it sent stays: noted before, struck out once all of it is done
+     * ([Following.leave]). A start finds here what the process before it ended on.
+     */
+    val leaving: Boolean? = null,
 ) {
     /** Nobody was read into it yet: it is for whoever is next. One that was somebody's stays theirs, also once nobody knows whose it is. */
     val untaken get() = people.isEmpty() && at == null
@@ -167,6 +172,14 @@ class Histories(
     }
 
     suspend fun update(change: (HistoryIndex) -> HistoryIndex) = turn.withLock { save(change(now())) }
+
+    /** [History.leaving] of the history here, on the disk before anything else is done; a disk that goes on refusing keeps nobody from leaving. */
+    suspend fun leaves(keep: Boolean?) {
+        turn.withLock {
+            save(now().let { it.with(it.current.copy(leaving = keep)) })
+            noted()
+        }
+    }
 
     /**
      * What is to be done before source [kind] is read: [whom] it reads, null = nobody yet. The answer that waits ([HistoryIndex.said])

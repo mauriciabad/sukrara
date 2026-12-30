@@ -126,10 +126,13 @@ public enum CareLinkCall: String, Equatable, Sendable {
 public struct CareLinkPatient: Codable, Equatable, Hashable, Sendable {
     public var username: String
     public var name: String
+    /// The first name alone, for what is said aloud: never a surname. nil = CareLink says none.
+    public var firstName: String?
 
-    public init(username: String, name: String) {
+    public init(username: String, name: String, firstName: String? = nil) {
         self.username = username
         self.name = name
+        self.firstName = firstName
     }
 }
 
@@ -164,8 +167,8 @@ public struct CareLinkTreatment: Codable, Equatable, Hashable, Sendable {
         self.programmed = programmed
     }
 
-    /// As the treatment log, the card and the alert rules take it (a logged rapid dose mutes highs as any does). It
-    /// never travels: the Mac uploads nothing.
+    /// As the treatment log, the card and the alert rules take it (a logged rapid dose mutes highs as any does), in its first
+    /// version. What others follow is `CareLinkState.pumpLog`.
     public var treatment: Treatment {
         Treatment(id: id, k: kind, a: amount, t: Int64(t), u: Int64(t) * 1000, o: .phone)
     }
@@ -515,7 +518,8 @@ public enum CareLink {
             }
             let name = [text(p["firstName"]), text(p["lastName"])].compactMap { $0 }
                 .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
-            return CareLinkPatient(username: u, name: name)
+            return CareLinkPatient(
+                username: u, name: name, firstName: text(p["firstName"]).flatMap(LibreLinkUp.said))
         }
     }
 

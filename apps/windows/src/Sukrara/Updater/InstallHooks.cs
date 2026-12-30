@@ -4,13 +4,11 @@
 using System.ComponentModel;
 using Sukrara.App;
 using Sukrara.Core;
-using Windows.UI.Notifications;
 
 namespace Sukrara.Desktop;
 
 /// <summary>What Sukrara does when Velopack runs it for a moment (<see cref="LaunchPlan.FromInstaller"/>): nothing when it was
-/// installed, updated or is about to be replaced; when it is removed, it takes away what would go on without it, and asks
-/// whether the readings, the settings and the keys go too. They are the person's: without an answer they stay.</summary>
+/// installed, updated or replaced; when it is removed, it takes away what would go on without it, and asks whether the readings, the settings and the keys go too. They are the person's: without an answer they stay.</summary>
 static class InstallHooks
 {
     static readonly Log log = new("update");
@@ -24,7 +22,8 @@ static class InstallHooks
         if (args[0] != "--veloapp-uninstall") return 0;
         var paths = SukraraPaths.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Removed(
-            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices, clicks,
+            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister,
+            () => SystemNotificationCenter.TakeAllOf(SukraraIDs.AppID), clicks,
             () => TaskbarList.Remove(TaskbarList.Told(paths)), () => AskAgain(paths));
         TheData(paths, DeletesToo, StaysThere);
         return 0;
@@ -36,6 +35,8 @@ static class InstallHooks
     internal static void TheData(SukraraPaths paths, Func<bool> asked, Action<string> failed)
     {
         if (!Directory.Exists(paths.Root) || !asked()) return;
+        // what a copy of the other version's left, where the PC went off in the middle of it
+        foreach (var beside in OtherVersion.Beside(paths)) StoreFiles.Attempt("a part of the data stays", () => StoreFiles.Remove(beside));
         // the logic was ended a moment ago: its files are let go of soon after
         for (var tries = 0; ; tries++)
         {
@@ -106,13 +107,6 @@ static class InstallHooks
     {
         if (File.Exists(paths.Settings))
             SetupFlow.AskAgain(new FileSettingsStore(paths.Settings), SetupFlow.Step.OpenAtLogin);
-    }
-
-    static void NoNotices()
-    {
-        var notifier = ToastNotificationManager.CreateToastNotifier(SukraraIDs.AppID);
-        foreach (var waiting in notifier.GetScheduledToastNotifications()) notifier.RemoveFromSchedule(waiting);
-        ToastNotificationManager.History.Clear(SukraraIDs.AppID);
     }
 
     static void Attempt(string failed, Action step)

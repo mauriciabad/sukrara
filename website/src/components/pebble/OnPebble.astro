@@ -1,0 +1,16 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Words that are true from the day contracts/watchface/payload/pebble.json says so (lib/pebble.ts IS), and those until then:
+ *   <OnPebble has="pebbleApp"><Fragment slot="before">Not yet</Fragment>Yes</OnPebble>
+ */
+import { IS } from '../../lib/pebble';
+
+interface Props {
+	has: keyof typeof IS;
+}
+---
+
+{IS[Astro.props.has]() ? <slot /> : <slot name="before" />}

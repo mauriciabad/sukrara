@@ -94,7 +94,7 @@ class FieldView extends WatchUi.DataField {
         }
     }
 
-    // the value into the activity's file once per new reading while it is fresh; once it is older (or gone) the field's
+    // the value into the activity's file once per new reading until it is old; once it is (or gone) the field's
     // invalid value, so the file never carries an old value as current (FieldRecord.value)
     function record(p as Dictionary?, now as Number) as Void {
         if (_fit == null) {
@@ -173,11 +173,11 @@ module FieldRecord {
         return v instanceof Boolean ? v : spec[2] as Boolean;
     }
 
-    // what the file gets at the phone's time [t]: the reading in the person's unit while it is fresh (5 min), else
-    // null
+    // what the file gets at the phone's time [t]: the reading in the person's unit until it is old (as on the screen),
+    // else null
     function value(p as Dictionary?, t as Number, mmol as Boolean) as Numeric? {
         var g = p != null ? p.get("g") : null;
-        if (!(g instanceof Dictionary) || t - (g.get("t") as Number) > SukraraFace.STRUCK_S) {
+        if (!(g instanceof Dictionary) || t >= SukraraFace.oldAt(g)) {
             return null;
         }
         var v = g.get("v") as Number;

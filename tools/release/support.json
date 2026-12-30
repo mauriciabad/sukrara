@@ -2,7 +2,8 @@
   "_about": "Where a person's report goes (#312, Settings › Help and feedback; docs/FEATURES.md): THE place of the address. The apps' and the privacy pages' copies are held to it (tools/release/test_release.py SupportTest). 'offeredIn': the file of each app that sends reports there. release.py doesn't release an app from a tree that has its file until both answers are true: a report that arrives nowhere is worse than none. 'mailArrives': a mail sent to the address from outside was seen to arrive (the owner, 2026-12-16). 'mailServiceConfirmed': the owner confirmed the mail service the privacy page names (Proton, 2026-12-16).",
   "email": "sukrara-support@a.mauri.app",
   "offeredIn": {
-    "android": "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/help/SupportContact.kt"
+    "android": "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/help/SupportContact.kt",
+    "iphone": "apps/ios/App/Model/Report.swift"
   },
   "mailArrives": true,
   "mailServiceConfirmed": true

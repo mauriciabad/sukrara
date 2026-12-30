@@ -61,7 +61,7 @@ def cases():
     out = [{"n": c["name"][:60], "p": c["payload"]} for c in CASES["cases"]]
     bad = [None, "x", {}, GONE]
     paths = {
-        "base": (base, ["g", "g.t", "g.v", "g.rate", "g.band", "g.deg", "hist", "bands", "unit", "st", "last", "last.t", "last.items",
+        "base": (base, ["g", "g.t", "g.v", "g.rate", "g.band", "g.deg", "g.old", "hist", "bands", "unit", "st", "last", "last.t", "last.items",
                         "last.items.0", "last.items.0.k", "last.items.0.a", "last.until", "sensor", "sensor.s",
                         "sensor.start", "sensor.end", "sensor.warn", "tir", "tir.pct", "tir.until"]),
         "pump": (pump, ["pump", "pump.t", "pump.iob", "pump.old", "pump.lost", "pump.m", "pump.m.k", "pump.m.w", "pump.m.until"]),

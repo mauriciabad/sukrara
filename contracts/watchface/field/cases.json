@@ -2,7 +2,7 @@
  "about": "The data field's screens (contracts/watchface/app/SPEC.md §9, §14.4; tools/watchface/app.js S.dfSlot, S.dfAlert): each case draws one form (whole, half, band, quarter, cap: the slots of the reference's DFS, on the watch's own screen class) or the field's alert from a phone state (`states`: a payload of the field profile) at `at` seconds after it was sent. `state` null: the phone never sent anything (not set up, SPEC §4.3). `update` (app / phone): the state's payload read as one of a newer / older version (its glucose alone, the label naming the app to update). apps/garmin/field/tools/field_test.py runs them in the simulator against the reference; expect.json holds the pictures' budgets.",
  "states": {
   "steady": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -19,14 +19,15 @@
     "v": 112,
     "rate": 0.4,
     "band": 0,
-    "deg": -12.0
+    "deg": -12.0,
+    "old": 1794824047
    },
    "hist": "~$(NNNONOOOOPOPPQPPQPQPQPPOPOPONONNNNN",
    "st": null,
    "ring": []
   },
   "high": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -43,7 +44,8 @@
     "v": 252,
     "rate": 1.7,
     "band": 2,
-    "deg": -51.0
+    "deg": -51.0,
+    "old": 1794824047
    },
    "hist": "~$@OOOOOPUUUUTTSSRQRQQRRSTTUUUUUTTSRRR",
    "st": null,
@@ -57,7 +59,7 @@
    ]
   },
   "low": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -74,7 +76,8 @@
     "v": 62,
     "rate": -1.6,
     "band": -2,
-    "deg": 48.0
+    "deg": 48.0,
+    "old": 1794824047
    },
    "hist": "~$_MMNMMMMMMMMMMMLMMLMLMLMLMLLMLLLLLLL",
    "st": null,
@@ -88,7 +91,7 @@
    ]
   },
   "veryLow": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -105,7 +108,8 @@
     "v": 49,
     "rate": -2.2,
     "band": -2,
-    "deg": 66.0
+    "deg": 66.0,
+    "old": 1794824047
    },
    "hist": "~$WMNMMNMMMMMMMMMLMMLMLLMLLLLLLLLKLLKL",
    "st": null,
@@ -119,7 +123,7 @@
    ]
   },
   "mmol": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mmol",
@@ -136,14 +140,15 @@
     "v": 175,
     "rate": 1.1,
     "band": 1,
-    "deg": -33.0
+    "deg": -33.0,
+    "old": 1794824047
    },
    "hist": "~$,RRRQQQPPPPPPOPQPQQRQRRRSRRRRQQQPPPP",
    "st": null,
    "ring": []
   },
   "lo": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -160,14 +165,15 @@
     "v": 39,
     "rate": null,
     "band": null,
-    "deg": null
+    "deg": null,
+    "old": 1794824047
    },
    "hist": "~$(MNNMMNNMMNNMMNNMMNNMMNNMMNNMMNNMMNN",
    "st": null,
    "ring": []
   },
   "hi": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -184,14 +190,15 @@
     "v": 401,
     "rate": null,
     "band": null,
-    "deg": null
+    "deg": null,
+    "old": 1794824047
    },
    "hist": "~&NQQQRQQQQRQQQQRQQQQRQQQQRQQQQRQQQQRQ",
    "st": null,
    "ring": []
   },
   "doubled": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -208,7 +215,8 @@
     "v": 180,
     "rate": 3.4,
     "band": 3,
-    "deg": -90.0
+    "deg": -90.0,
+    "old": 1794824047
    },
    "hist": "~$,OOOOOOOOOOOOOOOOOOOOOQTTTTTTTTTTTTT",
    "st": null,
@@ -222,7 +230,7 @@
    ]
   },
   "notrend": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -239,14 +247,15 @@
     "v": 140,
     "rate": null,
     "band": null,
-    "deg": null
+    "deg": null,
+    "old": 1794824047
    },
    "hist": "~$VONONONONONOOOOOPOPOPOPPOOPOOOOONONO",
    "st": null,
    "ring": []
   },
   "hour": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -263,14 +272,15 @@
     "v": 112,
     "rate": 0.4,
     "band": 0,
-    "deg": -12.0
+    "deg": -12.0,
+    "old": 1794824047
    },
    "hist": "~$5POPONONNNNN",
    "st": null,
    "ring": []
   },
   "gaps": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -287,14 +297,15 @@
     "v": 112,
     "rate": 0.4,
     "band": 0,
-    "deg": -12.0
+    "deg": -12.0,
+    "old": 1794824047
    },
    "hist": "~$(NN}}}MOOOPOPPQPPQPQ}RPPOPOPONO}MNNN",
    "st": null,
    "ring": []
   },
   "none": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -312,7 +323,7 @@
    "ring": []
   },
   "extreme": {
-   "v": 6,
+   "v": 7,
    "p": "field",
    "sent": 1794823776,
    "unit": "mgdl",
@@ -329,7 +340,8 @@
     "v": 330,
     "rate": 0.8,
     "band": 1,
-    "deg": -24.0
+    "deg": -24.0,
+    "old": 1794824047
    },
    "hist": "~%xQPPQQPPQQPPQQPPQQPPQQPPQQPPQQPPQQPP",
    "st": null,

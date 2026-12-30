@@ -33,3 +33,14 @@ dependencies {
     testImplementation(libs.json.schema.validator)
     testImplementation(libs.androidx.test.core)
 }
+
+tasks.withType<Test>().configureEach {
+    // PebbleMeetsWatchTest builds and runs the watch's own C
+    inputs
+        .files(
+            fileTree(rootDir.resolve("../pebble")) {
+                include("gen/*.c", "gen/*.h", "shared/*.c", "shared/*.h", "test/*.c", "test/*.sh", "test/watch/*")
+            },
+        ).withPropertyName("pebbleWatchCode")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

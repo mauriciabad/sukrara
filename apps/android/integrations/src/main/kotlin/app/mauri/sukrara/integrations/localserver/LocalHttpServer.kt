@@ -36,6 +36,7 @@ data class HttpAnswer(
     val status: String,
     val body: String,
     val contentType: String = "application/json; charset=utf-8",
+    val headers: Map<String, String> = emptyMap(),
 ) {
     companion object {
         val NOT_FOUND = HttpAnswer("404 Not Found", "Not found\n", "text/plain")
@@ -245,6 +246,7 @@ class LocalHttpServer(
         out.write(
             (
                 "HTTP/1.1 ${a.status}\r\nContent-Type: ${a.contentType}\r\nContent-Length: ${bytes.size}\r\n" +
+                    a.headers.entries.joinToString("") { "${it.key}: ${it.value}\r\n" } +
                     "Connection: close\r\n\r\n"
             ).toByteArray(),
         )

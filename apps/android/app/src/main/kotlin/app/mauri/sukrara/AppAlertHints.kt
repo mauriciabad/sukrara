@@ -18,17 +18,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * The treatment dialog's view of the alert rules: the alerts' facts of THE kinds' order (the newest fresh reading, the
  * low threshold, what rings), and the after-treatment quiet. [settings] = the stored alert settings, null until they're
- * read (no quiet line is claimed). [answer] = the alert runtime's answer on this phone (an alert's *Treatment* opened
- * the dialog).
+ * read (no quiet line is claimed). [ringAhead] = an alert is about to sound here. [answer] = the alert runtime's answer on this
+ * phone (an alert's *Treatment* opened the dialog).
  */
 class AppAlertHints(
     private val settings: StateFlow<AlertSettings?>,
     private val glucose: StateFlow<GlucoseState>,
     private val clock: Clock,
+    override val ringAhead: Flow<Boolean> = flowOf(false),
     private val answer: (String) -> Unit = {},
 ) : AlertHints {
     override fun answered(kind: String) = answer(kind)

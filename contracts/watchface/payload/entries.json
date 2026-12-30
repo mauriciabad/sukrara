@@ -1,6 +1,7 @@
 {
-  "about": "Writes from the watch (README 'Entries from the watch'): each case is a POST to /sukrara/entries ('body', every value a string; 'encoding' json = an application/json body, form = application/x-www-form-urlencoded) at the phone's clock 'now', with the signing key 'key' (hex) on the phone and 'stored' already in its log; 'phone' says what else the phone has (a pen entry near it, whether it takes entries: default yes, no pen). 'signed' = the exact text the HMAC-SHA256 covers; 'answer' = the JSON the phone answers (HTTP 200); 'stores' = the one entry it adds to the log, or null (nothing). Run by WatchWritesTest (Android :integrations, the endpoint) and WatchEntryTest (:feature:treatments, the phone's entry path). Every body has 'v' = the watch app's payload version, not signed (none = 5); another version is answered r: v with the phone's, nothing else read (README 'Versions').",
+  "about": "Writes from the watch (README 'Entries from the watch'): each case is a POST to /sukrara/entries ('body', every value a string; 'encoding' json = an application/json body, form = application/x-www-form-urlencoded) at the phone's clock 'now', with the signing key 'key' (hex) on the phone and 'stored' already in its log; 'since' = when the phone made that key (a body without 'late' is one of the watch apps from before 26 December 2026, judged by it); 'phone' says what else the phone has (a pen entry near it, whether it takes entries, another 'since': default yes, no pen, the file's). 'signed' = the exact text the HMAC-SHA256 covers; 'answer' = the JSON the phone answers (HTTP 200); 'stores' = the one entry it adds to the log, or null (nothing). Run by WatchWritesTest (Android :integrations, the endpoint) and WatchEntryTest (:feature:treatments, the phone's entry path). Every body has 'v' = the watch app's payload version, not signed (none = 5); another version is answered r: v with the phone's, nothing else read (README 'Versions').",
   "now": 1794823776,
+  "since": 1792231776,
   "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
   "stored": [
     {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": 3.0, "t": 1794823476},
@@ -10,160 +11,160 @@
     {
       "name": "rapid insulin a minute ago: stored, answered with its id",
       "encoding": "json",
-      "body": {"v": "7", "id": "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "e2990ca55e37237eaf41ef478490117a4b42408e49ecb1e4efe4e42135bbd59a"},
-      "signed": "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b|rapid|4.5|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "d90ac7d8dab905db553322fd45304d97f9ddd7c5885b803eb8ecfad564015a60"},
+      "signed": "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b|rapid|4.5|1794823716|1794823776|0|0",
       "answer": {"id": "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b", "r": "stored", "e": {"t": 1794823716, "k": "rapid", "a": 4.5}},
       "stores": {"id": "4f8a2c1e-7b3d-4e5f-9a1b-2c3d4e5f6a7b", "k": "rapid", "a": 4.5, "t": 1794823716}
     },
     {
       "name": "carbs 15 min ago as a form body (makeWebRequest's default): stored",
       "encoding": "form",
-      "body": {"v": "7", "id": "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c", "k": "carbs", "a": "30", "t": "1794822876", "s": "1794823776", "f": "0", "mac": "5a62fcb3fe75562d6e640bd170b033c78e3ad65d0171561837d30fd1372e09e0"},
-      "signed": "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c|carbs|30|1794822876|1794823776|0",
+      "body": {"v": "7", "id": "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c", "k": "carbs", "a": "30", "t": "1794822876", "s": "1794823776", "f": "0", "late": "0", "mac": "e8d85bd3a5d807f3643cdcb37bb4bac617cce13d3dfde1ac5bfe033204b312ff"},
+      "signed": "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c|carbs|30|1794822876|1794823776|0|0",
       "answer": {"id": "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c", "r": "stored", "e": {"t": 1794822876, "k": "carbs", "a": 30.0}},
       "stores": {"id": "5a9b3d2f-8c4e-4f60-8b2c-3d4e5f6a7b8c", "k": "carbs", "a": 30.0, "t": 1794822876}
     },
     {
       "name": "long-acting now, written with one decimal: stored",
       "encoding": "json",
-      "body": {"v": "7", "id": "6b0c4e3a-9d5f-4a71-9c3d-4e5f6a7b8c9d", "k": "long", "a": "14.0", "t": "1794823776", "s": "1794823776", "f": "0", "mac": "a6ace0a943652857fb55dbe2161bf2182c725ca0f010706e0ed5abea7c25535e"},
-      "signed": "6b0c4e3a-9d5f-4a71-9c3d-4e5f6a7b8c9d|long|14.0|1794823776|1794823776|0",
+      "body": {"v": "7", "id": "6b0c4e3a-9d5f-4a71-9c3d-4e5f6a7b8c9d", "k": "long", "a": "14.0", "t": "1794823776", "s": "1794823776", "f": "0", "late": "0", "mac": "6b85c76c084ef4b263929361a9264c15f2633b3828db6e01e0684adcd85da050"},
+      "signed": "6b0c4e3a-9d5f-4a71-9c3d-4e5f6a7b8c9d|long|14.0|1794823776|1794823776|0|0",
       "answer": {"id": "6b0c4e3a-9d5f-4a71-9c3d-4e5f6a7b8c9d", "r": "stored", "e": {"t": 1794823776, "k": "long", "a": 14.0}},
       "stores": {"id": "6b0c4e3a-9d5f-4a71-9c3d-4e5f6a7b8c9d", "k": "long", "a": 14.0, "t": 1794823776}
     },
     {
       "name": "a bad signature (another app on the phone, or an old key): nothing stored, the watch waits for the next push's key",
       "encoding": "json",
-      "body": {"v": "7", "id": "7c1d5f4b-0e6a-4b82-8d4e-5f6a7b8c9d0e", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "a10840be704f0b0a33da0567782ffbf9ac42fb27a3dbed38d0a95fdf1483c200"},
-      "signed": "7c1d5f4b-0e6a-4b82-8d4e-5f6a7b8c9d0e|rapid|4.5|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "7c1d5f4b-0e6a-4b82-8d4e-5f6a7b8c9d0e", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "a10840be704f0b0a33da0567782ffbf9ac42fb27a3dbed38d0a95fdf1483c200"},
+      "signed": "7c1d5f4b-0e6a-4b82-8d4e-5f6a7b8c9d0e|rapid|4.5|1794823716|1794823776|0|0",
       "answer": {"id": "7c1d5f4b-0e6a-4b82-8d4e-5f6a7b8c9d0e", "r": "sig"},
       "stores": null
     },
     {
       "name": "a replay of an entry already stored (the answer was lost, the watch sent it again): the stored one, never a second",
       "encoding": "json",
-      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "3.0", "t": "1794823476", "s": "1794823756", "f": "0", "mac": "5e22bca7b540c6b2510c2b04d2ab3de9496b23575977714ca3db9e6081644080"},
-      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|3.0|1794823476|1794823756|0",
+      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "3.0", "t": "1794823476", "s": "1794823756", "f": "0", "late": "0", "mac": "03443a3d41a5be36909ab306d22e70ebe4260f84b82fef63794c54199d760921"},
+      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|3.0|1794823476|1794823756|0|0",
       "answer": {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "r": "known", "e": {"t": 1794823476, "k": "rapid", "a": 3.0}},
       "stores": null
     },
     {
       "name": "a duplicate id with another amount: the stored entry stands, nothing changes",
       "encoding": "json",
-      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "8.0", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "d72881cd8d31a852d630b22c7250dd136c0ded11d84dc7e48b22e4d62bb3a5ec"},
-      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|8.0|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "8.0", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "f2a3ad5a37a72053f0c05812c25fc004acc49d67c2de930df9c479caaa1aa509"},
+      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|8.0|1794823716|1794823776|0|0",
       "answer": {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "r": "known", "e": {"t": 1794823476, "k": "rapid", "a": 3.0}},
       "stores": null
     },
     {
       "name": "the id of an entry deleted on the phone: known, never brought back",
       "encoding": "json",
-      "body": {"v": "7", "id": "1c7d2a6f-9b2e-4a3f-8d4c-6e8f9a0b1c2d", "k": "carbs", "a": "20", "t": "1794823176", "s": "1794823776", "f": "0", "mac": "f80ad8c4e7bf72709702e8a3a33bc3da658d80053db987daed2dc664f27b54cb"},
-      "signed": "1c7d2a6f-9b2e-4a3f-8d4c-6e8f9a0b1c2d|carbs|20|1794823176|1794823776|0",
+      "body": {"v": "7", "id": "1c7d2a6f-9b2e-4a3f-8d4c-6e8f9a0b1c2d", "k": "carbs", "a": "20", "t": "1794823176", "s": "1794823776", "f": "0", "late": "0", "mac": "8745e2d817dec74b261d7a620d4ceca2c122c94d1a2205798a11eff57b868dff"},
+      "signed": "1c7d2a6f-9b2e-4a3f-8d4c-6e8f9a0b1c2d|carbs|20|1794823176|1794823776|0|0",
       "answer": {"id": "1c7d2a6f-9b2e-4a3f-8d4c-6e8f9a0b1c2d", "r": "known", "e": null},
       "stores": null
     },
     {
       "name": "an old send time (sent 15 min ago, or the watch clock 15 min behind): not stored, the answer has the phone's clock",
       "encoding": "json",
-      "body": {"v": "7", "id": "8d2e6a5c-1f7b-4c93-9e5f-6a7b8c9d0e1f", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794822876", "f": "0", "mac": "60d30202338f16eda9d651ee8979dac652ff79e47377ef33321d9e49bc6e9b5a"},
-      "signed": "8d2e6a5c-1f7b-4c93-9e5f-6a7b8c9d0e1f|rapid|4.5|1794823716|1794822876|0",
+      "body": {"v": "7", "id": "8d2e6a5c-1f7b-4c93-9e5f-6a7b8c9d0e1f", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794822876", "f": "0", "late": "0", "mac": "53a3277fe132b3e6618f87e88ec282d2da8ff166077fa2dd4291683ccdc04475"},
+      "signed": "8d2e6a5c-1f7b-4c93-9e5f-6a7b8c9d0e1f|rapid|4.5|1794823716|1794822876|0|0",
       "answer": {"id": "8d2e6a5c-1f7b-4c93-9e5f-6a7b8c9d0e1f", "r": "clock", "now": 1794823776},
       "stores": null
     },
     {
       "name": "a send time 400 s ahead of the phone: clock",
       "encoding": "json",
-      "body": {"v": "7", "id": "9e3f7b6d-2a8c-4da4-8f6a-7b8c9d0e1f2a", "k": "rapid", "a": "4.5", "t": "1794823776", "s": "1794824176", "f": "0", "mac": "396562bca28920d893a46e74d87617c04271434d15176cfc3e373eb1d7e04e22"},
-      "signed": "9e3f7b6d-2a8c-4da4-8f6a-7b8c9d0e1f2a|rapid|4.5|1794823776|1794824176|0",
+      "body": {"v": "7", "id": "9e3f7b6d-2a8c-4da4-8f6a-7b8c9d0e1f2a", "k": "rapid", "a": "4.5", "t": "1794823776", "s": "1794824176", "f": "0", "late": "0", "mac": "9ca9ca0a3744d07b7e06e645ef8d6c42b8bac8f80001b0ab9d79c6dfe490f8d0"},
+      "signed": "9e3f7b6d-2a8c-4da4-8f6a-7b8c9d0e1f2a|rapid|4.5|1794823776|1794824176|0|0",
       "answer": {"id": "9e3f7b6d-2a8c-4da4-8f6a-7b8c9d0e1f2a", "r": "clock", "now": 1794823776},
       "stores": null
     },
     {
       "name": "an entry time over 1439 min ago (kept in the outbox for a day): dropped",
       "encoding": "json",
-      "body": {"v": "7", "id": "0f4a8c7e-3b9d-4eb5-9a7b-8c9d0e1f2a3b", "k": "carbs", "a": "20", "t": "1794737376", "s": "1794823776", "f": "0", "mac": "5847a4098dbbaf1c8ebfe47574ff39eaff72d95f6b8c0f1b8ce39d1582f41db1"},
-      "signed": "0f4a8c7e-3b9d-4eb5-9a7b-8c9d0e1f2a3b|carbs|20|1794737376|1794823776|0",
+      "body": {"v": "7", "id": "0f4a8c7e-3b9d-4eb5-9a7b-8c9d0e1f2a3b", "k": "carbs", "a": "20", "t": "1794737376", "s": "1794823776", "f": "0", "late": "0", "mac": "558d874d4b34609b580fe7b002f5e1827eed41df886dfb0ac735e8c7fcf2a6db"},
+      "signed": "0f4a8c7e-3b9d-4eb5-9a7b-8c9d0e1f2a3b|carbs|20|1794737376|1794823776|0|0",
       "answer": {"id": "0f4a8c7e-3b9d-4eb5-9a7b-8c9d0e1f2a3b", "r": "when"},
       "stores": null
     },
     {
       "name": "an entry time over 5 min ahead of the phone: dropped",
       "encoding": "json",
-      "body": {"v": "7", "id": "1a5b9d8f-4cae-4fc6-8b8c-9d0e1f2a3b4c", "k": "carbs", "a": "20", "t": "1794824176", "s": "1794823776", "f": "0", "mac": "f785eef61352e2343c124a01916dbea15ca0fed51995e6084bf10d03edff6b7c"},
-      "signed": "1a5b9d8f-4cae-4fc6-8b8c-9d0e1f2a3b4c|carbs|20|1794824176|1794823776|0",
+      "body": {"v": "7", "id": "1a5b9d8f-4cae-4fc6-8b8c-9d0e1f2a3b4c", "k": "carbs", "a": "20", "t": "1794824176", "s": "1794823776", "f": "0", "late": "0", "mac": "cca48c47d3413a331ce83145214009ce58c8cf0de66f0fea4e74c0b4cef9f819"},
+      "signed": "1a5b9d8f-4cae-4fc6-8b8c-9d0e1f2a3b4c|carbs|20|1794824176|1794823776|0|0",
       "answer": {"id": "1a5b9d8f-4cae-4fc6-8b8c-9d0e1f2a3b4c", "r": "when"},
       "stores": null
     },
     {
       "name": "an entry time 2 min ahead (the watch's clock estimate): stored at the phone's now",
       "encoding": "json",
-      "body": {"v": "7", "id": "2b6cae9a-5dbf-4ad7-9c9d-0e1f2a3b4c5d", "k": "rapid", "a": "2.0", "t": "1794823896", "s": "1794823776", "f": "0", "mac": "79fa304abfe90819e6c0dd32409bbb8c247613fdc6d5fa1d77dddd4126b1f111"},
-      "signed": "2b6cae9a-5dbf-4ad7-9c9d-0e1f2a3b4c5d|rapid|2.0|1794823896|1794823776|0",
+      "body": {"v": "7", "id": "2b6cae9a-5dbf-4ad7-9c9d-0e1f2a3b4c5d", "k": "rapid", "a": "2.0", "t": "1794823896", "s": "1794823776", "f": "0", "late": "0", "mac": "300dbb81ddaaf4ea99f84dde3c1cf67e7577650dd6daf4916b418b3d60bc1ca4"},
+      "signed": "2b6cae9a-5dbf-4ad7-9c9d-0e1f2a3b4c5d|rapid|2.0|1794823896|1794823776|0|0",
       "answer": {"id": "2b6cae9a-5dbf-4ad7-9c9d-0e1f2a3b4c5d", "r": "stored", "e": {"t": 1794823776, "k": "rapid", "a": 2.0}},
       "stores": {"id": "2b6cae9a-5dbf-4ad7-9c9d-0e1f2a3b4c5d", "k": "rapid", "a": 2.0, "t": 1794823776}
     },
     {
       "name": "an unknown kind (notes are the phone's): dropped",
       "encoding": "json",
-      "body": {"v": "7", "id": "3c7dbfab-6ec0-4be8-8dae-1f2a3b4c5d6e", "k": "note", "a": "0", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "1a15226f554f2279bd258b9cceefd848cc98b15b0452b2b79276d392918db08e"},
-      "signed": "3c7dbfab-6ec0-4be8-8dae-1f2a3b4c5d6e|note|0|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "3c7dbfab-6ec0-4be8-8dae-1f2a3b4c5d6e", "k": "note", "a": "0", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "c9073049a1f579589a67130f32d71a2ebf267f08048e162e12d0008cefa2f638"},
+      "signed": "3c7dbfab-6ec0-4be8-8dae-1f2a3b4c5d6e|note|0|1794823716|1794823776|0|0",
       "answer": {"id": "3c7dbfab-6ec0-4be8-8dae-1f2a3b4c5d6e", "r": "kind"},
       "stores": null
     },
     {
       "name": "rapid insulin over 100 u: amount",
       "encoding": "json",
-      "body": {"v": "7", "id": "4d8ec0bc-7fd1-4cf9-9ebf-2a3b4c5d6e7f", "k": "rapid", "a": "120", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "8d6c7356dc7484bd612e8bea1a24898480c3004823c753cabf5dea6fedd69a55"},
-      "signed": "4d8ec0bc-7fd1-4cf9-9ebf-2a3b4c5d6e7f|rapid|120|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "4d8ec0bc-7fd1-4cf9-9ebf-2a3b4c5d6e7f", "k": "rapid", "a": "120", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "de3a52d33e9c2d9b306964f9a85bb413359c7852ac1dbdd3c9305bc4f9adde81"},
+      "signed": "4d8ec0bc-7fd1-4cf9-9ebf-2a3b4c5d6e7f|rapid|120|1794823716|1794823776|0|0",
       "answer": {"id": "4d8ec0bc-7fd1-4cf9-9ebf-2a3b4c5d6e7f", "r": "amount"},
       "stores": null
     },
     {
       "name": "zero grams: amount",
       "encoding": "json",
-      "body": {"v": "7", "id": "5e9fd1cd-80e2-4d0a-8fc0-3b4c5d6e7f80", "k": "carbs", "a": "0", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "02095093ebf854b99597c0f544f3bfdf1cc235f8be766a8e9e709c9577460278"},
-      "signed": "5e9fd1cd-80e2-4d0a-8fc0-3b4c5d6e7f80|carbs|0|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "5e9fd1cd-80e2-4d0a-8fc0-3b4c5d6e7f80", "k": "carbs", "a": "0", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "e26c39c5c77c4618a3226de1bfc7fff78ce58e49a4a2fd2c59ccd67c3b7e5deb"},
+      "signed": "5e9fd1cd-80e2-4d0a-8fc0-3b4c5d6e7f80|carbs|0|1794823716|1794823776|0|0",
       "answer": {"id": "5e9fd1cd-80e2-4d0a-8fc0-3b4c5d6e7f80", "r": "amount"},
       "stores": null
     },
     {
       "name": "insulin with two decimals (the phone stores 0.1 u): amount, never rounded behind the person's back",
       "encoding": "json",
-      "body": {"v": "7", "id": "6fa0e2de-91f3-4e1b-90d1-4c5d6e7f8091", "k": "rapid", "a": "4.55", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "a84c4d22635c1195e31434546ed5509727e016ee3c8975491523f8cb83ca4050"},
-      "signed": "6fa0e2de-91f3-4e1b-90d1-4c5d6e7f8091|rapid|4.55|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "6fa0e2de-91f3-4e1b-90d1-4c5d6e7f8091", "k": "rapid", "a": "4.55", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "1aabe3ec84171b7ff0496b334307f927b23cec8f35fcf047e847565bc6d4ddc1"},
+      "signed": "6fa0e2de-91f3-4e1b-90d1-4c5d6e7f8091|rapid|4.55|1794823716|1794823776|0|0",
       "answer": {"id": "6fa0e2de-91f3-4e1b-90d1-4c5d6e7f8091", "r": "amount"},
       "stores": null
     },
     {
       "name": "carbs with a decimal (whole grams): amount",
       "encoding": "json",
-      "body": {"v": "7", "id": "70b1f3ef-a204-4f2c-81e2-5d6e7f8091a2", "k": "carbs", "a": "12.5", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "7b2732bb9299cd174451a056ca26bb8c972ccd254da3c6d165c95d1d0f9d7e9e"},
-      "signed": "70b1f3ef-a204-4f2c-81e2-5d6e7f8091a2|carbs|12.5|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "70b1f3ef-a204-4f2c-81e2-5d6e7f8091a2", "k": "carbs", "a": "12.5", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "2079e9fb7a8f7042974b41cfc0d9794951b4887362d7c30588cc30afe55f73d6"},
+      "signed": "70b1f3ef-a204-4f2c-81e2-5d6e7f8091a2|carbs|12.5|1794823716|1794823776|0|0",
       "answer": {"id": "70b1f3ef-a204-4f2c-81e2-5d6e7f8091a2", "r": "amount"},
       "stores": null
     },
     {
       "name": "not a number: amount",
       "encoding": "json",
-      "body": {"v": "7", "id": "81c204f0-b315-4a3d-92f3-6e7f8091a2b3", "k": "rapid", "a": "x", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "c95664dd02e8266b7d93f04e10fae3319f30f6e0d7a6e55682e19c6079d2c95e"},
-      "signed": "81c204f0-b315-4a3d-92f3-6e7f8091a2b3|rapid|x|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "81c204f0-b315-4a3d-92f3-6e7f8091a2b3", "k": "rapid", "a": "x", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "fd158195555a723a16822f019909790bbaa0a64fca71776ce214b4bb72888d0e"},
+      "signed": "81c204f0-b315-4a3d-92f3-6e7f8091a2b3|rapid|x|1794823716|1794823776|0|0",
       "answer": {"id": "81c204f0-b315-4a3d-92f3-6e7f8091a2b3", "r": "amount"},
       "stores": null
     },
     {
       "name": "an id that isn't a lowercase UUID v4: dropped",
       "encoding": "json",
-      "body": {"v": "7", "id": "NOT-A-UUID", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "b797b0f5a401de190e75362a8a09e8eac19d1b888fbbcdf59734e3848a8f311b"},
-      "signed": "NOT-A-UUID|rapid|4.5|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "NOT-A-UUID", "k": "rapid", "a": "4.5", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "755417871860dc83cf47a887db76f3294d726e1ac0c20fa25c1e0f7554889219"},
+      "signed": "NOT-A-UUID|rapid|4.5|1794823716|1794823776|0|0",
       "answer": {"id": "NOT-A-UUID", "r": "id"},
       "stores": null
     },
     {
       "name": "rapid insulin the pen already logged 4 min ago: not stored, the watch asks Already logged by your pen?",
       "encoding": "json",
-      "body": {"v": "7", "id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "k": "rapid", "a": "4.0", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "205a58f605d965e0ff21af4fef28d85f4cdcbf68475ebc3f1c56cb087293800e"},
-      "signed": "92d31501-c426-4b4e-83a4-7f8091a2b3c4|rapid|4.0|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "k": "rapid", "a": "4.0", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "768c1aab3d9cc7e8d0694974a7efecfc6ca17e0951eac230e50c9f5f1102b777"},
+      "signed": "92d31501-c426-4b4e-83a4-7f8091a2b3c4|rapid|4.0|1794823716|1794823776|0|0",
       "answer": {"id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "r": "pen", "pen": {"t": 1794823536, "a": 4.0}},
       "stores": null,
       "phone": {"pen": {"t": 1794823536, "a": 4.0}}
@@ -171,8 +172,8 @@
     {
       "name": "the same entry with f = 1 (Log anyway): stored",
       "encoding": "json",
-      "body": {"v": "7", "id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "k": "rapid", "a": "4.0", "t": "1794823716", "s": "1794823776", "f": "1", "mac": "27540e103e70c0721b45f2e206a943f949f0fc7dfbdd7cd1e8a2f3c041481e28"},
-      "signed": "92d31501-c426-4b4e-83a4-7f8091a2b3c4|rapid|4.0|1794823716|1794823776|1",
+      "body": {"v": "7", "id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "k": "rapid", "a": "4.0", "t": "1794823716", "s": "1794823776", "f": "1", "late": "0", "mac": "21e22a7d6ea416d8712371b163116bb572de6cc8d57c285a5622ee0599a8fb28"},
+      "signed": "92d31501-c426-4b4e-83a4-7f8091a2b3c4|rapid|4.0|1794823716|1794823776|1|0",
       "answer": {"id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "r": "stored", "e": {"t": 1794823716, "k": "rapid", "a": 4.0}},
       "stores": {"id": "92d31501-c426-4b4e-83a4-7f8091a2b3c4", "k": "rapid", "a": 4.0, "t": 1794823716},
       "phone": {"pen": {"t": 1794823536, "a": 4.0}}
@@ -180,17 +181,113 @@
     {
       "name": "this phone takes no entries now (a follower the wearer doesn't let add them): dropped",
       "encoding": "json",
-      "body": {"v": "7", "id": "a3e42612-d537-4c5f-94b5-8091a2b3c4d5", "k": "carbs", "a": "15", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "96af67f23387dc1b30130758a3ba9b23e9f7082ab2d2fc23ea590907d1d60580"},
-      "signed": "a3e42612-d537-4c5f-94b5-8091a2b3c4d5|carbs|15|1794823716|1794823776|0",
+      "body": {"v": "7", "id": "a3e42612-d537-4c5f-94b5-8091a2b3c4d5", "k": "carbs", "a": "15", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "321ac203a28a2272f021251b472e996da979776f00defc7fda0cb47a99066682"},
+      "signed": "a3e42612-d537-4c5f-94b5-8091a2b3c4d5|carbs|15|1794823716|1794823776|0|0",
       "answer": {"id": "a3e42612-d537-4c5f-94b5-8091a2b3c4d5", "r": "off"},
       "stores": null,
       "phone": {"open": false}
     },
     {
+      "name": "a watch app that doesn't say whether it waited (0.20.0), rapid insulin of an hour ago, from before this phone had its key: not logged (the phone tells the person; it may be on the phone already)",
+      "encoding": "json",
+      "body": {"v": "7", "id": "1b7e4c2d-5a6f-4b8c-9d0e-1f2a3b4c5d6e", "k": "rapid", "a": "4.5", "t": "1794820176", "s": "1794823776", "f": "0", "mac": "9a76c291120a9f0edfed9f96a2441bc7f23bb55e7c8e224323667d8b165d64cf"},
+      "signed": "1b7e4c2d-5a6f-4b8c-9d0e-1f2a3b4c5d6e|rapid|4.5|1794820176|1794823776|0",
+      "answer": {"id": "1b7e4c2d-5a6f-4b8c-9d0e-1f2a3b4c5d6e", "r": "when"},
+      "stores": null,
+      "phone": {"since": 1794823176}
+    },
+    {
+      "name": "the same watch app, the second this phone made its key: stored",
+      "encoding": "json",
+      "body": {"v": "7", "id": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f", "k": "carbs", "a": "30", "t": "1794823176", "s": "1794823776", "f": "0", "mac": "5a18b5ca2530b2c100d73782639afdf8680ee2ea029cc5351e55a1736f03440f"},
+      "signed": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f|carbs|30|1794823176|1794823776|0",
+      "answer": {"id": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f", "r": "stored", "e": {"t": 1794823176, "k": "carbs", "a": 30.0}},
+      "stores": {"id": "2c8f5d3e-6b70-4c9d-8e1f-2a3b4c5d6e7f", "k": "carbs", "a": 30.0, "t": 1794823176},
+      "phone": {"since": 1794823176}
+    },
+    {
+      "name": "taken with the key long on the phone, and the phone away for 40 min: stored at its own time",
+      "encoding": "json",
+      "body": {"v": "7", "id": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80", "k": "rapid", "a": "2.5", "t": "1794821376", "s": "1794823776", "f": "0", "late": "0", "mac": "1ff8352ac36bef971c36a09207c0ba2bb7314b44ac385aa2c77f1cc0bf96cac5"},
+      "signed": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80|rapid|2.5|1794821376|1794823776|0|0",
+      "answer": {"id": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80", "r": "stored", "e": {"t": 1794821376, "k": "rapid", "a": 2.5}},
+      "stores": {"id": "3d906e4f-7c81-4dae-9f20-3b4c5d6e7f80", "k": "rapid", "a": 2.5, "t": 1794821376},
+      "phone": {"since": 1794820176}
+    },
+    {
+      "name": "in the log already, from before this phone had its key (its history came from the phone before): known, not one too old",
+      "encoding": "json",
+      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "3.0", "t": "1794823476", "s": "1794823776", "f": "0", "mac": "1029cd8e8c668df9c83d9dcbd252f634b5bfdc084e3fa0f4303d304d448d5ae3"},
+      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|3.0|1794823476|1794823776|0",
+      "answer": {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "r": "known", "e": {"t": 1794823476, "k": "rapid", "a": 3.0}},
+      "stores": null,
+      "phone": {"since": 1794823716}
+    },
+    {
+      "name": "the same watch app, a minute ago: stored, its first six fields signed",
+      "encoding": "json",
+      "body": {"v": "7", "id": "4ea17f50-8d92-4ebf-a031-4c5d6e7f8091", "k": "rapid", "a": "2", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "5fdd2bc19d70b265eff163a31d207abab599441c33b071747aa683f49cf992b8"},
+      "signed": "4ea17f50-8d92-4ebf-a031-4c5d6e7f8091|rapid|2|1794823716|1794823776|0",
+      "answer": {"id": "4ea17f50-8d92-4ebf-a031-4c5d6e7f8091", "r": "stored", "e": {"t": 1794823716, "k": "rapid", "a": 2.0}},
+      "stores": {"id": "4ea17f50-8d92-4ebf-a031-4c5d6e7f8091", "k": "rapid", "a": 2.0, "t": 1794823716}
+    },
+    {
+      "name": "late: it waited on the watch for the key, which this phone made an hour ago and Garmin Connect held back: not logged, though it was taken since (the person saw Waiting for the phone and may have logged it here)",
+      "encoding": "json",
+      "body": {"v": "7", "id": "5fb28061-9ea3-4fc0-8142-5d6e7f8091a2", "k": "rapid", "a": "4.5", "t": "1794821976", "s": "1794823776", "f": "0", "late": "1", "mac": "3c3328d51ff90ab5646074b0ad4a353bb68b0ec96327cdc0312396c19584bcf5"},
+      "signed": "5fb28061-9ea3-4fc0-8142-5d6e7f8091a2|rapid|4.5|1794821976|1794823776|0|1",
+      "answer": {"id": "5fb28061-9ea3-4fc0-8142-5d6e7f8091a2", "r": "when"},
+      "stores": null,
+      "phone": {"since": 1794820176}
+    },
+    {
+      "name": "late, and a pen logged the same insulin near it: not logged, and nothing to ask on the watch",
+      "encoding": "json",
+      "body": {"v": "7", "id": "60c39172-afb4-40d1-9253-6e7f8091a2b3", "k": "rapid", "a": "4.0", "t": "1794823716", "s": "1794823776", "f": "0", "late": "1", "mac": "de230b7fc8d0f930adcf800e170413f5e39f4a1ce836461604fbadbd2c2a74d9"},
+      "signed": "60c39172-afb4-40d1-9253-6e7f8091a2b3|rapid|4.0|1794823716|1794823776|0|1",
+      "answer": {"id": "60c39172-afb4-40d1-9253-6e7f8091a2b3", "r": "when"},
+      "stores": null,
+      "phone": {"since": 1794820176, "pen": {"t": 1794823536, "a": 4.0}}
+    },
+    {
+      "name": "late, on a phone that takes no entries now: off, as there is nowhere on this phone to log it",
+      "encoding": "json",
+      "body": {"v": "7", "id": "71d4a283-b0c5-41e2-a364-7f8091a2b3c4", "k": "carbs", "a": "15", "t": "1794821976", "s": "1794823776", "f": "0", "late": "1", "mac": "fcd6067a811a357b174dceb542f9d9a3275761a6c6da887fbcae2f23459173f6"},
+      "signed": "71d4a283-b0c5-41e2-a364-7f8091a2b3c4|carbs|15|1794821976|1794823776|0|1",
+      "answer": {"id": "71d4a283-b0c5-41e2-a364-7f8091a2b3c4", "r": "off"},
+      "stores": null,
+      "phone": {"since": 1794820176, "open": false}
+    },
+    {
+      "name": "late, and in the log already (the answer was lost, then this phone's key was made anew): known",
+      "encoding": "json",
+      "body": {"v": "7", "id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "k": "rapid", "a": "3.0", "t": "1794823476", "s": "1794823776", "f": "0", "late": "1", "mac": "89085dc317d27c98bc10fbdb83439d66943e9cf83bc77a89546c9750354497e7"},
+      "signed": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c|rapid|3.0|1794823476|1794823776|0|1",
+      "answer": {"id": "0b6c1f5e-8a1d-4f2e-9c3b-5d7e8f9a0b1c", "r": "known", "e": {"t": 1794823476, "k": "rapid", "a": 3.0}},
+      "stores": null
+    },
+    {
+      "name": "not late, taken 30 min ago and logged on the watch just after it got the key: stored, though this phone made the key since",
+      "encoding": "json",
+      "body": {"v": "7", "id": "82e5b394-c1d6-42f3-b475-8091a2b3c4d5", "k": "carbs", "a": "30", "t": "1794821976", "s": "1794823776", "f": "0", "late": "0", "mac": "7ed97eb0a14fef549b21736111dfb918b57cb347a7f51cf8e2e573e606b0e0f4"},
+      "signed": "82e5b394-c1d6-42f3-b475-8091a2b3c4d5|carbs|30|1794821976|1794823776|0|0",
+      "answer": {"id": "82e5b394-c1d6-42f3-b475-8091a2b3c4d5", "r": "stored", "e": {"t": 1794821976, "k": "carbs", "a": 30.0}},
+      "stores": {"id": "82e5b394-c1d6-42f3-b475-8091a2b3c4d5", "k": "carbs", "a": 30.0, "t": 1794821976},
+      "phone": {"since": 1794823176}
+    },
+    {
+      "name": "late, but its request says it isn't (changed on the way): the signature covers it",
+      "encoding": "json",
+      "body": {"v": "7", "id": "93f6c4a5-d2e7-4304-8586-91a2b3c4d5e6", "k": "rapid", "a": "4.5", "t": "1794821976", "s": "1794823776", "f": "0", "late": "0", "mac": "22024e8d44df92ca701a03e6b103311ec1d8698a04037e552f0ea01b4e27c7ce"},
+      "signed": "93f6c4a5-d2e7-4304-8586-91a2b3c4d5e6|rapid|4.5|1794821976|1794823776|0|0",
+      "answer": {"id": "93f6c4a5-d2e7-4304-8586-91a2b3c4d5e6", "r": "sig"},
+      "stores": null
+    },
+    {
       "name": "a newer watch app (version 8): nothing read or stored, the phone answers with its own version; the watch keeps it and says to update Sukrara on the phone",
       "encoding": "json",
-      "body": {"v": "8", "id": "9e2f6a5b-3c4d-4e5f-8a6b-7c8d9e0f1a2b", "k": "rapid", "a": "2", "t": "1794823716", "s": "1794823776", "f": "0", "mac": "b9a7c5ae8308a7f1d281156eb0e21a3ed1b88f148051090af0e5e3a6e64a9d95"},
-      "signed": "9e2f6a5b-3c4d-4e5f-8a6b-7c8d9e0f1a2b|rapid|2|1794823716|1794823776|0",
+      "body": {"v": "8", "id": "9e2f6a5b-3c4d-4e5f-8a6b-7c8d9e0f1a2b", "k": "rapid", "a": "2", "t": "1794823716", "s": "1794823776", "f": "0", "late": "0", "mac": "4dc88be0d68fcf001560bb2112864dda9502bb906e9124e66a193ff1c5af5330"},
+      "signed": "9e2f6a5b-3c4d-4e5f-8a6b-7c8d9e0f1a2b|rapid|2|1794823716|1794823776|0|0",
       "answer": {"id": "9e2f6a5b-3c4d-4e5f-8a6b-7c8d9e0f1a2b", "r": "v", "v": 7},
       "stores": null
     },

@@ -1,0 +1,33 @@
+Sukrara muestra en tu PC las lecturas de un sensor de glucosa. No lee ningún sensor por sí misma: necesita un móvil con Sukrara al que seguir, o una cuenta o app que ya tenga las lecturas. Son LibreLinkUp, Dexcom Share, MiniMed CareLink, un sitio de Nightscout o Juggluco en la red de casa.
+
+Tu glucosa se queda en la barra de tareas, junto al reloj, o flota sobre las demás ventanas. Con un clic ves la gráfica, los tratamientos y la bomba de insulina.
+
+ALERTAS
+• Baja, muy baja, alta, muy alta, y cuando dejan de llegar lecturas.
+• Tú eliges los niveles, el sonido y cuáles suenan hasta que contestas.
+• Silencia una durante un rato y vuelve sola.
+• Si es Sukrara la que se detiene, Windows te lo dice, salvo que hayas desactivado la alerta Sin datos o las notificaciones de Sukrara.
+
+QUÉ MÁS HACE
+• Tres widgets para el panel de widgets de Windows.
+• Registra insulina, hidratos y notas.
+• Un informe de glucosa de 1 a 90 días, que se exporta a CSV.
+• Tu glucosa leída en voz alta, desde cualquier app.
+• En español e inglés, en claro y en oscuro.
+
+QUÉ NO PUEDE HACER
+Un PC suspendido, apagado, silenciado o que espera tu contraseña no puede avisarte. Después de iniciar sesión, Windows puede tardar unos minutos en abrir Sukrara. Deja activadas las alarmas de tu móvil.
+
+AÚN SIN PROBAR
+Hasta ahora ha seguido a un móvil en un solo PC. Nadie ha probado una muy baja de verdad, otra fuente con una cuenta real, un PC con procesador ARM, el código QR de una invitación con la cámara del PC, el Narrador, una segunda pantalla, ni el tamaño grande de un widget, su aspecto claro o un clic en él.
+
+NO ES UN PRODUCTO SANITARIO
+Los valores pueden ser erróneos, llegar tarde o faltar. No decidas un tratamiento por lo que muestra Sukrara: compruébalo con la app de tu sensor o con un medidor, y habla con tu equipo médico.
+
+PRIVACIDAD
+Sin cuenta nuestra, sin anuncios, y no se nos envía ningún dato tuyo. Lo que un móvil comparte con tu PC va cifrado de extremo a extremo. Sukrara es software libre (GPL-3.0).
+
+ACTUALIZACIONES
+Sukrara nunca se cierra sola para actualizarse, porque puede que cuentes con sus alertas. Te dice cuándo hay una actualización.
+
+FreeStyle Libre y LibreLinkUp son marcas de Abbott, Dexcom de Dexcom, MiniMed y CareLink de Medtronic. Sukrara no tiene relación con ninguna de ellas, ni con Nightscout o Juggluco.

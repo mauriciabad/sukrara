@@ -12,24 +12,27 @@ final class NightscoutLive: LiveSource {
     private let site: AccountSource<NightscoutSnapshot>
     private let glucose: PumpGlucose
     private let clock: any TimeSource
+    private let config: @Sendable () async -> NightscoutConfig
     private var pump: PumpFeedTask?
 
-    /// `root`: the site's address; `config`: how to read it, the token as the Keychain gives it now.
+    /// `root`: the site's address; `config`: how to read it now, with the token as the Keychain gives it.
     init(
         _ source: any NightscoutSourcing, root: String, clock: any TimeSource,
-        config: @escaping @Sendable () -> NightscoutConfig
+        config: @escaping @Sendable () async -> NightscoutConfig
     ) {
         self.source = source
         self.clock = clock
+        self.config = config
         glucose = PumpGlucose(source: .nightscout, site: NightscoutPump.sourceId(root: root))
         site = AccountSource(
             .nightscout, clock: clock,
             calls: AccountCalls(
-                snapshots: { await source.snapshots() }, begin: { await source.set(config()) },
+                snapshots: { await source.snapshots() }, begin: { await source.set(await config()) },
                 end: { await source.set(nil) },
                 ask: {
-                    // a token the Keychain didn't give before the first unlock; the same one changes nothing
-                    await source.set(config())
+                    // a token the Keychain didn't give before the first unlock, or treatments the other way; the same changes
+                    // nothing
+                    await source.set(await config())
                     await source.retry()
                 },
                 readings: { await source.readings(since: $0) }, write: { await source.write($0) },
@@ -73,6 +76,8 @@ final class NightscoutLive: LiveSource {
     func look() { site.look() }
     /// The person asks, or gave another token: at once.
     func ask() { site.ask() }
+    /// Something about how it is read was chosen: it goes by that once this comes back, what is logged next too.
+    func takesChoice() async { await source.set(await config()) }
     func log(_ entries: [Treatment]) async -> Answer? { await site.log(entries) }
 }
 

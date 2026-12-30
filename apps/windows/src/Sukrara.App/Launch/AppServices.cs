@@ -38,9 +38,12 @@ sealed class AppServices(
                 Stops = StopKeeper.Installed(plan.Data.Paths, AppBuild.Current.Report(AppBuild.Version));
                 break;
             case Service.LoginItem:
-                LoginItem = new LoginItem(new RunKey(Environment.ProcessPath!));
+                if (plan.Distribution == Distribution.Github)
+                    AppDelegate.Attempt("the start with Windows stays as it was written", new RunKey(Environment.ProcessPath!).Renew);
+                LoginItem = StartWithWindows(plan.Distribution);
                 break;
-            case Service.Links:
+            // a package's links are in its manifest
+            case Service.Links when plan.Distribution == Distribution.Github:
                 // without it an invite is pasted by hand
                 AppDelegate.Attempt("links don't open Sukrara", SukraraLinks.Installed.Register);
                 break;
@@ -58,6 +61,10 @@ sealed class AppServices(
             default: break;
         }
     }
+
+    /// <summary>Whether Windows starts this version when the person signs in, and the switch for it.</summary>
+    public static LoginItem StartWithWindows(Distribution version) =>
+        new(version == Distribution.Store ? new PackageStartup() : new RunKey(Environment.ProcessPath!));
 
     /// <summary>Makes the camera of the follow step's QR scanner; null = this run uses none.</summary>
     public Func<QRCamera>? ScannerCamera =>

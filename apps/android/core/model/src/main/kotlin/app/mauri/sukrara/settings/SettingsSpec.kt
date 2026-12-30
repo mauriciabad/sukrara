@@ -238,12 +238,13 @@ object SettingsSpec {
         SettingInfo("setup.steps", "setup", null, false, null, "", "defaults:setupSteps", null, "mac", "The Mac's first-run walk (welcome, follow, alerts, notifications, open at login); Android's first run is its own role / permission flow with its own state", listOf()),
         SettingInfo("general.guideTipClosed", "bool", null, false, null, "", "defaults:guideTipClosed", null, "mac", "Android remembers home's closed tips in its banner memory (a state file, brought back by Settings › Show closed tips), not a setting", listOf()),
         SettingInfo("general.openAtLogin", "bool", null, false, null, "", "system:SMAppService.mainApp", null, "mac", "A menu bar app starts as a login item; Android starts Sukrara's service on boot by itself", listOf()),
+        SettingInfo("assistants.ask", "bool", null, false, null, "", "defaults:assistantsAsk", null, "mac", "ChatGPT and Claude can start a program of ours only on a computer; on a phone they need an address on the internet (docs/69 Q4)", listOf()),
         SettingInfo("general.readAloudShortcut", "bool", null, false, null, "", "defaults:readAloudShortcut", null, "mac", "A system-wide keyboard shortcut is the Mac's way to ask from any app, and it may clash with another app's; Android asks through the Read glucose aloud app shortcut (launcher, TalkBack's actions on the app icon), which needs no setting", listOf()),
         SettingInfo("source.person", "enum", null, false, null, "state:person", "", null, "android", "The Mac doesn't ask whose glucose (owner, 2026-11-18: \"it is pointless to ask that in mac\"): it never uploads, shares or rings sensor reminders, so the answer only changed words. Its card says glucose, names come from the source, and readings and treatment logs stay apart per person by the source's identity (docs/44 'Decisions for the owner')", listOf()),
         SettingInfo("source.kind", "enum", null, false, null, "state:kind", "defaults:sourceKind", null, null, null, listOf()),
         SettingInfo("source.pump", "string", null, false, null, "graph:sourcePump", "defaults:sourcePump", null, null, null, listOf()),
         SettingInfo("source.pumpWhose", "string", null, false, null, "state:pumpWhose", "defaults:pumpWhose", null, null, null, listOf()),
-        SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac reads Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
+        SettingInfo("source.jugglucoAddress", "string", null, false, null, "", "defaults:jugglucoAddress", null, "mac", "The Mac and the iPhone read Juggluco's web server on the home network (source.kind lanJuggluco); Android reads Juggluco on the phone itself (source.kind phoneApp), at a fixed loopback address", listOf()),
         SettingInfo("source.jugglucoSecret", "secret", null, false, null, "secure:juggluco", "keychain:jugglucoSecret", null, null, null, listOf()),
         SettingInfo("source.nightscoutUrl", "string", null, false, null, "state:nightscoutUrl", "defaults:nightscoutURL", null, null, null, listOf()),
         SettingInfo("source.nightscoutTreatments", "bool", null, false, null, "state:nightscoutTreatments", "defaults:nightscoutTreatments", null, null, null, listOf()),
@@ -293,7 +294,16 @@ object SettingsSpec {
         SettingInfo("car.axisLabels", "bool", null, false, null, "car:carAxisLabels", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.metrics", "enum", null, false, null, "car:carMetrics", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
         SettingInfo("car.ownCard", "bool", null, false, null, "car:carOwnCard", "", null, "android", "Android Auto is Android's; on a Mac there is no car", listOf()),
+        SettingInfo("voice.language", "enum", null, false, null, "settings:voiceLanguage", "defaults:voiceLanguage", null, null, null, listOf()),
+        SettingInfo("voice.hears", "string", null, false, null, "settings:voiceHears", "", null, "android", "An Android phone can have two recognisers, one of which may send the sound away; the Mac's own is the only one there", listOf()),
         SettingInfo("apps.garmin", "bool", null, false, null, "integrations:garmin", "", null, "android", "Garmin Connect, the only way to a Garmin watch, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble", "bool", null, false, null, "integrations:pebble", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.app", "text", null, false, null, "integrations:pebbleApp", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.alerts", "bool", null, false, null, "integrations:pebbleAlerts", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.opens", "bool", null, false, null, "integrations:pebbleOpens", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.repeats", "bool", null, false, null, "integrations:pebbleRepeats", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.sound", "bool", null, false, null, "integrations:pebbleSound", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
+        SettingInfo("apps.pebble.throughQuiet", "bool", null, false, null, "integrations:pebbleThroughQuiet", "", null, "android", "The Pebble app, the only way to a Pebble, runs on the phone the watch is paired to", listOf()),
         SettingInfo("apps.xdrip", "bool", null, false, null, "integrations:xdripServer", "", null, "android", "Watch apps read the phone the watch is paired to", listOf()),
         SettingInfo("apps.nightscout", "bool", null, false, null, "integrations:nightscoutServer", "", null, "android", "Phone-side local API for apps on the phone and the home network", listOf()),
         SettingInfo("apps.nightscoutLan", "bool", null, false, null, "integrations:nightscoutServerLan", "", null, "android", "Phone-side local API", listOf()),
@@ -317,7 +327,7 @@ object SettingsSpec {
         SettingInfo("pens.offer", "number", "penOffer", false, null, "pens:penOffer", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.notify", "bool", null, false, null, "pens:penNotify", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
         SettingInfo("pens.pen", "group", null, false, null, "pens:pens", "", null, "android", "Only the wearer's phone reads insulin pens over NFC; the Mac shows the entries it gets (pen keys pr, pen, pd)", listOf()),
-        SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
+        SettingInfo("sensorCalendar.on", "bool", null, false, null, "integrations:sensorCalendar", "", null, "android", "The wearer's phone (an iPhone too) knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("sensorCalendar.calendarId", "enum", null, false, null, "integrations:sensorCalendarId", "", null, "android", "The wearer's phone knows the sensor's end; the Mac follower has no sensor to put in a calendar", listOf()),
         SettingInfo("pump.shape", "enum", null, false, null, "graph:pumpShape", "defaults:pumpShape", null, null, null, listOf()),
         SettingInfo("pump.rateCorrections", "bool", null, true, "graph.pumpCorrections", "graph:pumpCorrections", "defaults:pumpCorrections", null, null, null, listOf()),
@@ -464,7 +474,16 @@ object SettingsSpec {
         const val CAR_AXIS_LABELS = "carAxisLabels"
         const val CAR_METRICS = "carMetrics"
         const val CAR_OWN_CARD = "carOwnCard"
+        const val VOICE_LANGUAGE = "voiceLanguage"
+        const val VOICE_HEARS = "voiceHears"
         const val GARMIN = "garmin"
+        const val PEBBLE = "pebble"
+        const val PEBBLE_APP = "pebbleApp"
+        const val PEBBLE_ALERTS = "pebbleAlerts"
+        const val PEBBLE_OPENS = "pebbleOpens"
+        const val PEBBLE_REPEATS = "pebbleRepeats"
+        const val PEBBLE_SOUND = "pebbleSound"
+        const val PEBBLE_THROUGH_QUIET = "pebbleThroughQuiet"
         const val XDRIP_SERVER = "xdripServer"
         const val NIGHTSCOUT_SERVER = "nightscoutServer"
         const val NIGHTSCOUT_SERVER_LAN = "nightscoutServerLan"

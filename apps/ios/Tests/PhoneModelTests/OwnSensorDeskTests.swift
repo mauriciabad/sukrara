@@ -9,7 +9,8 @@ import Testing
 @testable import PhoneModel
 
 /// This iPhone's own sensor at the desk: its keys decide whether it is paired, whatever became of the scan's sheet.
-@Suite(.timeLimit(.minutes(1))) struct OwnSensorDeskTests {
+// the limit is for one that hangs: all tests share the main thread, and in the whole set each waits minutes for the others
+@Suite(.timeLimit(.minutes(15))) struct OwnSensorDeskTests {
     private let life = SensorInfo(start: 1_000_000, end: 2_200_000, warmupEnd: 1_003_600)
 
     /// Signed in nowhere, *Sukrara reads your sensor* chosen.
@@ -20,6 +21,56 @@ import Testing
         #expect(await desk.choose(.yours, .sensor).isDone)
         #expect(await told.until { _ in sensor.isStarted })
         return (desk, told)
+    }
+
+    /// The file that says what is read can't be read as iOS starts the app (#426): it is tried again by itself, with nobody opening
+    /// Sukrara, the person hears of it if it lasts, and nothing is written over it meanwhile.
+    @Test func whatIsReadStartsOnceItsFileCanBeRead() async throws {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        sensor.isPaired = true
+        let (before, _) = await chosen(servers, sensor)
+        await before.end()
+        let support = SukraraPaths(home: servers.home).appSupport
+        let file = support.appending(path: "source.json", directoryHint: .notDirectory)
+        let kept = try Data(contentsOf: file)
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.posixPermissions: on ? 0 : 0o644], ofItemAtPath: file.path)
+        }
+        try lock(true)
+        let (next, told, held) = (HandSensor(), Told(), Held())
+        next.isPaired = true
+        let desk = servers.desk(sensor: next, hold: { held.take(for: $0) })
+        desk.begin(told)
+        // the first look and the one a second later
+        #expect(await told.until { _ in held.taken(for: "source") == 2 })
+        #expect(!desk.isOpen && !next.isStarted && told.histories.isEmpty)
+        #expect(
+            UnreadFiles.shared.lasting(in: support, now: .now.addingTimeInterval(301)).map(\.file) == ["source.json"])
+        #expect(!(await desk.choose(.yours, .sensor).isDone))
+        try lock(false)
+        #expect(try Data(contentsOf: file) == kept)
+        #expect(await told.until { $0.history == "sensor-own" && next.isStarted })
+        #expect(told.source.kind == .sensor && told.histories == ["sensor-own"])
+        #expect(await told.until { _ in held.open(for: "source") == 0 })
+        #expect(UnreadFiles.shared.lasting(in: support, now: .distantFuture).isEmpty)
+        await desk.end()
+    }
+
+    /// A damaged one, or a later version's: nothing is chosen, and what it had isn't lost.
+    @Test func aDamagedChoiceIsCopiedAside() async throws {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let support = SukraraPaths(home: servers.home).appSupport
+        let file = support.appending(path: "source.json", directoryHint: .notDirectory)
+        let damaged = Data("{broken".utf8)
+        try StoreFiles.write(damaged, to: file)
+        let (desk, told) = (servers.desk(sensor: sensor), Told())
+        desk.begin(told)
+        #expect(await told.until { !$0.histories.isEmpty })
+        let copies = try FileManager.default.contentsOfDirectory(at: support, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("source.json.corrupt-") }
+        #expect(try copies.map { try Data(contentsOf: $0) } == [damaged])
+        #expect(await desk.choose(.yours, .sensor).isDone)
+        await desk.end()
     }
 
     @Test func whatTheSensorSaysDuringItsFirstScanIsKept() async {
@@ -48,6 +99,22 @@ import Testing
         #expect(told.source.pairing == .paired && told.history == "sensor-own")
         sensor.tell?(.readings([Reading(t: .now, mgdl: 62)]))
         #expect(told.readings.values.sorted() == [62])
+        await desk.end()
+    }
+
+    /// *Scan Again*, or another sensor in its place: the desk has had it as paired all the time, and says so all the same. The first
+    /// scan says first whose readings they are.
+    @Test func everyScanIsTold() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        let (desk, told) = await chosen(servers, sensor)
+        sensor.during = {
+            sensor.isPaired = true
+            sensor.tell?(.scanned)
+        }
+        for scans in 1...2 {
+            #expect(await desk.scanSensor() == .success(.paired))
+            #expect(told.scans == Array(repeating: "sensor-own", count: scans))
+        }
         await desk.end()
     }
 
@@ -136,4 +203,6 @@ final class HandSensor: SensorSource {
     }
     func signInToLibreView(email: String, password: String) async -> Answer { .success(()) }
     func forget() async { isPaired = false }
+    var resends: [Int] = []
+    func resend(from minute: Int) { resends.append(minute) }
 }

@@ -253,8 +253,12 @@ sealed record AlertText(AppLanguage Language)
 
     // an update that matters (`UpdateNotice.Matters`, Windows only)
     public string UpdateMattersTitle => Say("This version of Sukrara may not alert you", "Puede que esta versión de Sukrara no te avise");
-    public string UpdateMattersBody(string version) => Say(
-        $"Sukrara {version} cures it. Update it now.", $"Sukrara {version} lo corrige. Actualízala ahora.");
+    public string UpdateMattersBody(string? version) => version is null
+        ? Say("A new version cures it. Update it now.", "Una nueva versión lo corrige. Actualízala ahora.")
+        : Say($"Sukrara {version} cures it. Update it now.", $"Sukrara {version} lo corrige. Actualízala ahora.");
+    public string UpdateMattersLaterBody => Say(
+        "Keep your phone's alerts on until the Microsoft Store has the version that cures it. Sukrara will tell you.",
+        "Deja activadas las alertas de tu móvil hasta que Microsoft Store tenga la versión que lo corrige. Sukrara te avisará.");
 
     // an update that doesn't watch (`UpdateNotice`, Windows only)
     public string UpdateNoticeTitle =>
@@ -262,6 +266,10 @@ sealed record AlertText(AppLanguage Language)
     public string UpdateNoticeBody => Say(
         "It was updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back to the version before.",
         "Se ha actualizado y aún no da alertas en este PC. Ábrela. Si no se abre, vuelve a la versión anterior.");
+    public string UpdateNoticeStoreBody => Say(
+        "It was closed to be updated and gives no alerts on this PC. Open it.",
+        "Se ha cerrado para actualizarse y no da alertas en este PC. Ábrela.");
+    public string UpdateNoticeStore => Say("Open the Store", "Abrir la Store");
     public string UpdateNoticeBack => Say("Go back", "Volver a la anterior");
     public string UpdateNoticeHelp => Say("What to do", "Qué hacer");
 }

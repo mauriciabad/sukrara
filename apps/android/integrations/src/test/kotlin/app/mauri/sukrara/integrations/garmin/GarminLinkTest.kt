@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.model.pump.PumpDeliveryNow
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.SuspendWhy
+import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
@@ -139,6 +140,7 @@ class GarminLinkTest {
         own: Map<Long, WatchDisplay> = emptyMap(),
         memory: WatchSettingsStore? = null,
         pump: PumpState = PumpState(),
+        log: (String) -> Unit = {},
     ): GarminLink {
         val d = StandardTestDispatcher(testScheduler)
         return GarminLink(
@@ -149,7 +151,10 @@ class GarminLinkTest {
             port,
             clock,
             d,
-            { SentLog.line(it) },
+            {
+                SentLog.line(it)
+                log(it)
+            },
             fetchPort = 0,
             key = key,
             watchDisplays = flowOf(own),
@@ -387,7 +392,7 @@ class GarminLinkTest {
     fun eachSukraraAppGetsItsOwnProfileAndOnlyTheAppTheKey() =
         runTest {
             val port = FakePort().apply { apps = mutableSetOf(GarminApp.Aura.id, GarminApp.App.id, GarminApp.Field.beta) }
-            val key = WatchKey(InMemorySecureStore())
+            val key = WatchKey(InMemorySecureStore(), clock)
             val link = link(port, MutableStateFlow(state(-30L to 112)), key = key)
             settle()
             // the field's beta id is the one on the watch: it is pushed to, its public id isn't
@@ -421,6 +426,40 @@ class GarminLinkTest {
             }
             assertEquals(HttpAnswer.NOT_FOUND, link.answer(HttpRequest("GET", "sukrara/aura", emptyMap(), emptyMap())))
             assertEquals(HttpAnswer.NOT_FOUND, link.answer(HttpRequest("GET", "sukrara/other", emptyMap(), emptyMap())))
+            link.stop()
+        }
+
+    /** #429: the glucose never waits for the key, but its absence is said, once, and each push asks again. */
+    @Test
+    fun withoutAKeyTheAppStillGetsItsGlucoseAndTheLinkSaysWhatDoesntWork() =
+        runTest {
+            val port = FakePort().apply { apps = mutableSetOf(GarminApp.App.id) }
+            var why: Exception? = IllegalArgumentException("unknown secret")
+            val memory = InMemorySecureStore()
+            val secure =
+                object : SecureStore by memory {
+                    override suspend fun read(name: String): ByteArray? = why?.let { throw it } ?: memory.read(name)
+                }
+            val glucose = MutableStateFlow(state(-30L to 112))
+            val lines = ArrayList<String>()
+            val link = link(port, glucose, key = WatchKey(secure, clock), log = { lines += it })
+            settle()
+            assertNull(port.sent.single()["key"])
+            assertTrue(link.state.value.keyless)
+            glucose.value = state(-30L to 112, 30L to 114)
+            settle()
+            assertEquals(2, port.sent.size)
+            assertEquals(
+                listOf("no key for the watch (IllegalArgumentException): it can't log or mute here"),
+                lines.filter { "key" in it },
+            )
+            why = null
+            glucose.value = state(-30L to 112, 30L to 114, 90L to 116)
+            settle()
+            assertEquals(64, (port.sent.last()["key"] as String).length)
+            assertFalse(link.state.value.keyless)
+            assertEquals("the watch's key is there again", lines.last { "key" in it })
+            assertTrue("never the key itself", lines.none { (port.sent.last()["key"] as String) in it })
             link.stop()
         }
 

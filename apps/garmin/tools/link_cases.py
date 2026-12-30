@@ -92,7 +92,7 @@ def render():
     lines += ["            %s," % mc(x) for x in c["versions"]["other"]]
     for profile in ("app", "field"):
         lines += ["        ];", "    }", "", "    function %s() as Array {" % profile, "        return ["]
-        lines += ["            %s," % mc({"name": x["name"], "payload": x["payload"]}) for x in c[profile]]
+        lines += ["            %s," % mc({k: x[k] for k in ("name", "payload", "watch") if k in x}) for x in c[profile]]
     lines += ["        ];", "    }", "", "    function hist() as Array {", "        return ["]
     lines += ["            %s," % mc(x) for x in c["hist"]["cases"]]
     # SukraraFace.amount: a treatment's amount without its unit, in English ({a, carbs, n})

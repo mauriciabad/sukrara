@@ -95,30 +95,50 @@ class UploadLoop(
     }
 
     /** Starts the loop once; later calls do nothing while it runs. */
-    @Synchronized
-    fun start(scope: CoroutineScope): Boolean {
-        if (job?.isActive == true) return false
-        job =
-            scope.launch(dispatcher) {
-                while (true) {
-                    try {
-                        cycle()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        // out of memory too: the next round may fit
-                        onFailure(e)
+    fun start(scope: CoroutineScope): Boolean =
+        synchronized(wake) {
+            if (job?.isActive == true) return@synchronized false
+            job =
+                scope.launch(dispatcher) {
+                    while (true) {
+                        once()
+                        withTimeoutOrNull(intervalMs()) { wake.receive() }
                     }
-                    withTimeoutOrNull(intervalMs()) { wake.receive() }
                 }
-            }
-        return true
+            true
+        }
+
+    /**
+     * One cycle now, and another for as long as one asks for it by [kick] ([MOST_AT_ONCE] at most): for a phone that is awake
+     * only for a moment at a time and has nobody to keep the loop (the iPhone), instead of [start].
+     */
+    suspend fun run() {
+        var left = MOST_AT_ONCE
+        do {
+            wake.tryReceive()
+            once()
+        } while (--left > 0 && wake.tryReceive().isSuccess)
     }
 
-    @Synchronized
-    fun stop() {
-        job?.cancel()
-        job = null
+    private suspend fun once() =
+        try {
+            cycle()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // out of memory too: the next round may fit
+            onFailure(e)
+        }
+
+    fun stop() =
+        synchronized(wake) {
+            job?.cancel()
+            job = null
+        }
+
+    private companion object {
+        /** A sensor's whole life is 15 uploads. */
+        const val MOST_AT_ONCE = 20
     }
 }
 

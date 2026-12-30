@@ -206,7 +206,7 @@ class FieldCasesView extends WatchUi.DataField {
         System.print("IN|" + c["id"] + "|");
         FieldCaseDump.json({
             "field" => true, "cls" => FieldFontTable.CLS, "screen" => c["screen"], "form" => c["form"], "slots" => c["slots"],
-            "kind" => c["kind"], "word" => word, "g" => x.g, "unit" => x.unit, "age" => x.age, "readAt" => x.readAt,
+            "kind" => c["kind"], "word" => word, "g" => x.g, "unit" => x.unit, "age" => x.age, "old" => x.old, "readAt" => x.readAt,
             "deg" => x.deg, "doubled" => x.doubled, "hist" => hist(x), "noPhone" => x.noPhone, "update" => x.update,
         });
         System.println("");

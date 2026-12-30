@@ -37,6 +37,52 @@ public protocol NearbyTransport: Sendable {
     func leave(phone: UUID, for seconds: Double) async
 }
 
+/// How `NearbyCentral` goes about it: a Mac runs all the time; iOS lets the app run for some seconds at each word of the
+/// phone it is connected to, or that it found.
+public struct NearbyManner: Sendable {
+    /// iOS starts the app again for what this manager waits for (docs/62). One of its own: the sensor's is another.
+    public var restoreIdentifier: String?
+    /// After a disconnect. Asleep nobody looks for the phone again if it isn't asked for at once.
+    public var rescanAfter: Double
+    /// The scan goes on while a connect waits, and a phone found meanwhile takes its place: a phone changes its address, and
+    /// a connect to the old one would wait for ever.
+    public var looksOnWhileConnecting: Bool
+    /// iOS asks the person at the first manager: on an iPhone never by itself, only where they see why.
+    public var asksByItself: Bool
+
+    public init(
+        restoreIdentifier: String? = nil, rescanAfter: Double = 3, looksOnWhileConnecting: Bool = false,
+        asksByItself: Bool = true
+    ) {
+        self.restoreIdentifier = restoreIdentifier
+        self.rescanAfter = rescanAfter
+        self.looksOnWhileConnecting = looksOnWhileConnecting
+        self.asksByItself = asksByItself
+    }
+
+    public static let mac = NearbyManner()
+    public static let iPhone = NearbyManner(
+        restoreIdentifier: "app.mauri.sukrara.nearby", rescanAfter: 0, looksOnWhileConnecting: true,
+        asksByItself: false)
+}
+
+/// Phones that end each link before their first word, as one does that serves as many devices as it can: asked again at once, both
+/// would connect without end. So such a phone is left alone for longer each time.
+struct EndedAtOnce: Sendable {
+    private var times: [UUID: Int] = [:]
+
+    /// It did it again; how long it is left alone now (s): 3, 6, 12, 24, 48, 60.
+    mutating func ended(_ phone: UUID) -> Double {
+        // an Android phone comes under a new id every quarter of an hour
+        if times.count >= 100, times[phone] == nil { times = [:] }
+        let before = times[phone, default: 0]
+        times[phone] = min(before + 1, 5)
+        return min(60, 3 * Double(1 << before))
+    }
+
+    mutating func spoke(_ phone: UUID) { times[phone] = nil }
+}
+
 /// CoreBluetooth central for the share service (B§2). The actor runs on the serial queue CoreBluetooth calls back on
 /// (custom executor), so delegate callbacks enter it synchronously with `assumeIsolated` and CB objects never cross
 /// threads. Scans by service UUID (Android rotates its address), one connect at a time with a 25 s timeout (that
@@ -56,7 +102,11 @@ public actor NearbyCentral: NearbyTransport {
     static let skipAfterTimeout: Double = 60
     static let silenceHello: TimeInterval = 180
     static let silenceDrop: TimeInterval = 300
+    static let watch: Double = 30
+    /// A connect that waits this long gives its place to another phone (`NearbyManner.looksOnWhileConnecting`).
+    static let patience: TimeInterval = 5
 
+    private let manner: NearbyManner
     private var link: NearbyLink
     private var manager: CBCentralManager?
     private var proxy: Proxy?
@@ -64,14 +114,24 @@ public actor NearbyCentral: NearbyTransport {
     private var rxCharacteristic: CBCharacteristic?
     private var connectedName: String?
     private var skip: [UUID: Date] = [:]
+    private var endedAtOnce = EndedAtOnce()
+    /// The phone of this link has said who it is.
+    private var hasSpoken = false
     private var lastData = Date()
     private var lastHello = Date()
     private var nextToken = 0
     private var sends: [Int: CheckedContinuation<Bool, Never>] = [:]
     private var watchdog: Task<Void, Never>?
     private var stopped = false
+    private var connectingSince = Date()
+    private var watchedAt = Date()
+    /// What iOS gave back after it had ended the app; used only once Bluetooth is on (a connect before that is lost).
+    private var restored: [CBPeripheral] = []
+    /// A phone that is left was found: the scan begins again when its time is over, for iOS tells of each phone once a scan.
+    private var again: Task<Void, Never>?
 
-    public init(identity: NearbyLink.Identity, crypto: any NostrCrypto) {
+    public init(identity: NearbyLink.Identity, crypto: any NostrCrypto, manner: NearbyManner = .mac) {
+        self.manner = manner
         queue = DispatchSerialQueue(label: "app.mauri.sukrara.nearby")
         link = NearbyLink(identity: identity, crypto: crypto)
         (events, continuation) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
@@ -79,12 +139,24 @@ public actor NearbyCentral: NearbyTransport {
 
     public func start() {
         guard manager == nil, !stopped else { return }
+        guard manner.asksByItself || CBManager.authorization == .allowedAlways else {
+            continuation.yield(.state(.unauthorized))
+            return
+        }
         let proxy = Proxy(owner: self)
         self.proxy = proxy
-        manager = CBCentralManager(delegate: proxy, queue: queue)
+        if let id = manner.restoreIdentifier {
+            manager = CBCentralManager(
+                delegate: proxy, queue: queue,
+                options: [
+                    CBCentralManagerOptionRestoreIdentifierKey: id, CBCentralManagerOptionShowPowerAlertKey: false,
+                ])
+        } else {
+            manager = CBCentralManager(delegate: proxy, queue: queue)
+        }
         watchdog = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(Self.watch))
                 guard let self else { return }  // freed without stop(): end the loop
                 await self.checkSilence()
             }
@@ -94,6 +166,7 @@ public actor NearbyCentral: NearbyTransport {
     public func stop() {
         stopped = true
         watchdog?.cancel()
+        again?.cancel()
         if let peripheral { manager?.cancelPeripheralConnection(peripheral) }
         manager?.stopScan()
         apply(link.disconnected())
@@ -136,7 +209,7 @@ public actor NearbyCentral: NearbyTransport {
 
     fileprivate func stateChanged(_ central: CBCentralManager) {
         switch central.state {
-        case .poweredOn: scan()
+        case .poweredOn: if !takeBack() { scan() }
         case .unauthorized: continuation.yield(.state(.unauthorized))
         default:
             drop("bluetooth \(central.state.rawValue)")
@@ -144,13 +217,51 @@ public actor NearbyCentral: NearbyTransport {
         }
     }
 
+    fileprivate func restore(_ phones: [CBPeripheral]) { restored = phones }
+
+    /// The link of before iOS ended the app, or the one that was waited for: it goes on.
+    private func takeBack() -> Bool {
+        let phones = restored
+        restored = []
+        guard peripheral == nil, let phone = phones.first(where: { $0.state == .connected }) ?? phones.first else {
+            return false
+        }
+        for other in phones where other !== phone { manager?.cancelPeripheralConnection(other) }
+        peripheral = phone
+        phone.delegate = proxy
+        connectingSince = Date()
+        if phone.state == .connected {
+            connected(phone)
+        } else {
+            // placed again: what was asked for before the app ended is lost
+            manager?.connect(phone)
+            if manner.looksOnWhileConnecting { look() }
+        }
+        return true
+    }
+
+    private func waitsTooLong(_ now: Date = Date()) -> Bool {
+        manner.looksOnWhileConnecting && peripheral?.state != .connected
+            && now.timeIntervalSince(connectingSince) > Self.patience
+    }
+
     fileprivate func discovered(_ found: CBPeripheral) {
-        guard peripheral == nil, (skip[found.identifier] ?? .distantPast) < Date() else { return }
-        manager?.stopScan()
+        if let until = skip[found.identifier], until >= Date() { return lookAgain(at: until) }
+        if let waited = peripheral, waited !== found, waitsTooLong() {
+            peripheral = nil
+            manager?.cancelPeripheralConnection(waited)
+        }
+        guard peripheral == nil else { return }
+        if !manner.looksOnWhileConnecting { manager?.stopScan() }
+        connectingSince = Date()
+        hasSpoken = false
         peripheral = found
         found.delegate = proxy
         manager?.connect(found)
-        let id = found.identifier
+        giveTime(to: found.identifier)
+    }
+
+    private func giveTime(to id: UUID) {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.connectTimeout))
             await self?.connectTimedOut(id)
@@ -158,7 +269,15 @@ public actor NearbyCentral: NearbyTransport {
     }
 
     fileprivate func connected(_ connected: CBPeripheral) {
-        guard connected === peripheral else { return }
+        guard connected === peripheral else {
+            // one that lost its place
+            if manner.looksOnWhileConnecting { manager?.cancelPeripheralConnection(connected) }
+            return
+        }
+        manager?.stopScan()
+        // what woke a sleeping iPhone: its time begins now, not when the connect was asked for
+        connectingSince = Date()
+        giveTime(to: connected.identifier)
         lastData = Date()
         connected.discoverServices([Self.service])
     }
@@ -166,8 +285,14 @@ public actor NearbyCentral: NearbyTransport {
     fileprivate func disconnected(_ gone: CBPeripheral) {
         guard gone === peripheral else { return }
         drop("disconnected")
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+        // a Mac waits before each scan anyway
+        if !hasSpoken, manner.looksOnWhileConnecting {
+            let until = Date().addingTimeInterval(endedAtOnce.ended(gone.identifier))
+            skip[gone.identifier] = max(skip[gone.identifier] ?? until, until)
+        }
+        guard manner.rescanAfter > 0 else { return scan() }
+        Task { [weak self, manner] in
+            try? await Task.sleep(for: .seconds(manner.rescanAfter))
             await self?.scan()
         }
     }
@@ -184,7 +309,8 @@ public actor NearbyCentral: NearbyTransport {
         guard rxCharacteristic != nil, let tx = service.characteristics?.first(where: { $0.uuid == Self.tx }) else {
             return leaveCurrent(for: Self.skipAfterTimeout)
         }
-        p.setNotifyValue(true, for: tx)
+        // of a link that iOS kept: it says nothing when asked again
+        if tx.isNotifying { notifying(p, tx) } else { p.setNotifyValue(true, for: tx) }
     }
 
     fileprivate func notifying(_ p: CBPeripheral, _ c: CBCharacteristic) {
@@ -222,18 +348,42 @@ public actor NearbyCentral: NearbyTransport {
             return discovered(known)
         }
         continuation.yield(.state(.searching))
-        manager.scanForPeripherals(withServices: [Self.service])
+        look()
+    }
+
+    private func look() { manager?.scanForPeripherals(withServices: [Self.service]) }
+
+    /// Only an iPhone needs it: iOS tells of each phone once a scan, and a Mac's scan begins anew after each disconnect.
+    private func lookAgain(at time: Date) {
+        guard manner.looksOnWhileConnecting, again == nil else { return }
+        again = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(1, time.timeIntervalSinceNow + 0.5)))
+            guard !Task.isCancelled else { return }
+            await self?.lookAgain()
+        }
+    }
+
+    private func lookAgain() {
+        again = nil
+        scan()
     }
 
     private func connectTimedOut(_ id: UUID) {
-        guard let peripheral, peripheral.identifier == id, !link.isConnected else { return }
+        guard let peripheral, peripheral.identifier == id, !link.isConnected,
+            Date().timeIntervalSince(connectingSince) >= Self.connectTimeout - 1
+        else { return }
         Self.log.info("nearby connect timed out; skipping that phone for 60 s")
         leaveCurrent(for: Self.skipAfterTimeout)
         disconnected(peripheral)
     }
 
     private func checkSilence() {
+        let now = Date()
+        // the app was asleep: that nothing was heard says nothing of the link, and what woke it may be the phone's next word
+        let slept = manner.restoreIdentifier != nil && now.timeIntervalSince(watchedAt) > 2 * Self.watch
+        watchedAt = now
         guard link.isConnected else { return }
+        if slept { lastData = max(lastData, now.addingTimeInterval(-Self.silenceHello)) }
         let silent = Date().timeIntervalSince(lastData)
         if silent > Self.silenceDrop, let peripheral {
             manager?.cancelPeripheralConnection(peripheral)
@@ -259,6 +409,8 @@ public actor NearbyCentral: NearbyTransport {
                 peripheral.writeValue(frame, for: rxCharacteristic, type: .withResponse)
             case .event(let event): continuation.yield(.event(event))
             case .info(let info, let owner):
+                hasSpoken = true
+                if let peripheral { endedAtOnce.spoke(peripheral.identifier) }
                 // "Connected" only once the phone proved it's our wearer's (never someone else's phone).
                 if owner == .ours, let connectedName { continuation.yield(.state(.connected(phone: connectedName))) }
                 if let peripheral { continuation.yield(.info(info, owner, phone: peripheral.identifier)) }
@@ -277,6 +429,12 @@ public actor NearbyCentral: NearbyTransport {
 
         func centralManagerDidUpdateState(_ central: CBCentralManager) {
             owner?.assumeIsolated { $0.stateChanged(central) }
+        }
+
+        func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
+            // used on the queue it comes on, which is the actor's
+            nonisolated(unsafe) let phones = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+            owner?.assumeIsolated { $0.restore(phones) }
         }
 
         func centralManager(

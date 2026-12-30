@@ -4,20 +4,26 @@
 package app.mauri.sukrara.core.data
 
 import android.content.Context
+import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
+import android.os.SystemClock
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import app.mauri.sukrara.core.data.db.QuarantiningOpenHelperFactory
 import app.mauri.sukrara.core.data.db.SukraraDatabase
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,15 +31,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Instant
 
 /**
  * The database across app updates, with no migrations (the owner, 2026-11-10: a fresh start, no backwards
  * compatibility, databases included). Only the current version's schema is exported to `core/data/schemas/` and
  * committed (CI fails on a schema the build regenerated but nobody committed; the `room-schema` check fails on a
  * changed committed schema and on migration code). A database of the current version opens as it is (Room checks its
- * identity hash, so an entity change without a version bump fails here); a database of any other version, older or
- * newer, is replaced by an empty one of the current version, every table dropped (destructive replace), and
- * [DataModule.databaseReplaced] says so.
+ * identity hash, so an entity change without a version bump fails here); a database of any other version is put aside whole
+ * and a new one of the current version begins, with what fits of the other's tables. No release had another one yet, so it is
+ * a damaged number; should a real earlier one be met, [DataModule.databaseReplaced] says so too.
  *
  * The corruption path ([QuarantiningOpenHelperFactory][app.mauri.sukrara.core.data.db.QuarantiningOpenHelperFactory]):
  * a damaged file is copied aside and reported before SQLite replaces it, and the app keeps working. The same on a
@@ -69,8 +76,8 @@ class DatabaseSchemaTest {
 
     /** A database file as another version left it: [version] as SQLite's user_version, a reading and a table we don't know. */
     private fun foreignDatabase(version: Int) {
-        context.deleteDatabase(SukraraDatabase.FILE)
         val file = context.getDatabasePath(SukraraDatabase.FILE)
+        file.parentFile!!.deleteRecursively()
         file.parentFile!!.mkdirs()
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             db.execSQL("CREATE TABLE readings (t INTEGER NOT NULL, source TEXT NOT NULL, mgdl INTEGER NOT NULL, PRIMARY KEY(t, source))")
@@ -111,16 +118,25 @@ class DatabaseSchemaTest {
             }
         }
 
-    @Test fun `a database of any other version is replaced by an empty one`() =
-        runTest {
+    @Test fun `a database of any other version is put aside whole, and what fits of it comes back`() =
+        runBlocking {
             for (version in listOf(1, current() - 1, current() + 1, current() + 40).filter { it >= 1 && it != current() }.distinct()) {
                 foreignDatabase(version)
                 val data = data()
                 try {
                     assertEquals("opened from version $version", current(), data.database.openHelper.writableDatabase.version)
-                    assertEquals("from version $version", null, data.readings.latest().first())
-                    assertFalse("every table dropped (from version $version)", "old_things" in tables(data.database))
-                    assertTrue("reported (from version $version)", data.databaseReplaced.value)
+                    assertFalse("a new one (from version $version)", "old_things" in tables(data.database))
+                    withTimeout(20_000) { data.historyBroughtBack.first() }
+                    assertEquals("from version $version", listOf(120), data.readings.range(Instant.EPOCH, clock.now()).map { it.mgdl })
+                    val copy =
+                        data.corruption.files.value
+                            .single()
+                            .quarantinedTo!!
+                    SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                        assertEquals(version, db.version)
+                        db.rawQuery("SELECT * FROM old_things", null).close()
+                    }
+                    assertEquals("an earlier one (version $version)", version < current(), data.databaseReplaced.value)
                     // and it works
                     data.readings.upsert(listOf(Reading(clock.now(), 110, null, SourceId.Libre3)))
                     assertEquals(
@@ -135,6 +151,43 @@ class DatabaseSchemaTest {
                 }
             }
         }
+
+    @Test fun `a database of another version that can't be put aside is not opened, so it isn't emptied`() {
+        foreignDatabase(current() + 1)
+        val db =
+            Room
+                .databaseBuilder(context, SukraraDatabase::class.java, SukraraDatabase.FILE)
+                .openHelperFactory(QuarantiningOpenHelperFactory({ false }))
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
+        assertThrows(SQLException::class.java) { db.openHelper.writableDatabase }
+        db.close()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(SukraraDatabase.FILE).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.rawQuery("SELECT * FROM readings", null).use { c -> assertEquals(1, c.count) }
+        }
+    }
+
+    @Test fun `a version that can't be read just then is asked for again before anything is opened`() {
+        foreignDatabase(current() + 1)
+        val file = context.getDatabasePath(SukraraDatabase.FILE)
+        val aside = File(file.path + ".aside")
+        val db =
+            Room
+                .databaseBuilder(context, SukraraDatabase::class.java, SukraraDatabase.FILE)
+                .openHelperFactory(QuarantiningOpenHelperFactory({ it.renameTo(aside) }))
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
+        file.setReadable(false)
+        assertThrows(SQLException::class.java) { db.openHelper.writableDatabase }
+        file.setReadable(true)
+        // the pause after a failure
+        SystemClock.sleep(11_000)
+        assertEquals(current(), db.openHelper.writableDatabase.version)
+        db.close()
+        SQLiteDatabase.openDatabase(aside.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.rawQuery("SELECT * FROM readings", null).use { c -> assertEquals(1, c.count) }
+        }
+    }
 
     @Test fun `a damaged database is kept aside, reported, and replaced by a working one`() =
         runTest {

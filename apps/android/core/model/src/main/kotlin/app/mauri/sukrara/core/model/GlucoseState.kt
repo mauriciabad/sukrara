@@ -29,6 +29,8 @@ data class GlucoseState(
      * alerts. Null = not monitoring yet, so no "no data" alarm can be armed.
      */
     val monitoringStartedAt: Instant? = null,
+    /** [monitoringStartedAt] is a scan of the sensor: what *No data* had up belongs to the time before it (contracts/alerts/SPEC.md §1). */
+    val startedAnew: Boolean = false,
     /** Whether the monitoring service runs. */
     val service: ServiceState = ServiceState.NotRunning,
     /** The phone's clock is behind the readings, so the newest ones are dropped (#50); null = it isn't. */

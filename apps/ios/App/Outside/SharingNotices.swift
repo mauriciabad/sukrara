@@ -17,7 +17,7 @@ final class SharingNotices {
     nonisolated static let key = "followRequest"
 
     private let system: any SystemRings
-    private let url: URL
+    private var file: KeptFile<Set<String>>
     var hold: (() -> () -> Void)?
     /// The requests that were told, and who stopped (`leftPrefix`). Kept: Sukrara may be started again before the answer.
     private var told: Set<String>
@@ -25,8 +25,10 @@ final class SharingNotices {
 
     init(system: any SystemRings, paths: SukraraPaths) {
         self.system = system
-        url = paths.appSupport.appending(path: "sharing-notices.json", directoryHint: .notDirectory)
-        told = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) } ?? []
+        file = .json(
+            paths.appSupport.appending(path: "sharing-notices.json", directoryHint: .notDirectory)
+        ) { $1 }
+        told = file.read(now: Date()) ?? []
     }
 
     func settled() async { await last?.value }
@@ -35,7 +37,7 @@ final class SharingNotices {
     func look(_ facts: SharingFacts, shown: Set<FollowRequest.ID> = []) {
         // who asked isn't known now: what was told stays
         switch facts.state {
-        case .starting, .unreadable, .elsewhere: return
+        case .starting, .unreadable, .older, .elsewhere: return
         case .notYours, .never, .sharing: break
         }
         let before = last
@@ -64,7 +66,7 @@ final class SharingNotices {
         if !gone.isEmpty { system.removeDelivered(gone) }
         guard next != told else { return }
         told = next
-        try? StoreFiles.write(JSONEncoder().encode(next), to: url)
+        _ = try? file.save(next, now: Date())
     }
 
     private static func note(_ request: FollowRequest) -> UNNotificationRequest {

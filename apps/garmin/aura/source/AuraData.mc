@@ -10,6 +10,7 @@ import Toybox.Lang;
 class AuraReading {
     var mgdl as Number = 0; // the reading, mg/dL (< 40 = LO, > 400 = HI)
     var readAt as Number = 0; // its time, epoch s
+    var old as Boolean = false; // struck through now (SukraraFace.oldAt: Sukrara on the phone decides when)
     var rate as Float? = null; // mg/dL/min, Sukrara's trend (docs/34); null = no trend
     var doubled as Boolean = false; // Sukrara's doubled arrow (TrendAngle.isDouble)
     var history as Array? = null; // readings before this one, 5 min apart, oldest first, ending 5 min before readAt;
@@ -74,6 +75,7 @@ module AuraData {
         if (g != null) {
             r.mgdl = g;
             r.readAt = x.readAt;
+            r.old = x.freshness >= SukraraFace.STRUCK;
             r.rate = x.rate;
             r.doubled = x.doubled;
             var n = x.history.size();
@@ -99,7 +101,7 @@ module AuraData {
             r.iobOld = x.iobOld;
         }
         var sensor = x.sensor;
-        if (sensor.equals("ended") && g != null && x.ageS <= SukraraFace.STRUCK_S) {
+        if (sensor.equals("ended") && g != null && !r.old) {
             sensor = "endedSending"; // Sukrara: ended with a fresh or late reading keeps the value, "Ended" beside it
         } else if (sensor.equals("ok") && g == null) {
             sensor = "none"; // monitoring, but no reading ever: "No readings"

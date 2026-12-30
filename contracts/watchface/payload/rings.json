@@ -1,0 +1,16 @@
+{
+  "about": "What a watch rings now (README 'On the watch', `ring`): the payload's ring kinds while its reading isn't struck yet, `no_data` always; and which of them are new since the kinds the app last announced (`seen`). A case: `ring` = the payload's kinds, `age` = seconds since the reading by the phone's clock (null = no reading), `old` = when it turns old (`g.old`), seconds after it (left out = the payload doesn't say: 301, the first second past 5 min), `seen`, then `rings` and `new`. A kind that went and came back is new. The phone decides what rings; this only keeps an old payload quiet. Run by the Pebble apps' C tests (apps/pebble/test); Garmin's RingTest holds the same by hand.",
+  "cases": [
+    {"name": "just read: all of them, all new", "ring": ["low", "no_data"], "age": 60, "seen": [], "rings": ["low", "no_data"], "new": ["low", "no_data"]},
+    {"name": "at 5 min still", "ring": ["low"], "age": 300, "seen": [], "rings": ["low"], "new": ["low"]},
+    {"name": "a second later the value is struck: only no data", "ring": ["low", "no_data"], "age": 301, "seen": [], "rings": ["no_data"], "new": ["no_data"]},
+    {"name": "a sensor that sends every 5 min: not struck before its next reading is overdue", "ring": ["high"], "age": 420, "old": 421, "seen": [], "rings": ["high"], "new": ["high"]},
+    {"name": "and struck after it", "ring": ["high"], "age": 421, "old": 421, "seen": [], "rings": [], "new": []},
+    {"name": "still ringing: said once", "ring": ["low"], "age": 30, "seen": ["low"], "rings": ["low"], "new": []},
+    {"name": "another kind beside it: that one", "ring": ["low", "falling_fast"], "age": 30, "seen": ["low"], "rings": ["low", "falling_fast"], "new": ["falling_fast"]},
+    {"name": "very low went, low came: new", "ring": ["low"], "age": 30, "seen": ["very_low"], "rings": ["low"], "new": ["low"]},
+    {"name": "no reading at all: no data", "ring": ["no_data"], "age": null, "seen": [], "rings": ["no_data"], "new": ["no_data"]},
+    {"name": "no reading at all: nothing else", "ring": ["low"], "age": null, "seen": [], "rings": [], "new": []},
+    {"name": "nothing rings", "ring": [], "age": 30, "seen": ["low"], "rings": [], "new": []}
+  ]
+}

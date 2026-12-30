@@ -81,36 +81,54 @@ module AppLists {
         return [-w + 18, -h + 14 + AppDraw.capOf(AppDraw.TI), -1, -w + 8, w - 8, rh < 64 ? rh : 64];
     }
 
-    // the one list (app.js S.actions / listRow): the title in tiny; each row the kind's mark, its name in small (fitted
-    // down where its last entry needs the room) and its last entry in xtiny at the right; the selected one on a card
-    function actions(g as AppG, d as AppData, sel as Number) as Void {
+    // a row's room for its name beside its detail [sub], and the name that fits there
+    function room(sub as String?) as Float {
+        var L = at();
+        return (L[4] as Numeric) - 16 - (sub != null ? AppDraw.ww(sub, AppDraw.XT) + 12 : 0) - ((L[3] as Numeric) + 62.0);
+    }
+
+    function label(name as String, short as String?, sub as String?) as String {
+        return short != null && AppDraw.ww(name, AppDraw.XT) > room(sub) ? short : name;
+    }
+
+    // a row centred on [y] (app.js listRow): the mark, its name in small (fitted down where the detail needs the room; [short] where
+    // even xtiny doesn't fit) and its detail [sub] in xtiny at the right; the selected one on a card
+    function row(g as AppG, icon as String, col as Number, name as String, short as String?, sub as String?, subCol as Number?, y as Numeric, on as Boolean) as Void {
+        var L = at();
+        var x0 = L[3] as Numeric;
+        var x1 = L[4] as Numeric;
+        var rh = L[5] as Numeric;
+        var XT = AppDraw.XT;
+        if (on) {
+            g.r(x0, y - rh / 2, x1 - x0, rh, rh / 2 < 32 ? rh / 2 : 32, AppMath.CARD2, 1.0, 0);
+        }
+        g.icon(icon, x0 + 38, y, on ? 26 : 22, col);
+        var said = label(name, short, sub);
+        var lf = AppDrawApp.fitRole(said, AppDraw.SM, room(sub));
+        g.w(x0 + 62, y + AppDraw.capOf(lf) / 2, said, lf, on ? AppMath.INK : AppMath.SOFT, -1);
+        if (sub != null) {
+            g.w(x1 - 16, y + AppDraw.capOf(XT) / 2, sub, XT, subCol != null ? subCol : AppMath.SOFT, 1);
+        }
+    }
+
+    // the one list (app.js S.actions): the title in tiny, or what waits for the phone in its place ([wait], selected by the number
+    // after the last row's: UP from the first), then the rows
+    function actions(g as AppG, d as AppData, sel as Number, wait as Array?) as Void {
         var items = rows(d);
         var L = at();
-        g.w(L[0], L[1], AppWords.s(Rez.Strings.AppName), AppDraw.TI, AppMath.SOFT, L[2]);
+        if (wait != null) {
+            AppWait.row(g, wait, sel == items.size());
+        } else {
+            g.w(L[0], L[1], AppWords.s(Rez.Strings.AppName), AppDraw.TI, AppMath.SOFT, L[2]);
+        }
         var ys = ys();
         if (items.size() == 1) {
             AppScreens.para(g, (ys[1] as Numeric) - 84, AppWords.s(Rez.Strings.LogOff), AppDraw.XT, AppMath.SOFT);
         }
         var y0 = items.size() == 1 ? 3 : 0;
-        var x0 = L[3] as Numeric;
-        var x1 = L[4] as Numeric;
-        var rh = L[5] as Numeric;
-        var XT = AppDraw.XT;
         for (var i = 0; i < items.size() && i < 4; i++) {
             var it = items[i];
-            var y = ys[i + y0] as Numeric;
-            var on = i == sel;
-            if (on) {
-                g.r(x0, y - rh / 2, x1 - x0, rh, rh / 2 < 32 ? rh / 2 : 32, AppMath.CARD2, 1.0, 0);
-            }
-            g.icon(it[2] as String, x0 + 38, y, on ? 26 : 22, it[3] as Number);
-            var sub = it[4];
-            var sw = sub != null ? AppDraw.ww(sub as String, XT) + 12 : 0;
-            var lf = AppDrawApp.fitRole(it[1] as String, AppDraw.SM, x1 - 16 - sw - (x0 + 62));
-            g.w(x0 + 62, y + AppDraw.capOf(lf) / 2, it[1] as String, lf, on ? AppMath.INK : AppMath.SOFT, -1);
-            if (sub != null) {
-                g.w(x1 - 16, y + AppDraw.capOf(XT) / 2, sub as String, XT, it[5] != null ? it[5] as Number : AppMath.SOFT, 1);
-            }
+            row(g, it[2] as String, it[3] as Number, it[1] as String, null, it[4] as String?, it[5] as Number?, ys[i + y0] as Numeric, i == sel);
         }
         AppScreens.btnHint(g, 60, AppMath.INK);
     }
@@ -133,21 +151,27 @@ class ListDelegate extends TapDelegate {
         return move(-1);
     }
 
+    // round the rows and, before the first, what waits for the phone (its number comes after the last row's)
     function move(by as Number) as Boolean {
-        var n = AppLists.rows(AppInput.build(Time.now().value(), false)).size();
+        var now = Time.now().value();
+        var n = AppLists.rows(AppInput.build(now, false)).size() + (AppWait.items(now).size() > 0 ? 1 : 0);
         view.sel = (view.sel + by + n) % n;
         view.refresh();
         return true;
     }
 
-    // START: a kind → its amount (SPEC §6); Mute alerts → the lengths, Muted → Unmute / Change time (§7)
+    // START: a kind → its amount (SPEC §6); Mute alerts → the lengths, Muted → Unmute / Change time (§7); what waits → it (§6.1)
     function select() as Void {
         open(view.sel);
     }
 
     function open(i as Number) as Void {
         var rows = AppLists.rows(AppInput.build(Time.now().value(), false));
-        if (i < 0 || i >= rows.size()) {
+        if (i == rows.size()) {
+            AppNav.waits(2);
+            return;
+        }
+        if (i < 0 || i > rows.size()) {
             return;
         }
         var k = rows[i][0] as String;
@@ -162,7 +186,12 @@ class ListDelegate extends TapDelegate {
     // a tap on a row opens it
     function onTap(e as WatchUi.ClickEvent) as Boolean {
         var y = (e.getCoordinates()[1] - AppDraw.oy) / AppDraw.s;
-        var n = AppLists.rows(AppInput.build(Time.now().value(), false)).size();
+        var now = Time.now().value();
+        var n = AppLists.rows(AppInput.build(now, false)).size();
+        if (AppWait.items(now).size() > 0 && AppWait.hit(0, y, false)) {
+            AppNav.waits(2);
+            return true;
+        }
         var all = AppLists.ys();
         var ys = n == 1 ? [all[3]] : all;
         for (var i = 0; i < ys.size() && i < n; i++) {

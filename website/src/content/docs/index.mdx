@@ -33,6 +33,7 @@ import Works from '../../components/landing/Works.astro';
 import OnWindows from '../../components/OnWindows.astro';
 import Screenshot from '../../components/Screenshot.astro';
 import FaceTour from '../../components/face-playground/FaceTour.astro';
+import PebbleBanners from '../../components/pebble/PebbleBanners.astro';
 
 <Section title="Always at a glance" more="/features/#glucose-at-a-glance" lead="You rarely need to open the app.">
   <Tiles>
@@ -114,12 +115,20 @@ import FaceTour from '../../components/face-playground/FaceTour.astro';
   <FaceTour id="home" />
 </Section>
 
+<Section title="On your Pebble" more="/features/#on-your-pebble" lead="Two watch faces and an app, on every Pebble, in colour or in black and white.">
+  <PebbleBanners />
+</Section>
+
 <Section title="And more">
   <Chips
     label="More"
     items={['No ads, analytics, tracking or account', 'Free and open source', 'Battery optimized', 'Settings organized and explained', 'Sensor expiry reminders', 'English and Spanish']}
   />
   <LinkButton href="/features/" variant="secondary" icon="right-arrow">Every feature</LinkButton>
+</Section>
+
+<Section title="Testing on iPhone" more="/features/#iphone" lead="By invitation only through TestFlight, for iOS 26.1 or later.">
+  Sukrara reads the FreeStyle Libre 3 and can send readings and doses to LibreView. While it reads the sensor, the Libre app stops alerting you. Keep an independent second alarm.
 </Section>
 
 <Note author="Maurici Abad" title="Why Sukrara">

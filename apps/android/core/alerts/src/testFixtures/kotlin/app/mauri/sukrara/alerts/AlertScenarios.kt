@@ -884,6 +884,11 @@ object AlertScenarios {
                                 shared(AlertInput.Sensor(sensor))
                             }
 
+                            // SPEC §1 "The same source started anew by hand": the wearer's phone reads the sensor, no follower's does
+                            "scanned" -> {
+                                wearerDid(wearer(AlertInput.Source(wall(), anew = true)))
+                            }
+
                             "on", "off" -> {
                                 sensorOn = w[1] == "on"
                                 if (sensorOn) nextReading = t

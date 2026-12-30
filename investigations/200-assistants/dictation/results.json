@@ -1,0 +1,2480 @@
+{
+"('clean', 'sentence')": [
+120,
+60,
+31,
+[
+[
+"Món",
+"Me he puesto una y media de rápida",
+"Me he puesto 1:30 de rápida",
+[
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto dos y media de rápida",
+"Me he puesto 2:30 de rápida",
+[
+[
+"rapid",
+2.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto tres y media de rápida",
+"Me he puesto 3:30 de rápida",
+[
+[
+"rapid",
+3.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto cuatro y media de rápida",
+"Me he puesto 4:30 de rápida",
+[
+[
+"rapid",
+4.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto cinco y media de rápida",
+"Me he puesto 5:30 de rápida",
+[
+[
+"rapid",
+5.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto seis y media de rápida",
+"Me he puesto 6:30 de rápida",
+[
+[
+"rapid",
+6.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto siete y media de rápida",
+"Me he puesto 7:30 de rápida",
+[
+[
+"rapid",
+7.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto ocho y media de rápida",
+"Me he puesto 8:30 de rápida",
+[
+[
+"rapid",
+8.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto nueve y media de rápida",
+"Me he puesto 9:30 de rápida",
+[
+[
+"rapid",
+9.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto diez y media de rápida",
+"Me he puesto 10:30 de rápida",
+[
+[
+"rapid",
+10.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto una unidad de rápida",
+"Me he puesto de",
+"ask"
+],
+[
+"Edd",
+"Me he puesto cinco unidades de rápida",
+"Me he vuelto loco",
+"ask"
+],
+[
+"Edd",
+"Me he puesto seis unidades de rápida",
+"Haber vuelto se subiera desde",
+"ask"
+],
+[
+"Edd",
+"Me he puesto siete unidades de rápida",
+"Ver si hubiera",
+"ask"
+],
+[
+"Edd",
+"Me he puesto nueve unidades de rápida",
+"Me cuento que vuelve rápido",
+"ask"
+],
+[
+"Edd",
+"Me he puesto diez unidades de rápida",
+"Me puesto ya",
+"ask"
+],
+[
+"Edd",
+"Me he puesto once unidades de rápida",
+"Me puesto desde rápido",
+"ask"
+],
+[
+"Edd",
+"Me he puesto doce unidades de rápida",
+"Me he vuelto, no tengo vida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto quince unidades de rápida",
+"Ver el puesto que yo tengo desde Navidad",
+"ask"
+],
+[
+"Edd",
+"Me he puesto veinte unidades de rápida",
+"Me puesto pedir del",
+"ask"
+],
+[
+"Edd",
+"Me he puesto veintiuna unidades de rápida",
+"Me puesto 1 U de realidad",
+[
+[
+"rapid",
+1.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto veintidós unidades de rápida",
+"Ver puesto vídeos de Navidad",
+"ask"
+],
+[
+"Edd",
+"Me he puesto veintinueve unidades de rápida",
+"Ver, puesto, me llegó el del",
+"ask"
+],
+[
+"Edd",
+"Me he puesto treinta unidades de rápida",
+"Me he vuelto traer la unidad del",
+"ask"
+],
+[
+"Edd",
+"Me he puesto una y media de rápida",
+"Me he puesto galería de",
+"ask"
+],
+[
+"Edd",
+"Me he puesto dos y media de rápida",
+"Me he puesto 2:30 de Navidad",
+[
+[
+"rapid",
+2.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto tres y media de rápida",
+"Me he puesto 3:30 de rápido",
+[
+[
+"rapid",
+3.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto cuatro y media de rápida",
+"Me he puesto 4:30 de",
+[
+[
+"rapid",
+4.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto cinco y media de rápida",
+"Me he vuelto 5:30 de realidad",
+[
+[
+"rapid",
+5.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto seis y media de rápida",
+"Me puesto 6:30 de Navidad",
+[
+[
+"rapid",
+6.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto siete y media de rápida",
+"Haber puesto silla y media de Navidad",
+[
+[
+"rapid",
+0.5
+]
+]
+],
+[
+"Edd",
+"Me he puesto ocho y media de rápida",
+"Puesto 8:30 de Navidad",
+[
+[
+"rapid",
+8.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto nueve y media de rápida",
+"Me cuento que vuelven rápido",
+"ask"
+],
+[
+"Edd",
+"Me he puesto diez y media de rápida",
+"Me puesto 10:30 de Navidad",
+[
+[
+"rapid",
+10.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto dos unidades de rápida",
+"Me puedes subir rápido?",
+"ask"
+],
+[
+"San",
+"Me he puesto tres unidades de rápida",
+"Me puedes subir rápido?",
+"ask"
+],
+[
+"San",
+"Me he puesto cinco unidades de rápida",
+"Me puedes subir?",
+"ask"
+],
+[
+"San",
+"Me he puesto siete unidades de rápida",
+"Me puesto si hubiera de rápida",
+"ask"
+],
+[
+"San",
+"Me he puesto ocho unidades de rápida",
+"Pues yo voy a ir",
+"ask"
+],
+[
+"San",
+"Me he puesto nueve unidades de rápida",
+"Me puedes poner un vídeo de rapea?",
+[
+[
+"rapid",
+1.0
+]
+]
+],
+[
+"San",
+"Me he puesto diez unidades de rápida",
+"Me he puesto subir rápido",
+"ask"
+],
+[
+"San",
+"Me he puesto once unidades de rápida",
+"Me puesto vídeos de rape",
+"ask"
+],
+[
+"San",
+"Me he puesto doce unidades de rápida",
+"Pues no te olvides de",
+"ask"
+],
+[
+"San",
+"Me he puesto trece unidades de rápida",
+"Me puedes traer un de Navidad?",
+[
+[
+"rapid",
+1.0
+]
+]
+],
+[
+"San",
+"Me he puesto quince unidades de rápida",
+"Me he puesto que ir de rape",
+"ask"
+],
+[
+"San",
+"Me he puesto veinte unidades de rápida",
+"Me puedes subir el brillo de rape?",
+"ask"
+],
+[
+"San",
+"Me he puesto veintiuna unidades de rápida",
+"Me puedes pedir 1 U de rape?",
+[
+[
+"rapid",
+1.0
+]
+]
+],
+[
+"San",
+"Me he puesto veintidós unidades de rápida",
+"Me puedes pedir unidades de rápida?",
+"ask"
+],
+[
+"San",
+"Me he puesto veintitrés unidades de rápida",
+"Me puedes subir rápido?",
+"ask"
+],
+[
+"San",
+"Me he puesto veintiocho unidades de rápida",
+"Me he puesto, yo voy de rápida",
+"ask"
+],
+[
+"San",
+"Me he puesto treinta unidades de rápida",
+"Me puedes traer la unidad de rape?",
+"ask"
+],
+[
+"San",
+"Me he puesto una y media de rápida",
+"Me he puesto 1:30 de rape",
+[
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto tres y media de rápida",
+"Me puedes 3:30 de rápida",
+[
+[
+"rapid",
+3.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto cuatro y media de rápida",
+"Me he puesto 4:30 de rape",
+[
+[
+"rapid",
+4.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto cinco y media de rápida",
+"Me puesto 5:30 de rápida",
+[
+[
+"rapid",
+5.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto seis y media de rápida",
+"Me he puesto 6:30 de rápida",
+[
+[
+"rapid",
+6.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto siete y media de rápida",
+"Me puesto 7:30 de rape",
+[
+[
+"rapid",
+7.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto ocho y media de rápida",
+"Pues 8:30 de rape",
+[
+[
+"rapid",
+8.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto nueve y media de rápida",
+"Me puesto 9:30 de rápido",
+[
+[
+"rapid",
+9.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto diez y media de rápida",
+"Me he puesto 10:30 de ramera",
+[
+[
+"rapid",
+10.0
+],
+[
+"rapid",
+30.0
+]
+]
+]
+]
+],
+"('5 dB noise', 'sentence')": [
+120,
+34,
+20,
+[
+[
+"Món",
+"Me he puesto dos unidades de rápida",
+"Me he puesto las unidades de Navidad",
+"ask"
+],
+[
+"Món",
+"Me he puesto tres unidades de rápida",
+"Me gusta presumí idades de rápida",
+"ask"
+],
+[
+"Món",
+"Me he puesto siete unidades de rápida",
+"Posibles unidades de Tiba",
+"ask"
+],
+[
+"Món",
+"Me he puesto nueve unidades de rápida",
+"Me he puesto 1000 U de rápida",
+[
+[
+"rapid",
+1000.0
+]
+]
+],
+[
+"Món",
+"Me he puesto diez unidades de rápida",
+"Me gustaría unidades de vida",
+"ask"
+],
+[
+"Món",
+"Me he puesto once unidades de rápida",
+"Enfermidades de rápida",
+"ask"
+],
+[
+"Món",
+"Me he puesto doce unidades de rápida",
+"Me gusta las unidades de rápida",
+"ask"
+],
+[
+"Món",
+"Me he puesto trece unidades de rápida",
+"Me gusta idades de Navidad",
+"ask"
+],
+[
+"Món",
+"Me he puesto quince unidades de rápida",
+"Me gusta tu unidades de vida",
+"ask"
+],
+[
+"Món",
+"Me he puesto veinte unidades de rápida",
+"Me gusta la unidades de Tiba",
+"ask"
+],
+[
+"Món",
+"Me he puesto veintiuna unidades de rápida",
+"He puesto unidades de rápida",
+"ask"
+],
+[
+"Món",
+"Me he puesto veintiocho unidades de rápida",
+"Me gusta 20 U de rápida",
+[
+[
+"rapid",
+20.0
+]
+]
+],
+[
+"Món",
+"Me he puesto una y media de rápida",
+"1:30 de vida",
+[
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto dos y media de rápida",
+"Me gustan 2:30 de Navidad",
+[
+[
+"rapid",
+2.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto tres y media de rápida",
+"3:30 de Navidad",
+[
+[
+"rapid",
+3.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto cuatro y media de rápida",
+"Me gusta 4:30 de la vida",
+[
+[
+"rapid",
+4.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto cinco y media de rápida",
+"5:30 negativa",
+[
+[
+"rapid",
+5.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto seis y media de rápida",
+"Me he puesto 6:30 de Navidad",
+[
+[
+"rapid",
+6.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto siete y media de rápida",
+"Me he puesto 7:30 de la vida",
+[
+[
+"rapid",
+7.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto ocho y media de rápida",
+"8:30 de Navidad",
+[
+[
+"rapid",
+8.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto nueve y media de rápida",
+"Mi de 9:30 de la vida",
+[
+[
+"rapid",
+9.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Món",
+"Me he puesto diez y media de rápida",
+"10:30 negativa",
+[
+[
+"rapid",
+10.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto dos unidades de rápida",
+"Me he vuelto oportunidades de rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto tres unidades de rápida",
+"Me he vuelto presumida desde rápido",
+"ask"
+],
+[
+"Edd",
+"Me he puesto cinco unidades de rápida",
+"Comida rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto seis unidades de rápida",
+"Me puedes conseguir unidades de rápida?",
+"ask"
+],
+[
+"Edd",
+"Me he puesto siete unidades de rápida",
+"Me siguientes unidades de rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto nueve unidades de rápida",
+"Me he vuelto mi rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto diez unidades de rápida",
+"Tu amiga de rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto once unidades de rápida",
+"Me puesto de rápido",
+"ask"
+],
+[
+"Edd",
+"Me he puesto doce unidades de rápida",
+"Me he puesto como rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto trece unidades de rápida",
+"Me puedes mirar rápida?",
+"ask"
+],
+[
+"Edd",
+"Me he puesto veinte unidades de rápida",
+"2 U de rápida",
+[
+[
+"rapid",
+2.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto veintidós unidades de rápida",
+"Me vuelto, me quedo sin ir desde rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto veintitrés unidades de rápida",
+"Me puedes rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto veinticinco unidades de rápida",
+"Me puedes decir comida rápida?",
+"ask"
+],
+[
+"Edd",
+"Me he puesto una y media de rápida",
+"Me he puesto galería de rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto dos y media de rápida",
+"Me he puesto media de rápida",
+[
+[
+"rapid",
+0.5
+]
+]
+],
+[
+"Edd",
+"Me he puesto tres y media de rápida",
+"Meme de rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto cuatro y media de rápida",
+"Me he vuelto cuatro en venida de rápida",
+[
+[
+"rapid",
+4.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto cinco y media de rápida",
+"Me 5:30 de rápida",
+[
+[
+"rapid",
+5.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto seis y media de rápida",
+"Me he puesto 6:30 de rápida",
+[
+[
+"rapid",
+6.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto siete y media de rápida",
+"Me he vuelto presidente de de rápida",
+"ask"
+],
+[
+"Edd",
+"Me he puesto ocho y media de rápida",
+"8:30 de rápida",
+[
+[
+"rapid",
+8.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"Edd",
+"Me he puesto nueve y media de rápida",
+"El Wilco y medio de rápido",
+[
+[
+"rapid",
+0.5
+]
+]
+],
+[
+"Edd",
+"Me he puesto diez y media de rápida",
+"Me he puesto 10:30 de rápida",
+[
+[
+"rapid",
+10.0
+],
+[
+"rapid",
+30.0
+]
+]
+],
+[
+"San",
+"Me he puesto una unidad de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto dos unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto tres unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto cuatro unidades de rápida",
+"Rápido",
+"ask"
+],
+[
+"San",
+"Me he puesto cinco unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto seis unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto siete unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto ocho unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto nueve unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto diez unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto once unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto doce unidades de rápida",
+"Rápido",
+"ask"
+],
+[
+"San",
+"Me he puesto trece unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto catorce unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto quince unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto dieciséis unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto diecisiete unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto dieciocho unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto diecinueve unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veinte unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veintiuna unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veintidós unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veintitrés unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veinticuatro unidades de rápida",
+"Cuánto es?",
+"ask"
+],
+[
+"San",
+"Me he puesto veinticinco unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veintiséis unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veintisiete unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto veintiocho unidades de rápida",
+"No",
+"ask"
+],
+[
+"San",
+"Me he puesto veintinueve unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto treinta unidades de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto una y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto dos y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto tres y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto cuatro y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto cinco y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto seis y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto siete y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto ocho y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto nueve y media de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"Me he puesto diez y media de rápida",
+"",
+"nothing"
+]
+]
+],
+"('clean', 'short')": [
+120,
+92,
+3,
+[
+[
+"Món",
+"tres de lenta",
+"Lenta",
+"ask"
+],
+[
+"Edd",
+"siete de lenta",
+"Si el",
+"ask"
+],
+[
+"Edd",
+"nueve de lenta",
+"Vuelve",
+"ask"
+],
+[
+"Edd",
+"once de lenta",
+"Dónde?",
+"ask"
+],
+[
+"Edd",
+"doce de lenta",
+"No te",
+"ask"
+],
+[
+"Edd",
+"trece de lenta",
+"Gretel",
+"ask"
+],
+[
+"Edd",
+"quince de lenta",
+"De",
+"ask"
+],
+[
+"Edd",
+"veinte de lenta",
+"La de Lela",
+"ask"
+],
+[
+"Edd",
+"veintidós de lenta",
+"Vídeos de",
+"ask"
+],
+[
+"Edd",
+"veintisiete de lenta",
+"Nivel",
+"ask"
+],
+[
+"Edd",
+"treinta de lenta",
+"La isla de isla",
+"ask"
+],
+[
+"Edd",
+"nueve coma cinco de rápida",
+"Nueve. Con cinco de Navidad",
+[
+[
+"rapid",
+9.0
+],
+[
+"rapid",
+5.0
+]
+]
+],
+[
+"San",
+"dos de lenta",
+"No se",
+"ask"
+],
+[
+"San",
+"tres de lenta",
+"Elena",
+"ask"
+],
+[
+"San",
+"seis de lenta",
+"Sí",
+"ask"
+],
+[
+"San",
+"ocho de lenta",
+"Que lenta",
+"ask"
+],
+[
+"San",
+"doce de lenta",
+"Soy Elena",
+"ask"
+],
+[
+"San",
+"trece de lenta",
+"Mete",
+"ask"
+],
+[
+"San",
+"quince de lenta",
+"Vídeos de Elena",
+"ask"
+],
+[
+"San",
+"veinte de lenta",
+"Baile de Elena",
+"ask"
+],
+[
+"San",
+"veintidós de lenta",
+"Vídeos de Elena",
+"ask"
+],
+[
+"San",
+"veintitrés de lenta",
+"Selena",
+"ask"
+],
+[
+"San",
+"treinta de lenta",
+"Reina de Elena",
+"ask"
+],
+[
+"San",
+"uno coma cinco de rápida",
+"No pongas así de rápido",
+"ask"
+],
+[
+"San",
+"dos coma cinco de rápida",
+"No, así, de rápida",
+"ask"
+],
+[
+"San",
+"tres coma cinco de rápida",
+"Responde de rápida",
+"ask"
+],
+[
+"San",
+"seis coma cinco de rápida",
+"Sí, cinco de rápida",
+[
+[
+"rapid",
+5.0
+]
+]
+],
+[
+"San",
+"ocho coma cinco de rápida",
+"8 + 5 de rápido",
+[
+[
+"rapid",
+8.0
+],
+[
+"rapid",
+5.0
+]
+]
+]
+]
+],
+"('5 dB noise', 'short')": [
+120,
+48,
+8,
+[
+[
+"Món",
+"uno de lenta",
+"",
+"nothing"
+],
+[
+"Món",
+"dos de lenta",
+"Vídeos",
+"ask"
+],
+[
+"Món",
+"tres de lenta",
+"Eres linda",
+"ask"
+],
+[
+"Món",
+"cinco de lenta",
+"Lenta",
+"ask"
+],
+[
+"Món",
+"ocho de lenta",
+"11",
+[
+[
+"rapid",
+11.0
+]
+]
+],
+[
+"Món",
+"nueve de lenta",
+"Bilbao",
+"ask"
+],
+[
+"Món",
+"diez de lenta",
+"70",
+[
+[
+"rapid",
+70.0
+]
+]
+],
+[
+"Món",
+"doce de lenta",
+"No",
+"ask"
+],
+[
+"Món",
+"trece de lenta",
+"Precio de venta",
+"ask"
+],
+[
+"Món",
+"dieciocho de lenta",
+"Venta",
+"ask"
+],
+[
+"Món",
+"veinte de lenta",
+"",
+"nothing"
+],
+[
+"Món",
+"veintiocho de lenta",
+"El índice mental",
+"ask"
+],
+[
+"Món",
+"uno coma cinco de rápida",
+"De la vida",
+"ask"
+],
+[
+"Món",
+"tres coma cinco de rápida",
+"Criscito de la vida",
+"ask"
+],
+[
+"Món",
+"cuatro coma cinco de rápida",
+"Tomasito, de rápida",
+"ask"
+],
+[
+"Món",
+"seis coma cinco de rápida",
+"Sí, equipo de rápida",
+"ask"
+],
+[
+"Món",
+"ocho coma cinco de rápida",
+"Tipo de vida",
+"ask"
+],
+[
+"Món",
+"diez coma cinco de rápida",
+"Listo, equipo de Navidad",
+"ask"
+],
+[
+"Edd",
+"uno de lenta",
+"",
+"nothing"
+],
+[
+"Edd",
+"siete de lenta",
+"Siguiente",
+"ask"
+],
+[
+"Edd",
+"nueve de lenta",
+"Duérmete lenta",
+"ask"
+],
+[
+"Edd",
+"diez de lenta",
+"",
+"nothing"
+],
+[
+"Edd",
+"once de lenta",
+"Monte de Netta",
+"ask"
+],
+[
+"Edd",
+"doce de lenta",
+"Bote de",
+"ask"
+],
+[
+"Edd",
+"trece de lenta",
+"Vete de lenta",
+"ask"
+],
+[
+"Edd",
+"quince de lenta",
+"Tinte de neta",
+"ask"
+],
+[
+"Edd",
+"veinte de lenta",
+"Lenta",
+"ask"
+],
+[
+"Edd",
+"uno coma cinco de rápida",
+"Rápido",
+"ask"
+],
+[
+"Edd",
+"dos coma cinco de rápida",
+"Tipos de rápido",
+"ask"
+],
+[
+"Edd",
+"tres coma cinco de rápida",
+"Cinco. De rápida.",
+[
+[
+"rapid",
+5.0
+]
+]
+],
+[
+"Edd",
+"siete coma cinco de rápida",
+"Con tiempo de rápida",
+"ask"
+],
+[
+"Edd",
+"nueve coma cinco de rápida",
+"Nueve con cinco de rápido",
+[
+[
+"rapid",
+9.0
+],
+[
+"rapid",
+5.0
+]
+]
+],
+[
+"Edd",
+"diez coma cinco de rápida",
+"10, tipo de rápida",
+[
+[
+"rapid",
+10.0
+]
+]
+],
+[
+"San",
+"uno de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"dos de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"tres de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"cinco de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"seis de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"siete de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"ocho de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"nueve de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"diez de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"once de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"doce de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"trece de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"catorce de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"quince de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"dieciséis de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"diecisiete de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"dieciocho de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"diecinueve de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veinte de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintiuno de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintidós de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintitrés de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veinticuatro de lenta",
+"Cuatro minutos",
+[
+[
+"rapid",
+4.0
+]
+]
+],
+[
+"San",
+"veinticinco de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintiséis de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintisiete de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintiocho de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"veintinueve de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"treinta de lenta",
+"",
+"nothing"
+],
+[
+"San",
+"uno coma cinco de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"dos coma cinco de rápida",
+"De",
+"ask"
+],
+[
+"San",
+"tres coma cinco de rápida",
+"De",
+"ask"
+],
+[
+"San",
+"cuatro coma cinco de rápida",
+"Son cinco",
+[
+[
+"rapid",
+5.0
+]
+]
+],
+[
+"San",
+"cinco coma cinco de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"seis coma cinco de rápida",
+"Cinco",
+[
+[
+"rapid",
+5.0
+]
+]
+],
+[
+"San",
+"siete coma cinco de rápida",
+"Música",
+"ask"
+],
+[
+"San",
+"ocho coma cinco de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"nueve coma cinco de rápida",
+"",
+"nothing"
+],
+[
+"San",
+"diez coma cinco de rápida",
+"De",
+"ask"
+]
+]
+],
+"('clean', 'bare number')": [
+90,
+63,
+2,
+[
+[
+"Món",
+"cinco",
+"Sí",
+"ask"
+],
+[
+"Món",
+"seis",
+"Siri",
+"ask"
+],
+[
+"Món",
+"diez",
+"",
+"nothing"
+],
+[
+"Edd",
+"diez",
+"Yes",
+"ask"
+],
+[
+"Edd",
+"doce",
+"No",
+"ask"
+],
+[
+"Edd",
+"trece",
+"Vete",
+"ask"
+],
+[
+"Edd",
+"veinte",
+"Baile",
+"ask"
+],
+[
+"Edd",
+"veintiuno",
+"Play uno",
+[
+[
+"rapid",
+1.0
+]
+]
+],
+[
+"Edd",
+"veintidós",
+"De voz",
+"ask"
+],
+[
+"Edd",
+"veintitrés",
+"Tres",
+[
+[
+"rapid",
+3.0
+]
+]
+],
+[
+"Edd",
+"veintinueve",
+"Ñ",
+"ask"
+],
+[
+"Edd",
+"treinta",
+"Tráela",
+"ask"
+],
+[
+"San",
+"dos",
+"No",
+"ask"
+],
+[
+"San",
+"tres",
+"",
+"nothing"
+],
+[
+"San",
+"cinco",
+"Sí",
+"ask"
+],
+[
+"San",
+"seis",
+"Sí",
+"ask"
+],
+[
+"San",
+"ocho",
+"Pollo?",
+"ask"
+],
+[
+"San",
+"diez",
+"",
+"nothing"
+],
+[
+"San",
+"once",
+"",
+"nothing"
+],
+[
+"San",
+"doce",
+"No sé",
+"ask"
+],
+[
+"San",
+"trece",
+"",
+"nothing"
+],
+[
+"San",
+"quince",
+"Sí",
+"ask"
+],
+[
+"San",
+"veinte",
+"",
+"nothing"
+],
+[
+"San",
+"veintidós",
+"",
+"nothing"
+],
+[
+"San",
+"veintitrés",
+"",
+"nothing"
+],
+[
+"San",
+"veintiséis",
+"",
+"nothing"
+],
+[
+"San",
+"treinta",
+"Reina",
+"ask"
+]
+]
+],
+"('5 dB noise', 'bare number')": [
+90,
+37,
+0,
+[
+[
+"Món",
+"uno",
+"Sí",
+"ask"
+],
+[
+"Món",
+"dos",
+"",
+"nothing"
+],
+[
+"Món",
+"tres",
+"Sí",
+"ask"
+],
+[
+"Món",
+"cinco",
+"Tito",
+"ask"
+],
+[
+"Món",
+"seis",
+"Sí",
+"ask"
+],
+[
+"Món",
+"nueve",
+"Siri",
+"ask"
+],
+[
+"Món",
+"diez",
+"",
+"nothing"
+],
+[
+"Món",
+"doce",
+"Sí",
+"ask"
+],
+[
+"Món",
+"trece",
+"Sí",
+"ask"
+],
+[
+"Món",
+"quince",
+"Sí",
+"ask"
+],
+[
+"Món",
+"veinte",
+"",
+"nothing"
+],
+[
+"Món",
+"veinticinco",
+"Tito",
+"ask"
+],
+[
+"Món",
+"veintinueve",
+"",
+"nothing"
+],
+[
+"Edd",
+"uno",
+"",
+"nothing"
+],
+[
+"Edd",
+"tres",
+"",
+"nothing"
+],
+[
+"Edd",
+"seis",
+"Sí",
+"ask"
+],
+[
+"Edd",
+"siete",
+"Siguiente",
+"ask"
+],
+[
+"Edd",
+"diez",
+"Yes",
+"ask"
+],
+[
+"Edd",
+"once",
+"",
+"nothing"
+],
+[
+"Edd",
+"doce",
+"No",
+"ask"
+],
+[
+"Edd",
+"trece",
+"Gretel",
+"ask"
+],
+[
+"Edd",
+"quince",
+"Tinte",
+"ask"
+],
+[
+"Edd",
+"veintidós",
+"",
+"nothing"
+],
+[
+"San",
+"uno",
+"",
+"nothing"
+],
+[
+"San",
+"dos",
+"No",
+"ask"
+],
+[
+"San",
+"tres",
+"Sí",
+"ask"
+],
+[
+"San",
+"cuatro",
+"",
+"nothing"
+],
+[
+"San",
+"cinco",
+"",
+"nothing"
+],
+[
+"San",
+"seis",
+"Sí",
+"ask"
+],
+[
+"San",
+"siete",
+"",
+"nothing"
+],
+[
+"San",
+"ocho",
+"",
+"nothing"
+],
+[
+"San",
+"nueve",
+"",
+"nothing"
+],
+[
+"San",
+"diez",
+"",
+"nothing"
+],
+[
+"San",
+"once",
+"",
+"nothing"
+],
+[
+"San",
+"doce",
+"No sé",
+"ask"
+],
+[
+"San",
+"trece",
+"",
+"nothing"
+],
+[
+"San",
+"catorce",
+"",
+"nothing"
+],
+[
+"San",
+"quince",
+"",
+"nothing"
+],
+[
+"San",
+"dieciséis",
+"",
+"nothing"
+],
+[
+"San",
+"diecisiete",
+"",
+"nothing"
+],
+[
+"San",
+"dieciocho",
+"",
+"nothing"
+],
+[
+"San",
+"diecinueve",
+"",
+"nothing"
+],
+[
+"San",
+"veinte",
+"",
+"nothing"
+],
+[
+"San",
+"veintiuno",
+"",
+"nothing"
+],
+[
+"San",
+"veintidós",
+"",
+"nothing"
+],
+[
+"San",
+"veintitrés",
+"Sí",
+"ask"
+],
+[
+"San",
+"veinticuatro",
+"",
+"nothing"
+],
+[
+"San",
+"veinticinco",
+"",
+"nothing"
+],
+[
+"San",
+"veintiséis",
+"",
+"nothing"
+],
+[
+"San",
+"veintisiete",
+"",
+"nothing"
+],
+[
+"San",
+"veintiocho",
+"",
+"nothing"
+],
+[
+"San",
+"veintinueve",
+"",
+"nothing"
+],
+[
+"San",
+"treinta",
+"",
+"nothing"
+]
+]
+]
+}

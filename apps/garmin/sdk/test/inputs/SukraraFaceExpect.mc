@@ -14,6 +14,7 @@ module SukraraFaceExpect {
         return {
             "glucose" => v == null ? null : v < 40 ? "LO" : v > 400 ? "HI" : v,
             "age" => r.ageS / 60.0,
+            "freshness" => ["current", "late", "struck", "gone"][r.freshness],
             "rate" => r.rate,
             "trend" => r.rate != null,
             "double" => r.doubled,

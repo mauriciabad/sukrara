@@ -11,7 +11,8 @@ import SukraraCore
 enum Libre3Value: Equatable {
     case number(Int)
     case lo
-    case hi
+    /// The sensor's own number, over the range that Sukrara shows.
+    case hi(Int)
     /// Why, for the log: never with a glucose value in it.
     case none(String)
 
@@ -35,7 +36,9 @@ enum Libre3Value: Equatable {
         case 2:
             let agrees =
                 (value == 0 || value >= GlucoseRange.ceiling) && (free ?? GlucoseRange.hi) >= GlucoseRange.ceiling
-            self = agrees ? .hi : .none("above-range flag with another value")
+            // the number as Android takes it: the uncapped one, else a capped one over the range
+            let mgdl = free ?? (value > GlucoseRange.ceiling ? value : GlucoseRange.hi)
+            self = agrees ? .hi(mgdl) : .none("above-range flag with another value")
         default: self = .none("no-range flag")
         }
     }
@@ -51,7 +54,15 @@ enum Libre3Value: Equatable {
             return below ? .lo : .none("out-of-range glucose")
         }
         if GlucoseRange.isLo(mgdl) { return .lo }
-        return GlucoseRange.isHi(mgdl) ? .hi : .number(mgdl)
+        return GlucoseRange.isHi(mgdl) ? .hi(mgdl) : .number(mgdl)
+    }
+
+    /// The number that the sensor gave; nil for LO, which has none.
+    var said: Int? {
+        switch self {
+        case .number(let mgdl), .hi(let mgdl): mgdl
+        case .lo, .none: nil
+        }
     }
 
     /// As Sukrara keeps it: LO and HI are flags, 39 and 401.

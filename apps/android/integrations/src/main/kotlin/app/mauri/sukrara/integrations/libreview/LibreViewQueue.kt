@@ -441,6 +441,26 @@ object LibreViewQueue {
     ) = LvOwn.of(state, kept.serial, scanned).let { own -> kept.history.filter { it !in own } }
 
     /**
+     * The first 5-minute value of a sensor that started at [start], of its [own] and between its minutes [first] and [newest],
+     * that LibreView hasn't got and [held] hasn't either: only the sensor still has it. [none]: those it was asked for and
+     * hadn't. Null = nothing is missing.
+     */
+    fun lacking(
+        state: LvSensorState?,
+        held: Collection<LvGlucose>,
+        start: Long,
+        own: LvOwn,
+        first: Int,
+        newest: Int,
+        none: Set<Long>,
+    ): Int? {
+        val here = SentRanges.expand(state?.sent.orEmpty())
+        held.forEach { here += it.lifeCount.toLong() }
+        return (maxOf(1, (first + SLOT_MIN - 1) / SLOT_MIN) * SLOT_MIN..newest step SLOT_MIN)
+            .firstOrNull { it.toLong() !in here && it.toLong() !in none && LvGlucose(it, 0, start + 60L * (it + 1)) in own }
+    }
+
+    /**
      * [state] with this phone's scan of the sensor in use ([scanned]) noted at [nowS]: its first scan stays the one that counts
      * ([LvOwn]). Not known (0: scanned with a version that didn't keep it) is noted too: a later scan isn't the first then
      * either. A moment later than now is of a clock that was wrong then: now. Unless LibreView took something more than a day

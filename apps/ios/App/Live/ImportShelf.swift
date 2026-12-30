@@ -24,8 +24,16 @@ nonisolated struct KeptImport: Codable, Equatable, Identifiable, Sendable {
     /// The first and last of what was added.
     var from: Date?
     var to: Date?
+    /// Of a pump whose clock can't be told: guessed, they would be here twice.
+    var noClock: Int?
+    /// It was stopped, or broke off: only what came until then.
+    var isPart: Bool?
+    /// A pump's own history is in it too: basal, automatic doses, sets, alarms.
+    var hasPump: Bool?
+    /// It came without being asked for, from this account (`KeptHistory.id`), and grows (`ImportShelf.fill`).
+    var byItself: String?
 
-    var isEmpty: Bool { readings == 0 && entries == 0 }
+    var isEmpty: Bool { readings == 0 && entries == 0 && hasPump != true }
 }
 
 /// Why a file brought nothing.
@@ -42,6 +50,11 @@ nonisolated enum ImportRefusal: Error, Equatable, Sendable {
     case noSource
     /// A settings file that isn't one.
     case notSettings
+    /// What an account answered, or didn't.
+    case signedOut(ImportSource)
+    case refused(ImportSource)
+    case unavailable(ImportSource)
+    case offline
 }
 
 /// What came from files, beside the readings the source brings and never among them: the alert rules read only those,
@@ -70,6 +83,9 @@ actor ImportShelf {
         var readings: (any ReadingsStoring)?
         /// Every entry, deleted ones too.
         var entries: [Treatment]
+        /// Whose the readings are (contracts/sources), and the entries that a pump gave.
+        var reader = ""
+        var pumps: Set<String> = []
     }
 
     private static let aboutFile = "import.json"
@@ -80,6 +96,8 @@ actor ImportShelf {
     private let folder: URL
     private let clock: any TimeSource
     private var all: [String: Kept]?
+    /// The folders whose files couldn't be read: opened once they can be.
+    private var unread: Set<URL> = []
 
     init(folder: URL, clock: any TimeSource) {
         self.folder = folder
@@ -87,7 +105,10 @@ actor ImportShelf {
     }
 
     private func opened() async -> [String: Kept] {
-        if let all { return all }
+        if all != nil {
+            await lookAgain()
+            return all ?? [:]
+        }
         var found: [String: Kept] = [:]
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         for name in names {
@@ -104,10 +125,28 @@ actor ImportShelf {
         return found
     }
 
+    private func lookAgain() async {
+        for place in unread where !StoreFiles.isUnread(place.appending(path: Self.aboutFile)) {
+            unread.remove(place)
+            if let kept = await open(place) { all?[kept.about.id] = kept }
+        }
+        for (id, one) in all ?? [:] {
+            guard let was = await one.file.back(), let log = all?[id]?.log else { continue }
+            all?[id]?.log = .joined(was, log)
+            await one.file.taken()
+        }
+    }
+
     private func open(_ place: URL) async -> Kept? {
-        guard let data = try? Data(contentsOf: place.appending(path: Self.aboutFile)),
-            let about = try? JSONDecoder().decode(KeptImport.self, from: data)
-        else { return nil }
+        let data: Data
+        switch StoreFiles.look(place.appending(path: Self.aboutFile)) {
+        case .none: return nil
+        case .unread:
+            unread.insert(place)
+            return nil
+        case .data(let found): data = found
+        }
+        guard let about = try? JSONDecoder().decode(KeptImport.self, from: data) else { return nil }
         let file = JSONFileStore<TreatmentLog>(url: place.appending(path: Self.logFile), clock: clock)
         return Kept(
             about: about, readings: ReadingsFileStore(directory: place, clock: clock), file: file,
@@ -147,6 +186,8 @@ actor ImportShelf {
         var graph: [GraphReading] = []
         /// Those that didn't come another way too.
         var entries: [Treatment] = []
+        /// The entries a pump gave: they aren't changed here.
+        var pumps: Set<String> = []
         var isEmpty: Bool { graph.isEmpty && entries.isEmpty }
     }
 
@@ -155,7 +196,61 @@ actor ImportShelf {
         let all = await entries()
         return Shown(
             graph: near.isEmpty ? [] : await Readings.worked(near, from: from, nil, trend),
-            entries: all.isEmpty ? [] : ImportRules.entries(own, adding: all.map { ImportEntry($0) }))
+            entries: all.isEmpty ? [] : ImportRules.entries(own, adding: all.map { ImportEntry($0) }),
+            pumps: await pumpEntries())
+    }
+
+    /// The ids of the entries a pump gave.
+    private func pumpEntries() async -> Set<String> {
+        await opened().values.reduce(into: []) { if $1.about.source == .careLink { $0.formUnion($1.log.entries.keys) } }
+    }
+
+    /// The pumps' own histories, as the pump hub takes them: what several imports have of one is one.
+    func pumps() async -> [(info: PumpSourceInfo, rows: PumpUpdate)] {
+        var found: [String: PumpFeed] = [:]
+        for one in await opened().values.sorted(by: { $0.about.at < $1.about.at }) where one.about.hasPump == true {
+            let store = pumpStore(folder.appending(path: one.about.id, directoryHint: .isDirectory))
+            for info in (try? await store.attached()) ?? [] {
+                guard let rows = try? await store.replay(info.id, now: Int64(clock.now.timeIntervalSince1970)) else {
+                    continue
+                }
+                found[info.id] = (found[info.id] ?? PumpFeed(info: info)).merge(rows)
+            }
+        }
+        return found.values.map { ($0.info, $0.toUpdate()) }.sorted { $0.0.id < $1.0.id }
+    }
+
+    private func pumpStore(_ place: URL) -> PumpFileStore {
+        PumpFileStore(
+            directory: place.appending(path: PumpFileStore.folderName, directoryHint: .isDirectory), clock: clock)
+    }
+
+    /// What is here in [from, to), and whose it is.
+    func sourced(_ own: Own, from: Date, to: Date) async -> [ImportFolder.Here] {
+        var found = ((try? await own.readings?.load(from: from, to: to)) ?? []).map {
+            ImportFolder.Here(reading: $0, source: own.reader)
+        }
+        for one in await opened().values
+        where (one.about.to ?? .distantPast) >= from && (one.about.from ?? .distantFuture) < to {
+            found += ((try? await one.readings.load(from: from, to: to)) ?? []).map {
+                ImportFolder.Here(reading: $0, source: one.about.source.reader)
+            }
+        }
+        return found
+    }
+
+    /// Every entry that is here, the source's and the imported ones.
+    func here(_ own: Own) async -> [ImportFolder.HereEntry] {
+        var found = await opened().values.flatMap { one in
+            one.log.entries.values.map {
+                ImportFolder.HereEntry(entry: $0, isPumps: one.about.source == .careLink, from: one.about.source)
+            }
+        }
+        let ids = Set(found.map(\.entry.id))
+        for entry in own.entries where !ids.contains(entry.id) {
+            found.append(.init(entry: entry, isPumps: own.pumps.contains(entry.id)))
+        }
+        return found
     }
 
     // MARK: changes
@@ -165,7 +260,9 @@ actor ImportShelf {
         let before = await opened()
         var by: [String: [Treatment]] = [:]
         for entry in entries {
-            guard let id = before.first(where: { $0.value.log.entries[entry.id] != nil })?.key else { return nil }
+            guard let (id, one) = before.first(where: { $0.value.log.entries[entry.id] != nil }) else { return nil }
+            // the pump's: it isn't changed here
+            guard one.about.source != .careLink else { return .failure(.notAllowed) }
             by[id, default: []].append(entry)
         }
         for (id, entries) in by {
@@ -273,6 +370,44 @@ actor ImportShelf {
         return Waiting(about: about, folder: place)
     }
 
+    /// As `read`, what Android's Kotlin brings: it asks what is here and hands over what is new of it. One that was stopped or
+    /// broke off is offered with what came until then; one that brought nothing leaves nothing.
+    nonisolated func fetch(
+        _ fetching: Fetching, beside own: Own, step: @escaping @Sendable (FetchStep) -> Void
+    ) async throws -> Waiting {
+        let entries = await here(own)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let place = folder.appending(path: Self.waiting + UUID().uuidString, directoryHint: .isDirectory)
+        do {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            let into = ImportFolder(place, source: fetching.source, clock: clock, entries: entries) {
+                await self.sourced(own, from: $0, to: $1)
+            }
+            let end = await fetching.run(into, step)
+            var about = await into.brought
+            (about.source, about.at) = (fetching.source, clock.now)
+            (about.alreadyHere, about.tooNew, about.skipped) = (end.alreadyHere, end.tooNew, end.skipped)
+            if end.noClock > 0 { about.noClock = end.noClock }
+            if end.isStopped || end.refusal != nil {
+                if about.isEmpty || end.refusal == .notStored {
+                    if let refusal = end.refusal { throw refusal }
+                    throw CancellationError()
+                }
+                about.isPart = true
+            }
+            do {
+                try StoreFiles.write(
+                    try JSONEncoder().encode(TreatmentLog(entries: await into.new)),
+                    to: place.appending(path: Self.logFile))
+                try StoreFiles.write(try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
+            } catch { throw ImportRefusal.notStored }
+            return Waiting(about: about, folder: place)
+        } catch {
+            try? FileManager.default.removeItem(at: place)
+            throw error
+        }
+    }
+
     /// What is kept in [from, to), the source's and the imported ones.
     nonisolated private func stored(_ own: Own, from: Date, to: Date) async -> [Reading] {
         ImportRules.joined(
@@ -290,6 +425,71 @@ actor ImportShelf {
         }
         all?[kept.about.id] = kept
         return .success(())
+    }
+
+    // MARK: what comes by itself
+
+    /// The one import that `account`'s days go into as they come. A part of it that couldn't be written isn't there.
+    private func filled(_ account: String) async -> (Kept, URL)? {
+        let id = "by-itself-" + account
+        let place = folder.appending(path: id, directoryHint: .isDirectory)
+        if let one = await opened()[id] { return (one, place) }
+        var about = KeptImport(source: .careLink, at: clock.now)
+        (about.id, about.byItself) = (id, account)
+        do {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            try StoreFiles.write(try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
+        } catch { return nil }
+        guard let one = await open(place) else { return nil }
+        if let all, let other = all[id] { return (other, place) }
+        all?[id] = one
+        return (one, place)
+    }
+
+    /// false: it couldn't be stored. What is here already was left out before (`HistoryImport`).
+    func fill(_ account: String, _ readings: [Reading]) async -> Bool {
+        guard !readings.isEmpty else { return true }
+        guard let (one, place) = await filled(account) else { return false }
+        do { try await one.readings.merge(readings.sorted { $0.t < $1.t }) } catch { return false }
+        return told(one.about.id, place, readings.map(\.t)) { $0.readings += readings.count }
+    }
+
+    func fill(_ account: String, _ entries: [Treatment]) async -> Bool {
+        guard !entries.isEmpty else { return true }
+        guard var (one, place) = await filled(account) else { return false }
+        let before = one.log
+        one.log.merge(entries)
+        all?[one.about.id]?.log = one.log
+        do { try await one.file.save(one.log) } catch {
+            all?[one.about.id]?.log = before
+            return false
+        }
+        let times = entries.map { Date(timeIntervalSince1970: TimeInterval($0.t)) }
+        return told(one.about.id, place, times) { $0.entries += entries.count }
+    }
+
+    func fill(_ account: String, _ info: PumpSourceInfo, _ rows: PumpUpdate) async -> Bool {
+        guard let (one, place) = await filled(account) else { return false }
+        do {
+            let store = pumpStore(place)
+            if one.about.hasPump != true { try await store.attach(info) }
+            try await store.store(info, rows)
+        } catch { return false }
+        return told(one.about.id, place, []) { $0.hasPump = true }
+    }
+
+    private func told(_ id: String, _ place: URL, _ times: [Date], _ change: (inout KeptImport) -> Void) -> Bool {
+        // deleted meanwhile
+        guard var about = all?[id]?.about else { return false }
+        change(&about)
+        about.at = clock.now
+        about.from = ([about.from] + times).compactMap { $0 }.min()
+        about.to = ([about.to] + times).compactMap { $0 }.max()
+        all?[id]?.about = about
+        do {
+            try StoreFiles.write(try JSONEncoder().encode(about), to: place.appending(path: Self.aboutFile))
+        } catch { return false }
+        return true
     }
 
     /// The no.

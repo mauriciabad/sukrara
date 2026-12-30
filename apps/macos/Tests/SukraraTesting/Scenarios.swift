@@ -54,6 +54,14 @@ public struct Scenario: CustomStringConvertible, Sendable {
         }
     }
 
+    /// Some sixty of them, always the same, for a test that plays each many times over: every file's first, and all of what an app that was
+    /// closed finds again (absence.txt) and of the levels (levels.txt: very low, no readings, repeats). `SUKRARA_ALL_TIMELINES=1` = all.
+    public static func some() -> [Scenario] {
+        if ProcessInfo.processInfo.environment["SUKRARA_ALL_TIMELINES"] != nil { return all() }
+        var files: Set<String> = []
+        return all().filter { files.insert($0.file).inserted || ["absence.txt", "levels.txt"].contains($0.file) }
+    }
+
     public static func parse(_ file: String, _ text: String) -> [Scenario] {
         func trim(_ s: some StringProtocol) -> String { s.trimmingCharacters(in: .whitespaces) }
         var out: [Scenario] = []

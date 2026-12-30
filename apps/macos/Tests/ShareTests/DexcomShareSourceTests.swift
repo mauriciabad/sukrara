@@ -578,6 +578,20 @@ import Testing
         #expect(s.held.isEmpty && KeptHistory.list(in: rig.kept).map(\.kind) == [.dexcomShare])
     }
 
+    /// #426: whom it held couldn't be read when Sukrara started, and was signed out later: they don't come back.
+    @Test func signedOutAfterItCouldntBeReadStaysSignedOut() async throws {
+        let rig = Rig(clock)
+        await Self.reading(rig).set(nil)
+        let file = rig.dir.appending(path: "reads.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        let source = rig.source()
+        #expect(await Self.now(source).held.isEmpty)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+        clock.advance(by: 60)
+        await source.signOut()
+        #expect(await Self.now(rig.source()).held.isEmpty)
+    }
+
     /// A phone's and a watch's uploads of one reading are seconds apart, also over two answers: one reading.
     @Test func aReadingUploadedTwiceIsOne() async {
         let rig = Rig(clock)

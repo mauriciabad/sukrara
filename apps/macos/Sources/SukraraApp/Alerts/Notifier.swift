@@ -136,7 +136,8 @@ final class Notifier: AlertNotifying {
     private let sounds: SoundLibrary?
     private let text: AlertText
     private let clock: any TimeSource
-    private let settings: () -> AlertSettings
+    /// Those a ring at a time goes by, now or one to come (`AlertController.ringSettings(at:)`).
+    private let settings: (Date) -> AlertSettings
     /// The person lets Sukrara through a Focus (schema `alerts.throughFocus`, #184): read at each post.
     private let throughFocus: () -> Bool
     /// The glucose unit now (`general.unit`): the body writes the value in it.
@@ -163,7 +164,7 @@ final class Notifier: AlertNotifying {
     init(
         center: any NotificationPosting, sounds: SoundLibrary?, text: AlertText = .preferred(), clock: any TimeSource,
         unit: @escaping () -> GlucoseUnit = { .mgdl }, throughFocus: @escaping () -> Bool = { false },
-        zone: @escaping () -> TimeZone = { .current }, settings: @escaping () -> AlertSettings
+        zone: @escaping () -> TimeZone = { .current }, settings: @escaping (Date) -> AlertSettings
     ) {
         self.unit = unit
         self.zone = zone
@@ -177,7 +178,7 @@ final class Notifier: AlertNotifying {
 
     /// The settings an alert rings with at `t`: the night's rules in its hours (SPEC §1), then *like an alarm* only where her Alert
     /// sources leave it (§2). In this order: the night's rules replace every kind's, and what was softened with them (#385).
-    private func rules(at t: Date) -> AlertSettings { settings().at(t, in: zone()).ringing() }
+    private func rules(at t: Date) -> AlertSettings { settings(t).at(t, in: zone()).ringing() }
 
     func post(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool) {
         let content = content(f, sound: sound, category: category, escalated: escalated, at: clock.now)
@@ -315,7 +316,7 @@ final class Notifier: AlertNotifying {
     }
 
     func postTest(_ kind: AlertKind) {
-        let s = settings()
+        let s = settings(clock.now)
         let f = Self.testFiring(kind, threshold: s[kind].threshold, at: clock.now)
         let content = UNMutableNotificationContent()
         content.title = text.testTitle(f)
@@ -432,7 +433,7 @@ final class Notifier: AlertNotifying {
         content.threadIdentifier = AlertNotificationIDs.pumpCategory
         content.userInfo = [Self.pumpKey: kind.rawValue]
         content.interruptionLevel = sound ? .active : .passive
-        content.sound = sound ? notificationSound(.noData, settings()) : nil
+        content.sound = sound ? notificationSound(.noData, settings(clock.now)) : nil
         add(
             UNNotificationRequest(
                 identifier: AlertNotificationIDs.pumpNotificationID(kind), content: content, trigger: nil),
@@ -485,7 +486,7 @@ final class Notifier: AlertNotifying {
         content.categoryIdentifier = AlertNotificationIDs.highCheckCategory
         content.userInfo = [Self.highCheckKey: Self.highCheckSide]
         content.interruptionLevel = sound ? .active : .passive
-        content.sound = sound ? notificationSound(.high, settings()) : nil
+        content.sound = sound ? notificationSound(.high, settings(clock.now)) : nil
         add(
             UNNotificationRequest(identifier: AlertNotificationIDs.highCheckID, content: content, trigger: nil),
             "high check")

@@ -113,6 +113,32 @@ static unsafe partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint hWnd);
 
+    /// <summary>Whether a shortcut started this process: the Start menu's, the taskbar's, one on the desktop. So a person did. What Windows
+    /// starts from the <c>Run</c> key has none, nor what another program starts.</summary>
+    public static bool StartedByShortcut
+    {
+        get
+        {
+            // the title Windows gave it is the shortcut's path, or the name of an app from the Start menu
+            const uint titleIsLinkName = 0x800, titleIsAppID = 0x1000;
+            GetStartupInfoW(out var info);
+            return (info.dwFlags & (titleIsLinkName | titleIsAppID)) != 0;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct STARTUPINFOW
+    {
+        public uint cb;
+        public nint lpReserved, lpDesktop, lpTitle;
+        public uint dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public ushort wShowWindow, cbReserved2;
+        public nint lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+
+    [LibraryImport("kernel32")]
+    private static partial void GetStartupInfoW(out STARTUPINFOW info);
+
     /// <summary>Lets the process <paramref name="id"/> bring a window to the front in this one's place.</summary>
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]

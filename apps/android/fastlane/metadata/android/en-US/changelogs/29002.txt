@@ -1,0 +1,2 @@
+• The widgets show the infusion set you wear, as the app does. A day after you logged a set change, the widgets, the notification, the lock screen and the car went back to the set before, for example −5d beside the app's 5d, or showed none.
+• If your pump doesn't send its boluses, the reservoir's time left is right there too.

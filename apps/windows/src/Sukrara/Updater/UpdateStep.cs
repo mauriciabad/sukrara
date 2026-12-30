@@ -24,6 +24,12 @@ abstract record UpdateStep
     /// (<see cref="Ready"/>).</summary>
     public sealed record Held(Version Version) : UpdateStep;
     public sealed record Restarting(Version Version) : UpdateStep;
+    /// <summary>The Microsoft Store has one, and can't put it in place while Sukrara runs.</summary>
+    /// <param name="Version">null = the Store didn't say which.</param>
+    /// <param name="Alerting">The person asked for it and an alert is up: once there is none they are asked again.</param>
+    public sealed record InTheStore(Version? Version, bool Alerting = false) : UpdateStep;
+    /// <summary>Sukrara opens the Store's page and quits.</summary>
+    public sealed record Leaving : UpdateStep;
     public sealed record Failed(UpdateFailure Why) : UpdateStep;
     /// <summary>Sukrara quit for an update and this version runs again: Windows held the files, or the person went back.
     /// </summary>
@@ -31,5 +37,6 @@ abstract record UpdateStep
     public sealed record NotInPlace(string Version) : UpdateStep;
 
     /// <summary>It is at work: a check can't begin.</summary>
-    public bool IsBusy => this is Checking or Downloading or Preparing or Held or Restarting;
+    public bool IsBusy =>
+        this is Checking or Downloading or Preparing or Held or Restarting or Leaving or InTheStore { Alerting: true };
 }

@@ -19,7 +19,7 @@ found=0
 has() { strings -a "$1" | grep -E "$2" > /dev/null; }
 while IFS= read -r bin; do
   # the made-up people, sensors and servers of App/Debug, SourcePlaces.fake and SimulatedSensor
-  if has "$bin" 'ExampleDesk|ScriptedLogic|ScriptedAccounts|SimulatedSensor|DebugScene|fakeServers|Loopback(Relay|LibreLinkUp|DexcomShare)'; then
+  if has "$bin" 'ExampleDesk|ScriptedLogic|ScriptedAccounts|SimulatedSensor|DebugScene|fakeServers|Loopback(Relay|LibreLinkUp|DexcomShare|LanHTTP)'; then
     echo "debug code in $(basename "$bin")" >&2
     found=1
   fi

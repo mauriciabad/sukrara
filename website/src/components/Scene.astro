@@ -1,0 +1,71 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * An app picture (lib/screens.ts) as wide as the text, with its name and a line about it under it. With `narrow`, a piece of a
+ * screen as large as it is, which on a phone would be too small to read: there it keeps its height and only its `side` with the
+ * glucose shows, in the shape `narrow` (width / height).
+ *   <Scene name="winBarStart" side="left" narrow="5 / 2" title="At the left" line="With many apps open." />
+ */
+import type { ScreenName } from '../lib/screens';
+import Screenshot from './Screenshot.astro';
+
+interface Props {
+	name: ScreenName;
+	side?: 'left' | 'right';
+	narrow?: string;
+	title?: string;
+	/** May have HTML. */
+	line?: string;
+	/** Above the fold: load at once. */
+	eager?: boolean;
+}
+const { name, side = 'left', narrow, title, line, eager } = Astro.props;
+/** The text's width (Starlight's content column). */
+const width = 720;
+---
+
+<figure class:list={['sk-scene not-content', { 'is-cropped': narrow }]} style={narrow && `--side: ${side}; --narrow: ${narrow}`}>
+	<Screenshot name={name} width={width} sizes={narrow && `${width}px`} eager={eager} />
+	{
+		(title || line) && (
+			<figcaption>
+				{title && <span class="sk-scene__name">{title}</span>}
+				{line && <span set:html={line} />}
+			</figcaption>
+		)
+	}
+</figure>
+
+<style>
+	.sk-scene {
+		container-type: inline-size;
+		margin: 1.25rem 0;
+	}
+	.sk-scene :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 0.6rem;
+		box-shadow: 0 0 0 1px var(--sk-surface-line);
+	}
+	.sk-scene figcaption {
+		margin-top: 0.5rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.45;
+		color: var(--sl-color-gray-2);
+	}
+	.sk-scene__name {
+		display: block;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	@container (max-width: 32rem) {
+		.is-cropped :global(img) {
+			aspect-ratio: var(--narrow);
+			object-fit: cover;
+			object-position: var(--side) bottom;
+		}
+	}
+</style>

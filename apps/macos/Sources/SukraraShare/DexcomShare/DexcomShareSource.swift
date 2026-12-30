@@ -231,7 +231,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
-        self.heldFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
+        self.heldFile = JSONFileStore(
+            url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock)
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
@@ -394,7 +395,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
         var holds = false
         if let held = histories.current, histories.key != account.identity {
             holds = held.log.holds
-            if !holds { holds = !((try? await held.readings.load(since: .distantPast)) ?? []).isEmpty }
+            // one that can't be read now holds something
+            if !holds { holds = (try? await held.readings.all())?.isEmpty != true }
         }
         if holds {
             pending = (account, readings)
@@ -489,7 +491,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
             // its *Delete*
             shelve()
             histories.readNobody()
-            try? await heldFile.save(Held())
+            // the person's own word: what the file had doesn't come back, if it couldn't be read until now
+            await heldFile.remove()
             snap = current
             snap.held = ""
             snap.treatments = []
@@ -710,6 +713,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
 
     /// One round for the account in use, and when the next one goes (`next`, or the account's own wait).
     private func round(_ config: DexcomShareConfig, gen: Int) async {
+        await lookAgain(config.account)
         guard let account = try? account(), account.identity == config.account else { return }
         next = nil
         let newest = current.readings.last.map(Self.seconds)
@@ -897,6 +901,20 @@ public actor DexcomShareSource: DexcomShareSourcing {
         return history
     }
 
+    /// The log of `account`'s history couldn't be read when it was opened: once it can be, it and the one of since are one.
+    private func lookAgain(_ account: String) async {
+        // whose it holds now is known better here
+        if await heldFile.back() != nil { await heldFile.taken() }
+        guard let file = histories[account]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: account)
+        await file.taken()
+        guard histories.key == account, let log = histories[account]?.log else { return }
+        var snap = current
+        snap.treatments = log.live
+        snap.deleted = log.deleted
+        publish(snap)
+    }
+
     /// This Mac holds `account`'s history from now on.
     private func holds(_ account: String, _ history: OpenHistory<DexcomShareState>) async {
         let changed = histories.key != account
@@ -925,7 +943,8 @@ public actor DexcomShareSource: DexcomShareSourcing {
         let was = await opened(old)
         let had = await opened(new)
         do {
-            let there = try await had.readings.load(since: .distantPast)
+            let there = try await had.readings.all()
+            guard await !had.file.isUnread else { throw CocoaError(.fileReadUnknown) }
             if !there.isEmpty { try await was.readings.merge(there) }
             // the log as it is now: a treatment written meanwhile stays
             var log = histories[old]?.log ?? was.log

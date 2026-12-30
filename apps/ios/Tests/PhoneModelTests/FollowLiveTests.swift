@@ -9,7 +9,8 @@ import Testing
 @testable import PhoneModel
 
 /// What someone followed says, in the order the hub may hear it.
-@Suite(.timeLimit(.minutes(1))) struct FollowLiveTests {
+// the limit is for one that hangs: all tests share the main thread, and in the whole set each waits minutes for the others
+@Suite(.timeLimit(.minutes(15))) struct FollowLiveTests {
     /// Their pump's alarm came before the app knew whose it is: another person's history ends every alert, so it is told
     /// after that.
     @Test func aPumpAlarmFromBeforeTheirNameIsToldAfterIt() async throws {

@@ -4,6 +4,21 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Touch and hold the icon (#312): in the manifest, so it is there before Sukrara ever ran and when it can't. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- the treatment form, listening (#200): the icon's shortcut can stand on the home screen by itself -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutId="voice"
+        android:shortcutShortLabel="@string/voice_start">
+        <intent
+            android:action="app.mauri.sukrara.action.QUICK_TREATMENT"
+            android:targetClass="app.mauri.sukrara.feature.treatments.QuickTreatmentActivity"
+            android:targetPackage="app.mauri.sukrara">
+            <extra
+                android:name="app.mauri.sukrara.extra.LISTEN"
+                android:value="true" />
+        </intent>
+    </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_help"

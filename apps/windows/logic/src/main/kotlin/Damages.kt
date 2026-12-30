@@ -21,8 +21,9 @@ class Damages(
         corruption.files.collect { files ->
             for (file in files) {
                 val owed = file.quarantinedTo?.name?.endsWith(CorruptionLog.OWED) == true
-                // its rows came back in an earlier run, which told of it (rows that come back in this one are known by [told])
-                val old = owed && file.broughtBack != null
+                // its rows came back in an earlier run, which told of it. In this one they may be back before anybody listens here: a small
+                // history takes less time than the start
+                val old = owed && file.broughtBack != null && file.reason == FOUND_AT_START
                 val first = told.add(file.quarantinedTo ?: file)
                 if (first && !old) send(Damaged(whatIs(file), byVersion(file)))
                 // a copy whose rows are still coming back keeps its name until the next start
@@ -31,6 +32,9 @@ class Damages(
         }
 
     companion object {
+        /** [CorruptionLog.rescan]'s reason: set aside in an earlier run. */
+        private const val FOUND_AT_START = "found at start"
+
         /** [Damaged.by]. */
         private fun byVersion(file: CorruptFile) =
             when (file.reason) {

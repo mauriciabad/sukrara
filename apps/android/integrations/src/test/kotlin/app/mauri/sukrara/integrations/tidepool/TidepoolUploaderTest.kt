@@ -282,6 +282,20 @@ class TidepoolUploaderTest {
         }
 
     @Test
+    fun `the choice to upload someone holds for that person alone`() {
+        val stored = TpSettings(on = true)
+        val ana = stored.changed(stored.of("ana").copy(uploadFollowed = true), "ana")
+        assertEquals(listOf(true, false), listOf("ana", "bert").map { ana.of(it).uploadFollowed })
+        // another switch changed while Bert is followed takes nothing from Ana's, and gives Bert nothing
+        val quieter = ana.changed(ana.of("bert").copy(glucose = false), "bert")
+        assertEquals(listOf(true, false), listOf("ana", "bert").map { quieter.of(it).uploadFollowed })
+        val off = ana.changed(ana.of("ana").copy(uploadFollowed = false), "ana")
+        assertEquals(TpSettings(on = true), off)
+        // a phone that doesn't say who is open: one switch for whoever is followed
+        assertEquals(TpSettings(on = true, uploadFollowed = true), stored.changed(stored.copy(uploadFollowed = true), null))
+    }
+
+    @Test
     fun `imported history never goes up`() =
         runBlocking {
             signedInAndOn()

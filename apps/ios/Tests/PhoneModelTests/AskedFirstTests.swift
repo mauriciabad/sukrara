@@ -342,6 +342,18 @@ struct AskedFirstTests {
         return .wearer(snapshot)
     }
 
+    @Test func highAlarmIsAnExplicitChoice() async {
+        let (_, model) = await asking()
+        let page = AlertsDraft(model, from: model.alerts.rules)
+        #expect(!page.answered(low: true)[.high].alarm)
+        page.rules[.high].alarm = true
+        let chosen = page.answered(low: true)
+        #expect(chosen.reach(.high, atNight: false, alarmsAllowed: true) == .alarm)
+        #expect(chosen.reach(.low, atNight: false, alarmsAllowed: true) == .alarm)
+        #expect(chosen.reach(.high, atNight: false, alarmsAllowed: false) == .notification)
+        #expect(!model.alerts.rules[.high].alarm)
+    }
+
     /// *Should a low ring in silent mode too?* is answered with the followed person's night on: it rings at night as was chosen.
     /// Also when the page opened before their settings came, and when it is come back to and answered again.
     @Test(arguments: [false, true]) func theFirstStartSetsNoNight(opensBefore: Bool) async {

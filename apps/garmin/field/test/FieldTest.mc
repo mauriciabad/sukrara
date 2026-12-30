@@ -21,10 +21,20 @@ function fieldPlaceFromObscurity(logger as Logger) as Boolean {
 
 (:test)
 function fieldRecordsOnlyFresh(logger as Logger) as Boolean {
-    var p = {"g" => {"t" => 1000, "v" => 175}};
+    var p = {"g" => {"t" => 1000, "v" => 175, "old" => 1421}};
     Test.assertEqual(FieldRecord.value(p, 1030, false), 175);
-    Test.assertEqual(FieldRecord.value(p, 1000 + SukraraFace.STRUCK_S, false), 175);
-    Test.assert(FieldRecord.value(p, 1001 + SukraraFace.STRUCK_S, false) == null);
+    Test.assertEqual(FieldRecord.value(p, 1420, false), 175);
+    Test.assert(FieldRecord.value(p, 1421, false) == null);
+    // every watch check of the field's cases (a source every minute, one every 5): in the file while it isn't struck
+    var cases = SukraraFaceCases.field();
+    for (var c = 0; c < cases.size(); c++) {
+        var checks = (cases[c] as Dictionary).get("watch");
+        for (var w = 0; checks instanceof Array && w < checks.size(); w++) {
+            var x = checks[w] as Dictionary;
+            var v = FieldRecord.value((cases[c] as Dictionary).get("payload") as Dictionary, SukraraFaceCases.NOW + (x.get("at") as Number), false);
+            Test.assertEqualMessage(v != null, "late".equals((x.get("expect") as Dictionary).get("freshness")), (cases[c] as Dictionary).get("name") + " @" + x.get("at"));
+        }
+    }
     Test.assertEqual(FieldRecord.value(p, 1030, true), 9.7);
     Test.assert(FieldRecord.value({"g" => null}, 1030, false) == null);
     Test.assert(FieldRecord.value(null, 1030, false) == null);

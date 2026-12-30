@@ -8,6 +8,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppName" xml:space="preserve"><value>Sukrara</value></data>
   <data name="Description" xml:space="preserve"><value>Glucosa, insulina y alertas para quien tiene diabetes y para quien le cuida.</value></data>
   <data name="ValueName" xml:space="preserve"><value>Solo glucosa</value></data>
   <data name="ValueDescription" xml:space="preserve"><value>Glucosa actual, tendencia y tiempo en rango.</value></data>

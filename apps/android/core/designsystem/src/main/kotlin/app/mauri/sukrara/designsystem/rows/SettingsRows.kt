@@ -478,7 +478,7 @@ fun OpenRow(
         Icon(
             painterResource(R.drawable.ds_ic_open_in_new),
             contentDescription = null,
-            Modifier.padding(start = 8.dp).size(20.dp),
+            Modifier.padding(start = 8.dp).size(20.dp).alphaForEnabled(rowGrey(greyed).usable),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     },
@@ -553,16 +553,18 @@ private fun valueOver(
     }
 }
 
-/** Not tappable: a fact (version, an address). */
+/** Not tappable: a fact (version, an address). [warning] as in [NavigationRow]: the [summary] says the way out. */
 @Composable
 fun InfoRow(
     title: String,
     modifier: Modifier = Modifier,
-    summary: String? = null,
+    summary: CharSequence? = null,
     @DrawableRes icon: Int? = null,
     leading: (@Composable () -> Unit)? = null,
+    warning: Boolean = false,
 ) {
-    RowBox(title, modifier) { Preference(model(title, summary, iconOf(icon, leading), true, null)) }
+    val shown = if (warning) warningText(summary) else summary
+    RowBox(title, modifier) { Preference(model(title, shown, iconOf(icon, leading, warning), true, null)) }
 }
 
 /**

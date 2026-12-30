@@ -69,7 +69,7 @@ class AppService extends LinkService {
         if (Background has :getPhoneAppMessageEventRegistered && !Background.getPhoneAppMessageEventRegistered()) {
             Background.registerForPhoneAppMessageEvent();
         }
-        Expiry.schedule(now, Slots.readAt(Link.payload()));
+        Expiry.schedule(now, Link.payload());
     }
 
     // every run's result: kept here (AppRun.keep), worked on, then the outbox, then Background.exit (which ends the run)

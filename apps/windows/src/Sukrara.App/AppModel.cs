@@ -182,6 +182,10 @@ abstract partial class AppModel : TreatmentActions
     /// shown.</summary>
     public abstract Task<bool> SendTestAlert(AlertKind kind);
 
+    /// <summary>Has Windows ask the person now whether Sukrara may show important notifications; a run without notifications
+    /// asks nothing.</summary>
+    public virtual void AskImportantNotifications() { }
+
     /// <summary>Why <i>Send test alert</i> can't show one in this run; null = it can.</summary>
     public virtual string? NoTestAlert =>
         Alerts == null ? L10n.T("This version can't alert yet")

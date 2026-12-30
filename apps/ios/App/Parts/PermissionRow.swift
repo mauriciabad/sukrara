@@ -12,13 +12,15 @@ struct PermissionRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            IconTile(mark: mark, colour: colour)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(line).font(.subheadline).foregroundStyle(.secondary)
+            Beside {
+                IconTile(mark: mark, colour: colour)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(line).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             switch state {
             case .notAsked: EmptyView()
             case .allowed: Image(systemName: "checkmark").foregroundStyle(.good).accessibilityHidden(true)

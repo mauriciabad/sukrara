@@ -116,15 +116,23 @@ function sukraraFaceValue(logger as Logger) as Boolean {
     Test.assertEqual(SukraraFace.text(401, "mmol"), "HI");
     Test.assertEqual(SukraraFace.text(112, "mgdl"), "112");
     Test.assertEqual(SukraraFace.text(112, "mmol"), "6.2");
-    Test.assertEqual(SukraraFace.freshness(90), SukraraFace.CURRENT);
-    Test.assertEqual(SukraraFace.freshness(91), SukraraFace.LATE);
-    Test.assertEqual(SukraraFace.freshness(300), SukraraFace.LATE);
-    Test.assertEqual(SukraraFace.freshness(301), SukraraFace.STRUCK);
-    Test.assertEqual(SukraraFace.freshness(1200), SukraraFace.STRUCK);
-    Test.assertEqual(SukraraFace.freshness(1201), SukraraFace.GONE);
+    // the steps: struck from the second Sukrara says (`old`), whatever the age; without it (another version's glucose
+    // alone, or no whole number) from 5 min
+    var g = {"t" => 1000, "v" => 112, "old" => 1426};
+    var alone = {"t" => 1000, "v" => 112};
+    Test.assertEqual(SukraraFace.freshness(g, 1090), SukraraFace.CURRENT);
+    Test.assertEqual(SukraraFace.freshness(g, 1091), SukraraFace.LATE);
+    Test.assertEqual(SukraraFace.freshness(g, 1425), SukraraFace.LATE);
+    Test.assertEqual(SukraraFace.freshness(g, 1426), SukraraFace.STRUCK);
+    Test.assertEqual(SukraraFace.freshness(g, 2200), SukraraFace.STRUCK);
+    Test.assertEqual(SukraraFace.freshness(g, 2201), SukraraFace.GONE);
+    Test.assertEqual(SukraraFace.freshness(alone, 1300), SukraraFace.LATE);
+    Test.assertEqual(SukraraFace.freshness(alone, 1301), SukraraFace.STRUCK);
+    g.put("old", "soon");
+    Test.assertEqual(SukraraFace.freshness(g, 1301), SukraraFace.STRUCK);
     var now = SukraraFaceCases.NOW;
     var p = {"v" => SukraraFace.VERSION, "p" => "face", "sent" => now, "unit" => "mgdl", "bands" => [55, 70, 140, 180, 250, 300],
-        "g" => {"t" => now, "v" => 180, "rate" => 1.0, "band" => 1, "deg" => -30.0}, "hist" => "", "st" => null,
+        "g" => {"t" => now, "v" => 180, "rate" => 1.0, "band" => 1, "deg" => -30.0, "old" => now + 421}, "hist" => "", "st" => null,
         "last" => null, "sensor" => {"s" => "active"}, "tir" => null};
     var levels = [[55, -2], [56, -1], [69, -1], [70, 0], [179, 0], [180, 1], [250, 2], [300, 3]];
     for (var i = 0; i < levels.size(); i++) {
@@ -132,9 +140,9 @@ function sukraraFaceValue(logger as Logger) as Boolean {
         Test.assertEqualMessage(new SukraraFace.Reading(p, 0, now).level(), levels[i][1], "level of " + levels[i][0]);
     }
     (p.get("g") as Dictionary).put("v", 180);
-    var r = new SukraraFace.Reading(p, 0, now + 300);
+    var r = new SukraraFace.Reading(p, 0, now + 420);
     Test.assertMessage(r.trend() && "180".equals(r.text()), "late: the value and its trend");
-    r = new SukraraFace.Reading(p, 0, now + 301);
+    r = new SukraraFace.Reading(p, 0, now + 421);
     Test.assertMessage(!r.trend() && "180".equals(r.text()), "struck: the value without its trend");
     r = new SukraraFace.Reading(p, 0, now + 1201);
     Test.assertMessage(r.text() == null, "gone: no value");

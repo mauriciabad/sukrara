@@ -10,8 +10,7 @@ using Sukrara.Testing;
 
 namespace Sukrara.App.Tests;
 
-/// <summary>What Windows is told of the package (apps/windows/package) is what the code does. Nobody has installed one yet:
-/// this is all there is to hold the two together.</summary>
+/// <summary>What Windows is told of the package (apps/windows/package) is what the code does.</summary>
 public partial class WidgetPackageTests
 {
     static readonly string repo = Path.GetFullPath(Path.Combine(Contracts.Root, ".."));
@@ -57,18 +56,80 @@ public partial class WidgetPackageTests
     [GeneratedRegex("ms-resource:(\\w+)")]
     private static partial Regex Named();
 
+    /// <summary>The picker lists Sukrara by the name the person knows, and shows each widget in the theme the PC has: its light picture
+    /// is also the one for a board that asks for no theme.</summary>
+    [Fact]
+    public void ThePickerHasSukrarasNameAndAPictureForEachTheme()
+    {
+        var offer = Assert.Single(All(manifest, "AppExtension"), e => Said(e, "Name") == "com.microsoft.windows.widgets");
+        foreach (var language in new[] { "en-US", "es-ES" })
+            Assert.Equal(
+                Said(Assert.Single(All(manifest, "VisualElements")), "DisplayName"),
+                Texts(language)[Said(offer, "DisplayName")!["ms-resource:".Length..]]);
+        foreach (var definition in All(manifest, "Definition"))
+        {
+            var themes = Assert.Single(All(definition, "ThemeResources"));
+            string Picture(XElement? theme) => Said(Assert.Single(
+                theme!.Elements().Where(e => e.Name.LocalName == "Screenshots").Elements()), "Path")!;
+            XElement? Theme(string name) => themes.Elements().SingleOrDefault(e => e.Name.LocalName == name);
+            var id = Said(definition, "Id");
+            Assert.Equal(
+                ($@"Assets\{id}-light.png", $@"Assets\{id}-light.png", $@"Assets\{id}-dark.png"),
+                (Picture(themes), Picture(Theme("LightMode")), Picture(Theme("DarkMode"))));
+        }
+    }
+
     /// <summary>Windows starts the program that is there, with the word it waits for, and asks it for the class it has.</summary>
     [Fact]
     public void WindowsStartsTheProgramAsItExpects()
     {
         var program = File.ReadAllText(Path.Combine(windows, "src", "Sukrara.Widget", "Program.cs"));
         string Constant(string name) => Regex.Match(program, $"{name} = \"([^\"]+)\"").Groups[1].Value;
-        var server = Assert.Single(All(manifest, "ExeServer"));
-        Assert.Equal("Sukrara.Widget.exe", Said(server, "Executable"));
+        var server = Assert.Single(All(manifest, "ExeServer"), s => Said(s, "Executable") == "Sukrara.Widget.exe");
         Assert.Equal(Constant("Argument"), Said(server, "Arguments"));
         Assert.Equal(Constant("ProviderClass"), Said(Assert.Single(All(server, "Class")), "Id"));
         Assert.Equal(Constant("ProviderClass"), Said(Assert.Single(All(manifest, "CreateInstance")), "ClassId"));
         Assert.Equal(SukraraIDs.UrlScheme, Said(Assert.Single(All(manifest, "Protocol")), "Name"));
+    }
+
+    /// <summary>What Windows needs to start Sukrara, for the person or by itself, is what the code waits for.</summary>
+    [Fact]
+    public void WindowsStartsSukraraAsItExpects()
+    {
+        // a clicked notification
+        var clicks = Assert.Single(All(manifest, "ExeServer"), s => Said(s, "Executable") == "Sukrara.exe");
+        Assert.True(LaunchPlan.FromNotification([Said(clicks, "Arguments")!]));
+        Assert.Equal(
+            Said(Assert.Single(All(manifest, "ToastNotificationActivation")), "ToastActivatorCLSID"), Said(Assert.Single(All(clicks, "Class")), "Id"));
+        // Start with Windows: off until the person turns it on
+        var startup = Assert.Single(All(manifest, "StartupTask"));
+        Assert.Equal((PackageStartup.TaskID, "false"), (Said(startup, "TaskId"), Said(startup, "Enabled")));
+        Assert.Equal("Sukrara.exe", Said(startup.Parent!, "Executable"));
+        // the camera and Bluetooth, which Windows keeps from a package that doesn't ask for them
+        Assert.Equal(["webcam", "bluetooth"], All(manifest, "DeviceCapability").Select(c => Said(c, "Name")));
+    }
+
+    /// <summary>The Store never closes a Sukrara that watches: on a Windows that would, this version doesn't install.</summary>
+    [Fact]
+    public void AnUpdateWaitsUntilSukraraIsClosed()
+    {
+        Assert.Equal("defer", Assert.Single(All(manifest, "UpdateWhileInUse")).Value);
+        var least = Version.Parse(Said(Assert.Single(All(manifest, "TargetDeviceFamily")), "MinVersion")!);
+        Assert.True(least >= new Version(10, 0, 26100), $"{least} knows no UpdateWhileInUse");
+    }
+
+    /// <summary>Its family name is Windows' own sum of the name and the publisher; the notifications, the data's folder and the
+    /// updates go by it.</summary>
+    [Fact]
+    public void TheFamilyNameIsTheManifests()
+    {
+        var identity = Assert.Single(All(manifest, "Identity"));
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.Unicode.GetBytes(Said(identity, "Publisher")!));
+        var bits = string.Concat(hash.Take(8).Select(b => Convert.ToString(b, 2).PadLeft(8, '0'))) + "0";
+        var publisher = string.Concat(
+            Enumerable.Range(0, 13).Select(i => "0123456789abcdefghjkmnpqrstvwxyz"[Convert.ToInt32(bits.Substring(i * 5, 5), 2)]));
+        Assert.Equal(SukraraIDs.PackageFamily, $"{Said(identity, "Name")}_{publisher}");
+        Assert.Equal(SukraraIDs.PackageAppID, $"{SukraraIDs.PackageFamily}!{Said(Assert.Single(All(manifest, "Application")), "Id")}");
     }
 
     /// <summary>The website's version has nothing of the package: its project takes it in only when it is told to, and nothing else

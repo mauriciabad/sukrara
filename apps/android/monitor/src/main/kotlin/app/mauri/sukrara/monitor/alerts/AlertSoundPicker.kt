@@ -58,5 +58,8 @@ class AlertSoundPicker(private val random: (IntRange) -> Int = { it.random() }) 
         const val SILENCE = "silence"
         const val VARIANTS = 3
         const val HOLD_MS = 5_000L
+
+        /** Sukrara's sound for [kind] as it comes, which is always there. */
+        fun first(kind: AlertKind) = "${DEFAULT_PACK}_${kind.wire}_1"
     }
 }

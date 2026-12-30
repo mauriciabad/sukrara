@@ -36,6 +36,9 @@ interface AlertNotifying
     /// level, titled "Test", with only <i>Stop</i> (it mutes nothing) and its own identifier (it never replaces a real
     /// alert). <paramref name="shown"/>: whether Windows took it; a refusal can also come after it did.</summary>
     void PostTest(AlertKind kind, Action<bool>? shown = null);
+    /// <summary>One important notification without a sound, so that Windows asks the person now whether it may show them, and not at the
+    /// first alert, maybe in the night.</summary>
+    void AskImportant();
     /// <summary>An <see cref="AlertLog"/> line for the event log (a mute, an unmute, Mute all and its end…).</summary>
     void Log(string line);
     /// <summary>The passive "Sukrara stopped monitoring" note with why (<paramref name="reason"/>, the panel's line); null
@@ -370,7 +373,7 @@ sealed class Notifier : AlertNotifying
     /// <i>Do not disturb</i>, else as any notification (#184).</summary>
     InterruptionLevel Ringing(bool alarm) =>
         alarm ? InterruptionLevel.Alarm
-        : throughFocus() && center.State.TimeSensitive == TimeSensitive.On ? InterruptionLevel.TimeSensitive
+        : throughFocus() && center.State.TimeSensitive is TimeSensitive.On or TimeSensitive.NotAsked ? InterruptionLevel.TimeSensitive
         : InterruptionLevel.Active;
 
     AlertSound SoundOf(AlertKind kind, AlertSettings s)
@@ -505,6 +508,12 @@ sealed class Notifier : AlertNotifying
             SoundOf(kind, s), AlertTurn.Other, Done);
         EventLog?.Invoke($"alert {kind.RawValue} test posted");
     }
+
+    public void AskImportant() => Add(
+        new NotificationRequest("ask-important", new(
+            L10n.T("Allow important notifications for Sukrara"), L10n.T("Then its alerts come through Do not disturb."),
+            InterruptionLevel.TimeSensitive)),
+        Noted("ask-important"));
 
     /// <summary>The test notification's firing: a value just past the alert level, labelled as a test by its
     /// title.</summary>

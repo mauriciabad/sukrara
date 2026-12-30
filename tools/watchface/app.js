@@ -284,7 +284,7 @@ var WL = (function () {
     var age = Number.isFinite(c.age) ? c.age : 0.5;
     var rm = 20 * 60 + 41 - Math.floor(age), readAt = Math.floor(rm / 60) + ':' + String(rm % 60).padStart(2, '0');
     var out = {
-      scn: scn, g: c.glucose || g, rate: rate, age: age, hist: hist, tr: tr, pill: pill, unit: c.unit || 'mgdl',
+      scn: scn, g: c.glucose || g, rate: rate, age: age, old: c.old !== undefined ? c.old : age >= 5, hist: hist, tr: tr, pill: pill, unit: c.unit || 'mgdl',
       clock: '20:41', clockH: nowH, sensorDays: 11, readAt: readAt, sensorState: c.sensor || 'ok',
       tir1: { pct: 89, split: [0, 4, 58, 31, 7, 0, 0] },
       tir7: { pct: 85, split: [1, 3, 52, 33, 9, 2, 0] },
@@ -447,7 +447,7 @@ var WL = (function () {
   };
 
   function valColour(d, opts) {
-    if (d.age >= 5) return PAL.grey;
+    if (d.old) return PAL.grey;
     if (opts && opts.inverted) return '#FFFFFF';
     return PAL[bandOf(d.g)];
   }
@@ -466,9 +466,9 @@ var WL = (function () {
     var col = o.col || valColour(d, o);
     g.t(x0, y, str, { fs: fs, fw: 700, fill: col, anchor: 'start' });
     // struck when old: the line and the hollow ring take the value's own colour (grey, or the ink on an alert's block)
-    if (d.age >= 5) g.p('M' + r1(x0 - 4) + ' ' + r1(y - cap / 2) + 'H' + r1(x0 + vw + 4), { stroke: col, sw: Math.max(3, fs * 0.05) });
+    if (d.old) g.p('M' + r1(x0 - 4) + ' ' + r1(y - cap / 2) + 'H' + r1(x0 + vw + 4), { stroke: col, sw: Math.max(3, fs * 0.05) });
     if (showArrow) {
-      if (d.age >= 5) g.c(x0 + vw + gap + box / 2, y - cap / 2, box * 0.28, { stroke: col, sw: box * 0.1 });
+      if (d.old) g.c(x0 + vw + gap + box / 2, y - cap / 2, box * 0.28, { stroke: col, sw: box * 0.1 });
       else g.arrow(x0 + vw + gap + box / 2, y - cap / 2, box, d.rate, o.arrowCol || col);
     }
     return { x0: x0, x1: x0 + w, w: w, top: y - cap, bottom: y, cap: cap };
@@ -642,9 +642,9 @@ var WL = (function () {
       cur.d += 'L' + r1(X(b.m)) + ' ' + r1(Y(b.v));
     }
     var lw = o.lw || 3.4;
-    runs.forEach(function (rn) { g.p(rn.d, { stroke: d.age >= 5 ? PAL.grey : rn.col, sw: lw }); });
+    runs.forEach(function (rn) { g.p(rn.d, { stroke: d.old ? PAL.grey : rn.col, sw: lw }); });
     var last = pts[pts.length - 1];
-    if (o.bead !== false && last) g.c(X(last.m), Y(last.v), lw * 1.9, { fill: d.age >= 5 ? '#000000' : PAL[bandOf(last.v)], stroke: d.age >= 5 ? PAL.grey : '#000000', sw: d.age >= 5 ? 2 : 2.4 });
+    if (o.bead !== false && last) g.c(X(last.m), Y(last.v), lw * 1.9, { fill: d.old ? '#000000' : PAL[bandOf(last.v)], stroke: d.old ? PAL.grey : '#000000', sw: d.old ? 2 : 2.4 });
     // treatments
     var marks = [];
     if (o.marks !== false) {
@@ -755,7 +755,7 @@ var WL = (function () {
     g.p('M' + r1(x0) + ' ' + r1(yH) + 'H' + r1(xNow), { stroke: '#5C5C62', sw: 1.4 * sc, dash: r1(1.5 * sc) + ' ' + r1(4.5 * sc), op: OP(H) });
     g.p('M' + r1(x0) + ' ' + r1(yL) + 'H' + r1(xNow), { stroke: '#5C5C62', sw: 1.4 * sc, dash: r1(1.5 * sc) + ' ' + r1(4.5 * sc), op: OP(L) });
     // the line, a piece per pair so each fades by its height
-    var old = d.age >= 5, lcol = o.white ? (o.ink === '#000000' ? '#000000' : 'rgba(255,255,255,0.85)') : old ? PAL.dim : PAL.soft;
+    var old = d.old, lcol = o.white ? (o.ink === '#000000' ? '#000000' : 'rgba(255,255,255,0.85)') : old ? PAL.dim : PAL.soft;
     for (var k = 1; k < pts.length; k++) {
       var a = pts[k - 1], b = pts[k], op = Math.min(OP(a.v), OP(b.v));
       g.p('M' + r1(X(a.m + d.age)) + ' ' + r1(Y(a.v)) + 'L' + r1(X(b.m + d.age)) + ' ' + r1(Y(b.v)), { stroke: lcol, sw: 5.4 * sc, op: op });
@@ -779,9 +779,9 @@ var WL = (function () {
     g.r(bx.x0, Y(180), bx.x1 - bx.x0, Y(70) - Y(180), 3, { fill: PAL.tight, op: 0.12 });
     var dd = '';
     pts.forEach(function (p, i) { dd += (i ? 'L' : 'M') + r1(X(p.m)) + ' ' + r1(Y(p.v)); });
-    g.p(dd, { stroke: d.age >= 5 ? PAL.grey : (o.col || PAL.soft), sw: o.sw || 3 });
+    g.p(dd, { stroke: d.old ? PAL.grey : (o.col || PAL.soft), sw: o.sw || 3 });
     var l = pts[pts.length - 1];
-    g.c(X(l.m), Y(l.v), (o.sw || 3) * 1.8, { fill: d.age >= 5 ? '#000' : PAL[bandOf(l.v)], stroke: d.age >= 5 ? PAL.grey : '#000', sw: 2 });
+    g.c(X(l.m), Y(l.v), (o.sw || 3) * 1.8, { fill: d.old ? '#000' : PAL[bandOf(l.v)], stroke: d.old ? PAL.grey : '#000', sw: 2 });
   }
 
   function clock(g, d, y, o) { o = o || {}; g.t(o.x || 0, y, d.clock, { f: 'tiny', fill: o.fill || PAL.soft }); }
@@ -883,7 +883,7 @@ var WL = (function () {
   function chipRow(g, d, y, o) {
     o = o || {};
     var f = 'xtiny', late = d.age >= 1.5 && d.age < 20, ageS = late ? d.readAt : '', aw = late ? ww(ageS, f) : 0;
-    var pillOn = d.pill && d.age < 5, pw = pillOn ? pillWidth(d.pill, f) : 0;
+    var pillOn = d.pill && !d.old, pw = pillOn ? pillWidth(d.pill, f) : 0;
     var gap = late && pillOn ? 12 : 0, tot = aw + gap + pw, x0 = -tot / 2;
     if (late) g.t(x0, y + capOf(f) / 2, ageS, { f: f, fill: PAL.soft, anchor: 'start' });
     if (pillOn) pill(g, x0 + aw + gap, y, d.pill, { f: f, anchor: 'start' });
@@ -891,7 +891,9 @@ var WL = (function () {
   }
   S.appA = function (g, d, c) {
     var dr = drops();
-    if (!dr.clock) clock(g, d, -148);
+    // what waits for the phone takes the clock's place: with a pill too (a low still asks for the carbs that wait)
+    if (c.wait) waitLine(g, -138, c.wait, 2 * edgeX(-138 - capOf('xtiny') / 2) - 10);
+    else if (!dr.clock) clock(g, d, -148);
     if (d.age >= 20 || d.sensorState === 'warmup') noValue(g, d, -66);
     else value(g, d, 0, -58, 88);
     var ms = metricSlots(d, c);
@@ -1078,7 +1080,7 @@ var WL = (function () {
         glanceLines(g, ww(u1, 'glance') <= X1 - X0 || ul.length < 2 ? [u1] : ul, X0, PAL.ink);
         return;
       }
-      var late = d.age >= 1.5, pl = d.pill && d.age < 5 ? d.pill : null, snd = c.sending;
+      var late = d.age >= 1.5, pl = d.pill && !d.old ? d.pill : null, snd = c.sending;
       var fs = pl || late || snd ? 54 : 58;
       if (d.age >= 20 || d.sensorState === 'warmup') {
         if (d.sensorState === 'warmup') {
@@ -1107,12 +1109,14 @@ var WL = (function () {
       for (var i = 0; i < mets.length && room >= pw[i]; i++) { xs.push(left - pw[i] / 2); left -= pw[i] + gapR; room -= pw[i] + gapR; }
       left += gapR;
       // the row under the value: the reading's time when late, Sukrara's pill (1.5 caps tall), then the outbox's line
-      // (Waiting for the phone, Sent, The phone has a question) where it fits after the rest
+      // (Waiting for the phone, Sent, The phone has a question, Not logged) where it fits after the rest
       var gc = capOf('glance'), rowH = gc * 1.5, items = [], ax = X0;
-      if (late) { items.push({ t: d.readAt, x: ax }); ax += ww(d.readAt, 'glance') + 10; }
-      if (pl) { items.push({ p: pl, x: ax }); ax += pillWidth(pl, 'glance') + 10; }
+      // Not logged is there until the app has said it: the time and the pill give way where they don't fit beside it
+      var lost = snd && snd.lost, most = lost ? X1 - ww(snd.text, 'glance') - 10 : 1e9;
+      if (late && ax + ww(d.readAt, 'glance') <= most) { items.push({ t: d.readAt, x: ax }); ax += ww(d.readAt, 'glance') + 10; }
+      if (pl && ax + pillWidth(pl, 'glance') <= most) { items.push({ p: pl, x: ax }); ax += pillWidth(pl, 'glance') + 10; }
       // the places stay on the middle while the row ends left of them
-      var mid = ax - 10 <= left - 10;
+      var mid = ax + (lost ? ww(snd.text, 'glance') : -10) <= left - 10;
       if (snd && ax + ww(snd.text, 'glance') <= (mid ? left - 10 : X1)) items.push({ s: snd, x: ax });
       // the block (the value's caps, 8, the row) on the content's middle
       var cap = fs * 0.668, vy = items.length ? (cap - 8 - rowH) / 2 : cap / 2, cy = vy + 8 + rowH / 2;
@@ -1122,7 +1126,7 @@ var WL = (function () {
       items.forEach(function (it) {
         if (it.t) g.t(it.x, cy + gc / 2, it.t, { f: 'glance', fill: PAL.soft, anchor: 'start' });
         else if (it.p) pill(g, it.x, cy, it.p, { f: 'glance', anchor: 'start', tall: 1.5 });
-        else g.t(it.x, cy + gc / 2, it.s.text, { f: 'glance', fill: it.s.ask || it.s.update ? PAL.high : PAL.soft, anchor: 'start' });
+        else g.t(it.x, cy + gc / 2, it.s.text, { f: 'glance', fill: it.s.ask || it.s.update || it.s.lost ? PAL.high : PAL.soft, anchor: 'start' });
       });
     }, c);
   };
@@ -1134,7 +1138,7 @@ var WL = (function () {
   function dfBlock(g, d, x0, y0, x1, y1) {
     // low / very low: the field's own block in the range's colour, the value white (Aura's very-low block)
     var b = bandOf(d.g);
-    if (d.age < 5 && (b === 'veryLow' || b === 'low')) { g.r(x0, y0, x1 - x0, y1 - y0, 0, { fill: PAL[b], op: b === 'veryLow' ? 1 : 0.85 }); return true; }
+    if (!d.old && (b === 'veryLow' || b === 'low')) { g.r(x0, y0, x1 - x0, y1 - y0, 0, { fill: PAL[b], op: b === 'veryLow' ? 1 : 0.85 }); return true; }
     return false;
   }
   S.df1 = function (g, d) {
@@ -1193,7 +1197,7 @@ var WL = (function () {
   S.faceCx = function (g, d, c) {
     // any face: the face draws each complication from what Sukrara publishes (a String, a fixed icon); here a plain
     // face with four slot styles
-    var old = d.age >= 5, v = old ? '---' : fmtG(d.g, d.unit);
+    var old = d.old, v = old ? '---' : fmtG(d.g, d.unit);
     g.t(0, 22, '10:09', { fs: 108, fw: 600, fill: PAL.ink, foreign: true });
     g.t(0, -64, 'MON 16', { fs: 22, fw: 600, fill: PAL.soft, ls: 2, foreign: true });
     // top: a round slot, icon above the value (Sukrara glucose)
@@ -1304,14 +1308,107 @@ var WL = (function () {
     undo(g, 96);
     btnHint(g, 60, '', {});
   };
-  S.logQueued = function (g, d, c) {
-    g.icon('phone', 0, -60, 46, PAL.high);
-    g.p('M-24 -84L24 -36', { stroke: PAL.high, sw: 4 });
-    g.t(0, 10, 'Saved on the watch', { f: 'medium', edge: true, fill: PAL.ink });
-    g.t(0, 18 + capOf('tiny') + 8, what(c) + ' · ' + d.clock, { f: 'tiny', edge: true, fill: PAL[c.kind || 'rapid'] });
-    var y2 = 18 + capOf('tiny') + 8 + 14 + capOf('tiny');
-    g.t(0, y2, 'Goes to your phone', { f: 'tiny', edge: true, fill: PAL.soft });
-    g.t(0, y2 + lh('tiny'), 'when it’s near', { f: 'tiny', edge: true, fill: PAL.soft });
+  // a sentence centred on baseline y, in the largest role from f down to xtiny that holds it on one line, else on two
+  // centred on y (AppScreens.para)
+  function para(g, y, s, f, fill) {
+    function lineW(b, r) { return 2 * Math.min(edgeX(b - capOf(r)), edgeX(b + capOf(r) * 0.3)) - 4; }
+    for (var i = ROLES.indexOf(f); i >= 0; i--) {
+      var r = ROLES[i], h = lh(r);
+      if (ww(s, r) <= lineW(y, r)) { g.t(0, y, s, { f: r, fill: fill }); return; }
+      var ls = wrap(s, r, Math.min(lineW(y - h / 2, r), lineW(y + h / 2, r)));
+      if (ls.length <= 2 || !i) { ls.forEach(function (t, j) { g.t(0, y + (j - (ls.length - 1) / 2) * h, t, { f: r, edge: true, fill: fill }); }); return; }
+    }
+  }
+  // what the phone didn't log (Not logged): how many when more than one, the newest, and where to look
+  S.logLost = function (g, d, c) {
+    g.icon('warn', 0, -60, 46, PAL.high);
+    g.t(0, 10, (c.title || 'Not logged') + (c.n > 1 ? ': ' + c.n : ''), { f: 'medium', edge: true, fill: PAL.ink });
+    var y = 18 + capOf('tiny') + 8, w = c.text || what(c), at = c.at || '19:56';
+    // over a day ago nothing can be logged any more: its day under it, and no advice
+    g.t(0, y, c.why === null ? w : w + ' · ' + at, { f: 'tiny', edge: true, fill: PAL[c.kind || 'rapid'] });
+    if (c.why === null) g.t(0, y + lh('tiny'), at, { f: 'tiny', edge: true, fill: PAL.soft });
+    else para(g, y + 14 + capOf('tiny') + lh('tiny') / 2, c.why || 'Log what’s missing on your phone', 'tiny', PAL.soft);
+    btnHint(g, 60, '', {});
+  };
+
+  // ---- what waits for the phone (SPEC §6.1) ----------------------------------------------------------------------------
+  // `w`: {icon, col, text, short, amt}: its mark, its colour (a token's name, or its hex as the watch says it), its words, and
+  // the short ones where the others don't fit
+  function tok(c) { return PAL[c] || tokOf(c); }
+  // the crossed phone: what it is waiting for
+  function noPhone(g, x, y, s) {
+    g.icon('phone', x, y, s, PAL.high);
+    g.p('M' + r1(x - s * 0.52) + ' ' + r1(y - s * 0.52) + 'L' + r1(x + s * 0.52) + ' ' + r1(y + s * 0.52), { stroke: PAL.high, sw: s * 0.1 });
+  }
+  // its words in at most room, from f down: [text, role, the crossed phone after it (only the amount fits)]
+  function waitFit(w, f, room) {
+    if (w.fit) return [w.fit[0], fitRole(w.fit[0], f, room), w.fit[1]]; // the words the watch chose with its own fonts
+    if (ww(w.text, 'xtiny') <= room) return [w.text, fitRole(w.text, f, room), false];
+    if (ww(w.short, 'xtiny') <= room) return [w.short, fitRole(w.short, f, room), false];
+    return [w.amt || '', 'xtiny', true];
+  }
+  // the mark and the words on the middle line cy, from the left edge x; returns their width
+  function waitWords(g, w, t, x, cy, draw) {
+    var cap = capOf('xtiny'), ic = cap * 1.1, tw = t[0] ? 6 + ww(t[0], t[1]) : 0;
+    if (draw) {
+      g.icon(w.icon, x + ic / 2, cy, ic, tok(w.col));
+      if (t[0]) g.t(x + ic + 6, cy + capOf(t[1]) / 2, t[0], { f: t[1], fill: PAL.ink, anchor: 'start' });
+      if (t[2]) noPhone(g, x + ic + tw + 6 + ic / 2, cy, ic);
+    }
+    return ic + tw + (t[2] ? 6 + ic : 0);
+  }
+  // page 1's line, centred on cy in the clock's place
+  function waitLine(g, cy, w, room) {
+    var ic = capOf('xtiny') * 1.1, t = waitFit(w, 'xtiny', room - ic - 6);
+    waitWords(g, w, t, -waitWords(g, w, t, 0, cy, false) / 2, cy, true);
+  }
+  // the one list's row for it, in the title's place, so that the others keep theirs: centred on cy, or from x0 (rectangles)
+  function waitRow(g, w, cy, x0, room, on) {
+    var t = waitFit(w, 'tiny', room - capOf('xtiny') * 1.1 - 6 - 28), cw = waitWords(g, w, t, 0, cy, false) + 28, h = capOf('tiny') + 20;
+    var l = x0 === null ? -cw / 2 : x0;
+    if (on) g.r(l, cy - h / 2, cw, h, h / 2, { fill: PAL.card2 });
+    waitWords(g, w, t, l + 14, cy, true);
+  }
+  // one of them: what it is and since when it waits, what is done with it (Send now, Undo), and what makes it go.
+  // cfg: title, line (in lineCol's colour; line2 where it doesn't fit), since, foot, send (false: Send now can't work, and the
+  // foot says why), undo (false: an undo, which only goes), items (the buttons' words), sel
+  S.waits = function (g, d, c) {
+    noPhone(g, 0, -160, 24);
+    g.t(0, -110, c.title || 'Not logged yet', { f: 'medium', edge: true, fill: PAL.ink });
+    var yL = -96 + capOf('tiny'), yS = yL + 9 + capOf('xtiny'), line = c.line || '5g carbs · 11:02';
+    if (c.line2 && ww(line, 'xtiny') > 2 * edgeX(yL - capOf('tiny')) - 4) line = c.line2;
+    g.t(0, yL, line, { f: 'tiny', edge: true, fill: tok(c.lineCol || 'carbs') });
+    g.t(0, yS, c.since || 'Waiting for 12 min', { f: 'xtiny', edge: true, fill: PAL.soft });
+    var items = (c.items || ['Send now', 'Undo']).slice(0, c.undo === false ? 1 : 2), ys = [4, 60], sel = c.sel || 0;
+    items.forEach(function (it, i) {
+      var y = ys[i], on = i === sel, off = i === 0 && c.send === false;
+      g.r(-130, y - 26, 260, 52, 26, { fill: on && !off ? PAL.ink : PAL.card2 });
+      if (on && off) g.r(-130, y - 26, 260, 52, 26, { stroke: PAL.soft, sw: 2 });
+      g.t(0, y + capOf('small') / 2, it, { f: 'small', max: 230, fill: off ? PAL.dim : on ? PAL.on : PAL.ink });
+    });
+    var fy = ys[items.length - 1] + 32 + capOf('xtiny'), h = lh('xtiny') * 0.85;
+    var fl = wrap(c.foot || 'Goes by itself when your phone is near', 'xtiny', 2 * edgeX(fy + h) - 8);
+    fl.forEach(function (t, i) { g.t(0, fy + i * h, t, { f: 'xtiny', edge: true, fill: PAL.soft }); });
+    btnHint(g, 60, '', {});
+  };
+  // two or more: one row each, the oldest first, up to four at once; a chevron where more are above or below.
+  // cfg: rows [mark, colour, its words, the short ones, its time], sel, title
+  S.waitList = function (g, d, c) {
+    var rows = c.rows || [['carbs', 'carbs', '5g carbs', '5g', '11:02'], ['rapid', 'rapid', '4.5u rapid', '4.5u', '11:20'], ['bellOff', 'note', 'Mute lows', 'Lows', '11:24']];
+    var sel = c.sel || 0, first = clamp(sel - 1, 0, Math.max(0, rows.length - 4)), rect = KC.rect, hw = KC.hw, hh = KC.hh;
+    var title = c.title || 'Waiting', x0 = rect ? -hw + 8 : -166, h = 64, ys = [-74, -12, 44, 100];
+    if (rect) {
+      g.t(-hw + 18, -hh + 14 + capOf('tiny'), title, { f: 'tiny', max: 2 * hw - 36, fill: PAL.soft, anchor: 'start' });
+      var y0 = -hh + 30 + lh('tiny') + 32, step = (hh - 40 - y0) / 3;
+      ys = [y0, y0 + step, y0 + 2 * step, y0 + 3 * step]; h = Math.min(64, step - 4);
+    } else g.t(0, -132, title, { f: 'tiny', edge: true, fill: PAL.soft });
+    rows.slice(first, first + 4).forEach(function (r, i) { listRow(g, { icon: r[0], col: tok(r[1]), label: r[2], short: r[3], sub: r[4] }, ys[i], x0, -x0, first + i === sel, h); });
+    if (!rows.length) para(g, 0, c.none || 'Nothing is waiting', 'small', PAL.soft);
+    // the rectangles have no room above and below: both beside the title
+    var cu = rect ? [hw - 62, -hh + 17 + capOf('tiny') / 2] : [0, ys[0] - h / 2 - 3], cd = rect ? [hw - 28, cu[1] - 7] : [0, ys[3] + h / 2 + 3];
+    if (first > 0) g.p('M' + r1(cu[0] - 10) + ' ' + r1(cu[1]) + 'l10 -7l10 7', { stroke: PAL.soft, sw: 3 });
+    if (first + 4 < rows.length) g.p('M' + r1(cd[0] - 10) + ' ' + r1(cd[1]) + 'l10 7l10 -7', { stroke: PAL.soft, sw: 3 });
+    if (rows.length) btnHint(g, 60, '', {});
   };
 
   // ---- alerts -------------------------------------------------------------------------------------------------------
@@ -1456,9 +1553,10 @@ var WL = (function () {
   // the selected row on a card. The name gives way to the detail (it fits down to xtiny)
   function listRow(g, it, y, x0, x1, on, h) {
     if (on) g.r(x0, y - h / 2, x1 - x0, h, Math.min(32, h / 2), { fill: PAL.card2 });
-    var ix = x0 + 38, lx = x0 + 62, sw = it.sub ? ww(it.sub, 'xtiny') + 12 : 0, lf = fitRole(it.label, 'small', x1 - 16 - sw - lx);
+    var ix = x0 + 38, lx = x0 + 62, sw = it.sub ? ww(it.sub, 'xtiny') + 12 : 0, room = x1 - 16 - sw - lx, label = it.short && ww(it.label, 'xtiny') > room ? it.short : it.label;
+    var lf = fitRole(label, 'small', room);
     g.icon(it.icon, ix, y, on ? 26 : 22, it.col);
-    g.t(lx, y + capOf(lf) / 2, it.label, { f: lf, fill: on ? PAL.ink : PAL.soft, anchor: 'start' });
+    g.t(lx, y + capOf(lf) / 2, label, { f: lf, fill: on ? PAL.ink : PAL.soft, anchor: 'start' });
     if (it.sub) g.t(x1 - 16, y + capOf('xtiny') / 2, it.sub, { f: 'xtiny', fill: it.subCol || PAL.soft, anchor: 'end' });
   }
   // START in the app: one list, the kinds in the phone's order (the focused one first and selected), then mute
@@ -1468,9 +1566,12 @@ var WL = (function () {
     var items = d.order.map(function (k) { return { label: name[k], icon: k, col: PAL[k], sub: last[k] }; });
     var mr = c.mutedRow || ['Muted', '1h 20m'];
     items.push(c.muted ? { label: mr[0], icon: 'bellOff', col: PAL.note, sub: mr[1], subCol: PAL.note } : { label: 'Mute alerts', icon: 'bellOff', col: PAL.soft });
-    g.t(0, -136, 'Sukrara', { f: 'tiny', fill: PAL.soft });
+    // what waits for the phone, in the title's place; the kinds stay selected, so START twice still logs the first
+    var sel = c.sel || 0;
+    if (c.wait) waitRow(g, c.wait, -136, null, 2 * edgeX(-150), sel === items.length);
+    else g.t(0, -136, 'Sukrara', { f: 'tiny', fill: PAL.soft });
     var ys = [-74, -12, 44, 100];
-    items.forEach(function (it, i) { listRow(g, it, ys[i], -166, 166, i === 0, 64); });
+    items.forEach(function (it, i) { listRow(g, it, ys[i], -166, 166, i === sel, 64); });
     btnHint(g, 60, '', {});
   };
   S.muteLengths = function (g, d, c) {
@@ -1635,7 +1736,7 @@ var WL = (function () {
   function dfField(g, d, b, whole, c) {
     if (d.noPhone) return dfSetup(g, b, whole, c && c.setup);
     if (d.g === null || d.g === undefined || d.age >= 20) return dfNone(g, d, b, whole);
-    var band = bandOf(d.g), inv = d.age < 5 && (band === 'veryLow' || band === 'low');
+    var band = bandOf(d.g), inv = !d.old && (band === 'veryLow' || band === 'low');
     if (inv) g.r(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 0, { fill: PAL[band], op: band === 'veryLow' ? 1 : 0.85 });
     var W0 = inv ? inkOn(PAL[band]) : null, lab = inv ? W0 : PAL.soft, str = fmtG(d.g, d.unit), late = d.age >= 1.5;
     // a payload of another version: the label row names the app to update (c.label: the watch's words), the value is
@@ -1707,8 +1808,9 @@ var WL = (function () {
   var R = {};
   R.appA = function (g, d, c) {
     var hw = KC.hw, hh = KC.hh;
-    clock(g, d, -hh + 12 + capOf('tiny'));
     var ms = metricSlots(d, c), rr = 24, sw = 6, sy = -hh + 34;
+    if (c.wait) waitLine(g, sy, c.wait, 2 * (hw - 14 - 2 * rr - sw) - 12);
+    else clock(g, d, -hh + 12 + capOf('tiny'));
     drawSlot(g, ms[1], -hw + 14 + rr + sw / 2, sy, rr, sw, 22, 'xtiny');
     drawSlot(g, ms[0], hw - 14 - rr - sw / 2, sy, rr, sw, 22, 'xtiny');
     var vy = -hh + 150;
@@ -1762,9 +1864,11 @@ var WL = (function () {
     var items = d.order.map(function (k) { return { label: name[k], icon: k, col: PAL[k], sub: last[k] }; });
     var mr = c.mutedRow || ['Muted', '1h 20m'];
     items.push(c.muted ? { label: mr[0], icon: 'bellOff', col: PAL.note, sub: mr[1], subCol: PAL.note } : { label: 'Mute alerts', icon: 'bellOff', col: PAL.soft });
-    g.t(-hw + 18, -hh + 14 + capOf('tiny'), 'Sukrara', { f: 'tiny', fill: PAL.soft, anchor: 'start' });
+    var sel = c.sel || 0;
+    if (c.wait) waitRow(g, c.wait, -hh + 14 + capOf('tiny') / 2, -hw + 8, 2 * hw - 16, sel === items.length);
+    else g.t(-hw + 18, -hh + 14 + capOf('tiny'), 'Sukrara', { f: 'tiny', fill: PAL.soft, anchor: 'start' });
     var y0 = -hh + 30 + lh('tiny') + 32, step = (hh - 40 - y0) / 3;
-    items.forEach(function (it, i) { listRow(g, it, y0 + i * step, -hw + 8, hw - 8, i === 0, Math.min(64, step - 4)); });
+    items.forEach(function (it, i) { listRow(g, it, y0 + i * step, -hw + 8, hw - 8, i === sel, Math.min(64, step - 4)); });
     btnHint(g, 60, '', {});
   };
   // the amount: no UP / DOWN on the rectangles, so the chevrons are the buttons (tap; swipe up / down too)

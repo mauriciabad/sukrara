@@ -28,7 +28,7 @@ sealed interface FromWatch {
     /** Not an amount the phone's Add treatment takes (its limits, its decimals). */
     data object Amount : FromWatch
 
-    /** Further back than the phone's *minutes ago* reaches, or ahead of the phone. */
+    /** Further back than the phone's *minutes ago* reaches, from before it is taken (`since`), or ahead of the phone. */
     data object When : FromWatch
 
     /** This phone takes no entries now (its Add treatment isn't offered). */

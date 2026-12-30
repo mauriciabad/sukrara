@@ -84,4 +84,48 @@ struct QuieterTests {
         #expect(await asks(quiet) { $0.night.from += 60 } == false)
         #expect(await asks(quiet) { $0.night.to = $0.night.from } == false)
     }
+
+    /// Fine-Tuning's *Low Alerts Wait*: a low that comes later is asked, one that comes sooner isn't, and nothing about the highs.
+    @Test func aLowThatWaitsLonger() async {
+        var rules = day(veryLow: true, noData: true)
+        #expect(await asks(rules) { $0.persistence.lowMin = 15 })
+        #expect(await asks(rules) { $0.persistence.highMin = 30 } == false)
+        rules.persistence.lowMin = 15
+        #expect(await asks(rules) { $0.persistence.lowMin = 20 })
+        #expect(await asks(rules) { $0.persistence.lowMin = 10 } == false)
+        #expect(await asks(rules) { $0.persistence = PersistenceSettings() } == false)
+    }
+
+    /// Nothing comes later where no low comes: its alert is off, by day and at night, or all of them are.
+    @Test func aWaitForNoLow() async {
+        var rules = day(veryLow: true, noData: true)
+        rules[.low].on = false
+        rules.night[.low].on = false
+        #expect(await asks(rules) { $0.persistence.lowMin = 15 } == false)
+        var atNight = rules
+        atNight.night = atNight.nightOrDay
+        atNight.night[.low].on = true
+        atNight.night.on = true
+        #expect(await asks(atNight) { $0.persistence.lowMin = 15 })
+        rules[.low].on = true
+        rules.on = false
+        #expect(await asks(rules) { $0.persistence.lowMin = 15 } == false)
+    }
+
+    /// The question says how long, and that a very low doesn't wait, unless it is a low like any other: its own alert is off.
+    @Test func whatALongerWaitSays() throws {
+        func asked(_ rules: AlertSettings) throws -> AlertsDraft.Asked {
+            var new = rules
+            new.persistence.lowMin = 15
+            let what = try #require(Quieter.from(rules, to: new, alarmsAllowed: true))
+            #expect(what == Quieter(losses: [], lowWaits: 15))
+            return AlertsDraft.Asked(by: nil, what: what, before: rules, rules: new)
+        }
+        var rules = day(veryLow: true, noData: true)
+        #expect(Words.title(try asked(rules)) == "Alert later for a low?")
+        #expect(Words.text(try asked(rules)).contains("15 min"))
+        #expect(Words.text(try asked(rules)).contains("very low still alerts at once"))
+        rules[.veryLow].on = false
+        #expect(!Words.text(try asked(rules)).contains("at once"))
+    }
 }

@@ -305,6 +305,26 @@ chip, undo by voice.
 - **S5. Oldest system?** (a) iOS 26 and watchOS 26. (b) iOS 27 and watchOS 27. **Recommended: (a)** as far as places go:
   only the landscape Dynamic Island, the full-page widget and voice undo need 27, and those can be conditional.
 
+## In Sukrara
+
+*The iPhone app, 2026-12-26 ([FEATURES.md](FEATURES.md#live-activity-and-widgets-iphone)).*
+
+| Went in | As |
+|---|---|
+| Home Screen widgets | The Mac's three, small to large, and iOS 27's over nearly a whole page: the card alone, without a list of treatments under it. Each has its own choices (*Edit Widget*) |
+| Lock Screen widgets | Round, wide (all three widgets) and the line over the clock. The line says *Was 112* of an old value: plain text can't be struck through |
+| StandBy, CarPlay's widgets | One look for both: iOS tells no app which of the two shows a small widget |
+| CarPlay's Dashboard, the watch's Smart Stack | The Live Activity's `.small` form, with Android Auto's list of what a driver may see ([58](58-android-auto.md)) |
+| The Live Activity's own time shown, metrics, sensor time | Settings › Live Activity; 12 h at most, for its 4 KB |
+
+| Stayed out | Why |
+|---|---|
+| Glucose in the car off until turned on, as with Android Auto | iOS shows every Live Activity there; without a form of ours it shows the closed Island's. The page says where to turn it off |
+| Widgets kept away from CarPlay (`disfavoredLocations`) | They are useful there, and the person puts them there |
+| Add treatment or mute on a widget | Its own package (Siri, controls); buttons do nothing in CarPlay |
+| A CarPlay app | Decision S3: after version 1 |
+| The contact picture | Decision S2: it can't show its age |
+
 ## Untested, and how to test it
 
 | Question | Needs | How |

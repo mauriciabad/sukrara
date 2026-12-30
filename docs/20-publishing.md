@@ -311,7 +311,7 @@ after testing (`lsregister -u <app>`, `pluginkit -r <appex>`).
 **Finding: go, TestFlight first, then the Mac App Store**, with the listing and in-app texts below. It replaces the
 2026-10-18 "not now", which assumed the Mac app talks to LibreView: it doesn't (LibreView, the Nightscout upload and
 the local Nightscout-style server are Android only, `only: android` in `contracts/settings/settings.json`; the Mac
-has no listening socket). What Sukrara for Mac does, against the guidelines [[A4]](https://developer.apple.com/app-store/review/guidelines/):
+has no listening socket on any network; since docs/69 one in its App Group container, for its own helper). What Sukrara for Mac does, against the guidelines [[A4]](https://developer.apple.com/app-store/review/guidelines/):
 
 | Guideline | What it asks | Sukrara for Mac |
 |---|---|---|
@@ -380,7 +380,7 @@ Built next to the GitHub version, like Android's flavors ([FEATURES › Mac App 
 | `SukraraDistribution` (Info.plist) | `github` | `appStore` |
 | Update check | once a day + *Check for Updates…* | none: not started (`ServicesPlan.all(for: .appStore)`), no menu item, no *Check now* |
 | About | *0.13.0 · GitHub version* | *0.13.0 · App Store version* |
-| Sandbox | no (hardened runtime) | `Bundle/appstore.entitlements.in`: network client, Bluetooth, files the person picks; plus the camera, the App Group and the profile's entitlements both versions have |
+| Sandbox | no (hardened runtime) | `Bundle/appstore.entitlements.in`: network client, Bluetooth, files the person picks; plus the camera, the microphone, the App Group and the profile's entitlements both versions have |
 | Signing | Developer ID + the Developer ID profiles, notarized | Apple Distribution + the Mac App Store profiles; the pkg with Mac Installer Distribution |
 | `CFBundleVersion` | `<versionCode>` | `<versionCode>.<yyMMdd>.<HHmm>` (a new one per upload) |
 | Checks | `verify-app.sh --notarized` | `verify-app.sh --app-store`, `pkgutil --check-signature`, `altool --validate-app` |
@@ -397,7 +397,7 @@ start from the defaults (no migration: CLAUDE.md).
 **What the sandbox changed in the shared code**: nothing broke. Every path comes from `homeDirectoryForCurrentUser`,
 which is the container in the sandbox (`~/Library/Containers/app.mauri.sukrara/Data`), so readings, treatments, the log
 and the alert sounds (`Library/Sounds` of the container, where notifications look for them) move there by themselves;
-the App Group, the data-protection keychain, `SMAppService`, the global shortcut (`RegisterEventHotKey`), the camera,
+the App Group, the data-protection keychain, `SMAppService`, the global shortcut (`RegisterEventHotKey`), the camera, the microphone,
 Bluetooth, the save panel and `Host.current()` work as before (checked with a sandboxed probe and the smoke run: no
 sandbox denial in the log). The Mac app opens no listening socket, so no `network.server`. Fixed on the way, in both
 versions, for App Review: the in-app medical reminder (setup's Welcome and About Sukrara, 1.4.1) and the
@@ -644,7 +644,7 @@ Not a medical device: setup, About and the description say that values can be wr
 
 Data: from the phone app, readings travel end-to-end encrypted (NIP-44) through public Nostr relays the developer doesn't run, or over Bluetooth nearby. What the app reads stays on the Mac. Insulin, carbs and notes that the person adds go only to the person they follow, when allowed, or to the Nightscout site they chose as the source (on from the start; Treatments both ways turns it off). No analytics, ads or crash reporting; the developer receives nothing.
 
-Entitlements: network client (the source the person chose), Bluetooth (the phone nearby), camera (scanning an invite QR code, nothing recorded), user-selected files (CSV export, importing a QR code image). A small helper inside the app opens Sukrara again after a crash, never after Quit. Open at login is a switch the person turns on.
+Entitlements: network client (the source the person chose), Bluetooth (the phone nearby), camera (scanning an invite QR code, nothing recorded), audio input (Add Treatment has a microphone button: the person says what they took, Apple's on-device speech recognition fills in the form, and they press Save; nothing recorded or sent, and no dose is ever suggested), user-selected files (CSV export, importing a QR code image). A small helper inside the app opens Sukrara again after a crash, never after Quit. Open at login is a switch the person turns on.
 
 Free software (GPL-3.0-or-later) by its only author: https://github.com/mauriciabad/sukrara
 ```
@@ -682,6 +682,29 @@ same change. `LocalizationTests` normalises every specifier to `%@`, so it can't
 
 The website's Mac page (`website/src/content/docs/mac.mdx` › *Get it*) links the App Store once the app is live
 (`STORES.appStore` in `website/src/site.ts`).
+
+### iPhone: the App Store, what its version needs (draft, 2026-12-26)
+
+Nothing is submitted and no account was touched. The first version needs the owner's word.
+
+| Asked by | What | In the app | Left |
+|---|---|---|---|
+| [5.2.1](https://developer.apple.com/app-store/review/guidelines/#intellectual-property), 4.1 | No other maker's logo or name in the icon, the name or the pictures | A service shows its first letter (`IconTile`), its name only says what it is; the Mac's `ServiceIcons` aren't in the bundle. The Libre 3 on the scan's page is Sukrara's own drawing, without Abbott's mark | The listing: names in the description only, with the sentence that Sukrara isn't theirs, as for the Mac |
+| [2.3.10](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata) | No word about other systems where it isn't needed | *Your other phone*, not *Android* | The Mac's listing was rejected for this on 2026-11-30: look for *Android* in the iPhone's, and in the app's texts |
+| Licences of what is linked (#393) | Each library's text and owners | `App/Licences/Licences.txt`, in About › *Licenses*; `tools/release/iphone-licences.py` writes it, a test fails when a library changed | |
+| GPL | The source, and the App Store's terms | The address in About. The GPL code (Swift, and Android's Kotlin compiled in) is the owner's own. The pen reader isn't: it comes from xDrip+, so no build that is given away has it (`SUKRARA_PENS`, `for-xcode.sh` looks into the built framework) until it is written anew from the standard (IEEE 11073-20601) or its authors agree | A change by somebody else to a file that is compiled in needs their permission first |
+| [Privacy manifest](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files) | What is collected, and why some APIs are used | `App/PrivacyInfo.xcprivacy`, `Widget/PrivacyInfo.xcprivacy`: nothing collected, no tracking; UserDefaults (CA92.1), file times (C617.1, and 3B52.1 for files the person picks), time since start (35F9.1) | Xcode's privacy report over the first archive |
+| [1.4.1](https://developer.apple.com/app-store/review/guidelines/#physical-harm) | Not a medical device, no accuracy that isn't proven | The sentence on the first start's page | The review notes: the sensor measures, Sukrara shows |
+| [2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness) | The reviewer sees it work, without a sensor or a real person's account | Nothing yet: made-up glucose is only in debug builds | **To decide:** a Nightscout site with made-up glucose for the reviewer (recommended: nothing changes in the app), or a video |
+| [5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research) | Health data never to iCloud, ads or others | No health data goes to iCloud. The key of sharing goes to iCloud Keychain, only after a yes | With Apple Health: its sentences in Info.plist |
+| Encryption | As for the Mac: standard algorithms, not in France | | `ITSAppUsesNonExemptEncryption` NO, when the release build is made |
+
+**Privacy labels: *Data Not Collected***, as the Mac's. By [Apple's definition](https://developer.apple.com/app-store/app-privacy-details/), *collect* is
+to send data off the device so that the developer or a partner can read it later. What leaves the iPhone goes to the person's own followers,
+encrypted end to end; to accounts of their own by their own sign-in; or into their own email, as a report they wrote and saw. **The weak point** is
+that report: the developer does read it. Apple lets it go undeclared only when it is optional, rare, not the app's main purpose, and shown to the person
+before it goes, with their name or account beside it; an email has all of that. The owner confirms this before the labels are published.
+No analytics, no ads, no crash service: MetricKit's record stays on the iPhone.
 
 ## Android
 
@@ -1096,7 +1119,7 @@ output. `verify-apk.sh` checks the System UI module in both builds (`META-INF/xp
 LSPosed hook class keeps `intercept`) and, with `--play`, no updater (no `app.mauri.sukrara.update` class in the
 mapping, no updater receiver or `REQUEST_INSTALL_PACKAGES` in the manifest, no `api.github.com` in the dex); without
 it, that the GitHub build has the updater's receiver. It copies `Sukrara-<version>-play.aab` to `apps/android/app/build/dist/` and archives
-the mapping in `~/.android/sukrara-mappings/<version>-play-mapping.txt`. CI's `android-play` job runs it with
+the mapping in `~/.android/sukrara-mappings/<version>-play-mapping.txt.gz`. CI's `android-play` job runs it with
 `--unsigned` (no key, no Juggluco checkout: every check except the signer and the Libre 3 core).
 
 **Uploading** isn't scripted yet: the first upload to internal testing is the owner's ([the order in Play
@@ -1116,6 +1139,7 @@ device is *collected* (Sukrara has no server, so everything below goes to servic
 is end-to-end encrypted, so no one in between can read it, doesn't need to be disclosed; a transfer the person starts
 to a service they chose isn't *sharing*; data that never leaves the device isn't collected.
 
+**Submitted 2026-11-13 as *No data collected*; the microphone reopens it: [below](#the-microphone-data-safety-changes-2026-12-26-nothing-sent).**
 **State (2026-11-11): Data safety is a draft, not submitted, and open.** Saved on page 2: collects or shares data
 *Yes*; encrypted in transit *Yes*; *My app does not allow users to create an account*; *Can users login to your app
 with accounts created outside of the app?* *No* (the owner's answer); deletion request *Yes*, URL
@@ -1228,6 +1252,43 @@ access* / Device and Network Abuse): answer truthfully, in English:
 Not a form, but a policy to keep in mind: `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (the alert checklist's *No battery
 restrictions*, which opens Android's own dialog). Play allows it where the core function breaks under Doze; an alerting
 glucose monitor is that case.
+
+#### The microphone: Data safety changes (2026-12-26, nothing sent)
+
+For the first version with the treatment form's microphone ([FEATURES.md](FEATURES.md#say-a-treatment-android)). Today's answer is *No data collected* (submitted 2026-11-13). Google's pages, read 2026-12-26:
+
+- "Collect" is "transmitting data from your app off a user's device"; data "only processed locally on the user's device" isn't
+  [[G14]](https://support.google.com/googleplay/android-developer/answer/10787469). So ***On this phone* changes nothing**.
+- A voice is *Audio files › Voice or sound recordings* ("a user's voice such as a voicemail or a sound recording", G14), and Google's page for developers takes the permission `RECORD_AUDIO` as a sign
+  of it ([declare your app's data use](https://developer.android.com/privacy-and-security/declare-data-use)).
+- **No page says who answers for the phone's own speech service.** It's another app, chosen by the person or the phone's maker, that takes the sound from the microphone when Sukrara asks; Sukrara never has
+  the sound. But it leaves the phone because of Sukrara, and handing data to another app on the phone counts as *sharing* too (G14).
+- It isn't *sharing* when the person starts it and expects it, or after a clear notice in the app and a yes (G14). The form's options are both.
+- *Ephemeral* data ("only stored in memory and retained for no longer than necessary") must be in the form and isn't shown on the listing (G14). What Google keeps isn't ours to promise.
+
+**Question for the owner:** does the listing go on saying *No data collected*?
+
+| | Answer | For and against |
+|---|---|---|
+| **Recommended** | ***Yes***, with one type: *Audio files › Voice or sound recordings*. Collected *yes* · shared *no* · processed ephemerally *no* · *users can choose* · purpose *App functionality* | True as anybody would read it, and the privacy policy says the same. Saying too much costs nothing; too little can get the update refused. The listing loses *No data collected* |
+| Other | *No* stays | The sound goes from another app, which the person chose. Google's text doesn't say that this is enough |
+
+With *Yes* the form also asks what it skips today: encrypted in transit *Yes* (Google's service sends it, not Sukrara; how wasn't checked), a way to ask for deletion *Yes* (the privacy policy: Sukrara and its developer keep no sound;
+at Google it's the person's account), no account creation. LibreView, Tidepool and the rest stay out, for the reasons in
+[Privacy answers for both stores](#privacy-answers-for-both-stores-drafts-2026-11-11); a reviewer may ask about them once the answer is *Yes*.
+
+**When:** before that version goes to production, with the privacy policy already on the website.
+
+**Nothing else to send**, as far as these pages say:
+
+- *Permissions declaration*: Google names SMS and the call log as examples of what needs one ([help](https://support.google.com/googleplay/android-developer/answer/9214102)); its policy on sensitive permissions doesn't mention the microphone
+  [[G11]](https://support.google.com/googleplay/android-developer/answer/16558241). If the console asks after the upload: "The person taps the microphone in the treatment form and says the insulin or carbs they took; the form fills in and they press Save. It listens only after that tap, with the form in front, and stops by itself."
+- *Foreground service*: no `microphone` type. It never listens in the background.
+- *Prominent disclosure*: due when people wouldn't expect the use; then in the app, right before Android's question, saying what is used and who gets it, and with a tap as the yes
+  ([User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311)). The options do that: *The sound of your voice is sent to Google, which turns it into words*, then *Speak*. Keep them before the permission.
+- *Health apps*, content rating, target audience: as they are. The manifest says that a microphone isn't required, so no device drops out.
+- *Store text*: nothing in it becomes untrue. A line under *Log effortlessly* is optional, once Play serves that version: "- Or say it: the form fills in and you press Save." / "- O dilo: el formulario se rellena y tú
+  pulsas Guardar." es-ES has room; en-US must first lose characters.
 
 ### Google Play: store listing (drafts, en + es)
 
@@ -1776,6 +1837,119 @@ put the translation next to the English, but every change of every app would nee
 **Proven only against a stand-in** (`tools/release/test_garmin_upload.py`, pages built from that code): all of the above.
 To be seen on the real site: that the sign-in lasts between runs, that Garmin accepts the connected browser, the app
 page's *Version update pending*, and the first real upload.
+
+## Pebble's store
+
+Sukrara's Pebble apps ([68](68-pebble.md)): the watch app, the watch face and the plugin, each a listing of its own. Checked 2026-12-26 by reading
+only: Pebble's guides, the source of its `pebble` tool, public workflows and their runs, the store's public API. **In the store since
+26 December 2026**, unlisted at first: [Sukrara](https://apps.repebble.com/82b7883a21334dfd97676ab9), [Sukrara Hills](https://apps.repebble.com/4155651f8f7548f58abec041),
+[Sukrara Tilt](https://apps.repebble.com/f951f6054eff4a75be236f81), [Sukrara glucose](https://apps.repebble.com/17d235db86ed48f78eadaf36).
+
+- Free, **no review**: a version is live at once. Pebble can take an app down later. No rule about health apps ([policies](https://developer.repebble.com/legal/program-policies/)).
+- One language (English), one listing for every watch. Only the newest version is given out, so each has to keep every watch.
+- What is published stays public: a [daily archive](https://appstore-api.repebble.com/) of the store goes to archive.org.
+
+### GitHub publishes, without a password
+
+**Yes, the store takes GitHub's own word for who is asking** (OpenID Connect, "trusted publishing"). Pebble's guides don't say it, they only name a
+token that lives an hour; the proof is outside them:
+
+| | |
+|---|---|
+| The tool | `publish.py` asks GitHub for the identity when no token is given, made out to `https://appstore-api.repebble.com` ([pebble-tool #92](https://github.com/coredevices/pebble-tool/pull/92), by Pebble's founder, 27 October): "The App Store API accepts these tokens from workflows registered as trusted publishers" |
+| Pebble itself | [its own apps](https://github.com/coredevices/pebble-apps/blob/main/.github/workflows/publish.yml) go out this way at every push; [the run of 26 December](https://github.com/coredevices/pebble-apps/actions/runs/51879577983) put Timer 1.2.10 in the store |
+| Others | [lslt 0.9.0](https://github.com/smndhm/watchfaces/actions/runs/51846876044) (25 December: `200`, `"success": true`, and the public listing shows it with the same time), [QuickBus 0.2.0](https://github.com/jsrijith/quickbus/actions/runs/46831936476). The file the store gives out for QuickBus is its GitHub release's, byte for byte |
+| Where it is linked | the dashboard, *Settings › Publish from GitHub Actions*: repository, workflow file, branch ([#92](https://github.com/coredevices/pebble-tool/pull/92), [one maker's notes](https://github.com/seqian/pebble-clickup-plugin#releases)). Some write of it as a setting of the app: not seen, it is behind the sign-in |
+| Not linked | `401 {"error":"Unauthorized"}`, on the first question already ([a run](https://github.com/arfct/arcminute-watchface/actions/runs/46550491827)). Nothing is changed by it |
+| A run that a tag or a release starts | refused: the entry names a branch ([one maker](https://github.com/Marrrrtthias/brebble-bring-for-pebble/pull/32), [another](https://github.com/HakierGrzonzo/pebbenote#readme)). Started on `main` it works |
+| A job with an `environment:` | nobody was seen to succeed with one. It takes the branch's place in what GitHub says of a run, so ours has none |
+| A new listing | refused with 401, one maker [writes](https://github.com/joshspicer/pebble-round-timeline/blob/main/.github/workflows/publish.yml), and Pebble's own workflow asks for it "once by hand" too: a workflow adds versions to an app that is there. **The first version is always a person's** |
+| Versions | three numbers are fine (1.2.10), each at most 255, each once |
+
+**The other way, not taken**: the *refresh token* that `pebble login` leaves, kept as a secret, from which each run makes a token for an hour. It
+[never runs out by itself](https://firebase.google.com/docs/auth/admin/manage-sessions), and whoever has it is the person at Pebble: they can publish any version of every app of
+theirs, make new ones, and read the account. GitHub's identity can add versions, from one file on one branch, for some minutes. If Pebble ever
+takes this away: the version by hand in the dashboard, from the GitHub release's file. Only if that becomes too much, the token, as a secret of a
+GitHub *environment* that only `main` may use.
+
+### How a version goes out
+
+`tools/release/release.py pebble-app …` ([DEVELOPMENT.md › Release](DEVELOPMENT.md#release)), as every app's:
+
+1. The release commit's Checks run builds the four files (job `pebble`), and GitHub signs that it did (job `pebble-release`). A `.pbw` has no
+   signature of its own.
+2. `github`: that file, checked again, on the app's own GitHub release (`pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…`).
+3. `pebble`: starts [`pebble-store.yml`](../.github/workflows/pebble-store.yml) on `main`. It takes the release's file, refuses one that GitHub
+   didn't build from that commit, sends it with the CHANGELOG entry and the screenshots, and reads the store until it gives out **that very
+   file** ([`pebble_store.py`](../tools/release/pebble_store.py)). `release.py` waits for the same.
+
+No push, tag or release ever publishes. *Actions › Pebble store › Run workflow* is a dry run unless told otherwise: everything but the sending, the
+store's answer to our identity included. Everything the store can answer is tested against a stand-in (`test_pebble_store.py`, in every Checks run).
+
+**Whoever can change `pebble-store.yml` on `main` can publish as us.** So nothing of others runs in it, and it must never be renamed or moved: the
+store knows it by its name.
+
+### The listings
+
+`apps/pebble/<app>/store`: `listing.json` and `description.txt`. `python3 tools/release/pebble_store.py check` says what is missing. A version sends its
+notes and screenshots; **name, text, category, icons and banners are changed by hand** in the dashboard, and the upload warns when the text there is another.
+
+| | |
+|---|---|
+| Names | *Sukrara* for the app, *Sukrara Hills* and *Sukrara Tilt* for the faces, *Sukrara glucose* for the plugin. No "Pebble" in a title: the [agreement](https://developer.repebble.com/legal/distribution/) (4.2) wants permission for that |
+| Category | *Health & Fitness* for the app; a face has none; a plugin's comes from its file |
+| Screenshots | GIF, which keeps moving in the store, or PNG ([Pebble's guide](https://developer.repebble.com/guides/appstore-publishing/preparing-a-submission/)); exactly the screen (144×168, 180×180, 200×228, 260×260), no watch around it, at most 5 a watch: `assets/brand/sukrara/pebble/<app>/<watch>_<name>.gif`. The listing's `screenshots` name them in the store's order; the first Pebble has a list of its own (`screenshotsOn`), since the app is one page there. The first one is the face's picture in every list and search, so it opens on its best screen |
+| How much | each picture at most 4.4 MB; and **a version sends the screenshots of all seven watches in one form with its file, which the store refuses over 4.5 MB**: `check` stops at 3.4 MB of pictures |
+| Icons | 80×80 and 144×144 for the app and the plugin. **Always ours**: the store draws one from the name when none is sent |
+| Banner | 720×320, one for each watch (`<watch>_banner.png`), one for the plugin (`banner.png`) |
+| Companion app | Sukrara for Android: name, Google Play, a 144×144 icon |
+
+**The pictures** are the watches' own screens on one made-up day, moving, and the banners carry a screen on past its watch; in the colours our
+software draws (imitating a display made yellow cream and red a dusty pink, and the listings looked like any other's). They come from
+one place, [`assets/brand/sukrara/pebble`](../assets/brand/sukrara/pebble/render.py), again after a screen changes:
+
+```sh
+python=~/.local/share/uv/tools/pebble-tool/bin/python watches=aplite,basalt,chalk,diorite,emery,flint,gabbro
+for app in app hills tilt; do
+  apps/pebble/build.sh $app --screens
+  for script in apps/pebble/test/screens/screens.py assets/brand/sukrara/pebble/frames.py; do   # the approved screens, then the day
+    $python $script $app $watches <folder>
+  done
+done
+uv run assets/brand/sukrara/pebble/render.py <folder>
+```
+
+Then look at every one, and bring the banners to the dashboard by hand.
+
+**The other glucose listings** say what the number comes from and how it looks when old, then a line that it is no medical device; the best of them
+([Dexcom Monitor](https://apps.repebble.com/b5a5c53d284b4a3eadd902b0)) ends with where to look before treating. The liked faces open with one sentence and show the
+rest in pictures. Ours: one sentence, what you need, what it does, the permissions, what it is not. **Before they go
+out**: they say *the Pebble app, or Gravel*, true only once `pebble.json` has the Pebble app's certificate. Until then, *Gravel* alone for the app and the
+faces, since nearly everybody who reads them has Pebble's own app.
+
+### The first publication: the owner's steps
+
+Done on 26 December 2026, with version 0.2.0; the owner chose to publish before anybody had it on a wrist. For another app, the same way.
+
+| | Decide | Recommended |
+|---|---|---|
+| 1 | Which sign-in: GitHub, Google or Apple? | **GitHub.** It is public already, beside this code, so it tells nothing new, and it isn't the account of everyday life. The same one each time. (Apple hides the address, but whether Pebble's mail gets through is unknown) |
+| 2 | Which name do people see? | **`mauri.app`**, as on Garmin. It is beside every app and in the address of the maker's page. The files also carry *Maurici Abad* as author (`package.json`), as this code does |
+| 3 | May people write from the store? | **Yes.** No page shows the address: Pebble passes the message on. Answer from Sukrara's support address, since an answer shows the one it comes from (**?**) |
+| 4 | Who finds it at first? | **Unlisted**: only who has the link. *Listed* once it was installed from there and Sukrara for Android with the Pebble page is out |
+
+Then, in this order:
+1. **The owner** opens [the dashboard](https://developer.repebble.com/dashboard) in Chrome and signs in with GitHub. Everything after this can be done by an agent in that window.
+2. *Settings*: the name; then *Publish from GitHub Actions*: repository `mauriciabad/sukrara`, workflow `.github/workflows/pebble-store.yml`, branch `main`.
+3. `release.py pebble-app pebble-hills pebble-tilt pebble-plugin`: four GitHub releases with their files, and nothing in the store.
+4. *New* for each, the plugin too: the form knows the kind from the file, shows the icons only for an app and a plugin, and takes a banner for each watch. `pebble_store.py first <app>` says what goes in each field. **The owner's word before each *Submit App***: it is live at once.
+5. Their ids into `pebble.json` (`store`): the website then leads to the store instead of the files; the button of `pebble-store.yml`, dry: it has to say that the
+   store takes the identity.
+6. Install all four from their links, on a phone that never had them. Then Android's release, then *Listed*.
+
+**What Pebble learns.** Of the owner: the address and the name of the account. Of people: the Pebble app and the store know which apps are on whose
+watch, and measure a face's use (the store publishes its battery cost and time on the wrist), so with Pebble's own app its maker can know that
+somebody wears a glucose app; the values never reach it from our app or face. Gravel, or a file from GitHub, tells it less.
 
 ## Web and update channels
 

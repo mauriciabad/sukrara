@@ -213,6 +213,10 @@ interface TreatmentDao {
         to: Long,
     ): List<TreatmentEntity>
 
+    /** Changes nothing, and returns once what is being written is in: a read alone doesn't wait for it. */
+    @Query("DELETE FROM treatments WHERE 0")
+    suspend fun afterWrites()
+
     @Query("DELETE FROM treatments WHERE $RECEIVED")
     suspend fun deleteReceived(): Int
 

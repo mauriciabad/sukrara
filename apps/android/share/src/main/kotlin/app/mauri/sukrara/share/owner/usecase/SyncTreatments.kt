@@ -37,7 +37,23 @@ import java.time.Instant
  */
 class SyncTreatments(private val ctx: OwnerContext, private val repository: TreatmentsRepository) {
     /** Why a writer event wasn't merged (tests and diagnostics; never logged with its content). */
-    enum class Verdict { Accepted, Older, NotWriter, UnknownEpoch, Undecryptable, Invalid, NotCreator, OtherVersion }
+    enum class Verdict {
+        Accepted,
+        Older,
+        NotWriter,
+        UnknownEpoch,
+        Undecryptable,
+        Invalid,
+        NotCreator,
+        OtherVersion,
+
+        /** The log couldn't take it, and hasn't got it (a full disk). */
+        NotKept,
+        ;
+
+        /** What the writer logged isn't in the log, and could be: this phone can't read it yet, or couldn't keep it. */
+        val isMissing get() = this == UnknownEpoch || this == Undecryptable || this == OtherVersion || this == NotKept
+    }
 
     /** [newer]: with [Verdict.OtherVersion], whether the writer's entry is of a newer version (this phone updates). */
     data class Received(val verdict: Verdict, val echo: SignedEvent? = null, val newer: Boolean? = null)
@@ -105,7 +121,10 @@ class SyncTreatments(private val ctx: OwnerContext, private val repository: Trea
                 receivedAt = Instant.ofEpochSecond(now),
                 delivery = TreatmentDelivery.Delivered,
             )
-        if (!repository.upsertIfNewer(record)) return Received(Verdict.Older)
+        if (!repository.upsertIfNewer(record)) {
+            val kept = repository.get(tr.id)?.treatment?.modifiedAt
+            return Received(if (kept != null && kept >= record.treatment.modifiedAt) Verdict.Older else Verdict.NotKept)
+        }
         return Received(Verdict.Accepted, event(s, wire, now))
     }
 

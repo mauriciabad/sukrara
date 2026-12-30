@@ -34,12 +34,12 @@ struct SharingSignRow: View {
         switch sign {
         case .asks(let requests):
             PersonRow(
-                name: requests[0].name, title: Words.asks(requests),
+                name: requests[0].name, picture: requests[0].picture, title: Words.asks(requests),
                 line: requests.count == 1
                     ? Words.used(requests[0], now: now) : String(localized: "They see nothing until you allow them"))
         case .left(let left):
             PersonRow(
-                name: left[0].name, title: Words.left(left), line: Words.whatLeftMeans(left))
+                name: left[0].name, picture: left[0].picture, title: Words.left(left), line: Words.whatLeftMeans(left))
         case .lost(let names):
             Label {
                 VStack(alignment: .leading, spacing: 2) {
@@ -49,7 +49,7 @@ struct SharingSignRow: View {
             } icon: {
                 Image(systemName: "person.2.slash")
             }
-        case .broken:
+        case .broken, .older:
             Label("Nobody gets your glucose now", systemImage: "person.2.slash")
         case .elsewhere:
             Label("Another phone shares as you", systemImage: "person.2.slash")

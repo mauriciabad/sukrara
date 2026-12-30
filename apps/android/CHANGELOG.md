@@ -4,6 +4,62 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.29.2 — 2026-12-26
+
+- **The widgets show the infusion set you wear, as the app does.** A day after you logged a set change, the widgets, the notification, the
+  lock screen and the car went back to the set before (*−5d* in red beside *5d* in the app) or showed none. If your pump doesn't send its
+  boluses, the reservoir's time left was too long there too.
+
+## 0.29.1 — 2026-12-26
+
+- **Your glucose on your Pebble**: two watch faces, Hills and Tilt, a watch app with a graph, logging and alerts, and a plugin for other
+  makers' watch faces. Turn it on in Settings › Share with apps › Pebble; how to get them: sukrara.mauri.app/pebble (#423).
+- **Add by voice** (#200): the treatment form has a microphone. Say *6 rapid and 18 long-acting*: the form fills in, and you press
+  *Save*. In Spanish, Catalan or English. The first tap asks which speech recognition to use before Android asks for the microphone: the phone itself, without the internet,
+  or the phone's own speech service, such as Google's. Catalan needs Google's.
+  - It works over the lock screen too, and touch and hold Sukrara's icon › *Add by voice* opens the form already listening.
+  - Two treatments with two times stay together, each with its own: *Long · 1 h ago*.
+  - What it doesn't understand fills in nothing: you see what was heard and what to say. An amount to look at, such as one that isn't usual for you or one that may have been cut off, is marked.
+  - Paused before the second one? The form asks *Anything else?*, and what you say next goes in beside the first.
+  - An alert comes first: the microphone stops as an alert is about to sound, and a moment later you can say what you ate for it.
+- **A damaged history comes back, also when the phone is busy just then.** When your saved readings are damaged, Sukrara begins a new history
+  and brings back everything it can still read. If the phone couldn't open the damaged one at that very moment, Sukrara gave up: an empty graph,
+  though the readings were still there. Now it tries again until it is done, also after a restart. If Sukrara gave up on yours since 0.25, or
+  brought back only a part, it tries again by itself with this version, also if you follow somebody. What you deleted since stays deleted.
+- **With root, Sukrara asks once to restart System UI after this update**, for the status bar and the lock screen.
+- **A glucose from a source that sends every 5 minutes no longer goes old too soon on a Garmin watch**: with a Dexcom, a MiniMed pump or Nightscout the watch struck a good value through at 5 minutes, before the next one could arrive, and a low could leave your wrist and buzz again with the next reading. Now the phone tells the watch when its glucose turns old, so both strike it at the same moment, once the next reading is overdue (7 to 8 minutes). On other watch faces, where nothing says how old a glucose is, it leaves within a minute of going old even when Garmin Connect loses Sukrara's messages; until now it could stay there until it was 10 minutes old, or be gone for hours. A Libre 3 sends every minute, and nothing changes with it. It needs the new version of Sukrara on the phone and on the watch; until you have both, the watch goes on as before ([#418](https://github.com/mauriciabad/sukrara/issues/418)).
+
+## 0.28.6 — 2026-12-26
+
+- **Alerts reach a Pebble.** With Pebble's app, Gravel, microPebble or Gadgetbridge on the phone, Settings › Alerts now suggests *Separate alert
+  notifications*, without which a watch gets hardly any of Sukrara's alerts. With it on, the watch buzzes once for each ring and not every time the
+  glucose moves, a repeat always buzzes, and you can mute with one press: *Mute 30 min* or *Mute 1 h* (#417).
+- **An alert no longer stays silent because another app beeped.** While you dictate to an app or talk to an assistant, Android keeps every
+  notification's sound back, and Sukrara sounds the alert itself. It could take the other app's beep for the alert and stay silent. That could
+  happen to an alert at notification volume: the first one after Sukrara had started, or any whose sound you had picked in Android's settings (#431).
+
+## 0.28.5 — 2026-12-26
+
+- **A very low after a gap no longer leaves the phone dark.** When a very low was the first reading after a gap (*No data*), or came in the same moment as
+  another alert, now and then the phone only rang for a few seconds and its screen stayed dark, without the page that shows the alarm. That came
+  only when it rang again, 5 minutes later. With *Separate alert notifications* on, any
+  alert could go this way, and nothing of it was left on the phone until it rang again. Now an alert stays up, whatever else comes or ends in that
+  moment (#427).
+- **No false *No data* for someone you have just let in.** Their device got the oldest of your last 24 hours first, so *No data* could ring
+  there for a moment, until your glucose of now came. Your phone now sends the newest first, so it helps them with the Sukrara they have.
+- **After you scan your sensor, No data counts from the scan.** If it had already rung and you scanned the sensor again, the next one
+  could take up to an hour. Now the one on screen goes, and if no glucose comes it rings again 20 minutes after the scan, or after the
+  minutes you set (a new sensor: once its warm-up is over). Nor does it ring any more at the scan of a sensor that already runs, when
+  the one before it had ended. Whatever you had muted stays muted ([#416](https://github.com/mauriciabad/sukrara/issues/416)).
+- **Someone you allow without internet, and remove again before there is any, gets nothing.** Their access still went out hours later,
+  before the message that it ended. And **Replace this identity** without internet: cancelled, it no longer tells your followers later
+  that you stopped sharing; carried out, nothing but that still goes out of the old one.
+- **What you log during hours without internet reaches your followers.** A treatment logged, changed or deleted while your phone was offline for
+  over an hour didn't get to them until Sukrara was started again, nor did giving someone access, removing them or letting them add
+  treatments. Now it goes out as soon as there is internet.
+- **Alerts with *System sound* are heard.** If you had chosen *System sound* for your alerts, they showed and vibrated but made no sound, though
+  *Play sound* in the settings did. Now they play your phone's notification sound, or Sukrara's own if your phone has none (#433).
+
 ## 0.28.4 — 2026-12-25
 
 - **Night alerts start as a copy of your alerts by day.** Turn them on for the first time and every alert is at night as you have it by

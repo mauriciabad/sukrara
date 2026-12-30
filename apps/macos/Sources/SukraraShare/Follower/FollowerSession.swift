@@ -296,6 +296,8 @@ public struct FollowerSession: Sendable {
             default: return Outcome(.ignored("unknown-kind"))
             }
         } catch {
+            // of another version: the same event again is no more known than now (`TreatmentsRead`)
+            if error.newer != nil { seen[event.id] = nil }
             return refused(error, event.pubkey, sentAt: event.createdAt, now: now)
         }
     }

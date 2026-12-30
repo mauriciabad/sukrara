@@ -6,6 +6,7 @@ import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 import SukraraShare
+import SukraraVoice
 import SwiftUI
 
 /// Connects the windows (setup, settings, treatments) to the running app: one model per window kind over the one
@@ -423,6 +424,48 @@ final class WindowCoordinator {
     /// The status item's frame on screen (set by `AppDelegate`): Add Treatment opened from the panel opens under it.
     var statusItemFrame: () -> NSRect? = { nil }
     private let addFocus = AddTreatmentFocus()
+    /// Makes what hears a treatment said in Add Treatment; nil = this Mac or this run can't.
+    var makeListener: (() -> any SpeechListener)?
+
+    /// The open form's; a language that is being downloaded outlives its window.
+    private(set) weak var voice: TreatmentDictation?
+
+    /// The microphone of this run (nil = none), and what closes it: never the one without the other.
+    func takeMicrophone(of services: AppServices) {
+        makeListener = services.speechListener
+        services.alertSounded = { [weak self] in self?.alertSounded() }
+    }
+
+    /// An alert sounds: nobody is listened to over it.
+    func alertSounded() { voice?.interrupt() }
+
+    /// A treatment said into the form, for one opening of the window.
+    private func dictation() -> TreatmentDictation? {
+        if let voice, case .downloading = voice.state {
+            voice.close()
+            return voice
+        }
+        let voice = makeListener.map { make in
+            let chosen = store.value(MacSettings.voiceLanguage)
+            return TreatmentDictation(
+                listener: make(), language: chosen.isEmpty ? SpokenLanguage.preferred() : chosen,
+                numbers: L10n.numbers,
+                usual: { [weak self] in
+                    guard let self else { return UsualAmounts() }
+                    return self.treatments.usual(pump: self.model.logsSetChanges)
+                },
+                picked: { [weak self] in self?.store.set($0, for: MacSettings.voiceLanguage) })
+        }
+        self.voice = voice
+        return voice
+    }
+
+    /// Why there is none.
+    private var noVoice: String? {
+        guard makeListener == nil else { return nil }
+        if #available(macOS 26, *) { return L10n.t("This offline run doesn't use the microphone.") }
+        return L10n.t("Needs macOS 26")
+    }
 
     /// Add treatment: the field THE kinds' order puts first has the focus (`KindOrder` over `AppModel.kindFacts`;
     /// `answering` = the alert whose *Treatment* opened it, counted as ringing). It opens under the status item (from
@@ -471,6 +514,7 @@ final class WindowCoordinator {
                     else { return [] }
                     return PumpList.near(model.pump.boluses, t: rapid.t)
                 },
+                voice: dictation(), noVoice: noVoice,
                 save: { [weak self] entries, close in
                     guard let self else { return }
                     Task { await self.treatments.add(entries) }

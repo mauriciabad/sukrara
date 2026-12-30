@@ -32,6 +32,14 @@ interface Crypto {
     fun nsec(secret: String): String?
 
     fun secret(nsec: String): String?
+
+    /** A public key as `npub1…`. */
+    fun npub(key: String): String?
+
+    /** The key under a password, `ncryptsec1…` (NIP-49; [logN]: how long a guess takes, 18 = 1 to 3 s), and back. */
+    fun ncryptsec(secret: String, password: String, logN: Int, security: Int): String?
+
+    fun secret(ncryptsec: String, password: String): String?
 }
 
 /** What was in a gift wrap: [sender] is who sealed it, checked; the rest is the rumor's. */
@@ -97,4 +105,53 @@ class Entry(val json: String, val creator: String?, val author: String?)
 interface Network {
     /** Calls [back] whenever there is a network again, until what it returns is called. */
     fun watch(back: () -> Unit): () -> Unit
+}
+
+/**
+ * Core Bluetooth as the peripheral, in Swift: the one service of the link (PROTOCOL-v2 "Bluetooth link"), advertised without a name.
+ * What it says comes to [RadioEvents], in order, on any thread.
+ */
+interface Radio {
+    /** Opens the service and advertises it, now or as soon as Bluetooth is on and allowed; it never asks the person for it. */
+    fun open(events: RadioEvents)
+
+    /** Nothing is advertised any more, and nobody hears anything. */
+    fun close()
+
+    /** false: iOS has no room now ([RadioEvents.ready] comes once it has), or the device is gone. */
+    fun send(frame: ByteArray, to: String): Boolean
+}
+
+enum class RadioState { Unknown, On, Off, NotAsked, Refused, Unsupported }
+
+/** A part of what was written, whole when it is the only one. */
+class WritePart(val offset: Int, val bytes: ByteArray)
+
+internal sealed interface RadioEvent {
+    class State(val state: RadioState) : RadioEvent
+
+    class Listens(val device: String, val longest: Int) : RadioEvent
+
+    class Left(val device: String) : RadioEvent
+
+    class Wrote(val device: String, val longest: Int, val parts: List<WritePart>, val answer: (Boolean) -> Unit) : RadioEvent
+
+    data object Ready : RadioEvent
+}
+
+/** `device`: iOS's own id of it. `longest`: the most bytes that fit in one notification to it. */
+class RadioEvents internal constructor(private val on: (RadioEvent) -> Unit) {
+    fun state(state: RadioState) = on(RadioEvent.State(state))
+
+    /** It wants to hear what comes. */
+    fun listens(device: String, longest: Int) = on(RadioEvent.Listens(device, longest))
+
+    /** It doesn't any more, or is out of reach. */
+    fun left(device: String) = on(RadioEvent.Left(device))
+
+    /** [answer] is called once, always: whether it was taken. */
+    fun wrote(device: String, longest: Int, parts: List<WritePart>, answer: (Boolean) -> Unit) =
+        on(RadioEvent.Wrote(device, longest, parts, answer))
+
+    fun ready() = on(RadioEvent.Ready)
 }

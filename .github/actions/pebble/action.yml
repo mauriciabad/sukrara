@@ -1,0 +1,22 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# What builds a .pbw on a Linux runner: the pebble tool and its SDK, both pinned, the SDK kept between runs. For checks.yml's job
+# `pebble` and pebble-test.yml. No account, no secret.
+name: Pebble SDK on CI
+description: The pebble tool and the Pebble SDK, on the path
+runs:
+  using: composite
+  steps:
+    - name: The SDK, kept between runs
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.local/share/pebble-sdk
+        key: pebble-sdk-4.44-tool-5.5.1
+    - name: The pebble tool and its SDK
+      shell: bash
+      run: |
+        pipx install uv==0.13.17  # installed, not only run: the pebble tool calls uv itself for its SDK
+        uv tool install --python 3.13 pebble-tool==5.5.1
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        [ -d ~/.local/share/pebble-sdk/SDKs/4.44 ] || "$HOME/.local/bin/pebble" sdk install 4.44

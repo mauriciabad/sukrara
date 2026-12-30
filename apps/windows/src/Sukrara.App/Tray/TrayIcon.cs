@@ -11,8 +11,10 @@ namespace Sukrara.App;
 /// <summary>Sukrara's icon in the notification area (the Mac's status item): a picture and a tooltip, and what the person
 /// does with it. It comes back by itself when Explorer starts again, and asks for a new picture when the taskbar's size
 /// or colour changes. Its window also hears what Windows tells every app: the time, the settings, the end.</summary>
-sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
+sealed unsafe partial class TrayIcon() : NativeWindow(ClassName, 0, 0)
 {
+    const string ClassName = "app.mauri.sukrara.tray";
+
     const uint Message = Native.WM_APP + 1;
     /// <summary>Which of the program's icons it is, to Windows.</summary>
     internal const int Id = 1;
@@ -173,6 +175,26 @@ sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
         }
         return null;
     }
+
+    /// <summary>Quits the Sukrara that runs as <paramref name="process"/> in order, as its own menu does.</summary>
+    public static void Close(int process)
+    {
+        for (nint window = 0; (window = FindWindowExW(0, window, ClassName, null)) != 0;)
+        {
+            GetWindowThreadProcessId(window, out var whose);
+            if (whose == process) PostMessageW(window, Native.WM_CLOSE, 0, 0);
+        }
+    }
+
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowExW(nint parent, nint after, string className, string? name);
+
+    [LibraryImport("user32")]
+    private static partial uint GetWindowThreadProcessId(nint window, out int process);
+
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessageW(nint window, uint message, nint w, nint l);
 
     static nint MakeIcon(SKBitmap picture)
     {

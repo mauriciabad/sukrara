@@ -36,8 +36,11 @@ hand): it replaces the installed copy wherever it is and leaves one Sukrara on t
 | `SukraraShare` | protocol v2, relays, nearby (NostrSDK 0.45.2) | every transport behind a protocol |
 | `SukraraApp` | AppDelegate, `AppModel`, windows, `LaunchPlan` | MainActor by default |
 | `Sukrara` | the app executable (`main.swift` → `AppMain.run()`) | |
+| `SukraraVoice` | a treatment said into the form: the microphone and Apple's recogniser, on the device; the iPhone links it too | `SyntheticListener` in tests: made-up words |
 | `SukraraCrash` | writes down what crashed the app, from its signal handler | C: a handler may not allocate or take a lock |
 | `SukraraRestart` | the helper that starts the app again after a crash (`Contents/Helpers`, both versions) | decides by `RestartRule` (`SukraraCore`); only the installed app starts it |
+| `SukraraMCP` | what ChatGPT and Claude start to ask Sukrara (`Contents/Helpers`, both versions; docs/69) | sandboxed: the App Group alone |
+| `SukraraIntents` | the actions for Spotlight and Shortcuts, for the iPhone too | `Bundle/intents.sh` writes their metadata |
 | `SukraraWidget` | the widget extension executable | linked with `_NSExtensionMain` |
 | `sukrara-snap` | offline snapshot renderer (debug builds only) | the only snapshot path |
 | `SukraraTesting` | fakes for every protocol + `Contracts.url(_:)` | tests only |

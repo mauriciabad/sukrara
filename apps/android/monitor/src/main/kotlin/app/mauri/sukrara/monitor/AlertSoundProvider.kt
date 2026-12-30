@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.monitor.alerts.AlertNotifier
 import app.mauri.sukrara.monitor.alerts.AlertSoundFiles
 import app.mauri.sukrara.monitor.alerts.AlertSoundPicker
+import app.mauri.sukrara.monitor.alerts.openPhonesOwnSound
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
 
 /**
@@ -31,8 +32,8 @@ import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
  * (#160; the alert settings are device-protected), and otherwise the locked-boot alarm's from [LockedBootStore].
  *
  * It never blocks System UI's binder thread (#44): the sound settings are the module's cached [AlertsModule.sounds]
- * (the defaults until the store first answered), the file is a direct `R.raw` reference ([AlertSoundFiles]), and any
- * mode but `r` is refused.
+ * (the defaults until the store first answered), the file is a direct `R.raw` reference ([AlertSoundFiles]; the phone's own
+ * sound: one question to Android's settings, and to its media only where they keep no copy), and any mode but `r` is refused.
  */
 class AlertSoundProvider : ContentProvider() {
     /** Tells [app.mauri.sukrara.monitor.alerts.RingProof] that Android sounds an alert; false = it gets no sound. */
@@ -46,8 +47,6 @@ class AlertSoundProvider : ContentProvider() {
         val ctx = context ?: return null
         val kind = uri.lastPathSegment?.let(AlertKind::fromWire) ?: return null
         val module = ctx.alertsModuleNow
-        // Android sounds this alert. Not where Sukrara, which reads its own sound here too, just did (RingProof)
-        if (callingPackage == ANDROIDS_PLAYER && !asked(kind)) return null
         val sounds =
             module?.sounds?.value
                 ?: if (!ctx.userUnlocked) {
@@ -58,15 +57,21 @@ class AlertSoundProvider : ContentProvider() {
                     SoundSettings()
                 }
         val picker = module?.soundPicker ?: AlertSoundPicker()
-        // a file that can't be opened falls back to the system sound, never to silence
-        return open(ctx, picker.pick(kind, sounds, System.currentTimeMillis())) ?: open(ctx, AlertSoundPicker.SYSTEM)
+        // one that can't be opened, or a phone that has none, falls back to Sukrara's own sound for the alert, never to silence
+        val file =
+            open(ctx, picker.pick(kind, sounds, System.currentTimeMillis())) ?: open(ctx, AlertSoundPicker.first(kind)) ?: return null
+        // Android sounds this alert: said only with the sound in hand, or nobody would sound it (RingProof). And not where Sukrara, which
+        // reads its own sound here too, just did
+        if (callingPackage != ANDROIDS_PLAYER || asked(kind)) return file
+        file.close()
+        return null
     }
 
     private fun open(ctx: Context, name: String): AssetFileDescriptor? =
         if (name == AlertSoundPicker.SYSTEM) {
-            ctx.contentResolver.openAssetFileDescriptor(Settings.System.DEFAULT_NOTIFICATION_URI, "r")
+            openPhonesOwnSound(ctx, Settings.System.DEFAULT_NOTIFICATION_URI)
         } else {
-            AlertSoundFiles.of(name)?.let { ctx.resources.openRawResourceFd(it) }
+            AlertSoundFiles.of(name)?.let { runCatching { ctx.resources.openRawResourceFd(it) }.getOrNull() }
         }
 
     override fun getType(uri: Uri) = "audio/ogg"
@@ -105,8 +110,8 @@ class AlertSoundProvider : ContentProvider() {
          * Who plays the notifications' sounds (AOSP `NotificationPlayer`), so that its request means "it sounds now": System UI, under
          * this name on every phone, and Android vouches for a caller's name. Anybody may open an alert's sound: a sound picker for its
          * preview, an app that reads the other apps' notifications, Android's system process that looks at it. Taken for Android's,
-         * that would keep an alert silent. A phone that plays them in another package just never asks ([RingProof] then goes by the
-         * sounds that start).
+         * that would keep an alert silent. On a phone that plays them in another package, or without asking anew, every alert would sound
+         * twice, Android's and some 2 s later Sukrara's (`RingProof`). None is known; Android 13 to 17 all do it like this.
          */
         const val ANDROIDS_PLAYER = "com.android.systemui"
     }

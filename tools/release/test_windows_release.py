@@ -84,12 +84,31 @@ class Checks(unittest.TestCase):
 
     def test_a_package_says_what_it_is(self):
         manifest = wr.read(wr.ROOT, wr.MANIFEST)
-        # the repository's own has no name of the Store's, and gets its version from the build
-        self.assertEqual(len(wr.manifest_problems(manifest, "0.2.0", "x64")), 3)
-        said = '<Identity Name="12345MauriciAbad.Sukrara" Publisher="CN=A" Version="0.2.0.0" ProcessorArchitecture="arm64" />'
-        self.assertEqual(wr.manifest_problems(said, "0.2.0", "arm64"), [])
-        self.assertEqual(wr.manifest_problems(said, "0.2.0", "x64"), ["it says ProcessorArchitecture = arm64, not x64"])
-        self.assertEqual(len(wr.manifest_problems("", "0.2.0", "x64")), 3)
+        family = wr.constant(wr.read(wr.ROOT, wr.IDS_SOURCE), "PackageFamily")
+        problems = lambda text, arch="arm64": wr.manifest_problems(text, "0.2.0", arch, family)
+        # the repository's own only gets its version and processor from the build
+        self.assertEqual([p.split(" = ")[0] for p in problems(manifest)], ["it says Version", "it says ProcessorArchitecture"])
+        said = manifest.replace('Version="0.0.0.0"', 'Version="1.2.0.0" ProcessorArchitecture="arm64"')
+        self.assertEqual(problems(said), [])
+        self.assertEqual(problems(said, "x64"), ["it says ProcessorArchitecture = arm64, not x64"])
+        self.assertEqual(len(problems(said.replace("CN=2", "CN=3"))), 1)  # somebody else's, to Windows
+        # the build put the project's own Windows in, or the Store may close a Sukrara that watches
+        self.assertEqual(len(problems(said.replace("10.0.26100.0", "10.0.17763.0"))), 1)
+        self.assertEqual(len(problems(said.replace(">defer<", ">allow<"))), 1)
+        self.assertEqual(len(problems("")), 5)
+
+    def test_the_stores_version_is_one_ahead(self):
+        # it takes none that begins with 0, and they stay in order when ours becomes 1
+        self.assertEqual([wr.store_version(v) for v in ("0.1.0", "0.12.3", "1.0.0")], ["1.1.0.0", "1.12.3.0", "2.0.0.0"])
+
+    def test_what_is_uploaded_has_both_processors(self):
+        with tempfile.TemporaryDirectory() as out:
+            packages = [os.path.join(out, "Sukrara-0.2.0-%s.msix" % a) for a in wr.ARCHS]
+            for path in packages:
+                wr.write(path, "x")
+            wr.one_upload(packages, os.path.join(out, "all.msixupload"))
+            with zipfile.ZipFile(os.path.join(out, "all.msixupload")) as z:
+                self.assertEqual(z.namelist(), ["Sukrara-0.2.0-x64.msix", "Sukrara-0.2.0-arm64.msix"])
 
     def test_the_debug_types_come_from_the_sources(self):
         types = wr.debug_types(wr.ROOT)
@@ -245,10 +264,25 @@ class Logic(unittest.TestCase):
         jdk = {"url": pathlib.Path(there).as_uri(), "sha256": wr.sha256(there)}
         wr.fetch_jdk(out, jdk)
         self.assertEqual(wr.read("", out), "a JDK")
-        wr.write(there, "another")
-        with self.assertRaisesRegex(wr.Refused, "another checksum"):
-            wr.fetch_jdk(out, jdk)
+        waited = []
+        wr.write(there, "<html>try later</html>")
+        with self.assertRaisesRegex(wr.Refused, "another checksum(.|\n)*no zip, an error page(.|\n)*22 bytes(.|\n)*<html>try later"):
+            wr.fetch_jdk(out, jdk, waited.append)
+        self.assertEqual(waited, list(wr.JDK_AGAIN))
         self.assertFalse(os.path.exists(out))
+        with zipfile.ZipFile(there, "w") as z:
+            z.writestr("bin/java.exe", "somebody else's")
+        with self.assertRaisesRegex(wr.Refused, "A WHOLE ZIP, BUT ANOTHER ONE"):
+            wr.fetch_jdk(out, jdk, waited.append)
+        self.assertFalse(os.path.exists(out))
+        os.remove(there)
+        with self.assertRaisesRegex(wr.Refused, "no file: "):
+            wr.fetch_jdk(out, jdk, waited.append)
+        # it comes right at the third try
+        waited.clear()
+        wr.write(there, "<html>try later</html>")
+        wr.fetch_jdk(out, jdk, lambda s: (waited.append(s), len(waited) == 2 and wr.write(there, "a JDK")))
+        self.assertEqual((wr.read("", out), waited), ("a JDK", list(wr.JDK_AGAIN[:2])))
         self.assertTrue(wr.JDK["url"].startswith("https://") and re.fullmatch("[0-9a-f]{64}", wr.JDK["sha256"]))
 
     def test_a_name_that_only_sounds_made_up_is_the_logics_own(self):

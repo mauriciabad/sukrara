@@ -35,4 +35,9 @@ public struct TreatmentLog: Sendable, Codable, Hashable {
     public var live: [Treatment] {
         entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) }
     }
+
+    /// The deleted ones, in the same order: only these say that an entry went, never that it isn't in `live`.
+    public var deleted: [Treatment] {
+        entries.values.filter(\.del).sorted { ($0.t, $0.id) < ($1.t, $1.id) }
+    }
 }

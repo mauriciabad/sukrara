@@ -4,27 +4,15 @@
 package app.mauri.sukrara.integrations.garmin
 
 import app.mauri.sukrara.core.data.settings.SchemaSettings
-import app.mauri.sukrara.core.data.settings.SurfaceSettings
-import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
-import app.mauri.sukrara.core.model.GlucoseUnit
-import app.mauri.sukrara.core.model.KindFacts
-import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.graph.CardWords
-import app.mauri.sukrara.graph.GraphConfig
-import app.mauri.sukrara.graph.GraphSettings
-import app.mauri.sukrara.graph.PumpCard
-import app.mauri.sukrara.graph.StatusBadge
 import app.mauri.sukrara.graph.WatchDisplay
-import app.mauri.sukrara.graph.stats.Bands
-import app.mauri.sukrara.graph.stats.GlucoseMetrics
-import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.localserver.HttpAnswer
 import app.mauri.sukrara.integrations.localserver.HttpRequest
@@ -43,7 +31,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -57,7 +44,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 
 /**
  * One Sukrara app on one watch as the push sees it (one Connect IQ app id: the public app or its beta). [installed]:
@@ -310,6 +296,10 @@ data class GarminLinkState(
     val fetchedBy: Map<WatchProfile, Instant> = emptyMap(),
     /** When the watch app on each watch last fetched (by the `w` its fetch sends back). */
     val appFetchedOn: Map<Long, Instant> = emptyMap(),
+    /** This phone has no key for the watch app to sign with ([WatchKey.error]): nothing logged or muted there is taken. */
+    val keyless: Boolean = false,
+    /** The last mute from a watch didn't say when it was pressed, so it wasn't done: that watch app is from before it could. */
+    val undatedMute: Boolean = false,
 ) {
     /**
      * Sukrara's apps Garmin Connect says are on a watch, in the registry's order (known with the switch off too:
@@ -357,28 +347,28 @@ data class Payloads(
  */
 class GarminLink(
     private val settings: SettingsRepository,
-    private val glucose: Flow<GlucoseState>,
-    private val treatments: TreatmentsRepository,
-    private val readings: ReadingsRepository,
+    glucose: Flow<GlucoseState>,
+    treatments: TreatmentsRepository,
+    readings: ReadingsRepository,
     private val port: ConnectIqPort,
     private val clock: Clock,
     private val io: CoroutineDispatcher,
     private val log: (String) -> Unit,
     private val fetchPort: Int = PORT,
     /** The wearer's sensor with its life (the sensor screen's dates): the face's sensor rail. */
-    private val sensor: Flow<CurrentSensor?> = flowOf(null),
+    sensor: Flow<CurrentSensor?> = flowOf(null),
     /** The phone's own treatment entry, for the app's entries. */
-    private val entries: WatchEntries = WatchEntries.None,
+    entries: WatchEntries = WatchEntries.None,
     /** The signing key; null = no writes (nothing is signed, nothing taken). */
-    private val key: WatchKey? = null,
+    key: WatchKey? = null,
     /** The alert runtime's actions, for the app's mutes; null = none taken. */
     alerts: app.mauri.sukrara.core.model.AlertControls? = null,
     /** Each watch's own display settings for the app ([WatchSettingsStore]); a watch not listed follows the app. */
-    private val watchDisplays: Flow<Map<Long, WatchDisplay>> = flowOf(emptyMap()),
+    watchDisplays: Flow<Map<Long, WatchDisplay>> = flowOf(emptyMap()),
     /** The pump hub's state: the face's and the app's active insulin and the pump's state (docs/54 P3). */
-    private val pump: Flow<PumpState> = flowOf(PumpState()),
+    pump: Flow<PumpState> = flowOf(PumpState()),
     /** The card's words in the phone's language, for the pump's state (null = none: no pump on the watch). */
-    private val words: () -> CardWords? = { null },
+    words: () -> CardWords? = { null },
     /** Which of Sukrara's apps each watch had, kept over a restart; null = not kept. */
     private val memory: WatchSettingsStore? = null,
 ) {
@@ -388,6 +378,22 @@ class GarminLink(
     val on: Flow<Boolean> = settings.flow(SETTING)
 
     suspend fun setOn(on: Boolean) = settings.set(SETTING, on)
+
+    private val source =
+        WatchPayloadSource(
+            settings,
+            glucose,
+            treatments,
+            readings,
+            clock,
+            io,
+            sensor,
+            entries,
+            watchDisplays,
+            pump,
+            words,
+            hasApp = _state.map { s -> s.watches.any { it.has(GarminApp.App) == true } }.distinctUntilChanged(),
+        )
 
     @Volatile private var current: Payloads? = null
 
@@ -401,7 +407,12 @@ class GarminLink(
 
     @Volatile private var force = false
 
-    val writes = WatchWrites({ key?.get() }, entries, alerts, clock, ::trace)
+    val writes =
+        WatchWrites(key, entries, alerts, clock, ::trace, lately = source::lately) { dated ->
+            _state.update { it.copy(undatedMute = !dated) }
+        }
+
+    private val pushedKey = PushedKey(key, ::trace) { none -> _state.update { it.copy(keyless = none) } }
 
     private val server =
         LocalHttpServer(
@@ -448,7 +459,7 @@ class GarminLink(
     fun start(scope: CoroutineScope) {
         scope.keep("garmin") { on.collect { o -> _state.update { it.copy(on = o) } } }
         // the payloads, rebuilt on every change of what they carry
-        val payloads = payloads().shareIn(scope, SharingStarted.Eagerly, 1)
+        val payloads = source.payloads().shareIn(scope, SharingStarted.Eagerly, 1)
         scope.keep("garmin") { payloads.collect { current = it } }
         // Garmin Connect, checked every minute
         scope.keep("garmin") {
@@ -517,124 +528,6 @@ class GarminLink(
             }
         }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun payloads(): Flow<Payloads> {
-        val unit = settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of)
-        val bands =
-            combine(
-                GraphSettings.Bands.map(settings::flow),
-            ) { v -> v.map(Double::toInt).let { Bands(it[0], it[1], it[2], it[3], it[4], it[5]) } }
-        val hours = settings.flow(SurfaceSettings.CountdownHours).map { it.toInt() }
-        val graph = GraphSettings.config(settings).distinctUntilChanged()
-        val own = watchDisplays.distinctUntilChanged()
-        // today's readings (for time in range) and the last month's treatments (the app's usual amounts), the windows
-        // moving on every 10 min
-        val since = ticks(TEN_MIN)
-        val today = since.flatMapLatest { readings.window(startOfDay(it)) }
-        val entries = since.flatMapLatest { treatments.since(it - Duration.ofDays(WatchPayload.LOG_DAYS + 1)) }
-        // the app's report numbers: only while a watch has the app, every 10 min (they move slowly; a month of readings)
-        val hasApp = _state.map { s -> s.watches.any { it.has(GarminApp.App) == true } }.distinctUntilChanged()
-        val metrics =
-            combine(hasApp, graph, own) { a, g, w -> Triple(a, g, w) }.flatMapLatest { (a, g, w) ->
-                if (!a) flowOf(emptyMap()) else ticks(TEN_MIN).map { withContext(io) { metrics(g, w.values, it) } }
-            }
-        return combine(
-            combine(glucose, entries, sensor) { g, t, life -> Triple(g, t, life) },
-            combine(unit, bands, hours) { u, b, h -> Triple(u, b, h) },
-            today,
-            combine(graph, own, metrics, this.entries.open, pump) { g, w, m, o, ps -> Display(g, w, m, o, ps) },
-        ) { (g, t, life), (u, b, h), day, d ->
-            // THE kinds' order from the phone's own facts at this moment (a reading, a ring, a pen read's entry rebuild it)
-            val kinds = if (d.open) runCatching { this.entries.facts() }.getOrDefault(KindFacts.NONE) else KindFacts.NONE
-            val quiet = if (d.open) runCatching { this.entries.quiet() }.getOrDefault(WatchQuiet.NONE) else WatchQuiet.NONE
-            build(g, t, u, b, h, day.map { it.toPoint() }, life, d, kinds, quiet)
-        }.distinctUntilChanged(::same)
-    }
-
-    private fun ticks(every: Duration): Flow<Instant> =
-        flow {
-            while (true) {
-                emit(clock.now())
-                delay(every.toMillis())
-            }
-        }
-
-    /** The settings the app's payloads are built from: the app's [graph], each watch's [own], the [metrics], [open]. */
-    private data class Display(
-        val graph: GraphConfig,
-        val own: Map<Long, WatchDisplay>,
-        val metrics: Map<Long, GlucoseMetrics>,
-        val open: Boolean,
-        val pump: PumpState = PumpState(),
-    )
-
-    private suspend fun metrics(
-        g: GraphConfig,
-        watches: Collection<WatchDisplay>,
-        at: Instant,
-    ): Map<Long, GlucoseMetrics> {
-        val windows = WatchPayload.windows(g, watches)
-        val nowS = at.epochSecond
-        val points = readings.range(at - Duration.ofSeconds(windows.max()), at.plusSeconds(1)).map { it.toPoint() }
-        return windows.associateWith { w -> GlucoseMetrics.of(points, nowS - w, nowS, g.bands.sane()) }
-    }
-
-    private fun build(
-        g: GlucoseState,
-        t: List<Treatment>,
-        unit: GlucoseUnit,
-        bands: Bands,
-        hours: Int,
-        day: List<app.mauri.sukrara.graph.stats.GlucosePoint>,
-        life: CurrentSensor?,
-        d: Display,
-        kinds: KindFacts,
-        quiet: WatchQuiet,
-    ): Payloads {
-        val now = clock.now()
-        val from = startOfDay(now)
-        val end = from.atZone(clock.zone).plusDays(1).toInstant()
-        val tir = GlucoseMetrics.of(day, from.epochSecond, now.epochSecond, bands.sane()).tir
-        val share = tir.inRange.takeIf { tir.coverage >= TIR_COVERAGE }
-        // the pump as the card has it: its active insulin, its age and its state in the card's words
-        val nowS = now.epochSecond
-        val card = PumpCard.forCard(d.pump, nowS, t, d.graph.pumpParams())
-        val pump = words()?.let { w -> WatchPump.of(card, nowS, unit, w, d.graph.pump.modeNames) }
-        // the wrist's *Insulin* pill goes as the card's does: the pump corrects the high itself, or may, or insulin is stopped
-        val replaced = g.alerts.status is CardStatus.Needed && StatusBadge.shown(g.alerts.status, card, nowS) == CardStatus.None
-        val shown = if (replaced) g.copy(alerts = g.alerts.copy(status = CardStatus.None)) else g
-        val i =
-            PayloadInputs(
-                shown,
-                t,
-                now,
-                unit,
-                bands,
-                hours,
-                share,
-                end,
-                life,
-                d.graph,
-                d.metrics,
-                d.open,
-                kinds,
-                quiet = quiet,
-                pump = pump,
-            )
-        return Payloads(
-            WatchProfile.entries.associateWith { WatchPayload.of(it, i) },
-            d.own.mapValues { (_, own) -> WatchPayload.of(WatchProfile.App, i.copy(watch = own)) },
-            g.alerts.wristAgain,
-        )
-    }
-
-    private fun startOfDay(at: Instant): Instant =
-        at
-            .atZone(clock.zone)
-            .toLocalDate()
-            .atStartOfDay(clock.zone)
-            .toInstant()
-
     /**
      * Sends each app its payload from [p] on every connected watch, retrying the ones that failed until a newer payload
      * comes (an app that got this one isn't sent it again). An app whose messages are [AppLink.stuck] gets one try every
@@ -647,7 +540,7 @@ class GarminLink(
     private suspend fun push(p: Payloads) {
         var wait = RETRY_FIRST_MS
         val done = HashSet<Pair<Long, String>>()
-        val secret = p[WatchProfile.App]?.let { key?.get()?.let(WatchKey::hex) }
+        val secret = p[WatchProfile.App]?.let { pushedKey.hex() }
         while (true) {
             val devices = port.devices()
             recall()
@@ -910,7 +803,6 @@ class GarminLink(
         val SETTING = SchemaSettings.bool("apps.garmin", default = true)
 
         private const val CHECK_MS = 60_000L
-        private val TEN_MIN: Duration = Duration.ofMinutes(10)
 
         /** A reading changes the payload in steps (the hub, then today's readings): one message once it settles. */
         const val SETTLE_MS = 3_000L

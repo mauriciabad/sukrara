@@ -29,8 +29,9 @@ object AppsSearch {
         @StringRes keywords: Int? = null,
     ) = SearchEntry(title, apps, trail, group = group, keywords = keywords, seen = seen)
 
-    val entries: List<SearchEntry> =
-        listOf(
+    /** [pebble]: this build has Share with apps › Pebble (`PebbleOffer.on`). */
+    fun entries(pebble: Boolean): List<SearchEntry> =
+        listOfNotNull(
             row(IntegrationsR.string.in_lv_title, IntegrationsR.string.in_apps_clinic_group, Seen.Wearer),
             row(IntegrationsR.string.in_tp_title, IntegrationsR.string.in_apps_clinic_group),
             row(IntegrationsR.string.in_ns_title, IntegrationsR.string.in_apps_nightscout_group, Seen.Wearer),
@@ -39,6 +40,11 @@ object AppsSearch {
                 IntegrationsR.string.in_apps_watch_group,
                 keywords = IntegrationsR.string.in_garmin_keywords,
             ),
+            row(
+                IntegrationsR.string.in_pebble_title,
+                IntegrationsR.string.in_apps_watch_group,
+                keywords = IntegrationsR.string.in_pebble_keywords,
+            ).takeIf { pebble },
             row(IntegrationsR.string.in_bc_title, IntegrationsR.string.in_apps_phone_group, Seen.Wearer),
             row(IntegrationsR.string.in_hc_title, IntegrationsR.string.in_apps_phone_group, Seen.Wearer),
             row(IntegrationsR.string.in_nsapi_title, IntegrationsR.string.in_apps_phone_group),

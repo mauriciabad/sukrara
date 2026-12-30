@@ -12,9 +12,10 @@ import androidx.room.RoomDatabase
  *
  * No migrations, ever (the owner, 2026-11-10: "no backwards compatibility for anything, databases included"): a schema
  * change bumps [version] and replaces the exported `core/data/schemas/<version>.json` (only the current one is kept);
- * a phone whose database has any other version gets a new, empty one (`DataModule.database`: destructive replace,
- * upgrade and downgrade, every table dropped). History comes back through Import history (LibreView, Tidepool or a
- * file, deduplicated), never through a migration. `DatabaseSchemaTest` and the `room-schema` check enforce it.
+ * a phone whose database has any other version gets a new one, and the other is put aside whole
+ * ([QuarantiningOpenHelperFactory]): the tables whose columns are still the same come out of it like out of a damaged one.
+ * The rest of the history comes back through Import history (LibreView, Tidepool or a file, deduplicated), never through a
+ * migration. `DatabaseSchemaTest` and the `room-schema` check enforce it.
  */
 @Database(
     entities = [

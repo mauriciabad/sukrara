@@ -4,19 +4,19 @@
 import Toybox.Lang;
 
 // What Sukrara's alert runtime rings on the phone, as the watch apps take it (contracts/watchface/payload `ring`, README
-// "On the watch"): the payload's ring items while its reading is fresh (or the item is no_data), and which of them are
+// "On the watch"): the payload's ring items until its reading is old (or the item is no_data), and which of them are
 // new since the kinds an app last announced. Sukrara decides what rings; the watch only says it again, on the wrist.
 (:background)
 module Ring {
-    // the ring items at the watch time [now] ([skew]: the phone's clock ahead of the watch's): none once the reading has
-    // aged past fresh, except no_data (README: the phone's next message says what rings)
+    // the ring items at the watch time [now] ([skew]: the phone's clock ahead of the watch's): none once the reading is
+    // old (SukraraFace.oldAt), except no_data (README: the phone's next message says what rings)
     function now(p as Dictionary?, now as Number, skew as Number) as Array<Dictionary> {
         var out = [] as Array<Dictionary>;
         if (p == null || !(p.get("ring") instanceof Array)) {
             return out;
         }
         var g = p.get("g");
-        var fresh = g instanceof Dictionary && now + skew - (g.get("t") as Number) <= SukraraFace.STRUCK_S;
+        var fresh = g instanceof Dictionary && now + skew < SukraraFace.oldAt(g);
         var items = p.get("ring") as Array;
         for (var i = 0; i < items.size(); i++) {
             var it = items[i];

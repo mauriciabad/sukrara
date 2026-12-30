@@ -31,6 +31,7 @@ channels, and the paths whose changes concern it.
 | `garmin-app` | Sukrara watch app | `apps/garmin/app/manifest.xml` | `garmin-app-v…` | same |
 | `garmin-field` | Sukrara data field | `apps/garmin/field/manifest.xml` | `garmin-field-v…` | same |
 | `face-sdk` | SukraraFace barrel | `apps/garmin/sdk/manifest.xml` (5.0.0) | `face-sdk-v…` | GitHub |
+| `pebble-app`, `pebble-hills`, `pebble-tilt`, `pebble-plugin` | Sukrara's Pebble apps (#423), none out yet | the app's `package.json` | `pebble-app-v…`, `pebble-hills-v…`, `pebble-tilt-v…`, `pebble-plugin-v…` | GitHub `.pbw`, Pebble's store ([20](20-publishing.md#pebbles-store)) |
 
 - **Android keeps the plain `v` tags.** Every installed GitHub build up to 0.17.1 looks for updates in the `v…` tags
   only (`Releases.compare` reads `android-v0.18.0` as version 0, older than anything) and downloads
@@ -73,7 +74,8 @@ kind: fix          # fix → patch, feature → minor
 `tools/release/release.py` without apps lists, per app, its pending change files and the next version.
 `release.py android mac` releases those apps (`android=0.18.0` overrides a version; `--from <step>` resumes from
 `gate` on with the checked-out commit's versions, the release commit or a later one: the `version` step consumes the
-change files, so it is never re-run; `--skip <store step>` leaves out a store, e.g. `--skip play` while a Play review or
+change files, so it is never re-run; `--until gate` builds and tests everything here and stops before anything is
+public; `--skip <store step>` leaves out a store, e.g. `--skip play` while a Play review or
 appeal is pending, and the summary says how to run it later with `--from`):
 
 - **preconditions**: per app a change file, a version above its current one and no tag yet, and its channels' needs

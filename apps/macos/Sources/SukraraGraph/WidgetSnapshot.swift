@@ -77,4 +77,76 @@ extension WidgetSnapshot {
         s.config.marks = config.marks.withoutTimes()
         return s
     }
+
+    /// The same card as one place shows it: what was chosen there, over the app's settings.
+    public func with(_ place: PlaceOverrides) -> WidgetSnapshot {
+        var s = self
+        s.config.hours = place.hours ?? config.hours
+        s.config.metricsShown = place.slots ?? config.metricsShown
+        s.config.ringRange = place.ringRange ?? config.ringRange
+        s.config.side = place.side ?? config.side
+        s.config.sensorTime = place.sensor ?? config.sensorTime
+        return s
+    }
+
+    /// The same card for a glance from the driver's seat or from the bed (CarPlay, StandBy, the Live Activity where it is small):
+    /// the value, its arrow, its time, the graph's line and two metrics at most. What can't be read from there, or acted on
+    /// while driving, isn't on it: as on Android Auto's cover (`GlucoseCover.style`). The range's word stays: at night StandBy
+    /// is all red.
+    public func atAGlance() -> WidgetSnapshot {
+        var s = self
+        s.data.marks = []
+        s.data.alerts = .none
+        s.config.metricsShown = min(config.metricsShown, 2)
+        s.config.lines = []
+        (s.config.side, s.config.sensorTime, s.config.lastOn, s.config.ringMarks) = (false, false, false, false)
+        (s.config.iobGraph, s.config.pumpLine) = (false, false)
+        (s.config.setTime, s.config.reservoir, s.config.battery) = (false, false, false)
+        return s
+    }
+
+    /// The same card for a graph with only a thumb's width beside the value (the Lock Screen's wide widget): the line alone, for
+    /// treatments lay over each other there and the % column took a fifth of it.
+    public func besideValue() -> WidgetSnapshot {
+        var s = self
+        s.data.marks = []
+        (s.config.side, s.config.sensorTime) = (false, false)
+        return s
+    }
+
+    /// The same card without its rings while there is no value: on a small one the words that say so, beside a ring, were too
+    /// small to read. `data` = the card's at that moment.
+    public func ringless(if isSmall: Bool, at data: CardData) -> WidgetSnapshot {
+        guard isSmall, !GlucoseCard.face(data, unit: unit, surface: .widgetValue).shown else { return self }
+        var s = self
+        s.config.metricsShown = 0
+        return s
+    }
+
+    /// What one line of plain text says at `date` (`GlanceLine`).
+    public func line(at date: Date) -> GlanceLine { GlanceLine(data(at: date), unit: unit) }
+}
+
+/// The glucose where a place takes one line of plain text and nothing can be struck through (the iPhone's line over the
+/// clock): an old value says that it was. `at` = the reading's time, which goes with every value.
+public enum GlanceLine: Equatable, Sendable {
+    case now(value: String, arrow: String?, at: Date)
+    case was(value: String, at: Date)
+    /// `since` nil: none ever came.
+    case noReading(since: Date?)
+    case warmingUp, ended
+
+    init(_ data: CardData, unit: GlucoseUnit) {
+        let look = GlucoseCard.face(data, unit: unit, surface: .widgetValue)
+        let at = data.latest.map { Date(timeIntervalSince1970: $0.t) }
+        switch look.state {
+        case .value:
+            guard let value = look.text, let at else { self = .noReading(since: at); return }
+            self = look.strike ? .was(value: value, at: at) : .now(value: value, arrow: look.arrowText, at: at)
+        case .noReadings: self = .noReading(since: at)
+        case .none: self = .noReading(since: nil)
+        case .warmingUp: self = .warmingUp
+        case .ended: self = .ended
+        }
+    }
 }

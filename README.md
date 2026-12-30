@@ -14,7 +14,8 @@
 
 Sukrara shows your continuous glucose monitor (CGM) readings live on your **Android phone**, at a glance: in the status
 bar, home screen widgets, lock screen and notifications, so you rarely need to open the app, and on your **Garmin
-watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. It reads a **FreeStyle Libre 3** straight from the sensor, [other
+watch**: watch faces (Sukrara Aura so far, and any Connect IQ face can read Sukrara's glucose), a watch app you log from and a data field for workouts. Or on your **Pebble**, any of them: two watch
+faces, a watch app you log from and a plugin for other makers' faces. It reads a **FreeStyle Libre 3** straight from the sensor, [other
 sensors](#compatible-cgm-sensors) directly or through Juggluco, and shows your **insulin pump**
 beside it: a MiniMed 780G, any pump AAPS, Loop or Trio runs, or an Omnipod 5, not yet tried with a real one ([which pumps](#insulin-pumps)). It only
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
@@ -200,9 +201,13 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   pump, on the pump's own arrows as it shows them).
 - Unacknowledged very lows can alert the people who follow you.
 - Quick actions in notifications: Treatment, Remind less, Mute (15 min to 2 h, or a length you type).
-- On a Garmin watch with the Sukrara watch app: the alert on your wrist with the same three actions when it rings on
-  your locked phone (never twice with the phone in your hand, nor again once you've seen it), and Mute all alerts from
+- On a Garmin watch with the Sukrara watch app: the alert on your wrist when it rings on your locked phone (never
+  twice with the phone in your hand, nor again once you've seen it). Its actions and *Mute alerts* are [Planned]: no Sukrara for
+  Android out so far takes them from
   the watch.
+- On a Pebble: alerts that ring on your locked phone, from Sukrara's watch face or app where one is open (it vibrates and says why), else
+  as a notification with *Mute 30 min* and *Mute 1 h*. If you want, the phone opens Sukrara on the watch for an alert, it keeps vibrating, or it
+  vibrates in Quiet Time too: all off at first.
 - [Planned]: Predictions, more and cooler sound packs...
 
 ### Ready in a few steps
@@ -215,6 +220,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   Mac asks only where the glucose comes from: names come from the source.
 - One person, one link: a device follows a Sukrara or reads another source, never both. Picking another source while
   following asks first; leaving asks which settings and history the device keeps, and the wearer is told.
+- On the Mac, ChatGPT, Claude and other AI apps can ask for the glucose, a summary of the night or the last 90 days, and what was logged. They only read, and only once connected in Settings › Assistants. Shortcuts, and Spotlight from macOS 26, answer the same questions on the Mac itself.
 - Sukrara for Mac and for Windows open again by themselves after a crash, and say when it stopped and whether alerts may have been missed.
 - A feature you use that Android or macOS blocks (a missing permission, a login item waiting for you) never fails
   silently: home or the menu bar panel says so, with Allow and Turn off.
@@ -230,15 +236,18 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   - Each pen has its picture, in the model and colour you choose, so you can tell the rapid one from the long-acting one.
 - Quick actions in notifications.
 - Quick log pop-up by tapping the widget, the notification, an alert's Treatment or the Quick Settings tile.
+- Say it (Android, Mac): the form's microphone fills in what you took, in Spanish, Catalan or English, and you press Save.
 - Set when it happened in the same pop-up: 5 to 30 min ago with one more tap, or any past day and its time.
 - Add logs from the Sukrara companion apps.
 - Your last 24 h of logs on the home screen, and a Treatments page with 31 days: each treatment with its chart marker,
   the glucose and trend when you logged it, and a mark only when it isn't in LibreView yet. Tap a treatment to
   edit it or add a note (pen doses too) in a sheet; swipe it away to delete, with Undo.
-- From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual amounts
-  a tap away, hold START to log, Undo for 10 s. With the phone out of reach the watch keeps the entry and sends it,
-  with its own time, when the phone is back.
-- [Planned]: MCP for AI assistants, voice assistants...
+- [Planned]: From a Garmin watch with the Sukrara watch app: rapid or long insulin or carbs in a few presses, your usual
+  amounts a tap away. No Sukrara for Android out so far takes them, so log on the phone. One that does gets each from the watch,
+  with its own time, when the phone is back; until then the app says what waits and since when, to send now or undo.
+- From a Pebble with the Sukrara watch app: rapid or long-acting insulin or carbs with the buttons, hold to log, Undo for 10 s. With the phone
+  out of reach the watch keeps the entry, says it isn't logged yet, and sends it once the app is open near the phone.
+- [Planned]: Logging through voice assistants and AI apps...
 
 ### Glucose always at a glance
 
@@ -263,7 +272,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   does: follows a phone by invite or Bluetooth nearby, or reads LibreLinkUp, Dexcom Share, Nightscout, MiniMed CareLink or Juggluco on the home
   network by itself; the same alarms and sounds, a very low until you answer; treatments, the glucose report, the pump. It opens again by itself
   after a crash or a hang, and says when it may have stopped. A PC that sleeps, is off or waits for you to sign in alerts nobody. No source has
-  been tried with a real account on Windows yet. Its widgets are for the Microsoft Store's version, in preparation.
+  been tried with a real account on Windows yet. The version from the Microsoft Store also has widgets for Windows' Widgets board.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
   Forerunner 570, Descent Mk3i 43 mm …), with four fields of your choice: time in range, your last treatment or anything the watch
   has (steps, heart rate, weather, sleep, training…).
@@ -278,6 +287,14 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   version, never an old value as current, the unit and LO / HI, typed fields; its own releases, `face-sdk-v<version>`
   with `SukraraFace-<version>.barrel`) and its JSON
   Schema (the developer page: sukrara.mauri.app/developers/garmin-faces/, with a sample face in `apps/garmin/sample`).
+- Watch faces for Pebble, for every model, round ones and those without colour too: Sukrara Hills, your last three hours as a landscape with
+  the sun at the latest reading, and Sukrara Tilt, your glucose in the largest digits with a line that leans with its trend. A range is
+  said by its word, its shape and its colour. Dark in Quiet Time.
+- Sukrara, the watch app for Pebble: your glucose with a graph of 3 to 24 hours, time in range, average glucose, GMI and variability over 1 to
+  30 days, logging, alerts and mute; one page (glucose, trend, graph) on the first Pebble and Pebble Steel. The watch faces and the app can't go online: they talk only
+  to Sukrara, through [Gravel](https://f-droid.org/packages/com.anopticlabs.gravel/) or Pebble's own app ([which does what](https://sukrara.mauri.app/pebble/#which-phone-app)).
+- Sukrara's plugin for Pebble's own app: your glucose with its trend and its time on other makers' watch faces that show readings from plugins.
+  Off until you connect it and Sukrara asks you.
 - Getting the Garmin apps going from the phone: a setup step when Garmin Connect is on the phone (what each app gives,
   sending on or off, each one's Connect IQ store link), and a home tip with *Turn on* when a watch has
   one of Sukrara's apps but sending is off.
@@ -293,7 +310,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,
   an amount of insulin, a name or a serial number. If Sukrara ever can't open, a page says so, says not to rely on it,
   and keeps trying in the background.
-- [Planned]: Home Assistant, Pebble...
+- [Planned]: Home Assistant...
 
 ### Data analysis and reports
 
@@ -376,7 +393,33 @@ Sukrara reads and shows a pump; it never controls one. What you'll see, pump by 
 
 Downloads are on [GitHub releases](https://github.com/mauriciabad/sukrara/releases); Android also on
 [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara). What Sukrara keeps and what it
-sends where: the [privacy policy](https://sukrara.mauri.app/privacy). Sukrara for iPhone is in development.
+sends where: the [privacy policy](https://sukrara.mauri.app/privacy).
+
+### iPhone · TestFlight
+
+**Testing by invitation only** on iOS 26.1 or later. Sukrara reads a FreeStyle Libre 3 directly, including while locked.
+Allow alarms and choose *Ring Like an Alarm* for lows and turn on *High* in the silent mode settings. With your permission,
+Sukrara sends readings and confirmed doses to LibreView. No Apple Watch app, Apple Health, NFC pen reader or glucose questions
+for Siri in this build. A sensor started with Libre by Abbott 1.4 or later can't be taken over yet.
+
+While Sukrara reads the sensor, the Libre app gets no readings and gives no alarms. A whole night with the iPhone locked
+is unproven. Keep an independent second alarm. Turn off automatic updates in TestFlight and open Sukrara after every update
+before expecting alarms. Each build expires 90 days after upload.
+
+<div lang="es">
+
+**Pruebas solo por invitación** en iOS 26.1 o posterior. Sukrara lee el FreeStyle Libre 3 directamente, incluso con el
+iPhone bloqueado. Permite las alarmas y elige que las bajas y las altas suenen también en silencio. Con tu permiso envía
+lecturas y dosis confirmadas a LibreView. Esta versión no incluye app para Apple Watch, Salud de Apple, lectura de plumas
+por NFC ni consultas de glucosa a Siri. Aún no puede leer sensores iniciados con Libre by Abbott 1.4 o posterior.
+
+Mientras Sukrara lee el sensor, la app de Libre no recibe lecturas ni emite alarmas. No se ha probado una noche entera
+con el iPhone bloqueado. Mantén una segunda alarma independiente. Desactiva las actualizaciones automáticas en TestFlight.
+Después de cada actualización, no sonará ninguna alarma hasta que abras Sukrara. Cada versión caduca a los 90 días de subirla.
+
+</div>
+
+### Android
 
 Android comes in two versions, the same app with the same key (installs over each other, keeping the data): the
 **GitHub version** (GitHub releases, Obtainium), which **can update itself once you turn it on** (opt-in, so the
@@ -407,7 +450,8 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
   bar (no Dock icon). Or with Homebrew: `brew install --cask mauriciabad/tap/sukrara`. Either way Sukrara then
   updates itself (the cask says `auto_updates`, so `brew upgrade` leaves it to the app; `brew upgrade --greedy` still
   works).
-- **Windows** (Windows 10 1809+ and 11): from [its page](https://sukrara.mauri.app/windows/), once its first version is there:
+- **Windows** (Windows 10 1809+ and 11): from the [Microsoft Store](https://apps.microsoft.com/detail/9PN0TSV57CZR) on Windows 11 24H2 or newer, which also updates it; or, on any of them,
+  from [its page](https://sukrara.mauri.app/windows/):
   `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon. It needs no administrator. It has no certificate
   that Windows knows, so Windows asks first; the page says what to press, and what it does. Sukrara then updates itself: once a day it looks for
   a new version, signed by Sukrara and checked before it installs, and asks before it restarts for it
@@ -437,7 +481,7 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
 ```
 apps/
   android/       Sukrara for Android (Kotlin, Compose; Gradle root)               → apps/android/README.md
-  ios/           Sukrara for iPhone (Swift 6, SwiftUI), in development: nobody can install it yet
+  ios/           Sukrara for iPhone (Swift 6, SwiftUI), in private TestFlight testing
   macos/         Sukrara for Mac (Swift 6, SwiftPM; menu bar app + widget)         → apps/macos/README.md
   windows/       Sukrara for Windows (C#, WinUI 3, over Android's Kotlin in a process of its own) → apps/windows/README.md
   garmin/        Sukrara on Garmin (Monkey C, Connect IQ): the faces, the app, the field → apps/garmin/README.md

@@ -60,6 +60,11 @@ enum AlertLog {
         "Update: \(files) saved \(files == 1 ? "file" : "files") couldn't be read, kept beside the history"
     }
 
+    /// #426: saved files that can't be read for some minutes, or since the start before. No names: the log goes in reports.
+    static func unread(_ files: Int) -> String {
+        "\(files) saved \(files == 1 ? "file" : "files") can't be read: what comes now is kept beside \(files == 1 ? "it" : "them")"
+    }
+
     /// #39: the wearer's very low nobody answered there showed here: "Very low: no response on the wearer's phone".
     static func escalated(_ kind: AlertKind) -> String {
         "\(kind.headline(treated: 0)): no response on the wearer's phone"

@@ -5,8 +5,10 @@
 """Tests for the release command's pure parts, the registry and the change files: python3 tools/release/test_release.py
 (no network, no keys)."""
 import base64
+import contextlib
 import datetime
 import glob
+import io
 import json
 import os
 import re
@@ -15,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import appcast  # noqa: E402
@@ -105,13 +108,17 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(versions.read_version(BY_ID["face-sdk"], barrel), "5.0.0")
         self.assertIn('version="5.0.1">', versions.with_version(BY_ID["face-sdk"], barrel, "5.0.1"))
         self.assertEqual(versions.with_version(BY_ID["android"], "0.17.1\n", "0.18.0"), "0.18.0\n")
+        package = '{\n  "name": "x",\n  "version": "0.1.0",\n  "pebble": {\n    "version": "3"\n  }\n}\n'
+        self.assertEqual(versions.read_version(BY_ID["pebble-app"], package), "0.1.0")
+        self.assertEqual(versions.with_version(BY_ID["pebble-app"], package, "0.2.0"), package.replace("0.1.0", "0.2.0"))
 
 
 class RegistryTest(unittest.TestCase):
     """contracts/apps/apps.json against the repository: every file it names, tags, Latest, the Garmin entries."""
 
     def test_every_app_and_its_files(self):
-        self.assertEqual([a["id"] for a in APPS], ["android", "iphone", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk"])
+        self.assertEqual([a["id"] for a in APPS], ["android", "iphone", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk",
+                                                  "pebble-app", "pebble-hills", "pebble-tilt", "pebble-plugin"])
         garmin = release.garmin_apps(REGISTRY)
         for a in APPS:
             versions.read_version(a, read(a["version"]))  # a version every source has
@@ -131,7 +138,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_the_iphone_app_waits_for_its_first_release(self):
         iphone = BY_ID["iphone"]
-        self.assertEqual(iphone["channels"], [])
+        self.assertEqual(iphone["channels"], ["testflight"])
         with self.assertRaisesRegex(ValueError, "iphone isn't released yet"):
             release.plan(APPS, {"iphone": "0.0.1"}, {"changes/a.md": {"apps": ["iphone"], "kind": "feature", "body": "- x"}},
                          {"iphone": None})
@@ -911,6 +918,28 @@ class StepsTest(unittest.TestCase):
             release.RELEASE_CHECKS.pop()
 
 
+class UntilTest(unittest.TestCase):
+    """--until: everything up to that step, nothing after it."""
+
+    def ran(self, *args):
+        steps = []
+        fakes = {m: (lambda step: lambda rel: steps.append(step))(st) for st, m in release.STEP_METHODS.items()}
+        fakes["resume_check"] = lambda rel: None
+        with mock.patch.multiple(release.Release, **fakes), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(release.main(list(args)), 0)
+        return steps
+
+    def test_nothing_public_after_the_gate(self):
+        self.assertEqual(self.ran("android", "--from", "gate", "--until", "gate"), ["gate"])
+
+    def test_without_it_every_step(self):
+        self.assertEqual(self.ran("android", "--from", "gate"), release.STEPS[2:])
+
+    def test_a_step_before_the_start_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.ran("android", "--from", "github", "--until", "gate")
+
+
 class CheckoutTest(unittest.TestCase):
     """Any clean checkout whose HEAD is origin/next releases: agents run release.py from their worktrees."""
 
@@ -1021,7 +1050,7 @@ class WindowsFilesTest(unittest.TestCase):
 
 
 class OwnJobsTest(unittest.TestCase):
-    """A release waits for its own jobs: the Windows ones hold up nobody else's, and Windows' own needs every one."""
+    """A release waits for its own jobs: those of Windows, the iPhone and Pebble hold up nobody else's, and their own needs every one."""
     NAMES = ["changes", "rules", "android", "mac", "windows", "windows-logic", "windows-logic-tests", "windows-release", "website"]
 
     def jobs(self, **ends):
@@ -1060,7 +1089,8 @@ class OwnJobsTest(unittest.TestCase):
 
     def test_the_real_gate_names_every_job(self):
         names = release.gate_needs(read(".github/workflows/checks.yml"))
-        self.assertTrue({"changes", "android", "mac", "website"} | set(release.WINDOWS_JOBS) <= set(names))
+        own = {j for jobs in release.OWN_JOBS.values() for j in jobs}
+        self.assertTrue({"changes", "android", "mac", "website", "garmin"} | own <= set(names))
         with self.assertRaisesRegex(ValueError, "no gate"):
             release.gate_needs("jobs:\n  android:\n    needs: [changes]\n")
 
@@ -1084,6 +1114,23 @@ class OwnJobsTest(unittest.TestCase):
         # red for a reason of its own
         red[names.index("android")]["conclusion"] = "failure"
         self.assertEqual(self.state({"mac": "1.0.0"}, failed, red), "failure (u)")
+
+
+    def test_the_iphone_and_pebble_hold_up_only_their_own(self):
+        names = release.gate_needs(read(".github/workflows/checks.yml"))
+        failed = {"status": "completed", "conclusion": "failure"}
+
+        def with_red(*red):
+            return [{"name": n, "status": "completed", "conclusion": "failure" if n in red else "success"} for n in names]
+        three = {"android": "1.0.0", "mac": "1.0.0", "windows": "0.1.0"}
+        self.assertEqual(release.idle_jobs(three), ("iphone", "pebble", "pebble-release"))
+        self.assertEqual(release.idle_jobs({"iphone": "1.0.0", "pebble-hills": "1.0.0", "windows": "1.0.0"}), ())
+        self.assertEqual(self.state(three, failed, with_red("iphone", "pebble")), "success")
+        for app, job in (("pebble-app", "pebble"), ("pebble-tilt", "pebble-release"), ("iphone", "iphone")):
+            self.assertEqual(self.state(dict(three, **{app: "1.0.0"}), failed, with_red(job)), "failure (u)", app)
+        # what the released apps and their watches need still counts
+        for job in ("android", "android-lint", "mac", "windows-logic", "garmin", "rules", "website"):
+            self.assertEqual(self.state(three, failed, with_red("iphone", job)), "failure (u)", job)
 
 
 class DraftTest(unittest.TestCase):

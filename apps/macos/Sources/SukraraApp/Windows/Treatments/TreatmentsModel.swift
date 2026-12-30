@@ -44,6 +44,18 @@ public final class TreatmentsModel {
     }
 
     public private(set) var rows: [Row]
+
+    /// The amounts logged in the last 30 days, which a spoken one is held against (`TreatmentSentence`). Who uses a pump
+    /// takes no long-acting insulin, so *6 unidades* can't be that.
+    func usual(pump: Bool, now: Date = .now) -> UsualAmounts {
+        let from = Int64(now.timeIntervalSince1970) - 30 * 86_400
+        func amounts(_ kind: Treatment.Kind) -> [Double] {
+            rows.map(\.treatment).filter { $0.k == kind && $0.t >= from }.map(\.a)
+        }
+        return UsualAmounts(
+            rapid: amounts(.rapid), long: amounts(.long), carbs: amounts(.carbs), takesLong: !pump)
+    }
+
     /// Counts changes of the clock's look (24-hour time, time zone): the rows' times are drawn again.
     public var clockStyle = 0
     /// What the toast offers to take back, and when the offer ends.
@@ -77,18 +89,9 @@ public final class TreatmentsModel {
         self.now = now
     }
 
-    /// How close in time a typed insulin entry and a pen entry of the same kind are taken for the same injection.
-    public static let penWindow: Int64 = 45 * 60
-
-    /// Every pen entry that an insulin in `entries` could be: of its kind and within `penWindow` of it, oldest first. Add
-    /// Treatment names them all before it saves: which one was typed again only the person knows (#389).
+    /// Every pen entry that an insulin in `entries` could be (`Treatment.penDuplicates`).
     public func penDuplicates(of entries: [Treatment]) -> [Treatment] {
-        rows.map(\.treatment)
-            .filter { pen in
-                pen.fromPen && !pen.del
-                    && entries.contains { $0.k == pen.k && abs($0.t - pen.t) <= Self.penWindow }
-            }
-            .sorted { $0.t < $1.t }
+        Treatment.penDuplicates(of: entries.map { ($0.k, $0.t) }, in: rows.map(\.treatment))
     }
 
     /// This Mac wrote the entry: it has a delivery state (the runtime keeps one for every entry this Mac sent; they

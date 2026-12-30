@@ -50,6 +50,7 @@ _Avoid_: tight range (fine in help, search and the report)
 
 **Extremely high** · Extremadamente alta:
 The highest range, above *very high*.
+On a watch, where the whole word doesn't fit: *Extrem. alta*.
 _Avoid_: urgent high · alta urgente
 
 **Time in range** · Tiempo en rango:
@@ -174,6 +175,14 @@ símbolo, leyenda
 **Treatment** · Tratamiento:
 Something a person took and logged: rapid insulin, long-acting insulin or carbs; a note counts too.
 _Avoid_: event, entry · evento, entrada, anotación
+
+**Add by voice** · Añadir por voz:
+Saying a treatment: the microphone of the treatment form fills it in, and *Save* is a press. Its button to begin is *Speak* · *Hablar*; on the Mac it has macOS's own names: *Start Dictation*, *Stop Dictation* · *Iniciar dictado*, *Detener dictado*.
+_Avoid_: dictate, listen · dictar, escuchar
+
+**Speech recognition** · Reconocimiento de voz:
+What turns what somebody says into words: the phone's own, or the service it uses for every app, by its name (*Google*).
+_Avoid_: who hears you · quién te oye
 
 **Rapid insulin** · Insulina rápida:
 Insulin for meals and corrections. Short: **rapid** · **rápida**.
@@ -390,8 +399,19 @@ To save history or settings as a file.
 To send your data to a service such as LibreView or Nightscout, by itself.
 _Avoid_: sync, publish · sincronizar, publicar
 
+**Take over the upload** · Tomar el relevo:
+To upload to LibreView instead of the device that does it now, which then stops. For a sensor it is *take over the sensor*.
+_Avoid_: replace, switch · reemplazar, sustituir
+
+**Earlier glucose** · Glucosa anterior:
+Glucose this device has and doesn't upload by itself, because another phone or app may have sent it already.
+_Avoid_: backlog, missing data · atrasada, pendiente
+
 **Share with apps** · Compartir con apps:
 To give your glucose to other apps, watches and services.
+
+**Apple Health** · Salud de Apple:
+Where an iPhone keeps a person's health data, for the apps they allow. Its app is *Health* · *Salud*.
 
 **Broadcasts to apps** · Difusión a apps:
 Sending each reading to the apps on this phone that ask for it.
@@ -555,7 +575,7 @@ _Avoid_: silence, quiet, snooze · posponer, activar de nuevo
 **Automatic mute** · Silencio automático:
 Sukrara muting an alert by itself when you have already acted or glucose is already on its way back: *Mute highs after
 insulin* · *Silenciar altas tras la insulina*.
-_Avoid_: **quiet time**, **quiet rule** · silencios, **regla de silencio**
+_Avoid_: quiet time, **quiet rule** · silencios, **regla de silencio**
 
 **Snooze** · Posponer:
 To bring a reminder back later. Never for a glucose alert.
@@ -607,6 +627,12 @@ iOS's own name for what an app keeps on the iPhone's Lock Screen (*pantalla bloq
 now with its graph. iOS ends it after 8 hours. It isn't a widget: those the person places, and they stay. *Dynamic Island* is the
 same in Spanish.
 _Avoid_: live widget, live notification · widget en vivo, actividad en vivo
+
+**StandBy** · En reposo:
+iOS's own name for what an iPhone shows while it charges on its side: two small widgets, or the Live Activity over the whole screen; all red in the dark.
+
+**CarPlay's Dashboard** · Panel de CarPlay:
+Apple's name for the car screen's page with the map, the music and the Live Activity.
 
 **Focus** · Concentración, **Silent mode** · Modo silencio:
 Apple's names for what keeps an iPhone or a Mac quiet: a Focus is chosen by name (*Sleep*), silent mode is the iPhone's switch or button.
@@ -672,6 +698,14 @@ The coloured shape behind the glucose in the menu bar.
 Sukrara saying the glucose and its trend.
 _Avoid_: speak · anunciar, hablar
 
+**Assistant** · Asistente:
+What answers a question asked in one's own words, or does what it is told: Siri, Gemini, ChatGPT, Claude.
+_Avoid_: bot, agent · bot, agente
+
+**AI app** · App de IA:
+An app whose assistant is a language model: ChatGPT, Claude. What it reads goes to the company behind it.
+_Avoid_: chatbot, LLM · chatbot, LLM
+
 **Watch face** · Esfera:
 The watch's main screen. Sukrara's is *Sukrara Aura*.
 _Avoid_: · pantalla del reloj, carátula
@@ -687,7 +721,7 @@ One number a person picks for the watch face.
 Sukrara's glucose on a Garmin activity screen.
 
 **Watch app** · App de reloj:
-Sukrara's app on a Garmin watch, where you log and answer alerts.
+Sukrara's app on a Garmin watch or a Pebble, where you log and answer alerts.
 _Avoid_: device app
 
 **Glance** · Mini widget:
@@ -696,6 +730,13 @@ _Avoid_: · **vistazo**
 
 **Complication** · Complicación:
 A value Sukrara lends to other watch faces.
+
+**Plugin** · Plugin:
+Sukrara's part inside the Pebble app that gives your glucose to other makers' watch faces.
+_Avoid_: extension, add-on · extensión, complemento
+
+**Quiet Time** · Quiet Time:
+A Pebble's own do not disturb, by the name the watch gives it, in both languages.
 
 ## Settings
 
@@ -792,8 +833,20 @@ _Avoid_: restore · restaurar, reiniciar
 To bring a backup back.
 _Avoid_: recover · recuperar
 
+**Connect** · Conectar:
+To let another app or service talk to Sukrara, after it was set up there. *Disconnect* · *Desconectar* ends it at once.
+_Avoid_: link, pair · vincular, emparejar
+
 **Undo** · Deshacer:
-To take back what was just done.
+To take back what was just done, also what still waits for the phone.
+
+**Not logged yet** · Aún sin registrar:
+What was logged on a watch and waits there for the phone; in a line *5g not logged yet* · *5g sin registrar*. Likewise *Not muted yet* · *Aún sin
+silenciar*, *Not undone yet* · *Aún sin deshacer*, *Not sent yet* · *Aún sin enviar*. What won't get into the log by itself is **Not logged** · No registrado.
+_Avoid_: pending, queued, saved on the watch · pendiente, en cola
+
+**Send now** · Enviar ahora:
+To try at once what waits for the phone.
 
 **Forget** · Olvidar:
 To drop a sensor, a pen, a watch or a site from this device.

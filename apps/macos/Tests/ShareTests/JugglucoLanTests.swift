@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import Network
 import SukraraCore
 import SukraraShare
 import SukraraTesting
@@ -205,6 +206,59 @@ import Testing
         let s = await wait(source) { $0.state == .unauthorized(Self.phone) }
         #expect(s?.monitoring == false)
         await source.set(nil)
+    }
+
+    /// Once refused it isn't sent again by itself, and Juggluco is looked for on.
+    @Test(arguments: ["", phone]) func aRefusedSecretIsNotSentAgain(_ address: String) async {
+        let http = Self.network(clock.now, secret: "right")
+        let looks = Mutex(0)
+        let place = Mutex(Self.mac)
+        let source = JugglucoLanSource(
+            http: http, store: InMemoryReadingsStore(), clock: clock, interfaces: { place.withLock { $0 } },
+            // it looks four times in a row, then waits
+            sleep: { _ in
+                if looks.withLock({
+                    $0 += 1; return $0 % 4 == 0
+                }) {
+                    try await Task.sleep(for: .seconds(3600))
+                }
+            })
+        func sent() -> Int { http.requests.filter { !$0.headers.isEmpty }.count }
+        func looked(_ times: Int) async -> Bool {
+            for _ in 0..<1500 where looks.withLock({ $0 }) < times { try? await Task.sleep(for: .milliseconds(10)) }
+            return looks.withLock { $0 } == times
+        }
+        await source.set(LanConfig(address: address, secret: "wrong"))
+        #expect(await looked(4))
+        #expect(sent() == 1)
+        #expect(await wait(source) { $0.state == .unauthorized(Self.phone) } != nil)
+        // looking again by itself isn't the person asking
+        await source.retry()
+        #expect(await looked(8))
+        #expect(sent() == 1)
+        await source.sendsSecretAgain()
+        await source.retry()
+        #expect(await looked(12))
+        #expect(sent() == 2)
+        // another network: it may be theirs there
+        place.withLock { $0 = [LanInterface(address: LanAddress("192.168.1.11")!, netmask: $0[0].netmask)] }
+        await source.retry()
+        #expect(await looked(16))
+        #expect(sent() == 3)
+        await source.set(LanConfig(address: address, secret: "right"))
+        #expect(await wait(source) { $0.state == .connected(Self.phone) } != nil)
+        await source.set(nil)
+    }
+
+    /// A redirect is the answer, never another request.
+    @Test func redirectsAreNotFollowed() async throws {
+        let server = try await Redirecting.start()
+        defer { server.listener.cancel() }
+        let http = URLSessionLanHTTP()
+        let url = URL(string: "http://127.0.0.1:\(server.port)/api/v1/entries.json")!
+        #expect(try await http.get(url, headers: ["api-secret": "a"], timeout: 5).status == 302)
+        #expect(try await http.lines(url, headers: ["api-secret": "a"]).status == 302)
+        #expect(server.asked.withLock { $0 } == ["/api/v1/entries.json", "/api/v1/entries.json"])
     }
 
     @Test func nothingAnsweringIsNotFound() async {
@@ -476,5 +530,42 @@ import Testing
         #expect(asked[1] < asked[0])  // on from where it stopped, not from the top
         _ = try #require(await wait(source) { $0.fill == .fills && $0.bringingBackTo == nil })
         await source.set(nil)
+    }
+}
+
+/// Answers every request with a redirect to another path of its own, and writes down what was asked for.
+private final class Redirecting: Sendable {
+    let listener: NWListener
+    let asked = Mutex<[String]>([])
+    var port: UInt16 { listener.port?.rawValue ?? 0 }
+
+    private init(_ listener: NWListener) { self.listener = listener }
+
+    static func start() async throws -> Redirecting {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        let server = Redirecting(try NWListener(using: parameters))
+        let queue = DispatchQueue(label: "redirecting")
+        server.listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, _, _ in
+                let line = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ").dropFirst().first
+                server.asked.withLock { $0.append(String(line ?? "")) }
+                let answer = "HTTP/1.1 302 Found\r\nLocation: /else\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                connection.send(content: Data(answer.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        await withCheckedContinuation { (ready: CheckedContinuation<Void, Never>) in
+            server.listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready, .failed:
+                    server.listener.stateUpdateHandler = nil
+                    ready.resume()
+                default: break
+                }
+            }
+            server.listener.start(queue: queue)
+        }
+        return server
     }
 }

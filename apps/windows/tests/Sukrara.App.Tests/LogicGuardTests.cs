@@ -553,6 +553,8 @@ public sealed class LogicGuardTests
             Assert.True(SpinWait.SpinUntil(() => !LogicRig.Runs(rig.Started[0]), 2000));
             // a PC that comes back without Sukrara must not look as if someone were monitoring
             Assert.True(rig.Center.Scheduled.ContainsKey(LastWord.Id));
+            // and whoever closed it for an update can still leave the update's notice (DesktopApp.InstallerCloses)
+            Assert.NotNull(UpdateNotice.For(rig.Model, rig.Center));
         });
 
     /// <summary>Whatever ends Sukrara, nothing of the logic goes on without it: Windows closes the job's handle with the

@@ -59,6 +59,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var patient: String
     /// Their name as CareLink says it ("" = the account's own glucose, or not known).
     public var name: String
+    /// The first name alone, for what is said aloud: never a surname. nil = not known.
+    public var firstName: String?
     /// It reads now (signed in and MiniMed the source).
     public var running: Bool
     /// The last call's outcome (nil = nothing asked yet, or off).
@@ -72,8 +74,14 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     public var monitoring: Bool
     /// This Mac's own treatment log (live entries, oldest first).
     public var treatments: [Treatment]
+    /// Those of the log that were deleted. Only this says it, never that one isn't in `treatments` any more.
+    public var deleted: [Treatment] = []
     /// The pump's manual boluses and meals (read-only, D4), oldest first.
     public var fromPump: [CareLinkTreatment]
+    /// The same as a log others follow, those that went as deleted ones (`CareLinkState.pumpLog`).
+    public var pumpLog: [Treatment] = []
+    /// From when to when CareLink's answers spoke for them without a hole (`CareLinkState.spokenFor`); nil = not yet.
+    public var treatmentsRead: ClosedRange<Date>?
     public var lastAnswer: Date?
     /// The sensor CareLink says (its end and state; nil = unknown).
     public var sensor: CareLinkSensor?
@@ -84,6 +92,8 @@ public struct CareLinkSnapshot: Sendable, Equatable {
     /// answer that had one, so the app feeds each once.
     public var pump: PumpUpdate?
     public var pumpSeq: Int
+    /// The pump's own clock as CareLink last placed it (nil = not known): seconds to add to its times, and until when that held.
+    public var clock: CareLinkAnchor?
     /// The Keychain won't give the account now (locked, access denied): not a refused password. It is read again by itself
     /// and on Try Again.
     public var keychainUnreadable = false
@@ -244,6 +254,8 @@ public actor CareLinkSource: CareLinkSourcing {
     private var damaged = false
     /// The one refresh under way: every caller waits for it (a second refresh would reuse the rotated token).
     private var refreshing: Task<Session, Never>?
+    /// The token on the last question for a report.
+    private var reported: String?
 
     private var holding: Bool { holdUntil.map { clock.now < $0 } ?? false }
 
@@ -253,7 +265,8 @@ public actor CareLinkSource: CareLinkSourcing {
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.http = http
-        self.accountFile = JSONFileStore(url: directory.appending(path: "reads.json", directoryHint: .notDirectory))
+        self.accountFile = JSONFileStore(
+            url: directory.appending(path: "reads.json", directoryHint: .notDirectory), clock: clock)
         self.secrets = secrets
         self.kept = kept
         self.clock = clock
@@ -559,13 +572,18 @@ public actor CareLinkSource: CareLinkSourcing {
             var snap = current
             snap.whose = ""
             snap.patient = ""
-            snap.name = ""
+            (snap.name, snap.firstName) = ("", nil)
             snap.treatments = []
+            snap.deleted = []
             snap.fromPump = []
+            snap.pumpLog = []
+            snap.treatmentsRead = nil
             snap.sensor = nil
             snap.readings = []
             current = snap
         }
+        // the person's own word: what the file had doesn't come back, if it couldn't be read until now
+        await accountFile.remove()
         await saveReads()
         // the config stays: a new sign-in reads on at once
         var snap = current
@@ -662,6 +680,7 @@ public actor CareLinkSource: CareLinkSourcing {
         guard histories.key == whose else { return true }
         var snap = current
         snap.treatments = s.live
+        snap.deleted = s.deleted
         publish(snap)
         return true
     }
@@ -724,7 +743,7 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     /// The patient part of a `whose` ("" = the account's own).
-    static func patient(of whose: String) -> String {
+    public static func patient(of whose: String) -> String {
         let parts = whose.split(separator: "/", maxSplits: 1).map(String.init)
         guard parts.count == 2, parts[0] != parts[1] else { return "" }
         return parts[1]
@@ -785,9 +804,9 @@ public actor CareLinkSource: CareLinkSourcing {
             histories.read(whose, history)
             KeptHistory.reading(KeptHistory.id(.miniMed, whose), in: kept)
             if var log = histories[whose]?.log, log.name.isEmpty,
-                let name = reads.patients.first(where: { $0.username == config.patient })?.name
+                let person = reads.patients.first(where: { $0.username == config.patient })
             {
-                log.name = name
+                (log.name, log.firstName) = (person.name, person.firstName)
                 histories.setLog(log, of: whose)
             }
             if reads.whose != whose {
@@ -802,16 +821,44 @@ public actor CareLinkSource: CareLinkSourcing {
     }
 
     private static func fill(_ snap: inout CareLinkSnapshot, _ log: CareLinkState) {
-        snap.name = log.name
+        (snap.name, snap.firstName) = (log.name, log.firstName)
         snap.sensor = log.sensor
         snap.treatments = log.live
+        snap.deleted = log.deleted
+        snap.clock = log.clocks?.anchors.last
         snap.fromPump = log.pumpEntries
+        snap.pumpLog = log.pumpLog
+        snap.treatmentsRead = read(log)
+    }
+
+    private static func read(_ log: CareLinkState) -> ClosedRange<Date>? {
+        log.spokenFor.map {
+            Date(
+                timeIntervalSince1970: TimeInterval($0.lowerBound))...Date(
+                    timeIntervalSince1970: TimeInterval($0.upperBound))
+        }
     }
 
     /// `whose` history: open already in this run, else its folder's.
     private func opened(_ whose: String) async -> OpenHistory<CareLinkState> {
         if let history = histories[whose] { return history }
         return await .open(KeptHistory.id(.miniMed, whose), new: CareLinkState(whose: whose), in: kept, clock: clock)
+    }
+
+    /// Whom it reads, or the log of `whose`'s history, couldn't be read when it was opened: once it can be, it and the one of since
+    /// are one.
+    private func lookAgain(_ whose: String) async {
+        if let was = await accountFile.back() {
+            reads = .joined(was, reads)
+            await accountFile.taken()
+        }
+        guard let file = histories[whose]?.file, let kept = await file.back() else { return }
+        histories.join(kept, of: whose)
+        await file.taken()
+        guard histories.key == whose, let log = histories[whose]?.log else { return }
+        var snap = current
+        Self.fill(&snap, log)
+        publish(snap)
     }
 
     /// Whoever was read stays in their folder, listed from now on.
@@ -886,6 +933,7 @@ public actor CareLinkSource: CareLinkSourcing {
 
     /// One round: a working token, a care partner's links now and then, then display/message.
     private func cycle(_ config: CareLinkConfig, gen: Int) async -> Cycle {
+        await lookAgain(histories.key)
         let first = await session(gen: gen)
         guard case .ready(let a) = first else { return Self.failed(first) }
         var patient: String?
@@ -930,8 +978,8 @@ public actor CareLinkSource: CareLinkSourcing {
             guard gen == generation, let now = histories[whose]?.log else { return Cycle(outcome: .ok) }
             s = now
             if let sensor = d.sensor { s.sensor = sensor }
-            // the pump's entries mirror the answer where it speaks: a stamp CareLink rewrote never leaves a copy
-            s.fromPump = CareLink.reconcile(s.fromPump, d, keepFrom: .min).kept
+            s.mirror(d, at: clock.now)
+            s.spoke(for: d.covers, upload: d.lastUpload)
             // the pump's data for the hub; her boluses' details point at the treatments the log keeps
             let (u, memory) = CareLinkPumpMap.update(d, memory: s.pumpMemory ?? CareLinkPumpMemory())
             s.pumpMemory = memory
@@ -949,8 +997,8 @@ public actor CareLinkSource: CareLinkSourcing {
                 pumpUpdate = u
             }
             s.clocks = d.clocks
-            if let patient, let n = reads.patients.first(where: { $0.username == patient })?.name, !n.isEmpty {
-                s.name = n
+            if let patient, let n = reads.patients.first(where: { $0.username == patient }), !n.name.isEmpty {
+                (s.name, s.firstName) = (n.name, n.firstName)
             }
             histories.setLog(s, of: whose)
             try? await history.file.save(s)
@@ -960,8 +1008,11 @@ public actor CareLinkSource: CareLinkSourcing {
         var snap = current
         snap.readings = day
         snap.sensor = s.sensor
+        snap.clock = s.clocks?.anchors.last
         snap.fromPump = s.pumpEntries
-        snap.name = s.name
+        snap.pumpLog = s.pumpLog
+        snap.treatmentsRead = Self.read(s)
+        (snap.name, snap.firstName) = (s.name, s.firstName)
         snap.outcome = .ok
         snap.online = true
         online = true
@@ -1107,7 +1158,8 @@ public actor CareLinkSource: CareLinkSourcing {
     private func call(_ a: Account, gen: Int, _ make: (String) -> URLRequest) async -> (CareLinkCall, Data) {
         var r = await send(make(a.access))
         guard r.0 == .refresh else { return r }
-        switch await session(gen: gen, force: true) {
+        // a report may have had it renewed while this question was on its way
+        switch await session(gen: gen, force: saved().map { $0.access == a.access } ?? true) {
         case .ready(let fresh):
             r = await send(make(fresh.access), refreshed: true)
             if r.0 == .signedOut, var s = saved() {
@@ -1137,6 +1189,72 @@ public actor CareLinkSource: CareLinkSourcing {
             return (.network, Data())
         }
     }
+
+    // MARK: - its reports (docs/52)
+
+    /// Whether CareLink can be asked for reports now.
+    public enum ReportGate: Equatable, Sendable {
+        /// `site`: the account's own CareLink.
+        case open(site: String, isCarePartner: Bool)
+        case signedOut
+        /// It asked to wait, in seconds.
+        case busy(TimeInterval)
+        case changed
+        case noAnswer
+    }
+
+    /// The session, lent for the reports of `whose` account while that one is the source: nobody else signs in or renews its
+    /// token. `refused`: CareLink answered 401 to the last report's token, so that one is renewed, unless it was since.
+    public func reportGate(of whose: String, refused: Bool = false) async -> ReportGate {
+        guard let (gate, _) = await lent(whose, refused: refused) else { return .signedOut }
+        return gate
+    }
+
+    private func lent(_ whose: String, refused: Bool) async -> (ReportGate, Account?)? {
+        guard let config, let a = saved(), self.whose(a, config) == whose else { return nil }
+        if let holdUntil, holding { return (.busy(holdUntil.timeIntervalSince(clock.now)), nil) }
+        let s = await session(gen: generation, force: refused && a.access == reported)
+        // another account may have signed in meanwhile
+        guard let config = self.config, let now = saved(), self.whose(now, config) == whose else { return nil }
+        switch s {
+        case .ready(let a): return (.open(site: a.region.careLink, isCarePartner: a.role == .carepartner), a)
+        case .signedOut: return (.signedOut, nil)
+        case .rateLimited(let wait): return (.busy(wait ?? CareLinkPoll.rateLimitedMin), nil)
+        case .retired: return (.changed, nil)
+        case .failed: return (.noAnswer, nil)
+        }
+    }
+
+    /// One question to the report API, with this session's token on it. What it answers says nothing of the session: a refused
+    /// report never signs anybody out. While CareLink wants to be left alone it isn't asked.
+    public func report(_ request: URLRequest, of whose: String) async throws -> (
+        status: Int, body: Data, headers: [String: String]
+    ) {
+        guard let url = request.url, CareLink.hostOK(url.absoluteString), url.path.hasPrefix("/patient/") else {
+            return (404, Data(), [:])
+        }
+        let (gate, account) = await lent(whose, refused: false) ?? (.signedOut, nil)
+        switch gate {
+        case .open: break
+        case .signedOut, .changed: return (401, Data(), [:])
+        case .busy(let wait): return (429, Data(), ["retry-after": String(Int(wait.rounded(.up)))])
+        case .noAnswer: throw URLError(online ? .cannotConnectToHost : .notConnectedToInternet)
+        }
+        guard let account else { return (401, Data(), [:]) }
+        reported = account.access
+        var asked = request
+        asked.setValue("Bearer \(account.access)", forHTTPHeaderField: "Authorization")
+        return try await http.send(asked)
+    }
+
+    /// Whether `whose` own is the one that is read now; asks nobody.
+    public func reads(_ whose: String) -> Bool {
+        guard let config, let a = saved() else { return false }
+        return self.whose(a, config) == whose
+    }
+
+    /// Where the pump's stamps of `whose` were put: a report has the same ones.
+    public func reportClocks(of whose: String) -> CareLinkClocks? { histories[whose]?.log.clocks }
 
     /// A public GET's JSON object; nil with the status (nil = no answer, -1 = this Mac offline).
     private func getJSON(_ url: URL) async -> ([String: Any]?, Int?) {

@@ -218,7 +218,7 @@ module AppSpark {
         var dash = [1.5 * sc, 4.5 * sc];
         g.l([x0, yH, xNow, yH], 0x5C5C62, OP(p, hi), 1.4 * sc, dash);
         g.l([x0, yL, xNow, yL], 0x5C5C62, OP(p, lo), 1.4 * sc, dash);
-        var old = d.age >= 5;
+        var old = d.old;
         // white at 0.85 over the block, mixed here: a translucent line would show its joints
         var lcol = white ? (wi == AppMath.BLACK ? wi : mix(AppMath.INK, bg as Number, 0.85)) : old ? AppMath.DIM : AppMath.SOFT;
         var pm = -1.0; // the previous point (minutes, mg/dL); -1 none

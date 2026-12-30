@@ -1,0 +1,1 @@
+../../../macos/Sources/SukraraApp/Windows/Pump/PumpPageText.swift

@@ -4,6 +4,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using Sukrara.Core;
+using Windows.UI.StartScreen;
 
 namespace Sukrara.App;
 
@@ -26,7 +27,35 @@ static class TaskbarList
     /// <summary>Whether Windows has them, told once for each version, language and place: on some PCs something holds the files of
     /// these lists, for every program, and each try leaves a piece of one behind.</summary>
     /// <param name="told">The file that remembers it.</param>
-    public static bool SetOnce(string program, string told) => SetOnce(program, told, () => Set(program));
+    public static bool SetOnce(string program, string told) => SetOnce(
+        program, told, PackageIdentity.Distribution == Distribution.Store ? SetInPackage : () => Set(program));
+
+    /// <summary>The Microsoft Store's version: Windows starts it only as a package, never by its program's path.</summary>
+    static bool SetInPackage()
+    {
+        try
+        {
+            // off the UI thread, which mustn't be what Windows' answer waits for
+            Task.Run(async () =>
+            {
+                var list = await JumpList.LoadCurrentAsync();
+                list.Items.Clear();
+                foreach (var (title, link) in Entries)
+                {
+                    var entry = JumpListItem.CreateWithArguments(link, title);
+                    entry.Logo = new("ms-appx:///Assets/Square44x44Logo.png");
+                    list.Items.Add(entry);
+                }
+                await list.SaveAsync();
+            }).GetAwaiter().GetResult();
+            return true;
+        }
+        catch (Exception e)
+        {
+            log.Error("the taskbar button's list wasn't set", e);
+            return false;
+        }
+    }
 
     internal static bool SetOnce(string program, string told, Func<bool> set)
     {

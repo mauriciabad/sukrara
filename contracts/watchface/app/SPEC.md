@@ -24,7 +24,8 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 |---|---|---|---|
 | Glance | the Sukrara watch app (glance + app + background + 4 complications) | `S.glance` | The glance |
 | App: page 1 (the widget), page 2 (numbers) | same | `S.appA`, `S.appNums` | The app |
-| One list (log kinds + mute), amount, hold to log, sending, logged, queued | same | `S.actions`, `S.logAmount`, `S.logConfirm`, `S.logSending`, `S.logDone`, `S.logQueued` | Logging |
+| One list (log kinds + mute), amount, hold to log, sending, logged, not logged | same | `S.actions`, `S.logAmount`, `S.logConfirm`, `S.logSending`, `S.logDone`, `S.logLost` | Logging |
+| What waits for the phone (§6.1): page 1's line, the list's row, one of them, the list of them | same | `S.appA`, `S.actions` (`wait`), `S.waits`, `S.waitList` | — |
 | Mute: lengths, muted (undo), unmute / change time | same | `S.muteLengths`, `S.muteDone`, `S.muted` | Mute |
 | Alerts: Garmin's notification, the app's alert, remind less | same | `S.wake`, `S.alert`, `S.remindDone` | Alerts |
 | Data field: whole / half / band / quarter / cap, its own alert | a separate data-field app | `S.df1` … `S.df4small` (any class: `S.dfSlot`, §14.4), `S.dfAlert` | Data field |
@@ -35,7 +36,8 @@ every draw); never an old value as current; never colour alone; Aura's palette, 
 ## 2. The input (what the payload must give each screen)
 
 `d` in `app.js` (`data(cfg)` fills it from a made-up day; the port fills it from the payload + the watch clock):
-`g` (mg/dL; LO < 40, HI > 400), `rate` (mg/dL/min, null = no trend), `age` (min, from the reading's time), `readAt`
+`g` (mg/dL; LO < 40, HI > 400), `rate` (mg/dL/min, null = no trend), `age` (min, from the reading's time), `old` (struck: the payload's `g.old`, 5 min with a source every minute, later with a
+slower one), `readAt`
 ("20:38"), `unit`, `hist` (`{m: minutes ago, v}`: the payload's slots, every 5 min for 12 h then every 10 to 24 h
 for the app, 3 h every 5 min for the data field), `tr` (treatments in the window `{m, k: rapid / long / carbs, a}`), `pill` (Aura's: `{k, text, filled, icon}`), `clock`,
 `sensorDays`, `sensorState` (`ok` / `warmup` …, Aura's sensor states), `tir1` / `tir7` (`{pct, split}` per band: the
@@ -52,12 +54,13 @@ docs/47). No input: selecting it opens the app.
   there is one, else the second metric (dimmed). Rings carry **no period label** and a bigger number (23).
 - **Under the value**, only when needed: the reading's time when late (≥ 90 s), then Sukrara's pill, then the outbox's
   line where it fits; all in the glance's font (`FONT_GLANCE`, §14.1), the pill 1.5 caps tall. Every word of the glance
-  is in that font.
+  is in that font. ***Not logged*** (§6, the high colour) is there until the app has said it: where it doesn't fit beside them the pill gives way,
+  then the reading's time (page 1 has both), and the places rise for it. Without a value (*No reading since*, *Warming up*) only the app says it.
 - **Vertically centred** (the owner, 2026-11-23: "the metrics are not vertically centered … moved up and looks
   missaligned"): the value and its row are one block (the value's caps, 8, the row) on the content's middle, and the
   places are centred there too, the row keeping left of them; only where the row would reach under them (late and a
   pill on a narrow glance) do they rise beside the value, centred on it. No row: the value alone on the middle.
-- **States**: old (≥ 5 min) struck grey with a hollow ring for the arrow; no reading for 20 min → "No reading since" +
+- **States**: old (from the payload's `g.old`) struck grey with a hollow ring for the arrow; no reading for 20 min → "No reading since" +
   the time; warming up → the pie + "Warming up" + "Ready at …"; no message from the phone yet → "Waiting for your phone" (§4.3), on one line
   where it fits the content's width, else on two, the title's halves as the watch's strings give them (*Waiting for* /
   *your phone*; no wrapping code in the glance: its 64 KB).
@@ -69,7 +72,7 @@ On every screen a tap acts on what it lands on (a chip, a row, a button, a chevr
 BehaviorDelegate sends a tap to onSelect first, so the app tells START, whose key press comes first, from a tap).
 
 ### 4.1 Page 1: the widget (`S.appA`)
-- Top: the clock (tiny, soft). The value + arrow (Atkinson 88) between the card's first two places: right = the main
+- Top: the clock (tiny, soft), or what waits for the phone in its place (§6.1). The value + arrow (Atkinson 88) between the card's first two places: right = the main
   metric's ring (never dimmed, on the glance too: the payload's `dim` is for the places after it, as on the phone; #250);
   left = the next in the card's priority: the last treatment (§8, never dimmed; its time in xtiny) when there is one,
   else the second metric (dimmed). Rings r 25, stroke 6, no period label, number 22 (Atkinson).
@@ -125,7 +128,7 @@ say where.
 A payload of another version (docs/48 § When versions differ; `Link.update()`: this app is older, `app`, or Sukrara on
 the phone, `phone`): the app keeps its glucose alone and names the app to update, the smaller version.
 - **The app**: the waiting page's layout (§4.3) in place of the pages: the current glucose (58, its band's colour, struck
-  from 5 min, none from 20 min; no trend) where the phone's icon goes; the title *Update Sukrara on your phone* /
+  once old, none from 20 min; no trend) where the phone's icon goes; the title *Update Sukrara on your phone* /
   *Update this app* (es *Actualiza Sukrara en tu móvil* / *Actualiza esta app*); the body *This app is newer* /
   *Sukrara on your phone is newer* (es *Esta app es más nueva* / *Sukrara en tu móvil es más nueva*); **Open on phone**
   → `openWebPage`: this app's Connect IQ listing (`apps.json` `store`, `es-ES` in Spanish), or the website's Android
@@ -161,7 +164,52 @@ watch never decides it (payload `log.order`).
 - **The same kind in the last 15 min** is said first, in the high colour ("4.5u 3 min ago").
 - **Sending** (`S.logSending`) until the phone has it → **Logged** (`S.logDone`): check, "Logged 4.5u rapid", the quiet
   line, *Undo* for 10 s (START; a ring counts down).
-- **Phone out of reach** (`S.logQueued`): OPEN (§11.1).
+- **Phone out of reach**: *Not logged yet* (§6.1), after 8 s without an answer or at once when Garmin has no phone; by itself it closes to page 1 after 10 s,
+  where the line is.
+- **The phone's question** (*Already logged by your pen?*) about an entry it got while nobody looked, or one left with BACK: the
+  glance says *The phone has a question*, and the app asks it when it opens on page 1, until it is answered (after an alert that
+  rings; never over what a notification's action or the Log complication opened it for).
+- **Not logged** (`S.logLost`, #429): what left the outbox without getting into the log (the phone answered `when` or `off`, payload
+  README *What waited for a key*; it waited too long for the outbox's room). The warning mark in the high colour, *Not logged*
+  (*Not logged: 3* when there are more), the newest one with its time in its kind's colour, and *Log what's missing on your phone*, or
+  *The phone takes no entries now*. One of over a day ago has its day instead, and no advice: nothing can be logged that far back. At
+  once when the person is looking, else the glance says *Not logged* and the app shows it over page 1 when it opens (after the
+  phone's question). It stays until a press (START, BACK, a tap), and with it the glance's line goes; that goes by itself once the
+  person has logged it from the phone's list, or it would be logged once more. No buzz, no notification: the phone has one, silent.
+
+### 6.1 What waits for the phone
+
+The owner, 26 December 2026: "in the garmin app i dont have any way to see the pending treatments (would be useful if we know they dont always work
+instantly)". An entry, a mute or an *Undo* the phone hasn't answered is seen where a person looks, with what it is, since when it waits and what they
+can do. It is the *Muted* page's layout (§7) and the list's rows, with the Pebble app's words
+([`../pebble/SPEC.md`](../pebble/SPEC.md) "What waits for the phone").
+
+- **Page 1**: in the clock's place, the kind's mark and *5g not logged yet* (xtiny, ink); a mute *Not muted yet* with the crossed bell, *Undo* *Not undone yet*;
+  several *2 not logged yet*, with a mute among them *3 not sent yet*. Also while a pill is up: the low that asks for carbs doesn't know about the
+  ones that wait. Where it doesn't fit: *5g waiting*, then *5g* with the crossed phone. A tap opens it. The glance keeps its words (§3).
+- **The one list**: the same words in the title's place, on a card when selected. The other rows keep their places and the first kind stays selected (START twice still
+  logs); UP from it, DOWN from the last row or a tap reach this one.
+- **One of them** (`S.waits`): the crossed phone; *Not logged yet* / *Not muted yet* / *Not unmuted yet* / *Not undone yet* / *Not sent yet* (medium); what and
+  when in the kind's colour, *5g carbs · 11:02* (tiny; its day once it is a day old); *Waiting for 12 min*, for what silences *Waits 11:02 to 11:12* (§7's 10 minutes);
+  two buttons, **Send now** and **Undo**; under them what makes it go (xtiny). Opening it tries at once, and it turns into *Logged* (or the phone's question, or *Not
+  logged*) while the person looks, also when the background sent it.
+
+| When | Under the buttons |
+|---|---|
+| the phone is away | *Goes by itself when your phone is near*; a mute *Lows still ring until your phone is near*; an undo *Still logged until your phone is near* |
+| Garmin has the phone, and Sukrara didn't answer | *No answer: open Sukrara on your phone* |
+| no key yet, or another phone's (#429) | *Log it on your phone: can't be sent yet* (a mute: *Do it on your phone …*); **Send now** greyed. It is never logged by itself (§13.1) |
+| another version (§4.4) | *Update Sukrara on your phone* / *Update this app*; **Send now** greyed |
+| an undo of what may have arrived (below) | *May be on your phone: undone when near* |
+
+- **Undo while it waits** takes it back for good: *Undone*, and it can never arrive afterwards (payload README *Taking back what waits*). When Garmin may have carried it already,
+  its undo goes to the phone instead, at once: *Undone* once the phone says so, else *Not undone yet* waits in its place, with *Send now* only. When it has just
+  arrived, the page is *Logged* with its own *Undo*. A mute that may have arrived is followed by *Unmute*; *Unmute* itself has no way back then: *Your phone may
+  have done it*.
+- **Two or more** (`S.waitList`): *Waiting*, a row each, the oldest first (*5g carbs* · 11:02), four at once, a chevron where more are above or below. After one is done with, back
+  here; after the last one, page 1.
+- **The same kind in the last 15 min** (§6) counts one that waits: the phone's messages don't have it yet.
+- BACK leaves it waiting.
 
 ## 7. Mute, alerts
 
@@ -183,7 +231,8 @@ watch never decides it (payload `log.order`).
   bell white, black on MIP; a rate alert the value's band, no data grey; one picture per colour at the launcher icon's
   size), the title "Low 62" (the word and the value), the subtitle "Falling · 20:41" (the trend's words, left out after
   a rate alert's own, then the reading's time), three actions: *Treatment*, *Remind less*, *Mute lows 30m*. Each opens
-  the app with the action; Remind less and Mute send it, show their toast and close; the notification itself opens the
+  the app with the action; Remind less and Mute send it, say in a toast what the phone answered (*Lows muted for 30 min*, *Not
+  sent*, or *Waiting for the phone* after 8 s; never "muted" before it is) and close; the notification itself opens the
   app's alert (`S.alert`), the designed screen. The background shows it first thing in its run, before it stores
   anything.
 - **The app's alert** (`S.alert`, the app open; it vibrates itself): the alert's word with the bell, the value with
@@ -192,6 +241,9 @@ watch never decides it (payload `log.order`).
   as usual* (shown only when it would slow anything; the interval under the buttons once relaxed), *Mute*. Very low and
   extremely high: the whole screen in the band's colour, everything white (Aura's very-low block); otherwise a 10 px
   ring in the colour. Treatment opens the amount on that kind with the usual amounts.
+- **An old press never silences** (#429; payload README *Mute from the watch*): *Mute* and *Remind less* wait 10 minutes at most for
+  a phone out of reach (*Not muted yet*, §6.1), then they leave the outbox and the alerts go on; *Unmute* and *Remind as usual*
+  wait on, as entries do, unless the person muted on the phone since. The phone holds the watch to it.
 - **Remind less** (`S.remindDone`): "Lows: remind less · Reminders every 30 min", *Undo* 10 s.
 - Copy is informational (Garmin's store rule): it says what is happening, never promises more.
 
@@ -245,20 +297,25 @@ xtiny, the value Atkinson; *Waiting for phone* / *No reading since* tiny, else x
 - **Always its own black ground**, whatever the activity's colours (no light design).
 - **Where the slot is**: Connect IQ gives a field its size, not its place; the field works it out from which edges the
   screen cuts (`obscurity`).
-- ***Record glucose***: the value into the activity's file at each new reading while it's fresh; from 5 min old,
+- ***Record glucose***: the value into the activity's file at each new reading until it's old (`g.old`, as on the screen); then
   Garmin's "no value", so the file never carries an old value as current.
 
 ## 10. Complications (the watch app publishes four, for any face)
 
 | # | Long label | Short | Value (String, Latin letters and digits only) | Unit | Ranges | Icon | Selecting it opens |
 |---|---|---|---|---|---|---|---|
-| 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (≥ 5 min), no data, warming up | null | null | a drop | the app |
-| 1 | CGM-GB-data | D-DATA | the same | null | [unit, trend 0–9, low, high, very low, very high, reading time, +300 s, +1200 s] | a drop | the app |
+| 0 | CGM-GB-value (Face It: "Sukrara glucose"; the glance folder's preview) | CGM | "175", "9.7", "LO", "HI"; "---" when old (`g.old`), about to stand there old (below), no data, warming up | null | null | a drop | the app |
+| 1 | CGM-GB-data | D-DATA | the same | null | [unit, trend 0–9, low, high, very low, very high, reading time, `g.old`, reading time +1200 s] | a drop | the app |
 | 2 | CGM-GB-graph | D-GRAPH | the same | null | 288 values, 24 h every 5 min, newest first (past 12 h the history is every 10 min: a mark between two is their mean) | a drop | the app |
 | 3 | Sukrara log (Face It: "Sukrara log") | LOG (fixed) | §8's treatment as the watch setting *Log complication shows* says: the time since "1h 5m" (default), the amount "4.5u", or both "4.5u 1h5m"; else "Log" | null | null | the app's insulin pen (Android `ds_ic_dia_pen`) | the one list |
 
 - Glucose keeps CGM+ GB's name so it is the generic one and CGM+ GB faces find it too (their code reads only the value).
-- **Never old as current**: the background republishes at the reading's time + 5 min, phone or not.
+- **Never old as current**: the background republishes when the reading turns old (`g.old`), phone or not. Garmin starts
+  it 5 min after its last run at the soonest, so with the phone's messages lost and only the fetch left:
+  - a source every 5 minutes: the fetch comes when a reading turns old, with the next one just in, and stays in step with
+    it. Out of step, a value the next run can't take away within 1 min of `g.old` is "---" at once, and that run waits
+    (9 min at most) until it is in step;
+  - a source every minute: no better time exists, so a value stays until the next run, before 10 min from its reading.
 - The trend: in CGM-GB-data only; Garmin's system fonts don't draw arrows (§13, decided 5).
 
 ## 11. Settings (the watch is a place, docs/38)
@@ -275,8 +332,10 @@ The phone tells the watches apart by the payload's `w` (push only), which the ap
 
 Waiting for the phone (§4.3) → *Open on phone* (*Look at your phone*, 5 s) / BACK; it leaves by itself on the
 phone's first message. Glance → select → the app. App page 1 ↔ page 2 (UP / DOWN, swipe); BACK leaves the app. START → the one list → a kind →
-amount → hold to log (let go: back to the amount; BACK: the list) → logged (*Undo* 10 s) or OPEN (phone away). The list's
-*Mute alerts* → a length → muted (*Undo* 10 s); *Muted* → *Unmute* / *Change time* / BACK. Garmin's notification →
+amount → hold to log (let go: back to the amount; BACK: the list) → logged (*Undo* 10 s), *Not logged yet* (§6.1: *Send now*, *Undo*, BACK: it waits on;
+untouched, page 1 after 10 s) or not logged (§6; at once, or the glance's *Not logged* → open the app; START, BACK or a tap: seen, gone from both). The list's
+*Mute alerts* → a length → muted (*Undo* 10 s) or *Not muted yet* (§6.1); page 1's line or the list's first row → what waits: one of them, or the list of them →
+one (*Send now* / *Undo* / BACK); *Muted* → *Unmute* / *Change time* / BACK. Garmin's notification →
 open (the app's alert) / Treatment (the amount) / Remind less / Mute (toast, close) / dismiss. The app's alert → Treatment / Remind less ↔ Remind as
 usual / Mute (lengths) / BACK (the alert stays on the phone). Data field: no input; its alert dismisses as Garmin's do.
 Another version (§4.4) → *Open on phone* (*Look at your phone*, 5 s) / BACK; it leaves by itself at the first payload
@@ -287,7 +346,10 @@ when it is unlinked, its data is lost, or (the state) when it ends; old data is 
 
 Decided (the owner, 2026-11-22):
 1. **Logging with the phone out of reach**: the watch keeps the entry with its own time and sends it when the phone is
-   back (`S.logQueued`, "Waiting for the phone"); the phone's same-kind check runs when it arrives.
+   back (`S.waits`, *Not logged yet*); the phone's same-kind check runs when it arrives. That is for what is logged:
+   a mute doesn't wait (§7). And for a watch that can sign what it sends, which is every one that has had a message with the phone's key: an
+   entry that waited for that key, also with the phone at hand, isn't logged by itself (#429, payload README *What waited for a
+   key*); the phone lists it and the watch says *Not logged* (§6).
 2. **Two buzzes**: Sukrara's own alert on the watch (with its buttons); the Garmin page tells the person to switch
    Sukrara off in Garmin Connect's notifications. Watches without `showNotification` (API 5.0: Venu 2 family, Venu
    Sq 2, D2 Air X10) keep Garmin Connect's forwarded one.
@@ -490,7 +552,7 @@ rectangle's edge (`rim`, `full`):
 | Page 2 | scaled | scaled | own |
 | The list | scaled | scaled, selected row outlined | own |
 | Amount | scaled (two-button: no + / −) | scaled | own, chevron buttons |
-| Hold to log, sending, logged, queued | scaled, rim from START | scaled | rounded-rect rim from START |
+| Hold to log, sending, logged, queued, not logged | scaled, rim from START | scaled | rounded-rect rim from START |
 | Mute: lengths, muted, undo | scaled | scaled, outlines | the round ones, full width |
 | Garmin's notification | Garmin's (illustrative) | Garmin's | Garmin's (none on the Sq 2, API 5.0: §13 decided 2) |
 | The app's alert | scaled | block ink by `inkOn` | full-width buttons |

@@ -1,0 +1,29 @@
+{
+  "about": "The watch app's listing in Pebble's store (docs/20-publishing.md › Pebble's store). description.txt is its text, plain; the store has one language. 'images' has icon-80.png, icon-144.png, <watch>_banner.png (720 × 320) and <watch>_<name>.gif, or .png for one that stands still, for each name of 'screenshots', in this order and at most 5; the watches in 'screenshotsOn' have a list of their own: on the first Pebble the app is one page. Each version sends its notes and screenshots by itself; name, text, category, icons and banners are changed by hand in the dashboard. tools/release/pebble_store.py checks it all. Banners and screenshots: assets/brand/sukrara/pebble/render.py, from the watches' own pictures.",
+  "title": "Sukrara",
+  "category": "Health & Fitness",
+  "website": "https://sukrara.mauri.app/pebble/",
+  "source": "https://github.com/mauriciabad/sukrara",
+  "companion": {
+    "name": "Sukrara for Android",
+    "url": "https://play.google.com/store/apps/details?id=app.mauri.sukrara",
+    "icon": "assets/brand/sukrara/pebble/app/companion-144.png"
+  },
+  "images": "assets/brand/sukrara/pebble/app",
+  "screenshots": [
+    "tour",
+    "log",
+    "alert",
+    "ranges",
+    "night"
+  ],
+  "screenshotsOn": {
+    "aplite": [
+      "day",
+      "hours",
+      "ranges",
+      "alert",
+      "night"
+    ]
+  }
+}

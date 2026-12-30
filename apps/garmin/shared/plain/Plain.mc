@@ -15,7 +15,7 @@ class PlainModel {
     // what is shown
     var value as String? = null; // the reading in the person's unit, or null (then message)
     var message as String? = null; // "No readings" (old or none), "Waiting for Sukrara" (nothing ever came)
-    var struck as Boolean = false; // from 5 min: struck through and grey
+    var struck as Boolean = false; // old: struck through and grey
     var arrow as Boolean = false; // the trend arrow (deg, doubled)
     var deg as Float = 0.0; // its rotation, degrees (negative = up, 0 = flat)
     var doubled as Boolean = false;
@@ -38,8 +38,8 @@ class PlainModel {
 
 (:glance)
 module PlainLayout {
-    // What [input] shows, the freshness steps applied (contracts/graph/freshness): the value or a message, struck from
-    // 5 min, the age from 90 s, the arrow only on a fresh or late reading with a trend. [noReadings] / [waiting]: the
+    // What [input] shows, the freshness steps applied (contracts/graph/freshness): the value or a message, struck once
+    // old, the age from 90 s, the arrow only on a fresh or late reading with a trend. [noReadings] / [waiting]: the
     // app's own words (its strings).
     function fill(m as PlainModel, input as ReadingInput, noReadings as String, waiting as String) as Void {
         if (!input.payload) {
@@ -52,7 +52,7 @@ module PlainLayout {
             return;
         }
         m.value = Glucose.value(mgdl, input.unit);
-        m.struck = Glucose.struck(input.ageS);
+        m.struck = input.old;
         m.arrow = !m.struck && input.deg != null;
         m.deg = input.deg != null ? input.deg as Float : 0.0;
         m.doubled = input.doubled;

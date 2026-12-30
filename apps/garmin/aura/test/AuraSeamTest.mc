@@ -52,6 +52,24 @@ function linkSeamReading(logger as Logger) as Boolean {
             Test.assertEqualMessage(r.warmUntil, now + 2520, name);
         }
     }
+    // a source every 5 minutes (#418): the seam strikes when Sukrara says, and an ended sensor's last value stays as long
+    var slow = null;
+    for (var i = 0; i < cases.size(); i++) {
+        if (((cases[i] as Dictionary).get("name") as String).find("a 5-minute source") == 0) {
+            slow = (cases[i] as Dictionary).get("payload") as Dictionary;
+        }
+    }
+    var was = (slow as Dictionary).get("sensor");
+    var old = ((slow as Dictionary).get("g") as Dictionary).get("old") as Number;
+    slow.put("sensor", {"s" => "ended"});
+    Link.reset();
+    AuraData._cache = null;
+    Link.accept(slow, now);
+    r = AuraData.reading(old - 1) as AuraReading;
+    Test.assertMessage(!r.old && r.sensor.equals("endedSending"), "ended, its last value not old yet: 7:05");
+    r = AuraData.reading(old) as AuraReading;
+    Test.assertMessage(r.old && r.sensor.equals("ended"), "ended, its last value old");
+    slow.put("sensor", was);
     // a payload of a newer version (THE VERSION RULE): its glucose alone, no sensor, the face is the app to update
     Link.reset();
     AuraData._cache = null;

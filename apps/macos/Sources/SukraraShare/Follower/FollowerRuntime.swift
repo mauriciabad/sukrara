@@ -15,15 +15,17 @@ public struct FollowerStores: Sendable {
     public var leaves: LeaveOutboxStore
     /// Moves the wearer's readings and treatments aside as a kept history (`unfollow(keepHistory: true)`): the wearer's
     /// identity and name. nil = nothing to keep them in (they are wiped).
-    public var keep: (@Sendable (_ identity: String, _ name: String?) async -> Void)?
+    public var keep: (@Sendable (_ identity: String, _ name: String?) async -> Bool)?
     /// Takes a kept history of the wearer joined back into the (empty) stores: following the same person again shows
     /// what was kept at the leave (`KeptHistory`). nil = nothing kept.
     public var restore: (@Sendable (_ identity: String) async -> Void)?
+    /// The files that can't be read for long (`UnreadFiles`).
+    public var unread: @Sendable (_ now: Date) -> [StoreIssue] = { _ in [] }
 
     public init(
         readings: any ReadingsStoring, treatments: any TreatmentStoring, sensor: SensorStateStore,
         settings: WearerSettingsStore, leaves: LeaveOutboxStore,
-        keep: (@Sendable (_ identity: String, _ name: String?) async -> Void)? = nil,
+        keep: (@Sendable (_ identity: String, _ name: String?) async -> Bool)? = nil,
         restore: (@Sendable (_ identity: String) async -> Void)? = nil
     ) {
         self.readings = readings
@@ -38,7 +40,7 @@ public struct FollowerStores: Sendable {
     public static func files(_ paths: SukraraPaths, clock: any TimeSource) -> FollowerStores {
         let readings = ReadingsFileStore(directory: paths.appSupport, clock: clock)
         let treatments = TreatmentFileStore(directory: paths.appSupport, clock: clock)
-        return FollowerStores(
+        var stores = FollowerStores(
             readings: readings, treatments: treatments,
             sensor: SensorStateStore(url: paths.sensorFile, clock: clock),
             settings: WearerSettingsStore(url: paths.wearerSettingsFile, clock: clock),
@@ -50,15 +52,18 @@ public struct FollowerStores: Sendable {
             },
             restore: { identity in
                 let id = KeptHistory.id(.sukrara, identity)
-                let log = await TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
-                    .load()
-                // the kept ones go only once they are written here (a full disk refuses that)
+                let theirs = TreatmentFileStore(directory: KeptHistory.folder(id, in: paths.kept), clock: clock)
+                // the kept ones go only once they are written here (a full disk refuses that, and so does a file of theirs that
+                // can't be read now)
                 do {
+                    let log = try await theirs.all()
                     try await KeptHistory.restore(id, into: readings, in: paths.kept)
                     if !log.entries.isEmpty { try await treatments.save(log) }
                 } catch { return }
                 KeptHistory.delete(id, in: paths.kept)
             })
+        stores.unread = { UnreadFiles.shared.lasting(in: paths.appSupport, now: $0) }
+        return stores
     }
 }
 
@@ -94,6 +99,8 @@ public actor FollowerRuntime: FollowerService {
     private var me: Profile
     private let makeRelays: RelayFactory
     private let makeNearby: NearbyFactory?
+    /// An iPhone's: Bluetooth goes on when the relays rest or connect again, for its words are what wakes the app then.
+    private let nearbyStays: Bool
     private let sleep: @Sendable (Double) async throws -> Void
     /// Carries *Stop following*'s `leave` to the wearer until two relays keep it (PROTOCOL-v2 "Leave").
     private let leaver: LeaveSender
@@ -109,9 +116,18 @@ public actor FollowerRuntime: FollowerService {
     private var relayURLs: [String] = []
     private var relayTask: Task<Void, Never>?
     private var subscribed: [String: RelayFilter] = [:]
+    /// What the treatments are asked for as: another name each time, so that the end of an earlier question isn't taken for this one's.
+    private var treatmentsAskedAs: String?
+    private var timesAsked = 0
+    /// Counts the ends of connections: a question that waited across one isn't asked on the next.
+    private var disconnections = 0
+    /// Whether the treatments of now are all there are (`FollowerSnapshot.treatmentsRead`).
+    private var logRead = TreatmentsRead()
     private var nearby: (any NearbyTransport)?
     private var nearbyTask: Task<Void, Never>?
     private var nearbyState: NearbyState?
+    /// The phone nearby that got the request, and whose it was (`greet`).
+    private var greeted: (phone: UUID, follower: SecretKeyHex)?
     /// The relays connected now (from the pool's connection events); nil until the first one, after each connect.
     private var connectedRelays: Set<String>?
     private var nearbyOffer: NearbyOffer?
@@ -152,7 +168,7 @@ public actor FollowerRuntime: FollowerService {
     public init(
         secrets: any SecretStoring, account: String = KeychainStore.followerAccount, stores: FollowerStores,
         crypto: any NostrCrypto, clock: any TimeSource, me: Profile, makeRelays: @escaping RelayFactory,
-        makeNearby: NearbyFactory? = nil,
+        makeNearby: NearbyFactory? = nil, nearbyStays: Bool = false,
         sleep: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         leaveRelays: RelayFactory? = nil
     ) {
@@ -164,6 +180,7 @@ public actor FollowerRuntime: FollowerService {
         self.me = me
         self.makeRelays = makeRelays
         self.makeNearby = makeNearby
+        self.nearbyStays = nearbyStays
         self.sleep = sleep
         leaver = LeaveSender(
             store: stores.leaves, crypto: crypto, clock: clock, makeRelays: leaveRelays ?? makeRelays, sleep: sleep)
@@ -191,7 +208,8 @@ public actor FollowerRuntime: FollowerService {
         return stream
     }
 
-    public func pump() -> AsyncStream<FollowerPump> {
+    /// `async` as `FollowerService` asks for it: else whoever has the runtime itself gets that one's stand-in, which says nothing.
+    public func pump() async -> AsyncStream<FollowerPump> {
         let (stream, continuation) = AsyncStream.makeStream(of: FollowerPump.self, bufferingPolicy: .unbounded)
         let id = UUID()
         pumpSubscribers[id] = continuation
@@ -251,7 +269,7 @@ public actor FollowerRuntime: FollowerService {
         }
         endKeychainRetry()
         guard let data else {
-            await wipeStores()  // a crash between the wipe and the key removal in `unfollow` left data behind
+            await clearStores()  // a crash between the wipe and the key removal in `unfollow` left data behind
             return await publishSnapshot()
         }
         do {
@@ -313,11 +331,19 @@ public actor FollowerRuntime: FollowerService {
     /// left open would only be found dead (an iPhone; a Mac never rests).
     public func rest() async {
         guard !stopped, session != nil else { return }
-        await serially(.disconnect)
+        await serially(.rest)
         persist(force: true)
     }
 
-    private enum ConnectionChange { case connect, disconnect, reconnect }
+    /// The person allowed Bluetooth just now: it is looked at again.
+    public func nearbyAllowed() async {
+        guard nearby != nil else { return }
+        await stopNearby()
+        if session != nil || searchingNearby { startNearby() }
+        await publishSnapshot()
+    }
+
+    private enum ConnectionChange { case connect, disconnect, reconnect, rest }
 
     /// Runs `change` after every earlier connection change has finished.
     private func serially(_ change: ConnectionChange) async {
@@ -329,8 +355,14 @@ public actor FollowerRuntime: FollowerService {
             case .disconnect: await disconnect()
             case .reconnect:
                 reconnectQueued = false
-                await disconnect()
+                await disconnect(isForNow: true)
+                // from here on the treatments may lack the newest
+                if current.treatmentsRead { await publishSnapshot() }
                 await connect()
+            case .rest:
+                await disconnect(isForNow: true)
+                // how the glucose comes now
+                await publishSnapshot()
             }
         }
         lifecycle = task
@@ -400,9 +432,11 @@ public actor FollowerRuntime: FollowerService {
             await unfollow(tell: false)
             return true
         }
-        guard var current = session, let outcome = current.confirmPairing() else { return false }
-        let started = generation
+        guard var current = session else { return false }
+        // the key that waited for this is new to the link: it says hello again, and gets what came before
         let before = current.state
+        guard let outcome = current.confirmPairing() else { return false }
+        let started = generation
         session = current
         persist(force: true)
         await apply(outcome.deltas, generation: started)
@@ -427,6 +461,8 @@ public actor FollowerRuntime: FollowerService {
             startNearby()
         } else if !on, session == nil {
             await stopNearby()
+        } else if !on {
+            await stopNearbyIfOver()
         }
     }
 
@@ -519,7 +555,12 @@ public actor FollowerRuntime: FollowerService {
             throw .keyFailed
         }
         generation += 1
-        await wipeStores()  // never mix a previous person's history in
+        logRead.anotherPerson()
+        guard await clearStores(for: joined.state.identity) else {  // never mix a previous person's history in
+            link = .notFollowing
+            await publishSnapshot()
+            throw .historyWaits
+        }
         send(pump: pumpFeed.forget())
         await stores.restore?(joined.state.identity)  // the same person again: what was kept at the leave
         do {
@@ -581,12 +622,24 @@ public actor FollowerRuntime: FollowerService {
         await serially(.disconnect)
         // one person, one link: the history received may stay, moved aside as the wearer's (the wipe below then
         // finds nothing of it)
-        if keepHistory, let state = session?.state { await stores.keep?(state.identity, state.wearer?.name) }
+        if let state = session?.state {
+            if keepHistory {
+                waiting = Waiting(identity: state.identity, name: state.wearer?.name)
+                // before the move: a crash in the middle goes on at the next start
+                if let data = try? JSONEncoder().encode(waiting) {
+                    try? secrets.write(data, account: KeychainStore.followerKeptAccount)
+                }
+            } else {
+                // nobody is followed: then one that waits to be kept goes on waiting
+                waiting = nil
+                try? secrets.delete(account: KeychainStore.followerKeptAccount)
+            }
+        }
         session = nil
         persisted = nil
         lastHistoryRequest = nil
         // Stores first: a crash before the key removal is healed at the next start (no key → wipe).
-        await wipeStores()
+        await clearStores()
         send(pump: pumpFeed.forget())
         do {
             try secrets.delete(account: account)
@@ -622,11 +675,34 @@ public actor FollowerRuntime: FollowerService {
         }
     }
 
-    private func wipeStores() async {
+    /// Whose history is to be put aside (*Keep it*) and is in the stores still: nothing of it is deleted before it is there.
+    private struct Waiting: Codable {
+        var identity: String
+        var name: String?
+    }
+    private var waiting: Waiting?
+
+    /// Nothing of the person before stays in the stores. What is to be kept is put aside first; false = the disk refuses that, so it
+    /// stays, shown to nobody, until the next start or the next person (`next`: who that is; the same one goes on with it).
+    @discardableResult private func clearStores(for next: String? = nil) async -> Bool {
+        let account = KeychainStore.followerKeptAccount
+        do {
+            if waiting == nil, let data = try secrets.read(account: account) {
+                waiting = try? JSONDecoder().decode(Waiting.self, from: data)
+            }
+        } catch { return false }
+        await stores.sensor.remove()
+        await stores.settings.remove()
+        if let kept = waiting {
+            let goesOn = kept.identity == next
+            if !goesOn, await stores.keep?(kept.identity, kept.name) == false { return false }
+            waiting = nil
+            try? secrets.delete(account: account)
+            if goesOn { return true }
+        }
         try? await stores.readings.removeAll()
         try? await stores.treatments.removeAll()
-        try? await stores.sensor.save(nil)
-        try? await stores.settings.save(nil)
+        return true
     }
 
     // MARK: - connections
@@ -638,6 +714,7 @@ public actor FollowerRuntime: FollowerService {
         relays = pool
         relayURLs = state.relays
         subscribed = [:]
+        (treatmentsAskedAs, timesAsked) = (nil, 0)
         await pool.start()
         relayTask = Task { [weak self] in
             for await message in pool.inbound { await self?.handle(message) }
@@ -652,6 +729,7 @@ public actor FollowerRuntime: FollowerService {
             }
             watchExpiry(state.inviteExpiry)
         }
+        await stopNearbyIfOver()
         await resendUnsentTreatments()
         await publishSnapshot()
     }
@@ -672,11 +750,14 @@ public actor FollowerRuntime: FollowerService {
         expiryTask = Task { [weak self, sleep] in
             try? await sleep(wait)
             guard !Task.isCancelled, let self else { return }
-            if await self.expireIfUnanswered() { await self.publishSnapshot() }
+            if await self.expireIfUnanswered() {
+                await self.stopNearbyIfOver()
+                await self.publishSnapshot()
+            }
         }
     }
 
-    private func disconnect() async {
+    private func disconnect(isForNow: Bool = false) async {
         expiryTask?.cancel()
         expiryTask = nil
         relayTask?.cancel()
@@ -687,10 +768,29 @@ public actor FollowerRuntime: FollowerService {
         relays = nil
         subscribed = [:]
         connectedRelays = nil
+        logRead.lostAll()
+        disconnections += 1
+        if isForNow, nearbyStays, nearbyIsWanted { return }
         await stopNearby()
     }
 
+    /// An iPhone looks for the wearer's phone only while it follows or waits, or while the person looks for one: after a follow has
+    /// ended both phones would be woken for nothing, for ever. A Mac, on its mains, goes on listing who offers pairing (#181).
+    private var nearbyIsWanted: Bool { !nearbyStays || searchingNearby || !canJoin }
+
+    private func stopNearbyIfOver() async {
+        guard nearby != nil, !nearbyIsWanted else { return }
+        await stopNearby()
+        await publishSnapshot()
+    }
+
     private func startNearby() {
+        guard nearbyIsWanted else { return }
+        if let nearby, nearbyStays {
+            let identity = nearbyIdentity
+            Task { await nearby.update(identity: identity) }
+            return
+        }
         guard nearby == nil, let makeNearby, !stopped else { return }
         let transport = makeNearby(nearbyIdentity)
         nearby = transport
@@ -706,6 +806,7 @@ public actor FollowerRuntime: FollowerService {
         await nearby?.stop()
         nearby = nil
         nearbyState = nil
+        logRead.nearbyLost()
     }
 
     private var nearbyIdentity: NearbyLink.Identity {
@@ -715,14 +816,41 @@ public actor FollowerRuntime: FollowerService {
 
     private func resubscribe() async {
         guard let session, let relays else { return }
+        let connection = disconnections
         let newest = try? await stores.readings.load(since: clock.now.addingTimeInterval(-7 * 86_400)).last
+        guard connection == disconnections else { return }
         let filters = session.filters(now: now, newestStored: newest.map { Int($0.t.timeIntervalSince1970) })
-        for (id, filter) in filters.sorted(by: { $0.key < $1.key }) where subscribed[id] != filter {
-            await relays.subscribe(id, filter)
-        }
-        for id in subscribed.keys where filters[id] == nil { await relays.close(id) }
+        let before = subscribed
         subscribed = filters
+        for (id, filter) in filters.sorted(by: { Self.place($0.key) < Self.place($1.key) }) {
+            guard connection == disconnections else { return }
+            if id == Self.treatments {
+                // also with the same filter: what couldn't be read then comes again
+                let old = treatmentsAskedAs
+                timesAsked += 1
+                let name = timesAsked == 1 ? id : "\(id)-\(timesAsked)"
+                treatmentsAskedAs = name
+                logRead.asked()
+                await relays.subscribe(name, filter)
+                if let old { await relays.close(old) }
+            } else if before[id] != filter {
+                await relays.subscribe(id, filter)
+            }
+        }
+        for id in before.keys where filters[id] == nil {
+            guard id == Self.treatments else { await relays.close(id); continue }
+            if let old = treatmentsAskedAs, connection == disconnections {
+                treatmentsAskedAs = nil
+                await relays.close(old)
+            }
+        }
     }
+
+    private static let treatments = "treatments", chunks = "chunks"
+    /// The order they are asked in, as a phone nearby sends its backlog (PROTOCOL-v2): the keys first, then the glucose of now, and
+    /// the treatments before the hours, so that a reading from those comes with them.
+    private static let asking = ["inbox", "live", "roster", "settings", treatments, chunks]
+    private static func place(_ id: String) -> Int { asking.firstIndex(of: id) ?? asking.count }
 
     private func publish(_ event: SignedEvent) async {
         await relays?.publish(event)
@@ -733,26 +861,39 @@ public actor FollowerRuntime: FollowerService {
 
     private func handle(_ message: RelayInbound) async {
         switch message {
-        case .event(let event, _, _): await receive(event)
-        case .endOfStored(let subscription, _):
-            if subscription == "chunks", historyTask == nil { scheduleHistoryCheck() }  // again after a reconnect
+        case .event(let event, let subscription, let relay): await receive(event, .relay(relay, subscription))
+        case .endOfStored(let subscription, let relay):
+            if subscription == Self.chunks, historyTask == nil { scheduleHistoryCheck() }  // again after a reconnect
+            if subscription == treatmentsAskedAs {
+                logRead.ended(relay)
+                if hasReadTreatments != current.treatmentsRead { await publishSnapshot() }
+            }
         case .ok(let answer, _, _):
             if answer.kept { await markSent(eventId: answer.eventId) }
         case .connection(let state, let relay):
             var up = connectedRelays ?? []
             if state == .connected { up.insert(relay) } else { up.remove(relay) }
+            // what it gives on its next connection counts anew
+            if state != .connected { logRead.lost(relay) }
             guard up != connectedRelays else { return }
             connectedRelays = up
             await publishSnapshot()
-        case .closed: break
+        case .closed(let subscription, _, let relay):
+            // it ended the question by itself: what comes from now on isn't given any more
+            if subscription == treatmentsAskedAs {
+                logRead.closed(relay)
+                if hasReadTreatments != current.treatmentsRead { await publishSnapshot() }
+            }
         }
     }
 
     private func handle(_ event: NearbyEvent) async {
         switch event {
-        case .event(let signed): await receive(signed)
+        case .event(let signed): await receive(signed, .nearby)
         case .state(let state):
             nearbyState = state
+            if case .connected = state { logRead.nearbyConnected() } else { logRead.nearbyLost() }
+            if state == .searching { greeted = nil }
             await publishSnapshot()
         case .info(let info, let owner, let phone):
             // nobody followed or a follow that ended: phones offering *Pair nearby* are listed (#181)
@@ -778,17 +919,77 @@ public actor FollowerRuntime: FollowerService {
                 }
             } else if owner == .other {
                 await nearby?.leave(phone: phone, for: Self.nearbyLeaveOther)  // another wearer's phone
+            } else if owner == .ours {
+                await greet(phone)
             }
         }
     }
 
-    private func receive(_ event: SignedEvent) async {
+    /// Their phone proved itself just now: without internet it gets here what no relay took. Once a connection's key: each
+    /// HELLO has an INFO, and what is sent twice changes nothing there.
+    private func greet(_ phone: UUID) async {
+        guard let nearby, var session, greeted?.phone != phone || greeted?.follower != session.state.follower else {
+            return
+        }
+        greeted = (phone, session.state.follower)
+        if session.state.status == .requested, session.state.pair?.code == nil,
+            let request = try? session.requestAccess(now: now)
+        {
+            self.session = session
+            persist(force: true)
+            if !(await nearby.send(request)) { greeted = nil }
+        } else {
+            await resendUnsentTreatments()
+        }
+    }
+
+    private enum Way { case relay(String, _ subscription: String), nearby }
+
+    private var hasReadTreatments: Bool {
+        let listed = Set(Relays.valid(relayURLs).map { URL(string: $0)?.host() ?? $0 }).count
+        return session?.state.status == .active && logRead.isWhole(of: listed, now: now)
+    }
+
+    /// What `event` says of how much of the stored treatments is here.
+    private func note(_ event: SignedEvent, _ verdict: FollowerSession.Verdict, _ way: Way) {
+        guard let sid = session?.state.sid, event.kind == Wire.kindData else { return }
+        let group = event.tag("c")
+        let isKnown =
+            switch verdict {
+            case .accepted: true
+            case .ignored(let why): why != "unknown-epoch" && why != "expired"
+            case .rejected: false
+            }
+        if group == Wire.treatmentsC(sid: sid) {
+            var isNearby = false
+            if case .nearby = way { isNearby = true }
+            let entry = event.tag("d") ?? event.id
+            if isKnown { logRead.isKnown(entry, by: event.pubkey, sentAt: event.createdAt) }
+            if verdict == .rejected("version") {
+                logRead.isOfAnotherVersion(entry, by: event.pubkey, sentAt: event.createdAt)
+            } else if verdict == .ignored("unknown-epoch") {
+                logRead.cantRead(event.id, sentAt: event.createdAt, now: now, nearby: isNearby)
+            } else if isKnown, case .relay(let relay, let subscription) = way, subscription == treatmentsAskedAs {
+                logRead.treatment(event.id, from: relay)
+            }
+        } else if isKnown, group == Wire.glucoseC(sid: sid) {
+            switch way {
+            case .relay(let relay, _): logRead.hour(from: relay)
+            case .nearby: logRead.nearbyHour()
+            }
+        } else if isKnown, case .nearby = way {
+            logRead.nearbyBegan()
+        }
+    }
+
+    private func receive(_ event: SignedEvent, _ way: Way) async {
         guard var session else { return }
         let started = generation
         let before = session.state
         let updateBefore = session.update
         let outcome = session.receive(event, now: now)
         self.session = session
+        note(event, outcome.verdict, way)
         for event in outcome.publish { await publish(event) }
         await apply(outcome.deltas, generation: started)
         guard generation == started else { return }  // unfollowed or joined someone else meanwhile
@@ -801,7 +1002,12 @@ public actor FollowerRuntime: FollowerService {
             await nearby?.update(identity: nearbyIdentity)
         }
         persist(force: false)
-        if !outcome.deltas.isEmpty || session.update != updateBefore { await publishSnapshot() }
+        if !outcome.deltas.isEmpty || session.update != updateBefore || hasReadTreatments != current.treatmentsRead {
+            await publishSnapshot()
+        }
+        await stopNearbyIfOver()
+        // removed and let in again
+        if nearbyStays, nearby == nil, relays != nil { startNearby() }
     }
 
     /// Store writes are skipped once `generation` moved on (each check runs right before its write is enqueued on the
@@ -1004,19 +1210,25 @@ public actor FollowerRuntime: FollowerService {
             }
         }
         let since = clock.now.addingTimeInterval(-Self.snapshotWindow)
-        let log = (try? await stores.treatments.load()) ?? FollowedTreatments()
-        let issues = [
-            await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
-            await stores.settings.issue,
-        ].compactMap { $0 }
+        let isTheirs = waiting == nil || session != nil
+        // before the log is loaded: what comes meanwhile isn't in it
+        let isRead = hasReadTreatments
+        let kept = isTheirs ? try? await stores.treatments.load() : nil
+        let log = kept ?? FollowedTreatments()
+        let issues =
+            [
+                await stores.readings.issue, await stores.treatments.issue, await stores.sensor.issue,
+                await stores.settings.issue,
+            ].compactMap { $0 }.filter { $0.quarantined != nil } + stores.unread(clock.now)
         var snapshot = FollowerSnapshot(
-            link: link, readings: (try? await stores.readings.load(since: since)) ?? [],
+            link: link, readings: isTheirs ? (try? await stores.readings.load(since: since)) ?? [] : [],
             sensor: await stores.sensor.load(), treatments: log.log.live.reversed(), unsentTreatments: log.unsentCount,
             deliveries: log.entries.compactMapValues(\.delivery), wearerSettings: await stores.settings.load(),
             storeIssues: issues, nearby: nearbyState, relaysConnected: connectedRelays?.count,
             nearbyOffer: canJoin ? nearbyOffer : nil, keychainUnreadable: keychainUnreadable,
             me: session?.state.me ?? me, wearer: session?.state.wearer,
             untoldLeave: await leaver.outbox().untold.map(\.wearer), identity: session?.state.identity)
+        snapshot.treatmentsRead = isRead && hasReadTreatments && kept != nil
         snapshot.update = session?.update
         snapshot.wearerStatus = session?.state.wearerStatus
         await tellVersion()

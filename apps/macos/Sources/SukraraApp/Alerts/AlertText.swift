@@ -97,6 +97,13 @@ struct AlertText: Equatable {
                 }
             return body(f, now: now) + "\n" + ends
         }
+        if f.kind == .noData, why == .silent {
+            // swiped away, or after a restart, only opening it helps, and near the sensor it is no wrong advice in any other case
+            return body(f, now: now) + "\n"
+                + (language == .en
+                    ? "Nothing here warns you of a low now. Open Sukrara near the sensor."
+                    : "Ahora aquí nada te avisa de una baja. Abre Sukrara junto al sensor.")
+        }
         guard f.kind == .noData, case .maintenance(let ends?) = why, let r = f.reading else {
             return body(f, now: now)
         }

@@ -9,6 +9,7 @@ import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.TtsSpan
@@ -74,6 +75,53 @@ internal class AlertActions(
                 update()
             }
         }
+
+    /**
+     * The buttons a watch gets where its app reads the notifications (#417, docs/36 §15), in place of the phone's: *Mute* with its length
+     * said, and *Remind less*. The phone's own *Mute* takes an answer, for which Pebble's app offers "Ok", "Yes" and "Call me", and
+     * *Treatment* and *Update* open a page on the phone. Wear OS shows the phone's as they are, lengths to pick included.
+     */
+    fun onWatch(
+        kind: AlertKind,
+        buttons: List<AlertButton>,
+        words: AlertWords,
+    ): Notification.WearableExtender {
+        val mutes = buttons.filterIsInstance<AlertButton.Mute>().flatMap { onWatchMutes(it.minutes) }
+        return Notification
+            .WearableExtender()
+            .addActions(mutes.map { muteFor(kind, it, words) })
+            .addActions(
+                buttons
+                    .filter { it == AlertButton.RemindLess || it == AlertButton.RemindAsUsual }
+                    .map { action(kind, it, words, promoted = false) },
+            )
+    }
+
+    /** *Mute 30 min*: that length at once, no answer asked. */
+    private fun muteFor(
+        kind: AlertKind,
+        minutes: Int,
+        words: AlertWords,
+    ): Notification.Action =
+        Notification.Action
+            .Builder(
+                icon(DsR.drawable.ds_ic_notifications_off),
+                ctx.getString(R.string.alert_action_mute_for, Durations.text(minutes.toLong(), words.durations)),
+                PendingIntent.getBroadcast(
+                    ctx,
+                    requestCode(kind, AlertActionReceiver.MUTE),
+                    Intent(ctx, AlertActionReceiver::class.java)
+                        .setAction(AlertActionReceiver.MUTE)
+                        // each length its own: a button already on the watch never changes what it does
+                        .setData(Uri.fromParts("sukrara-mute", minutes.toString(), null))
+                        .putExtra(AlertActionReceiver.KIND, kind.wire)
+                        .putExtra(AlertActionReceiver.MINUTES, minutes),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+            // what it is, for the watch's own answer ("Muted")
+            .setSemanticAction(Notification.Action.SEMANTIC_ACTION_MUTE)
+            .build()
 
     /**
      * *Update*: Sukrara opens and does what home's *Update* does ([NavTargets.ACTION_UPDATE_SUKRARA]: About's updater,
@@ -219,6 +267,13 @@ internal class AlertActions(
 
         /** *Update*'s request code (one: it does the same for every kind). */
         private const val UPDATE_REQUEST = 3200
+
+        /** The two of [minutes] (the person's own length first, [AlertButton.Mute]) a watch offers: that one, and the next longer. */
+        internal fun onWatchMutes(minutes: List<Int>): List<Int> {
+            val own = minutes.firstOrNull() ?: return emptyList()
+            val other = minutes.filter { it > own }.minOrNull() ?: minutes.filter { it < own }.maxOrNull()
+            return listOfNotNull(own, other).sorted()
+        }
 
         fun requestCode(
             kind: AlertKind,

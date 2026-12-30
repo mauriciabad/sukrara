@@ -24,6 +24,10 @@ enum UpdateFailure
     NotInstalled,
     /// <summary>What puts the update in place didn't start.</summary>
     CannotRestart,
+    /// <summary>The Microsoft Store doesn't answer.</summary>
+    NoStore,
+    /// <summary>Windows doesn't open Sukrara's page in the Microsoft Store.</summary>
+    NoStorePage,
 }
 
 sealed class UpdateException(UpdateFailure why, string detail = "") : Exception($"no update: {why} {detail}".TrimEnd())

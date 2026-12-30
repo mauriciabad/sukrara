@@ -13,14 +13,14 @@ App
 • An old value never looks current: late, it shows its time; old, it is struck through; then "No reading since".
 
 Log from your wrist
-• Rapid or long-acting insulin, or carbs: pick the amount, or a usual one, and hold to log; Undo for 10 seconds. It goes to your phone's log.
+• Rapid or long-acting insulin, or carbs: pick the amount, or a usual one, and hold to log; Undo for 10 seconds.
 • If you logged the same kind in the last 15 minutes, it says so first.
-• With the phone away, the watch keeps the entry and sends it, with its time, when the phone is back.
+• It waits on the watch until your phone is near and its Sukrara can take it (not every version can), then goes to its log.
 • It records what you enter; it gives no dosing advice.
 
 Alerts and mute
 • When Sukrara's alert rings on your locked phone, the watch shows it as a notification (the coloured bell, the value, the trend and the time) with the phone's actions: log a treatment, remind less, mute. Open it for Sukrara's alert screen. With the phone in your hand only the phone alerts. The watch doesn't replace the phone's alerts: keep them on. Needs Connect IQ 5.1 or newer (not the Venu 2 family, Venu Sq 2, D2 Air X10).
-• Mute Sukrara's alerts for 15 minutes to 2 hours, or until you unmute, with Undo.
+• Mute Sukrara's alerts for 15 minutes to 2 hours, or until you unmute, if the phone's Sukrara can take it.
 
 Complications
 • For any watch face that takes them: glucose, glucose with trend and limits, the last 24 hours, and Log (the time since your last treatment; a tap opens logging on touch screens).
@@ -32,7 +32,7 @@ Watches
 Every watch with Connect IQ 5 or newer that this page lists: fēnix, epix, enduro, Forerunner, Venu, vívoactive, Instinct AMOLED, MARQ, Descent, Approach and D2 models.
 
 Permissions and privacy
-The app talks only to Sukrara on your phone: readings arrive through Garmin Connect, every 5 minutes it asks Sukrara for the latest one, and what you log or mute goes back to Sukrara, signed with a key from Sukrara. That is the Communications permission: nothing goes to the internet. Background keeps the glance and complications current while the app is closed, Notifications shows the alerts, and the complications permission offers them to watch faces. No account, no analytics. Privacy policy: https://sukrara.mauri.app/privacy/
+The app talks only to Sukrara on your phone: readings arrive through Garmin Connect, every 5 minutes it asks Sukrara for the latest one, and what you log or mute goes only to Sukrara, signed with its key. That is the Communications permission: nothing goes to the internet. Background keeps the glance and complications current while the app is closed, Notifications shows the alerts, and the complications permission offers them to watch faces. No account, no analytics. Privacy policy: https://sukrara.mauri.app/privacy/
 
 Free, with no purchases and no ads, and open source (GPL-3.0): https://github.com/mauriciabad/sukrara
 In English and Spanish. Help and questions: https://sukrara.mauri.app/garmin/ or an issue on GitHub; I answer as time allows.

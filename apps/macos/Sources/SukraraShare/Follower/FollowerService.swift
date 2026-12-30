@@ -12,12 +12,15 @@ public struct FollowerSnapshot: Sendable, Equatable {
     public var sensor: WearerSensor?
     /// Visible treatments, newest first.
     public var treatments: [Treatment]
+    /// `treatments` are all the wearer's: what is stored was read to its end since this connection. False after a start, sleep or a
+    /// lost connection until then: with none among them, none may be here *yet*.
+    public var treatmentsRead = false
     /// Treatments this Mac wrote that no relay confirmed yet (warn before "Stop following").
     public var unsentTreatments: Int
     /// How far each treatment this Mac wrote has got, by id (the Treatments window's per-entry state).
     public var deliveries: [String: TreatmentDelivery] = [:]
     public var wearerSettings: MirroredSettings?
-    /// Files that were unreadable and moved aside.
+    /// Damaged files that were moved aside, and those that can't be read for long.
     public var storeIssues: [StoreIssue]
     /// nil when the Bluetooth path isn't running.
     public var nearby: NearbyState?
@@ -103,6 +106,8 @@ public enum FollowerJoinError: Error, Equatable, Sendable {
     case keychain
     /// This Mac's follower key couldn't be made.
     case keyFailed
+    /// The history of the person followed before is to be kept, and the disk still refuses that: nobody else's goes over it.
+    case historyWaits
 }
 
 public enum TreatmentSendResult: Equatable, Sendable {

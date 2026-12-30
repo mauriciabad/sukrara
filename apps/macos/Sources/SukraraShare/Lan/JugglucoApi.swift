@@ -292,7 +292,8 @@ public struct LanInterface: Sendable, Equatable {
         return out
     }
 
-    /// The Mac's IPv4 interfaces now (`getifaddrs`).
+    /// The Mac's IPv4 interfaces now (`getifaddrs`). Of an iPhone only Wi-Fi and its own hotspot: a carrier's network has private
+    /// addresses too, and nobody's Juggluco.
     public static func current() -> [LanInterface] {
         var out: [LanInterface] = []
         var ifap: UnsafeMutablePointer<ifaddrs>?
@@ -302,6 +303,10 @@ public struct LanInterface: Sendable, Equatable {
             let ifa = ptr.pointee
             guard let addr = ifa.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET), let mask = ifa.ifa_netmask
             else { continue }
+            #if os(iOS)
+                let name = String(cString: ifa.ifa_name)
+                guard name.hasPrefix("en") || name.hasPrefix("bridge") else { continue }
+            #endif
             func v4(_ p: UnsafeMutablePointer<sockaddr>) -> UInt32 {
                 p.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
             }

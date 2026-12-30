@@ -12,7 +12,7 @@ namespace Sukrara.Widget;
 
 /// <summary>The widgets' program (the Mac's WidgetKit extension, <see cref="SukraraWidgetBundle"/>): Windows starts it from the
 /// package while its board has one of Sukrara's widgets. It has no window, reads nothing but the pipe of the running Sukrara, and
-/// ends by itself once no widget is left. In a version that isn't a package it doesn't exist.</summary>
+/// ends by itself once no widget is left, or when the package is to be updated (<see cref="WidgetsWindow"/>). In a version that isn't a package it doesn't exist.</summary>
 static class Program
 {
     /// <summary>What Windows asks for by; the package's manifest has both.</summary>
@@ -25,7 +25,8 @@ static class Program
     {
         // somebody's double click in the folder: there is nothing to see
         if (args is not [Argument, ..] || PackageIdentity.Distribution != Distribution.Store) return 2;
-        var data = DataScope.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        var data = DataScope.User(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Distribution.Store);
         RotatingFileLog.Installed(data.Paths, "widget");
         try
         {
@@ -51,13 +52,19 @@ static class Program
             // no number stays behind
             widgets.Rest();
         };
+        using var ends = new ManualResetEventSlim();
+        WidgetsWindow.Listen(() =>
+        {
+            widgets.Rest();
+            ends.Set();
+        });
         using var stop = new CancellationTokenSource();
         var running = Task.Run(() => widgets.Run(stop.Token));
         using (ClassObject.Register(Guid.Parse(ProviderClass), new WidgetProvider(widgets)))
         {
             // Windows starts this program a moment before it says which widget is new
-            do Thread.Sleep(TimeSpan.FromMinutes(1));
-            while (!widgets.Empty && !running.IsCompleted);
+            do ends.Wait(TimeSpan.FromMinutes(1));
+            while (!ends.IsSet && !widgets.Empty && !running.IsCompleted);
         }
         stop.Cancel();
         running.Wait();

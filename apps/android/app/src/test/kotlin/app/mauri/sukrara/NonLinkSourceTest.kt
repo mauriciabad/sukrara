@@ -116,7 +116,12 @@ class NonLinkSourceTest {
                 kotlinx.coroutines.runBlocking {
                     // an ended follow found behind the source is left at start (a live one is asked: AppLinkTest)
                     assertEquals(Link.Behind.Leave, AppLink.behind(llu, recorded = true, ended = true))
-                    assertTrue(AppLink.leaveBehind({ true.also { left = true } }, treatments))
+                    val leave: suspend (Boolean, suspend () -> Unit) -> Boolean = { _, kept ->
+                        left = true
+                        kept()
+                        true
+                    }
+                    assertTrue(AppLink.leaveBehind(leave, treatments))
                 }
                 assertTrue(left)
             }

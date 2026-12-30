@@ -73,6 +73,9 @@ interface SettingsDeps {
      */
     val pumpOffered: Boolean get() = false
 
+    /** This phone's alerts go to a Pebble (Share with apps › Pebble): they are notifications of their own whatever `alerts.separate`. */
+    val alertsOnPebble: Flow<Boolean> get() = flowOf(false)
+
     /** Settings › Infusion set: the set's changes, her sets and the reminders; null in a build (or a test) without it. */
     val infusionSet: app.mauri.sukrara.feature.settings.sets.InfusionSetPort? get() = null
 

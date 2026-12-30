@@ -24,7 +24,8 @@ struct RecentLog: View {
                     .listRowBackground(Color.group)
             }
             if recent.isEmpty {
-                Text("Nothing logged").foregroundStyle(.secondary).listRowBackground(Color.group)
+                Text(model.isLogOnItsWay ? "What was logged may not all have arrived yet" : "Nothing logged")
+                    .foregroundStyle(.secondary).listRowBackground(Color.group)
             }
         } header: {
             VStack(alignment: .leading, spacing: 4) {

@@ -10,8 +10,8 @@ import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// THE DEBUG CASE LOADER (SPEC.md §10): the face showing every case of contracts/watchface/aura/cases.json in turn, 6 s
-// each, the reference's fixed clock (Mon 16 Nov 2026, UTC), and printing each case's layout once (AuraDump) for
+// THE DEBUG CASE LOADER (SPEC.md §10): the face showing every case of contracts/watchface/aura/cases.json in turn, at least
+// 6 s each, the reference's fixed clock (Mon 16 Nov 2026, UTC), and printing each case's layout once (AuraDump) for
 // apps/garmin/aura/tools/garmin_test.py. Only in the 'cases' build (cases.jungle, manifest-cases.xml): the release face
 // never has it, and every symbol here is (:debug), so a release build of these files strips it too.
 (:debug)
@@ -39,6 +39,7 @@ module AuraCases {
         if (cfg.hasKey("rate")) { inp.rate = cfg["rate"] == null ? null : num(cfg["rate"]); }
         if (cfg.hasKey("trend")) { inp.trend = cfg["trend"] as Boolean; }
         if (cfg.hasKey("age")) { inp.age = num(cfg["age"]); }
+        inp.old = cfg.hasKey("old") ? cfg["old"] as Boolean : inp.age > 5;
         if (cfg.hasKey("history")) { inp.history = cfg["history"] as Array; }
         if (cfg.hasKey("spark")) { inp.spark = cfg["spark"] as Array; }
         inp.sensor = str(cfg, "sensor", inp.sensor);
@@ -159,6 +160,9 @@ class AuraCasesView extends AuraView {
     var shown as Number = -1;
     var timed as Number = -1;
     var start as Number = 0;
+    var step as Number = 0;
+    var pendingDump as AuraModel? = null;
+    var readyAt as Number = 0;
     var combo as Number = 0;
     var comboBad as Number = 0;
     var timer as Timer.Timer? = null;
@@ -183,12 +187,31 @@ class AuraCasesView extends AuraView {
     }
 
     function frame() as Void {
+        // A heavy dial's final paint and hundreds of diagnostic prints in the same callback
+        // trip the watchdog. Dump that exact frame on the next tick, then signal the camera.
+        var model = pendingDump;
+        if (model != null) {
+            var id = AuraCases.id(shown);
+            AuraDump.dump(id, model);
+            System.println("CASE " + shown + " " + id + " " + AuraCases.filter(shown));
+            pendingDump = null;
+            readyAt = System.getTimer();
+        }
         WatchUi.requestUpdate();
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        var k = (System.getTimer() - start) / AuraCases.PERIOD_MS;
-        if (k == 0) {
+        // Some laser dials take more than six frames to paint. Give the harness time to
+        // capture two matching screenshots after CASE, regardless of how late it arrived.
+        var now = System.getTimer();
+        if (now - start >= AuraCases.PERIOD_MS &&
+            (step == 0 || (shown >= 0 && pendingDump == null && now - readyAt >= 3000))) {
+            step++;
+            start = now;
+            shown = -1;
+            timed = -1;
+        }
+        if (step == 0) {
             // the calibration frame: four 2 x 2 white squares at known pixels (tools/simshot.py finds the screen with them)
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
             dc.clear();
@@ -203,7 +226,7 @@ class AuraCasesView extends AuraView {
             }
             return;
         }
-        if (k > AuraCaseTable.COUNT && combo < AuraCombos.count()) {
+        if (AuraCaseTable.COMBOS && step > AuraCaseTable.COUNT && combo < AuraCombos.count()) {
             // after the cases: the battery label against every row (AuraCombos), a few per timer tick (the watchdog
             // allows only a handful of layouts per call)
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
@@ -214,7 +237,7 @@ class AuraCasesView extends AuraView {
             }
             return;
         }
-        var i = (k - 1) % AuraCaseTable.COUNT;
+        var i = (step - 1) % AuraCaseTable.COUNT;
         var t0 = System.getTimer();
         var m = new AuraModel(AuraCases.input(i));
         var t1 = System.getTimer();
@@ -231,10 +254,8 @@ class AuraCasesView extends AuraView {
                 (t2 - t1) + "|" + st.usedMemory + "|" + st.totalMemory);
         }
         if (i != shown && !AuraDials.painting()) {
-            // the case is on screen: its layout (the dial paints a few units a frame, so this call has room)
             shown = i;
-            System.println("CASE " + i + " " + AuraCases.id(i) + " " + AuraCases.filter(i));
-            AuraDump.dump(AuraCases.id(i), m);
+            pendingDump = m;
         }
     }
 }

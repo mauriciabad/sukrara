@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,6 +55,8 @@ data class TpSettings(
     val treatments: Boolean = true,
     /** A follower's own, separate choice to upload the person they follow (off: a follower uploads nothing). */
     val uploadFollowed: Boolean = false,
+    /** Whom [uploadFollowed] was turned on for, where the phone says who is open (its `whom`); null = where it doesn't. */
+    val followedWhom: String? = null,
     /**
      * Glucose and treatments that came from an online source (a Nightscout site) or a MiniMed pump: off unless turned on
      * (contracts/sources/outputs.json "off"), as the site's own uploader (CareLink) may send them to Tidepool already.
@@ -69,7 +72,22 @@ data class TpSettings(
      * can link Dexcom itself (US only), and then it would count twice.
      */
     val fromDexcom: Boolean = true,
-)
+) {
+    /** What holds while [whom] is open: the next person who is followed is another one, and never goes into this one's account. */
+    internal fun of(whom: String?): TpSettings =
+        if (whom == null || followedWhom == whom) this else copy(uploadFollowed = false)
+
+    /** [new], made from what held for [whom], to be stored: only who changes that choice gives it to the one who is open. */
+    internal fun changed(
+        new: TpSettings,
+        whom: String?,
+    ): TpSettings =
+        if (new.uploadFollowed == of(whom).uploadFollowed) {
+            new.copy(uploadFollowed = uploadFollowed, followedWhom = followedWhom)
+        } else {
+            new.copy(followedWhom = whom.takeIf { new.uploadFollowed })
+        }
+}
 
 /** What the Tidepool page shows. */
 data class TpPageState(
@@ -121,6 +139,8 @@ class TidepoolUploader(
     baseUrl: String = TidepoolClient.API,
     /** Holds back an entry whose pen session is still open (it goes up once the session closes). */
     private val hold: UploadHold = UploadHold.NONE,
+    /** Whose history is open, by its id: *Upload the person you follow* holds for that one alone. null = this phone doesn't say. */
+    private val whom: Flow<String?> = flowOf(null),
 ) {
     private val client = TidepoolClient(http, version, baseUrl)
 
@@ -139,7 +159,7 @@ class TidepoolUploader(
     private var fullScanMs = 0L
     private val corrected = CorrectedReadings()
 
-    val settingsFlow: Flow<TpSettings> = settings.flow(SETTING).map(::decode)
+    val settingsFlow: Flow<TpSettings> = combine(settings.flow(SETTING), whom) { s, who -> decode(s).of(who) }
 
     val page: Flow<TpPageState> =
         combine(settingsFlow, signedIn, store.data, role, email) { s, known, st, r, mail ->
@@ -246,11 +266,13 @@ class TidepoolUploader(
 
     suspend fun change(transform: (TpSettings) -> TpSettings) {
         var turnedOn = false
+        val who = whom.first()
         settings.update(SETTING) {
-            val old = decode(it)
+            val stored = decode(it)
+            val old = stored.of(who)
             val new = transform(old)
             turnedOn = (new.on && !old.on) || (new.uploadFollowed && !old.uploadFollowed)
-            encode(new)
+            encode(stored.changed(new, who))
         }
         // switching on tries at once, whatever an earlier backoff said
         if (turnedOn) mutex.withLock { store.update { it.copy(failures = 0, nextAttemptMs = 0, lastError = null) } }
@@ -258,6 +280,9 @@ class TidepoolUploader(
     }
 
     fun kick() = loop.kick()
+
+    /** What waits goes up now, on a phone that has nobody to keep the loop ([UploadLoop.run]). */
+    suspend fun upload() = loop.run()
 
     /**
      * Runs [block] with the signed-in client under the upload's lock (Import history reads the account back): one

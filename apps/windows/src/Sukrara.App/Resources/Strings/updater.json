@@ -34,5 +34,13 @@
   "You have %@, and it goes on alerting. “Check for updates…” offers the new version again.": "Tienes la %@, y sigue avisándote. «Buscar actualizaciones…» vuelve a ofrecer la versión nueva.",
   "The update is ready, but Windows didn't open what puts it in place. Install it from the website instead.": "La actualización está lista, pero Windows no ha abierto lo que la instala. Instálala desde la web.",
   "Download updates automatically": "Descargar las actualizaciones automáticamente",
-  "Sukrara asks before it restarts to install them.": "Sukrara pregunta antes de reiniciarse para instalarlas."
+  "Sukrara asks before it restarts to install them.": "Sukrara pregunta antes de reiniciarse para instalarlas.",
+  "A new version of Sukrara is available": "Hay una nueva versión de Sukrara",
+  "There is an alert now. You can close Sukrara once it's over: this window says when.": "Ahora hay una alerta. Podrás cerrar Sukrara cuando termine: esta ventana te dirá cuándo.",
+  "The Microsoft Store can't update Sukrara while it's open. “Close and update” closes it and opens its page in the Store: press Update there, and then Open. Until then this PC gives no alerts.": "Microsoft Store no puede actualizar Sukrara mientras está abierta. «Cerrar y actualizar» la cierra y abre su página en la Store: allí pulsa Actualizar y después Abrir. Hasta entonces este PC no da alertas.",
+  "Close and update": "Cerrar y actualizar",
+  "Opening the Microsoft Store": "Abriendo Microsoft Store",
+  "The Microsoft Store doesn't answer. Check the internet connection.": "Microsoft Store no responde. Comprueba la conexión a internet.",
+  "The Microsoft Store didn't open": "Microsoft Store no se ha abierto",
+  "Open it from the Start menu. To update Sukrara there, close Sukrara first.": "Ábrela desde el menú Inicio. Para actualizar Sukrara allí, cierra antes Sukrara."
 }

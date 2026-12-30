@@ -26,6 +26,8 @@ public protocol PumpStoring: Sendable {
     /// Source `id`'s rows taken out of the stores (a change of person keeps them with that person's history,
     /// `KeptHistory`): who it was and every row, nil = nothing stored.
     func take(_ id: String) async throws -> (info: PumpSourceInfo, rows: PumpUpdate)?
+    /// Source `id` and every row of it go (another person's come next), also from a file that can't be read now.
+    func forget(_ id: String) async throws
     /// Rows taken out earlier (`take`) back in, under `info`'s source, not attached.
     func put(_ info: PumpSourceInfo, _ rows: PumpUpdate) async throws
     /// A file was unreadable and moved aside (shown to the person).

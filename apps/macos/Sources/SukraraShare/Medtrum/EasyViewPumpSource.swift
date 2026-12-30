@@ -173,7 +173,8 @@ public actor EasyViewPumpSource: EasyViewSourcing {
         let id = UUID()
         subscribers[id] = continuation
         continuation.onTermination = { [weak self] _ in Task { await self?.unsubscribe(id) } }
-        publishAccount()
+        // read once: with the pump off it would take what a sign-in found missing (`names`) for whoever listens later
+        if current.email.isEmpty { publishAccount() }
         continuation.yield(current)
         return stream
     }

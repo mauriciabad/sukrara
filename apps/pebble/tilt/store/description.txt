@@ -1,0 +1,27 @@
+The time, and your glucose in the largest digits that fit. The line between them leans the way your glucose is going. Straight from the Sukrara app on your Android phone, without internet, an account or a server.
+
+WHAT YOU NEED
+• Sukrara for Android, free, with Pebble turned on in it: sukrara.mauri.app/pebble
+• The Pebble app, or Gravel, on the same phone
+• It doesn't work with an iPhone
+• Without Sukrara it shows the time and "Waiting for your phone"
+
+WHAT IT SHOWS
+• Your glucose, made to be read without glasses, from further away or half asleep
+• Its trend twice: the line leans with it, and there is an arrow
+• Low or high, and how much, by a word, a shape and a colour together: waves for a low, peaks for a high. It reads on a black and white watch, and if you mix up red and green
+• How long ago your last insulin or carbs were. With a pump, its active insulin
+• An old value never looks current: first it shows its age, then it's struck through. The watch counts that itself, also with the phone out of reach
+• Dark while Quiet Time is on
+• Sukrara's alerts, while this face is open: it vibrates and says why. Your phone decides when
+
+Sukrara Hills is the other face, with your last three hours as a landscape. For logging insulin and carbs, the graph and muting alerts, get Sukrara's watch app too, under Apps.
+
+PERMISSIONS AND PRIVACY
+It asks for none: no internet, no location, no health data. It talks only to Sukrara on your phone, and I get nothing: https://sukrara.mauri.app/privacy/. What the Pebble app and this store keep about the apps you use is in Pebble's own policy.
+
+IMPORTANT
+This is its first version: checked on every Pebble in Pebble's own emulator, not on real watches yet. Sukrara is not a medical device. It's for information only. Values can be wrong, late or missing. An alert on the watch can come late or not at all: out of reach of the phone, or while the watch lies still and turns its Bluetooth off. Keep the alerts on your phone on, and check your sensor's own app or a blood glucose meter before you treat.
+
+Free, without ads, and open source (GPL-3.0): github.com/mauriciabad/sukrara. In English and Spanish.
+I made Sukrara for myself and share it with everybody; use it at your own risk. It's not affiliated with Pebble, Gravel or the maker of any sensor or pump.

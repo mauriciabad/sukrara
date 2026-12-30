@@ -214,6 +214,8 @@ class SchemaSearchTest {
             "alerts.ringsPump" to "a state (the pump Alert sources was answered about), beside alerts.rings",
             "alerts.thresholdsConfirmedAt" to "a state (when the thresholds were last confirmed), shown in the review's row",
             "settings.searchRecent" to "the search's own recent queries",
+            "voice.language" to "chosen in the treatment form's microphone, where it is used",
+            "voice.hears" to "who may hear the person: said yes to in the treatment form's microphone",
             "widget.overrides" to "each widget's own configure screen (Reconfigure), not a settings page",
             "pens.pen" to "per-pen pages titled with the pen's own name",
             "sharing.nostr" to "Settings › Sharing (another feature's page): found as that page",

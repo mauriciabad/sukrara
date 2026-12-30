@@ -58,22 +58,28 @@ public enum Service: CaseIterable, Sendable {
     /// Medtrum EasyView over the internet (created idle; it calls EasyView only while a follower account is signed in
     /// in Settings › Pump).
     case easyView
+    /// Answers ChatGPT, Claude and other programs on this Mac (docs/69): the app delegate makes it idle; it listens only while
+    /// the person's switch is on.
+    case assistants
     /// The Mac's camera for the follow step's QR scanner (nothing opens at launch: the camera runs only while the
     /// scanner is on screen).
     case camera
+    /// The microphone, for a treatment said in Add Treatment (nothing opens at launch: it is open only while the person
+    /// speaks into the form).
+    case microphone
 }
 
 /// The services a launch MAY start: an upper limit. The app ANDs it with the user's settings
 /// (`limited(by:)`) and starts services only through `ServicesPlan.start(using:)`.
 public struct ServicesPlan: Equatable, Sendable {
     public var ble, relays, alerts, widgetFeed, notifications, updater, loginItem, lan, nightscout, libreLinkUp: Bool
-    public var dexcomShare, careLink, easyView, camera, restart: Bool
+    public var dexcomShare, careLink, easyView, camera, microphone, restart, assistants: Bool
 
     public init(
         ble: Bool, relays: Bool, alerts: Bool, widgetFeed: Bool, notifications: Bool, updater: Bool = false,
         loginItem: Bool = false, lan: Bool = false, nightscout: Bool = false, libreLinkUp: Bool = false,
         dexcomShare: Bool = false, careLink: Bool = false, easyView: Bool = false, camera: Bool = false,
-        restart: Bool = false
+        microphone: Bool = false, restart: Bool = false, assistants: Bool = false
     ) {
         self.ble = ble
         self.relays = relays
@@ -89,13 +95,15 @@ public struct ServicesPlan: Equatable, Sendable {
         self.careLink = careLink
         self.easyView = easyView
         self.camera = camera
+        self.microphone = microphone
         self.restart = restart
+        self.assistants = assistants
     }
 
     public static let all = ServicesPlan(
         ble: true, relays: true, alerts: true, widgetFeed: true, notifications: true, updater: true,
         loginItem: true, lan: true, nightscout: true, libreLinkUp: true, dexcomShare: true, careLink: true,
-        easyView: true, camera: true, restart: true)
+        easyView: true, camera: true, microphone: true, restart: true, assistants: true)
     /// Everything the installed app of `distribution` starts: all, except the updater in the App Store version
     /// (only the store updates it).
     public static func all(for distribution: Distribution) -> ServicesPlan {
@@ -122,7 +130,9 @@ public struct ServicesPlan: Equatable, Sendable {
         case .careLink: careLink
         case .easyView: easyView
         case .camera: camera
+        case .microphone: microphone
         case .restart: restart
+        case .assistants: assistants
         }
     }
 
@@ -146,7 +156,9 @@ public struct ServicesPlan: Equatable, Sendable {
             careLink: careLink && wanted.careLink,
             easyView: easyView && wanted.easyView,
             camera: camera && wanted.camera,
-            restart: restart && wanted.restart
+            microphone: microphone && wanted.microphone,
+            restart: restart && wanted.restart,
+            assistants: assistants && wanted.assistants
         )
     }
 

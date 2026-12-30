@@ -34,6 +34,10 @@ static class ToWindows
             }, [])
             { Cancel = L10n.T("OK") }, over, opened);
 
+    /// <summary>Opens an app's page for whoever says themselves what follows when Windows doesn't (false).</summary>
+    public static Task<bool> Opens(string link) =>
+        Asked($"opening a {link.Split(':')[0]} link", async () => await Launcher.LaunchUriAsync(new Uri(link)));
+
     /// <summary>Puts a text on the clipboard.</summary>
     /// <param name="over">Any element of the window it was asked for in.</param>
     public static void Copy(string text, UIElement over) => Try("copying", () =>
@@ -50,15 +54,19 @@ static class ToWindows
     static void Try(string what, Func<Task<bool>> ask, Question refused, UIElement over, Action? done = null) =>
         MainActor.Start(async () =>
     {
-        var happened = false;
+        if (await Asked(what, ask)) done?.Invoke();
+        else if (over.XamlRoot != null) await QuestionDialog.Ask(refused, over);
+    });
+
+    static async Task<bool> Asked(string what, Func<Task<bool>> ask)
+    {
         try
         {
-            happened = await ask();
-            if (!happened) log.Error($"{what}: Windows said no");
+            if (await ask()) return true;
+            log.Error($"{what}: Windows said no");
         }
         // whatever Windows throws, it only means that this didn't happen
         catch (Exception e) { log.Error($"{what} failed", e); }
-        if (happened) done?.Invoke();
-        else if (over.XamlRoot != null) await QuestionDialog.Ask(refused, over);
-    });
+        return false;
+    }
 }

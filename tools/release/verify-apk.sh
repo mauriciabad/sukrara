@@ -179,6 +179,10 @@ else bad "network security config: base cleartext '${nsc_base:-?}', cleartext ho
 # .help.SharePicture is Sukrara in Android's share sheet for a picture, .help.AppInfoSettings is App info's "Additional
 # settings in the app" (#312): whoever opens them holds no permission Sukrara could ask. They open a page the person sees:
 # the first takes one picture by its content:// address, shows it to be covered, and nothing is sent without the person.
+# .integrations.pebble.PebbleListener is where the Pebble app brings what a watch sends (docs/68): it holds no permission Sukrara could
+# ask. Off until the person turns Pebble on; every call is taken only from a known Pebble app, by the uid Android gives, its package and
+# its signing certificate, before any of it is read. Another app, or one of that name with another certificate, gets no answer and changes
+# nothing, also with a dose signed right (PebbleLinkTest aFalseCallerIsNeverHeardNorAWatchAppThatIsntOurs).
 # Anything else exported needs a permission.
 allowed_open='app.mauri.sukrara.MainActivity
 app.mauri.sukrara.monitor.AlertSoundProvider
@@ -189,6 +193,7 @@ app.mauri.sukrara.widgets.LockWidgetReceiver
 app.mauri.sukrara.widgets.WidgetConfigActivity
 app.mauri.sukrara.widgets.ProbeProvider
 app.mauri.sukrara.integrations.aaps.AapsReceiver
+app.mauri.sukrara.integrations.pebble.PebbleListener
 app.mauri.sukrara.car.CarCoverProvider
 app.mauri.sukrara.help.AppInfoSettings
 app.mauri.sukrara.help.SharePicture

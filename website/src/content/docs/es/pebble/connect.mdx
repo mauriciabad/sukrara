@@ -1,0 +1,26 @@
+---
+title: No se ha conectado nada
+description: El plugin de Sukrara para Pebble abre este enlace en Sukrara para Android. Ves esta página porque lo ha abierto el navegador.
+template: splash
+editUrl: false
+lastUpdated: false
+pagefind: false
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import ForgetHash from '../../../../components/ForgetHash.astro';
+
+<ForgetHash />
+
+El plugin de Sukrara en la app Pebble ha abierto este enlace para que Sukrara te pregunte si puede dar tu glucosa a esferas de otros
+autores. Lo ha abierto el navegador, así que nadie te ha preguntado y no se ha dado ninguna glucosa.
+
+<Steps>
+
+1. Necesitas [Sukrara para Android](/es/android/) en este móvil.
+2. En los ajustes de Android, abre **Aplicaciones › Sukrara › Abrir de forma predeterminada** y activa **Abrir enlaces admitidos**.
+3. En la app Pebble, abre los ajustes del plugin y toca **Conectar** otra vez.
+
+</Steps>
+
+La parte del enlace que va después de `#` no ha salido de este móvil y ya no sirve: cada **Conectar** crea una nueva.

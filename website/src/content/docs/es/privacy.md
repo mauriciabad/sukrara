@@ -5,13 +5,14 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-25; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub), Sukrara para Pebble (las esferas Sukrara Hills y Sukrara Tilt, la app de reloj y el plugin, de la
+tienda de Pebble o de GitHub), Sukrara para iPhone (prueba privada en TestFlight) y esta web. Última modificación: 2026-12-27; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
 lo envía, y solo adonde indica esa función: las personas con las que compartes (con cifrado de extremo a extremo, así
 que nadie por el camino puede leerlo) o un servicio en el que inicias sesión tú (LibreView, Tidepool, CareLink, Dexcom Share,
-tu sitio de Nightscout). El desarrollador no recibe nada de ello, solo
+tu sitio de Nightscout) o, si lo eliges para [el micrófono](#microphone), el servicio de voz de tu móvil. El desarrollador no recibe nada de ello, solo
 [un informe o una idea que envíes](#reports).
 
 Sukrara lo desarrolla Maurici Abad (España) como software libre
@@ -24,6 +25,10 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   desinstales Sukrara.
 - **Tratamientos** que añades (unidades de insulina rápida o lenta, hidratos en gramos, una nota corta) y dosis leídas
   de una pluma de insulina (con el número de serie de la pluma): se guardan hasta que los borres o desinstales Sukrara.
+- <span id="microphone"></span>**Lo que le dices al micrófono** del formulario de tratamientos (Android). Está desactivado hasta que lo actives ahí. Solo escucha cuando lo
+  tocas, y se para solo. Sukrara no guarda ni el sonido ni lo que has dicho, solo el tratamiento que guardas. Si el formulario se
+  cierra antes de que guardes, por ejemplo con el móvil bloqueado, sus cantidades esperan en el móvil hasta 12 horas. Con *En este móvil*, Android convierte tu
+  voz en palabras en el propio móvil, sin internet. La otra opción, el servicio de voz de tu móvil, está en la tabla de abajo.
 - **Tus ajustes**, tu nombre de perfil y la imagen generada (que solo ven las personas con las que compartes), y el
   emparejamiento del sensor.
 - **Claves e inicios de sesión**: las claves para compartir, los tokens de LibreView, Tidepool, Nightscout y CareLink
@@ -84,8 +89,10 @@ almacenamiento* en los ajustes de Android para Sukrara, lo borra todo.
 | **Tandem Source** (Importar historial) | Inicias sesión en la propia página de Tandem: Sukrara nunca ve tu contraseña ni guarda la sesión. Descarga una vez el registro de tu bomba y no sube nada. | Tandem (tandemdiabetes.com) |
 | **Nightscout como fuente** (configuración inicial o Ajustes › Fuente, en el móvil o el Mac) | Tu token de acceso (que se cambia por un inicio de sesión de corta duración) o tu API secret (enviado solo como su hash SHA-1), guardado cifrado en el dispositivo; Sukrara lee la glucosa y los tratamientos del sitio y, con *Tratamientos en ambos sentidos*, escribe la insulina, los hidratos y las notas que registras aquí con un nombre de dispositivo aleatorio. Solo a una dirección `https://`. Nada de lo que vino del sitio se vuelve a subir a él. | Tu propio sitio de Nightscout (o el de la persona) |
 | **Subida a Nightscout** (Compartir con apps › Nightscout) | Lecturas de glucosa, insulina, hidratos, notas, cambios de sensor (con el número del sensor), el nivel de batería del móvil y si se está cargando, y un nombre de dispositivo aleatorio. Solo a una dirección `https://`. | Tu propio sitio de Nightscout |
+| **El servicio de voz de tu móvil** (el micrófono del formulario de tratamientos, si ahí eliges el servicio en vez de *En este móvil*) | El sonido de tu voz, desde que tocas hasta que deja de escuchar, y el idioma. El servicio lo convierte en palabras y se las da a Sukrara; Sukrara no envía nada más. Es el que tu móvil usa para todas las apps, y el formulario dice su nombre antes de que lo uses. Hoy el móvil no entiende el catalán por sí solo, únicamente el servicio de Google. Un servicio sin acceso a internet deja el sonido en el móvil, y el formulario lo dice. | La empresa de ese servicio, con su propia política de privacidad: a menudo Google ([su política](https://policies.google.com/privacy?hl=es)) |
 | **Health Connect** (Compartir con apps › Health Connect) | Tus lecturas de glucosa (solo escritura; Sukrara no lee nada de Health Connect). Si lo desactivas, se quedan en Health Connect; bórralas allí. | Health Connect, en tu móvil |
 | **Sukrara en tu reloj Garmin** (Compartir con apps › Garmin, activado siempre que Garmin Connect está instalado) | A cada app de Sukrara en tu reloj (las esferas, la app del reloj, el campo de datos), solo lo que muestra: cada lectura y las horas recientes (hasta 24), el estado de tus alertas y la que suena ahora, tus tratamientos (hasta 24 horas) y cantidades habituales, el tiempo en rango y los números del informe de glucosa, las fechas del sensor y los ajustes de visualización; a la app del reloj, además, una clave que firma lo que devuelve. Cada app pide también lo mismo a este móvil (127.0.0.1:17582), que solo se abre mientras se sabe que un reloj tiene una app de Sukrara: entonces cualquier app de este móvil también puede leerlo, y otras esferas de tu reloj pueden leer la parte de las esferas del mismo modo (solo lectura). De vuelta desde la app del reloj, a través de Garmin Connect en este móvil a Sukrara en él (127.0.0.1): los tratamientos que registras y los silencios que pones ahí, cada uno firmado, para que ninguna otra app pueda añadirlos. El campo de datos guarda tu glucosa en la actividad (activado por defecto, un ajuste del campo lo desactiva); tu reloj la sincroniza con tu cuenta de Garmin junto con el resto de la actividad. El interruptor *Enviar a Sukrara en tu reloj* lo desactiva todo. | Tu reloj Garmin, a través de Garmin Connect en este móvil; la glucosa de una actividad, con la actividad, a tu cuenta de Garmin |
+| **Sukrara en tu Pebble** (Compartir con apps › Pebble, desactivado hasta que lo activas) | A la esfera o la app de Sukrara mientras está abierta en el reloj, solo lo que muestra: cada lectura y las horas recientes (hasta 24), el estado de tus alertas y la que suena ahora, tus tratamientos (hasta 24 horas) y cantidades habituales, el tiempo en rango y los números del informe de glucosa, las fechas del sensor y qué hace tu bomba; a la app de reloj, también una clave que firma lo que devuelve. Va a través de la app con la que está emparejado el reloj en este móvil, la app Pebble o Gravel, y solo a una cuya firma conoce Sukrara. De vuelta de la app de reloj: los tratamientos que registras y los silencios que pones ahí. Una alerta que llega como notificación la lee esa app como cualquier otra notificación. **El plugin de Sukrara**, solo cuando lo conectas y dices que sí en Sukrara: tu glucosa, sus horas recientes y tu rango, al plugin dentro de la app Pebble, desde este mismo móvil (127.0.0.1:17583), que solo responde a la clave que permitiste. El plugin los da a esferas de otros: la app Pebble te pregunta antes de que los reciba una esfera que puede enviar datos fuera del móvil; una que no puede quizá los muestre sin preguntar. | Tu Pebble, a través de la app Pebble o Gravel en este móvil; con el plugin, las esferas de otros que uses |
 | **Android Auto** (Ajustes › Android Auto › *Glucosa en el coche*) | Una imagen con tu glucosa (o la de la persona a la que sigues), su flecha, las últimas horas y las métricas que elijas, en la portada de lo que suena. Sukrara se la da a Android Auto en este móvil, que la muestra en la pantalla del coche: la ven todos los que van en él. Las pantallas que dibuja el propio coche reciben la portada de la canción, sin tu glucosa. Otras apps de este móvil con acceso a las notificaciones pueden ver que Sukrara muestra la canción, y el color del rango de tu glucosa, pero no el valor ni la imagen que lo lleva. Sukrara no envía nada por internet para esto. | Android Auto (la app de Google) en este móvil y el coche al que está conectado |
 | **Apps de este móvil** (Compartir con apps: avisos a apps, servidor xDrip+, API de Nightscout) | Cada lectura nueva (y el número del sensor) a las apps que elijas, una a una. Mientras está activado, el servidor xDrip+ deja que cualquier app de este móvil lea las últimas 24 horas de glucosa; la API de Nightscout (lecturas y tratamientos) necesita su secreto, y *También en este Wi-Fi* la sirve sin cifrar a los dispositivos de tu red de casa. Con Juggluco como fuente, Sukrara lo lee en el propio móvil. | Apps de este móvil; dispositivos de tu Wi-Fi si lo permites |
 | **Fin del sensor en tu calendario** (Ajustes › Fin del sensor) | Un evento cuando termina el sensor, con su número. Por defecto, en el calendario propio de Sukrara en el móvil; si eliges el calendario de una de tus cuentas, esa cuenta lo sincroniza. | Tu calendario |
@@ -99,7 +106,8 @@ los relays, y también el Bluetooth en cuanto alguien te sigue, porque así es c
 Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las conexiones que hace Sukrara van cifradas
 (`https` o `wss`), salvo las opcionales en tu propio móvil o en tu red de casa mencionadas arriba.
 
-Sukrara nunca pide tu ubicación, tus contactos, el micrófono ni tus archivos. La cámara solo se usa para escanear un
+Sukrara nunca pide tu ubicación, tus contactos ni tus archivos. El micrófono solo se usa cuando lo tocas para decir un tratamiento. Android o macOS te
+pregunta por él la primera vez; puedes quitárselo en los ajustes de Android para Sukrara › Permisos, o en Ajustes del Sistema del Mac › Privacidad y seguridad › Micrófono, y todo lo demás funciona igual. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
 acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba, y
 para Android Auto, para ver qué suena y pasarle los botones: para la música, Sukrara no lee ninguna notificación.
@@ -148,6 +156,15 @@ actualización de GitHub; la versión de la App Store no hace ninguna de las dos
 Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, solo en ese Mac; nada va a iCloud.
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
+El micrófono solo se abre cuando lo pulsas en *Añadir tratamiento*, hasta que dejas de hablar, cierras la ventana o suena una alerta. El Mac convierte tu voz en palabras por sí
+solo, con el reconocimiento de voz de Apple en el propio dispositivo: ni el sonido ni las palabras se nos envían a nosotros, a Apple ni a nadie, ni se guardan.
+La primera vez que usas un idioma puede que haya que descargar su modelo de Apple, si tú lo aceptas.
+
+Las **apps de IA** de ese Mac, como ChatGPT y Claude, solo pueden preguntar a Sukrara cuando lo activas (Ajustes › Asistentes) y conectas cada
+una. Lo que pregunta una va entonces a la empresa que hay detrás: la glucosa de ahora, o por qué no la hay, resúmenes de hasta 90 días con tu rango y las horas de tu noche, la insulina y los hidratos registrados de los últimos 3 días, el nombre de
+la persona a quien sigues o de la fuente, como Dexcom Share, y que una bomba da insulina por sí sola, si es así. Nunca una nota ni la dirección de un sitio. La empresa lo guarda con su propia política de privacidad: en el chat y quizá en su memoria, que pueden usar otros chats. Tus ajustes allí dicen si puede
+usarse para entrenar su IA. *Desconectar*, o el interruptor, lo termina al momento; lo que ya tienen lo eliminas allí, el chat y sus recuerdos. Si este Mac pasa a mostrar la glucosa de otra persona, se desactiva solo. Las mismas preguntas en Spotlight y Atajos se responden en el Mac, y no van
+a ningún sitio salvo que preguntes a través de Siri, que Apple puede entonces procesar, o que un atajo tuyo las envíe. Cualquier app de ese Mac, también las de IA, puede ejecutar un atajo que hayas creado y leer su respuesta, aunque el interruptor esté desactivado.
 
 ## Sukrara para Windows
 
@@ -167,13 +184,25 @@ GitHub. Los dos ven tu dirección IP; no se envía nada más.
 Todo lo que guarda está en ese PC, en la carpeta `%LOCALAPPDATA%\Sukrara` de tu cuenta de Windows: las lecturas sin límite de
 tiempo, los tratamientos, tus ajustes, el registro de diagnóstico y qué lo detuvo las últimas veces, si alguna vez se cerró
 por un error. Nada los envía. Windows cifra tus claves y tus inicios de sesión para que solo tu cuenta de Windows en ese PC
-pueda leerlos. La notificación de una alerta, con la glucosa, se queda en la lista de notificaciones de Windows hasta que la
-quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
+pueda leerlos. La notificación de una alerta, con la glucosa, también puede verse en la pantalla de bloqueo, según los ajustes de
+Windows, y se queda en la lista de notificaciones de Windows hasta que la quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
+
+**La versión de Microsoft Store** hace lo mismo con tres diferencias. No descarga nada: una vez al día, y cuando eliges *Buscar
+actualizaciones…*, pregunta a la Microsoft Store de tu PC si hay una actualización, y Microsoft responde según su propia declaración de
+privacidad. De esta web lee la misma lista una vez al día, y no lo puedes desactivar: solo para ver si puede que tu versión no te avise, y así
+decírtelo. Esta web ve tu dirección IP; no se envía nada más. Lo guarda todo en su propia carpeta, `%LOCALAPPDATA%\Packages\MauriciAbad.Sukrara_0sjvswt6g0p1r`, que Windows elimina
+cuando la desinstalas, sin preguntar. Y tiene widgets: si pones uno en el panel de widgets de Windows, Sukrara le da al panel una imagen con
+tu glucosa, la gráfica y la hora de la lectura mientras el panel está abierto, y la retira cuando se cierra. El panel es de Microsoft.
+
+Con las dos versiones en un PC, la que abres puede copiar las lecturas, los ajustes y los inicios de sesión de la otra, cuando dices que sí.
 
 ## Sukrara para iPhone
 
-En desarrollo: nadie puede descargarla todavía y, antes de que se pueda, esta sección dirá todo lo que hace. Hay una petición
-que solo hace esta app. Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
+En esta prueba por invitación, Apple comparte con el desarrollador tu nombre y correo, datos de uso, informes de fallos y los comentarios que envíes por TestFlight. Evita incluir datos de salud en tus comentarios o capturas. Para salir, abre Sukrara en TestFlight y toca *Dejar de probar*.
+
+Al iniciar sesión para escanear un sensor, Sukrara envía tu correo y contraseña a Abbott. Para volver a escanear guarda el identificador de la cuenta en el iPhone. Esta operación no guarda la contraseña ni activa la subida a LibreView.
+
+Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
 así que no va en la app: antes de su primer sensor, el iPhone lo descarga, un archivo público, de `arweave.net`, o de
 `turbo-gateway.com` si el primero no responde. Guarda el archivo y no vuelve a pedirlo. La petición no dice nada de ti ni de
 tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fuente no se hace.
@@ -181,10 +210,29 @@ tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fu
 Si invitas a alguien a seguirte (Ajustes › Compartir), tu glucosa sale del iPhone como sale de Sukrara para Android: cifrada de
 extremo a extremo y por los mismos relés públicos (la tabla de arriba, *Compartir con personas por internet*). Lo que sale:
 lecturas, alertas, tratamientos y notas, el inicio y el final de tu sensor, cómo va tu fuente, los niveles y ajustes de la
-gráfica que tus seguidores pueden usar, y el nombre que escribes. Antes de dar acceso a la primera persona, y cuando ya no
+gráfica que tus seguidores pueden usar, y el nombre y la imagen dibujada que eliges. Antes de dar acceso a la primera persona, y cuando ya no
 te sigue nadie, no se envía nada de eso; los relés ven entonces solo tus invitaciones, la lista de seguidores y una copia
 de ella, todo cifrado, y tu dirección IP. Las claves, los seguidores y los enlaces de las invitaciones sin usar están en el
-llavero del iPhone, solo para este iPhone.
+llavero del iPhone, solo para este iPhone. Solo si dices que sí, tu clave para compartir, con tu nombre, va también a tu llavero de
+iCloud, para que un iPhone nuevo tuyo pueda traer a tus seguidores: tu primera invitación lo pregunta, con el interruptor activado, y lo
+cambias cuando quieras en Ajustes › Copia de seguridad; al desactivarlo se borra de allí. Apple la cifra de modo que solo tus propios dispositivos puedan leerla. Un código de recuperación, protegido con tu
+contraseña, se crea solo cuando lo pides, y va donde tú lo pegues.
+
+Esta versión no accede a Salud de Apple ni lee plumas de insulina por NFC.
+
+Las versiones de prueba también pueden enviar tu glucosa, tu insulina, tus hidratos y tus notas a LibreView (Ajustes › Compartir con apps ›
+LibreView). Al iniciar sesión para subir datos, empieza el envío de lo que hayas elegido. Desactiva la subida en esa misma pantalla para detenerla sin dejar de leer el sensor. Lo que se envía, a Abbott: tu correo y contraseña de LibreView al
+iniciar sesión; después, la glucosa de un sensor que lee este iPhone, con su hora (y por tanto tu zona horaria) y su tendencia, el inicio y
+el número del sensor, la insulina, los hidratos y las notas que registras, un identificador de dispositivo hecho a partir de tu correo, y
+el nombre y la fecha de nacimiento que ya tiene tu cuenta de LibreView. Mientras la app Libre lee tu sensor solo van la insulina, los
+hidratos y las notas, con un identificador de dispositivo al azar. Tú eliges qué se envía. Tu correo y tu contraseña están en el llavero del iPhone, solo para este iPhone, hasta que tocas
+*Cerrar sesión*; lo que tiene LibreView se queda en tu cuenta.
+
+Las versiones de prueba también pueden subir datos a tu propio sitio de Nightscout y a tu cuenta de Tidepool (Ajustes › Compartir con apps). Las dos
+subidas están desactivadas hasta que las activas. Lo que se envía, y a quién, es lo que dice la tabla de arriba de *Subida a Nightscout* y *Subida a Tidepool*, con la
+batería del iPhone en lugar de la del móvil. Tu token o secreto de la API, la sesión de Tidepool y el correo de la cuenta están en el llavero
+del iPhone, solo para este iPhone, hasta que tocas *Quitar sitio de Nightscout* o *Cerrar sesión* (el correo se queda, para que puedas volver a
+iniciarla); tu contraseña de Tidepool no se guarda. Lo que ya recibieron se queda allí.
 
 ## Sukrara para Garmin
 
@@ -199,6 +247,17 @@ eso se queda en el reloj. Garmin Connect, la tienda Connect IQ y tu cuenta de Ga
 [la política de privacidad de Garmin](https://www.garmin.com/es-ES/privacy/connect/policy/); una actividad con la
 glucosa del campo de datos va a tu cuenta de Garmin como el resto de la actividad (el ajuste *Registrar la glucosa*
 del campo lo desactiva).
+
+## Sukrara para Pebble
+
+Las esferas y la app de reloj reciben lo que muestran solo de Sukrara para Android en el móvil con el que está emparejado el
+reloj (la tabla de arriba, *Sukrara en tu Pebble*), y solo le devuelven datos a él. No pueden usar internet y no tienen cuenta,
+analíticas ni anuncios; el desarrollador no recibe nada de ellas. En el reloj guardan los últimos datos que envió el móvil y,
+mientras el móvil está fuera de alcance, lo que registraste hasta que el móvil lo tiene; quitarlas del reloj lo borra. El plugin
+guarda su clave dentro de la app Pebble hasta que lo desconectas.
+La app Pebble, la tienda de Pebble y una cuenta de Pebble son de Core Devices, con
+[la política de privacidad de Pebble](https://repebble.com/privacy): con ellas su fabricante puede saber qué apps tienes en el reloj, las de Sukrara
+entre ellas. Gravel es [de otro autor](https://github.com/david-cant-code/pebble-app-degoogled).
 
 ## Cuánto dura cada cosa y cómo borrarla
 

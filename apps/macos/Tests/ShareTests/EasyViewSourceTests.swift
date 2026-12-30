@@ -163,6 +163,28 @@ final class FakeEasyViewHTTP: EasyViewHTTP {
         #expect(snap.pump?.status?.iob?.units == 1.25)
     }
 
+    /// The account's page listens anew after a sign-in, while no pump of it is read yet: what is missing is still said.
+    @Test func whoListensLaterStillHearsThatOneHasToBeChosen() async throws {
+        let body = try Self.monitor(1)
+        let s = source(
+            FakeEasyViewHTTP { r, _ in
+                r.url.path() == EasyView.loginPath ? Self.ok : EasyViewAnswer(status: 200, body: body)
+            })
+        #expect(await s.connect(email: "me@example.com", password: "pw", server: "eu") == .connected)
+        for _ in 0..<2 {
+            for await now in await s.snapshots() {
+                #expect(now.health == .choose && now.people.filter(\.pump).count == 2)
+                break
+            }
+        }
+        // chosen: nothing is missing, and nothing is read before somebody says whose it is
+        await s.pick("70003")
+        for await now in await s.snapshots() {
+            #expect(now.health == .off && now.name == "Marc")
+            break
+        }
+    }
+
     @Test func signingInAgainEndsAPauseOpenAtSignOut() async throws {
         let trace = try Self.monitor(0)
         var doc = try #require(try JSONSerialization.jsonObject(with: trace) as? [String: Any])

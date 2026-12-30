@@ -727,13 +727,13 @@ private struct TrendSourceSection: View {
             if model.editable {
                 Picker(L10n.t("How the trend is calculated"), selection: $model.trend) {
                     ForEach(TrendSetting.own, id: \.self) {
-                        Text(TrendArrowSection.name($0, pump: pump)).tag($0)
+                        Text(TrendWords.name($0, pump: pump)).tag($0)
                     }
                 }
-                .greyed(.unless(!model.trendSame, TrendArrowSection.sameReason(pump: pump)), reason: .under)
+                .greyed(.unless(!model.trendSame, TrendWords.sameReason(pump: pump)), reason: .under)
             } else {
                 LabeledContent(L10n.t("How the trend is calculated")) {
-                    ReadOnlyValue(value: TrendArrowSection.name(model.trend, pump: pump), source: model.mirrorSource)
+                    ReadOnlyValue(value: TrendWords.name(model.trend, pump: pump), source: model.mirrorSource)
                 }
             }
         } header: {

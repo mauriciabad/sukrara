@@ -127,6 +127,6 @@ public struct Libre3Scan {
             serial: info.serialNumber.trimmingCharacters(in: .controlCharacters),
             address: answer.bleAddressLittleEndian.reversed().map { String(format: "%02X", $0) }.joined(),
             pin: answer.blePIN, start: start, warmup: warmup, wear: wear,
-            wait: FirstWait(since: now, tookOver: !isNew))
+            wait: FirstWait(since: now, tookOver: !isNew), scanned: now)
     }
 }

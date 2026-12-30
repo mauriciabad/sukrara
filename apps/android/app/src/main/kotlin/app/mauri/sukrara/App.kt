@@ -18,6 +18,7 @@ import app.mauri.sukrara.feature.treatments.TreatmentsModule
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.help.HelpProcess
 import app.mauri.sukrara.help.StartGuard
+import app.mauri.sukrara.integrations.pebble.PebbleHost
 import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.MonitorHost
 import app.mauri.sukrara.monitor.MonitorModule
@@ -45,6 +46,7 @@ class App :
     Application(),
     MonitorHost,
     AlertsHost,
+    PebbleHost,
     TreatmentsHost,
     ShareOwnerHost,
     WidgetsHost,
@@ -68,6 +70,8 @@ class App :
     override suspend fun awaitAlerts(): AlertsModule? = graph.runningAlerts()
 
     override val alertsNow: AlertsModule? get() = graph.runningAlertsNow
+
+    override val pebble: PebbleHost.Incoming? get() = graph.pebbleIncoming
 
     override suspend fun awaitReady() = graph.ready.await()
 

@@ -42,7 +42,7 @@ final class FakeCenter: NotificationPosting {
     ) -> Notifier {
         Notifier(
             center: center, sounds: nil, text: AlertText(language: lang), clock: clock,
-            throughFocus: { throughFocus }, settings: { settings })
+            throughFocus: { throughFocus }, settings: { _ in settings })
     }
 
     @Test func categoryIDsAreTheAppOnes() {
@@ -223,7 +223,7 @@ final class FakeCenter: NotificationPosting {
         // the notifier writes the unit it is given now
         var s = AlertSettings()
         s.rules[.low]?.on = true
-        let n = Notifier(center: center, sounds: nil, text: en, clock: clock, unit: { .mmol }, settings: { s })
+        let n = Notifier(center: center, sounds: nil, text: en, clock: clock, unit: { .mmol }, settings: { _ in s })
         n.post(firing(.low, mgdl: 62), sound: false, category: AlertNotificationIDs.alertCategory)
         #expect(center.added.last?.content.body.hasPrefix("3.4 mmol/L") == true)
     }
@@ -375,7 +375,8 @@ final class FakeCenter: NotificationPosting {
         }
         let late = LateCenter()
         var failed: Set<String> = []
-        let n = Notifier(center: late, sounds: nil, text: AlertText(language: .en), clock: clock) { AlertSettings() }
+        let n = Notifier(center: late, sounds: nil, text: AlertText(language: .en), clock: clock) { _ in AlertSettings()
+        }
         n.onFailedSteps = { failed = $0 }
         n.post(firing(.low), sound: true, category: AlertNotificationIDs.alertCategory)
         n.clear(.level)

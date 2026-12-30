@@ -357,6 +357,13 @@ public struct AlertSettings: Equatable, Sendable {
         return Int64(next.timeIntervalSince1970)
     }
 
+    /// Without her *Alert sources*: every alert rings as set, whatever she answered.
+    public var ringingAsSet: AlertSettings {
+        var s = self
+        s.rings = []
+        return s
+    }
+
     /// What Sukrara does for `rings` (SPEC §2 "Alert sources").
     public var preset: RingPreset { RingPreset(rings) }
 

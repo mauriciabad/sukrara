@@ -476,3 +476,56 @@ Discarded, and why:
   phone (the owner's decision above). A phone put away unanswered is told again by the alert's next repeat.
 - **A resume putting the alert on the wrist, or taking it off**: a restart isn't a notification; the wrist stays as it
   was.
+
+**The watch's writes had never arrived** (#429, 26 December 2026). From the app's first version (22 November) the secure store refused the
+signing key's name, which wasn't in its list, and `WatchKey` swallowed it: every push went without a key, so every entry, *Undo* and mute
+stayed on the watch as *Waiting for the phone*. Found by reading, while the same code was used for another watch. The tests had a store
+that takes any name, and `SecretNamesTest` compared the list with one written by hand, which lacked it too.
+
+Added:
+- The name; a test that reads every secret's name from the code (each call on a `SecureStore`), so a list can't lack one
+  again; and one over the phone's real store, link and log (`WatchSignsTest`).
+- **Closed first**: both halves go out, and the phone gives no key until Connect IQ has the new watch app, whose review takes days (`GarminKeyTest`). Android
+  versions can go out meanwhile. Without a key a write gets no answer; `sig` would leave a dose on the watch for good, as the key it waits for is the one it has.
+- **When the key was made**, kept with it. The outbox sends all it holds the moment a key comes, so the cure alone would have
+  logged a day's doses the person may have logged again on the phone, and turned weeks-old mutes on at the moment of the
+  update. An entry from before the key is answered `when` (the watch says *Not logged*) and listed on the phone, to
+  log with a tap: payload README "What waited for a key".
+- **An entry says whether it waited for the key** (`late`, signed). When the phone made it says nothing about when the watch got it: with a
+  push held back for hours on the day of the update, a dose logged on the watch, seen waiting and logged again on the phone would have
+  counted twice. Whatever a new key finds in the outbox waited for it; what is confirmed with the key at hand only ever waits for the phone.
+- **The watch says *Not logged*** until it has been seen, on the glance and as the app opens. Its *Waiting for the phone* just went, which
+  reads as *arrived*. The words fit every screen class in English and Spanish (`app-build.mjs --check`, the glance's row at 248 units), and the glance has no less room than
+  before: what only the app's screens call left `Outbox`'s background part, which the glance loads too (Descent Mk3 43, release: 49 044 →
+  48 917 B of code and data, the background 28 898 → 28 558; with what marks and takes back what waits, below, 49 530 and 29 171).
+- **A mute says when it was pressed** (`c`, signed): nothing in one from the watch apps before says whether it is a second or a
+  month old, so those are answered `when` (*Not sent*). *Mute* and *Remind less* count for 10 minutes, *Unmute* and *Remind as
+  usual* for a day.
+- **The watch says *muted* only once it is.** The actions on Garmin's notification showed their toast (*Lows muted for 30 min*) before the
+  phone answered, so with 0.20.0 a mute looks done while the alerts go on, before this and after it. Its own mute screens wait for
+  the answer. So the watch app goes out before the phone's.
+- **What waits is seen, and can be sent or taken back** (26 December, after the owner logged 5 g on his watch and found neither where it was nor what to do): page 1's line, the
+  one list's first row, a page with *Send now* and *Undo* (SPEC §6.1). *Saved on the watch*, which came once and closed by itself, went.
+- **What is taken back never arrives.** Two processes of the watch share the outbox, and Garmin Connect may carry an entry whose answer never comes. So the watch marks each before it sends it,
+  an *Undo* of a marked one goes to the phone, and the phone remembers the ids it was told to forget (payload README "Taking back what waits").
+- A key that can't be had is said in the log and on the Garmin page; a phone that couldn't store an entry gives no answer, so
+  the watch keeps it (it was answered *the phone takes no entries now*, which let the dose go).
+
+Discarded, and why:
+- **Dropping what is taken back on the watch alone**: right for what was never sent, and untrue for the rest: the phone may have logged it seconds before.
+- **Always sending an *Undo***, also of what was never sent: with the phone away, something the person had just thrown away would go on waiting.
+- **The waiting row first and selected in the one list**, as on the Pebble: there it is a list to scroll. Here START twice is how the first kind is logged, and it must not turn into something else.
+- **Telling a phone that gives no key from one whose key is late**: the watch can't, and for the person it is the same: log it on the phone.
+- **Taking a mute from the watch apps out there when it comes alone or some time after the key**: they send the oldest first
+  and say nothing about time or about which watch it is, so a second watch out of a drawer would mute the alerts with an old
+  press. No rule about when a mute arrives can tell, only the watch can.
+- **Logging what waited, with a notification and *Undo***: until the person reads it, a dose may count twice.
+- **Another answer than `when` for it**: `off` (*the phone takes no entries now*) and `known` (*Logged*) would be untrue, and
+  `sig` would leave it on the watch for good.
+- **A key per watch**, to know when each first got it: the watch knows, and says it of each entry.
+- **How long an entry waited**, instead of whether it could be signed: a long time out of reach is the owner's *it waits however long* (SPEC
+  §13.1), and the clock can't tell it from the same time without a key.
+- **A few minutes' grace for a key that comes soon after**: that is when the phone is at hand and the dose logged on it again.
+- **Asking about what waited for an update** (`r: v`): the watch says what it waits for, and the person who updates expects it to go.
+- **Garmin's notification for *Not logged***: the phone has one, silent; nothing about it can't wait for the next look.
+- **Changing the store to refuse nothing**: the list is what keeps every secret documented and in the right storage area.

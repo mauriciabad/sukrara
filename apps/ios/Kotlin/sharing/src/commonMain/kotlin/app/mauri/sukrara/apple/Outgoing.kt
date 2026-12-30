@@ -36,7 +36,7 @@ internal class Outgoing(
 
     val published: Long get() = sent.value.count
 
-    /** The next live event brings a reading; others say only how long the sensor lasts. */
+    /** The next live event, or the next of this hour's readings with an interval, brings a reading; other live ones say only how long the sensor lasts. */
     @Volatile var isReadingNext = false
 
     fun listen(scope: CoroutineScope) =
@@ -49,10 +49,13 @@ internal class Outgoing(
             }
         }
 
+    /** Nothing of the glucose, not even encrypted, while nobody may read it. */
+    fun mayGo(event: SignedEvent): Boolean = event.kind !in ABOUT_GLUCOSE || event.pubkey == identity() || isRead()
+
     override fun publish(event: SignedEvent) {
-        val isReading = event.kind == Wire.KIND_LIVE && isReadingNext
+        val isReading = isReadingNext && (event.kind == Wire.KIND_LIVE || isThisHour(event))
         if (isReading) isReadingNext = false
-        if (event.kind in ABOUT_GLUCOSE && event.pubkey != identity() && !isRead()) return
+        if (!mayGo(event)) return
         val at = now()
         sent.update { s ->
             // what no relay took in that time comes again with the next connection, and nobody waits for it now
@@ -75,6 +78,15 @@ internal class Outgoing(
     override fun stop() {
         sent.update { it.copy(open = emptyMap(), readings = emptySet()) }
         relays.stop()
+    }
+
+    /** The readings of the hour it was made in (EventFactory.chunk): nothing else of the glucose ends so many days after a full hour. */
+    private fun isThisHour(event: SignedEvent) =
+        event.kind == Wire.KIND_DATA && event.tag("c") != null && event.expiration == Wire.hourOf(event.createdAt) + Wire.TTL_CHUNK_AFTER_HOUR
+
+    /** Comes back once something has gone out after [mark]. */
+    suspend fun goes(mark: Long) {
+        sent.first { it.count > mark }
     }
 
     /** Comes back once something has gone out after [mark] and a relay has all of it. */

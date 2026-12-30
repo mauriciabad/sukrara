@@ -90,6 +90,10 @@ enum class Service(
     // Garmin Connect, for the watches' row
     Garmin(listOf("com.garmin.android.apps.connectmobile"), R.drawable.ds_ic_app_garmin),
 
+    // the two phone apps a Pebble is paired to: Pebble's own (the watches' row too) and its build without Google's services
+    Pebble(listOf("coredevices.coreapp"), R.drawable.ds_ic_app_pebble),
+    Gravel(listOf("com.anopticlabs.gravel"), R.drawable.ds_ic_app_gravel),
+
     // Tandem's site a t:slim's or a Mobi's history is downloaded from
     TandemSource(emptyList(), R.drawable.ds_ic_app_tandem_source),
 

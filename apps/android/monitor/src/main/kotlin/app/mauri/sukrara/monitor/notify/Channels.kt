@@ -345,6 +345,9 @@ object NotificationIds {
 
     /** *Treatment not saved*: what the quick dialog's lock-screen countdown closed on. */
     const val TREATMENT_DRAFT = 22
+
+    /** *Not logged from your watch*: what a watch sent too late to be logged by itself. */
+    const val WATCH_NOT_LOGGED = 23
     const val REQUESTS = 30
 
     /** The GitHub version's update notification (#188; `:update`): available, downloading, waiting, failed… */

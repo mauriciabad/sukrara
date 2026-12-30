@@ -1,0 +1,33 @@
+Sukrara shows a glucose sensor's readings on your PC. It reads no sensor by itself: it needs a phone with Sukrara that you follow, or an account or app that already has the readings. Those are LibreLinkUp, Dexcom Share, MiniMed CareLink, a Nightscout site, or Juggluco on your home network.
+
+Your glucose stays on the taskbar, beside the clock, or floats over your other windows. One click shows the graph, the treatments and the insulin pump.
+
+ALERTS
+• Low, very low, high, very high, and when the readings stop.
+• You choose the levels, the sound, and which ones ring until you answer.
+• Mute one for a while, and it comes back by itself.
+• If Sukrara itself stops, Windows says so, unless you turned off the No data alert or Sukrara's notifications.
+
+WHAT ELSE IT DOES
+• Three widgets for Windows' Widgets board.
+• Log insulin, carbs and notes.
+• A glucose report over 1 to 90 days, with a CSV export.
+• Your glucose read aloud, from any app.
+• English and Spanish, light and dark.
+
+WHAT IT CAN'T DO
+A PC that sleeps, is off, is muted or waits for your password can't alert you. After you sign in, Windows can take some minutes to open Sukrara. Keep your phone's own alarms on.
+
+NOT TRIED YET
+So far it has followed a phone on one PC. Nobody has tried a real very low, another source with a real account, a PC with an ARM processor, an invite's QR code with the PC's camera, Narrator, a second screen, or a widget's large size, its light look or a click on it.
+
+IT ISN'T A MEDICAL DEVICE
+Values can be wrong, late or missing. Don't decide a treatment by what Sukrara shows: check it with your sensor's own app or a meter, and talk to your care team.
+
+PRIVACY
+No account with us, no ads, and none of your data is sent to us. What a phone shares with your PC is encrypted from end to end. Sukrara is free software (GPL-3.0).
+
+UPDATES
+Sukrara never closes by itself for an update, because you may be counting on its alerts. It tells you when there is one.
+
+FreeStyle Libre and LibreLinkUp are trademarks of Abbott, Dexcom of Dexcom, MiniMed and CareLink of Medtronic. Sukrara isn't affiliated with any of them, nor with Nightscout or Juggluco.

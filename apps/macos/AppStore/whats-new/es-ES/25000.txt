@@ -1,0 +1,3 @@
+• Añadir por voz: Añadir tratamiento tiene un micrófono (⌘D). Di «18 de lenta y 4 de rápida hace 20 minutos», en español, catalán o inglés: el formulario se rellena y tú pulsas Guardar. Tu Mac convierte tu voz en palabras y no sale de él. Requiere macOS 26.
+• Pregunta por la glucosa a ChatGPT y a Claude, en sus apps para Mac: cómo está ahora, cómo fue la noche, qué se ha anotado hoy. Conéctalos en Ajustes › Asistentes. Solo leen, y está desactivado hasta que lo actives. Lo que leen va a OpenAI o a Anthropic.
+• Las mismas preguntas funcionan en Atajos, y en Spotlight a partir de macOS 26. Ahí la respuesta se queda en tu Mac.

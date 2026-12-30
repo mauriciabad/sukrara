@@ -12,10 +12,16 @@ namespace Sukrara.Desktop;
 /// <param name="Installing">The version Sukrara quit for, until a version watches again.</param>
 /// <param name="Failed">A version that isn't in place although Sukrara quit for it: not offered by itself again
 /// either.</param>
-/// <param name="Told">The last version that matters (<see cref="FeedItem.Matters"/>) that Windows said: once each.</param>
+/// <param name="Told">The last version that matters (<see cref="FeedItem.Matters"/>) that Windows said: once each. In the Microsoft
+/// Store's version, the one that ran when it was said.</param>
+/// <param name="LastFeed">The Microsoft Store's version only, with the two below: when the feed last answered; there
+/// <paramref name="LastCheck"/> is the Store's.</param>
+/// <param name="Cure">What the feed said (<see cref="UpdateFeed.Cure"/>).</param>
+/// <param name="Awaited">It was said while the Store wasn't known to have that version.</param>
 sealed record UpdateMemory(
     bool AutomaticChecks = true, bool AutomaticInstall = false, DateTimeOffset? LastCheck = null, string? Skipped = null,
-    string? Installing = null, string? Failed = null, string? Told = null);
+    string? Installing = null, string? Failed = null, string? Told = null, DateTimeOffset? LastFeed = null, string? Cure = null,
+    bool Awaited = false);
 
 /// <summary>What the updater works with. The app's window gives it the real ones, tests their own. It is made before the
 /// model, so what it asks of the model it asks when it needs it.</summary>
@@ -43,7 +49,7 @@ sealed record UpdaterWorld
     /// <summary>Quits Sukrara, the normal way.</summary>
     public required Action Quit { get; init; }
     /// <summary>Opens the updater's window, or brings it to the front.</summary>
-    public required Action<FeedUpdater> Show { get; init; }
+    public required Action<UpdateSession> Show { get; init; }
     public TimeSource Clock { get; init; } = new SystemClock();
     public Func<double, CancellationToken, Task> Sleep { get; init; } = Core.Sleep.For;
 }
@@ -53,7 +59,7 @@ sealed record UpdaterWorld
 /// for it: they are there if it goes wrong. Used on the UI thread.
 /// <para>What a check by itself finds only shows as the panel's row (<see cref="Updates.Reminder"/>), never as a window over
 /// what the person is doing.</para></summary>
-sealed class FeedUpdater : UpdaterEngine, IDisposable
+sealed class FeedUpdater : UpdaterEngine, UpdateSession, IDisposable
 {
     /// <summary>The first look after a start (s): the glucose and its alerts go first.</summary>
     public const double First = 120;
@@ -298,7 +304,7 @@ sealed class FeedUpdater : UpdaterEngine, IDisposable
                 Remember(memory with { Told = null });
             }
             // a window with something in it comes first
-            if (memory.AutomaticChecks && IsDue && Step is UpdateStep.Idle or UpdateStep.Ready)
+            if (memory.AutomaticChecks && IsDue(memory.LastCheck, world.Clock) && Step is UpdateStep.Idle or UpdateStep.Ready)
             {
                 // as work of the person's would be: what they ask for next ends it first
                 Work(Step, CheckQuietly);
@@ -309,7 +315,8 @@ sealed class FeedUpdater : UpdaterEngine, IDisposable
     }
 
     /// <summary>A day has gone by; a last check in the future is a clock that was wrong.</summary>
-    bool IsDue => memory.LastCheck is not { } last || world.Clock.Now.TimeIntervalSince(last) is < 0 or >= Interval;
+    internal static bool IsDue(DateTimeOffset? last, TimeSource clock) =>
+        last is not { } then || clock.Now.TimeIntervalSince(then) is < 0 or >= Interval;
 
     /// <summary>A check nobody waits for: what fails is written down and tried again.</summary>
     async Task CheckQuietly(CancellationToken stop)

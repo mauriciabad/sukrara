@@ -27,6 +27,8 @@ class AuraFace {
       rate: g('rate', 0.4),
       trend: b('trend', true),
       age: Number(g('age', 0.5)),
+      // struck through: Sukrara on the phone decides when (the payload's g.old: 5 min with a source every minute)
+      old: b('old', Number(g('age', 0.5)) > 5),
       history: g('history', null),
       spark: g('spark', null),
       sensor: String(g('sensor', 'ok')),
@@ -353,7 +355,7 @@ class AuraFace {
 
     // the reading: Sukrara's decisions (docs/42 §3)
     const reads = c.sensor === 'ok' || c.sensor === 'ending' || c.sensor === 'endedSending';
-    const fr = c.age <= 1.5 ? 'fresh' : c.age <= 5 ? 'late' : c.age <= 20 ? 'stale' : c.age < 180 ? 'gap' : 'long';
+    const fr = c.age <= 1.5 ? 'fresh' : c.age <= 20 ? (c.old ? 'stale' : 'late') : c.age < 180 ? 'gap' : 'long';
     const hasValue = reads && (fr === 'fresh' || fr === 'late' || fr === 'stale');
     const struck = hasValue && fr === 'stale';
     const current = hasValue && !struck;

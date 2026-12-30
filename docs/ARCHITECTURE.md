@@ -29,7 +29,7 @@ Each app has its own version, CHANGELOG and releases (`contracts/apps/apps.json`
   (Android Preferences DataStore files by area, Mac UserDefaults). Every persisted format carries a version.
 - **No backwards compatibility, no migrations** (the owner, 2026-11-10: "a new app and a fresh start"): a stored format
   of another version (a file, a typed store, the Android database, a Mac store) is not read; it starts empty. The
-  Android database is replaced by an empty one on any version change (below). History comes back through *Import
+  Android database is put aside on any version change, and a new one begins (below). History comes back through *Import
   history* (LibreView, Tidepool or a file, deduplicated), never through a migration or a legacy reader.
 
 ### A history with no time limit
@@ -196,6 +196,12 @@ phone is connected to Android Auto (`CarState.connected`): should `:car` go, `An
   Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
   headphones' *play* wakes (docs/58 "What our session must give back").
 
+### What a person said
+
+`TreatmentSentence` (`:core:model` `assistants/`, Windows' logic too; for the Mac and the iPhone `SukraraCore/Assistants`) reads a sentence by the commands of
+[`contracts/assistants`](../contracts/assistants/README.md): text, the clock, the form's amounts and the usual ones in, `Said` out. It is pure: it stores nothing and
+reads no store, so what is done with a sentence is always its caller's. `SentenceRules` is generated from the contract. The iPhone's Kotlin leaves the package out.
+
 ### Sharing
 
 **First-run setup and wearer sharing screens: `:feature:sharing`** (package `app.mauri.sukrara.feature.sharing`).
@@ -301,14 +307,24 @@ Tests, on the Mac without a simulator: Tests/ (PhoneModel = the app without its 
 - **The screens know one door**: `Logic` (`App/Model/Logic.swift`): facts go up (`AppModel`), what the person did goes down. Behind
   it stands `LiveLogic` (`App/Live`), the hub: whose glucose it is, readings, log, alert rules, settings, and what is told outside.
   Android's Kotlin core may take its place behind the same door ([63-shared-code.md](63-shared-code.md)).
+- **Parts** of the app that don't edit those files have a place of their own in each: `App/Live/LiveLogic+<Name>.swift` (`HubPart`: what
+  the hub tells it, its own state and files), `App/Model/Logic+<Name>.swift` (`model.doors.<name>`: what the screens see and ask),
+  `App/Places/Places+<Name>.swift` (rows of Settings and what its search finds, cards of home, steps of the first start) and
+  `App/Texts/<Name>.xcstrings` (its words, `.<name>("…")`; `TextTablesTests`). What the tests run lies in a folder of `App/Live` or `App/Model`.
 - **Sockets** (`App/Live/Ports.swift`): `LiveSource` (one source of glucose; `App/Sources`), `SensorSource` (the sensor this iPhone
   reads; `App/Sensor`, `Sensor/`), `Outside` (notifications, alarms, widget, Live Activity; `App/Outside`). A source tells news and
   decides nothing about alerts.
 - **Alerts**: the Mac's `AlertController` and `Notifier` over `PhoneCenter`, which puts them into iOS: notifications, AlarmKit for
-  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep.
+  what rings in silent mode, and rings given to iOS ahead (`RingsAhead`) for when the app is asleep. **No notification waits
+  for iOS**: `removePendingNotificationRequests` isn't called while notifications are allowed, for it holds the queue that every alert
+  goes through until iOS answers; what is over is replaced under its id (`Seats`). The widgets' calls that wait, Live Activity's, the
+  scheduler's and the permissions' have lines of their own (`IOSLine`). AlarmKit's still keep the main thread waiting, after the alert
+  of the same turn; one that takes over half a second is written into iOS's log.
 - **Files** (`App/Live/LiveFiles.swift`): in the app's container, readable once the iPhone was unlocked after a start. One folder per
-  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `source.json`; secrets in the
-  Keychain. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+  person (`live/histories/…`: readings, log); `live/alerts.json`, `live/look.json`, `live/sensor-end.json`, `live/running.json`, `source.json`; secrets in the
+  Keychain. One file is readable before the first unlock too, and has nothing of the person in it: `before-unlock.json`. A setting's place is in the schema (`iphone`), held by `SettingsSchemaTests`.
+- **Apple Health**: `HealthRules` says what goes in, `HealthWriter` when (`App/Live`; `live/health.json`, `live/health-log.json`), `AppleHealth`
+  (`App/Health`) is the only file that knows HealthKit. It only writes, after everything of the alerts, and takes no background time.
 - **The card** is `SukraraGraph`'s. Its places are in `contracts/graph/surfaces/surfaces.json` (`iphone`); the Mac's GraphTests draw them.
 - **Debug builds** can show made-up people, sensors and servers (`App/Debug`, `SourcePlaces.fake`, `SimulatedSensor`), always
   under *Example data*; all inside `#if DEBUG`, and `tools/release/iphone-release-build.sh` looks for them in the Release build.
@@ -323,15 +339,16 @@ One SwiftPM package (swift-tools 6.2, Swift 6 language mode, macOS 15, arm64). B
 ```
 Sukrara (exe, GitHub version) ─► SukraraUpdater ─► Sparkle 2.11.1 (prebuilt framework)
                                └─► SukraraApp ─► SukraraCore, SukraraGraph, SukraraAlerts, SukraraShare ─► NostrSDK 0.45.2
+                                              └─► SukraraVoice ─► SukraraCore   (a treatment said: the microphone, Apple's recogniser)
 SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater)
 SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)
 SukraraWidget (exe, appex) ─► SukraraCore, SukraraGraph          (extension-safe only)
 sukrara-snap (exe, debug) ─► SukraraApp
-Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
+Tests: CoreTests GraphTests AlertsTests ShareTests VoiceTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
 ```
 
 - `SukraraCore`, `SukraraGraph`: nonisolated, compiled with `-application-extension` so the widget can link them.
-- `SukraraApp`, `SukraraUpdater`, `Sukrara`, `SukraraAppStore`, `sukrara-snap`, `AppTests`:
+- `SukraraApp`, `SukraraVoice`, `SukraraUpdater`, `Sukrara`, `SukraraAppStore`, `sukrara-snap`, `AppTests`:
   `.defaultIsolation(MainActor.self)` +
   `NonisolatedNonsendingByDefault` + `InferIsolatedConformances`. Background work goes into actors / `@concurrent`.
 - `SukraraAlerts` is pure (no UI, no I/O); `SukraraShare` keeps every transport behind a protocol.
@@ -395,7 +412,8 @@ the standard domain with schema keys, URL scheme `sukrara`, widget kinds `app.ma
   person's source), and the only place that may hand out the Mac's camera (`camera`: `SystemCamera` for the follow step's QR
   scanner, which runs the capture session only while the scanner is on screen). A dev, fixture or snapshot run never
   gets it: a debug run's scanner reads the made-up `SyntheticCamera` feed, a release dev copy says it doesn't use the
-  camera.
+  camera. The same for the microphone of *Add Treatment* (`microphone`: `AppleListener`; made-up: `SyntheticListener`, or a
+  sound file, `SUKRARA_VOICE_FILE`).
 
 Android's launch gate for relays is `app/…/LaunchPlan.kt` (pure, `LaunchPlanTest`): `LaunchPlan.of(debugBuild,
 relayChoice)` gives the launch's `RelayAccess`, which every `RelayPool` applies to the relays the protocol names
@@ -634,8 +652,8 @@ read (new app id, no migration). Nothing is in cloud backup or device transfer (
 | Typed state (alert episodes, the wearer's last mirrored settings `wearer_settings`, …) | `files/state/<name>.json` (DataStore + kotlinx JSON); `role`, `role-backup`, `monitor-record`, `alert_state`, `sensor_end`, `earlier-clock` (the times of the readings a clock set back leaves out, `EarlierClock`) device-protected (`DeviceProtected.STATES`) | `DataModule.typedStore(name, serializer, initial, whenCorrupt)` |
 | A follower's settings in use | the stored settings, the mirrored graph rows resolved per `follower.settingsFrom` (Wearer / Default / Custom) | `FollowerSettingsRepository` (`:core:data`), built by `FollowerSettingsBridge` (`:app`, also the alert runtime's mirrored values, the alert pages' values in use and `alerts.source`) |
 | The wearer's settings for its followers | this phone's mirrored graph rows under their wire keys + the whole alert settings (SPEC §3); the owner engine keeps the `"mirror": true` rows and publishes the settings event when they change | `WearerSettingsSource` (`:app`) → `MirroredSettingsSource` of `ShareOwnerModule` |
-| Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `dexcomShareSource` (the Dexcom account: country, name, password, session), `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco` | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
-| History | `databases/sukrara.db` (Room; only the current version's schema in `core/data/schemas/`; **no migrations**: a database of any other version, older or newer, is dropped, every table, and created empty: `fallbackToDestructiveMigration(dropAllTables = true)`, which covers downgrades too, `DataModule.databaseReplaced`, `DatabaseSchemaTest`, check `room-schema`): `readings` (PK t+source), `treatments` (LWW on `modified_at`, tombstones), `seen_wraps`, `rejects`, `outbox`, `pen_ledger` (the pen ledger, one JSON row, written with its entries in one transaction) | `ReadingsRepository`, `TreatmentsRepository`, `PenLedgerRepository`, DAOs for the sharing ledger |
+| Secrets | `files/secure/<name>.bin` = `0x01` ‖ IV ‖ AES-256-GCM (AAD = name); Keystore alias `sukrara.<name>`, one key per purpose (none bound to user authentication or `setUnlockedDeviceRequired`): `identity.owner`, `identity.follower`, `nightscout`, `nightscout-api`, `nightscout-api-lan`, `nightscoutSource`, `libreLinkUpSource`, `dexcomShareSource` (the Dexcom account: country, name, password, session), `careLinkSource` (the MiniMed source's CareLink tokens: never backed up or copied, a copy would reuse a refresh token), `easyViewPump` (the Medtrum pump source's EasyView follower account), `tidepool`, `tidepool-email`, `libreview` (the upload's token), `libreview-account` (THE LibreView account: email + password), `sensor` (device-protected: `DeviceProtected.SECRETS`), `juggluco`, `garmin-watch-key` and `pebble-watch-key` (what Sukrara on each kind of watch signs its entries and mutes with, and when it was made: a key each, as when it was made says what waited for it), `pebble.plugin` (the key that the plugin in the Pebble app signs its questions with) | `SecureStore` (`KeystoreSecureStore` on `SecretBox`) |
+| History | `databases/sukrara.db` (Room; only the current version's schema in `core/data/schemas/`; **no migrations**: a database of any other version is set aside whole before Room, which would drop every table, opens it ("A damaged version number" below), and a new one begins; `fallbackToDestructiveMigration(dropAllTables = true)` stays under that, `DataModule.databaseReplaced`, `DatabaseSchemaTest`, check `room-schema`): `readings` (PK t+source), `treatments` (LWW on `modified_at`, tombstones), `seen_wraps`, `rejects`, `outbox`, `pen_ledger` (the pen ledger, one JSON row, written with its entries in one transaction) | `ReadingsRepository`, `TreatmentsRepository`, `PenLedgerRepository`, DAOs for the sharing ledger |
 | Pump data | `databases/pump.db` (Room `PumpDatabase`, its own version and the same no-migration policy, so a pump change never replaces `sukrara.db`; schema in `core/data/schemas/`): `pump_status` (per source: info, attached, status), `iob`, `auto_dose`, `delivery`, `mode`, `pump_part`, `pump_alarm`, `pump_bolus` (a bolus's pump details by treatment id); every row kept, contracts/pump/README.md "The stores" | `DataModule.pumpStore` (`PumpStore`), stored and replayed by `PumpHubImpl` |
 | Imported history | the same tables: readings under `SourceId.Imported` (`import-libreview`, `import-tidepool`, `import-file`, `import-carelink`), entries with `imported_from`; stored only through THE import path (`HistoryImport` rules in `:core:model`, pure and property-tested; `RoomHistoryImport`, one transaction per batch); `ReadingDao.upsertOwnFirst` lets the sensor's own reading replace an imported copy | `DataModule.historyImport` (`HistoryImportStore`) |
 | Other files | `files/<path>` atomic tmp + fsync + rename | `DataModule.fileStore(path, codec)` → `Loaded / Missing / Corrupt` |
@@ -661,14 +679,41 @@ every load (never `Missing`) until a deliberate save or delete; settings read as
 transient Keystore error (busy after an OS update) throws `transient = true`, is not reported and deletes nothing; keys
 are never deleted by an error path. A damaged database is moved aside (with its WAL; a move needs no space) and reported
 by `QuarantiningOpenHelperFactory` before SQLite recreates it; `LiveDatabase` then opens the new one in the same process
-(the readers follow), and `DatabaseSalvage` brings back every row that can still be read, stepping over damaged pages
-(`CorruptFile.broughtBack`, said on the *Damaged data* page). `DamagedDatabase` is the one place for all of it:
+(the readers follow), and `DatabaseSalvage` brings back every row that can still be read, stepping over damaged pages and
+over one that lies in another's place, which SQLite doesn't notice (`CorruptFile.broughtBack`, said on the *Damaged
+data* page). `DamagedDatabase` is the one place for all of it:
 - *One damage, one file set aside*, however many readers run into it: each opened database sets its file aside once, and
   only closes itself after that. The new database has the name by then.
 - *Only the same person's rows come back.* A copy whose rows are owed is named `….corrupt-<ms>-owed`. Every delete of a
   person's data (`deleteAll` of the readings, treatments and pump stores) deletes the copies too and stops rows coming back
-  at that moment; one pump source's delete (`delete(id)`) leaves out that source. Copies without `-owed` are 0.24.0's: the
-  person may have changed since, so they are only kept and reported.
+  at that moment; one pump source's delete (`delete(id)`) leaves out that source (`-without` beside the copy). Copies without
+  `-owed` are 0.24.0's or older: the person may have changed since, so they are only kept and reported.
+- *A followed Sukrara that was left with "Keep it"* (`DataModule.linkLeft`): what it had sent comes back too, as `AppLink.keepHistory`
+  leaves what is on screen (the wearer's entries read-only, `via = link`, never sent anywhere; this phone's unsent ones its own). `link-left`
+  in `-without` says so; on a phone too full to write it, the copy's name does (`….corrupt-<ms>-left-owed`): a rename needs no room. The
+  followed pump's rows stay in the file. With *Delete it* the copies go.
+- *Owed until Sukrara really went through the copy* (`-done` beside it says how many rows are back, `+25400`). A salvage that throws is tried
+  again after 2 s, then slower up to every 5 minutes, and at each start. Only what SQLite calls damaged (`SQLITE_CORRUPT`,
+  `SQLITE_NOTADB`) is passed over at once. A place the storage doesn't give (`SQLITE_IOERR`) keeps nothing around it back and counts
+  as damaged after 6 tries, about a minute, unless nothing at all could be read. Every other failure (can't open, busy, no memory, a
+  full disk) says nothing about the copy, so it has no end but success or the copy's deletion; a try costs one opening. A table the copy
+  doesn't have is empty, not refused. The rows stop while less than 50 MB is free, and go on once there is more. Another version's copy gives the
+  tables whose columns are still the same; nothing is converted.
+- *One copy after the other, the newest first.* An older copy waits a minute or two for a newer one that fails, or for as long as the phone
+  is full. Whichever comes first, the later version of an entry stays (`Treatment.supersedes`): what was deleted or corrected in the newer
+  one doesn't come back as it was before.
+- *What the new database has stays.* Its rows win by key (but for a later version of an entry, above); a reading or an entry
+  that came in since from somewhere else (an import, a source that sent it again) is not doubled by the copy's (`ReadingRank.same`, `HistoryImport.pairs`).
+- *`-done` without the `+`* is of 0.25.0 to 0.28.4, which took whatever failed for damage: `0` or nothing when the copy couldn't be opened,
+  and often too small a number (#422). Those copies are owed again at the first start. They are of the person the phone shows: since 0.25.0
+  another person, a new follow and *Delete it* delete the copies too, and only *Keep it* spares them. Nothing says
+  whether that happened, so where the copy's readings came through a link its entries come back read-only, also for somebody who still follows; where they didn't, what this phone's own
+  followers logged comes back as it was. A pump's rows come back without being the pump that is read: that one says so at every start.
+- *A damaged version number.* SQLite doesn't check the four bytes with the database's version, and Room empties a database of another one. So
+  `QuarantiningOpenHelperFactory` reads them before the first open: any other number than this version's (0 is none, Room keeps the rows)
+  sets the file aside like a damaged one, and what fits comes back. No release had another number yet (`sukrara.db` is at 3 since 0.12.0,
+  `pump.db` at 4 since 0.24.0) and Android installs no older Sukrara over a newer one. Whoever changes the number decides what people are
+  told then: today they would read *Some saved data was damaged*, and setup offers Import history again (`databaseReplaced`).
 
 **Nothing stored ends the process (#315).** The service, the alarms, the widgets and every reader of a store share one
 process. 0.24.0 crashed at every start on a full phone (no database opens, no file can be written), and with one pump row
@@ -704,7 +749,7 @@ dated in the year 2000. So:
 | An alert event to the followers | tried again for 5 minutes (vital) | as above |
 | Signing in again at start, the pump stores, the hub, the follow, the widgets (`must`) | tried again until it works | the source's own state |
 | The boot and update broadcasts | the 15-minute health check is armed first, so a start that takes too long is tried again | |
-| A damaged history's rows | brought back until done, also after a restart | *Some saved data was damaged* |
+| A damaged history's rows | tried again until Sukrara went through the whole copy, also after a restart | *Some saved data was damaged* |
 | An open screen: its drawing, or what it reads | closed, or started over once | *That page failed, so Sukrara closed it. Readings and alerts go on.* |
 | The service itself, stopped | Android restarts it in seconds, opening Sukrara at once; else the 15-minute health check or the alert check | *Monitoring stopped* when Android refused it; *No data* |
 | A widget that can't be drawn | emptied (a tap opens the app), drawn again in a minute | never an old value as if it were now |
@@ -719,7 +764,7 @@ dated in the year 2000. So:
   drawn without it. Glance's widget list is never needed and a damaged one is deleted.
 Tests: `StorageFailureTest`, `RefusingStorageTest` (the whole graph on storage that takes nothing: the glucose arrives, a
 very low rings), `WorkGoesOnTest`, `SharingGoesOnTest` (one piece made to fail each), `SurviveTest`, `CrashRecordTest`,
-`PumpFuzzTest`, `DamagedDatabaseTest`, `OpenScreensTest`, `OpenedAgainTest`; docs/QA.md Q8 "A phone in trouble".
+`PumpFuzzTest`, `DamagedDatabaseTest`, `SalvageTest`, `OpenScreensTest`, `OpenedAgainTest`; docs/QA.md Q8 "A phone in trouble".
 
 **What device-protected storage costs (#160).** Android encrypts device-protected storage with a key it holds from the
 boot on, without the screen-lock secret. So the sensor pairing (its Keystore key has no user authentication either),

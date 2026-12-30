@@ -24,9 +24,11 @@ struct StartView: View {
                         switch step {
                         case .whereFrom: WhereFromPage(chosen: goOn)
                         case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $way.path)
+                        case .findNearby(let whose): FindNearbyPage(whose: whose)
                         case .scanCode(let whose): ScanCodePage(whose: whose, path: $way.path)
                         case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
                         case .openedInvite: OpenedInvitePage()
+                        case .account(.lanJuggluco, let whose): JugglucoPage(whose: whose, chosen: goOn)
                         case .account(let kind, let whose): AccountPage(kind: kind, whose: whose, chosen: goOn)
                         case .silentLow: SilentLowPage { way.path.append(.permissions) }
                         case .permissions: PermissionsPage(refused: { way.path.append(.permissionsOff) }, goOn: settled)
@@ -41,7 +43,9 @@ struct StartView: View {
                                 case .left: way.path = [.whereFrom]
                                 }
                             }
-                        case .levels: LevelsPage()
+                        case .levels: LevelsPage(goOn: end)
+                        case .place(let id, let isOffered):
+                            AllPlaces.start(model).first { $0.id == id }?.view(isOffered ? answered : end)
                         }
                     }
                     // the request is out: nothing before it can be answered again
@@ -61,11 +65,25 @@ struct StartView: View {
 
     /// The permissions are answered.
     private func settled() {
-        if let next = StartStep.afterPermissions(model.source) {
+        if let next = StartStep.afterPermissions(model.source, model.phone) {
             way.path.append(next)
         } else {
-            Task { await model.finishSetUp() }
+            end()
         }
+    }
+
+    /// Everything is asked but what the packages ask; then home.
+    private func end() {
+        let next = AllPlaces.start(model).lazy.filter { $0.offer == nil }.map {
+            StartStep.place($0.id, isOffered: false)
+        }
+        .first { !way.path.contains($0) }
+        if let next { way.path.append(next) } else { Task { await model.finishSetUp() } }
+    }
+
+    /// What was offered on the first page is done: it may have brought a source.
+    private func answered() {
+        if model.source.person == nil { way.path = [] } else { goOn() }
     }
 }
 
@@ -77,6 +95,7 @@ struct StartPage<Rows: View, Buttons: View>: View {
     var isLineSafety = false
     @ViewBuilder let rows: Rows
     @ViewBuilder let buttons: Buttons
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         List {
@@ -90,6 +109,8 @@ struct StartPage<Rows: View, Buttons: View>: View {
                 .listRowSeparator(.hidden)
             }
             rows
+            // over home, which has it, the same pages are a sheet
+            if model.page == .start { WaitingFile() }
         }
         // with large text the end of a page lies under its buttons: this shows that there is more
         .scrollIndicatorsFlash(onAppear: true)
@@ -105,17 +126,19 @@ struct StartPage<Rows: View, Buttons: View>: View {
 /// The main button's label: the whole width, and a spinner while it works.
 struct MainLabel: View {
     let title: LocalizedStringKey
+    /// Where its words are; nil = with most of the app's.
+    var table: String?
     var isWorking = false
 
     var body: some View {
         ZStack {
-            Text(title).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
+            Text(title, tableName: table).fontWeight(.semibold).opacity(isWorking ? 0 : 1)
             // white on the button's fill, and no higher than the words
             if isWorking { ProgressView().controlSize(.regular).tint(.white) }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
+        .accessibilityLabel(Text(title, tableName: table))
     }
 }
 
@@ -143,6 +166,7 @@ struct ChoiceLabel<Icon: View>: View {
 
 /// *Whose glucose will Sukrara show?*
 private struct WhosePage: View {
+    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .title) private var side: CGFloat = 72
 
     var body: some View {
@@ -166,6 +190,11 @@ private struct WhosePage: View {
                 .listRowBackground(Color.clear)
             }
             Section { WhoseRows() }
+            WaitingFile()
+            let offered = AllPlaces.start(model).filter { $0.offer != nil }
+            if !offered.isEmpty {
+                Section { ForEach(offered) { OfferedRow(place: $0) } }
+            }
             Section {
             } footer: {
                 Text(
@@ -176,6 +205,27 @@ private struct WhosePage: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// A package's step, for who wants it.
+private struct OfferedRow: View {
+    let place: StartPlace
+
+    var body: some View {
+        if let offer = place.offer {
+            NavigationLink(value: StartStep.place(place.id, isOffered: true)) {
+                HStack(spacing: 14) {
+                    Image(systemName: offer.symbol).font(.title2).foregroundStyle(Color.accentColor).frame(width: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(offer.title)
+                        Text(offer.line).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

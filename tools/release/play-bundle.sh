@@ -13,7 +13,7 @@
 # the LSPosed hooks keep intercept; not debuggable; sounds; R8 mapping). Without bundletool the same checks run on the
 # play APK Gradle builds alongside, from the same R8 output.
 # Signed: copies the bundle to apps/android/app/build/dist/Sukrara-<version>-play.aab and archives its mapping in
-# ~/.android/sukrara-mappings/<version>-play-mapping.txt. Uploading is a separate step (the owner, or the service
+# ~/.android/sukrara-mappings/<version>-play-mapping.txt.gz. Uploading is a separate step (the owner, or the service
 # account: docs/20-publishing.md). Refuses unless tools/check/strict exists. Prints the bundle's path on the last line.
 set -eu
 . "$(dirname "$0")/lib.sh"
@@ -127,6 +127,6 @@ if [ $unsigned = 1 ]; then echo "$aab"; exit 0; fi
 dist="$root/apps/android/app/build/dist"
 mkdir -p "$dist" "$HOME/.android/sukrara-mappings"
 cp "$aab" "$dist/Sukrara-$version-play.aab"
-cp "$mapping" "$HOME/.android/sukrara-mappings/$version-play-mapping.txt"
-echo "mapping archived: $HOME/.android/sukrara-mappings/$version-play-mapping.txt"
+gzip -9 -n -c "$mapping" > "$HOME/.android/sukrara-mappings/$version-play-mapping.txt.gz"
+echo "mapping archived: $HOME/.android/sukrara-mappings/$version-play-mapping.txt.gz"
 echo "$dist/Sukrara-$version-play.aab"

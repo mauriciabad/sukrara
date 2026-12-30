@@ -531,7 +531,8 @@ internal fun setChanged(
 @Composable
 internal fun DialogFrame(
     padding: Dp,
-    top: Boolean,
+    /** Something new stands at the top, and is brought into sight once for each; null = nothing does. */
+    top: Any?,
     header: @Composable () -> Unit,
     actions: @Composable () -> Unit,
     body: @Composable () -> Unit,
@@ -539,7 +540,7 @@ internal fun DialogFrame(
     val all = rememberScrollState()
     val some = rememberScrollState()
     LaunchedEffect(top) {
-        if (!top) return@LaunchedEffect
+        if (top == null) return@LaunchedEffect
         launch { all.animateScrollTo(0) }
         some.animateScrollTo(0)
     }

@@ -19,13 +19,15 @@ sealed class NotificationActivator(SukraraPaths paths) : NotificationActivation,
 
     public void Register(Action<string, IReadOnlyDictionary<string, string>> invoked)
     {
+        var inPackage = PackageIdentity.Distribution == Distribution.Store;
         // the SDK registers the app under this id; without one it makes up its own, and what is posted and scheduled under
-        // ours would be nobody's
-        Marshal.ThrowExceptionForHR(Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
+        // ours would be nobody's. A package has its id from Windows, and its name, its icon and what a click starts from its
+        // manifest: told any of them, the SDK refuses, and nothing would alert
+        if (!inPackage) Marshal.ThrowExceptionForHR(Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
         var manager = AppNotificationManager.Default;
         // before registering: the click that started Sukrara comes right after
         manager.NotificationInvoked += (_, e) => invoked(e.Argument, new Dictionary<string, string>(e.UserInput));
-        if (Icon() is { } icon) manager.Register("Sukrara", new Uri(icon));
+        if (!inPackage && Icon() is { } icon) manager.Register("Sukrara", new Uri(icon));
         else manager.Register();
     }
 

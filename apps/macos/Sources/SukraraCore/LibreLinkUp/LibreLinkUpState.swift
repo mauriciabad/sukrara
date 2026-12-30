@@ -14,6 +14,8 @@ public struct LibreLinkUpState: Codable, Equatable, Sendable {
     public var patient: String
     /// Their name as LibreLinkUp says it ("" = not known yet).
     public var name: String
+    /// The first name alone, for what is said aloud; nil = not known yet.
+    public var firstName: String?
     /// The sensor LibreLinkUp last said (nil = none known).
     public var sensor: LluSensor?
     /// This Mac's treatment log, by id, tombstones included.

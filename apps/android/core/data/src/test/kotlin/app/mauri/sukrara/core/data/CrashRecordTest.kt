@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +57,8 @@ class CrashRecordTest {
         assertTrue(record, "java.lang.IllegalStateException" in record)
         assertTrue(record, "app: 0.24.0 (24000) release" in record)
         assertTrue(record, "CrashRecordTest" in record)
-        assertFalse("an error's own words may be anything", "182" in record || "Anna" in record)
+        // "182" alone may be a line's number or a moment
+        assertFalse("an error's own words may be anything", "glucose" in record || "182 of" in record || "Anna" in record)
         assertNotNull(CrashRecord.lastCrash(context))
     }
 
@@ -86,6 +88,8 @@ class CrashRecordTest {
         assertTrue(record, "survived: background" in record)
         assertTrue("what storage says is kept", "disk I/O error (code 4874)" in record)
         assertNull(CrashRecord.lastCrash(context))
+        // the coroutines' test library keeps it for the next runTest in this process, whichever test that is: taken away here
+        runCatching { runTest { } }
     }
 
     @Test

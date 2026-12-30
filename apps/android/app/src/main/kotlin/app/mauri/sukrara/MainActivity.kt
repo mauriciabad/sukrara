@@ -34,7 +34,9 @@ import app.mauri.sukrara.feature.settings.SettingsRoute
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.LocalMySets
 import app.mauri.sukrara.help.HelpActivity
+import app.mauri.sukrara.integrations.garmin.WatchKind
 import app.mauri.sukrara.integrations.history.OpenedFile
+import app.mauri.sukrara.integrations.pebble.PebblePlugin
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenPageRead
 import app.mauri.sukrara.pen.PenReadingHere
@@ -49,7 +51,7 @@ import java.time.Instant
 
 /**
  * The one activity: launcher, invite links (`sukrara:` / `https://sukrara.mauri.app/join`), the Garmin watch app's setup
- * link (`https://sukrara.mauri.app/garmin/setup/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
+ * link (`https://sukrara.mauri.app/garmin/setup/`), the Pebble plugin's (`https://sukrara.mauri.app/pebble/connect/`), a CSV opened with Sukrara (Chrome's *Open*, Files' *Open with*:
  * [OpenedFile], Import history imports it).
  */
 class MainActivity :
@@ -62,6 +64,9 @@ class MainActivity :
     private val penRead by lazy { PenPageRead(this, graph.pens) }
 
     private var deepLink by mutableStateOf<Uri?>(null)
+
+    /** The app that opened [deepLink] (the Pebble plugin's link counts only from the Pebble app). */
+    private var deepLinkFrom: String? = null
 
     /** A request to open the new-sensor flow, until the navigation has opened it. */
     private var openNewSensor by mutableStateOf(false)
@@ -78,6 +83,9 @@ class MainActivity :
     private var openSet by mutableStateOf(false)
     private var openGlucose by mutableStateOf(false)
 
+    /** The make of watch whose page *Not logged from your watch* asked for, until the navigation has opened it. */
+    private var openWatch by mutableStateOf<WatchKind?>(null)
+
     /** Settings or Help and feedback, asked for from outside (the icon's shortcut, App info), until it is open. */
     private var openSettings by mutableStateOf<SettingsRoute?>(null)
 
@@ -90,6 +98,7 @@ class MainActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
+            deepLinkFrom = PebblePlugin.openedBy(this)
             deepLink = intent?.data
             askNewSensor(intent)
             openPen = penPage(intent)
@@ -98,6 +107,7 @@ class MainActivity :
             openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
             openSet = intent?.action == NavTargets.ACTION_INFUSION_SET
             openGlucose = intent?.action == NavTargets.ACTION_GLUCOSE
+            openWatch = askedWatch(intent)
             openSettings = settingsPage(intent)
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
@@ -118,6 +128,7 @@ class MainActivity :
                     SukraraNavigation(
                         graph,
                         deepLink,
+                        deepLinkFrom,
                         openNewSensor,
                         { openNewSensor = false },
                         Modifier.fillMaxSize(),
@@ -135,6 +146,8 @@ class MainActivity :
                         onSetShow = { openSet = false },
                         openGlucose = openGlucose,
                         onGlucoseShow = { openGlucose = false },
+                        openWatch = openWatch,
+                        onWatchShow = { openWatch = null },
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
@@ -147,6 +160,8 @@ class MainActivity :
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Android says it only during this call
+        deepLinkFrom = PebblePlugin.openedBy(this)
         deepLink = intent.data
         askNewSensor(intent)
         penPage(intent)?.let { openPen = it }
@@ -155,6 +170,7 @@ class MainActivity :
         if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
         if (intent.action == NavTargets.ACTION_INFUSION_SET) openSet = true
         if (intent.action == NavTargets.ACTION_GLUCOSE) openGlucose = true
+        askedWatch(intent)?.let { openWatch = it }
         settingsPage(intent)?.let { openSettings = it }
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
@@ -284,6 +300,13 @@ private fun penPage(i: Intent?): PenTarget? =
         ?.getStringExtra(NavTargets.EXTRA_PEN_SERIAL)
         ?.takeIf { it.isNotBlank() }
         ?.let { PenTarget(it, i.getBooleanExtra(NavTargets.EXTRA_PEN_REVIEW, false)) }
+
+/** The make of watch whose page [i] asks for ([NavTargets.ACTION_WATCH_PAGE]); null = it asks for none. */
+internal fun askedWatch(i: Intent?): WatchKind? =
+    i
+        ?.takeIf { it.action == NavTargets.ACTION_WATCH_PAGE }
+        ?.getStringExtra(NavTargets.EXTRA_WATCH)
+        ?.let { asked -> WatchKind.entries.firstOrNull { it.name == asked } }
 
 /** The icon's shortcut (*Help and feedback*) and App info's *Additional settings in the app* ([HelpActivity] sends them on). */
 private fun settingsPage(i: Intent?): SettingsRoute? =

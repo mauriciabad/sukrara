@@ -18,7 +18,7 @@ public enum WidgetTimeline {
     /// blank (#277: a warm-up's entry a minute, 99 entries, blanked every size). 30 entries of the largest widget
     /// archive fine; a longer run of changes is cut there and WidgetKit asks for the rest just after (`reloadAfter`).
     static let horizon: TimeInterval = 24 * 3600
-    static let maxEntries = 30
+    public static let maxEntries = 30
     /// The card counts a mute or a warm-up down in whole minutes: a tick each minute of its last 15 min, every 5 min
     /// before (each entry is a full picture; between ticks the count is at most 4 min high, never low). A mute's
     /// countdown shows in its last hour, a warm-up's for all of it (up to 2 h).
@@ -30,8 +30,9 @@ public enum WidgetTimeline {
     static let doseTicks: [TimeInterval] = (1...12).map { Double($0) * 300 } + (7...18).map { Double($0) * 600 }
 
     /// The entry dates for `snapshot` seen at `now`: `now` first, then every later moment the card's picture changes,
-    /// ascending. Without a snapshot only `now` (the "Open Sukrara" state, which nothing ages).
-    public static func dates(_ snapshot: WidgetSnapshot?, now: Date) -> [Date] {
+    /// ascending, `most` in all (an iPhone gives a widget 30 MB for all its pictures). Without a snapshot only `now` (the
+    /// "Open Sukrara" state, which nothing ages).
+    public static func dates(_ snapshot: WidgetSnapshot?, now: Date, most: Int = maxEntries) -> [Date] {
         let t0 = now.timeIntervalSince1970
         guard let snapshot else { return [now] }
         let data = snapshot.data
@@ -76,7 +77,8 @@ public enum WidgetTimeline {
             pumpAt = next
         }
 
-        let future = Set(changes.filter { $0 > t0 && $0 <= t0 + horizon }).sorted().prefix(maxEntries - 1)
+        let future = Set(changes.filter { $0 > t0 && $0 <= t0 + horizon }).sorted()
+            .prefix(max(min(most, maxEntries), 2) - 1)
         return [now] + future.map { Date(timeIntervalSince1970: $0) }
     }
 

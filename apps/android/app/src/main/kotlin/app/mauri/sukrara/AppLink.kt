@@ -52,10 +52,10 @@ class AppLink(
     private val settings: LeaveSettings,
     private val setFence: suspend (Instant?) -> Unit,
     /**
-     * Leaves the link (the engine's `unfollow`: the record and key go, the wearer is told); [keepHistory] = the
-     * readings and treatments stay. False when the key store refused.
+     * Leaves the link (the engine's `unfollow`: the record and key go, the wearer is told); `keepHistory` = the
+     * readings and treatments stay, and `kept` runs once the link is left. False when the key store refused.
      */
-    private val leaveLink: suspend (keepHistory: Boolean) -> Boolean,
+    private val leaveLink: suspend (keepHistory: Boolean, kept: suspend () -> Unit) -> Boolean,
     /** After the leave: the alert state reset; with no next source, none (setup asks: the way back to following). */
     private val afterLeave: suspend (next: SourceSpec?) -> Unit,
 ) : LinkPort {
@@ -119,11 +119,10 @@ class AppLink(
                 Link.Question.History in questions -> answers.keepHistory
                 else -> true
             }
-        // 2. the link left (the wearer told); nothing more arrives through it
-        if (!leaveLink(keep)) return false
-        // 3. the history: kept (the wearer's entries read-only, the fence at the last reading) or gone
+        // 2. the link left (the wearer told); nothing more arrives through it, and the wearer's entries that stay are read-only
+        if (!leaveLink(keep) { keepHistory(treatments) }) return false
+        // 3. the history: kept (the fence at the last reading) or gone
         if (keep) {
-            keepHistory(treatments)
             setFence(readings.latest().first()?.t)
         } else {
             readings.deleteAll()
@@ -151,18 +150,15 @@ class AppLink(
 
         /** Leaves a follow behind another source: [leave] (the wearer told, the history kept), the wearer's entries kept read-only. */
         suspend fun leaveBehind(
-            leave: suspend (keepHistory: Boolean) -> Boolean,
+            leave: suspend (keepHistory: Boolean, kept: suspend () -> Unit) -> Boolean,
             treatments: TreatmentsRepository,
-        ): Boolean {
-            if (!leave(true)) return false
-            keepHistory(treatments)
-            return true
-        }
+        ): Boolean = leave(true) { keepHistory(treatments) }
 
         /**
          * The treatment log a left link leaves behind (Appendix G finding 10): entries that came through it are the
          * wearer's log, kept read-only and never sent anywhere ([TreatmentRecord.fromLink]); this phone's own entries
-         * that never reached the wearer (*Sending…*, *Not sent*) become its own, so none waits for a link that is gone.
+         * that never reached the wearer (*Sending…*, *Not sent*) become its own, so none waits for a link that is gone. Its own
+         * without a link stay as they are. A damaged history's entries come back by the same rules (`DatabaseSalvage`).
          */
         suspend fun keepHistory(treatments: TreatmentsRepository) {
             for (r in treatments.changedSince(Instant.EPOCH)) {
@@ -173,6 +169,10 @@ class AppLink(
                         }
 
                         r.imported || r.fromSite || r.fromLink || r.fromPump -> {
+                            null
+                        }
+
+                        r.creator == null && (r.via == null || r.fromWatch) -> {
                             null
                         }
 

@@ -22,6 +22,7 @@
     <string id="SendSent" scope="glance">Sent</string>
     <string id="SendAsk" scope="glance">The phone has a question</string>
     <string id="SendUpdate" scope="glance">Waiting: update Sukrara</string>
+    <string id="NotLogged" scope="glance">Not logged</string>
 
     <!-- complications (the CGM-GB long labels are CGM+ GB's names: never translated) -->
     <string id="CxValue">CGM-GB-value</string>
@@ -53,9 +54,7 @@
     <string id="Logged">Logged $1$</string>
     <string id="Undo">Undo</string>
     <string id="Undone">Undone</string>
-    <string id="NotLoggedOld">Not logged: too old</string>
-    <string id="NotLoggedOff">Not logged: the phone takes no entries now</string>
-    <string id="NotSent">Not sent, nothing saved</string>
+    <string id="LogMissing">Log what’s missing on your phone</string>
     <string id="PenAsk">Already logged by your pen?</string>
     <string id="PenAt">$1$ at $2$</string>
     <string id="LogAnyway">Log anyway</string>
@@ -132,9 +131,6 @@
     <string id="HighsMuted30">Highs muted for 30 min</string>
     <string id="Log">Log</string>
     <string id="SendingPhone">Sending to your phone</string>
-    <string id="SavedWatch">Saved on the watch</string>
-    <string id="GoesPhone">Goes to your phone</string>
-    <string id="WhenNear">when it’s near</string>
     <string id="NotUndone">Not undone</string>
     <string id="LRapid">rapid insulin</string>
     <string id="LLong">long-acting insulin</string>
@@ -173,4 +169,31 @@
     <string id="LookPhone">Look at your phone</string>
     <string id="UpdatePhoneWhy">This app is newer</string>
     <string id="UpdateAppWhy">Sukrara on your phone is newer</string>
+
+    <!-- what waits for the phone (SPEC §6.1; the Pebble app's words) -->
+    <string id="NotLoggedYet">Not logged yet</string>
+    <string id="NotMutedYet">Not muted yet</string>
+    <string id="NotUnmutedYet">Not unmuted yet</string>
+    <string id="NotUndoneYet">Not undone yet</string>
+    <string id="NotSentYet">Not sent yet</string>
+    <string id="WaitLogged">$1$ not logged yet</string>
+    <string id="WaitSent">$1$ not sent yet</string>
+    <string id="WaitShort">$1$ waiting</string>
+    <string id="WaitOnly">Waiting</string>
+    <string id="WaitNone">Nothing is waiting</string>
+    <string id="WaitFor">Waiting for $1$</string>
+    <string id="WaitUntil">Waits $1$ to $2$</string>
+    <string id="SendNow">Send now</string>
+    <string id="WaitGoes">Goes by itself when your phone is near</string>
+    <string id="WaitNoAnswer">No answer: open Sukrara on your phone</string>
+    <string id="WaitLogThere">Log it on your phone: can’t be sent yet</string>
+    <string id="WaitDoThere">Do it on your phone: can’t be sent yet</string>
+    <string id="WaitAlertsRing">Alerts still ring until your phone is near</string>
+    <string id="WaitLowsRing">Lows still ring until your phone is near</string>
+    <string id="WaitHighsRing">Highs still ring until your phone is near</string>
+    <string id="WaitStillLogged">Still logged until your phone is near</string>
+    <string id="WaitMaybe">May be on your phone: undone when near</string>
+    <string id="WaitMaybeDone">Your phone may have done it</string>
+    <string id="SideLows">Lows</string>
+    <string id="SideHighs">Highs</string>
 </strings>

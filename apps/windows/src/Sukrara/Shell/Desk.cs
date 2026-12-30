@@ -43,6 +43,7 @@ sealed record Desk(AppModel Model)
         App = Model,
         Login = Model.LoginItem,
         Updates = Model.Updates,
+        Other = OtherVersion.Of(Model.Plan),
         Sets = Sets,
         Follow = Follow,
         Leave = Leave,

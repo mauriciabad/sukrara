@@ -97,6 +97,7 @@ class SensorUiModule(
             ): String {
                 val pairing = Pairing.scanned(profile, id, clock.now().toEpochMilli())
                 sensors.pairings.saveScanned(pairing)
+                sensors.scanned()
                 setKind(SourceKind.Sensor)
                 sensors.source.retry() // the source starts over with the new pairing (scan, then connect)
                 startMonitoring()

@@ -126,7 +126,6 @@
   "How it looks there": "Cómo se ve ahí",
   "The ring's colours clockwise from 12 o'clock. Drag a range to move it, or right-click it for Move up and Move down.": "Los colores del anillo en el sentido de las agujas del reloj desde las 12. Arrastra un rango para moverlo, o haz clic derecho en él para Subir y Bajar.",
   "The panel fits %@. The third shows where there is room, as in the window.": "En el panel caben %@. La tercera se ve donde hay sitio, como en la ventana.",
-  "Sukrara has no widget on Windows yet": "Sukrara aún no tiene widget en Windows",
   "Used by the graph, the rings, the report and the colour on the taskbar, and kept in order. Alert levels are set apart, in Alerts.": "Los usan la gráfica, los anillos, el informe y el color en la barra de tareas, y se mantienen en orden. Los niveles de alerta van aparte, en Alertas.",
   "Taskbar": "Barra de tareas",
   "Settings from, reading aloud, start with Windows and updates": "De quién son los ajustes, lectura en voz alta, inicio con Windows y actualizaciones",
@@ -188,7 +187,11 @@
   "Sukrara alerts during Do not disturb": "Sukrara avisa durante No molestar",
   "Only alerts like an alarm come during Do not disturb": "Durante No molestar solo llegan las alertas como una alarma",
   "While Do not disturb is on, Windows shows alarms and holds Sukrara's other alerts back, without sound.": "Mientras No molestar está activado, Windows muestra las alarmas y retiene las demás alertas de Sukrara, sin sonido.",
-  "All of Sukrara's alerts are important notifications: they come through once you allow it, when Windows asks.": "Todas las alertas de Sukrara son notificaciones importantes: llegan cuando lo permites, al preguntar Windows.",
+  "All of Sukrara's alerts are important notifications, which Do not disturb lets through.": "Todas las alertas de Sukrara son notificaciones importantes, y No molestar las deja pasar.",
+  "Windows asks you whether Sukrara may show important notifications. Until you allow it, Do not disturb holds its other alerts back.": "Windows te pregunta si Sukrara puede mostrar notificaciones importantes. Hasta que lo permitas, No molestar retiene sus demás alertas.",
+  "Allow important notifications for Sukrara": "Permite las notificaciones importantes de Sukrara",
+  "Then its alerts come through Do not disturb.": "Así sus alertas pasan por No molestar.",
+  "Ask me again": "Preguntarme otra vez",
   "Important notifications are off for Sukrara, so Do not disturb still holds its other alerts back. Turn them on in Sukrara's notification settings.": "Las notificaciones importantes están desactivadas para Sukrara, así que No molestar sigue reteniendo sus demás alertas. Actívalas en la configuración de notificaciones de Sukrara.",
   "Letting every alert through needs Windows 11. On Windows 10, add Sukrara to the priority list of Focus assist.": "Dejar pasar todas las alertas necesita Windows 11. En Windows 10, añade Sukrara a la lista de prioridad de Asistente de concentración.",
   "A number above isn't right yet": "Un número de arriba aún no es correcto",
@@ -204,5 +207,9 @@
   "Mini graph to the left": "Minigráfica a la izquierda",
   "Licences": "Licencias",
   "Of the parts of Sukrara that others made": "De las partes de Sukrara hechas por otros",
-  "You can open the file yourself: %@": "Puedes abrir el archivo tú: %@"
+  "You can open the file yourself: %@": "Puedes abrir el archivo tú: %@",
+  "Widgets need Sukrara from the Microsoft Store, which isn't there yet": "Los widgets necesitan Sukrara de Microsoft Store, que aún no está ahí",
+  "Installed apps…": "Aplicaciones instaladas…",
+  "The Microsoft Store updates Sukrara, only while it's closed. Sukrara tells you when there is an update.": "Microsoft Store actualiza Sukrara, solo mientras está cerrada. Sukrara te dice cuándo hay una actualización.",
+  "whoever manages this PC doesn't allow it": "quien administra este PC no lo permite"
 }

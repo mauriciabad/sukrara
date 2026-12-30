@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.point
 import kotlin.math.abs
 
-private val SPEC = Regex("""%(?:(\d+)\$)?(0?)(\d*)(?:\.(\d+))?([dsxf%])""")
+private val SPEC = Regex("""%(?:(\d+)\$)?(0?)(\d*)(?:\.(\d+))?([dsxXf%])""")
 
 /** java.util.Formatter's answers for the few forms the shared files use: a half goes up, over the shortest digits of the number. */
 fun formatted(
@@ -22,13 +22,21 @@ fun formatted(
         val a = args[if (pos.isEmpty()) next++ else pos.toInt() - 1]
         val s =
             when (kind) {
-                "x" -> if (a is Long) a.toULong().toString(16) else if (a is Byte) a.toUByte().toString(16) else (a as Int).toUInt().toString(16)
+                "x" -> hex(a)
+                "X" -> hex(a).uppercase()
                 "f" -> fixed((a as Number).toDouble(), places.ifEmpty { "6" }.toInt()).replace('.', locale.point())
                 else -> a.toString()
             }
         s.padStart(width.ifEmpty { "0" }.toInt(), if (zero.isEmpty()) ' ' else '0')
     }
 }
+
+private fun hex(a: Any?): String =
+    when (a) {
+        is Long -> a.toULong().toString(16)
+        is Byte -> a.toUByte().toString(16)
+        else -> (a as Int).toUInt().toString(16)
+    }
 
 private fun fixed(v: Double, places: Int): String {
     if (v.isNaN() || v.isInfinite()) return v.toString()

@@ -24,6 +24,8 @@ public enum ScenarioInput {
     /// What the source says now of the sensor's end (SPEC §10).
     case sensorEnd(SensorEndNow?)
     case sourceStarted
+    /// The person scanned the sensor that this device reads itself, and it paired: the same source, started anew (SPEC §1).
+    case sensorScanned
     case settings(AlertSettings)
     /// The device's clock was changed (the system's notice).
     case clockChanged
@@ -242,6 +244,7 @@ final class WristShade {
             hearsEnd = true
             return []
         case .sourceStarted: return run(.source(since: now))
+        case .sensorScanned: return run(.sourceAnew)
         case .settings(let new):
             s = new
             return run(.settings(new))

@@ -47,6 +47,18 @@ class AlertsUpTest {
         runtime.up.value.alerts
             .map { it.firing.kind }
 
+    @Test fun `an alert that is up says whether it rings like an alarm here`() {
+        val settings = AlertSettings().let { it.withRule(AlertKind.HIGH, it.rule(AlertKind.HIGH).copy(alarm = false)) }
+
+        fun up(escalated: Boolean) =
+            AlertsUp(
+                listOf(AlertsUp.Alert(firingOf(AlertKind.HIGH, 200, t0).copy(escalated = escalated), settings, who = null, relaxedMin = 0)),
+            )
+        assertEquals(false, up(escalated = false).alarm(AlertKind.HIGH))
+        assertEquals("nobody answered it on the wearer's phone", true, up(escalated = true).alarm(AlertKind.HIGH))
+        assertNull("not up", up(escalated = false).alarm(AlertKind.LOW))
+    }
+
     @Test fun `up from the ring, with the value of now, until a reading is back in range`() {
         assertEquals(emptyList<AlertKind>(), up())
         reading(65, 0)

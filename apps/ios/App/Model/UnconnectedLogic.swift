@@ -8,6 +8,7 @@ import SukraraCore
 /// No logic yet: a release build shows no value and says so, and does nothing it is asked for.
 final class UnconnectedLogic: Logic {
     let sharing: any Sharing = NoSharing()
+    let doors = Doors()
     func start(telling tell: @escaping (Fact) -> Void) {
         tell(.why(WhyFacts(state: .noLogic)))
         tell(.ready)

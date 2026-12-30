@@ -293,6 +293,10 @@ class Logic(
                 }
                 if (source.data.first().spec == null) endMonitoring()
             },
+            nothingChosen = {
+                nobodyChosen()
+                endMonitoring()
+            },
         )
     }
 
@@ -642,6 +646,12 @@ class Logic(
         sites.load()
         dexcomAccount.load()
         follower.engine.load()
+        // before anything of theirs is shown, rings or goes anywhere; what can't be done now goes on behind
+        if (people.now().current.leaving != null) {
+            step("files")
+            val rest = scope.keep("leaving a follow") { following.goOnLeaving() }
+            withTimeoutOrNull(LEAVES_MS) { rest.join() }
+        }
         step("readings")
         hub.start()
         pumpHub.start()
@@ -1100,6 +1110,9 @@ class Logic(
         private const val ASKED_MS = 20_000L
         private const val SENT_MS = 5_000L
         private const val LASTS_MS = 5_000L
+
+        /** The most that a start waits for the rest of a leave; the window hears nothing meanwhile. */
+        private const val LEAVES_MS = 7_000L
 
         /** Readings in one answer: a month of the ones that come each minute. */
         private const val STORED = 50_000

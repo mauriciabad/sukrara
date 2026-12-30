@@ -63,10 +63,20 @@ class LockCountdown(
     }
 
     /** The prompt was cancelled or failed: the person is there, so at least [RESUME_FLOOR_MS] to see the dialog. */
-    fun resume(now: Long) {
+    fun resume(
+        now: Long,
+        floor: Long = RESUME_FLOOR_MS,
+    ) {
         val left = pausedLeft ?: return
-        deadline = now + max(left, RESUME_FLOOR_MS)
+        deadline = now + max(left, floor)
         pausedLeft = null
+    }
+
+    /** What was said is in the form: the whole time again, to look at it (a pocket says no treatment). */
+    fun restart(now: Long) {
+        if (stopped) return
+        pausedLeft = null
+        deadline = now + durationMs
     }
 
     fun stop() {

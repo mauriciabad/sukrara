@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentNote
+import java.time.Instant
 
 /** One entry the treatment dialog saves (amount in units or grams; 0 for a note). */
 data class NewEntry(
@@ -15,6 +16,8 @@ data class NewEntry(
     val note: String = "",
     /** A *Set changed* entry's type and length. */
     val site: SiteSet? = null,
+    /** Its own time, when it isn't the form's ([TreatmentFormState.own]). */
+    val at: Instant? = null,
 )
 
 /**

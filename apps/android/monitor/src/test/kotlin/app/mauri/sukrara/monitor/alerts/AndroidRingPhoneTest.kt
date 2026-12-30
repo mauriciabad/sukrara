@@ -30,6 +30,7 @@ import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -48,6 +49,7 @@ import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.util.DataSource
+import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
@@ -114,6 +116,24 @@ class AndroidRingPhoneTest {
         assertFalse(vibrates(alarm = false))
     }
 
+    @Test fun `Do Not Disturb and the channel keep a watch still, silent mode and a volume at nothing don't`() {
+        fun silenced() = facts(alarm = false).silenced
+        assertFalse(silenced())
+        audio.ringerMode = AudioManager.RINGER_MODE_SILENT
+        assertFalse("nothing here", sounds(alarm = false) || vibrates(alarm = false))
+        assertFalse("silent mode", silenced())
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        changed(alarm = false) { enableVibration(false) }
+        audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
+        assertFalse("nothing here", sounds(alarm = false) || vibrates(alarm = false))
+        assertFalse("the volume", silenced())
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertTrue("Do Not Disturb", silenced())
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        changed(alarm = false) { setSound(null, null) }
+        assertTrue("its channel without either", silenced())
+    }
+
     @Test fun `No sound chosen in Sukrara only vibrates`() {
         val quiet = AndroidRingPhone(ctx, noSound = { it == AlertKind.LOW })
         val low = quiet.facts(AlertChannels.id(ctx, AlertKind.LOW, alarm = true), AlertKind.LOW, alarm = true)
@@ -140,6 +160,45 @@ class AndroidRingPhoneTest {
         val facts = facts(alarm = true)
         assertEquals(chosen, facts.sound)
         assertFalse(facts.asksUs)
+    }
+
+    /** #431: Google's recogniser beeps with the usage of an alert at notification volume, as music. */
+    @Test fun `what plays as the channel does is told from another app's beep`() {
+        fun sounds(
+            usage: Int,
+            content: Int,
+        ) = AudioAttributes
+            .Builder()
+            .setUsage(usage)
+            .setContentType(content)
+            .build()
+
+        val beep = sounds(AudioAttributes.USAGE_NOTIFICATION_EVENT, AudioAttributes.CONTENT_TYPE_MUSIC)
+        val clock = sounds(AudioAttributes.USAGE_ALARM, AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(beep, clock))
+        assertEquals("a clock's alarm looks like an alert's", 1, phone.playing(facts(alarm = true)).size)
+        assertEquals(emptySet<Any>(), phone.playing(facts(alarm = false)))
+        shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(beep, AlertChannels.audioAttributes(alarm = false)))
+        assertEquals(1, phone.playing(facts(alarm = false)).size)
+    }
+
+    /** Taken for another one, a short sound would never go on for long enough, and ring twice. */
+    @Test
+    @Config(sdk = [33])
+    fun `a sound stays the same one as Android 13 tells where it plays`() {
+        fun playing(
+            number: Int,
+            device: Int,
+        ): Set<Any> {
+            shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(AlertChannels.audioAttributes(alarm = false)))
+            val player = audio.activePlaybackConfigurations.single()
+            ReflectionHelpers.setField(player, "mPlayerIId", number)
+            ReflectionHelpers.setField(player, "mDeviceId", device)
+            return phone.playing(facts(alarm = false))
+        }
+        assertEquals(1, playing(number = 7, device = 0).size)
+        assertEquals(playing(number = 7, device = 0), playing(number = 7, device = 2))
+        assertNotEquals(playing(number = 7, device = 2), playing(number = 8, device = 2))
     }
 
     /** Whatever a phone refuses to say, the rest of the choices holds. */

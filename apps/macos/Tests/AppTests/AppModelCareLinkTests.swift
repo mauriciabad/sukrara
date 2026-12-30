@@ -4,6 +4,7 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
+import SukraraGraph
 import SukraraShare
 import SukraraTesting
 import Synchronization
@@ -155,6 +156,10 @@ import Testing
         // the pump's manual bolus (stopped early) and meal: marks and quiets, read-only
         await until { model.treatments.count == 2 }
         #expect(Set(model.treatments.map(\.k)) == Set<Treatment.Kind>([.rapid, .carbs]))
+        // CareLink gives a day: an assistant is told of nothing before it
+        let read = try #require(model.careLinkSnapshot.treatmentsRead)
+        #expect(model.assistantFacts.log == .arrives(from: read.lowerBound.timeIntervalSince1970, read: true))
+        #expect(clock.now.timeIntervalSince(read.lowerBound) < 86_400)
         #expect(model.treatments.first { $0.k == .rapid }?.a == 2.1)
         // the sensor's end from its time left, the start the wear length before it; a new one on the pump
         let end = try #require(model.sensor?.end)
@@ -201,5 +206,18 @@ import Testing
         choose.role = .carepartner
         choose.patients = [.init(username: "a", name: "A"), .init(username: "b", name: "B")]
         #expect(AppModel.careLinkWait(choose, now: now) == .careLink(.choose))
+    }
+
+    /// Answers with glucose that speak for no treatment: after one more nothing can be missing that another source would have, after two it can.
+    @Test func answersWithoutTreatmentsEndWhatIsKnown() {
+        let upload = Date(timeIntervalSince1970: 1_800_000_000)
+        let spoken = upload.addingTimeInterval(-86_400)...upload.addingTimeInterval(300)
+        func log(_ minutes: Double) -> AssistantFacts.Log {
+            let at = upload.addingTimeInterval(minutes * 60)
+            return AppModel.careLinkLog(spoken, newest: at, now: at.addingTimeInterval(30))
+        }
+        let from = spoken.lowerBound.timeIntervalSince1970
+        #expect(log(0) == .arrives(from: from, read: true) && log(5) == .arrives(from: from, read: true))
+        #expect(log(10) == .arrives(from: from, read: false) && log(15) == .arrives(from: from, read: false))
     }
 }

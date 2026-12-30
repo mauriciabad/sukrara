@@ -50,6 +50,17 @@ public struct PumpGlucose: Hashable, Sendable {
     }
 }
 
+extension PumpGlucose {
+    /// As the hub is told it with `chosen` as the pump used (`PumpSystem`'s stored answer, "" = not answered): nothing said of an
+    /// account's pump counts while another one is chosen, or none. So what the stores replay of it stays hidden too.
+    public func heeding(_ chosen: String) -> PumpGlucose {
+        guard !chosen.isEmpty, chosen != PumpSystem.medtrum.rawValue else { return self }
+        var g = self
+        g.answers = answers.filter { PumpPerson.of($0.key) != .account }
+        return g
+    }
+}
+
 /// THE rule of whose pump shows (contracts/sources/sources.json `pumps`, `pumpKeying`; Android's the same): people act
 /// on active insulin, so a pump shows only when it is known to be the person's whose glucose shows. Not known = not
 /// shown. `PumpHub.state` asks it for every source, so no surface can show or alert on another person's.

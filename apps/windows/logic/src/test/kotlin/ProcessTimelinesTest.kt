@@ -239,9 +239,9 @@ class ProcessTimelinesTest {
             .filterValues { it.isNotEmpty() },
     )
 
-    /** What a phone has and the interface doesn't. */
+    /** What a phone has and the interface doesn't: nobody scans a sensor for a PC, and Android's own tests have the rules of it. */
     private fun ofAPhone(sc: AlertScenarios.Scenario) =
-        sc.wrist || sc.sound || sc.lines.any { l -> l.events.any { e -> listOf("lock", "unlock", "swipe", "ack", "import").any { e.startsWith(it) } } }
+        sc.wrist || sc.sound || sc.lines.any { l -> l.events.any { e -> PHONES.any { e.startsWith(it) } } }
 
     @Test fun everyTimeline() {
         val all = AlertScenarios.load()
@@ -257,4 +257,8 @@ class ProcessTimelinesTest {
 
     @Test fun asleep() =
         run(AlertScenarios.dir().resolveSibling("proposals/sleep.txt").let { AlertScenarios.parse(it.name, it.readText()) }, dies = false)
+
+    private companion object {
+        val PHONES = listOf("lock", "unlock", "swipe", "ack", "import", "sensor scanned")
+    }
 }

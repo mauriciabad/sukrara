@@ -1,0 +1,15 @@
+{
+  "words": {
+    "rapid": "novorapid novorrapid novolog humalog umalog humalok fiasp fias apidra lyumjev liumjev lumjev admelog trurapi actrapid aspart lispro glulisina",
+    "long": "lantus lantu lantos tresiba tresiva treciba toujeo tujeo tuyeo levemir abasaglar basaglar semglee glargina glargine degludec detemir",
+    "filler": "sukrara siri google alexa gemini claude chatgpt"
+  },
+  "patterns": [
+    ["rapid", "novo rapid"],
+    ["skip", "{n} (mgdl|mmol|mmoll|mg)"]
+  ],
+  "limits": {
+    "rapid": 40, "bare": 25, "long": 100, "carbs": 300, "grams": 150, "gramsOfFood": 80,
+    "minutes": 720
+  }
+}

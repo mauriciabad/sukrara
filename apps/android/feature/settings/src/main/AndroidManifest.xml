@@ -7,9 +7,17 @@
     <!-- Settings › Sensor's *Open Juggluco* (SensorSettingsPage) -->
     <queries>
         <package android:name="tk.glucodata" />
-        <!-- Settings › Alerts suggests *Separate alert notifications* when a watch's companion app is on the phone (docs/36) -->
+        <!-- Settings › Alerts suggests *Separate alert notifications* when a watch's app is on the phone (docs/36); the first
+             three are also why :monitor's WatchReaders leaves the alerts as Android's own bridge takes them. WatchApps.kt -->
         <package android:name="com.google.android.wearable.app" />
         <package android:name="com.google.android.apps.wear.companion" />
         <package android:name="com.samsung.android.app.watchmanager" />
+        <package android:name="coredevices.coreapp" />
+        <package android:name="com.anopticlabs.gravel" />
+        <package android:name="com.matejdro.micropebble" />
+        <package android:name="nodomain.freeyourgadget.gadgetbridge" />
+        <package android:name="nodomain.freeyourgadget.gadgetbridge.nightly" />
+        <package android:name="nodomain.freeyourgadget.gadgetbridge.nightly_nopebble" />
+        <package android:name="com.espruino.gadgetbridge.banglejs" />
     </queries>
 </manifest>

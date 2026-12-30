@@ -121,4 +121,77 @@
     <!-- The phone couldn't store it (no room left); the dialog stays with what was chosen. %1$s = "Set change", "Pod change", "Patch change" -->
     <string name="quick_not_saved">%1$s not saved. Try again.</string>
     <string name="quick_not_deleted">%1$s not deleted. Try again.</string>
+    <!-- The microphone (#200). %1$s of voice_heard: the words as heard; -->
+    <!-- TalkBack, when the time button ends the fields' own times; %1$s = "10 min ago" -->
+    <string name="treatment_time_for_all">%1$s, for all of them</string>
+    <string name="voice_start">Add by voice</string>
+    <string name="voice_stop">Stop listening</string>
+    <string name="voice_starting">One moment…</string>
+    <string name="voice_listening">Listening… Say, for example, “%1$s”</string>
+    <string name="voice_change">Change the language or the speech recognition</string>
+    <string name="voice_heard">“%1$s”</string>
+    <string name="voice_filled">Filled in: %1$s</string>
+    <string name="voice_emptied">Emptied: %1$s</string>
+    <!-- after a sentence that ended with "save it" -->
+    <string name="voice_unsaved">Not saved yet. Press Save.</string>
+    <!-- TalkBack: *Save* brought an amount into sight that was below the fold; %1$s = "45g carbs" -->
+    <string name="voice_unsaved_amount">Not saved yet: %1$s. Press Save.</string>
+    <string name="voice_about">Say, for example, “%1$s”. The form fills in and you press Save.</string>
+    <string name="voice_here">On this phone</string>
+    <string name="voice_this_phone">This phone</string>
+    <string name="voice_kept">The form is as it was.</string>
+    <string name="voice_here_about">Your voice stays on the phone. Works without the internet.</string>
+    <string name="voice_here_download">Your voice stays on the phone. The language is downloaded once.</string>
+    <string name="voice_here_coming">Downloading the language, only on Wi-Fi.</string>
+    <string name="voice_here_not">This phone can\'t understand this language by itself</string>
+    <!-- a speech service that has no name; %1$s = its package -->
+    <string name="voice_other_app">Another app on this phone (%1$s)</string>
+    <string name="voice_service_about">The sound of your voice is sent to %1$s, which turns it into words.</string>
+    <string name="voice_service_keeps">%1$s turns your voice into words. It has no access to the internet.</string>
+    <string name="voice_listen">Speak</string>
+    <string name="voice_download">Download</string>
+    <string name="voice_back">Back</string>
+    <string name="voice_settings">Android settings</string>
+    <string name="voice_looking">Checking this phone\'s languages</string>
+    <string name="voice_refused">Sukrara isn\'t allowed to use the microphone. It\'s under Permissions › Microphone.</string>
+    <string name="voice_none">This phone has no speech recognition</string>
+    <string name="voice_save_waits">Stop the microphone first</string>
+    <string name="voice_cannot_language">%1$s doesn\'t know this language</string>
+    <string name="voice_cannot_microphone">%1$s isn\'t allowed to use the microphone. It\'s under Permissions › Microphone</string>
+    <string name="voice_silence">Nothing was heard. Tap the microphone and say it again, or type it.</string>
+    <string name="voice_no_connection">No connection to %1$s. Try again or type it.</string>
+    <string name="voice_no_microphone">The microphone can\'t be used now. Another app may be using it.</string>
+    <string name="voice_again">Couldn\'t listen. Tap the microphone and say it again, or type it.</string>
+    <string name="voice_alert">An alert stopped the microphone. What you were saying wasn\'t added: say it again in a few seconds.</string>
+    <!-- the notification, when the dialog went before it was said again: never the words -->
+    <string name="voice_unsaid">An alert came while you were speaking. Nothing was saved. Tap to add it.</string>
+    <string name="voice_alert_ahead">The alert goes first. The microphone is back in a few seconds</string>
+    <!-- a sentence with one amount: somebody who only paused can say the rest -->
+    <string name="voice_more">Anything else? Tap the microphone.</string>
+    <!-- the last amount of a sentence that may not be whole, marked as an odd one; %1$s = the amount, %2$s = its kind -->
+    <string name="voice_cut">%1$s of %2$s? The sentence may have been cut off</string>
+    <!-- contracts/assistants/sentences/texts.json, word for word (VoiceTextsTest). why: %1$s = the person's words, %2$s = an example in the
+         language listened to. odd: %1$s = the amount, %2$s and %3$s = its kind and the other insulin -->
+    <string name="voice_why_nothing">No treatment heard. Say, for example: “%2$s”</string>
+    <string name="voice_why_unknown">Not understood: “%1$s”. Say, for example: “%2$s”</string>
+    <string name="voice_why_kind">Of what? Say each amount with its kind: “%2$s”</string>
+    <string name="voice_why_no_amount">How much? Say each kind with its amount: “%2$s”</string>
+    <string name="voice_why_twice">Two amounts of the same kind. Say the total. To change the one in the form, begin with “no”</string>
+    <string name="voice_why_same_amount">The form has that same amount of something else. To change what it is, begin with “no”. If it\'s both, type it in</string>
+    <string name="voice_why_correction">Not clear what to correct. Change it by hand</string>
+    <string name="voice_why_limit">That\'s more than can be saved</string>
+    <string name="voice_why_time">Not clear when it was. Say only what it was, “%2$s”, and set the time by hand</string>
+    <string name="voice_why_odd">Check the amount</string>
+    <string name="voice_odd_far">%1$s of %2$s? You haven\'t logged an amount like that lately</string>
+    <string name="voice_odd_other_insulin">%1$s of %2$s? That\'s what you usually take of %3$s</string>
+    <string name="voice_odd_kind">%1$s of %2$s? Only the amount was said</string>
+    <string name="voice_odd_amount">Still %1$s? Only the kind was said</string>
+    <string name="voice_odd_half">Is it %1$s? It was heard as a time</string>
+    <string name="voice_odd_few">Only %1$s? If you meant portions of 10 g, change it</string>
+    <string name="voice_kind_rapid">rapid</string>
+    <string name="voice_kind_long">long-acting</string>
+    <string name="voice_kind_carbs">carbs</string>
+    <string name="voice_sentence_es">4 de rápida y 45 gramos de hidratos</string>
+    <string name="voice_sentence_ca">4 de ràpida i 45 grams d\'hidrats</string>
+    <string name="voice_sentence_en">4 rapid and 45 grams of carbs</string>
 </resources>

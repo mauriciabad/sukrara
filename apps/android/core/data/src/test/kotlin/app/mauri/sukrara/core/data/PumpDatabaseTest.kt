@@ -57,7 +57,7 @@ import java.io.File
 
 /**
  * `pump.db` beside the main database (docs/54 "A3: a database of its own"): its own version with the main one's
- * policy (only the current schema exported, another version replaced by an empty database), a fresh install starts
+ * policy (only the current schema exported, another version put aside and a new one begun), a fresh install starts
  * clean, the main database never changes for it, and the DAO keeps every field of a status and a bolus's details.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -114,7 +114,7 @@ class PumpDatabaseTest {
             }
         }
 
-    @Test fun `another version is replaced by an empty pump database, and the history stays`() =
+    @Test fun `another version is put aside and a new pump database begins, and the history stays`() =
         runTest {
             context.deleteDatabase(SukraraDatabase.FILE)
             data().let { d ->
@@ -132,6 +132,12 @@ class PumpDatabaseTest {
             try {
                 assertEquals(current(), data.pumpDatabase.openHelper.writableDatabase.version)
                 assertNull(data.pumpStore.rows("minimed"))
+                assertEquals(
+                    PumpDatabase.FILE,
+                    data.corruption.files.value
+                        .single { it.quarantinedTo?.exists() == true }
+                        .store,
+                )
                 assertEquals(
                     120,
                     data.readings

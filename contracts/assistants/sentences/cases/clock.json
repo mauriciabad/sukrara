@@ -1,0 +1,53 @@
+{
+ "about": "Every way a time of the clock is said: `hours` (what stands for {h}, and its hour) in each of `at` (and its minutes), with one of `after` behind it or, where the group has them, one of `before` in front (hours of the day, from one up to the other). Both engines' tests read them behind `dose`, at the times of `now`, and look for the time themselves: they go back from now, minute by minute, until a clock shows it. A new wording of `clock` in a language's file stands here too: a test looks.",
+ "now": ["00:40", "03:10", "07:20", "09:30", "12:15", "13:50", "17:00", "19:05", "21:35", "23:55"],
+ "es": {
+  "dose": "6 de rápida",
+  "after": {"": [0, 24], " de la mañana": [4, 13], " por la mañana": [4, 13], " por la tarde": [12, 21], " por la noche": [19, 29], " de la tarde": [12, 21], " de la noche": [19, 29], " de la madrugada": [0, 7], " del mediodía": [12, 16]},
+  "groups": [
+   {"hours": {"la una": 1, "las dos": 2, "las tres": 3, "las cuatro": 4, "las cinco": 5, "las seis": 6, "las siete": 7, "las ocho": 8, "las nueve": 9, "las diez": 10, "las once": 11, "las doce": 12, "la 1": 1, "las 2": 2, "las 3": 3, "las 4": 4, "las 5": 5, "las 6": 6, "las 7": 7, "las 8": 8, "las 9": 9, "las 10": 10, "las 11": 11, "las 12": 12},
+    "before": {"esta mañana ": [4, 13], "esta tarde ": [12, 21], "esta noche ": [19, 29]},
+    "at": {"a {h}": 0, "sobre {h}": 0, "a {h} y media": 30, "a {h} y cuarto": 15, "a {h} menos cuarto": -15, "a {h} y cinco": 5, "a {h} y 5": 5, "a {h} y diez": 10, "a {h} y 10": 10, "a {h} y veinte": 20, "a {h} y 20": 20, "a {h} y veinticinco": 25, "a {h} y 25": 25, "a {h} menos cinco": -5, "a {h} menos 5": -5, "a {h} menos diez": -10, "a {h} menos 10": -10, "a {h} menos veinte": -20, "a {h} menos 20": -20, "a {h} menos veinticinco": -25, "a {h} menos 25": -25}},
+   {"hours": {"la 1": 1, "las 2": 2, "las 3": 3, "las 4": 4, "las 5": 5, "las 6": 6, "las 7": 7, "las 8": 8, "las 9": 9, "las 10": 10, "las 11": 11, "las 12": 12},
+    "before": {"esta mañana ": [4, 13], "esta tarde ": [12, 21], "esta noche ": [19, 29]},
+    "at": {"a {h}:00": 0, "a {h}:05": 5, "a {h}:30": 30, "a {h}:45": 45}},
+   {"hours": {"las 13": 13, "las 14": 14, "las 15": 15, "las 16": 16, "las 17": 17, "las 18": 18, "las 19": 19, "las 20": 20, "las 21": 21, "las 22": 22, "las 23": 23},
+    "before": {"esta mañana ": [4, 13], "esta tarde ": [12, 21], "esta noche ": [19, 29]},
+    "at": {"a {h}": 0, "a {h}:30": 30, "a {h} y media": 30}}
+  ]
+ },
+ "ca": {
+  "dose": "6 de ràpida",
+  "after": {"": [0, 24], " del matí": [0, 13], " de la matinada": [0, 13], " de la tarda": [12, 21], " del vespre": [18, 24], " de la nit": [19, 29], " del migdia": [12, 16]},
+  "groups": [
+   {"hours": {"la una": 1, "les dues": 2, "les tres": 3, "les quatre": 4, "les cinc": 5, "les sis": 6, "les set": 7, "les vuit": 8, "les nou": 9, "les deu": 10, "les onze": 11, "les dotze": 12, "la 1": 1, "les 2": 2, "les 3": 3, "les 4": 4, "les 5": 5, "les 6": 6, "les 7": 7, "les 8": 8, "les 9": 9, "les 10": 10, "les 11": 11, "les 12": 12},
+    "before": {"aquest matí ": [4, 13], "aquesta tarda ": [12, 21], "aquesta nit ": [19, 29]},
+    "at": {"a {h}": 0, "sobre {h}": 0, "a {h} i mitja": 30, "a {h} i quart": 15, "a {h} i cinc": 5, "a {h} i 5": 5, "a {h} i deu": 10, "a {h} i 10": 10, "a {h} i vint": 20, "a {h} i 20": 20, "a {h} i vint-i-cinc": 25, "a {h} i 25": 25}},
+   {"hours": {"les dues": 2, "les tres": 3, "les quatre": 4, "les cinc": 5, "les sis": 6, "les set": 7, "les vuit": 8, "les nou": 9, "les deu": 10, "les onze": 11, "les dotze": 12, "les 2": 2, "les 3": 3, "les 4": 4, "les 5": 5, "les 6": 6, "les 7": 7, "les 8": 8, "les 9": 9, "les 10": 10, "les 11": 11, "les 12": 12},
+    "before": {"aquest matí ": [4, 13], "aquesta tarda ": [12, 21], "aquesta nit ": [19, 29]},
+    "at": {"a {h} menys quart": -15}},
+   {"hours": {"la 1": 1, "les 2": 2, "les 3": 3, "les 4": 4, "les 5": 5, "les 6": 6, "les 7": 7, "les 8": 8, "les 9": 9, "les 10": 10, "les 11": 11, "les 12": 12},
+    "before": {"aquest matí ": [4, 13], "aquesta tarda ": [12, 21], "aquesta nit ": [19, 29]},
+    "at": {"a {h}:05": 5, "a {h}:30": 30}},
+   {"hours": {"d'una": 1, "de dues": 2, "de tres": 3, "de quatre": 4, "de cinc": 5, "de sis": 6, "de set": 7, "de vuit": 8, "de nou": 9, "de deu": 10, "d'onze": 11, "de dotze": 12, "d'1": 1, "de 2": 2, "de 3": 3, "de 4": 4, "de 5": 5, "de 6": 6, "de 7": 7, "de 8": 8, "de 9": 9, "de 10": 10, "d'11": 11, "de 12": 12},
+    "before": {"aquest matí ": [4, 13], "aquesta tarda ": [12, 21], "aquesta nit ": [19, 29]},
+    "at": {"a un quart {h}": -45, "a dos quarts {h}": -30, "a tres quarts {h}": -15}}
+  ]
+ },
+ "en": {
+  "dose": "6 rapid",
+  "after": {"": [0, 24], " am": [0, 12], " pm": [12, 24], " in the morning": [4, 12], " in the afternoon": [12, 19], " in the evening": [17, 24], " this morning": [4, 12], " at night": [19, 29], " tonight": [17, 24]},
+  "groups": [
+   {"hours": {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12},
+    "before": {"this morning ": [4, 12], "this afternoon ": [12, 19], "this evening ": [17, 24]},
+    "at": {"at {h}": 0, "at {h} o'clock": 0}},
+   {"hours": {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12},
+    "at": {"around {h}": 0, "at half past {h}": 30, "half past {h}": 30, "at half {h}": 30, "at quarter past {h}": 15, "a quarter past {h}": 15, "around a quarter to {h}": -15, "five past {h}": 5, "ten past {h}": 10, "twenty past {h}": 20, "twenty five past {h}": 25, "at five to {h}": -5, "at ten to {h}": -10, "at twenty to {h}": -20, "at twenty five to {h}": -25}},
+   {"hours": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12},
+    "before": {"this morning ": [4, 12], "this afternoon ": [12, 19], "this evening ": [17, 24]},
+    "at": {"at {h}:05": 5, "at {h}:30": 30}},
+   {"hours": {"13": 13, "14": 14, "15": 15, "16": 16, "17": 17, "18": 18, "19": 19, "20": 20, "21": 21, "22": 22, "23": 23},
+    "at": {"at {h}:30": 30}}
+  ]
+ }
+}

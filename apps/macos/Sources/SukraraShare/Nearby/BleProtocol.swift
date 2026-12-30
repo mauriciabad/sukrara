@@ -16,7 +16,7 @@ public enum BleUUIDs {
 /// Frame = `[msgId u16][idx u16][count u16]` big-endian + payload; per frame at most `min(mtu − 3, 512) − 6` bytes.
 public enum BleFraming {
     public static let header = 6
-    static let maxAttribute = 512
+    public static let maxAttribute = 512
     static let minPayload = 14
 
     /// Splits `payload` for an ATT `mtu` (an attribute value is at most 512 bytes even with MTU 517). Every frame fits
@@ -274,7 +274,14 @@ public enum BleMessage: Equatable, Sendable {
 /// The HELLO identity proof (B§5): the follower key's BIP-340 signature of a kind-21080 event (created_at 0, no tags,
 /// never sent) whose content is `H("cgm2:ble-id:" + sid + ":" + nonce + ":" + dev)`; this Mac's `dev` is `mac`.
 public enum HelloProof {
-    public static let device = "mac"
+    /// What this is, for the wearer's list.
+    public static var device: String {
+        #if os(iOS)
+            "phone"
+        #else
+            "mac"
+        #endif
+    }
 
     public static func content(sid: String, nonce: String, dev: String = device) -> String {
         Wire.h("cgm2:ble-id:\(sid):\(nonce):\(dev)")

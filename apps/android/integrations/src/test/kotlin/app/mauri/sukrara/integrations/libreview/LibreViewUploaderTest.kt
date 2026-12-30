@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
+import app.mauri.sukrara.integrations.net.OkHttpCalls
 import app.mauri.sukrara.integrations.upload.Span
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineScope
@@ -183,7 +184,7 @@ class LibreViewUploaderTest {
             login,
             role,
             LibreViewClient(
-                OkHttpClient(),
+                OkHttpCalls(OkHttpClient()),
                 server.url("/assets").toString(),
                 server.url("/librelink-config").toString(),
                 allowLoopbackHttp = true,

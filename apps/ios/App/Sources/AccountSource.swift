@@ -33,6 +33,8 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     private var isFilling = false
     private var older: Task<Void, Never>?
     private var tasks: [Task<Void, Never>] = []
+    /// Until it knows whom it reads: before, it could keep no entry of theirs.
+    private var beginning: Task<Void, Never>?
     private var asked = Date.distantPast
 
     /// iOS wakes the app for more than one reason at once: they ask one time.
@@ -49,9 +51,11 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     func start(since: Date?, telling tell: @escaping (SourceNews) -> Void) {
         self.tell = tell
         asked = clock.now
+        let beginning = Task { [calls] in await calls.begin() }
+        self.beginning = beginning
         tasks = [
             Task { [weak self, calls, clock] in
-                await calls.begin()
+                await beginning.value
                 // what earlier runs stored, before anything of today. Older days may have come after newer ones, and iOS may
                 // have ended the app before they were told: the hub's newest says nothing of them
                 let all = clock.now.addingTimeInterval(-Self.span)
@@ -84,6 +88,8 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             tell?(item)
             // right after whose they are
             if case .history = item, !kept.isEmpty { tell?(.readings(kept)) }
+            // home asked how far back it goes before this source ran
+            if case .history = item, calls.isFilling != nil { tell?(.olderStored) }
         }
         let wasFilling = isFilling
         isFilling = calls.isFilling?(snapshot) ?? false
@@ -107,6 +113,12 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             // nothing older is told
             if isLast || oldest < start.addingTimeInterval(86_400) { break }
             try? await Task.sleep(for: .seconds(3))
+        }
+        // the years before stay where they are, and home can look at them as they come
+        while !Task.isCancelled, heard?.history == history {
+            tell?(.olderStored)
+            guard isFilling else { return }
+            try? await Task.sleep(for: .seconds(30))
         }
     }
 
@@ -134,6 +146,7 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     }
 
     func log(_ entries: [Treatment]) async -> Answer? {
+        await beginning?.value
         var done: [Treatment] = []
         let before = Dictionary((heard?.log.entries ?? []).map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         for entry in entries {

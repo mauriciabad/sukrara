@@ -74,6 +74,18 @@ class OtherVersionTest {
             assertEquals(false, history("${SukraraDatabase.FILE}.seen-v${SukraraDatabase.VERSION}").exists())
         }
 
+    /** A number no Sukrara has is damage in those four bytes, which SQLite's own look doesn't see: it is no other version's, and their history comes back. */
+    @Test fun aVersionThatIsNoneIsDamage() =
+        FakeLibreLinkUp().use { llu ->
+            val before = run(llu) { logs(15) }
+            of(0x5a5a5a5a)
+            run(llu) { said ->
+                assertEquals(listOf(Damaged("readings")), said)
+                awaitLogged(listOf(before))
+            }
+            assertEquals(emptyList<String>(), dir.walk().map { it.name }.filter { ".seen-v" in it }.toList())
+        }
+
     /** The pump's has a version of its own. */
     @Test fun thePumpsHistoryToo() =
         FakeLibreLinkUp().use { llu ->

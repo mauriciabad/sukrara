@@ -243,7 +243,7 @@ class AuraModel {
         var s = inp.sensor;
         var reads = s.equals("ok") || s.equals("ending") || s.equals("endedSending");
         var a = inp.age;
-        fr = a <= 1.5 ? "fresh" : a <= 5 ? "late" : a <= 20 ? "stale" : a < 180 ? "gap" : "long";
+        fr = a <= 1.5 ? "fresh" : a <= 20 ? (inp.old ? "stale" : "late") : a < 180 ? "gap" : "long";
         hasValue = reads && (fr.equals("fresh") || fr.equals("late") || fr.equals("stale"));
         struck = hasValue && fr.equals("stale");
         current = hasValue && !struck;

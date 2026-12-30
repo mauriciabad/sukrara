@@ -7,8 +7,9 @@ import Toybox.Math;
 // A reading the way Sukrara writes it, for the app, its glance and the data field (the face writes its value in its
 // own layout, AuraModel, so this folder isn't in its build):
 // - value: in the person's unit (contracts/watchface/payload "unit": mg/dL ÷ 18.0182, one decimal; < 40 = LO, > 400 = HI)
-// - the freshness steps (contracts/graph/freshness): until 90 s the value alone; then its age; from 5 min struck
-//   through and grey without the trend; from 20 min "No readings"; from 3 h no chart.
+// - the freshness steps (contracts/graph/freshness): until 90 s the value alone; then its age; once old struck through
+//   and grey without the trend (when: the payload says it, SukraraFace.oldAt); from 20 min "No readings"; from 3 h no
+//   chart.
 // Both are the SukraraFace barrel's (apps/garmin/sdk/source/read), the one implementation every watch face shares.
 (:background :glance)
 module Glucose {
@@ -24,11 +25,6 @@ module Glucose {
     // the value is drawn at [ageS] (s since the reading); false = "No readings"
     function shown(ageS as Number) as Boolean {
         return ageS <= SukraraFace.GONE_S;
-    }
-
-    // struck through and grey, no trend
-    function struck(ageS as Number) as Boolean {
-        return ageS > SukraraFace.STRUCK_S;
     }
 
     // the reading's age is shown

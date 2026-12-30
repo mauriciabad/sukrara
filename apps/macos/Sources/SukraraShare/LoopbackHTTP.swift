@@ -81,4 +81,35 @@
 
         public func page(_ url: URL) -> URL { loopback(url) }
     }
+
+    /// EasyView's two calls sent to the fake on this Mac's loopback instead.
+    public struct LoopbackEasyViewHTTP: EasyViewHTTP {
+        public let base: URL
+        private let session: URLSession
+
+        public init(base: URL) {
+            self.base = base
+            let config = URLSessionConfiguration.ephemeral
+            config.httpShouldSetCookies = false
+            config.httpCookieStorage = nil
+            session = URLSession(configuration: config)
+        }
+
+        public func send(_ request: URLRequest) async throws -> EasyViewAnswer {
+            guard let url = request.url, var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                let host = c.host, EasyView.hosts.values.contains(host)
+            else { throw URLError(.badURL) }
+            c.scheme = base.scheme
+            c.host = base.host()
+            c.port = base.port
+            var r = request
+            r.url = c.url
+            let (data, response) = try await session.data(for: r)
+            let http = response as? HTTPURLResponse
+            let cookie = http?.value(forHTTPHeaderField: "Set-Cookie")?.split(separator: ";").first.map(String.init)
+            return EasyViewAnswer(
+                status: http?.statusCode ?? 0, body: data, cookies: [cookie].compactMap { $0 },
+                retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init))
+        }
+    }
 #endif

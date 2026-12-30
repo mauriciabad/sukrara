@@ -1,0 +1,43 @@
+---
+title: Sukrara Hills
+description: A Pebble watch face with your CGM glucose. The hills are your last three hours, and the sun stands at the last reading. On every Pebble, round or square. Free, for Sukrara for Android.
+head:
+  - tag: title
+    content: Sukrara Hills, a glucose watch face for Pebble · Sukrara
+---
+
+import PebbleScreens from '../../../components/pebble/PebbleScreens.astro';
+import PebbleStage from '../../../components/pebble/PebbleStage.astro';
+import PebbleStore from '../../../components/pebble/PebbleStore.astro';
+
+A [Sukrara for Pebble](/pebble/) watch face. The hills are your last three hours, and the sun, or the moon at night, stands at the last
+reading. Over 180 there is snow on them, under 70 water. Your treatments are flags.
+
+Here it lives through a made-up day. Pick your watch, or a moment.
+
+<PebbleStage face="hills" />
+
+## Out of range
+
+Its word, its colour and its edge say the same, so it also reads in black and white.
+
+<PebbleScreens face ids={['hills-low', 'hills-verylow', 'hills-high', 'hills-veryhigh']} />
+
+## Alerts and mute
+
+<PebbleScreens face ids={['hills-fall', 'hills-treated']} />
+
+## Never an old value as current
+
+<PebbleScreens face ids={['hills-old', 'hills-none']} />
+
+## Pump, night and new sensor
+
+<PebbleScreens face ids={['hills-in', 'hills-pump', 'hills-in-night', 'hills-warm']} />
+
+## Get it
+
+<PebbleStore only="hills" />
+
+It needs [Sukrara for Android](/android/) on the phone your Pebble is paired to: [how to set it up](/pebble/#get-it) and [which
+phone app](/pebble/#which-phone-app). For every Pebble, round or square. Nobody has tried it on a real watch yet: keep your phone's alerts on.
