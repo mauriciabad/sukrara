@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +31,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Same version matrix as the Android download page and the app module's dependency selection. */
 @Composable
@@ -45,9 +48,16 @@ internal fun JsonObject.available(feature: String, distribution: Distribution): 
         .getValue(if (distribution == Distribution.GitHub) "github" else "play")
         .jsonPrimitive.boolean
 
+internal fun JsonObject.differences() =
+    keys.filter { key ->
+        available(key, Distribution.GitHub) != available(key, Distribution.GooglePlay)
+    }
+
 @Composable
 internal fun EditionTable(installed: Distribution) {
     val editions = androidEditions()
+    val differences = editions.differences()
+    if (differences.isEmpty()) return
     val lang =
         if (LocalResources.current.configuration.locales[0]
                 .language == "es"
@@ -75,7 +85,8 @@ internal fun EditionTable(installed: Distribution) {
                     }
                 }
             }
-            for ((key, feature) in editions) {
+            for (key in differences) {
+                val feature = editions.getValue(key)
                 val name =
                     feature.jsonObject
                         .getValue(lang)
@@ -93,14 +104,21 @@ internal fun EditionTable(installed: Distribution) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(name, Modifier.weight(1.6f), style = MaterialTheme.typography.bodyMedium)
-                    cells.forEach { word ->
-                        Text(word, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                    for (channel in channels) {
+                        val included = editions.available(key, channel)
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                painterResource(if (included) DsR.drawable.ds_ic_check_circle else DsR.drawable.ds_ic_close),
+                                contentDescription = null,
+                                tint = if (included) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
         }
     }
-    FooterText(stringResource(R.string.st_editions_auto))
+    if ("launcher" in differences) FooterText(stringResource(R.string.st_editions_auto))
 }
 
 private val Distribution.title: String get() = if (this == Distribution.GitHub) "GitHub" else "Google Play"

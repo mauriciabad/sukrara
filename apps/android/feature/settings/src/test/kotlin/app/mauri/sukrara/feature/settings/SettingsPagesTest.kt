@@ -75,6 +75,8 @@ class SettingsPagesTest {
             // Settings › Lock screen
             "lock.treatmentTime",
             // Settings › Android Auto (#366)
+            "car.screen",
+            "car.large",
             "car.on",
             "car.look",
             "car.size",

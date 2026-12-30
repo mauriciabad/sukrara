@@ -5690,7 +5690,7 @@ follower, with or without a pump.
 - **Open Sukrara** in the Android Auto app list. This centre-screen display starts on. Passengers can see it. It follows
   the phone’s live glucose, unit, trend, reading time, graph and metrics. The car decides whether the image fits.
   A stale or unavailable reading clears the number and arrow. Nothing here plays, changes a phone setting or answers an alert.
-  A file install may lack the launcher even when it’s included. Settings › About compares GitHub and Google Play
+  A file install may lack the launcher even when it’s included. Settings › About shows only differences between GitHub and Google Play. Each check or cross has a spoken label. Both tables read
   from [the same data](../contracts/apps/android/editions.json) as the website.
 - **Music cover** is independent and starts off. The remaining cover details apply only to this option.
 
