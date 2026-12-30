@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,15 +43,18 @@ internal fun androidEditions(): JsonObject {
     }
 }
 
+private val Distribution.key get() = if (this == Distribution.GitHub) "github" else "play"
+
 internal fun JsonObject.available(feature: String, distribution: Distribution): Boolean =
     getValue(feature)
         .jsonObject
-        .getValue(if (distribution == Distribution.GitHub) "github" else "play")
+        .getValue(distribution.key)
         .jsonPrimitive.boolean
 
 internal fun JsonObject.differences() =
     keys.filter { key ->
-        available(key, Distribution.GitHub) != available(key, Distribution.GooglePlay)
+        val row = getValue(key).jsonObject
+        row.getValue("github") != row.getValue("play")
     }
 
 @Composable
@@ -92,26 +96,31 @@ internal fun EditionTable(installed: Distribution) {
                         .getValue(lang)
                         .jsonPrimitive.content
                 val cells =
-                    channels.map {
-                        stringResource(
-                            if (editions.available(key, it)) R.string.st_edition_yes else R.string.st_edition_no,
-                        )
+                    channels.map { channel ->
+                        when (
+                            feature.jsonObject
+                                .getValue(channel.key)
+                                .jsonPrimitive.content
+                        ) {
+                            "inApp" -> Cell(DsR.drawable.ds_ic_update, stringResource(R.string.st_update_in_app))
+                            "googlePlay" -> Cell(DsR.drawable.ds_ic_google_play, "Google Play")
+                            "true" -> Cell(DsR.drawable.ds_ic_check_circle, stringResource(R.string.st_edition_yes))
+                            else -> Cell(DsR.drawable.ds_ic_close, stringResource(R.string.st_edition_no))
+                        }
                     }
-                val spoken = channels.zip(cells).joinToString(", ") { (channel, word) -> "${channel.title} $word" }
+                val spoken = channels.zip(cells).joinToString(", ") { (channel, cell) -> "${channel.title} ${cell.label}" }
                 HorizontalDivider()
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = "$name. $spoken" },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(name, Modifier.weight(1.6f), style = MaterialTheme.typography.bodyMedium)
-                    for (channel in channels) {
-                        val included = editions.available(key, channel)
+                    for (cell in cells) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                painterResource(if (included) DsR.drawable.ds_ic_check_circle else DsR.drawable.ds_ic_close),
-                                contentDescription = null,
-                                tint = if (included) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Icon(painterResource(cell.icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            if (key == "updates") {
+                                Text(cell.label, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
@@ -120,5 +129,10 @@ internal fun EditionTable(installed: Distribution) {
     }
     if ("launcher" in differences) FooterText(stringResource(R.string.st_editions_auto))
 }
+
+private data class Cell(
+    @DrawableRes val icon: Int,
+    val label: String,
+)
 
 private val Distribution.title: String get() = if (this == Distribution.GitHub) "GitHub" else "Google Play"

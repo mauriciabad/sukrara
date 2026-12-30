@@ -1970,4 +1970,5 @@
     <string name="st_edition_yes">Sí</string>
     <string name="st_edition_no">No</string>
     <string name="st_editions_auto">Android Auto puede ocultar las apps instaladas desde un archivo. Puedes seguir usando la portada de la música.</string>
+    <string name="st_update_in_app">En la app</string>
 </resources>

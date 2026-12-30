@@ -20,9 +20,9 @@ val features = groovy.json.JsonSlurper().parseText(editions.get()) as Map<*, *>
 
 dependencies {
     for ((flavor, channel) in listOf("full" to "github", "play" to "play")) {
-        fun has(key: String) = (features[key] as Map<*, *>)[channel] as Boolean
-        if (has("launcher")) add("${flavor}Implementation", project(":auto"))
-        if (has("updater")) add("${flavor}Implementation", project(":update"))
+        fun value(key: String) = checkNotNull((features[key] as Map<*, *>)[channel])
+        if (value("launcher") == true) add("${flavor}Implementation", project(":auto"))
+        if (value("updates") == "inApp") add("${flavor}Implementation", project(":update"))
     }
     implementation(project(":core:model"))
     implementation(project(":core:alerts"))

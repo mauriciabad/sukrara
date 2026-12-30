@@ -93,8 +93,7 @@ class AboutLinksTest {
         show()
         compose.onNodeWithText("0.12.0 · GitHub version").assertExists()
         compose.onNodeWithContentDescription("Readings, alerts and sharing", substring = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Updates from within Sukrara. GitHub Yes, Google Play No").assertExists()
-        compose.onNodeWithContentDescription("Updates through Google Play. GitHub No, Google Play Yes").assertExists()
+        compose.onNodeWithContentDescription("Update method. GitHub In the app, Google Play Google Play").assertExists()
         assertEquals(VERSIONS_URL, open(R.string.st_about_versions))
         // the Google Play build: no update check, the same link, nothing disabled or "get it elsewhere"
         distribution = Distribution.GooglePlay

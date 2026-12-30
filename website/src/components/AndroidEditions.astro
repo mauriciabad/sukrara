@@ -7,7 +7,11 @@ import editions from '../../../contracts/apps/android/editions.json';
 const lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
 const es = lang === 'es';
 const differences = Object.values(editions).filter(({ github, play }) => github !== play);
-const answer = (available: boolean) => available ? (es ? 'Sí' : 'Yes') : 'No';
+function cell(method: boolean | string) {
+    if (method === 'inApp') return { icon: 'update', label: es ? 'En la app' : 'In the app' };
+    if (method === 'googlePlay') return { icon: 'google_play', label: 'Google Play' };
+    return method ? { icon: 'check_circle', label: es ? 'Sí' : 'Yes' } : { icon: 'close', label: 'No' };
+}
 ---
 
 {differences.length > 0 && <div class="editions" tabindex="0" role="region" aria-labelledby="edition-caption">
@@ -24,13 +28,16 @@ const answer = (available: boolean) => available ? (es ? 'Sí' : 'Yes') : 'No';
 			{differences.map((feature) => (
 				<tr>
 					<th scope="row">{feature[lang]}</th>
-					{[feature.github, feature.play].map(available => (
-						<td>
-							<span class:list={['availability', { available }]} role="img" aria-label={answer(available)}>
-								<DsIcon name={available ? 'check_circle' : 'close'} size="1.45rem" />
-							</span>
-						</td>
-					))}
+					{[feature.github, feature.play].map(method => {
+						const { icon, label } = cell(method);
+						return <td>
+							{typeof method === 'string' ? (
+								<span class="method"><DsIcon name={icon} size="1.25rem" />{label}</span>
+							) : (
+								<span class="availability" role="img" aria-label={label}><DsIcon name={icon} size="1.45rem" /></span>
+							)}
+						</td>;
+					})}
 				</tr>
 			))}
 		</tbody>
@@ -49,5 +56,6 @@ const answer = (available: boolean) => available ? (es ? 'Sí' : 'Yes') : 'No';
 	tbody th { font-weight: 500; }
 	td, th:not(:first-child) { text-align: center; }
 	.availability { display: inline-flex; vertical-align: middle; color: var(--sl-color-gray-3); }
-	.available { color: var(--sl-color-text-accent); }
+	.method { display: grid; justify-items: center; gap: .25rem; }
+	.method :global(svg) { color: var(--sl-color-text-accent); }
 </style>

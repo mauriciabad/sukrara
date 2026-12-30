@@ -2025,4 +2025,5 @@
     <string name="st_edition_yes">Yes</string>
     <string name="st_edition_no">No</string>
     <string name="st_editions_auto">Android Auto may hide apps installed from a file. You can still use the music cover.</string>
+    <string name="st_update_in_app">In the app</string>
 </resources>
