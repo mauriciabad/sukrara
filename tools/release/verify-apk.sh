@@ -113,11 +113,12 @@ dexdir="$(mktemp -d)"
 unzip -q -o "$apk" 'classes*.dex' -d "$dexdir"
 hookers="$(for d in "$dexdir"/classes*.dex; do "$(sdk_tool dexdump)" -l plain "$d"; done | python3 -I -c '
 import re, sys
-for c in sys.stdin.read().split("Class descriptor  : ")[1:]:
-    head = c.split("Static fields")[0]
-    if "Lio/github/libxposed/api/XposedInterface$Hooker;" in head:
-        methods = re.findall(r"name\s+: .([^\x27]+).", c.split("Virtual methods   -")[1].split("source_file_idx")[0])
-        print(c.split("\x27")[1], "ok" if "intercept" in methods else "empty")
+# DEX strings use modified UTF-8. Match the ASCII descriptors as bytes, including after a surrogate pair.
+for c in sys.stdin.buffer.read().split(b"Class descriptor  : ")[1:]:
+    head = c.split(b"Static fields")[0]
+    if b"Lio/github/libxposed/api/XposedInterface$Hooker;" in head:
+        methods = re.findall(rb"name\s+: .([^\x27]+).", c.split(b"Virtual methods   -")[1].split(b"source_file_idx")[0])
+        print(c.split(b"\x27")[1].decode("ascii", "backslashreplace"), "ok" if b"intercept" in methods else "empty")
 ')"
 rm -rf "$dexdir"
 if [ -z "$hookers" ]; then bad "no LSPosed hook class in the dex (XposedInterface\$Hooker)"

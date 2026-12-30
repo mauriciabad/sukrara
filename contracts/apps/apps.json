@@ -10,7 +10,7 @@
       "changelog": "apps/android/CHANGELOG.md",
       "paths": ["apps/android/"],
       "exclude": ["apps/android/VERSION", "apps/android/CHANGELOG.md", "apps/android/README.md", "apps/android/fastlane/", "apps/android/app/src/test/"],
-      "build": ["contracts/alerts/sounds/android/"],
+      "build": ["contracts/alerts/sounds/android/", "contracts/apps/android/editions.json"],
       "channels": ["github", "play"]
     },
     {
