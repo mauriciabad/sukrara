@@ -27,9 +27,9 @@ val left =
         // :share
         "**/ble/Android*.kt", "**/transport/AndroidNetworkWatch.kt", "**/LeaveWorker.kt", "**/FollowerNotifications.kt",
         "**/owner/requests/*", "**/ShareOwnerModule.kt",
-        // :core:graph: Android's notification and lock-screen pictures, Compose
+        // :core:graph: Android's notification, lock-screen and car pictures, Compose
         "**/NotificationCard.kt", "**/ChipRoom.kt", "**/ChipFace.kt", "**/PumpParts.kt", "**/TreatmentKindMark.kt", "**/SetLook.kt",
-        "**/LockWidgetArt.kt", "**/SetText.kt", "**/SystemColors.kt",
+        "**/CarPane.kt", "**/LockWidgetArt.kt", "**/SetText.kt", "**/SystemColors.kt",
         // :integrations: the source's rows in Settings
         "**/*SourceRows.kt",
     )
@@ -89,7 +89,7 @@ val names = tasks.register("names") {
 val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
-        "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
+        "**/graph/*ShotsTest.kt", "**/graph/CarPaneTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
         "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/AlertsUpTest.kt", "**/AnotherAppsBeepTest.kt", "**/AnotherPersonsWatchTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt",
