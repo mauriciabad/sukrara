@@ -34,8 +34,12 @@ class ManifestTest {
     private fun named(cls: String) = components.single { it.attr("name") == cls }
 
     /** Exported without a permission on purpose; each must say why in its manifest. */
-    private val launcher = Json.parseToJsonElement(File("../../../contracts/apps/android/editions.json").readText()).jsonObject
-        .getValue("launcher").jsonObject
+    private val launcher =
+        Json
+            .parseToJsonElement(File("../../../contracts/apps/android/editions.json").readText())
+            .jsonObject
+            .getValue("launcher")
+            .jsonObject
 
     private fun included(key: String) = launcher.getValue(key).jsonPrimitive.boolean
 
@@ -300,13 +304,14 @@ class ManifestTest {
     fun `the Play build has the same components as the GitHub build but the updater`() {
         val tags = listOf("activity", "activity-alias", "service", "receiver", "provider")
         // the debug-only components are in both debug manifests alike, so the sets compare whole
-        val auto = setOf(
-            "app.mauri.sukrara.auto.GlucoseCarService",
-            "androidx.car.app.CarAppMetadataHolderService",
-            "androidx.car.app.CarAppPermissionActivity",
-            "androidx.car.app.notification.CarAppNotificationBroadcastReceiver",
-            "androidx.car.app.connection.provider",
-        )
+        val auto =
+            setOf(
+                "app.mauri.sukrara.auto.GlucoseCarService",
+                "androidx.car.app.CarAppMetadataHolderService",
+                "androidx.car.app.CarAppPermissionActivity",
+                "androidx.car.app.notification.CarAppNotificationBroadcastReceiver",
+                "androidx.car.app.connection.provider",
+            )
         val fullOnly = if (included("github")) auto else emptySet()
         val playOnly = if (included("play")) auto else emptySet()
         val expected = tags.flatMap { root.names(it) }.toSet() - updater - fullOnly + playOnly

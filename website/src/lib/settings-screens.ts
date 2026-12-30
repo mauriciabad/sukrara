@@ -283,8 +283,8 @@ export const SETTINGS_SCREENS = {
 	),
 	setCar: page(
 		'android-auto',
-		['Android Auto', 'Glucose in the car on, with its access; the cover as Android Auto draws it, its size on the cover, the five looks, and Sukrara’s card, off.'],
-		['Android Auto', 'Glucosa en el coche activada, con su acceso; la portada como la dibuja Android Auto, su tamaño en la portada, los cinco aspectos y la Tarjeta de Sukrara, desactivada.'],
+		['Android Auto', 'The centre display with a glucose graph, the large number option and separate controls and preview for the music cover.'],
+		['Android Auto', 'La pantalla central con una gráfica de glucosa, la opción de número grande y los ajustes y la vista previa de la portada de la música.'],
 	),
 	setFiles: page(
 		'import-export',
@@ -313,8 +313,8 @@ export const SETTINGS_SCREENS = {
 	),
 	setAbout: page(
 		'about',
-		['About', 'The version, whether it’s up to date, automatic updates, Sukrara on other devices, the source code and the privacy policy.'],
-		['Acerca de', 'La versión, si está actualizada, las actualizaciones automáticas, Sukrara en otros dispositivos, el código fuente y la política de privacidad.'],
+		['About', 'The installed version, GitHub and Google Play comparison, automatic updates, Sukrara on other devices, the source code and the privacy policy.'],
+		['Acerca de', 'La versión instalada, la comparación de GitHub y Google Play, las actualizaciones automáticas, Sukrara en otros dispositivos, el código fuente y la política de privacidad.'],
 	),
 	macSetSource: macPage(
 		'source',

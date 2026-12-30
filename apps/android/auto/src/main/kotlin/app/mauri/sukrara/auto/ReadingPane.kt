@@ -80,18 +80,19 @@ internal fun CarScene.toPane(context: Context, now: Instant): ReadingPane {
     if (reason != null || latest == null) return ReadingPane(reason ?: words.noReadingsYet, untilS = next)
     val time = Freshness.timeText(latest.t, s)
     val text = context.getString(R.string.auto_reading, face.text, config.unit.symbol, face.arrowText.orEmpty(), time)
-    val image = runCatching {
-    val full =
-        if (choices.large) {
-            model
-        } else {
-            val points = ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }
-            model.copy(
-    metricsOf = MetricsCache(points, s, older),
-    pump = PumpCard.forCard(pump, s, treatments, config.pumpParams()),
-)
-        }
-        choices.autoImage(full, config)
-    }.onFailure { Survived.report("Android Auto image", it) }.getOrNull()
+    val image =
+        runCatching {
+            val full =
+                if (choices.large) {
+                    model
+                } else {
+                    val points = ReadingHistory.join(stored, glucose.recent).map { it.toPoint() }
+                    model.copy(
+                        metricsOf = MetricsCache(points, s, older),
+                        pump = PumpCard.forCard(pump, s, treatments, config.pumpParams()),
+                    )
+                }
+            choices.autoImage(full, config)
+        }.onFailure { Survived.report("Android Auto image", it) }.getOrNull()
     return ReadingPane(text, image, latest.t, next)
 }
