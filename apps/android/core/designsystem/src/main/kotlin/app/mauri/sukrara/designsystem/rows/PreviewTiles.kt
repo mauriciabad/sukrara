@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import com.android.settingslib.spa.framework.compose.HighlightBox
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.widget.ui.SettingsBody
 
@@ -150,16 +151,19 @@ private fun Tile(
         val said = listOfNotNull(tile.spoken, grey.why?.reason.takeIf { reason == null }).joinToString(". ")
         val read = if (said.isEmpty()) Modifier else Modifier.semantics { contentDescription = said }
         Box(box.then(read).alphaForEnabled(grey.usable), contentAlignment = Alignment.Center) { tile.picture(tileColor) }
-        Row(Modifier.alphaForEnabled(grey.usable), verticalAlignment = Alignment.CenterVertically) {
-            // the tile is the control: the radio button only shows it
-            RadioButton(selected = on, onClick = null, enabled = grey.usable)
-            Text(
-                tile.title,
-                Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        // A search result brings the choice's title into view, even when its picture fills most of the screen.
+        HighlightBox(tile.title) {
+            Row(Modifier.alphaForEnabled(grey.usable), verticalAlignment = Alignment.CenterVertically) {
+                // the tile is the control: the radio button only shows it
+                RadioButton(selected = on, onClick = null, enabled = grey.usable)
+                Text(
+                    tile.title,
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         tile.mark?.let { Box(Modifier.padding(top = 4.dp).alphaForEnabled(grey.usable)) { RowTag(it) } }
         reason?.let { Box(Modifier.padding(top = 4.dp)) { SettingsBody(it) } }

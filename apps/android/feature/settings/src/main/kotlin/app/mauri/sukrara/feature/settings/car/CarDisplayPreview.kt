@@ -4,7 +4,9 @@
 package app.mauri.sukrara.feature.settings.car
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -64,9 +67,19 @@ internal fun CarDisplayPreview(
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // Even when the display is off, show what turning it on would do.
     val layout = CarChoices(screen = true, large = choices.large)
+    val context = LocalContext.current
     val full =
-        remember(model, config, layout, dark) {
-            layout.fullAreaImage(model, config, WIDTH, HEIGHT, dark).asImageBitmap()
+        remember(model, config, layout, dark, context) {
+            // The persistent action occupies the host's top 130 pixels, including its margins.
+            val bitmap = layout.fullAreaImage(model, config, WIDTH, HEIGHT, dark, Rect(0, 130, WIDTH, HEIGHT))
+            val canvas = Canvas(bitmap)
+            val action = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF242526.toInt() }
+            canvas.drawCircle(1089f, 66f, 48f, action)
+            context.getDrawable(DsR.drawable.ds_ic_water_drop)?.apply {
+                setBounds(1062, 39, 1116, 93)
+                draw(canvas)
+            }
+            bitmap.asImageBitmap()
         }
     val compact = remember(model, config, layout) { if (line.current) layout.autoImage(model, config) else null }
 
