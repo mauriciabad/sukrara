@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Pebble mark from website/src/lib/logos.ts, inset and tinted like ds_ic_apple. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="28" android:viewportHeight="28" android:autoMirrored="false">
+    <group android:translateX="2" android:translateY="2">
+        <path android:fillColor="@android:color/white"
+            android:pathData="M10.6 3.12a8.55 8.55 0 1 1 0 17.1a8.55 8.55 0 1 1 0-17.1zm0 1.28a7.27 7.27 0 1 0 0 14.54a7.27 7.27 0 1 0 0-14.54zM19.58 0.33a2.37 2.37 0 1 1 0 4.73a2.37 2.37 0 1 1 0-4.73zm0 0.88a1.48 1.48 0 1 0 0 2.96a1.48 1.48 0 1 0 0-2.96zM9.15 22.36h2.91a0.66 0.66 0 0 1 0 1.31h-2.91a0.66 0.66 0 0 1 0-1.31z"/>
+    </group>
+</vector>

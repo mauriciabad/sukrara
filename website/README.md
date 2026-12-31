@@ -46,8 +46,12 @@ npm run check     # what CI checks on dist/ (below); `node scripts/check.mjs --e
 
 ## URLs
 
-The apps and other systems open some of them, so they don't move: `/android/#versions` (Android: Settings › About ›
-*About the versions*), `/android/` and `/mac/` (each app's *Sukrara on other devices*), `/windows/` (the Windows app, when an update
+`contracts/apps/pages.json` supplies the platform names and order for the Apps sidebar, home page downloads
+and footer. Android, Windows and the GitHub version for Mac link from About to each other platform's page.
+The Mac App Store build links only to Android. See [Adding a public platform](../docs/DEVELOPMENT.md#adding-a-public-platform).
+
+Keep the URLs the apps and other systems open: `/android/#versions` (Android: Settings › About ›
+*About the versions*), `/android/` and `/mac/` (About), `/windows/` (the Windows app, when an update
 can't go in place) and `/windows/#back` (*What to do*, on its notice after an update that doesn't watch), `/garmin/` (the face's store
 listing), `/pebble/` (the QR code on the watch, the listings) and `/pebble/connect/#<key>` (the plugin), `/privacy` (both apps and the
 store listings), `/join#<invite>` (every invite link; App Links and universal links claim `/join`), `/.well-known/*`,
@@ -56,10 +60,10 @@ doesn't exist on the site.
 
 ## Windows
 
-Sukrara for Windows isn't released yet, and nothing has to be edited the day it is: `release.ts` finds the first release that
-carries `Sukrara-<version>-x64-Setup.exe`, and every page changes by itself with the build that release starts.
+Sukrara for Windows is public. `release.ts` finds the newest release carrying `Sukrara-<version>-x64-Setup.exe`.
+Offline checks also exercise the fallback for a build without release information.
 
-- `<OnWindows>` holds words that are true from then on (`slot="before"`: until then). In a sentence, a space goes before the tag
+- `<OnWindows>` shows the release wording when that installer exists (`slot="before"` otherwise). In a sentence, a space goes before the tag
   and one inside at its end, so it reads well with and without. Never a heading in it: the table of contents would link it.
 - **What it doesn't do yet is never named.** A source goes on every page, in both languages, once its line in
   `src/lib/windows.ts` says `true`.

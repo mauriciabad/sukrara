@@ -92,12 +92,14 @@ data class OtherDevice(
 
 /**
  * *Sukrara on other devices* (#179): each opens that app's page on the website (what it does, how to get it), never a
- * download. The Mac page is website/src/content/docs/mac.mdx.
+ * download. Settings search uses these same rows. The website check compares them with the public platforms (#451).
  */
 val OTHER_DEVICES =
     listOf(
         OtherDevice(R.string.st_device_mac, R.string.st_device_mac_summary, DsR.drawable.ds_ic_apple, "$SITE_URL/mac/"),
+        OtherDevice(R.string.st_device_windows, R.string.st_device_windows_summary, DsR.drawable.ds_ic_windows, "$SITE_URL/windows/"),
         OtherDevice(R.string.st_device_garmin, R.string.st_device_garmin_summary, DsR.drawable.ds_ic_watch, "$SITE_URL/garmin/"),
+        OtherDevice(R.string.st_device_pebble, R.string.st_device_pebble_summary, DsR.drawable.ds_ic_pebble, "$SITE_URL/pebble/"),
     )
 
 /** About's updater (the GitHub version, #188): its actions and its two switches (schema `update.*`). */

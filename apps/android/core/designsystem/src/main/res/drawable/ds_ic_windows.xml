@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara
+     Copyright (C) 2026 Maurici Abad
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Windows mark from website/src/lib/logos.ts (Simple Icons, CC0), inset and tinted like ds_ic_apple. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="28" android:viewportHeight="28" android:autoMirrored="false">
+    <group android:translateX="2" android:translateY="2">
+        <path android:fillColor="@android:color/white"
+            android:pathData="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"/>
+    </group>
+</vector>

@@ -18,6 +18,24 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 - The Libre 3 native core builds from `third_party/Juggluco` (gitignored, pinned by `apps/android/sensor/juggluco.lock`;
   from a worktree the main checkout's copy is found). A release build fails without it.
 
+## Adding a public platform
+
+Each app in `contracts/apps/apps.json` belongs to one platform in `contracts/features/features.json`.
+When its first app can be released publicly (no `unreleased` reason), add the platform id and name to
+`contracts/apps/pages.json`. Feature parity (`stage`) is separate. A second watch face needs no second page here.
+
+- The website uses these names and ids for its Apps sidebar, footer and downloads. Add the English and Spanish
+  pages, download instructions and mark. Keep previously published URLs working.
+- Add a localized About link to the page in each public app. Android search reads the same rows. The Mac App Store
+  build lists only the phone it follows (docs/20, App Review 2.3.10). Refresh the settings gallery.
+- Update both Play descriptions in docs/20 and verify the live copy after publication. Review the other listings
+  for their own dependencies. Watch listings explain the phone they need. The Mac App Store description deliberately
+  says “phone” without naming its platform.
+
+The `platforms` check compares the registries, pages and Play drafts. Each native suite checks the actual About
+list against `pages.json`. Previously, tests repeated a fixed list and the website only checked URLs already linked,
+so an omitted link passed both (#451).
+
 ## Everyday commands
 
 | What | Command |

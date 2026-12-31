@@ -323,8 +323,12 @@
     <string name="st_other_devices">Sukrara en otros dispositivos</string>
     <string name="st_device_mac">Sukrara para Mac</string>
     <string name="st_device_mac_summary">Glucosa y alertas en la barra de menús del Mac · abre su página en la web</string>
+    <string name="st_device_windows">Sukrara para Windows</string>
+    <string name="st_device_windows_summary">Glucosa y alertas en la barra de tareas de Windows · abre su página en la web</string>
     <string name="st_device_garmin">Sukrara para Garmin</string>
     <string name="st_device_garmin_summary">Esferas, una app de reloj y un campo de datos · abre su página en la web</string>
+    <string name="st_device_pebble">Sukrara para Pebble</string>
+    <string name="st_device_pebble_summary">Esferas, una app de reloj y un plugin para otras esferas · abre su página en la web</string>
     <string name="st_source_code">Código fuente</string>
     <string name="st_license">Software libre, GPL-3.0 o posterior</string>
     <string name="st_privacy">Política de privacidad</string>

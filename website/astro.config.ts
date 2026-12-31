@@ -8,11 +8,26 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
 import mount from './src/lib/mount';
+import { PLATFORM_NAMES, PLATFORMS, type Platform } from './src/lib/platforms';
 import { repoDocs } from './src/lib/repo-docs';
 import { GITHUB, SITE } from './src/site';
 
 const docs = repoDocs();
 const slugs = (section: string) => docs.filter((d) => d.section === section).map((d) => d.id);
+
+// The watch platforms have subpages for their faces. SidebarList links the group itself to the platform page.
+function platformPage(app: Platform) {
+	if (app !== 'garmin' && app !== 'pebble') return app;
+	const name = PLATFORM_NAMES[app];
+	return {
+		label: 'Sukrara for ' + name,
+		translations: { es: 'Sukrara para ' + name },
+		items: [
+			{ slug: app, attrs: { 'data-group-page': '' } },
+			...(app === 'garmin' ? ['garmin/aura'] : ['pebble/hills', 'pebble/tilt']),
+		],
+	};
+}
 
 export default defineConfig({
 	site: SITE,
@@ -62,29 +77,7 @@ export default defineConfig({
 							{
 								label: 'Apps',
 								translations: { es: 'Apps' },
-								// a page that is also a group (overrides/SidebarList.astro): Sukrara for Garmin and for Pebble over their watch faces
-								items: [
-									'android',
-									'mac',
-									'windows',
-									{
-										label: 'Sukrara for Garmin',
-										translations: { es: 'Sukrara para Garmin' },
-										items: [
-											{ slug: 'garmin', attrs: { 'data-group-page': '' } },
-											'garmin/aura',
-										],
-									},
-									{
-										label: 'Sukrara for Pebble',
-										translations: { es: 'Sukrara para Pebble' },
-										items: [
-											{ slug: 'pebble', attrs: { 'data-group-page': '' } },
-											'pebble/hills',
-											'pebble/tilt',
-										],
-									},
-								],
+								items: PLATFORMS.map(platformPage),
 							},
 							{
 								label: 'More',

@@ -48,7 +48,7 @@ static class AboutView
             ]) { Title = L10n.T("More about Sukrara") },
             new SettingsSection([.. OtherDevice.All.Select(d => Link(d.Name, d.Summary, d.Url))])
             {
-                Title = L10n.T("On other devices"),
+                Title = L10n.T("Sukrara on other devices"),
                 Footer = "© 2026 Maurici Abad · " + L10n.T("Free software under the GNU GPL 3.0 or later"),
             },
         ]);

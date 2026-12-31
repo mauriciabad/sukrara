@@ -507,6 +507,20 @@ if mine; then
   else bad "a word the glossary rules out isn't noted without tools/check/words-strict" "$noted"; fi
 fi
 
+# #451: a platform missing here used to pass even if the remaining links all worked.
+case_ "a missing public page fails" fail platforms contracts/apps/pages.json \
+  "$(sed '/"windows":/d' "$root/contracts/apps/pages.json")"
+case_ "a private beta is not a public platform" fail platforms contracts/apps/pages.json \
+  "$(sed '/"android":/a\
+  "iphone": "iPhone",
+' "$root/contracts/apps/pages.json")"
+case_ "a beta going public needs a page" fail platforms contracts/apps/apps.json \
+  "$(sed 's/"unreleased":/"priorStatus":/' "$root/contracts/apps/apps.json")"
+case_ "a Play draft cannot advertise a private beta" fail platforms docs/20-publishing.md \
+  "$(sed '/Full description, en-US/,/^```$/s/family/iPhone/g' "$root/docs/20-publishing.md")"
+case_ "a Play draft cannot drop a watch in one language" fail platforms docs/20-publishing.md \
+  "$(sed '/Full description, es-ES/,/^```$/s/Pebble/xxxxxx/g' "$root/docs/20-publishing.md")"
+
 # parity-features: a small registry of its own for what changes together (docs/64), and the real one for the whole tree
 feats=contracts/features/features.json
 registry() {  # registry <the Mac's word on log.pens> <the iPhone's on alerts.mute>

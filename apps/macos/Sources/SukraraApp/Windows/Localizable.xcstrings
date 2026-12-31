@@ -7941,6 +7941,102 @@
         }
       }
     },
+    "Sukrara for Windows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara for Windows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara para Windows"
+          }
+        }
+      }
+    },
+    "Glucose and alerts on the Windows taskbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucose and alerts on the Windows taskbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa y alertas en la barra de tareas de Windows"
+          }
+        }
+      }
+    },
+    "Sukrara for Garmin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara for Garmin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara para Garmin"
+          }
+        }
+      }
+    },
+    "Watch faces, app and data field · requires Android" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch faces, app and data field · requires Android"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esferas, app y campo de datos · requiere Android"
+          }
+        }
+      }
+    },
+    "Sukrara for Pebble" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara for Pebble"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara para Pebble"
+          }
+        }
+      }
+    },
+    "Watch faces, app and plugin · requires Android" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch faces, app and plugin · requires Android"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esferas, app y plugin · requiere Android"
+          }
+        }
+      }
+    },
     "Their settings decide the ranges, the trend arrow, the time shown, the rings, the lines, the last treatment, the sensor countdown and when to alert; This Mac's own lets you set them here. Sounds, the no-data alert, the notification's buttons and each place's own time shown and sensor time are always this Mac's." : {
       "localizations" : {
         "en" : {

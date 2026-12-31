@@ -20,7 +20,11 @@ import app.mauri.sukrara.core.model.AppBuild
 import app.mauri.sukrara.core.model.UpdateFailure
 import app.mauri.sukrara.core.model.UpdateRelease
 import app.mauri.sukrara.core.model.UpdateState
+import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -69,19 +73,33 @@ class AboutLinksTest {
     /** Taps the row titled [title] and returns the URL it opened in the browser. */
     private fun open(title: Int): String {
         compose.onNodeWithText(app.getString(title)).performScrollTo().performClick()
-        val intent = checkNotNull(shadowOf(app).nextStartedActivity) { "nothing opened" }
+        val intent =
+            checkNotNull(shadowOf(app).nextStartedActivity) { "No intent for ${app.getString(title)} on $distribution with $update" }
         assertEquals(Intent.ACTION_VIEW, intent.action)
         return intent.dataString.orEmpty()
     }
 
     @Test
-    fun `other devices open the website's page per app`() {
-        assertEquals(listOf("https://sukrara.mauri.app/mac/", "https://sukrara.mauri.app/garmin/"), OTHER_DEVICES.map { it.url })
+    fun `other devices open the website's page per app`() = checkDevices("Sukrara for")
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h800dp")
+    fun spanishDevicePages() = checkDevices("Sukrara para")
+
+    private fun checkDevices(prefix: String) {
+        val pages = Json.parseToJsonElement(Contracts.file("apps/pages.json").readText()).jsonObject - "android"
+        val expected = pages.map { (id, name) -> "$prefix ${name.jsonPrimitive.content}" to "https://sukrara.mauri.app/$id/" }.toMap()
+        assertEquals(expected.size, OTHER_DEVICES.size)
+        assertEquals(expected, OTHER_DEVICES.associate { app.getString(it.name) to it.url })
         show()
         for (state in listOf(UpdateState.UpToDate, UpdateState.Checking, UpdateState.Offline, null)) {
+            distribution = if (state == null) Distribution.GooglePlay else Distribution.GitHub
             update = state
-            assertEquals("$state", "https://sukrara.mauri.app/mac/", open(R.string.st_device_mac))
-            assertEquals("$state", "https://sukrara.mauri.app/garmin/", open(R.string.st_device_garmin))
+            // Start at the top as on a fresh visit. The updater can change the height above the group.
+            compose.onNodeWithText(app.getString(R.string.st_about_version)).performScrollTo()
+            for (device in OTHER_DEVICES) {
+                assertEquals("$distribution $state", device.url, open(device.name))
+            }
         }
         // Garmin is one row, its page on the website: no per-app Connect IQ store rows here
         compose.onNodeWithText("Connect IQ", substring = true).assertDoesNotExist()

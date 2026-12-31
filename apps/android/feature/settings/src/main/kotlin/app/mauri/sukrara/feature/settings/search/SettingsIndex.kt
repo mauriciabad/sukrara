@@ -13,6 +13,7 @@ import app.mauri.sukrara.designsystem.rows.CategoryIcon
 import app.mauri.sukrara.designsystem.rows.nameRes
 import app.mauri.sukrara.designsystem.rows.onThisAndroid
 import app.mauri.sukrara.designsystem.rows.whyRes
+import app.mauri.sukrara.feature.settings.OTHER_DEVICES
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
@@ -1555,12 +1556,9 @@ object SettingsIndex {
                 updaterOnly = true,
             )
             rows(about, null, R.string.st_about_versions to R.string.st_about_versions_summary)
-            rows(
-                about,
-                R.string.st_other_devices,
-                R.string.st_device_mac to R.string.st_device_mac_summary,
-                R.string.st_device_garmin to R.string.st_device_garmin_summary,
-            )
+            for (device in OTHER_DEVICES) {
+                rows(about, R.string.st_other_devices, device.name to device.summary)
+            }
             rows(
                 about,
                 null,
