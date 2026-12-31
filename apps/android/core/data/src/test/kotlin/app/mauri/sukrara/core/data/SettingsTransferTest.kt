@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.settings.DataStoreSettingsRepository
 import app.mauri.sukrara.core.data.settings.ImportResult
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.PreferenceStores
 import app.mauri.sukrara.core.data.settings.SchemaSettings
 import app.mauri.sukrara.core.data.settings.SettingsTransfer
@@ -167,6 +168,19 @@ class SettingsTransferTest {
             assertEquals("", b.repo.flow(hears).first())
         }
 
+    @Test
+    fun `opting out of automatic set changes survives a transfer and reset restores the default`() =
+        runTest {
+            val source = setup(backgroundScope)
+            val target = setup(backgroundScope, "b")
+            assertTrue(source.repo.flow(MySetsSetting.AutoSet).first())
+            source.repo.set(MySetsSetting.AutoSet, false)
+            assertEquals(ImportResult.Done(1), target.transfer.import(source.transfer.export()))
+            assertFalse(target.repo.flow(MySetsSetting.AutoSet).first())
+            target.transfer.reset()
+            assertTrue(target.repo.flow(MySetsSetting.AutoSet).first())
+        }
+
     /** On Android Auto's older design it cuts the glucose's first digit off, so its page asks first, and a file can't (docs/58). */
     @Test
     fun `compact car display survives transfer and reset restores full area`() =
@@ -281,7 +295,7 @@ class SettingsTransferTest {
             alerts text: alerts
             car bool: carAxisLabels carFullArea carLarge carOn carOwnCard carScreen
             car text: carLook carMetrics carSize
-            graph bool: battery columnCrown iob lastTreatment pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
+            graph bool: battery columnCrown iob lastTreatment pumpAutoSet pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
                 reservoir ringMarks sensorTime setTime side
             graph number: bandExtremelyHigh bandHigh bandLow bandTight bandVeryHigh bandVeryLow colourDays colourExtra
                 colourTimes graphHours gridHours lastCarbsHours lastRapidHours placeHoursNotification
