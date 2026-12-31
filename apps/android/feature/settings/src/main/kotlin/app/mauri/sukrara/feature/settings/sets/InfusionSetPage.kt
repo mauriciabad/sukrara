@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.data.medtrum.EasyViewPumpMap
+import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.pump.PartBy
 import app.mauri.sukrara.core.model.pump.PumpDays
@@ -103,9 +105,10 @@ data class InfusionSetActions(
     val undo: () -> Unit = {},
     /** What was just done ran out (*Undo* and *Change* gone, as the app's other *Undo*s go). */
     val doneGone: () -> Unit = {},
+    val autoSet: (Boolean) -> Unit = {},
     val reminders: (SetReminderConfig) -> Unit = {},
     /** The reservoir prompt's answer: *Yes, now* (true) or *No, only insulin*. */
-    val refill: (Boolean) -> Unit = {},
+    val refill: (Boolean, Long) -> Unit = { _, _ -> },
     /** The set-and-sensor hint's close, for that day (epoch day). */
     val closeSameDay: (Long) -> Unit = {},
     /** The set's time left beside the graph, in the app ([InfusionSetContent]'s `time`), and its page. */
@@ -227,9 +230,10 @@ private fun WornGroup(
         CardRow(Modifier.testTag("set-worn")) {
             if (noSets) {
                 NoSetsYet(actions.openAddSet)
+                Questions(ui, worn, grey, actions, zone) { sheet = NEW }
             } else {
                 Worn(ui, worn.takeIf { grey.pump == null }, usable = grey.pump == null, zone)
-                Questions(ui, worn, grey, actions, zone)
+                Questions(ui, worn, grey, actions, zone) { sheet = NEW }
                 Greyable(grey.log, Modifier.padding(top = 12.dp)) { usable ->
                     Button(
                         onClick = { sheet = NEW },
@@ -256,6 +260,22 @@ private fun WornGroup(
         }
         if (worn != null && grey.pump == null) LastChangeRow(worn, ui.now, zone, edit = last?.let { { sheet = it.id } })
         if (!noSets) MySetsRow(ui, grey.theirs, actions.openMySets)
+        val only = ui.mine.singleOrNull()
+        val reason =
+            when {
+                ui.mine.isEmpty() -> R.string.st_set_needs_set
+                only == null -> R.string.st_set_auto_needs_one
+                only.id == EasyViewPumpMap.PATCH_TYPE || MySetsSetting.miniMed(only) -> null
+                else -> R.string.st_set_auto_unsupported
+            }
+        SwitchRow(
+            stringResource(R.string.st_set_auto),
+            ui.autoSet,
+            actions.autoSet,
+            Modifier.testTag("set-auto"),
+            summary = stringResource(R.string.st_set_auto_summary),
+            greyed = grey.theirs ?: reason?.let { greyedUnless(false, stringResource(it)) },
+        )
     }
     val open = sheet ?: return
     // the entry as it was when the sheet opened: it is still there while the sheet of a deleted one slides away
@@ -332,6 +352,7 @@ private fun Questions(
     grey: Why,
     actions: InfusionSetActions,
     zone: ZoneId,
+    choose: () -> Unit,
 ) {
     if (grey.pump != null) return
     // docs/54 L3: the set and the sensor due the same day, a silent hint she can close (her own phone's)
@@ -341,7 +362,11 @@ private fun Questions(
             ?.takeIf { it != ui.sameDayClosed && ui.wearer }
     Reveal(both != null) { both?.let { SameDayHint(it, ui, zone, actions.closeSameDay) } }
     val refill = ui.pendingRefill?.takeIf { ui.now.epochSecond - it < PumpSets.ASK_WITHIN_S }
-    if (refill != null && grey.log == null) RefillQuestion(refill, ui, worn, zone, actions.refill)
+    if (refill != null && grey.log == null) {
+        RefillQuestion(refill, ui, worn, zone) { yes ->
+            if (yes && ui.mine.size != 1) choose() else actions.refill(yes, refill)
+        }
+    }
 }
 
 /** *Last change*: when the set went in, and who says so; a tap corrects it where this phone may ([edit]). */
@@ -490,7 +515,19 @@ private fun RefillQuestion(
                 TextButton(onClick = {
                     haptics.confirm()
                     onAnswer(true)
-                }, modifier = Modifier.testTag("set-refill-yes")) { Text(stringResource(R.string.st_set_refill_yes)) }
+                }, modifier = Modifier.testTag("set-refill-yes")) {
+                    Text(
+                        stringResource(
+                            if (ui.mine.size ==
+                                1
+                            ) {
+                                R.string.st_set_refill_yes
+                            } else {
+                                R.string.st_set_choose_refill
+                            },
+                        ),
+                    )
+                }
             }
             val no: @Composable () -> Unit = {
                 TextButton(onClick = {

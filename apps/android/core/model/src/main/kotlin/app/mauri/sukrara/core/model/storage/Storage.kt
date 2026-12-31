@@ -244,6 +244,12 @@ interface TreatmentsRepository {
      */
     suspend fun upsertIfNewer(record: TreatmentRecord): Boolean
 
+    /**
+     * Atomically insert a detected set change unless its id or a set change at or after [from] already exists.
+     * Tombstones count. Only a store with this transaction can offer automatic logging.
+     */
+    suspend fun insertDetectedSet(record: TreatmentRecord, from: Instant): Boolean = false
+
     /** Every record changed after [since], tombstones included (sync). */
     suspend fun changedSince(since: Instant): List<TreatmentRecord>
 

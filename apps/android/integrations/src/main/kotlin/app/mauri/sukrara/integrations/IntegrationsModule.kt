@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.flow.FlowSend
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.orAgain
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
@@ -80,6 +81,7 @@ import app.mauri.sukrara.integrations.history.CareLinkAccess
 import app.mauri.sukrara.integrations.history.CareLinkCsv
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.CareLinkOnline
+import app.mauri.sukrara.integrations.history.CareLinkStop
 import app.mauri.sukrara.integrations.history.HistoryImporter
 import app.mauri.sukrara.integrations.history.ImportState
 import app.mauri.sukrara.integrations.history.ImportViewModel
@@ -88,6 +90,7 @@ import app.mauri.sukrara.integrations.history.InMemoryProgress
 import app.mauri.sukrara.integrations.history.LastImport
 import app.mauri.sukrara.integrations.history.OnlineProgress
 import app.mauri.sukrara.integrations.history.TandemSource
+import app.mauri.sukrara.integrations.history.filledSet
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
@@ -333,6 +336,8 @@ class IntegrationsModule(
     private val cameAt: suspend () -> Long = { 0 },
     /** false = the phone's storage refuses what comes now (full, failing). */
     stores: suspend () -> Boolean = { true },
+    needsSetReport: suspend (Long) -> Boolean = { false },
+    detectedSet: suspend (signal: Long, filled: Long, set: MySet) -> Unit = { _, _, _ -> },
 ) {
     /** Your glucose read first-hand here: what uploads and outputs may send (docs/44 keying). */
     val wearer: Flow<Boolean> = role.map { it?.owner == true }
@@ -799,6 +804,21 @@ class IntegrationsModule(
     private val careLinkOwn: Flow<String?> =
         combine(wearer, careLinkAccess) { w, a -> (a as? CareLinkAccess.Online)?.username?.takeIf { w } }.distinctUntilChanged()
 
+    private val setDetection =
+        SetDetection(clock, settings, wearer, pump, careLinkOwn, careLinkState, easyViewState, cameAt, check = { state ->
+            if (!network.online() || history.state.value is ImportState.Running || !needsSetReport(state.refill.at)) {
+                null
+            } else {
+                // A separate report session borrows the same single-flight sign-in, never the history import's progress.
+                val online = CareLinkOnline(careLinkAccount, network, clock, dispatchers.io, log, { delay(it) })
+                try {
+                    online.filledSet(state.refill.at, clock.now().epochSecond, state.clocks)
+                } catch (_: CareLinkStop) {
+                    null
+                }
+            }
+        }, log = detectedSet)
+
     /** The automatic fill's state: the CareLink page's row, home's tip (only when it can't fill by itself). */
     val careLinkFill: Flow<FillStatus> = history.fillStatus(careLinkOwn.map { it != null })
 
@@ -825,6 +845,7 @@ class IntegrationsModule(
      * new person already; what wasn't logged from their watch goes too. Call it before the delete.
      */
     suspend fun leavePerson(except: SourceKind? = null) {
+        setDetection.settle()
         history.leavePerson()
         if (except != SourceKind.MiniMed) careLinkChannel.leavePerson()
         miniMedSource.leavePerson()
@@ -937,6 +958,7 @@ class IntegrationsModule(
         run("minimed source", vital = true) { miniMedSource.start(it) }
         run("carelink", vital = true) { careLinkChannel.start(it) }
         run("carelink entries") { careLinkTreatments.start(it) }
+        run("set detection") { setDetection.start(it) }
         run("omnipod 5") { omnipod5.start(it) }
         run("nightscout") { nightscout.start(it) }
         run("libreview") { libreView.start(it) }

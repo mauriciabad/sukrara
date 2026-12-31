@@ -83,10 +83,21 @@ class AndroidSetCarePresenter(
     override fun askRefill(
         refill: Long,
         first: RefillFirst,
+        choose: Boolean,
     ) {
         post(NotificationIds.SET_REFILL) {
-            val yes = action(R.string.refill_yes, SetCareReceiver.REFILL_SET, REQUEST_REFILL_SET)
-            val no = action(R.string.refill_no, SetCareReceiver.REFILL_ONLY, REQUEST_REFILL_ONLY)
+            val yes =
+                if (choose) {
+                    Notification.Action
+                        .Builder(
+                            null,
+                            ctx.getString(R.string.refill_choose),
+                            page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN_REFILL),
+                        ).build()
+                } else {
+                    action(R.string.refill_yes, SetCareReceiver.REFILL_SET, REQUEST_REFILL_SET, refill)
+                }
+            val no = action(R.string.refill_no, SetCareReceiver.REFILL_ONLY, REQUEST_REFILL_ONLY, refill)
             builder()
                 .setContentTitle(ctx.getString(R.string.refill_title, ClockText.time(refill)))
                 .setContentText(ctx.getString(R.string.refill_text))
@@ -96,6 +107,19 @@ class AndroidSetCarePresenter(
                 .addAction(if (first == RefillFirst.Site) no else yes)
                 // no longer worth asking: it goes by itself (the page stops asking then too)
                 .setTimeoutAfter(((refill + PumpSets.ASK_WITHIN_S) * 1000 - System.currentTimeMillis()).coerceAtLeast(1))
+                .setAutoCancel(true)
+        }
+    }
+
+    override fun detected(at: Long) {
+        post(NotificationIds.SET_REFILL) {
+            builder()
+                .setContentTitle(ctx.getString(R.string.set_auto_title))
+                .setContentText(ctx.getString(R.string.set_auto_text, ClockText.dayTime(at)))
+                .setContentIntent(page(NavTargets.ACTION_INFUSION_SET, REQUEST_OPEN_REFILL))
+                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setOnlyAlertOnce(true)
+                .setTimeoutAfter(PumpSets.ASK_WITHIN_S * 1000)
                 .setAutoCancel(true)
         }
     }
@@ -177,16 +201,20 @@ class AndroidSetCarePresenter(
         label: Int,
         what: String,
         request: Int,
-    ): Notification.Action = Notification.Action.Builder(null, ctx.getString(label), broadcast(what, request)).build()
+        refill: Long? = null,
+    ): Notification.Action = Notification.Action.Builder(null, ctx.getString(label), broadcast(what, request, refill)).build()
 
     private fun broadcast(
         what: String,
         request: Int,
+        refill: Long? = null,
     ): PendingIntent =
         PendingIntent.getBroadcast(
             ctx,
             request,
-            Intent(ctx, SetCareReceiver::class.java).setAction(what),
+            Intent(ctx, SetCareReceiver::class.java).setAction(what).apply {
+                refill?.let { setIdentifier(it.toString()) }
+            },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 

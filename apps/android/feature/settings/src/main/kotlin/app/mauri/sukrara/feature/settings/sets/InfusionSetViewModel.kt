@@ -49,6 +49,7 @@ data class InfusionSetUi(
     val hasPump: Boolean = true,
     val wearer: Boolean = true,
     val canLog: Boolean = true,
+    val autoSet: Boolean = true,
     val reminders: SetReminderConfig = SetReminderConfig(),
     val reminded: Long = 0,
     val pendingRefill: Long? = null,
@@ -100,9 +101,9 @@ class InfusionSetViewModel(
             },
             combine(port.hasPump, port.wearer, port.canLog, ::Triple),
             combine(port.reminders, port.reminded, port.pendingRefill, ::Triple),
-            combine(port.sensorEnd, port.sameDayClosed, ::Pair),
+            combine(port.sensorEnd, port.sameDayClosed, port.autoSet, ::Triple),
             editable,
-        ) { s, (hasPump, wearer, canLog), (reminders, reminded, refill), (sensorEnd, closed), editable ->
+        ) { s, (hasPump, wearer, canLog), (reminders, reminded, refill), (sensorEnd, closed, autoSet), editable ->
             s.copy(
                 hasPump = hasPump,
                 wearer = wearer,
@@ -112,6 +113,7 @@ class InfusionSetViewModel(
                 pendingRefill = refill,
                 sensorEnd = sensorEnd,
                 sameDayClosed = closed,
+                autoSet = autoSet,
                 editable = editable,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -177,12 +179,16 @@ class InfusionSetViewModel(
 
     fun removedGone() = port.removedGone()
 
+    fun setAutoSet(on: Boolean) {
+        viewModelScope.launch { port.setAutoSet(on) }
+    }
+
     fun setReminders(config: SetReminderConfig) {
         viewModelScope.launch { port.setReminders(config) }
     }
 
-    fun answerRefill(setToo: Boolean) {
-        viewModelScope.launch { port.answerRefill(setToo) }
+    fun answerRefill(setToo: Boolean, refill: Long) {
+        viewModelScope.launch { port.answerRefill(setToo, refill) }
     }
 
     fun closeSameDay(day: Long) {

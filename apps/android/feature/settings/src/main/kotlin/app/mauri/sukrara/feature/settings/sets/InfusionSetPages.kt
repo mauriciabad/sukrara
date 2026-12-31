@@ -73,6 +73,7 @@ fun InfusionSetPages(
                     undo = vm::undo,
                     doneGone = vm::doneGone,
                     reminders = vm::setReminders,
+                    autoSet = vm::setAutoSet,
                     refill = vm::answerRefill,
                     closeSameDay = vm::closeSameDay,
                     setTime = setTime,

@@ -148,6 +148,8 @@ object CareLinkPumpRows {
         val alarms: List<PumpAlarm> = emptyList(),
         val iob: List<IobPoint> = emptyList(),
         val boluses: List<Bolus> = emptyList(),
+        /** Positive tubing then cannula fills on this device. Pump-local completion times, never doses. */
+        val filledSets: List<Long> = emptyList(),
     ) {
         /** The update at the device's [offsetS] (pump-local − UTC, s). */
         fun update(offsetS: Long): PumpUpdate {
@@ -224,22 +226,45 @@ object CareLinkPumpRows {
         }
 
         val parts = ArrayList<PumpPart>()
+        val filled = ArrayList<Long>()
+        var tubing: Long? = null
+        var loading: Long? = null
 
         fun part(
             kind: PartKind,
-            r: Row,
+            at: Long,
         ) {
-            if (parts.none { it.kind == kind && r.at - it.start < CHANGE_S }) parts += PumpPart(kind, start = r.at, by = PartBy.Pump)
+            if (parts.none { it.kind == kind && at - it.start < CHANGE_S }) parts += PumpPart(kind, start = at, by = PartBy.Pump)
         }
         for (r in sorted) {
-            // a cannula fill of 0 u only seats the reservoir again: the set stays
-            val site =
-                r.suspend == "NEW_RESERVOIR_AND_SET" || (r.prime.startsWith("Cannula", ignoreCase = true) && (r.primeUnits ?: 0.0) > 0)
+            // The loading menu can be cancelled. A rewind or a new load separates two procedures.
+            if (r.rewind.isNotEmpty() || r.suspend.startsWith("NEW_RESERVOIR")) {
+                tubing = null
+                loading = r.at.takeIf { r.suspend == "NEW_RESERVOIR_AND_SET" }
+            }
+            val positive = r.primeUnits?.let { it.isFinite() && it > 0 } == true
+            if (r.prime.equals("Tubing Fill", ignoreCase = true)) tubing = r.at.takeIf { positive }
+            val cannula = r.prime.startsWith("Cannula", ignoreCase = true)
+            val site = cannula && positive
+            if (cannula) {
+                val tube = tubing
+                if (site && r.prime.equals("Cannula Fill", ignoreCase = true) &&
+                    tube != null && r.at - tube in 1 until CHANGE_S
+                ) {
+                    filled += r.at
+                }
+                tubing = null
+            }
             val insulin =
                 r.rewind.isNotEmpty() || r.suspend.startsWith("NEW_RESERVOIR") || r.prime.startsWith("Tubing", ignoreCase = true) ||
                     (r.reservoir ?: 0.0) > 0
-            if (site) part(PartKind.Site, r)
-            if (insulin) part(PartKind.Insulin, r)
+            if (site) {
+                // Keep the history's start of the procedure when a fill confirms it.
+                val start = loading?.takeIf { r.at - it < CHANGE_S } ?: r.at
+                part(PartKind.Site, start)
+                loading = null
+            }
+            if (insulin) part(PartKind.Insulin, r.at)
             if ((site || insulin) && r.suspend.isEmpty()) kept++
         }
 
@@ -252,7 +277,7 @@ object CareLinkPumpRows {
             kept += if (clear == null) 1 else 2
         }
         val iob = sorted.mapNotNull { r -> r.activeInsulin?.takeIf { it >= 0 }?.let { IobPoint(r.at, it) } }
-        return Events(stops = stops, modes = modes, parts = parts, alarms = alarms, iob = iob) to kept
+        return Events(stops = stops, modes = modes, parts = parts, alarms = alarms, iob = iob, filledSets = filled) to kept
     }
 
     private fun name(alert: String) = alert.substringBefore(':').trim().uppercase()

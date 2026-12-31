@@ -57,6 +57,12 @@ class InfusionSetViewModelTest {
             override val hasPump = flowOf(true)
             override val wearer = flowOf(true)
             override val canLog = flowOf(true)
+            override val autoSet = MutableStateFlow(true)
+
+            override suspend fun setAutoSet(on: Boolean) {
+                autoSet.value = on
+            }
+
             override val reminders = flowOf(SetReminderConfig())
             override val removed = MutableStateFlow<List<MySet>?>(null)
             override val reminded = flowOf(0L)
@@ -100,7 +106,7 @@ class InfusionSetViewModelTest {
 
             override suspend fun setReminders(config: SetReminderConfig) = Unit
 
-            override suspend fun answerRefill(setToo: Boolean) = Unit
+            override suspend fun answerRefill(setToo: Boolean, refill: Long) = Unit
 
             override suspend fun closeSameDay(day: Long) = Unit
         }

@@ -44,6 +44,8 @@ data class EasyViewState(
     /** The pump id the memory is about ([EasyViewPump.idOf]; another account's or person's starts it over). */
     val pump: String? = null,
     val memory: EasyViewPumpMemory = EasyViewPumpMemory(),
+    /** Only an actual activation with a matching fresh patch clock, never a replay of a running patch. */
+    val activated: Long? = null,
 )
 
 /** A sign-in's result, as the sign-in dialog says it. */
@@ -361,7 +363,8 @@ class EasyViewPump(
                 }
             val ps = EasyView.pumpStatus(body, s.uid!!) ?: return@answer Round("notShared")
             val (u, m) = EasyViewPumpMap.update(ps, st.memory)
-            store.update { EasyViewState(id, m) }
+            val activated = EasyViewPumpMap.activation(ps, u, st.memory)
+            store.update { EasyViewState(id, m, activated) }
             viewFlow.update { it.copy(newest = u?.status?.t ?: it.newest) }
             Round("ok", update = u)
         }

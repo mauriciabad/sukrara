@@ -121,6 +121,8 @@ class SetChangeSheetTest {
                         },
                         doneGone = { done = null },
                         reminders = { page = page.copy(reminders = it) },
+                        autoSet = { page = page.copy(autoSet = it) },
+                        refill = { yes, _ -> calls += "refill:$yes" },
                         openAddSet = { calls += "add" },
                         openChoosePump = { calls += "pump" },
                         openMySets = { calls += "sets" },
@@ -194,6 +196,45 @@ class SetChangeSheetTest {
     }
 
     /** A new reservoir she hasn't said anything about: both usually go in together. */
+    @Test
+    fun oneSetCanOptOutWithoutTurningRemindersOff() {
+        page = page.copy(params = page.params.copy(sets = SetConfig(sets.take(1))))
+        show()
+        compose.onNodeWithTag("set-auto").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(false, page.autoSet)
+        assertEquals(true, page.reminders.on)
+        compose.onNodeWithTag("set-auto").performClick()
+        compose.waitForIdle()
+        assertEquals(true, page.autoSet)
+    }
+
+    @Test
+    fun withoutASetTheReservoirQuestionStillHasAnExit() {
+        page =
+            page.copy(
+                params = PumpParams(zone = zone),
+                choice = SetChoice(emptyList(), null),
+                treatments = emptyList(),
+                pendingRefill = now.epochSecond - 300,
+            )
+        show()
+        compose.onNodeWithTag("set-refill-no").performScrollTo().performClick()
+        assertEquals(listOf("refill:false"), calls)
+    }
+
+    @Test
+    fun severalSetsAskWhichAtTheRefillTime() {
+        page = page.copy(pendingRefill = at("2026-12-16T17:20").epochSecond)
+        show()
+        compose.onNodeWithTag("set-refill-yes").performClick()
+        compose.waitForIdle()
+        assertEquals(0, saved.size)
+        tap("Save")
+        compose.waitForIdle()
+        assertEquals(at("2026-12-16T17:20"), saved.single().second)
+    }
+
     @Test
     fun itOpensOnANewReservoirsTime() {
         page = page.copy(pendingRefill = at("2026-12-16T17:20").epochSecond)
@@ -301,8 +342,9 @@ class SetChangeSheetTest {
         // the list is on their phone: the row says so and doesn't open
         compose.onNodeWithText("My infusion sets").performScrollTo().performClick()
         assertEquals(emptyList<String>(), calls)
-        // her sets' row, the reminders' switch and what it greys, each where it is greyed; and the tap's snackbar
-        compose.onAllNodesWithText("Comes from their phone", substring = true).assertCountEquals(6)
+        compose.onNodeWithText("Log set changes automatically").assertIsNotEnabled()
+        // Her sets, automatic logging, reminders and the tap's snackbar all explain the restriction.
+        compose.onAllNodesWithText("Comes from their phone", substring = true).assertCountEquals(7)
         compose.onNodeWithTag("set-reminders-daily").performScrollTo()
         compose.onNodeWithText("Every day until it's changed").assertIsNotEnabled()
     }

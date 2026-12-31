@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpParams
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -106,10 +107,13 @@ class SetCare(
         type: String? = null,
     ): Treatment? {
         if (!canAdd()) return null
-        val c = choice.value ?: choice.first { it != null } ?: return null
+        val c = read()?.choice ?: return null
         val t = type ?: c.next
         return add(SiteSet(t, c.days(t)), at)
     }
+
+    /** The detector passes the actual set and pump time, never the default from the last entry. */
+    suspend fun detected(at: Long, set: MySet): Boolean = canAdd() && log.detectedSet(at, set)
 
     private suspend fun add(
         site: SiteSet,

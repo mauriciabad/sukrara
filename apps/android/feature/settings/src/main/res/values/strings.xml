@@ -1569,6 +1569,11 @@
     <string name="st_set_logged">Set changed %1$s · %2$s</string>
     <string name="st_set_change">Change</string>
     <string name="st_set_undo">Undo</string>
+    <string name="st_set_auto">Log set changes automatically</string>
+    <string name="st_set_auto_summary">Checks CareLink for tubing and cannula fills or EasyView for a new patch. CareLink can take a day.</string>
+    <string name="st_set_auto_unsupported">Needs a compatible MiniMed set or a Medtrum Nano patch</string>
+    <string name="st_set_auto_needs_one">With several sets saved, choose the set when you log a change</string>
+    <string name="st_set_choose_refill">Choose set</string>
     <string name="st_set_refill">New reservoir at %1$s: did you change the set too?</string>
     <string name="st_set_refill_yes">Yes, now</string>
     <string name="st_set_refill_no">No, only insulin</string>

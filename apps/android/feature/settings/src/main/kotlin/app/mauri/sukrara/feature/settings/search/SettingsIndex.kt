@@ -1325,6 +1325,7 @@ object SettingsIndex {
             rows(
                 set,
                 null,
+                R.string.st_set_auto to R.string.st_set_auto_summary,
                 R.string.st_set_reminders_on to null,
                 R.string.st_set_reminder_daily to null,
                 DsR.string.ds_reminder_add to null,

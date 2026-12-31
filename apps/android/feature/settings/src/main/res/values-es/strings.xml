@@ -1551,6 +1551,11 @@
     <string name="st_set_logged">Equipo cambiado %1$s · %2$s</string>
     <string name="st_set_change">Cambiar</string>
     <string name="st_set_undo">Deshacer</string>
+    <string name="st_set_auto">Registrar cambios de equipo automáticamente</string>
+    <string name="st_set_auto_summary">Comprueba el llenado del tubo y de la cánula en CareLink o la activación del parche en EasyView. CareLink puede tardar un día.</string>
+    <string name="st_set_auto_unsupported">Necesita un equipo MiniMed compatible o un parche Medtrum Nano</string>
+    <string name="st_set_auto_needs_one">Si guardas varios equipos, elige cuál al registrar el cambio</string>
+    <string name="st_set_choose_refill">Elegir equipo</string>
     <string name="st_set_refill">Reservorio nuevo a las %1$s: ¿has cambiado también el equipo?</string>
     <string name="st_set_refill_yes">Sí, ahora</string>
     <string name="st_set_refill_no">No, solo insulina</string>

@@ -4,10 +4,14 @@
 package app.mauri.sukrara.feature.treatments
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.pump.MySet
+import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -166,6 +170,28 @@ class TreatmentLog(
                 r.copy(creator = stored?.creator ?: writer.key, author = writer.key, delivery = writer.delivery)
             }
         for (r in commit(mine)) share(r)
+    }
+
+    /** A delayed report must never overwrite a correction or resurrect a deletion, even after a crash. */
+    suspend fun detectedSet(at: Long, set: MySet): Boolean {
+        val writer = sync.writer.value?.takeUnless { it.throughOutbox } ?: return false
+        val now = clock.now()
+        if (at > now.epochSecond || leftAt() != null) return false
+        val time = Instant.ofEpochSecond(at)
+        val entry =
+            Treatment(
+                id = UUID.nameUUIDFromBytes("sukrara-set|$at".encodeToByteArray()).toString(),
+                kind = TreatmentKind.SiteChange,
+                amount = 0.0,
+                at = time,
+                modifiedAt = now,
+                origin = TreatmentOrigin.Phone,
+                site = SiteSet(set.id, set.days),
+            )
+        val record = TreatmentRecord(entry, creator = writer.key, author = writer.key, delivery = writer.delivery)
+        if (!repository.insertDetectedSet(record, time.minusSeconds(PumpSets.SAME_CHANGE_S))) return false
+        share(record)
+        return true
     }
 
     /** Whether the pen reader may write now (the wearer's phone, sharing or not). */

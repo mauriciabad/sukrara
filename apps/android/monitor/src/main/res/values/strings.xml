@@ -273,6 +273,9 @@
     <string name="set_reminder_snooze">Snooze 1 h</string>
     <string name="set_reminder_off">Turn off</string>
     <string name="refill_title">New reservoir at %1$s</string>
+    <string name="refill_choose">Choose set</string>
+    <string name="set_auto_title">Set change logged automatically</string>
+    <string name="set_auto_text">%1$s · Tap to review, edit or delete</string>
     <string name="refill_text">Did you change the set too?</string>
     <string name="refill_yes">Yes, now</string>
     <string name="refill_no">No, only insulin</string>

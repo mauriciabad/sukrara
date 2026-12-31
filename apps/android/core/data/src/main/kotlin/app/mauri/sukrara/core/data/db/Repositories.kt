@@ -130,6 +130,11 @@ class RoomTreatmentsRepository(
 
     override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean = dao.upsertIfNewer(record.toEntity())
 
+    override suspend fun insertDetectedSet(record: TreatmentRecord, from: Instant): Boolean {
+        require(record.treatment.kind == TreatmentKind.SiteChange)
+        return dao.insertDetectedSet(record.toEntity(), from.toEpochMilli())
+    }
+
     override suspend fun changedSince(since: Instant): List<TreatmentRecord> =
         dao.changedSince(since.toEpochMilli()).mapNotNull {
             it.toRecord()
