@@ -1,0 +1,3 @@
+• Con un solo equipo compatible guardado, Sukrara puede registrar el cambio cuando CareLink indica el llenado del tubo y de la cánula o EasyView detecta un parche nuevo. CareLink puede tardar un día. Revisa el cambio o desactiva el registro automático en Ajustes › Equipo de infusión.
+• Las alertas flotantes dejan espacio para el título y la hora de la lectura. Amplía la notificación para ver la gráfica.
+• Busca en Ajustes otros dispositivos con Sukrara, como Windows y Pebble.

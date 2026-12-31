@@ -1,0 +1,3 @@
+• With one compatible set saved, Sukrara can log a set change when CareLink reports tubing and cannula fills or EasyView reports a new patch. CareLink can take a day. Review the change or turn off automatic logging in Settings › Infusion set.
+• Floating glucose alerts now leave room for the title and reading time. Expand the notification to see the graph.
+• Search Settings for other devices that run Sukrara, including Windows and Pebble.
