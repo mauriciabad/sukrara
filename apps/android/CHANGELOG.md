@@ -4,6 +4,10 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.31.0 — 2026-12-31
+
+- **Full area in Android Auto** fills Sukrara’s part of the screen with your glucose and graph on compatible cars. The GitHub version starts with this layout. Choose **Compact** in Settings › Android Auto to use the standard view included in Google Play. Android Auto can hide apps installed from a file.
+
 ## 0.30.0 — 2026-12-30
 
 - **Open Sukrara in Android Auto** to see your glucose, trend and reading time without music or notification access. Settings › Android Auto lets you choose a larger number or hide your readings. Android Auto can hide apps installed from a file.
