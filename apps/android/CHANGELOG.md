@@ -4,6 +4,14 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.32.0 — 2026-12-31
+
+- **Log set changes automatically** is on by default in Settings › Infusion set. With one saved set, Android can log a change when CareLink reports both fills or Medtrum EasyView reports a new patch. CareLink can take a day. You can still answer the reservoir question right away and correct the entry under Last change.
+- **About** links to the other devices that run Sukrara, including Garmin and Pebble watches. On Android, search Settings for a device by name. The Mac App Store version still links only to Android.
+- **Glucose alerts fit inside the pop-up.** On some phones the rounded corners cut into the alert title and the
+  bottom of the card could hide the reading time or pump details. The pop-up now uses the compact row with room
+  around it. The expanded notification still shows the full card and graph ([#452](https://github.com/mauriciabad/sukrara/issues/452)).
+
 ## 0.31.0 — 2026-12-31
 
 - **Full area in Android Auto** fills Sukrara’s part of the screen with your glucose and graph on compatible cars. The GitHub version starts with this layout. Choose **Compact** in Settings › Android Auto to use the standard view included in Google Play. Android Auto can hide apps installed from a file.

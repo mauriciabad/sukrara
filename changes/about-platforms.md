@@ -1,5 +1,5 @@
 ---
-apps: [android, mac, windows]
+apps: [mac, windows]
 kind: fix
 features: [app.settings, app.search]
 not-iphone: The private beta has no list of other devices in About.
