@@ -902,7 +902,7 @@ class LiveNotification(
             .setCustomContentView(views(R.layout.monitor_notif_card_collapsed, art.collapsed, null, description, null, ink))
             .setCustomBigContentView(views(R.layout.monitor_notif_card_expanded, art.header, art.graph, description, title, ink))
         if (title != null && ringing) {
-            b.setCustomHeadsUpContentView(views(R.layout.monitor_notif_card_heads_up, art.header, null, description, title, ink))
+            b.setCustomHeadsUpContentView(views(R.layout.monitor_notif_card_heads_up, art.collapsed, null, description, title, ink))
         }
     }
 

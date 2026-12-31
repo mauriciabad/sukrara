@@ -2,28 +2,39 @@
 <!-- Sukrara — https://github.com/mauriciabad/sukrara
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- (the title isn't read on its own by TalkBack: the header's description starts with it)
-     The glucose notification's card as a heads-up while an alert is up (docs/36): the alert's title over the
-     renderer's header row; the chart stays in the shade. -->
+<!-- Some floating alerts use the whole width up to the rounded corners, then clip after measuring (#452).
+     Give the title and picture a shared 88 dp budget, even when measured without a height limit.
+     The weight lets the column shrink if System UI offers less. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/monitor_notif_title"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:ellipsize="end"
-        android:importantForAccessibility="no"
-        android:maxLines="1"
-        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+        android:layout_height="88dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp">
 
-    <ImageView
-        android:id="@+id/monitor_notif_header"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:adjustViewBounds="true"
-        android:scaleType="fitStart" />
+        <!-- TalkBack reads the full title in the picture's description. -->
+        <TextView
+            android:id="@+id/monitor_notif_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="2dp"
+            android:ellipsize="end"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+
+        <ImageView
+            android:id="@+id/monitor_notif_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:scaleType="fitStart" />
+    </LinearLayout>
 </LinearLayout>

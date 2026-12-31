@@ -5304,8 +5304,9 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   `notification`, `NotificationCard`, `notificationCardStyle`): the card's value (`CardPart.VALUE` in a 48 dp box: the
   owner found the old full-height value too large) and two slots beside it (`CardPart.SLOTS` at the header's full 64 dp,
   two rings where the column allows, as on the widget; the collapsed 48 dp row keeps full-size rings) collapsed, the
-  header + the chart (the Notification place's window) expanded; while an alert is up its title above them and as the
-  heads-up. On the system's notification colour by default (the value in its range colour); *Coloured background*
+  header + the chart (the Notification place's window) expanded. An alert adds its title above them. In the heads-up
+  the title sits above the compact row, inset to clear rounded corners even when the phone gives it the whole width
+  (#452). On the system's notification colour by default (the value in its range colour); *Coloured background*
   (`statusbar.colorize`, off by default) colorizes it in the range colour (grey once struck through), the renderer's pill
   rule keeping every pill legible on it (`CardStyle.ground`, `PillContrast`). **First in the shade** in every state
   (with a value or without, an alert up or not): System UI's first section holds only a promoted Live Update, a
