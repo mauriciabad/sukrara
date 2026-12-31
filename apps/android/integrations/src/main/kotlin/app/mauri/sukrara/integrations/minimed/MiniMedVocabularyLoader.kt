@@ -263,6 +263,8 @@ class MiniMedVocabularyLoader(
                 "BC_STATUS_SEARCHING_FOR_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
                 "BC_STATUS_CALIBRATION_REQIRED" to MiniMedMessageKind.Calibration,
                 "BC_STATUS_ENTER_BG_NOW" to MiniMedMessageKind.Calibration,
+                "BC_STATUS_LOAD_RESERVOIR" to MiniMedMessageKind.Suspended,
+                "BC_STATUS_LOAD_RESERVOIR_AHCL" to MiniMedMessageKind.Suspended,
                 "BC_STATUS_DELIVERY_SUSPEND" to MiniMedMessageKind.Suspended,
                 "BC_STATUS_SUSPENDED_BEFORE_LOW" to MiniMedMessageKind.Suspended,
                 "BC_STATUS_SUSPENDED_ON_LOW" to MiniMedMessageKind.Suspended,

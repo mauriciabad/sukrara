@@ -43,8 +43,12 @@ class SetCareNotifierTest {
                 shown += "set?"
             }
 
-            override fun askRefill(refill: Long, first: RefillFirst) {
+            override fun askRefill(refill: Long, first: RefillFirst, choose: Boolean) {
                 shown += "refill:${first.id}"
+            }
+
+            override fun detected(at: Long) {
+                shown += "logged:$at"
             }
 
             override fun askClock(apartS: Long) {
@@ -326,6 +330,29 @@ class SetCareNotifierTest {
             assertEquals(listOf<Long?>(refill), logged)
             assertNull(notifier.pendingRefill.first())
             assertTrue(SetNotice.REFILL in cancelled)
+        }
+
+    @Test fun aLateReportHonoursNoAndAnOldNotificationCannotLogAgain() =
+        runTest {
+            val refill = clock.now().epochSecond - 600
+            hub(refill = refill)
+            notifier.answerRefill(setToo = false)
+            clock.instant = clock.instant.plusSeconds(25 * 3600)
+            assertEquals(false, notifier.needsReport(refill))
+            notifier.detected(refill, refill + 90) { error("already answered") }
+            assertEquals(start, store.data.first().siteStart)
+            val next = clock.now().epochSecond
+            hub(refill = next)
+            notifier.answerRefill(setToo = false, expected = refill)
+            assertEquals(next, notifier.pendingRefill.first())
+            notifier.detected(next, next) { false }
+            assertEquals(next, notifier.pendingRefill.first())
+            notifier.detected(next, next) { true }
+            notifier.answerRefill(setToo = true)
+            notifier.detected(next, next) { error("already saved") }
+            assertTrue(logged.isEmpty())
+            assertNull(notifier.pendingRefill.first())
+            assertEquals("logged:$next", shown.last())
         }
 
     @Test fun onlyInsulinKeepsTheSetsClock() =

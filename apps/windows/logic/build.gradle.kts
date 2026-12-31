@@ -53,6 +53,7 @@ val picked =
                 "integrations/dexcomshare/DexcomShareAccount.kt", "integrations/dexcomshare/DexcomShareSource.kt",
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/minimed/CareLinkSource.kt", "integrations/minimed/MiniMedPumpSource.kt",
+                "integrations/SetDetection.kt",
                 "integrations/medtrum/EasyViewPump.kt", "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
             ),
         // the reader of Juggluco's web server, on the phone's own there and on the home network here

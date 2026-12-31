@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.data.carelink.CareLinkPatient
 import app.mauri.sukrara.core.data.carelink.CareLinkPick
 import app.mauri.sukrara.core.data.carelink.CareLinkPoll
+import app.mauri.sukrara.core.data.carelink.CareLinkPump
 import app.mauri.sukrara.core.data.carelink.CareLinkPumpMap
 import app.mauri.sukrara.core.data.carelink.CareLinkPumpMemory
 import app.mauri.sukrara.core.data.carelink.CareLinkRedirect
@@ -27,6 +28,7 @@ import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpFeed
+import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.PumpSpan
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -88,6 +90,43 @@ data class CareLinkSettings(
 )
 
 /**
+ * One person's live CareLink observations. A rise or a loading banner is a reason to check a report.
+ * Ordinary delivery suspensions, including a low, say nothing about a change. The two feeds run on
+ * different clocks: live answers every few minutes, the report upload about once a day (docs/52).
+ */
+@Serializable
+data class CareLinkRefill(
+    val units: Double? = null,
+    val last: Long = 0,
+    val at: Long = 0,
+    /** Her only set at detection. Empty until evaluated, null once dismissed or done. */
+    val type: String? = null,
+    val attempts: Int = 0,
+) {
+    fun observe(pump: CareLinkPump?, now: Long): CareLinkRefill {
+        if (pump == null || pump.t <= last || pump.t > now) return this
+        val next = copy(last = pump.t, units = pump.reservoir ?: units)
+        val loading = pump.banners.any { it.type == "LOAD_RESERVOIR" }
+        if (!loading && !PumpSets.jumped(units, pump.reservoir)) return next
+        if (now - pump.t > FRESH_S || pump.t - at <= PumpSets.WITH_REFILL_S) return next
+        return next.copy(at = pump.t, type = "", attempts = 0)
+    }
+
+    /** At most one try per slot. Missing several uploads never causes a burst on reconnection. */
+    fun slot(now: Long): Int? {
+        val age = now - at
+        if (age !in 0..MAX_AGE_S) return null
+        return DELAYS.indexOfLast { age >= it }.takeIf { it >= attempts }
+    }
+
+    companion object {
+        const val FRESH_S = 15 * 60L
+        const val MAX_AGE_S = 30 * 3600L
+        private val DELAYS = listOf(FRESH_S, 6 * 3600L, 15 * 3600L, 25 * 3600L)
+    }
+}
+
+/**
  * What the channel keeps (typed state file `carelink-source`; the Mac's `CareLinkState`): whose glucose its readings and
  * the pump's entries are ([held], `<account>/<patient or account>`: another person's are deleted first, never mixed),
  * their name, the people a care partner account follows, the sensor CareLink last said, the pump's manual boluses and
@@ -101,6 +140,7 @@ data class CareLinkState(
     val patients: List<CareLinkPatient> = emptyList(),
     val sensor: CareLinkSensor? = null,
     val pumpMemory: CareLinkPumpMemory = CareLinkPumpMemory(),
+    val refill: CareLinkRefill = CareLinkRefill(),
     val fromPump: Map<String, CareLinkTreatment> = emptyMap(),
     /** Where earlier answers placed each stamp, and their offsets (docs/51 "Clocks": travel, a clock set by hand). */
     val clocks: CareLinkClocks = CareLinkClocks(),
@@ -597,6 +637,7 @@ class CareLinkChannel(
                     } ?: x.name,
                 sensor = d.sensor ?: x.sensor,
                 pumpMemory = pumpMemory,
+                refill = x.refill.observe(d.pump?.takeUnless { d.blank }, now.epochSecond),
                 fromPump = pumpEntries.kept,
                 clocks = d.clocks,
                 newestS = maxOf(minOf(x.newestS, d.lastUploadS + CareLinkParse.AHEAD_S), newest ?: 0L),

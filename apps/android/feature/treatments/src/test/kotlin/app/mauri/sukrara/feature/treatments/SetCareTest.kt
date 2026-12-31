@@ -67,6 +67,37 @@ class SetCareTest {
 
     private suspend fun stored() = repo.between(Instant.EPOCH, clock.now().plusSeconds(86_400)).first()
 
+    @Test fun detectionKeepsThePumpTimeAndHerDaysAndRespectsChangesIncludingTombstones() =
+        runTest {
+            val care = care()
+            val set = extended.copy(days = 5)
+            val at = clock.now().minusSeconds(25 * 3600)
+            assertTrue(care.detected(at.epochSecond, set))
+            val saved = stored().single()
+            assertEquals(at, saved.at)
+            assertEquals(SiteSet(extended.id, 5), saved.site)
+            assertEquals(TreatmentKind.SiteChange, saved.kind)
+            assertTrue(care.mayChange(saved))
+            assertTrue(care.undo(saved))
+            assertFalse(care.detected(at.epochSecond, set))
+            assertFalse(care.detected(at.epochSecond + 60, set))
+            assertTrue(stored().isEmpty())
+            assertTrue(care.detected(clock.now().epochSecond, set))
+            assertFalse(care.detected(clock.now().epochSecond + 1, set))
+        }
+
+    @Test fun detectionNeverAddsToAFollowedLogOrBesideAManualChange() =
+        runTest {
+            val care = care()
+            val at = clock.now().epochSecond
+            writer.value = TreatmentWriter("friend", throughOutbox = true)
+            assertFalse(care.detected(at, extended))
+            writer.value = TreatmentWriter("wearer", throughOutbox = false)
+            care.changed()
+            assertFalse(care.detected(at - 600, extended))
+            assertEquals(1, stored().size)
+        }
+
     @Test fun aCorrectedTimeKeepsTheDaysItWasLoggedWith() =
         runTest {
             val care = care()

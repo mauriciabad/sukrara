@@ -43,12 +43,16 @@ class InfusionSetBridge(
     /** Whether this phone may add entries now. */
     override val canLog: Flow<Boolean>,
     override val pendingRefill: Flow<Long?>,
-    private val answer: suspend (Boolean) -> Unit,
+    private val answer: suspend (Boolean, Long) -> Unit,
     override val reminded: Flow<Long> = flowOf(0L),
     override val sensorEnd: Flow<Instant?> = flowOf(null),
     override val sameDayClosed: Flow<Long> = flowOf(0L),
     private val closeDay: suspend (Long) -> Unit = {},
 ) : InfusionSetPort {
+    override val autoSet = settings.flow(MySetsSetting.AutoSet)
+
+    override suspend fun setAutoSet(on: Boolean) = settings.set(MySetsSetting.AutoSet, on)
+
     override val treatments: Flow<List<Treatment>> = treatments.since(clock.now().minusSeconds(SetCare.RECENT_S))
 
     override val params: Flow<PumpParams> = config.map { it.pumpParams() }
@@ -124,7 +128,7 @@ class InfusionSetBridge(
 
     override suspend fun setReminders(config: SetReminderConfig) = SetReminderSettings.set(settings, config)
 
-    override suspend fun answerRefill(setToo: Boolean) = answer(setToo)
+    override suspend fun answerRefill(setToo: Boolean, refill: Long) = answer(setToo, refill)
 
     override suspend fun closeSameDay(day: Long) = closeDay(day)
 }

@@ -75,6 +75,10 @@ interface InfusionSetPort {
     /** *Undo*'s time ran out. */
     fun removedGone()
 
+    val autoSet: Flow<Boolean>
+
+    suspend fun setAutoSet(on: Boolean)
+
     /** The set's reminders. */
     val reminders: Flow<SetReminderConfig>
 
@@ -87,7 +91,7 @@ interface InfusionSetPort {
     val pendingRefill: Flow<Long?>
 
     /** The reservoir prompt's answer: *Yes, now* ([setToo]) or *No, only insulin*. */
-    suspend fun answerRefill(setToo: Boolean)
+    suspend fun answerRefill(setToo: Boolean, refill: Long)
 
     /** When her sensor ends (her own glucose's; null = not known, or not hers): the set-and-sensor hint (docs/54 L3). */
     val sensorEnd: Flow<Instant?>

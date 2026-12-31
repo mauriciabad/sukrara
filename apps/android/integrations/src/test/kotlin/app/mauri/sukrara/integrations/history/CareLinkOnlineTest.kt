@@ -4,6 +4,8 @@
 package app.mauri.sukrara.integrations.history
 
 import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.carelink.CareLinkAnchor
+import app.mauri.sukrara.core.data.carelink.CareLinkClocks
 import app.mauri.sukrara.core.data.carelink.CareLinkRegion
 import app.mauri.sukrara.core.data.carelink.CareLinkRole
 import app.mauri.sukrara.core.data.carelink.CareLinkSignIn
@@ -246,6 +248,42 @@ class CareLinkOnlineTest {
         pauses += ms to lastCode
         onPause(ms)
     }
+
+    @Test
+    fun `a live refill checks paired fills at the pump time without importing any doses`() =
+        runBlocking {
+            val csv =
+                Json
+                    .parseToJsonElement(Contracts.file("history/carelink-csv.json").readText())
+                    .jsonObject
+                    .getValue("cases")
+                    .jsonArray
+                    .map {
+                        it.jsonObject
+                            .getValue("csv")
+                            .jsonPrimitive.content
+                    }.single { it.contains("NEW_RESERVOIR_AND_SET") }
+            val pump = (CareLinkCsv.parse(csv) as CareLinkCsv.Result.Ok).parsed.devices.single()
+            val at = Instant.parse("2026-12-11T09:41:00Z").epochSecond
+            val now = at + 900
+            val clocks = CareLinkClocks(CareLinkCsv.pins(pump, 3600), listOf(CareLinkAnchor(-3600, now)))
+            val online = CareLinkOnline(account, Online, clock, Dispatchers.IO, {}, pause)
+
+            suspend fun check(body: String, on: CareLinkClocks = clocks): Long? {
+                served["2026-12-11..2026-12-11"] = body
+                return online.filledSet(at, now, on)
+            }
+            assertEquals(Instant.parse("2026-12-11T09:45:30Z").epochSecond, check(csv))
+            assertEquals(listOf(true), totals)
+            assertEquals(null, check(csv.replace("Tubing Fill", "")))
+            assertEquals(null, check(csv.replace("Cannula Fill", "")))
+            assertEquals(null, check(csv.replace("Tubing Fill", "Cannula Fill")))
+            assertEquals(null, check(csv, clocks.copy(pins = mapOf("unrelated" to now))))
+            assertEquals(null, check(csv, clocks.copy(doubtUntilS = now)))
+            assertEquals(null, check(csv, clocks.copy(anchors = listOf(CareLinkAnchor(0, now)))))
+            assertEquals(null, check("no report"))
+            assertTrue(treatments.changedSince(Instant.EPOCH).isEmpty())
+        }
 
     private fun importer(
         pump: Boolean = true,

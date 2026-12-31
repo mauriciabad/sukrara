@@ -45,7 +45,7 @@ class SetDailyReminderTest {
                 shown += "set?"
             }
 
-            override fun askRefill(refill: Long, first: RefillFirst) = Unit
+            override fun askRefill(refill: Long, first: RefillFirst, choose: Boolean) = Unit
 
             override fun askClock(apartS: Long) = Unit
 

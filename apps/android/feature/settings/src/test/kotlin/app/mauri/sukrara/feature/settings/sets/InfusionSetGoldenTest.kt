@@ -103,6 +103,12 @@ class InfusionSetGoldenTest {
     @Composable
     private fun Page(ui: InfusionSetUi) = InfusionSetContent(ui, null, InfusionSetActions(), {}, zone = ZoneOffset.UTC)
 
+    @Test fun oneSet() = shot("auto-light") { Page(ui(2, mine.take(1))) }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h1300dp-xhdpi")
+    fun oneSetSpanish() = shot("auto-es-dark", dark = true) { Page(ui(2, mine.take(1))) }
+
     @Test fun worn() = shot("light") { Page(ui(2)) }
 
     @Test fun late() = shot("late-dark", dark = true) { Page(ui(9)) }

@@ -74,10 +74,14 @@ interface SetCarePresenter {
     fun askRefill(
         refill: Long,
         first: RefillFirst,
+        choose: Boolean,
     )
 
     /** *Your pump's clock is 6 h behind*: [apartS] = how far behind this phone's (negative: ahead). */
     fun askClock(apartS: Long)
+
+    /** Silent confirmation, opening the editable last change. */
+    fun detected(at: Long) = Unit
 
     fun cancel(notice: SetNotice)
 }
@@ -266,15 +270,35 @@ class SetCareNotifier(
      * The reservoir prompt's answer: [setToo] = *Yes, now* logs the set at the refill's time (she changed both then);
      * *No, only insulin* keeps the set's clock. Either way never asked again for this refill.
      */
-    suspend fun answerRefill(setToo: Boolean) {
-        val refill = mutex.withLock { store.data.first().refillAsked }
-        if (refill <= 0) return
-        if (setToo && !actions.changed(refill)) return
+    suspend fun answerRefill(setToo: Boolean, expected: Long? = null) =
         mutex.withLock {
+            val refill = store.data.first().pendingRefill(clock.now().epochSecond) ?: return@withLock
+            if (expected != null && refill != expected) return@withLock
+            if (setToo && expected != null && settings().sets.size != 1) return@withLock
+            if (setToo && !actions.changed(refill)) return@withLock
             store.update { it.copy(refillAnswered = refill) }
             presenter.cancel(SetNotice.REFILL)
         }
+
+    /** Don't request another report for a question she already answered or a change she already logged. */
+    suspend fun needsReport(signal: Long): Boolean {
+        val mem = store.data.first()
+        return mem.unanswered(signal) && (!mem.known || mem.siteStart < signal - PumpSets.WITH_REFILL_S)
     }
+
+    private fun SetCareMemory.unanswered(signal: Long): Boolean =
+        (refillAnswered == 0L || refillAnswered < signal - PumpSets.WITH_REFILL_S) && refillAsked <= signal + PumpSets.WITH_REFILL_S
+
+    /** Serialize the answer and the log write, never the network request. A previous No still wins tomorrow. */
+    suspend fun detected(signal: Long, filled: Long, save: suspend () -> Boolean) =
+        mutex.withLock {
+            val mem = store.data.first()
+            if (!mem.unanswered(signal) || !save()) return@withLock
+            val answered = maxOf(signal, mem.refillAsked)
+            store.update { it.copy(refillAnswered = answered, refillAsked = answered) }
+            presenter.cancel(SetNotice.REFILL)
+            presenter.detected(filled)
+        }
 
     private suspend fun forget(before: SetCareMemory) {
         SetNotice.entries.forEach(presenter::cancel)
@@ -369,7 +393,7 @@ class SetCareNotifier(
             }
             if (ask) {
                 val left = if (mem.known) PumpDays.left(mem.siteStart, mem.lifeDays, now, s.nightTo, clock.zone) else null
-                presenter.askRefill(refill!!, PumpSets.first(mem.lifeDays.takeIf { mem.known }, left))
+                presenter.askRefill(refill!!, PumpSets.first(mem.lifeDays.takeIf { mem.known }, left), s.sets.size != 1)
             } else if (before.pendingRefill(now) != null && mem.pendingRefill(now) == null) {
                 // a set logged otherwise (or too late to ask): the question goes
                 presenter.cancel(SetNotice.REFILL)

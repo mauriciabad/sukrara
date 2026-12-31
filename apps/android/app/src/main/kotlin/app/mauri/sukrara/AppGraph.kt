@@ -1298,6 +1298,10 @@ class AppGraph(
             anotherLluPerson = { anotherPersonRead(SourceKind.LibreLinkUp) },
             // a lost state only reads CareLink's 24 hours again
             careLinkState = careLinkState,
+            needsSetReport = { alerts.setCare?.needsReport(it) == true },
+            detectedSet = { signal, filled, set ->
+                alerts.setCare?.detected(signal, filled) { treatments.sets.detected(filled, set) }
+            },
             // a lost one asks CareLink again for windows already stored (nothing is added twice)
             careLinkImport =
                 data.typedStore(
@@ -2006,7 +2010,7 @@ class AppGraph(
             wearer = spec.map { it?.owner != false }.distinctUntilChanged(),
             canLog = treatments.canAddFlow,
             pendingRefill = flow { emitAll(alerts.setCare?.pendingRefill ?: flowOf(null)) },
-            answer = { alerts.setCare?.answerRefill(it) },
+            answer = { yes, refill -> alerts.setCare?.answerRefill(yes, refill) },
             reminded = flow { emitAll(alerts.setCare?.reminded ?: flowOf(0L)) },
             // the set-and-sensor hint (docs/54 L3): her own sensor's end (past it too: still due), and the day she closed it for
             sensorEnd =

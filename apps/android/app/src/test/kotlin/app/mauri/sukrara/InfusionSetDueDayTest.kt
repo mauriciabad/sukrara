@@ -82,7 +82,7 @@ class InfusionSetDueDayTest {
                 backgroundScope,
                 clock,
             ) { true }
-        return InfusionSetBridge(clock, pump, log, graph, care, settings, flowOf(true), flowOf(true), flowOf(null), {})
+        return InfusionSetBridge(clock, pump, log, graph, care, settings, flowOf(true), flowOf(true), flowOf(null), { _, _ -> })
             .also { runCurrent() }
     }
 
@@ -107,6 +107,7 @@ class InfusionSetDueDayTest {
                 override fun askRefill(
                     refill: Long,
                     first: RefillFirst,
+                    choose: Boolean,
                 ) = Unit
 
                 override fun askClock(apartS: Long) = Unit

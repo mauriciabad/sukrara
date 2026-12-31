@@ -184,6 +184,7 @@ class SchemaSearchTest {
             put("pump.modeNames", R.string.st_mode_temp_target to page(SettingsRoute.ModeNames))
             put("pump.iobBeside", R.string.st_bar_with_insulin to page(SettingsRoute.StatusBar))
             put("pump.sets", R.string.st_set_mine to page(SettingsRoute.InfusionSet))
+            put("pump.autoSet", R.string.st_set_auto to page(SettingsRoute.InfusionSet))
             put("pump.setReminders", R.string.st_set_reminders_on to page(SettingsRoute.InfusionSet))
             put("pump.clockPrompt", R.string.st_pump_clock to page(SettingsRoute.Pump))
             put("pump.clockApartMin", R.string.st_pump_apart to page(SettingsRoute.Pump))

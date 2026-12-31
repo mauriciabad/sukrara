@@ -225,6 +225,7 @@ class SettingsPagesTest {
             "sensor.manualStart",
             // Settings › Infusion set (#315; MySetsPagesTest, SetChangeSheetTest)
             "pump.sets",
+            "pump.autoSet",
             "pump.setReminders",
             // Settings › Insulin pump › Omnipod 5 (:integrations' page, docs/54 I4)
         ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pens.") || it.startsWith("apps.") } +

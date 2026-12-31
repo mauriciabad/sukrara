@@ -186,6 +186,18 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
 
     override suspend fun get(id: String): TreatmentRecord? = records.value[id]
 
+    override suspend fun insertDetectedSet(record: TreatmentRecord, from: Instant): Boolean {
+        while (true) {
+            val current = records.value
+            if (record.treatment.id in current ||
+                current.values.any { it.treatment.kind == record.treatment.kind && it.treatment.at >= from }
+            ) {
+                return false
+            }
+            if (records.compareAndSet(current, current + (record.treatment.id to record))) return true
+        }
+    }
+
     override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
         val stored = records.value[record.treatment.id]
         if (stored != null && !record.treatment.supersedes(stored.treatment)) return false

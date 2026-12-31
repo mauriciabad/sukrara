@@ -233,6 +233,9 @@
     <string name="set_reminder_snooze">Posponer 1 h</string>
     <string name="set_reminder_off">Desactivar</string>
     <string name="refill_title">Reservorio nuevo a las %1$s</string>
+    <string name="refill_choose">Elegir equipo</string>
+    <string name="set_auto_title">Cambio de equipo registrado automáticamente</string>
+    <string name="set_auto_text">%1$s · Toca para revisar, editar o eliminar</string>
     <string name="refill_text">¿Has cambiado también el equipo?</string>
     <string name="refill_yes">Sí, ahora</string>
     <string name="refill_no">No, solo insulina</string>

@@ -237,6 +237,16 @@ interface TreatmentDao {
         to: Long,
     ): List<TreatmentEntity>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM treatments WHERE kind = :kind AND at >= :from)")
+    suspend fun hasChangeSince(kind: String, from: Long): Boolean
+
+    @Transaction
+    suspend fun insertDetectedSet(entry: TreatmentEntity, from: Long): Boolean {
+        if (get(entry.id) != null || hasChangeSince(entry.kind, from)) return false
+        upsert(entry)
+        return true
+    }
+
     @Query("SELECT * FROM treatments WHERE id IN (:ids)")
     suspend fun byIds(ids: List<String>): List<TreatmentEntity>
 

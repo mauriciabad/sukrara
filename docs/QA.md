@@ -2539,6 +2539,12 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       refill an hour later: *Yes, now* logs the set at the refill's time; the Infusion set page shows the same question until
       answered. TalkBack reads the prompt and each button, in Spanish too. A follower sees *Reminders* greyed, *Comes from their phone*. Setup with a pump: the
       infusion sets are the first optional step; *Later* leaves it on Settings' *Finish setup*.
+- [ ] Automatic set changes (#455, Android, synthetic data). With one compatible set, turn *Log set changes
+      automatically* off and on independently of reminders. With two sets, *Choose set* opens the question and then
+      the sheet at the refill time. Cancel, then pick the other set and save. With no set, *No, only insulin* still
+      works. Repeat in Spanish with TalkBack. In `SetDetectionTest` and `CareLinkOnlineTest`, exercise the late
+      report, a change of account, a patch activation, each fill missing, and a clock mismatch. In `SetCareNotifierTest`
+      and `SetCareTest`, check a stale answer, deletion, a follower, one shared entry and no dose.
 - [ ] Treatments for pump users (S4): the goldens `treatment-list-pump-<theme>` (`:feature:home`, `*TreatmentListGoldenTest`)
       and `treatment-pump-question-light` (`:feature:treatments`): the lock on every pump
       row, *2.1 of 4u rapid insulin*, *3u now + 3u over 2h*, *1.5u?* with the ball pile, *Automatic: 9 doses, …* on the

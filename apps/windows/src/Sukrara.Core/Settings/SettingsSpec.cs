@@ -476,6 +476,7 @@ public static class SettingsSpec
         new("pump.modeNames", "string", null, true, "graph.pumpModeNames", "graph:pumpModeNames", "defaults:pumpModeNames", "defaults:pumpModeNames", null, []),
         new("pump.bands", "set", null, true, "graph.pumpBands", "graph:pumpBands", "defaults:pumpBands", "defaults:pumpBands", null, []),
         new("pump.sets", "group", null, false, null, "graph:pumpSets", "defaults:pumpSets", "defaults:pumpSets", null, []),
+        new("pump.autoSet", "bool", null, false, null, "graph:pumpAutoSet", "", "", null, []),
         new("pump.setReminders", "group", null, false, null, "graph:pumpSetReminders", "", "", null, []),
         new("graph.iob", "bool", null, true, "graph.iob", "graph:iob", "defaults:iob", "defaults:iob", null, []),
         new("graph.iob.place", "enum", null, false, null, "graph:placeIobWidgets", "defaults:placeIobWidget", "defaults:placeIobWidget", null, []),

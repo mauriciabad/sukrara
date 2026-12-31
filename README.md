@@ -160,6 +160,10 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   patches with drawings (your pump's first, a search, or a custom one with its name, days and look) and how many days each lasts you; setup on Android asks once. The Pump page, which opens from the
   active insulin or the times left beside the graph, also says where the pump data comes from, what active insulin counts and each
   part's time left. A set change goes to Nightscout as a site change; a reservoir alone never restarts the set.
+- Can log a set change automatically on your Android phone when you have one set saved. After a MiniMed refill or
+  loading signal, Sukrara checks your own CareLink reports for tubing and cannula fills. This can take a day.
+  With Medtrum EasyView it looks for patch activation. Review or delete the entry under *Last change*, or turn off
+  *Log set changes automatically* in Settings › Infusion set. With several sets you choose which one went in.
 - Shows your insulin pump from a Nightscout site too (both apps, while it is the source) that AAPS, Loop,
   Trio, OpenAPS, tconnectsync (Tandem) or Glooko (Omnipod 5) fills: active insulin (a loop's below zero too) and what goes
   in now, the pump's modes with its own names and values, pauses and stops, insulin left, the set's or pod's days and

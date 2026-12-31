@@ -338,6 +338,7 @@ object SettingsSpec {
         SettingInfo("pump.modeNames", "string", null, true, "graph.pumpModeNames", "graph:pumpModeNames", "defaults:pumpModeNames", null, null, null, listOf()),
         SettingInfo("pump.bands", "set", null, true, "graph.pumpBands", "graph:pumpBands", "defaults:pumpBands", null, null, null, listOf()),
         SettingInfo("pump.sets", "group", null, false, null, "graph:pumpSets", "defaults:pumpSets", null, null, null, listOf()),
+        SettingInfo("pump.autoSet", "bool", null, false, null, "graph:pumpAutoSet", "", null, "android", "The Android wearer service checks live MiniMed and EasyView events. Other devices receive the logged change through sharing.", listOf()),
         SettingInfo("pump.setReminders", "group", null, false, null, "graph:pumpSetReminders", "", null, "android", "The wearer's phone reminds its wearer, as the sensor's reminders (sensor.reminders); the Mac logs a change and shows the set's days", listOf()),
         SettingInfo("graph.iob", "bool", null, true, "graph.iob", "graph:iob", "defaults:iob", null, null, null, listOf()),
         SettingInfo("graph.iob.place", "enum", null, false, null, "graph:placeIobWidgets", "defaults:placeIobWidget", null, null, null, listOf()),
@@ -533,6 +534,7 @@ object SettingsSpec {
         const val PUMP_MODE_NAMES = "pumpModeNames"
         const val PUMP_BANDS = "pumpBands"
         const val PUMP_SETS = "pumpSets"
+        const val PUMP_AUTO_SET = "pumpAutoSet"
         const val PUMP_SET_REMINDERS = "pumpSetReminders"
         const val IOB = "iob"
         const val PLACE_IOB_WIDGETS = "placeIobWidgets"

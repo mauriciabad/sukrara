@@ -3371,6 +3371,18 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   Try again*. Each stays the app's Undo time (10 s, as the Mac's Treatments toast; Android raises it for TalkBack and
   *Time to take action*, and holds it while the sheet is open). The Mac's Pump page has *Changed now* with its earlier times and
   *Undo* (⌘Z). Tests: `SetChangeSheetTest`, `MySetsPagesTest`, `InfusionSetViewModelTest`, `SetCareTest`, `MySetsSettingTest`; `PumpTests`, `SetPicturesTests`.
+- **Log set changes automatically** (#455, Android, Settings › Infusion set, `pump.autoSet`, on by default). Only the
+  wearer's phone with one compatible set saved checks for a change. A fresh MiniMed loading banner or reservoir rise
+  triggers checks of the patient's own CareLink reports. The tubing and cannula fills must both have delivered a
+  positive amount on the same pump in order within an hour. The cannula fill sets the time. Reports can take a day
+  ([how the checks work](52-carelink-history.md#detecting-a-set-change)). With Medtrum EasyView a fresh activation
+  and a matching patch countdown give the time. A pause, a notification, an imported file or a Nightscout entry
+  cannot log a new treatment. Ordinary set history from the pump still appears independently.
+  **States and exits**. Turn the switch off or on without changing reminders. While waiting, answer the reservoir
+  question or log the change yourself. *No, only insulin* rules it out. With multiple sets, *Choose set* on the
+  notification opens Infusion set and *Choose set* there opens the sheet at the refill time. Pick one and save, or
+  cancel. A saved change gets a silent notification. Tap it or open *Last change* or Treatments to edit or delete.
+  The change shares like any other set change. Re-reading a report cannot restore a deleted entry.
 - **The set's reminders and the reservoir prompt** (S3, Android `:monitor` `pumpcare/SetCareNotifier`; the wearer's
   phone only, as the sensor's reminders: the Mac has none and logs a change from its menu, *Log Set Change*). Settings › Infusion set's
   *Reminders* (the sensor's reminder list reused; schema `pump.setReminders`): *Remind me to change it* (with *Next:

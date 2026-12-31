@@ -68,7 +68,19 @@ object EasyViewPumpMap {
     /** A patch start within this of the kept one is the same patch (whole minutes and the answer's time jitter). */
     const val SAME_PATCH_S = 3600L
 
-    private val RUNNING = setOf(6, 32, 33)
+    private const val ACTIVATED = 6
+    private val RUNNING = setOf(ACTIVATED, 32, 33)
+
+    /** Status 6 alone explicitly reports activation. The countdown must agree within one polling interval. */
+    fun activation(ps: JsonObject, update: PumpUpdate?, prior: EasyViewPumpMemory): Long? {
+        if (num(ps, "status") != ACTIVATED.toDouble()) return null
+        val t = update?.status?.t ?: return null
+        return update.parts.singleOrNull { it.kind == PartKind.Site }?.start?.takeIf {
+            it != prior.patch &&
+                t - it in 0..EasyViewPoll.EVERY_S
+        }
+    }
+
     private val LOW = setOf(64, 65)
     private val PAUSE = setOf(1, 2, 3, 4, 5, 69)
 

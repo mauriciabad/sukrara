@@ -36,13 +36,30 @@ class SetCareReceiver : BroadcastReceiver() {
             }
             val care = alerts.setCare ?: return@runAsync
             when (action) {
-                CHANGED -> care.changedNow()
-                SNOOZE -> care.snooze()
-                OFF -> care.turnOff()
-                REFILL_SET -> care.answerRefill(setToo = true)
-                REFILL_ONLY -> care.answerRefill(setToo = false)
-                CLOCK_OFF -> care.clockOff()
-                CLOCK_SEEN -> care.clockSeen()
+                CHANGED -> {
+                    care.changedNow()
+                }
+
+                SNOOZE -> {
+                    care.snooze()
+                }
+
+                OFF -> {
+                    care.turnOff()
+                }
+
+                REFILL_SET, REFILL_ONLY -> {
+                    val refill = intent.identifier?.toLongOrNull() ?: return@runAsync
+                    care.answerRefill(setToo = action == REFILL_SET, expected = refill)
+                }
+
+                CLOCK_OFF -> {
+                    care.clockOff()
+                }
+
+                CLOCK_SEEN -> {
+                    care.clockSeen()
+                }
             }
         }
     }

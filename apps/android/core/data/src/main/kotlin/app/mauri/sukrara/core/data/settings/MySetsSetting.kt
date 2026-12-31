@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.settings
 
+import app.mauri.sukrara.core.data.carelink.CareLinkPumpMap
 import app.mauri.sukrara.core.model.pump.MySet
 import app.mauri.sukrara.core.model.pump.PumpSets
 import app.mauri.sukrara.core.model.pump.SetCatalog
 import app.mauri.sukrara.core.model.pump.SetConfig
+import app.mauri.sukrara.core.model.pump.SetKind
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +23,13 @@ import kotlinx.serialization.json.Json
  */
 object MySetsSetting {
     val Setting = SchemaSettings.text("pump.sets", default = "")
+    val AutoSet = SchemaSettings.bool("pump.autoSet", default = true)
+
+    /** A single custom set is the wearer's own choice. Steel sets can skip the cannula fill. */
+    fun miniMed(set: MySet): Boolean {
+        val known = PumpSets.set(set.id) ?: return PumpSets.custom(set.id)
+        return CareLinkPumpMap.INFO.model in known.pumps && known.kind != SetKind.Steel
+    }
 
     /** A custom set's name, at most (a set's card has two short lines). */
     const val NAME_MAX = 40

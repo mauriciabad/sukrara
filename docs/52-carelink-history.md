@@ -862,6 +862,37 @@ of old days brings readings only; its pump data is read live (24 h).
 Without the doses one by one it would miss half the insulin; with them it needs a curve and her duration, and would
 stand on the same band as the pump's own number.
 
+## Detecting a set change
+
+**In Sukrara (#455)**. MiniMed Mobile 3.3.0 EU's string resources distinguish `BC_STATUS_LOAD_RESERVOIR_AHCL`
+(the Reservoir & Set banner in the issue), `BC_STATUS_LOAD_RESERVOIR` and `BC_STATUS_DELIVERY_SUSPEND`.
+The notification reader recognises these as pauses when the message appears. The app screen does not establish
+which messages also appear in notifications. The fill question and interrupted-fill warnings do not attest to
+completion. The [780G instructions](https://origin.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/MiniMed-780G-system-Changing-the-MiniMed-Sure-T-infusion-set-and-reservoir.pdf)
+include reservoir-only and set-only changes. A steel set can skip the cannula fill.
+
+[MiniMed describes two upload schedules](https://www.minimed.com/en-us/support/product-support/780g/faq).
+Live status arrives about every five minutes. Report data uploads about daily. The Android wearer service uses
+a live `LOAD_RESERVOIR` or a rise of at least 10 units to look for evidence. It leaves the immediate question
+available and checks again on fresh uploads around 15 minutes, 6 hours, 15 hours and 25 hours after the signal.
+Missed checks coalesce. At 30 hours it stops. An offline phone, a report that arrives too late, a change without
+a signal or a skipped fill may still need a manual entry.
+
+Only the signed-in patient's report is eligible. The request covers the pump-local days from an hour before
+the signal through the check. It uses the existing report client and reads the CSV in memory. It imports no
+glucose or doses. One pump, a clock confirmed by matching live stamps, positive tubing then cannula fills
+less than an hour apart and one matching completion within an hour of the signal are required. A rewind
+separates procedures. A pause alone no longer creates a site part in imported history either. The log checks
+for existing changes, including deletions, in the same transaction that writes the entry.
+
+Other sources were assessed separately. [EasyView status 6](https://github.com/sapk/medtrum-easyview/blob/f1a118507647e7dc02f4cab3d9c0307879c0671c/custom_components/medtrum_easyview/const.py#L50-L83)
+with a matching new patch start is eligible. Ordinary running and priming states are insufficient.
+Nightscout already has its own Site Change documents, so writing another could feed a duplicate back to the
+same site. Tandem Source's 61 and 63 and [Tidepool primes](https://tidepool.redocly.app/docs/device-data/data-types/device-event/prime)
+are historical imports. Omnipod 5's activation screens and CamAPS FX's strings do not establish a successful
+change in a notification. These sources keep their existing history and manual flows. All automatic paths
+were developed with synthetic data. Live notification delivery and report timing still need field verification.
+
 ## Sources
 
 1. lumose, CareLink CSV parser tests (780G header v15, `Bolus Source`, `;` + decimal comma, mmol/L): [test_carelink_csv.py](https://github.com/lumose-health/lumose/blob/HEAD/apps/api/tests/test_carelink_csv.py)

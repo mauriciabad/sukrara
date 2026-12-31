@@ -177,6 +177,22 @@ class SukraraDatabaseTest {
     )
 
     @Test
+    fun `a detected set only enters an empty interval and never replaces an edit or a deletion`() =
+        runTest {
+            val base = record(1, 0.0)
+            val set = base.copy(treatment = base.treatment.copy(kind = TreatmentKind.SiteChange), penJson = null)
+            val from = t0.minusSeconds(6 * 3600)
+            assertTrue(treatments.insertDetectedSet(set, from))
+            val later = set.copy(treatment = set.treatment.copy(id = "later", at = t0.plusSeconds(60)))
+            assertFalse(treatments.insertDetectedSet(later, from))
+            val gone = set.copy(treatment = set.treatment.copy(modifiedAt = t0.plusSeconds(120), deleted = true))
+            assertTrue(treatments.upsertIfNewer(gone))
+            assertFalse(treatments.insertDetectedSet(later, from))
+            assertFalse(treatments.insertDetectedSet(set, t0.plusSeconds(1)))
+            assertTrue(treatments.get("tr-1")!!.treatment.deleted)
+        }
+
+    @Test
     fun `treatments - last writer wins and round-trips every field`() =
         runTest {
             assertTrue(treatments.upsertIfNewer(record(1, 4.0)))
