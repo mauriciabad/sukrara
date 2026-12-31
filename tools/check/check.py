@@ -168,6 +168,9 @@ Checks
               section header, footer or own label); a listed label in fewer than two files fails too. Android: the
               settings search index is checked by SameWordsTest (a row on two kinds of page differs in title or group).
               Whole tree.
+  platforms   public apps (apps.json grouped by features.json) have one page per platform in apps/pages.json,
+              in English and Spanish on the website and in both Google Play descriptions (docs/20). Each app's
+              tests compare its About links with these pages. Whole tree.
   parity-features  who has which feature (docs/64-feature-parity.md): THE registry contracts/features/features.json, judged
               by tools/features/features.py. Whole tree: every FEATURES.md section, Features page tile, setting, surface,
               source and pump belongs to a feature, and every platform people use says whether it has it, or why not. A
@@ -531,6 +534,55 @@ def check_changes(ch, messages, strict, rep):
                     "%s changed (%s%s) without a change file naming %s: add changes/<slug>.md\n"
                     "(changes/README.md) if a person notices it, else the trailer  Changes-skip: <reason>"
                     % (app["name"], ", ".join(touched[:3]), " …" if len(touched) > 3 else "", app["id"]))
+
+
+def check_platforms(ch, rep):
+    """#451: a platform's first public app needs a page even while its feature parity is still 'building'."""
+    def fail(message):
+        rep.add("FAIL", "platforms", message)
+
+    path = "contracts/apps/pages.json"
+    try:
+        apps = registry_apps(ch)
+        platforms = json.loads(ch.blob(features.REGISTRY))["platforms"]
+        pages = json.loads(ch.blob(path))
+        known = {a["id"] for a in apps}
+        public = {a["id"] for a in apps if not a.get("unreleased")}
+        claimed = collections.Counter(a for p in platforms for a in p["apps"])
+        for app in sorted(set(claimed) | known):
+            if claimed[app] != 1 or app not in known:
+                fail("%s: each app in %s must belong to exactly one platform in %s." % (app, versions.REGISTRY, features.REGISTRY))
+        expected = {p["id"]: p["name"] for p in platforms if public.intersection(p["apps"])}
+    except (ValueError, KeyError, TypeError) as e:
+        return fail("Check %s, %s and %s: %s" % (versions.REGISTRY, features.REGISTRY, path, e))
+    if pages != expected:
+        fail("%s must list the public platforms: %s. Update About, both website languages and store copy." %
+             (path, json.dumps(expected, ensure_ascii=False)))
+    for slug, name in expected.items():
+        for prefix, title in [("", "Sukrara for "), ("es/", "Sukrara para ")]:
+            file = "website/src/content/docs/%s%s.mdx" % (prefix, slug)
+            if "title: " + title + name not in ch.blob(file).splitlines():
+                fail("%s needs its own page titled %s%s." % (file, title, name))
+
+    # Check only the current Play drafts. Watch listings describe a dependency; Apple's listing deliberately
+    # avoids other platforms (docs/20, App Review 2.3.10). A mention elsewhere in the report doesn't count.
+    report = ch.blob("docs/20-publishing.md")
+    for lang in ("en-US", "es-ES"):
+        label = "docs/20-publishing.md: Google Play full description, " + lang
+        found = re.search(r"\*\*Full description, " + lang + r"\*\* \((\d+) characters\):\n\n```text\n(.*?)\n```", report, re.S)
+        if not found:
+            fail(label + " is missing.")
+            continue
+        count, text = found.groups()
+        if len(text) > 4000 or len(text) != int(count):
+            fail("%s is %d characters (says %s, limit 4000)." % (label, len(text), count))
+        for platform in platforms:
+            name = platform["name"]
+            mentioned = re.search(r"\b" + re.escape(name) + r"\b", text)
+            if platform["id"] in expected and not mentioned:
+                fail("%s: missing %s." % (label, name))
+            elif platform["id"] not in expected and mentioned:
+                fail("%s: %s is not public." % (label, name))
 
 
 def check_feature_registry(ch, rep):
@@ -2363,6 +2415,7 @@ STATIC = (
     (check_rewritten, ("rewritten",)),
     (check_fixtures, ("fixtures",)),
     (check_format, ("format",)),
+    (check_platforms, ("platforms",)),
     (check_feature_registry, ("parity-features",)),
 )
 

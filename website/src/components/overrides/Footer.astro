@@ -5,6 +5,7 @@
 // Starlight's footer (edit link, last updated, previous / next), then the site's: every section, the not-a-medical-
 // device sentence the apps show (Settings › About, setup), the licence and the trademarks.
 import Default from '@astrojs/starlight/components/Footer.astro';
+import { PLATFORM_NAMES, PLATFORMS } from '../../lib/platforms';
 import { GITHUB, ISSUES, RELEASES } from '../../site';
 
 const { locale } = Astro.locals.starlightRoute;
@@ -13,11 +14,7 @@ const prefix = locale ? `/${locale}` : '';
 const es = locale === 'es';
 const links = [
 	{ text: t('site.nav.features'), href: `${prefix}/features/` },
-	{ text: t('site.nav.android'), href: `${prefix}/android/` },
-	{ text: t('site.nav.mac'), href: `${prefix}/mac/` },
-	{ text: t('site.nav.windows'), href: `${prefix}/windows/` },
-	{ text: t('site.nav.garmin'), href: `${prefix}/garmin/` },
-	{ text: t('site.nav.pebble'), href: `${prefix}/pebble/` },
+	...PLATFORMS.map((app) => ({ text: PLATFORM_NAMES[app], href: `${prefix}/${app}/` })),
 	{ text: 'Open Glucose Stream', href: `${prefix}/open-glucose-stream/` },
 	{ text: es ? 'Sonidos' : 'Sounds', href: `${prefix}/sounds/` },
 	{ text: t('site.footer.privacy'), href: `${prefix}/privacy/` },

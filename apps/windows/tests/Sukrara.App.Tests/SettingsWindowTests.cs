@@ -340,6 +340,19 @@ public class SettingsWindowTests
     // MARK: About
 
     [Fact]
+    public void AboutLinksToEveryOtherPublicPlatformOnce()
+    {
+        var pages = Contracts.Object("apps/pages.json");
+        var devices = OtherDevice.All;
+        Assert.Equal(pages.Keys.Count() - 1, devices.Count);
+        foreach (var id in pages.Keys.Where(id => id != "windows"))
+        {
+            var device = Assert.Single(devices, d => d.Url == $"https://sukrara.mauri.app/{id}/");
+            Assert.Equal(L10n.T($"Sukrara for {pages.String(id)}"), device.Name);
+        }
+    }
+
+    [Fact]
     public void AboutWritesTheVersion()
     {
         Assert.Equal("https://sukrara.mauri.app/privacy", AboutView.Privacy);

@@ -1319,10 +1319,10 @@ answered *Don't label assets*: no AI-generated content (the owner, 2026-11-12).
 | Category / tags | Medical (set); tags: *Diabetes*, *Health* (whatever Play offers closest) | the same |
 | Contact | `support-googleplay@a.mauri.app`, https://sukrara.mauri.app (set) | the same |
 
-**Full description, en-US** (3995 characters):
+**Full description, en-US** (3969 characters):
 
 ```text
-Sukrara shows your continuous glucose monitor (CGM) readings live on your phone, at a glance, with your insulin pump beside them: in the status bar, home screen widgets, lock screen and notifications, so you rarely need to open the app. It has all the alarms you'd expect, with minimal alarm fatigue thanks to smart features and discreet sound packs. Share your glucose with friends and family, or yourself, through the Android and macOS companion apps (more coming soon...). It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...). And it has advanced glucose charts that are beautiful and easy to understand.
+Sukrara shows your continuous glucose monitor (CGM) readings live on your phone, at a glance, with your insulin pump beside them: in the status bar, home screen widgets, lock screen and notifications, so you rarely need to open the app. It has all the alarms you'd expect, with minimal alarm fatigue thanks to smart features and discreet sound packs. Share your glucose with friends and family, or yourself, on Android, Mac and Windows. It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...). And it has advanced glucose charts that are beautiful and easy to understand.
 
 Important disclaimer
 I made Sukrara for myself and share it with everybody. I use it every day, at my own risk, and it works fine, but I can't guarantee it. Anyone else who uses it does so at their own risk too. The apps are still in development: all the core features are there, but many more improvements and cool features are coming.
@@ -1363,8 +1363,8 @@ Glucose always at a glance
 - Home screen widget. You never need to open the app.
 - Lock screen widget with advanced setup. No need to unlock or touch the phone.
 - Persistent notification with the widget.
-- Any other device, like a Garmin watch.
-- macOS companion app with glucose in the menu bar, alarms and widgets.
+- On your Garmin or Pebble watch, sent from your Android phone.
+- In the Mac menu bar or on the Windows taskbar, with alarms.
 
 Data analysis and reports
 - Glucose report: time in ranges, avg. glucose, GMI (estimated HbA1c) and glucose variability (CV).
@@ -1392,10 +1392,10 @@ Legal
 Sukrara is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Don't make treatment decisions based on it. Use at your own risk. All product and company names mentioned are trademarks of their respective owners. Sukrara is an independent project, not affiliated with them.
 ```
 
-**Full description, es-ES** (3918 characters):
+**Full description, es-ES** (3912 characters):
 
 ```text
-Sukrara muestra en tu móvil, en directo y de un vistazo, la glucosa de tu monitor continuo (MCG) y tu bomba de insulina: en la barra de estado, widgets, pantalla de bloqueo y notificaciones, así que casi nunca abres la app. Todas las alarmas que esperarías, con mínima fatiga gracias a funciones inteligentes y sonidos discretos. Comparte tu glucosa con familia y amigos, o contigo, con las apps para Android y macOS (y pronto más...). Compatible con el ecosistema DIY de diabetes (xDrip+, Nightscout...). Y con gráficas avanzadas, bonitas y fáciles de entender.
+Sukrara muestra en tu móvil, en directo y de un vistazo, la glucosa de tu monitor continuo (MCG) y tu bomba de insulina: en la barra de estado, widgets, pantalla de bloqueo y notificaciones, así que casi nunca abres la app. Todas las alarmas que esperarías, con mínima fatiga gracias a funciones inteligentes y sonidos discretos. Comparte tu glucosa con familia y amigos, o contigo, en Android, Mac y Windows. Compatible con el ecosistema DIY de diabetes (xDrip+, Nightscout...). Y con gráficas avanzadas, bonitas y fáciles de entender.
 
 Aviso importante
 Hice Sukrara para mí y la comparto con todos. La uso a diario bajo mi responsabilidad y funciona bien, pero no puedo garantizarlo. Quien la use, también lo hace bajo la suya. Las apps siguen en desarrollo: lo esencial ya está, pero llegarán muchas más mejoras y novedades.
@@ -1436,8 +1436,8 @@ Tu glucosa siempre a la vista
 - Widget de pantalla de inicio. Nunca tienes que abrir la app.
 - Widget de pantalla de bloqueo, con configuración avanzada. Sin desbloquear ni tocar el móvil.
 - Notificación permanente con el widget.
-- Otros dispositivos, como un reloj Garmin.
-- App de macOS con la glucosa en la barra de menús, alarmas y widgets.
+- En tu reloj Garmin o Pebble, desde tu móvil Android.
+- En la barra de menús del Mac o en la barra de tareas de Windows, con alarmas.
 
 Análisis e informes
 - Informe: tiempo en rangos, glucosa media, GMI (HbA1c estimada) y variabilidad (CV).
@@ -1465,7 +1465,10 @@ Legal
 Sukrara no es un producto sanitario y no diagnostica, trata, cura ni previene ninguna enfermedad. No tomes decisiones de tratamiento basándote en ella. Úsala bajo tu responsabilidad. Los nombres de productos y empresas son marcas de sus propietarios. Sukrara es un proyecto independiente, sin relación con ellos.
 ```
 
-Every claim above is in the app today (docs/FEATURES.md); change the listing in the same change as a feature it names.
+**Draft update (#451).** Both descriptions include Windows and Pebble. Send these changes only when the Play
+build available to users supports the watches named above (Pebble from 0.29.1). The release tool sends release
+notes separately. It does not update the main listing. After publishing, check both descriptions in the store.
+The `platforms` check covers the drafts, not the live listing.
 
 **Not in Play Console yet (2026-12-16, #315).** The short and the full description above, in both languages, now say
 that Sukrara shows insulin pumps; Play still shows the texts saved on 2026-11-12, which don't. The app name, the

@@ -64,14 +64,14 @@ struct AboutView: View {
                 link(L10n.t("Source Code"), Self.sourceURL)
             }
             .padding(.top, 14)
-            VStack(spacing: 2) {
-                ForEach(OtherDevice.all) { device in
-                    Link(destination: device.url) {
-                        Label(device.name, systemImage: "smartphone")
+            VStack(spacing: 8) {
+                ForEach(OtherDevice.devices(for: distribution)) { device in
+                    VStack(spacing: 2) {
+                        Link(device.name, destination: device.url)
+                            .help(device.url.absoluteString)
+                            .accessibilityHint(L10n.t("Opens \(device.name)'s page on the website"))
+                        Text(device.summary).font(.caption).foregroundStyle(.secondary)
                     }
-                    .help(device.url.absoluteString)
-                    .accessibilityHint(L10n.t("Opens \(device.name)'s page on the website"))
-                    Text(device.summary).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.top, 12)

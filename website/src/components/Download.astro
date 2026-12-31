@@ -21,6 +21,7 @@ import googlePlayEn from '../assets/badges/google-play-en.png';
 import googlePlayEs from '../assets/badges/google-play-es.png';
 import appStoreEn from '../assets/badges/mac-app-store-black-en.svg?url';
 import appStoreEs from '../assets/badges/mac-app-store-black-es.svg?url';
+import { PLATFORM_NAMES, type Platform } from '../lib/platforms';
 import { latestRelease, megabytes } from '../lib/release';
 import { IN_THE_MICROSOFT_STORE } from '../lib/windows';
 import { APPLICATION_ID, GITHUB, HOMEBREW, HOMEBREW_HOME, OBTAINIUM, REPO, SIGNING, STORES } from '../site';
@@ -28,7 +29,7 @@ import ConnectIqBadge from './ConnectIqBadge.astro';
 import Logo from './Logo.astro';
 
 interface Props {
-	app: 'android' | 'mac' | 'windows' | 'garmin' | 'pebble';
+	app: Platform;
 	/** The platform's name and what it needs above the button, and the other ways in beside it on wide screens (the
 	 *  home page). */
 	heading?: boolean;
@@ -74,7 +75,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 				<p class="sk-download__heading">
 					<Logo name={logo} size="2rem" />
 					<span>
-						<strong>{t(`site.nav.${app}`)}</strong>
+						<strong>{PLATFORM_NAMES[app]}</strong>
 						<small>{t(`site.req.${app}`)}</small>
 					</span>
 				</p>

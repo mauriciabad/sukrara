@@ -334,7 +334,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       left; ⌘, opens it on the last pane, ⌘W closes it; Tab reaches the pane buttons with full keyboard access and
       VoiceOver reads them by name. About Sukrara from the app menu, the right-click menu and Settings › General: icon,
       name, *Version x.y.z (build)* (selectable), *GitHub version* / *App Store version*, the medical reminder, the
-      links open the browser, ⌘W closes it; light, dark, large text, Spanish.
+      links open the browser, ⌘W closes it; light, dark, large text, Spanish. The GitHub version links to every
+      other public platform, the App Store version only to the phone the Mac follows. Check the watch rows on
+      Mac and Windows say they require Android.
 - [ ] Menu bar style (#258, #219): Settings › General › *Menu bar* — each *Value* / *Trend* choice's preview matches
       what the status item shows once picked; *Pill when very low or very high*: a very low / very high value is a
       pill with the digits cut out (the bar shows through, like the battery's percentage), low / high stay text; a
@@ -721,7 +723,7 @@ over nothing:
 - [ ] `play-bundle.sh` exits 0 with bundletool (`$BUNDLETOOL`), and `verify-apk.sh --play` FAILs on the full flavor's
   APK (the updater's classes, receiver and `REQUEST_INSTALL_PACKAGES`): the Play check bites.
 - [ ] Settings › About: *<version> · Google Play version* (`apps/android/VERSION`), *About the versions* (opens
-  sukrara.mauri.app/android/#versions, the *Versions* section), *Sukrara for Mac*, *Report a problem*, *Source code*,
+  sukrara.mauri.app/android/#versions, the *Versions* section), *Sukrara on other devices*, *Report a problem*, *Source code*,
   *Privacy policy* (opens sukrara.mauri.app/privacy); no update rows, no *Updates* switches, no disabled row,
   nothing that says to install another version. Searching "check again" or "install updates" finds nothing;
   "versions" finds *About the versions*. Android's Settings › Apps › Sukrara › Notifications has no *App updates*
@@ -731,6 +733,9 @@ over nothing:
   install).
 - [ ] The GitHub build's About says *<version> · GitHub version* with the same *About the versions* link and its update
   rows.
+- [ ] In both builds and languages, search Settings for each other platform on the website. Each result opens
+  About at the matching row. One row per platform, including one each for Garmin and Pebble. Tap it, check the
+  browser opens that platform’s page without starting a download, then go Back. Repeat with an offline update check.
 - [ ] TalkBack reads the About rows with their summaries.
 - [ ] Development and release builds (docs/FEATURES.md › Development and release builds): after `tools/install.sh
   phone`, About says *Development build · <version> + <n> commits · <commit> · <date>* (the commit install.sh printed),

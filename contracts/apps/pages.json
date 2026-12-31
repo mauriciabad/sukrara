@@ -1,0 +1,7 @@
+{
+  "android": "Android",
+  "mac": "Mac",
+  "windows": "Windows",
+  "garmin": "Garmin",
+  "pebble": "Pebble"
+}

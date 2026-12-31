@@ -434,6 +434,10 @@ version**](https://play.google.com/store/apps/details?id=app.mauri.sukrara) is u
 too), links the privacy policy and links to the website's
 [Versions](https://sukrara.mauri.app/android/#versions) ([docs/20-publishing.md › Flavors](docs/20-publishing.md#flavors)).
 
+To find Sukrara on another device, open **About** on Android, Windows or the GitHub version for Mac.
+Each link opens that platform’s page with setup instructions. On Android you can also search Settings by name.
+The Mac App Store version links to the Android phone it can follow.
+
 The Mac app likewise: the **GitHub version** (the dmg and the Homebrew cask), which **updates itself**: once a day it
 looks for a new version (signed by Sukrara and checked before it installs) and offers it in the menu bar panel, with
 *Install and Relaunch* in one click (Settings › General › Software Update: *Check for Updates…*, automatic checks, automatic

@@ -11,6 +11,7 @@
  *     the watch app's setup link) must exist, with its #anchor (an invite's #code excepted), and the anchor on the page's
  *     Spanish version too, where a browser in Spanish is offered to go. GitHub Pages redirects /privacy to /privacy/, so an
  *     app's URL may leave the slash out;
+ *   - a public platform missing from either language, or a watch listing linking outside its platform’s pages;
  *   - docs/GARMIN-FACES.md's sample face differing from apps/garmin/sample's source (which CI compiles);
  *   - the files other systems read: App Links (assetlinks.json with Sukrara's release key, tools/release/android-cert.sha256),
  *     universal links (apple-app-site-association for /join), the update feeds: the Mac's (appcast.xml), with a release, and
@@ -110,6 +111,31 @@ for (const [page, { lang, links }] of pages) {
 			if (anchor && !pages.get(page).ids.has(anchor)) fail(`${from}: no #${anchor} on the page`);
 		} else checkLink(from, href);
 		count++;
+	}
+}
+
+// A missing link can't be broken (#451). Check the rendered navigation and reject Starlight's English fallback.
+const platforms = JSON.parse(readFileSync(join(ROOT, 'contracts/apps/pages.json'), 'utf8'));
+for (const [prefix, lang] of [['', 'en'], ['/es', 'es']]) {
+	for (const slug of Object.keys(platforms)) {
+		const path = prefix + '/' + slug + '/';
+		if (pages.get(path + 'index.html')?.lang !== lang) fail(path + ' needs its own ' + lang + ' page');
+		if (!pages.get(prefix + '/index.html')?.links.includes(path)) fail('Missing home page link to ' + path);
+	}
+}
+
+// A watch listing links to its own platform or one of its watch faces, not a catalog of unrelated apps.
+for (const watch of ['garmin', 'pebble']) {
+	const dir = join(ROOT, 'apps', watch);
+	for (const app of readdirSync(dir)) {
+		const file = join(dir, app, 'store/listing.json');
+		if (!existsSync(file)) continue;
+		const listing = JSON.parse(readFileSync(file, 'utf8'));
+		const links = watch === 'garmin' ? [['', listing.support.en], ['/es', listing.support.es]] : [['', listing.website]];
+		for (const [prefix, url] of links) {
+			if (!url?.startsWith(SITE + prefix + '/' + watch + '/')) fail(file + ': wrong platform or language in ' + url);
+			else checkLink(relative(ROOT, file), url);
+		}
 	}
 }
 

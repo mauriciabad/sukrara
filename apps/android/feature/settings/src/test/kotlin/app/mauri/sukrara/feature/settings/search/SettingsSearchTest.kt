@@ -22,6 +22,7 @@ import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsHighlight
 import app.mauri.sukrara.designsystem.rows.SettingsScaffoldPage
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.feature.settings.OTHER_DEVICES
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
@@ -356,6 +357,16 @@ class SettingsSearchTest {
                 R.string.st_about_versions,
             )
         for (t in both) assertTrue(t in play && t in full)
+    }
+
+    @Test
+    fun otherDevicesLeadToTheirAboutRows() {
+        for (device in OTHER_DEVICES) {
+            val name = context.getString(device.name)
+            val hit = SettingsSearch.match(name.substringAfterLast(' '), index()).single { it.title == name }
+            assertEquals(SearchTarget.Page(SettingsRoute.About), hit.target)
+            assertEquals(name, hit.highlight)
+        }
     }
 
     /** #134: a hit on an alert's own row opens that alert's page ("Repeat every · Alerts › Low › Alert when"). */
