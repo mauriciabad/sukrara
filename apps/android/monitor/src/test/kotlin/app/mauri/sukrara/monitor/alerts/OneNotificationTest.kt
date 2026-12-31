@@ -9,7 +9,11 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import android.view.View
+import android.view.View.MeasureSpec
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
@@ -712,6 +716,42 @@ class OneNotificationTest {
         for (views in listOfNotNull(n.contentView, n.bigContentView, n.headsUpContentView)) views.apply(ctx, parent)
         assertNotNull("the card with the graph", n.bigContentView)
         assertNotNull("the heads-up with the alert's title", n.headsUpContentView)
+    }
+
+    /** #452: a floating alert can give the view the whole width and clip it to the rounded window after measuring. */
+    @Test
+    @Config(qualifiers = "w400dp-h800dp-xhdpi")
+    fun `the heads-up fits even without the system icon column and insets`() = checkHeadsUp()
+
+    @Test
+    @Config(qualifiers = "es-w400dp-h800dp-xhdpi", fontScale = 2f)
+    fun `a larger alert headline leaves room for the reading and its time`() = checkHeadsUp()
+
+    private fun checkHeadsUp() {
+        val reading = Reading(now.minusSeconds(210), 240, 0.8, SourceId.Libre3)
+        val high = state(240).copy(latest = reading, recent = listOf(reading))
+        val content = LiveNotificationContent.from(high, now, LiveNotification::face, NotificationPrefs(chip = false))
+        firstPost(content, frame = CardFrame(high, emptyList(), GraphConfig(), dark = false))
+        presenter().show(fire(AlertKind.HIGH, 240).copy(treated = 2), settings, silent = false, who = null, relaxedMin = 0)
+        val view = checkNotNull(posted().headsUpContentView).apply(ctx, FrameLayout(ctx))
+        val title = view.findViewById<TextView>(R.id.monitor_notif_title)
+        val header = view.findViewById<ImageView>(R.id.monitor_notif_header)
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, title.importantForAccessibility)
+        assertTrue(header.contentDescription.toString().startsWith("${title.text}. "))
+        assertNotNull(header.drawable)
+        val density = ctx.resources.displayMetrics.density
+        for (width in listOf(372, 224)) {
+            // A wide, unpadded pop-up measured before clipping, or the narrower column inside Android's template.
+            val limit = ((if (width == 372) 88 else 80) * density).toInt()
+            val height = if (width == 372) MeasureSpec.UNSPECIFIED else MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST)
+            view.measure(MeasureSpec.makeMeasureSpec((width * density).toInt(), MeasureSpec.EXACTLY), height)
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            assertTrue("heads-up at ${width}dp needs ${view.height / density}dp", view.height <= limit)
+            assertTrue(title.text.isNotEmpty() && title.bottom <= header.top)
+            assertTrue(title.left > 0 && title.left == header.left)
+            assertTrue(header.right < view.width && header.bottom < view.height)
+            assertTrue("the row at ${width}dp is only ${header.height / density}dp", header.height >= 32 * density)
+        }
     }
 
     /** The owner, 2026-11-15: a high rang as plain text and turned into the card 10 s later (the screen was off). */

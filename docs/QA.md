@@ -156,6 +156,10 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 ## Q5 Status bar
 
 - [ ] Emulator: pull down the shade; collapsed (value + slots) and expanded (card) in light and dark.
+- [ ] Floating glucose alert (#452, also on a Redmi): choose Settings › Status bar › *Notification icon*. With a
+      late reading and pump data, let a high alert appear over another app. Check the title, reading time and both
+      slots clear the rounded corners, including with larger text. Expand it in the shade and check the graph and
+      alert buttons are still there.
 - [ ] Lock screen version (public/redacted) shows what the settings say.
 - [ ] *Glucose on the lock screen* (#94; real phone): on, the value and arrow show locked with the phone's *Hide silent
   notifications* on and off and with *Sensitive notifications* off, and on the always-on display; off, only *Sukrara ·
