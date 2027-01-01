@@ -139,63 +139,50 @@ class CarPaneTest {
         }
     }
 
-    @Test fun cornerPaddingReclaimsTheStripButLeavesThePlotWide() {
-        for (inset in listOf(Rect(0, 130, 1155, 954), Rect(0, 130, 615, 984), Rect(0, 156, 1690, 910), Rect(0, 80, 1100, 400))) {
+    @Test fun theCaptionSharesTheButtonRowAndTheEntireBodyClearsIt() {
+        for ((width, height, margin, top) in listOf(
+            listOf(1155, 954, 18, 132), // Desktop head unit, measured
+            listOf(1690, 910, 16, 156), // Three metrics
+            listOf(615, 984, 18, 132), // Narrow pane
+            listOf(1100, 400, 0, 80), // Side by side
+            listOf(800, 440, 12, 88),
+            listOf(840, 600, 0, 180),
+        )) {
+            val inset = Rect(margin, top, width - margin, height - margin)
             for (large in listOf(false, true)) {
-                val choices = CarChoices(large = large)
-                val before = measure(choices.copy(useHeaderSpace = false), inset)
-                val after = measure(choices, inset)
-                val button = RectF((inset.right - inset.top).toFloat(), 0f, inset.right.toFloat(), inset.top.toFloat())
-
-                fun CardLayout.box(id: String) = checkNotNull(first(id)?.box)
-                assertTrue(before.box("time.text").top >= inset.top)
-                assertTrue("unclaimed header $inset large=$large", after.box("time.text").top < inset.top)
-                for (id in listOf("time.text", "value.number", "value.trend", "slot", "mini", "chart.plot")) {
-                    for (e in after.all(id)) {
-                        val box = checkNotNull(e.box)
-                        assertFalse("$id $box overlaps $button", RectF.intersects(box, button))
+                val layout = measure(CarChoices(large = large), inset, width, height)
+                val label = "$inset large=$large"
+                val time = checkNotNull(layout.first("time.text")?.box)
+                assertTrue("$label $time", time.top >= margin && time.top < top && time.right <= width - top)
+                val safe = RectF(inset)
+                for (id in listOf("value.number", "value.trend", "slot", "mini", "chart.plot")) {
+                    for (element in layout.all(id)) {
+                        val box = checkNotNull(element.box)
+                        assertTrue("$label $id $box outside the safe body", safe.contains(box))
                     }
                 }
-                val plot = if (large) "mini" else "chart.plot"
-                assertTrue("$inset $plot", after.box(plot).width() >= before.box(plot).width() - 1f)
+                assertNotNull(layout.first("value.number"))
+                assertNotNull(layout.first("value.trend"))
                 if (!large) {
-                    assertEquals("$inset metrics", before.all("slot").size, after.all("slot").size)
-                    if (inset.right == 1690) assertEquals(3, after.all("slot").size)
-                    if (after.first("slots") != null) {
-                        assertTrue(after.box("slots").right <= button.left)
-                        assertTrue(after.box("chart.plot").right > after.box("slots").right)
-                    }
+                    val slots = checkNotNull(layout.first("slots")?.box)
+                    val plot = checkNotNull(layout.first("chart.plot")?.box)
+                    // Moving the entire row left wastes a button-width even when nothing overlaps.
+                    assertEquals("$label slot alignment", (width - margin) - 4 * layout.d, slots.right, 0.1f)
+                    assertTrue("$label narrow plot", plot.width() > width * 0.6f)
+                    if (width == 1690) assertEquals(3, layout.all("slot").size)
+                } else {
+                    assertNotNull(layout.first("mini"))
                 }
             }
-        }
-    }
-
-    @Test fun theDesktopHostKeepsItsOuterMarginAndOnlyReservesOneCorner() {
-        val visible = Rect(18, 132, 1137, 936)
-        val keepClear = RectF(1023f, 18f, 1137f, 132f)
-        for (large in listOf(false, true)) {
-            val choices = CarChoices(large = large)
-            val layout = measure(choices, visible, 1155, 954)
-            assertEquals(114f, layout.style.headerRightPaddingPx, 0f)
-            assertTrue(checkNotNull(layout.first("time.text")?.box).top in 18f..100f)
-            for (id in listOf("time.text", "value.number", "value.trend", "slot", "mini", "chart.plot")) {
-                for (e in layout.all(id)) {
-                    val box = checkNotNull(e.box)
-                    assertTrue(RectF(18f, 18f, 1137f, 936f).contains(box))
-                    assertFalse("$id obscured by the action", RectF.intersects(box, keepClear))
-                }
-            }
-            val old = measure(choices.copy(useHeaderSpace = false), visible, 1155, 954)
-            assertTrue(checkNotNull(old.first("time.text")?.box).top >= visible.top)
         }
     }
 
     @Test fun neverExtendIntoSideBottomOrDeepHostOverlays() {
-        val choices = CarChoices()
         for (inset in listOf(Rect(16, 130, 1155, 954), Rect(0, 130, 1135, 954), Rect(0, 130, 1155, 920), Rect(0, 390, 1155, 954))) {
-            val after = measure(choices, inset, 1155, 954)
-            assertEquals(0f, after.style.headerRightPaddingPx, 0f)
-            assertTrue(checkNotNull(after.first("time.text")?.box).top >= inset.top)
+            for (large in listOf(false, true)) {
+                val layout = measure(CarChoices(large = large), inset, 1155, 954)
+                assertTrue(checkNotNull(layout.first("time.text")?.box).top >= inset.top)
+            }
         }
     }
 

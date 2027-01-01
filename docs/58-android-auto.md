@@ -19,9 +19,11 @@ The instrument cluster remains outside this service’s scope (#419).
 
 ### Layout and startup
 
-The display can report an inset across the entire top even when the only control is the drop at the right. With *Use space beside the button* on, the renderer reserves a square corner based on that inset. The shared card's optional header padding moves the value and metrics without narrowing the plot. The preview uses the same layout. Other card surfaces keep zero padding.
+The host can reserve a full-width strip for the single button at the upper right. The renderer puts the timestamp and unit beside it. The next row starts below both the caption and the bottom of the strip, whichever needs more space. That gives the value, arrow, metrics and graph the full width of the card. The same geometry drives the phone preview. There is no spacing preference.
 
-[Android Auto guarantees visibility inside the reported rectangle](https://developer.android.com/reference/androidx/car/app/SurfaceCallback). The renderer cannot identify every overlay outside it. A side or bottom inset, an unusually deep strip, an empty area or a notice retains conservative bounds. If the car covers any part of the reading, turn the option off to keep the original inset.
+On the Desktop Head Unit the surface measures 1155 × 954 px. Its visible rectangle runs from (18, 132) to (1137, 936). With the previous fixed right padding, the last metric ended 114 px early. Removing the padding alone worked here but clipped a metric or arrow on smaller displays. The layout now uses the reported vertical clearance instead. The tests cover the measured rectangle, a wide three-metric case, narrow and shallow screens, and offset overlays.
+
+[Android Auto guarantees visibility inside the reported rectangle](https://developer.android.com/reference/androidx/car/app/SurfaceCallback). The renderer only extends the caption into a plausible single-button strip above a uniform margin. A sidebar, extra bottom inset, unusually deep strip or notice keeps the original bounds. An empty area shows no reading. If a car covers the time, choose Compact while parked.
 
 Android Auto can request a template before initialization or connection confirmation. The screen starts with the host's [loading pane](https://developer.android.com/reference/androidx/car/app/model/Pane.Builder#setLoading(boolean)). The first completed frame ends loading. Five seconds after the session starts, a pending initialization gets a waiting message in place of the spinner. A later reading replaces it. Losing the connection or changing source after a reading never starts a grace period for the previous value.
 

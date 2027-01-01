@@ -2026,9 +2026,6 @@
     <string name="st_car_screen_what">Open Sukrara in the car’s app list. Passengers can see your glucose or that of the person you follow. No music or notification access needed.</string>
     <string name="st_car_large">Large number</string>
     <string name="st_car_large_what">Enlarge the number and show a small graph instead of the full graph and metrics.</string>
-    <string name="st_car_header_space">Use space beside the button</string>
-    <string name="st_car_header_space_what">Move the reading up and leave room for the drop button. Turn this off if the car covers any part of the reading.</string>
-    <string name="st_car_header_space_needs">Choose Full area to use this space</string>
     <string name="st_car_full_area">Full area</string>
     <string name="st_car_full_area_what">Fills the space Android Auto gives Sukrara on compatible screens.</string>
     <string name="st_car_full_area_github">Needs the GitHub version</string>

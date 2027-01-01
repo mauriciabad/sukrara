@@ -161,7 +161,6 @@ class SchemaSearchTest {
             put("lock.treatmentTime", R.string.st_lock_time to page(SettingsRoute.LockScreen))
             put("car.screen", R.string.st_car_screen to page(SettingsRoute.AndroidAuto))
             put("car.fullArea", R.string.st_car_full_area to page(SettingsRoute.AndroidAuto))
-            put("car.useHeaderSpace", R.string.st_car_header_space to page(SettingsRoute.AndroidAuto))
             put("car.large", R.string.st_car_large to page(SettingsRoute.AndroidAuto))
             put("car.on", R.string.st_car_on to page(SettingsRoute.AndroidAuto))
             put("car.look", R.string.st_car_look to page(SettingsRoute.AndroidAuto))

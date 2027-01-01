@@ -77,7 +77,6 @@ class SettingsPagesTest {
             // Settings › Android Auto (#366)
             "car.screen",
             "car.fullArea",
-            "car.useHeaderSpace",
             "car.large",
             "car.on",
             "car.look",

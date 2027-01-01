@@ -65,7 +65,7 @@ internal fun CarDisplayPreview(
     val line = model.autoText(config, surface)
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // Even when the display is off, show what turning it on would do.
-    val layout = CarChoices(screen = true, large = choices.large, useHeaderSpace = choices.useHeaderSpace)
+    val layout = CarChoices(screen = true, large = choices.large)
     val full =
         remember(model, config, layout, dark, resources) {
             // Visible bounds from the host at the preview size, including its outer margin.

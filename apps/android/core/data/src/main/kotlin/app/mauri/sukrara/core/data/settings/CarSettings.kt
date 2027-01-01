@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 object CarSettings {
     val Screen = SchemaSettings.bool("car.screen", default = true)
     val FullArea = SchemaSettings.bool("car.fullArea", default = true)
-    val UseHeaderSpace = SchemaSettings.bool("car.useHeaderSpace", default = true)
     val Large = SchemaSettings.bool("car.large", default = false)
     val On = SchemaSettings.bool("car.on", default = false)
 
@@ -44,9 +43,9 @@ object CarSettings {
                 settings.flow(OwnCard),
                 settings.flow(Screen),
                 settings.flow(Large),
-                combine(settings.flow(FullArea), settings.flow(UseHeaderSpace), ::Pair),
-            ) { on, own, screen, large, (fullArea, useHeaderSpace) ->
-                CarChoices(on = on, ownCard = own, screen = screen, large = large, fullArea = fullArea, useHeaderSpace = useHeaderSpace)
+                settings.flow(FullArea),
+            ) { on, own, screen, large, fullArea ->
+                CarChoices(on = on, ownCard = own, screen = screen, large = large, fullArea = fullArea)
             },
             settings.flow(Look),
             settings.flow(Size),

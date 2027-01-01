@@ -5725,7 +5725,7 @@ follower, with or without a pump.
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
   the choices are this phone's own, never mirrored):
   - *Full area* is the default in builds with the renderer. Both editions in this revision include it. Earlier Play builds through 0.32.0 with a launcher used *Compact*. An explicit choice survives updates. A missing or stalled surface requests *Compact* after six seconds. A rejected app cannot switch layouts.
-  - *Use space beside the button* starts on. It moves the reading and metrics up while leaving the graph wide. Turn it off to keep everything below the controls. Both the preview and live view follow the choice. Compact and a disabled display keep the preference for later. The setting is local to this phone and is included in settings transfers.
+  - Full area automatically uses the space beside the button for the time and unit on compatible screens. The value, arrow, metrics and graph use the width below the button. The settings preview follows the same rule.
   - The host shows its loading indicator while the app opens and checks the initial connection. It shows the first usable state immediately. After five seconds the spinner gives way to a waiting message if initialization is still pending. No previous reading is reused during loading.
   - *Missing from the car?* in the GitHub build opens the [launcher guide](android-auto-setup.md) even with sharing off. Return with Back. It changes no phone permissions, update settings or car choices.
   - *Glucose in the Android Auto app* starts on. *Large number* switches from the graph with metrics to the number with a mini graph.
