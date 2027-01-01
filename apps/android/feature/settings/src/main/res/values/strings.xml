@@ -2031,6 +2031,8 @@
     <string name="st_car_full_area_github">Needs the GitHub version</string>
     <string name="st_car_compact">Compact</string>
     <string name="st_car_compact_what">Shows the reading as text. Android Auto may add a small square graph.</string>
+    <string name="st_car_launcher_help">Missing from the car?</string>
+    <string name="st_car_launcher_help_summary">Check the launcher and what to do after a file update. Opens the guide on GitHub.</string>
     <string name="st_car_visibility">Try Compact if Full area doesn’t work in your car. Android Auto may hide apps installed from a file. Alerts stay on the phone.</string>
     <string name="st_car_compact_visibility">If Sukrara is missing from the car’s app list, you can still use the music cover. Alerts stay on the phone.</string>
     <string name="st_car_github">The Google Play version does not include this display. Install the GitHub version to use it. Android Auto may still hide apps installed from a file.</string>

@@ -2700,7 +2700,7 @@ LaunchServices entry (`lsregister -u`).
 
 ## Q40 Android Auto in a real car
 
-**Before releasing a Full area change**, build the GitHub edition from the rendering sources under review.
+**Before releasing a Full area change**, build the edition gaining the renderer from the sources under review. For a shared change, also verify that both editions select the same renderer.
 Use a private directory outside the repo. Use synthetic data with a fresh in-range reading and a full history.
 Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and Sukrara on the right.
 
@@ -2710,12 +2710,12 @@ Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and
 3. Run `python3 -B tools/check/car_display.py --review "$DIR"`. It checks digit size, graph coverage,
    theme and host context. Compare all four with the approved reference. Check for movement, unreadable labels,
    overlap, wasted space, cropped units and clipping when the host controls appear or disappear. Compare Compact
-   with the Full area view at the same scale. Check the phone previews and that Play lacks the two surface permissions.
+   with the Full area view at the same scale. Check the phone previews. Verify both surface permissions against the selected renderer in both APKs. The Play build must still exclude the updater and its permissions.
 4. Show the owner the complete captures and report limitations. Obtain explicit approval of these images before
    publishing. Record only an actual approval against the returned review ID as described in the checker's help.
    Set `SUKRARA_CAR_REVIEW="$DIR"` for the release. A changed image or renderer needs a fresh review.
 
-**Exercise the live display on the emulator.** Switch between views, change the reading and disable the display.
+**Exercise the live display on the emulator.** Start cold and check the first frames. Loading should give way to a reading without a false missing-reading warning. Also try no source and a disconnected host. Check the timestamps and units beside the button. In each layout wait for the button to fade, tap the card to reveal it, then tap the drop to switch once. Check that the time, reading and graph stay put during hide and reveal, including through a reading update. On wide screens, verify that three metrics can extend to the right margin with no empty column. On narrow or short screens, make sure the row and its arrow stay below the button. Check both layouts, the phone preview and an offset host overlay. Switch between views, change the reading and disable the display.
 Re-enable it and reconnect. Freeze the synthetic source across the freshness deadline. Check that the time remains
 visible while current and the number disappears when stale. Simulate an empty visible area and verify fallback.
 Keep all health data, test frames containing Maps and review files out of the repo.

@@ -264,7 +264,7 @@ that's its next version, released with a change file):
    https://sukrara.mauri.app/appcast.xml serves the item.
 8. `homebrew` (`mac`): the tap's cask (bumped by `homebrew-tap.yml` from a `mac-v…` release) at the version, with the
    dmg's sha256 and `auto_updates true`.
-9. `play` (`android`): the play bundle on the **internal and production** tracks with the en-US / es-ES notes,
+9. `play` (`android`): the Play bundle with the en-US / es-ES notes on **production only**,
    through the Android Publisher API (edits.insert → bundles.upload → tracks.update → edits.commit) with the service
    account `~/.android/sukrara-play.json`; a track that already has the version code is left alone. Managed publishing
    is off: production goes live once Google approves it.

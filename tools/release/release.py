@@ -57,7 +57,7 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  deployed, the feed at https://sukrara.mauri.app/appcast.xml serves the item; windows: the same with
                  appcast-windows.xml and its two packages (x64, arm64)
   homebrew       mac: the tap's workflow committed the cask for this version (the dmg's sha256)
-  play           android: the play bundle on Google Play's internal and production tracks with the en-US / es-ES
+  play           android: Google Play production only with the en-US / es-ES
                  notes (Android Publisher API; managed publishing is off, so production goes live once Google
                  approves it)
   testflight     iphone: private beta only (iphone --testflight DIR, see apps/ios/README.md).
@@ -119,7 +119,6 @@ STEPS = ["preconditions", "version", "gate", "github", "garmin", "pebble", "spar
 RESUMABLE = STEPS[2:]  # the version step consumes the change files: a new release starts at preconditions
 SKIPPABLE = ["garmin", "pebble", "sparkle", "homebrew", "play", "testflight", "appstore"]  # the stores; never the gate or GitHub
 PLAY_LANGS = ["en-US", "es-ES"]
-PLAY_TRACKS = ["internal", "production"]
 PLAY_NOTES = "apps/android/fastlane/metadata/android/%s/changelogs/%d.txt"
 ASC_LANGS = ["en-US", "es-ES"]
 ASC_NOTES = "apps/macos/AppStore/whats-new/%s/%d.txt"
@@ -302,7 +301,7 @@ def read_play_notes(root, version):
                              % (os.path.relpath(path, root), lang, stores.PLAY_NOTES_MAX))
         with open(path, encoding="utf-8") as f:
             notes[lang] = f.read().strip()
-    stores.play_track_body("internal", version, code, notes)  # validates length and emptiness
+    stores.play_track_body("production", version, code, notes)  # validates length and emptiness
     return notes
 
 
@@ -706,7 +705,7 @@ class Release:
                     "a change file, not --from" % (app["name"], base[:8], ", ".join(changed.splitlines()[:3])))
 
     def car_review(self):
-        """Only changes to the GitHub Android Auto renderer need a fresh, owner-reviewed host capture."""
+        """Changes to the Android Auto renderer or its packaging need a fresh, owner-reviewed host capture."""
         if not self.has("android"):
             return
         # A retry can already have tagged this version. Never compare the release with itself.
@@ -1161,9 +1160,7 @@ class Release:
         self.wait("the Homebrew cask at %s (%s)" % (v, TAP), cask, 20 * 60)
 
     def play(self):
-        """The play bundle on the internal and the production track (every release goes to production: 0.x is public
-        work in progress, the owner's 2026-11-13 decision). Managed publishing is off, so production goes live once
-        Google approves it. A track that already has the version code is left alone (re-running is safe)."""
+        """Submit to production review. Never change the internal track, even for a Compact rollback."""
         if self.skip("play", ["android"]):
             return
         v = self.v["android"]
@@ -1174,33 +1171,32 @@ class Release:
         except ValueError as e:
             self.ok(False, str(e))
             return
-        bodies = [stores.play_track_body(t, v, code, notes) for t in PLAY_TRACKS]
+        track = "production"
+        body = stores.play_track_body(track, v, code, notes)
         if self.dry:
-            print("  would upload %s (versionCode %d) to the %s tracks:"
-                  % (os.path.relpath(aab, ROOT), code, " and ".join(PLAY_TRACKS)))
+            print("  would upload %s (versionCode %d) to production:" % (os.path.relpath(aab, ROOT), code))
             print("    edits.insert → bundles.upload")
-            for body in bodies:
-                print("    tracks.update " + json.dumps(body, ensure_ascii=False))
+            print("    tracks.update " + json.dumps(body, ensure_ascii=False))
             print("    → edits.commit (production: sent for review, live on approval)")
             return
         self.ok(os.path.exists(aab), "no %s: run the gate (play-bundle.sh)" % aab)
         play = stores.Play()
         edit = play.insert_edit()
         try:
-            todo = [b for b in bodies if not stores.track_has(play.track(edit, b["track"]), code)]
-            for b in bodies:
-                if b not in todo:
-                    print("  the %s track already has %d" % (b["track"], code))
-            if not todo:
+            published = stores.track_has(play.track(edit, track), code)
+            # A matching version code alone cannot prove a previously uploaded bundle has the reviewed renderer.
+            existing = next((b for b in play.bundles(edit) if int(b["versionCode"]) == code), None)
+            self.ok(existing is not None or not published, "Play lists the version but its bundle cannot be verified")
+            up = existing or play.upload_bundle(edit, aab)
+            self.ok(int(up["versionCode"]) == code, "Play read versionCode %s" % up["versionCode"])
+            self.ok(up.get("sha256") == sha256(aab), "Play's sha256 of the bundle isn't the local one")
+            if not existing:
+                print("  uploaded versionCode %d" % code)
+            if published:
+                print("  the production track already has %d" % code)
                 play.delete_edit(edit)
                 return
-            if code not in [int(b["versionCode"]) for b in play.bundles(edit)]:
-                up = play.upload_bundle(edit, aab)
-                self.ok(int(up["versionCode"]) == code, "Play read versionCode %s" % up["versionCode"])
-                self.ok(up.get("sha256") == sha256(aab), "Play's sha256 of the bundle isn't the local one")
-                print("  uploaded versionCode %d" % code)
-            for b in todo:
-                play.update_track(edit, b)
+            play.update_track(edit, body)
             try:
                 play.commit(edit)
             except stores.ApiError as e:
@@ -1217,12 +1213,11 @@ class Release:
             raise
         check = play.insert_edit()
         try:
-            rels = {t: stores.track_has(play.track(check, t), code) for t in PLAY_TRACKS}
+            rel = stores.track_has(play.track(check, track), code)
         finally:
             play.delete_edit(check)
-        for t, rel in rels.items():
-            self.ok(rel is not None, "the %s track doesn't list %d after the commit" % (t, code))
-            print("  %s track: %s %d %s" % (t, rel["name"], code, rel["status"]))
+        self.ok(rel is not None, "the production track doesn't list %d after the commit" % code)
+        print("  production track: %s %d %s" % (rel["name"], code, rel["status"]))
 
     def pkg_distribution(self, pkg):
         """The Distribution file of a productbuild pkg (pkgutil --expand into a temporary directory)."""
@@ -1458,7 +1453,7 @@ def overview(rel_apps, current, changes):
 
 def parser():
     p = argparse.ArgumentParser(description="Releases the apps that changed, each with its own version (docs/48).",
-                                epilog="Publishing Android Full area rendering changes to GitHub needs "
+                                epilog="Publishing Android Full area changes to GitHub or Google Play needs "
                                 "SUKRARA_CAR_REVIEW pointing to the owner's approved captures outside the checkout. "
                                 "See python3 tools/check/car_display.py --help before capturing.")
     p.add_argument("apps", nargs="*", help="app ids of contracts/apps/apps.json, each optionally =<version>")
@@ -1531,9 +1526,10 @@ def main(argv):
             sys.exit("--from %s: %s" % (a.start, e))
     print("Releasing " + ", ".join("%s (%s)" % (rel.name(i), rel.tag(i)) for i in releases))
     done = STEPS[:STEPS.index(a.start)]
-    # Check before consuming change files, or on resumption before publishing. --until gate can
-    # still prepare a private build for the reviewer. Compact-only Play uploads stay independent.
-    before_publication = "version" if a.start == "preconditions" else a.start
+    # Check before consuming change files or resuming publication, even if the first store was skipped.
+    # A private build with --until gate can still be prepared for review.
+    publishing = "github" in steps or ("play" in steps and "play" not in a.skip)
+    before_publication = "version" if a.start == "preconditions" else next((s for s in steps if s not in a.skip), None)
     for step in steps:
         print("\n== %s%s" % (step, " (dry run)" if a.dry_run else ""), flush=True)
         if step in a.skip:
@@ -1541,7 +1537,7 @@ def main(argv):
             rel.notes_state.append(skipped_note(step, releases))
             continue
         try:
-            if step == before_publication and "github" in steps:
+            if publishing and step == before_publication:
                 rel.car_review()
             getattr(rel, STEP_METHODS[step])()
         except (Stop, ValueError, OSError, stores.ApiError, RuntimeError) as e:

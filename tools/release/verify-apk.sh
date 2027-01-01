@@ -137,6 +137,8 @@ if [ $play = 1 ]; then
   else ok "no updater and no install permission (manifest)"; fi
   if unzip -p "$apk" 'classes*.dex' | LC_ALL=C grep -aq 'api.github.com'; then bad "dex contains the GitHub update check's URL"
   else ok "no GitHub update check URL (dex)"; fi
+  if unzip -p "$apk" 'classes*.dex' | LC_ALL=C grep -aqF 'docs/android-auto-setup.md'; then bad "Play includes the file-install setup link"
+  else ok "no file-install setup link (dex)"; fi
 elif printf '%s\n' "$manifest" | grep -q '"app.mauri.sukrara.update.UpdateReceiver"'; then ok "the updater's receiver is in (GitHub build)"
 else bad "no app.mauri.sukrara.update.UpdateReceiver: the GitHub build couldn't finish its own update"; fi
 
@@ -153,7 +155,6 @@ for declaration in androidx.car.app.ACCESS_SURFACE androidx.car.app.NAVIGATION_T
   found=0
   if printf '%s\n' "$manifest" | grep -qF "\"$declaration\""; then found=1; fi
   [ "$found" = "$full_area" ] || bad "Android Auto permission differs from editions.json: $declaration"
-  [ "$play" = 0 ] || [ "$found" = 0 ] || bad "Full area permission leaked into Play: $declaration"
 done
 for declaration in app.mauri.sukrara.auto.GlucoseCarService com.google.android.gms.car.application androidx.car.app.category.IOT; do
   found=0

@@ -6,6 +6,7 @@ package app.mauri.sukrara.graph
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
+import androidx.core.graphics.ColorUtils
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.TreatmentQuiet
@@ -67,11 +68,33 @@ class CarPaneTest {
         }
     }
 
+    @Test fun carTextAndEveryReadingColourHaveContrastInBothThemes() {
+        for (dark in listOf(false, true)) {
+            val p = carPanePalette(dark)
+            val band = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(p.tight, 0x2A), p.bg)
+            val inks = listOf(p.ink, p.inkSoft, p.veryLow, p.low, p.tight, p.target, p.high, p.veryHigh, p.extremelyHigh)
+            for (colour in inks) {
+                val label = "dark=$dark colour=" + colour.toUInt().toString(16)
+                assertTrue(label, StatusInk.contrast(colour, p.bg) >= 6.0)
+                assertTrue(label, StatusInk.contrast(colour, band) >= 4.5)
+            }
+        }
+    }
+
+    @Test fun fullAreaKeepsEveryMetricAtFullContrastWithoutChangingThePhone() {
+        val config = GraphConfig()
+        val phone = config.appPanelStyle().rings
+        val car = config.carPaneStyle().rings
+        assertTrue(phone.isNotEmpty())
+        assertEquals(phone.map { it.copy(faded = false) }, car)
+        assertEquals(phone, config.appPanelStyle().rings)
+    }
+
     @Test fun centreUsesThePaneInBothThemes() {
         for (large in listOf(false, true)) {
             for (dark in listOf(false, true)) {
                 draw(large, dark = dark) { image, layout ->
-                    val palette = GraphPalette.of(dark)
+                    val palette = carPanePalette(dark)
                     val number = checkNotNull(layout.first("value.number"))
                     assertEquals("118", number.info)
                     val height = checkNotNull(number.box).height()
@@ -93,6 +116,72 @@ class CarPaneTest {
                     checkNotNull(out.parentFile).mkdirs()
                     out.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 }
+            }
+        }
+    }
+
+    private fun measure(
+        choices: CarChoices,
+        inset: Rect,
+        width: Int = inset.right,
+        height: Int = inset.bottom,
+    ): CardLayout {
+        var layout: CardLayout? = null
+        val config = GraphConfig(slots = listOf(RingSpec(3600), RingSpec(7200), RingSpec(14400)))
+        val old = GlucoseCard.observer
+        GlucoseCard.observer = { layout = it }
+        try {
+            val picture = choices.fullAreaImage(live, config, width, height, false, inset)
+            picture.recycle()
+            return checkNotNull(layout)
+        } finally {
+            GlucoseCard.observer = old
+        }
+    }
+
+    @Test fun theCaptionSharesTheButtonRowAndTheEntireBodyClearsIt() {
+        for ((width, height, margin, top) in listOf(
+            listOf(1155, 954, 18, 132), // Desktop head unit, measured
+            listOf(1690, 910, 16, 156), // Three metrics
+            listOf(615, 984, 18, 132), // Narrow pane
+            listOf(1100, 400, 0, 80), // Side by side
+            listOf(800, 440, 12, 88),
+            listOf(840, 600, 0, 180),
+        )) {
+            val inset = Rect(margin, top, width - margin, height - margin)
+            for (large in listOf(false, true)) {
+                val layout = measure(CarChoices(large = large), inset, width, height)
+                val label = "$inset large=$large"
+                val time = checkNotNull(layout.first("time.text")?.box)
+                assertTrue("$label $time", time.top >= margin && time.top < top && time.right <= width - top)
+                val safe = RectF(inset)
+                for (id in listOf("value.number", "value.trend", "slot", "mini", "chart.plot")) {
+                    for (element in layout.all(id)) {
+                        val box = checkNotNull(element.box)
+                        assertTrue("$label $id $box outside the safe body", safe.contains(box))
+                    }
+                }
+                assertNotNull(layout.first("value.number"))
+                assertNotNull(layout.first("value.trend"))
+                if (!large) {
+                    val slots = checkNotNull(layout.first("slots")?.box)
+                    val plot = checkNotNull(layout.first("chart.plot")?.box)
+                    // Moving the entire row left wastes a button-width even when nothing overlaps.
+                    assertEquals("$label slot alignment", (width - margin) - 4 * layout.d, slots.right, 0.1f)
+                    assertTrue("$label narrow plot", plot.width() > width * 0.6f)
+                    if (width == 1690) assertEquals(3, layout.all("slot").size)
+                } else {
+                    assertNotNull(layout.first("mini"))
+                }
+            }
+        }
+    }
+
+    @Test fun neverExtendIntoSideBottomOrDeepHostOverlays() {
+        for (inset in listOf(Rect(16, 130, 1155, 954), Rect(0, 130, 1135, 954), Rect(0, 130, 1155, 920), Rect(0, 390, 1155, 954))) {
+            for (large in listOf(false, true)) {
+                val layout = measure(CarChoices(large = large), inset, 1155, 954)
+                assertTrue(checkNotNull(layout.first("time.text")?.box).top >= inset.top)
             }
         }
     }

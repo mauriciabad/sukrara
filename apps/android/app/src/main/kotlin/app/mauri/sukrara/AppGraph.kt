@@ -1131,6 +1131,7 @@ class AppGraph(
             systemAccess = monitor.root.access,
             car = { car.port },
             distribution = Store.distribution,
+            carSetup = Store.CAR_SETUP,
             updates = { updates },
             pensAvailable = { pens.available() },
             pens = { pens.port.takeIf { pens.available() } },

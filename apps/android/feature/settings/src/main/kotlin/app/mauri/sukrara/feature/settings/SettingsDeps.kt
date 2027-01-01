@@ -59,6 +59,9 @@ interface SettingsDeps {
     /** Which version this is (About: *Google Play version* / *GitHub version*). */
     val distribution: Distribution
 
+    /** File-install help is owned by the GitHub edition. */
+    val carSetup: String? get() = null
+
     /**
      * The GitHub version's updater (About's check, *Update*, the switches; #188); null in the Google Play build (updates
      * come from Play).

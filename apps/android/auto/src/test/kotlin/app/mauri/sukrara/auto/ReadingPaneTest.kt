@@ -13,15 +13,20 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingTrend
+import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.TrendFrom
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.graph.stats.toPoint
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -61,6 +66,77 @@ class ReadingPaneTest {
     }
 
     @Before fun init() = RoundedFont.init(app)
+
+    @Test fun aColdStartHasNoMissingReadingMessageOrOldValue() {
+        for (api in 5..7) {
+            val template = loadingTemplate(api)
+            assertTrue(template.pane.isLoading)
+            assertTrue(template.pane.rows.isEmpty())
+            assertNull(template.pane.image)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun onlyStartupCanWaitForAConnectionAndItHasOneDeadline() =
+        runTest {
+            val first = FirstFrame()
+            val base = scene()
+            val disconnected = base.copy(connected = false)
+            var timeouts = 0
+            assertTrue(first.loading)
+            first.start(this) { timeouts++ }
+            assertTrue(first.pending(disconnected))
+            assertTrue(first.pending(base.copy(glucose = GlucoseState.Initial)))
+            assertFalse(first.pending(disconnected.copy(choices = CarChoices(screen = false))))
+            assertFalse(first.pending(base.copy(glucose = base.glucose.copy(latest = null))))
+            advanceTimeBy(3001)
+            assertTrue(first.pending(disconnected))
+            assertFalse(first.pending(base))
+            first.finish()
+            assertFalse(first.pending(disconnected))
+            assertNull(disconnected.toPane(app, now).image)
+            advanceTimeBy(6000)
+            assertEquals(0, timeouts)
+            first.start(this) { timeouts++ }
+            advanceTimeBy(5001)
+            assertEquals(1, timeouts)
+            assertFalse(first.loading)
+            assertTrue(first.delayed)
+            assertTrue(first.pending(disconnected))
+            assertTrue(first.pending(base.copy(glucose = base.glucose.copy(service = ServiceState.NotRunning))))
+            assertFalse(first.pending(base))
+            first.finish()
+            assertFalse(first.delayed)
+            assertFalse(first.pending(disconnected))
+        }
+
+    @Test fun restoredSourceCanArriveBeforeMonitoringButConfirmedStatesNeverWait() {
+        val first = FirstFrame()
+        val base = scene()
+
+        fun pending(g: GlucoseState) = first.pending(base.copy(glucose = g))
+        val restored = base.glucose.copy(service = ServiceState.NotRunning, source = SourceStatus.NotStarted)
+        val starting = restored.copy(service = ServiceState.Running)
+        assertTrue(pending(restored))
+        assertTrue(pending(starting))
+        assertTrue(pending(starting.copy(source = SourceStatus.Connecting, latest = null)))
+        assertFalse(pending(base.glucose))
+        assertFalse(pending(restored.copy(service = ServiceState.Stopped(StopReason.StartDenied))))
+        assertFalse(pending(restored.copy(monitoringStartedAt = null)))
+        assertFalse(pending(starting.copy(sensor = SensorState.WarmingUp(now.plusSeconds(60)))))
+        assertFalse(pending(starting.copy(sensor = SensorState.Ended)))
+        assertFalse(pending(starting.copy(sensor = SensorState.ActionNeeded(SensorAction.PairAgain))))
+        assertFalse(pending(starting.copy(sensor = SensorState.CoreMissing)))
+        assertFalse(pending(starting.copy(sensor = SensorState.BluetoothOff, source = SourceStatus.Connecting, latest = null)))
+        assertFalse(pending(starting.copy(source = SourceStatus.Interrupted(now))))
+        val stream = starting.copy(spec = SourceSpec.TheirSukrara, link = LinkState(null, now, active = true))
+        assertFalse(pending(stream))
+        assertFalse(pending(restored.copy(spec = stream.spec, link = LinkState(null, now, revoked = true))))
+        first.finish()
+        assertFalse(pending(restored))
+        assertFalse(pending(starting))
+    }
 
     @Test fun noMusicNoAccessAndRepeatedRefreshes() {
         val base = scene()

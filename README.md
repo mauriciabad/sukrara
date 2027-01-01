@@ -265,9 +265,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - Root is never needed: Settings › Advanced › Root says what it is, whether your phone has it, and what it adds.
 - Persistent notification with the widget.
 - Open **Sukrara** in Android Auto to see glucose, trend and reading time without music. The centre display starts on.
-  Passengers can see it. GitHub starts with **Full area** on compatible screens. **Compact** is available on both
-  GitHub and Google Play. Choose the layout or hide readings in Settings › Android Auto. Android Auto may hide the
-  launcher on file installs. The optional music cover works separately on wide screens, needs notification access and
+  Passengers can see it. **Full area** puts the time and unit beside the button on compatible screens.
+  The reading, metrics and graph use the width below them. If the drop fades, tap the card to show it again. **Compact** keeps the
+  text and an optional image. Choose a layout or hide readings in Settings › Android Auto. Play builds through
+  0.32.0 only support Compact where the launcher is included. [Missing from the car?](docs/android-auto-setup.md)
+  The optional music cover works separately on wide screens, needs notification access and
   keeps the music controls. Alerts stay on the phone. The car’s own music tile keeps the original song cover.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.

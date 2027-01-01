@@ -11,7 +11,7 @@ Maps and the system rail. Use fresh green or red digits, synthetic history spann
 default glucose ranges. Compact mode, the narrow side pane and unusually wide side-by-side layouts
 have other geometry. Review the reading itself and its legibility separately.
 
-For a GitHub release that changes Full area, use a fresh directory outside the checkout.
+For a release that changes Full area, use a fresh directory outside the checkout.
     python3 tools/check/car_display.py --source-id > "$DIR/source-id.txt"
     # Capture the complete 1920 x 1080 DHU with Maps on the left, synthetic data only.
     # Save card-day.png, card-night.png, large-day.png and large-night.png in DIR.
@@ -33,9 +33,11 @@ from windows_icon import read_png  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 DHU_PANE = (645, 63, 1155, 954)
 # One list for release detection and the reviewed source hash. Keep shared drawing code here,
-# while previews, tests, music controls, Play-only code and unrelated app releases stay independent.
+# while previews, tests, music controls, Compact-only code and unrelated app releases stay independent.
 GRAPH = "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/"
+EDITIONS = "contracts/apps/android/editions.json"
 RENDER_PATHS = (
+    EDITIONS, "apps/android/app/build.gradle.kts",
     "apps/android/auto/build.gradle.kts", "apps/android/auto/src/main", "apps/android/auto/src/full",
     "apps/android/car/src/main/kotlin/app/mauri/sukrara/car/CarModule.kt",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/settings/CarSettings.kt",

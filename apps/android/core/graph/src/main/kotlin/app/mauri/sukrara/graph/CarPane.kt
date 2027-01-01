@@ -15,6 +15,30 @@ import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseRange
 import kotlin.math.min
 
+// VD-1 requires 4.5:1. Keep headroom for video colour conversion and the translucent graph band.
+// The phone, music cover and widget palettes are independent of this host.
+private val carDay =
+    GraphPalette.LIGHT.copy(
+        inkSoft = 0xFF515158.toInt(),
+        veryLow = 0xFF8C1308.toInt(),
+        low = 0xFFB21717.toInt(),
+        tight = 0xFF006B30.toInt(),
+        target = 0xFF456700.toInt(),
+        high = 0xFF8C5100.toInt(),
+        veryHigh = 0xFFA33000.toInt(),
+        extremelyHigh = 0xFF8C177C.toInt(),
+    )
+private val carNight =
+    GraphPalette.DARK.copy(
+        inkSoft = 0xFFB2B2BC.toInt(),
+        veryLow = 0xFFFF787D.toInt(),
+        low = 0xFFFF9890.toInt(),
+        veryHigh = 0xFFFF9254.toInt(),
+        extremelyHigh = 0xFFF182DB.toInt(),
+    )
+
+internal fun carPanePalette(dark: Boolean) = if (dark) carNight else carDay
+
 /**
  * Android Auto's centre display and its Settings preview. [inset] is the host's visible rectangle in surface pixels.
  * Null gives the whole picture. An empty rectangle or a disabled display clears every pixel, including any old value.
@@ -29,15 +53,28 @@ fun CarChoices.fullAreaImage(
     inset: Rect? = null,
 ): Bitmap {
     val picture = createBitmap(width, height)
-    val palette = GraphPalette.of(dark)
+    val palette = carPanePalette(dark)
     picture.eraseColor(palette.bg)
     val visible = Rect(0, 0, width, height)
     if (!screen || (inset != null && !visible.intersect(inset))) return picture
     // The host can report a sliver of the pane while it changes the layout. Never offer a partial number.
     if (visible.width() < 64 || visible.height() < 64) return picture
     val canvas = Canvas(picture)
-    canvas.clipRect(visible)
-    val layout = CarPane(canvas, RectF(visible), model, config, palette, large).draw()
+    // Only the caption shares a strip with the single corner action. Unfamiliar insets
+    // (such as a sidebar or a larger overlay) keep the entire card inside the visible area.
+    val margin = visible.left
+    val strip = visible.top - margin
+    val corner =
+        if (width - visible.right == margin && height - visible.bottom == margin &&
+            strip in 1..min(visible.width() / 4, (visible.bottom - margin) / 3) && model.autoText(config).current
+        ) {
+            strip
+        } else {
+            0
+        }
+    canvas.clipRect(visible.left, visible.top - corner, visible.right, visible.bottom)
+    if (corner > 0) canvas.clipOutRect(visible.right - corner, margin, visible.right, visible.top)
+    val layout = CarPane(canvas, RectF(visible), model, config, palette, large, corner.toFloat()).draw()
     GlucoseCard.observer?.invoke(layout)
     return picture
 }
@@ -46,6 +83,8 @@ fun CarChoices.fullAreaImage(
 internal fun GraphConfig.carPaneStyle(): CardStyle {
     val panel = appPanelStyle()
     return panel.copy(
+        // Secondary metrics stay legible in the car, even when faded on the phone.
+        rings = panel.rings.map { it.copy(faded = false) },
         badge = false,
         last = null,
         sensorTime = false,
@@ -61,6 +100,7 @@ private class CarPane(
     config: GraphConfig,
     private val palette: GraphPalette,
     private val large: Boolean,
+    private val corner: Float,
 ) {
     private val surface = CardSurface.ANDROID_AUTO
     private val style = config.carPaneStyle().copy(rangeSaid = large)
@@ -72,6 +112,8 @@ private class CarPane(
     private val inner = RectF(visible).apply { inset(4 * scale, 3 * scale) }
     private val small = 4.8f * scale
     private val line = small * 1.45f
+    private val captionTop = if (corner > 0) maxOf(visible.top - corner, (visible.top - line) / 2) else inner.top
+    private val bodyTop = maxOf(visible.top, captionTop + line + 1.5f * scale)
     private val layout = CardLayout(surface, CardPart.ALL, style, canvas.width.toFloat(), canvas.height.toFloat(), scale)
 
     fun draw(): CardLayout {
@@ -81,43 +123,41 @@ private class CarPane(
             ink.textAlign = Paint.Align.CENTER
             canvas.drawText(status.text, inner.centerX(), inner.centerY() - (ink.ascent() + ink.descent()) / 2, ink)
             layout.add("value.none", inner, status.text)
-        } else if (!large) {
-            card()
-        } else if (inner.width() > 2.1f * inner.height()) {
-            beside()
         } else {
-            stacked()
+            caption(captionTop, inner.width() - corner)
+            val body = RectF(inner.left, bodyTop, inner.right, inner.bottom)
+            when {
+                !large -> card(body)
+                inner.width() > 2.1f * (inner.height() + corner) -> beside(body)
+                else -> stacked(body)
+            }
         }
         return layout
     }
 
-    private fun card() {
-        caption(inner.top, inner.width())
-        val area = RectF(inner.left, inner.top + line + 1.5f * scale, inner.right, inner.bottom)
-        val widthDp = if (area.width() > area.height() * 0.8f) 380f else 190f
-        part(CardPart.ALL, area, min(area.width() / widthDp, area.height() / 200f))
+    private fun card(body: RectF) {
+        // Keep the density based on the original card height so extra graph space
+        // does not inflate the rings and push an otherwise fitting metric off the row.
+        val height = inner.height() - line - 1.5f * scale
+        val widthDp = if (body.width() > height * 0.8f) 380f else 190f
+        part(CardPart.ALL, body, min(body.width() / widthDp, height / 200f))
     }
 
-    /** A wide, low pane leaves more room for both the reading and the line when they sit side by side. */
-    private fun beside() {
-        val right = inner.left + inner.width() * 0.48f
-        val top = inner.top + inner.height() * 0.08f
-        caption(top, right - inner.left)
-        val value = RectF(inner.left, top + line, right, inner.bottom - inner.height() * 0.08f)
+    /** In a wide, low pane the number and trace share the same unobstructed row. */
+    private fun beside(body: RectF) {
+        val right = body.left + body.width() * 0.48f
+        val value = RectF(body.left, body.top, right, body.bottom)
         part(CardPart.VALUE, value, value.height() / 90f)
-        trace(RectF(right + 4 * scale, inner.top, inner.right, inner.bottom))
+        trace(RectF(right + 4 * scale, body.top, body.right, body.bottom))
     }
 
-    private fun stacked() {
-        val share = if (inner.width() > 1.5f * inner.height()) 0.43f else 0.52f
-        val height = min(inner.height() * share, inner.width() * 0.36f)
-        val gap = 2 * scale
-        val traceHeight = min(inner.height() - line - height - 2 * gap, inner.width() * 0.8f)
-        val top = inner.centerY() - (line + height + 2 * gap + traceHeight) / 2
-        caption(top, inner.width())
-        val y = top + line + gap
-        part(CardPart.VALUE, RectF(inner.left, y, inner.right, y + height), height / 90f)
-        trace(RectF(inner.left, y + height + gap, inner.right, y + height + gap + traceHeight))
+    private fun stacked(body: RectF) {
+        val height = inner.height() + corner
+        val share = if (body.width() > 1.5f * height) 0.43f else 0.52f
+        val numberHeight = min(height * share, body.width() * 0.36f)
+        val bottom = body.top + numberHeight
+        part(CardPart.VALUE, RectF(body.left, body.top, body.right, bottom), numberHeight / 90f)
+        trace(RectF(body.left, bottom + 2 * scale, body.right, body.bottom))
     }
 
     /** The reading time must remain visible even if the car freezes the last frame. */

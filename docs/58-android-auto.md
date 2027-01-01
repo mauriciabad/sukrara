@@ -6,16 +6,34 @@ Sukrara includes one [IoT service](https://developer.android.com/training/cars/a
 There is no second app, local server or time limit. No launcher claims weather or navigation as its category.
 The instrument cluster remains outside this service’s scope (#419).
 
-- **Full area** is the GitHub default. The shared renderer draws directly into the space the car gives Sukrara,
+- **Full area** is the default where included. The shared renderer draws directly into the space the car gives Sukrara,
   alongside Maps when the host splits the screen. The usual card follows the phone’s hours and metrics. The drop
-  switches to *Large number* with three hours of history. Both show reading time and units. The GitHub build alone
-  requests the [surface and template permissions](https://developer.android.com/training/cars/apps/library/draw-maps).
+  switches to *Large number* with three hours of history. Both show reading time and units. Both editions in this revision
+  request the [surface and template permissions](https://developer.android.com/training/cars/apps/library/draw-maps).
   This use is outside Google’s documented map categories. Android Auto 18.2 displayed it on the Desktop Head Unit.
   A different host may refuse it, hide the app or change this behavior. It never starts directions.
-- **Compact** is the standard view on Google Play and a choice on GitHub. The host lays out native text and can add
-  a square image. It can leave most of the pane unused. If Full area cannot acquire a usable region, the app requests
-  Compact and labels the fallback. If the host rejects the app itself, the app cannot switch templates.
+- **Compact** is available in both editions. It was the only launcher layout in the Play edition through 0.32.0. The host lays out native text and can add
+  a square image. It can leave most of the pane unused. If a surface fails or goes six seconds without completing a requested frame, the app requests
+  Compact and labels the fallback. Repeated resize callbacks cannot extend that deadline. If the host rejects the app itself, the app cannot switch templates.
   Users can also pick Compact on the phone before connecting.
+
+### Layout and startup
+
+The host controls [when the drop disappears](https://developers.google.com/cars/design/create-apps/apps-for-drivers/components/action-strip). Tap the card to reveal it and the drop to switch layouts. The renderer intersects the host’s [stable area](https://developer.android.com/training/cars/apps/library/draw-maps#visible-area) with the current visible area so the graph stays still as controls fade. Until the host provides stable bounds, the visible area alone governs the layout. A resize clears the old bounds.
+
+The host can reserve a full-width strip for the single button at the upper right. The renderer puts the timestamp and unit beside it. The next row starts below both the caption and the bottom of the strip, whichever needs more space. That gives the value, arrow, metrics and graph the full width of the card. The same geometry drives the phone preview. There is no spacing preference.
+
+On the Desktop Head Unit the surface measures 1155 × 954 px. Its visible rectangle runs from (18, 132) to (1137, 936). With the previous fixed right padding, the last metric ended 114 px early. Removing the padding alone worked here but clipped a metric or arrow on smaller displays. The layout now uses the reported vertical clearance instead. The tests cover the measured rectangle, a wide three-metric case, narrow and shallow screens, and offset overlays.
+
+[Android Auto guarantees visibility inside the reported rectangle](https://developer.android.com/reference/androidx/car/app/SurfaceCallback). The renderer only extends the caption into a plausible single-button strip above a uniform margin. A sidebar, extra bottom inset, unusually deep strip or notice keeps the original bounds. An empty area shows no reading. If a car covers the time, choose Compact while parked.
+
+Android Auto can request a template before initialization or connection confirmation. The screen starts with the host's [loading pane](https://developer.android.com/reference/androidx/car/app/model/Pane.Builder#setLoading(boolean)). The first completed frame ends loading. Five seconds after the session starts, a pending initialization gets a waiting message in place of the spinner. A later reading replaces it. Losing the connection or changing source after a reading never starts a grace period for the previous value.
+
+### Real car evidence
+
+[Field report #459](https://github.com/mauriciabad/sukrara/issues/459) records a GitHub installation showing Full area without root. A second phone using the same car had its package rejected while building the launcher. Their installation histories and host versions have not been compared. This establishes that the renderer can work in a car, without establishing how Android Auto treats every file install or whether Google will approve this layout.
+
+The shared card uses higher contrast range colours on this surface and its settings preview. The phone and widgets keep their own palettes. Check each range and the timestamp against [VD-1](https://developers.google.com/cars/design/android-auto/design-system/color#contrast), including the result after the host encodes the image.
 
 The display is enabled by default. Passengers can see it. Alerts stay on the phone. Opening Sukrara on the car needs no music or notification access.
 The service reads the same state and settings as the rest of the phone. A stale reading loses its number. A source change,
@@ -24,8 +42,11 @@ a revoked follow, a stopped monitor or a disabled display must leave no previous
 A frozen connection can leave the host showing its last frame. Always check the displayed time. No claim about
 a physical vehicle follows from a working emulator. The parked checks are separate.
 
+See [launcher setup for file installs](android-auto-setup.md) and [the production review and rollback procedure](android-auto-review.md).
+The Play candidate retains its IoT category and makes no claim of approval or reduced driving risk.
+
 The [edition table](../contracts/apps/android/editions.json) controls packaging and both comparisons. If a store cannot
-carry the launcher, set its launcher flag to false and rebuild. The music cover stays available.
+carry the launcher, turn off both `launcher` and `fullArea` for that edition, update the permission checks and rebuild. The music cover stays available.
 [Google’s trusted-install requirement](https://developer.android.com/training/cars/testing#unknown-sources) means inclusion
 in the GitHub APK alone cannot guarantee discovery.
 

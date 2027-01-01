@@ -129,6 +129,7 @@ class CarActions(
     val setScreen: (Boolean) -> Unit = {},
     val setLarge: (Boolean) -> Unit = {},
     val setFullArea: (Boolean) -> Unit = {},
+    val launcherHelp: (() -> Unit)? = null,
 )
 
 /** A build, or a test, without the car's module: Android Auto isn't there. */
@@ -290,6 +291,16 @@ fun CarContent(
         }
         if (launcher) {
             FooterText(stringResource(if (supportsFullArea) R.string.st_car_visibility else R.string.st_car_compact_visibility))
+            actions.launcherHelp?.let { open ->
+                SettingsGroup {
+                    NavigationRow(
+                        stringResource(R.string.st_car_launcher_help),
+                        open,
+                        summary = stringResource(R.string.st_car_launcher_help_summary),
+                        icon = DsR.drawable.ds_ic_open_in_new,
+                    )
+                }
+            }
         }
         MainSwitchRow(
             stringResource(R.string.st_car_on),

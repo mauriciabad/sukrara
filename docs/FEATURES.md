@@ -5704,7 +5704,8 @@ follower, with or without a pump.
 
 - **Open Sukrara** in the Android Auto app list. This centre-screen display starts on. Passengers can see it. It follows
   the phone’s live glucose, unit, trend and reading time. *Full area* fills the space assigned to Sukrara with the
-  reading, graph and metrics. Tap the drop to switch *Large number* on or off. *Compact* shows text. The car can
+  reading, graph and metrics. Secondary metrics keep full contrast in the car even if dimmed on the phone.
+  Android Auto can hide the drop after inactivity. Tap the card to reveal it. Tap the drop to switch *Large number* on or off. *Compact* shows text. The car can
   add a small square picture. A stale or unavailable reading clears the number and arrow. Alerts stay on the phone.
   A file install may lack the launcher even when it’s included. Settings › About shows only differences between GitHub and Google Play. One row compares update methods by name and icon. Both tables read
   from [the same data](../contracts/apps/android/editions.json) as the website.
@@ -5723,7 +5724,10 @@ follower, with or without a pump.
   address, the ground is dark.
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
   the choices are this phone's own, never mirrored):
-  - *Full area* is the GitHub default. *Compact* works in either edition and is the only choice on Google Play.
+  - *Full area* is the default in builds with the renderer. Both editions in this revision include it. Earlier Play builds through 0.32.0 with a launcher used *Compact*. An explicit choice survives updates. A missing or stalled surface requests *Compact* after six seconds. A rejected app cannot switch layouts.
+  - Full area automatically uses the space beside the button for the time and unit on compatible screens. The value, arrow, metrics and graph use the width below the button. The layout stays anchored to the stable area while the drop fades and returns. The settings preview shows the drop.
+  - The host shows its loading indicator while the app opens and checks the initial connection. It shows the first usable state immediately. After five seconds the spinner gives way to a waiting message if initialization is still pending. No previous reading is reused during loading.
+  - *Missing from the car?* in the GitHub build opens the [launcher guide](android-auto-setup.md) even with sharing off. Return with Back. It changes no phone permissions, update settings or car choices.
   - *Glucose in the Android Auto app* starts on. *Large number* switches from the graph with metrics to the number with a mini graph.
   - *Glucose on the music cover* has its own switch and preview. Its controls wait for that switch.
   - *Notification access* (below) and *Music in the car*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play

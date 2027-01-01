@@ -988,16 +988,16 @@ since 0.12.0, and a Developer ID build is never released unnotarized.
 ### One-command release (#187)
 
 Built 2026-11-11. `tools/release/release.py` runs the gate and publishes GitHub, Sparkle, Homebrew, Google Play
-(internal testing and production) and TestFlight; the keys stay on the release Mac, none is a GitHub secret. The store calls are in
+(production only) and TestFlight. The keys stay on the release Mac. The store calls are in
 `tools/release/stores.py` (Python stdlib; the JWTs are signed by `openssl`, the Play key going to it on stdin, the
 `.p8` staying in its file; nothing prints a key):
 
 - **Google Play**: Android Publisher v3 with the service account `~/.android/sukrara-play.json` (release rights only:
   it can't change the store listing, `edits.commit` answers 403; that is done in the Console):
-  edits.insert → bundles.upload (Play's versionCode and sha256 must be the local bundle's) → tracks.update `internal`
+  edits.insert → bundles.upload (Play's versionCode and sha256 must be the local bundle's) → tracks.update `production`
   (one release, `status: completed`, the version's name, notes en-US + es-ES from
-  `apps/android/fastlane/metadata/android/<lang>/changelogs/<versionCode>.txt`) → edits.commit. A versionCode already
-  on the track is left alone (re-running is safe); if Play refuses to send other pending Console changes for review,
+  `apps/android/fastlane/metadata/android/<lang>/changelogs/<versionCode>.txt`) → edits.commit. A retry checks the existing bundle hash against the local AAB before reusing a version code.
+  If Play refuses to send other pending Console changes for review,
   the commit is retried with `changesNotSentForReview=true` and the summary says the Console has changes waiting.
   Checked read-only on 2026-11-11 (`stores.py play-tracks`): the edit opens, `internal` has 0.13.0 (13000,
   *completed*), production / beta / alpha are empty, the only bundle is 13000; the edit was deleted, nothing

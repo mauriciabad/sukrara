@@ -4,6 +4,7 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="auto_glucose">Glucose</string>
+    <string name="auto_starting">Still waiting for Sukrara. Check your phone when parked.</string>
     <string name="auto_wait">No current reading. Check Sukrara on your phone when parked.</string>
     <string name="auto_off">Off in Settings › Android Auto. Use your phone only when parked.</string>
     <string name="auto_compact">Compact · Full area unavailable</string>
