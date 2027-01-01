@@ -8,9 +8,9 @@ Use your phone while parked and disconnected from the car. Keep Sukrara installe
 
 ## Check the launcher first
 
-1. In **Sukrara → Settings → About**, check the version. The car app starts at 0.30.0. GitHub has Full area from 0.31.0. On Google Play, check whether you can select it on your phone.
+1. In **Sukrara → Settings → About**, check the version. The car app starts at 0.30.0. GitHub has Full area from 0.31.0. The Play version uses Compact.
 2. In your **phone settings**, search for **Android Auto**, then open **Customise launcher**. If Sukrara is listed, tick it and reconnect. If you have the old *Sukrara car lab*, leave both lab entries hidden. The lab can display simulated readings.
-3. In **Sukrara → Settings → Android Auto**, enable **Glucose in the Android Auto app**. Choose **Full area**. If the car covers the time, or the icon opens but the graph won't load, choose **Compact** while parked. If the icon is missing, neither layout can start.
+3. In **Sukrara → Settings → Android Auto**, enable **Glucose in the Android Auto app**. On GitHub builds, choose **Full area**. If the car covers the time, or the icon opens but the graph won't load, choose **Compact** while parked. If the icon is missing, neither layout can start.
 4. Once connected, check that the phone’s **Very low** and **Low** test alerts can be heard. Stop if either is inaudible. Compare the units, reading time, value and trend against the phone, then check a new reading. Never use a frozen picture as a current reading.
 
 [Google checks where car apps were installed from](https://developer.android.com/training/cars/testing#unknown-sources). Android Auto’s *Unknown sources* switch does not cover this type of app. A file update can change the install record again. The music cover has its own setting and works independently.
@@ -33,9 +33,9 @@ For an experimental parked check on a rooted phone, [AA Next](https://github.com
 
 Con el coche aparcado, desconecta el móvil del coche. Mantén Sukrara instalada para que pueda seguir vigilando la glucosa y avisándote. No hace falta borrar datos, reiniciar la configuración de Android Auto ni volver a conectar el sensor.
 
-1. En **Sukrara → Ajustes → Acerca de**, comprueba la versión. La app del coche está disponible desde la 0.30.0. GitHub incluye Área completa desde la 0.31.0. En Google Play, comprueba si puedes seleccionarla en el móvil.
+1. En **Sukrara → Ajustes → Acerca de**, comprueba la versión. La app del coche está disponible desde la 0.30.0. GitHub incluye Área completa desde la 0.31.0. La versión de Google Play usa Compacta.
 2. Busca **Android Auto** en los ajustes del móvil y abre **Personalizar menú de apps**. Si aparece Sukrara, márcala y vuelve a conectar el móvil. Si tienes *Sukrara car lab*, deja ocultas las dos entradas de prueba. Pueden mostrar lecturas simuladas.
-3. En **Sukrara → Ajustes → Android Auto**, activa la glucosa en la app del coche y elige **Área completa**. Si el coche tapa la hora o la app se abre sin mostrar la gráfica, elige **Compacta** con el coche aparcado. Cambiar de vista no hace aparecer el icono.
+3. En **Sukrara → Ajustes → Android Auto**, activa la glucosa en la app del coche y, en la versión de GitHub, elige **Área completa**. Si el coche tapa la hora o la app se abre sin mostrar la gráfica, elige **Compacta** con el coche aparcado. Cambiar de vista no hace aparecer el icono.
 4. Con el coche conectado, comprueba que se oyen las alertas de prueba de glucosa muy baja y baja del móvil. Si no oyes alguna, detén la prueba. Compara la unidad, la hora, la glucosa y la flecha con el móvil. Espera otra lectura y vuelve a comparar. Una imagen congelada puede mostrar un valor antiguo.
 
 [Google comprueba el origen de la instalación](https://developer.android.com/training/cars/testing#unknown-sources). El ajuste de orígenes desconocidos de Android Auto no se aplica a este tipo de app. Actualizar desde un archivo puede cambiar el origen registrado. La portada de la música funciona por separado.

@@ -347,7 +347,7 @@ class ManifestTest {
             val expected = if (included) listOf("androidx.car.app.category.IOT") else emptyList()
             assertEquals(build, expected, names("category").filter { it.startsWith("androidx.car.app.") })
             val surface = included(build, "fullArea")
-            assertFalse(build, surface && !included)
+            assertFalse(build, surface && (build == "play" || !included))
             val permissions = if (surface) setOf("androidx.car.app.ACCESS_SURFACE", "androidx.car.app.NAVIGATION_TEMPLATES") else emptySet()
             assertEquals(build, permissions, names("uses-permission").filter { it.startsWith("androidx.car.app") }.toSet())
             val services = manifest.getElementsByTagName("service").let { l -> (0 until l.length).map { l.item(it) as Element } }

@@ -35,7 +35,7 @@ unused).
 | Mac, non-developers | Notarized dmg from sukrara.mauri.app / GitHub Releases + **Sparkle 2** in-app updates | Paid Apple Developer Program (Developer ID) | 99 USD/year |
 | Mac, developers | **Own tap** `mauriciabad/homebrew-tap` → `brew install --cask mauriciabad/tap/sukrara`; later the official cask | Official cask needs Gatekeeper-passing (notarized) builds + notability | 0 |
 | Mac App Store | **Go** (2026-11-11): a sandboxed build without the update check, TestFlight first ([review risk](#mac-app-store-review-risk-2026-11-11-186)). 0.14.5 **rejected** 2026-11-30 for naming Android in the description ([2.3.10](#mac-app-store-rejected-2026-11-30-guideline-2310)) | Resubmitting (description fixed 2026-12-01) | (same 99 USD) |
-| Android, everyone | **Google Play** (the reinstated personal account; app created 2026-11-10), every feature but the updater (decided 2026-11-11, [Flavors](#flavors)) None: **live** since 2026-11 (0.14.5, [the account section](#google-play-the-account-and-app-as-set-up-2026-11-10)) | paid (old account) |
+| Android, everyone | **Google Play** (the reinstated personal account; app created 2026-11-10), Compact for Android Auto and updates through Play ([Flavors](#flavors)) None: **live** since 2026-11 (0.14.5, [the account section](#google-play-the-account-and-app-as-set-up-2026-11-10)) | paid (old account) |
 | Android, power users | **GitHub Releases + Obtainium**, **IzzyOnDroid**; the "full" flavor with the updater (#188) | Release key; package registered for developer verification before it is enforced globally (2027) | 0 |
 | Android, F-Droid main repo | Later, optional | Build from source incl. Juggluco core + rust-nostr; likely *NonFreeNet* anti-feature | 0 |
 | Garmin | Connect IQ Store, free app | Developer account; privacy policy; no medical claims | 0 |
@@ -764,7 +764,9 @@ open testing at once, with no *Apply for production* step) and no new fee.
 
 ### Google Play: reviewer access (App access)
 
-Decided 2026-11-11 by the owner, replacing the 2026-11-10 *Restricted* plan of
+Updated January 1, 2027. The **Sign in details** declaration now provides instructions for a working [local test source and a phone preview](android-auto-review.md#testing-without-a-physical-sensor). Keep them current with the edition being submitted. No Sukrara account or personal sensor credentials are needed. Never connect the local simulator to a personal monitoring profile.
+
+Historical decision on 2026-11-11, replacing the 2026-11-10 *Restricted* plan of
 [#141](https://github.com/mauriciabad/sukrara/issues/141): **"No, no part of the app is restricted"**. Sukrara has no
 account or sign-in and every screen opens without a sensor (CGM); without one it just has no data yet (home shows
 "Not monitoring: no sensor yet"; setup, every Settings page and each alert's *Send a test alert* work). So no
@@ -1087,6 +1089,7 @@ below). The website and About call them the *GitHub version* and the *Google Pla
   apply: it runs only with the person's explicit setup and consent and touches nothing but Sukrara's own status-bar
   items and its lock-screen widget. **Settled**: approved by Play with 0.14.5 (2026-11-16), no questions asked; they're part of every
   build from now on, new root features included, described the same way.
+- **Android Auto** uses Compact in the Play build. The GitHub build also offers Full area. See [production review](android-auto-review.md).
 - **No updater in the Play build**: an app from Play may not update itself, or send people to updates, other than
   through Play [[G13]](https://support.google.com/googleplay/android-developer/answer/16559646). The updater is its own
   module, `:update`, a dependency of the `full` flavor only (#188): the Play build has no update check, notification,
@@ -1108,7 +1111,7 @@ The bundle has no language splits (`bundle.language.enableSplit = false`): Sukra
 split that Play didn't install would leave that choice without strings. arm64 only, like the APK.
 
 **Checks.** `ManifestTest` also reads the play flavor's merged manifest: its permissions are `allow.json`'s with
-`play_permissions` applied (empty now), `USE_EXACT_ALARM` and no `SCHEDULE_EXACT_ALARM`, the System UI module's
+`play_permissions` applied (excludes the Android Auto surface and navigation permissions), `USE_EXACT_ALARM` and no `SCHEDULE_EXACT_ALARM`, the System UI module's
 provider, hello receiver and permission, and the same components as the GitHub build but the updater's receiver. `tools/release/play-bundle.sh`
 builds the bundle signed with the release key (password from the Keychain, `--no-daemon`) and checks it: signer =
 `android-cert.sha256`, base module only, arm64 only, the Libre 3 core, the R8 mapping in `BUNDLE-METADATA` (Play

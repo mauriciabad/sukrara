@@ -1,0 +1,2 @@
+• Android Auto shows a loading indicator while Sukrara checks for the first reading.
+• Open Sukrara in the car’s app list for your reading, trend and time in Compact. Android Auto may add a small graph. Alerts stay on the phone.

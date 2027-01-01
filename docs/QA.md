@@ -2700,7 +2700,7 @@ LaunchServices entry (`lsregister -u`).
 
 ## Q40 Android Auto in a real car
 
-**Before releasing a Full area change**, build the edition gaining the renderer from the sources under review. For a shared change, also verify that both editions select the same renderer.
+**Before releasing a Full area change**, build the edition offering Full area from the sources under review. Check both APKs against their renderer selections in `contracts/apps/android/editions.json`. When Play is Compact-only, capture Full area on GitHub and verify Compact separately on Play.
 Use a private directory outside the repo. Use synthetic data with a fresh in-range reading and a full history.
 Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and Sukrara on the right.
 
