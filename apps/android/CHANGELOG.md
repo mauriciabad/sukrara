@@ -4,6 +4,10 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.33.0 — 2027-01-01
+
+- **Full area in Android Auto** uses the available pane for your glucose and graph on compatible displays. Choose Compact in Settings › Android Auto. The car colours have stronger contrast and secondary metrics stay bright. A stalled display can fall back to Compact. The time and unit fit beside the drop so the metrics use the full row below. Tap the card to bring back the drop if it fades. The app shows a loading indicator while checking for the first reading. The GitHub version links to setup help if the icon is missing.
+
 ## 0.32.0 — 2026-12-31
 
 - **Log set changes automatically** is on by default in Settings › Infusion set. With one saved set, Android can log a change when CareLink reports both fills or Medtrum EasyView reports a new patch. CareLink can take a day. You can still answer the reservoir question right away and correct the entry under Last change.
