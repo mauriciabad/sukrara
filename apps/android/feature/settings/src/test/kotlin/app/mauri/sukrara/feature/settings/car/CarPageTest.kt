@@ -167,6 +167,7 @@ class CarPageTest {
                                 setScreen = vm::setScreen,
                                 setLarge = vm::setLarge,
                                 setFullArea = vm::setFullArea,
+                                setUseHeaderSpace = vm::setUseHeaderSpace,
                             ),
                             {},
                         )
@@ -232,6 +233,21 @@ class CarPageTest {
         row(R.string.st_car_large).assertIsOn()
         assertTrue(car.opened.isEmpty())
         row(R.string.st_car_on).assertIsOff()
+    }
+
+    @Test fun `using the top row follows Full area and survives changing the layout`() {
+        show()
+        val header = R.string.st_car_header_space
+        row(header).assertIsEnabled().assertIsOn().performClick()
+        compose.waitForIdle()
+        assertFalse(stored { settings.flow(CarSettings.UseHeaderSpace).first() })
+        choice(R.string.st_car_compact).performClick()
+        greyed(header, R.string.st_car_header_space_needs)
+        choice(R.string.st_car_full_area).performClick()
+        row(header).assertIsEnabled().assertIsOff().performClick()
+        row(R.string.st_car_screen).performClick()
+        row(header).assertIsNotEnabled()
+        assertTrue(stored { settings.flow(CarSettings.UseHeaderSpace).first() })
     }
 
     @Test fun `Play and GitHub both allow the full graph and compact`() {

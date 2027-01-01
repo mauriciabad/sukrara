@@ -21,6 +21,8 @@ data class CarChoices(
     val large: Boolean = false,
     /** Preferred area for the car app. Editions without the full view always use the compact pane. */
     val fullArea: Boolean = true,
+    /** Share the top row with the host's corner button. Off keeps the full host inset. */
+    val useHeaderSpace: Boolean = true,
 ) {
     companion object {
         const val LOOK = "mini"

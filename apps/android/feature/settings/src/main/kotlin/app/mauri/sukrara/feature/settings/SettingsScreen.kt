@@ -994,6 +994,7 @@ private fun SettingsPages(
                     CarActions(
                         setScreen = vm::setScreen,
                         setFullArea = vm::setFullArea,
+                        setUseHeaderSpace = vm::setUseHeaderSpace,
                         setLarge = vm::setLarge,
                         setOn = vm::setOn,
                         setLook = vm::setLook,

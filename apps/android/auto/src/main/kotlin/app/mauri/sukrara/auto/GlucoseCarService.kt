@@ -22,6 +22,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import app.mauri.sukrara.car.CarDisplayHost
 import app.mauri.sukrara.car.CarScene
+import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,20 @@ internal fun ReadingPane.template(title: String, api: Int = 7): PaneTemplate {
             .build()
     val pane = Pane.Builder().addRow(row)
     image?.let { pane.setImage(CarIcon.Builder(IconCompat.createWithBitmap(it)).build()) }
-    val template = PaneTemplate.Builder(pane.build())
+    return pane.build().withHeader(api)
+}
+
+/** The host can ask for a template before onStart, app initialization or connection confirmation. */
+internal fun loadingTemplate(api: Int): PaneTemplate =
+    Pane
+        .Builder()
+        .setLoading(true)
+        .build()
+        .withHeader(api)
+
+@Suppress("DEPRECATION")
+private fun Pane.withHeader(api: Int): PaneTemplate {
+    val template = PaneTemplate.Builder(this)
     if (api >= 7) template.setHeader(Header.Builder().setTitle("Sukrara").build()) else template.setTitle("Sukrara")
     return template.build()
 }
@@ -83,8 +97,37 @@ internal interface Area {
     fun close()
 }
 
+/** Only the first frame can wait for startup. Never defer a disconnect after displaying a reading. */
+internal class FirstFrame {
+    var loading = true
+        private set
+    private var timeout: Job? = null
+
+    fun start(scope: CoroutineScope, onTimeout: () -> Unit) {
+        timeout?.cancel()
+        loading = true
+        timeout =
+            scope.launch {
+                // AndroidCarLink can need one three-second retry. Don't wait forever for unlock or an empty flow.
+                delay(5000)
+                loading = false
+                onTimeout()
+            }
+    }
+
+    fun pending(scene: CarScene): Boolean =
+        loading && scene.choices.screen && (!scene.connected || scene.glucose == GlucoseState.Initial)
+
+    fun finish() {
+        timeout?.cancel()
+        timeout = null
+        loading = false
+    }
+}
+
 private class SensorScreen(context: CarContext, private val mainDisplay: Boolean) :
     Screen(context), DefaultLifecycleObserver {
+    private val first = FirstFrame()
     private var running: Job? = null
     private var pane: ReadingPane? = null
     private var area: Area? = null
@@ -96,6 +139,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
 
     override fun onGetTemplate(): Template {
         area?.let { return it.template }
+        if (mainDisplay && first.loading) return loadingTemplate(carContext.carAppApiLevel)
         val title = if (fallback) R.string.auto_compact else R.string.auto_glucose
         val current = pane?.takeIf { it.validAt(Instant.now().epochSecond) }
         return (
@@ -116,6 +160,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
     }
 
     private fun present(scene: CarScene, frame: ReadingPane) {
+        first.finish()
         pane = frame
         val wasFull = area != null
         if (!scene.choices.fullArea) {
@@ -145,9 +190,13 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
         running =
             CoroutineScope(Dispatchers.Main.immediate).launch {
                 try {
+                    first.start(this) {
+                        runCatching { invalidate() }.onFailure { Survived.report("Android Auto startup", it) }
+                    }
                     invalidate()
                     val app = carContext.applicationContext as CarDisplayHost
                     app.carDisplay().collectLatest { scene ->
+                        if (first.pending(scene)) return@collectLatest
                         // Feed and time changes use the same path. Never extend the age of an unchanged reading.
                         while (true) {
                             val at = Instant.now()
@@ -163,6 +212,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
                     throw e
                 } catch (e: Throwable) {
                     // A failed car display must leave the app's monitoring process running.
+                    first.finish()
                     Survived.report("Android Auto display", e)
                     compact()
                     pane = null
@@ -172,6 +222,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
     }
 
     private fun stop() {
+        first.finish()
         compact()
         fallback = false
         running?.cancel()

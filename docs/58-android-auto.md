@@ -17,6 +17,18 @@ The instrument cluster remains outside this service’s scope (#419).
   Compact and labels the fallback. Repeated resize callbacks cannot extend that deadline. If the host rejects the app itself, the app cannot switch templates.
   Users can also pick Compact on the phone before connecting.
 
+### Layout and startup
+
+The display can report an inset across the entire top even when the only control is the drop at the right. With *Use space beside the button* on, the renderer reserves a square corner based on that inset. The shared card's optional header padding moves the value and metrics without narrowing the plot. The preview uses the same layout. Other card surfaces keep zero padding.
+
+[Android Auto guarantees visibility inside the reported rectangle](https://developer.android.com/reference/androidx/car/app/SurfaceCallback). The renderer cannot identify every overlay outside it. A side or bottom inset, an unusually deep strip, an empty area or a notice retains conservative bounds. If the car covers any part of the reading, turn the option off to keep the original inset.
+
+Android Auto can request a template before initialization or connection confirmation. The screen starts with the host's [loading pane](https://developer.android.com/reference/androidx/car/app/model/Pane.Builder#setLoading(boolean)). The first completed frame ends loading. A five-second limit starts with the visible session, independently of phone initialization. Losing the connection or changing source after a reading never starts a grace period for the previous value.
+
+### Real car evidence
+
+[Field report #459](https://github.com/mauriciabad/sukrara/issues/459) records a GitHub installation showing Full area without root. A second phone using the same car had its package rejected while building the launcher. Their installation histories and host versions have not been compared. This establishes that the renderer can work in a car, without establishing how Android Auto treats every file install or whether Google will approve this layout.
+
 The shared card uses higher contrast range colours on this surface and its settings preview. The phone and widgets keep their own palettes. Check each range and the timestamp against [VD-1](https://developers.google.com/cars/design/android-auto/design-system/color#contrast), including the result after the host encodes the image.
 
 The display is enabled by default. Passengers can see it. Alerts stay on the phone. Opening Sukrara on the car needs no music or notification access.

@@ -60,8 +60,19 @@ fun CarChoices.fullAreaImage(
     // The host can report a sliver of the pane while it changes the layout. Never offer a partial number.
     if (visible.width() < 64 || visible.height() < 64) return picture
     val canvas = Canvas(picture)
-    canvas.clipRect(visible)
-    val layout = CarPane(canvas, RectF(visible), model, config, palette, large).draw()
+    // A single round action can reserve a full-width strip. Use its measured depth for both
+    // dimensions of the corner. Keep the host rectangle for notices, offsets and larger overlays.
+    val corner =
+        if (useHeaderSpace && visible.left == 0 && visible.right == width && visible.bottom == height &&
+            visible.top in 1..min(width / 4, height / 3) && model.autoText(config).current
+        ) {
+            visible.top
+        } else {
+            0
+        }
+    canvas.clipRect(visible.left, visible.top - corner, visible.right, visible.bottom)
+    if (corner > 0) canvas.clipOutRect(width - corner, 0, width, corner)
+    val layout = CarPane(canvas, RectF(visible), model, config, palette, large, corner.toFloat()).draw()
     GlucoseCard.observer?.invoke(layout)
     return picture
 }
@@ -87,15 +98,20 @@ private class CarPane(
     config: GraphConfig,
     private val palette: GraphPalette,
     private val large: Boolean,
+    private val corner: Float,
 ) {
     private val surface = CardSurface.ANDROID_AUTO
-    private val style = config.carPaneStyle().copy(rangeSaid = large)
+    private val style = config.carPaneStyle().copy(rangeSaid = large, headerRightPaddingPx = corner)
     private val bands = style.bands.sane()
     private val status = model.autoText(config)
     private val words = model.words
     private val latest = model.latest
     private val scale = min(visible.width(), visible.height() * 1.2f) / 100
-    private val inner = RectF(visible).apply { inset(4 * scale, 3 * scale) }
+    private val inner =
+        RectF(visible).apply {
+            top -= corner
+            inset(4 * scale, 3 * scale)
+        }
     private val small = 4.8f * scale
     private val line = small * 1.45f
     private val layout = CardLayout(surface, CardPart.ALL, style, canvas.width.toFloat(), canvas.height.toFloat(), scale)
@@ -118,10 +134,12 @@ private class CarPane(
     }
 
     private fun card() {
-        caption(inner.top, inner.width())
+        caption(inner.top, inner.width() - corner)
         val area = RectF(inner.left, inner.top + line + 1.5f * scale, inner.right, inner.bottom)
-        val widthDp = if (area.width() > area.height() * 0.8f) 380f else 190f
-        part(CardPart.ALL, area, min(area.width() / widthDp, area.height() / 200f))
+        // Preserve the graph scale and metric sizes when the header moves up.
+        val height = area.height() - corner
+        val widthDp = if (area.width() > height * 0.8f) 380f else 190f
+        part(CardPart.ALL, area, min(area.width() / widthDp, height / 200f))
     }
 
     /** A wide, low pane leaves more room for both the reading and the line when they sit side by side. */
@@ -130,17 +148,19 @@ private class CarPane(
         val top = inner.top + inner.height() * 0.08f
         caption(top, right - inner.left)
         val value = RectF(inner.left, top + line, right, inner.bottom - inner.height() * 0.08f)
-        part(CardPart.VALUE, value, value.height() / 90f)
-        trace(RectF(right + 4 * scale, inner.top, inner.right, inner.bottom))
+        // The entire left column is clear. Only the trace on the right meets the action.
+        part(CardPart.VALUE, value, value.height() / 90f, style.copy(headerRightPaddingPx = 0f))
+        trace(RectF(right + 4 * scale, inner.top + corner, inner.right, inner.bottom))
     }
 
     private fun stacked() {
         val share = if (inner.width() > 1.5f * inner.height()) 0.43f else 0.52f
         val height = min(inner.height() * share, inner.width() * 0.36f)
         val gap = 2 * scale
-        val traceHeight = min(inner.height() - line - height - 2 * gap, inner.width() * 0.8f)
+        val available = inner.height() - line - height - 2 * gap
+        val traceHeight = if (corner > 0) available else min(available, inner.width() * 0.8f)
         val top = inner.centerY() - (line + height + 2 * gap + traceHeight) / 2
-        caption(top, inner.width())
+        caption(top, inner.width() - corner)
         val y = top + line + gap
         part(CardPart.VALUE, RectF(inner.left, y, inner.right, y + height), height / 90f)
         trace(RectF(inner.left, y + height + gap, inner.right, y + height + gap + traceHeight))
@@ -178,10 +198,10 @@ private class CarPane(
             typeface = Typeface.create(Typeface.DEFAULT, weight, false)
         }
 
-    private fun part(part: CardPart, box: RectF, density: Float) {
+    private fun part(part: CardPart, box: RectF, density: Float, cardStyle: CardStyle = style) {
         val saved = canvas.save()
         canvas.translate(box.left, box.top)
-        val result = GlucoseCard.draw(canvas, box.width(), box.height(), model, style, palette, density, surface, part)
+        val result = GlucoseCard.draw(canvas, box.width(), box.height(), model, cardStyle, palette, density, surface, part)
         canvas.restoreToCount(saved)
         for (e in result.elements) {
             layout.add(e.name, e.box?.let { RectF(it).apply { offset(box.left, box.top) } }, e.info, e.exact)

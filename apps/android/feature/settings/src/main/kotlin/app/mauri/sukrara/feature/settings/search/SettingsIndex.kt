@@ -1259,6 +1259,7 @@ object SettingsIndex {
                 null,
                 R.string.st_car_screen to R.string.st_car_screen_what,
                 R.string.st_car_large to R.string.st_car_large_what,
+                R.string.st_car_header_space to R.string.st_car_header_space_what,
                 R.string.st_car_full_area to R.string.st_car_full_area_what,
                 R.string.st_car_compact to R.string.st_car_compact_what,
                 R.string.st_car_on to R.string.st_car_on_what,

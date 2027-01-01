@@ -130,6 +130,7 @@ class CarActions(
     val setLarge: (Boolean) -> Unit = {},
     val setFullArea: (Boolean) -> Unit = {},
     val launcherHelp: (() -> Unit)? = null,
+    val setUseHeaderSpace: (Boolean) -> Unit = {},
 )
 
 /** A build, or a test, without the car's module: Android Auto isn't there. */
@@ -174,6 +175,8 @@ class CarViewModel(
     fun setScreen(on: Boolean) = set(CarSettings.Screen, on)
 
     fun setFullArea(full: Boolean) = set(CarSettings.FullArea, full)
+
+    fun setUseHeaderSpace(on: Boolean) = set(CarSettings.UseHeaderSpace, on)
 
     fun setLarge(on: Boolean) = set(CarSettings.Large, on)
 
@@ -280,6 +283,13 @@ fun CarContent(
                     actions.setLarge,
                     summary = stringResource(R.string.st_car_large_what),
                     icon = DsR.drawable.ds_ic_monitoring,
+                )
+                SwitchRow(
+                    stringResource(R.string.st_car_header_space),
+                    choices.useHeaderSpace,
+                    actions.setUseHeaderSpace,
+                    summary = stringResource(R.string.st_car_header_space_what),
+                    greyed = greyedUnless(supportsFullArea && choices.fullArea, stringResource(R.string.st_car_header_space_needs)),
                 )
             }
         }

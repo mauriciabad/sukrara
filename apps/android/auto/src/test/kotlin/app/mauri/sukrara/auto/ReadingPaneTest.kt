@@ -22,6 +22,9 @@ import app.mauri.sukrara.core.model.TrendFrom
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.graph.stats.toPoint
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -61,6 +64,44 @@ class ReadingPaneTest {
     }
 
     @Before fun init() = RoundedFont.init(app)
+
+    @Test fun aColdStartHasNoMissingReadingMessageOrOldValue() {
+        for (api in 5..7) {
+            val template = loadingTemplate(api)
+            assertTrue(template.pane.isLoading)
+            assertTrue(template.pane.rows.isEmpty())
+            assertNull(template.pane.image)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun onlyStartupCanWaitForAConnectionAndItHasOneDeadline() =
+        runTest {
+            val first = FirstFrame()
+            val base = scene()
+            val disconnected = base.copy(connected = false)
+            var timeouts = 0
+            assertTrue(first.loading)
+            first.start(this) { timeouts++ }
+            assertTrue(first.pending(disconnected))
+            assertTrue(first.pending(base.copy(glucose = GlucoseState.Initial)))
+            assertFalse(first.pending(disconnected.copy(choices = CarChoices(screen = false))))
+            assertFalse(first.pending(base.copy(glucose = base.glucose.copy(latest = null))))
+            advanceTimeBy(3001)
+            assertTrue(first.pending(disconnected))
+            assertFalse(first.pending(base))
+            first.finish()
+            assertFalse(first.pending(disconnected))
+            assertNull(disconnected.toPane(app, now).image)
+            advanceTimeBy(6000)
+            assertEquals(0, timeouts)
+            first.start(this) { timeouts++ }
+            advanceTimeBy(5001)
+            assertEquals(1, timeouts)
+            assertFalse(first.loading)
+            assertFalse(first.pending(disconnected))
+        }
 
     @Test fun noMusicNoAccessAndRepeatedRefreshes() {
         val base = scene()

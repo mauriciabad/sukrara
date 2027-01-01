@@ -120,6 +120,65 @@ class CarPaneTest {
         }
     }
 
+    private fun measure(
+        choices: CarChoices,
+        inset: Rect,
+        width: Int = inset.right,
+        height: Int = inset.bottom,
+    ): CardLayout {
+        var layout: CardLayout? = null
+        val config = GraphConfig(slots = listOf(RingSpec(3600), RingSpec(7200), RingSpec(14400)))
+        val old = GlucoseCard.observer
+        GlucoseCard.observer = { layout = it }
+        try {
+            val picture = choices.fullAreaImage(live, config, width, height, false, inset)
+            picture.recycle()
+            return checkNotNull(layout)
+        } finally {
+            GlucoseCard.observer = old
+        }
+    }
+
+    @Test fun cornerPaddingReclaimsTheStripButLeavesThePlotWide() {
+        for (inset in listOf(Rect(0, 130, 1155, 954), Rect(0, 130, 615, 984), Rect(0, 156, 1690, 910), Rect(0, 80, 1100, 400))) {
+            for (large in listOf(false, true)) {
+                val choices = CarChoices(large = large)
+                val before = measure(choices.copy(useHeaderSpace = false), inset)
+                val after = measure(choices, inset)
+                val button = RectF((inset.right - inset.top).toFloat(), 0f, inset.right.toFloat(), inset.top.toFloat())
+
+                fun CardLayout.box(id: String) = checkNotNull(first(id)?.box)
+                assertTrue(before.box("time.text").top >= inset.top)
+                assertTrue("unclaimed header $inset large=$large", after.box("time.text").top < inset.top)
+                for (id in listOf("time.text", "value.number", "value.trend", "slot", "mini", "chart.plot")) {
+                    for (e in after.all(id)) {
+                        val box = checkNotNull(e.box)
+                        assertFalse("$id $box overlaps $button", RectF.intersects(box, button))
+                    }
+                }
+                val plot = if (large) "mini" else "chart.plot"
+                assertTrue("$inset $plot", after.box(plot).width() >= before.box(plot).width() - 1f)
+                if (!large) {
+                    assertEquals("$inset metrics", before.all("slot").size, after.all("slot").size)
+                    if (inset.right == 1690) assertEquals(3, after.all("slot").size)
+                    if (after.first("slots") != null) {
+                        assertTrue(after.box("slots").right <= button.left)
+                        assertTrue(after.box("chart.plot").right > after.box("slots").right)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun neverExtendIntoSideBottomOrDeepHostOverlays() {
+        val choices = CarChoices()
+        for (inset in listOf(Rect(16, 130, 1155, 954), Rect(0, 130, 1135, 954), Rect(0, 130, 1155, 920), Rect(0, 390, 1155, 954))) {
+            val after = measure(choices, inset, 1155, 954)
+            assertEquals(0f, after.style.headerRightPaddingPx, 0f)
+            assertTrue(checkNotNull(after.first("time.text")?.box).top >= inset.top)
+        }
+    }
+
     @Test fun theNumberSurvivesNarrowWideAndOffsetPanes() {
         val sizes = listOf(Rect(0, 130, 615, 984), Rect(0, 80, 1100, 400), Rect(91, 47, 591, 487))
         val values = mapOf("very-low" to "48", "stacked" to "288", "mmol" to "10.4", "lo" to "LO", "hi" to "HI")

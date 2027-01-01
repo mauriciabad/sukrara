@@ -132,7 +132,9 @@ object GlucoseCard {
         // a graph-only card without its chart: the value's face alone (a graph card has no slots or badge)
         if (noChart && !st.value) value.draw(cv, chart, null, null)
         if (st.value && part != CardPart.GRAPH) {
-            val box = RectF(0f, 0f, valueRight, if (sideBySide) h else headerH)
+            // The low layout already puts the chart to the right of the value.
+            val padding = if (sideBySide) 0f else st.headerRightPaddingPx.coerceIn(0f, w / 2)
+            val box = RectF(0f, 0f, valueRight - padding, if (sideBySide) h else headerH)
             val slotsW =
                 if (sideBySide ||
                     wordsAlone ||

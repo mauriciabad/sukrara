@@ -233,6 +233,8 @@ data class CardStyle(
     val pumpScale: PumpScale = PumpScale(),
     /** Her names for the modes (`pump.modeNames`): a slot shows hers instead of her system's word. */
     val pumpModeNames: Map<app.mauri.sukrara.core.model.pump.OverrideKind, String> = emptyMap(),
+    /** Reserve the right end of the value and metrics row in canvas pixels. The plot keeps its full width. */
+    val headerRightPaddingPx: Float = 0f,
 ) {
     /** The card's metrics by rank for its [pump]: the person's, or the defaults by the pump ([byPump]). */
     fun metrics(pump: PumpCard?): List<RingSpec> =

@@ -33,6 +33,7 @@ class CarSettingsTest {
     @Test fun `the defaults are the schema's`() {
         assertEquals(default("car.screen"), "${CarSettings.Screen.default}")
         assertEquals(default("car.fullArea"), "${CarSettings.FullArea.default}")
+        assertEquals(default("car.useHeaderSpace"), "${CarSettings.UseHeaderSpace.default}")
         assertEquals(default("car.large"), "${CarSettings.Large.default}")
         assertEquals(default("car.on"), "${CarSettings.On.default}")
         assertEquals(default("car.look"), CarSettings.Look.default)
@@ -68,7 +69,9 @@ class CarSettingsTest {
             settings.set(CarSettings.Screen, false)
             settings.set(CarSettings.FullArea, false)
             settings.set(CarSettings.Large, true)
+            settings.set(CarSettings.UseHeaderSpace, false)
             val choices = CarSettings.choices(settings).first()
+            assertEquals(false, choices.useHeaderSpace)
             assertEquals(false, choices.screen)
             assertEquals(false, choices.fullArea)
             assertEquals(true, choices.on)

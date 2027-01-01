@@ -189,8 +189,9 @@ class SettingsTransferTest {
             val target = setup(backgroundScope, "b")
             source.repo.set(CarSettings.FullArea, false)
             source.repo.set(CarSettings.Large, true)
-            assertEquals(ImportResult.Done(2), target.transfer.import(source.transfer.export()))
-            assertEquals(CarChoices(fullArea = false, large = true), CarSettings.choices(target.repo).first())
+            source.repo.set(CarSettings.UseHeaderSpace, false)
+            assertEquals(ImportResult.Done(3), target.transfer.import(source.transfer.export()))
+            assertEquals(CarChoices(fullArea = false, large = true, useHeaderSpace = false), CarSettings.choices(target.repo).first())
             target.transfer.reset()
             assertEquals(CarChoices(fullArea = true), CarSettings.choices(target.repo).first())
         }
@@ -293,7 +294,7 @@ class SettingsTransferTest {
             """
             alerts bool: separateAlerts
             alerts text: alerts
-            car bool: carAxisLabels carFullArea carLarge carOn carOwnCard carScreen
+            car bool: carAxisLabels carFullArea carLarge carOn carOwnCard carScreen carUseHeaderSpace
             car text: carLook carMetrics carSize
             graph bool: battery columnCrown iob lastTreatment pumpAutoSet pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
                 reservoir ringMarks sensorTime setTime side

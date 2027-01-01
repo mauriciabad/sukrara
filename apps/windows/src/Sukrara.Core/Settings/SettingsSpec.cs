@@ -428,6 +428,7 @@ public static class SettingsSpec
         new("lock.treatmentTime", "number", "lockTreatmentTime", false, null, "lock:lockTreatmentTime", "", "", null, []),
         new("car.screen", "bool", null, false, null, "car:carScreen", "", "", null, []),
         new("car.fullArea", "bool", null, false, null, "car:carFullArea", "", "", null, []),
+        new("car.useHeaderSpace", "bool", null, false, null, "car:carUseHeaderSpace", "", "", null, []),
         new("car.large", "bool", null, false, null, "car:carLarge", "", "", null, []),
         new("car.on", "bool", null, false, null, "car:carOn", "", "", null, []),
         new("car.look", "enum", null, false, null, "car:carLook", "", "", null, []),
