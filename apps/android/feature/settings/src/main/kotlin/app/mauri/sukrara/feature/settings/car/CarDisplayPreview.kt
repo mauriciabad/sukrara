@@ -68,8 +68,8 @@ internal fun CarDisplayPreview(
     val layout = CarChoices(screen = true, large = choices.large, useHeaderSpace = choices.useHeaderSpace)
     val full =
         remember(model, config, layout, dark, resources) {
-            // The persistent action occupies the host's top 130 pixels, including its margins.
-            val bitmap = layout.fullAreaImage(model, config, WIDTH, HEIGHT, dark, Rect(0, 130, WIDTH, HEIGHT))
+            // Visible bounds from the host at the preview size, including its outer margin.
+            val bitmap = layout.fullAreaImage(model, config, WIDTH, HEIGHT, dark, Rect(18, 132, WIDTH - 18, HEIGHT - 18))
             val canvas = Canvas(bitmap)
             val action = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF242526.toInt() }
             canvas.drawCircle(1089f, 66f, 48f, action)

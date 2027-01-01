@@ -170,6 +170,26 @@ class CarPaneTest {
         }
     }
 
+    @Test fun theDesktopHostKeepsItsOuterMarginAndOnlyReservesOneCorner() {
+        val visible = Rect(18, 132, 1137, 936)
+        val keepClear = RectF(1023f, 18f, 1137f, 132f)
+        for (large in listOf(false, true)) {
+            val choices = CarChoices(large = large)
+            val layout = measure(choices, visible, 1155, 954)
+            assertEquals(114f, layout.style.headerRightPaddingPx, 0f)
+            assertTrue(checkNotNull(layout.first("time.text")?.box).top in 18f..100f)
+            for (id in listOf("time.text", "value.number", "value.trend", "slot", "mini", "chart.plot")) {
+                for (e in layout.all(id)) {
+                    val box = checkNotNull(e.box)
+                    assertTrue(RectF(18f, 18f, 1137f, 936f).contains(box))
+                    assertFalse("$id obscured by the action", RectF.intersects(box, keepClear))
+                }
+            }
+            val old = measure(choices.copy(useHeaderSpace = false), visible, 1155, 954)
+            assertTrue(checkNotNull(old.first("time.text")?.box).top >= visible.top)
+        }
+    }
+
     @Test fun neverExtendIntoSideBottomOrDeepHostOverlays() {
         val choices = CarChoices()
         for (inset in listOf(Rect(16, 130, 1155, 954), Rect(0, 130, 1135, 954), Rect(0, 130, 1155, 920), Rect(0, 390, 1155, 954))) {

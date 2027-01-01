@@ -60,18 +60,20 @@ fun CarChoices.fullAreaImage(
     // The host can report a sliver of the pane while it changes the layout. Never offer a partial number.
     if (visible.width() < 64 || visible.height() < 64) return picture
     val canvas = Canvas(picture)
-    // A single round action can reserve a full-width strip. Use its measured depth for both
-    // dimensions of the corner. Keep the host rectangle for notices, offsets and larger overlays.
+    // The host can report one uniform outer margin plus a strip for the corner button.
+    // Preserve the margin. A different shape can signal a sidebar, a banner or another overlay.
+    val margin = visible.left
+    val strip = visible.top - margin
     val corner =
-        if (useHeaderSpace && visible.left == 0 && visible.right == width && visible.bottom == height &&
-            visible.top in 1..min(width / 4, height / 3) && model.autoText(config).current
+        if (useHeaderSpace && width - visible.right == margin && height - visible.bottom == margin &&
+            strip in 1..min(visible.width() / 4, (visible.bottom - margin) / 3) && model.autoText(config).current
         ) {
-            visible.top
+            strip
         } else {
             0
         }
     canvas.clipRect(visible.left, visible.top - corner, visible.right, visible.bottom)
-    if (corner > 0) canvas.clipOutRect(width - corner, 0, width, corner)
+    if (corner > 0) canvas.clipOutRect(visible.right - corner, margin, visible.right, visible.top)
     val layout = CarPane(canvas, RectF(visible), model, config, palette, large, corner.toFloat()).draw()
     GlucoseCard.observer?.invoke(layout)
     return picture
