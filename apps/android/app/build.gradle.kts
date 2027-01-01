@@ -21,7 +21,11 @@ val features = groovy.json.JsonSlurper().parseText(editions.get()) as Map<*, *>
 dependencies {
     for ((flavor, channel) in listOf("full" to "github", "play" to "play")) {
         fun value(key: String) = checkNotNull((features[key] as Map<*, *>)[channel])
-        if (value("launcher") == true) add("${flavor}Implementation", project(":auto"))
+        val launcher = value("launcher") == true
+        val surface = value("fullArea") == true
+        require(!surface || launcher) { "Full area needs the Android Auto launcher in $channel" }
+        if (launcher) add("${flavor}Implementation", project(":auto"))
+        android.productFlavors.getByName(flavor).missingDimensionStrategy("carDisplay", if (surface) "full" else "compact")
         if (value("updates") == "inApp") add("${flavor}Implementation", project(":update"))
     }
     implementation(project(":core:model"))

@@ -153,7 +153,6 @@ for declaration in androidx.car.app.ACCESS_SURFACE androidx.car.app.NAVIGATION_T
   found=0
   if printf '%s\n' "$manifest" | grep -qF "\"$declaration\""; then found=1; fi
   [ "$found" = "$full_area" ] || bad "Android Auto permission differs from editions.json: $declaration"
-  [ "$play" = 0 ] || [ "$found" = 0 ] || bad "Full area permission leaked into Play: $declaration"
 done
 for declaration in app.mauri.sukrara.auto.GlucoseCarService com.google.android.gms.car.application androidx.car.app.category.IOT; do
   found=0

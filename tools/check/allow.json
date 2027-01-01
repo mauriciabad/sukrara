@@ -423,8 +423,8 @@
     "android.permission.ACCESS_NOTIFICATION_POLICY": "Do Not Disturb access: alarm-level alerts override a mode that silences alarms (:monitor)",
     "android.permission.VIBRATE": "alert and pen-read haptics (:monitor, :pen)",
     "android.permission.WAKE_LOCK": "androidx.work (the pen sync worker, the updater's workers); an alert that Android didn't sound: the phone stays awake for the seconds until Sukrara has (#372; :monitor AndroidRingPhone); an alert on its way to a Pebble (#423; :integrations StayAwake)",
-    "androidx.car.app.ACCESS_SURFACE": "draw the glucose on the GitHub version's full centre display (#420)",
-    "androidx.car.app.NAVIGATION_TEMPLATES": "the surface template for the GitHub version's full centre display (#420), without routes or guidance",
+    "androidx.car.app.ACCESS_SURFACE": "draw the glucose on the full centre display (#420)",
+    "androidx.car.app.NAVIGATION_TEMPLATES": "the surface template for the full centre display (#420), without routes or guidance",
     "android.permission.REQUEST_INSTALL_PACKAGES": "the GitHub version installs its own checked update with PackageInstaller (#188; :update, the full flavor only: play_permissions removes it)",
     "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION": "Install updates automatically (opt-in): Android 12+ skips its prompt only for an installer declaring it (#188; :update, the full flavor only: play_permissions removes it)",
     "android.permission.READ_CALENDAR": "sensor end in the calendar, opt-in (:monitor SensorCalendar)",
@@ -441,8 +441,6 @@
   "play_permissions": {
     "_why": "The Play build declares `permissions` without the GitHub version's updater (#188: Play brings the updates and its policy forbids an app updating itself). Since the owner's decision of 2026-11-11 (#142) it keeps USE_EXACT_ALARM (with Play's exact-alarm declaration) and the System UI module's SYSTEMUI_STATE. Play approved both with 0.14.5 (2026-11-16).",
     "remove": {
-      "androidx.car.app.ACCESS_SURFACE": "the Play build uses only the compact Android Auto template",
-      "androidx.car.app.NAVIGATION_TEMPLATES": "the Play build uses only the compact Android Auto template",
       "android.permission.REQUEST_INSTALL_PACKAGES": "no updater in the Play build: :update is a full-flavor dependency only",
       "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION": "no updater in the Play build: :update is a full-flavor dependency only"
     },

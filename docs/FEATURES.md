@@ -5723,7 +5723,8 @@ follower, with or without a pump.
   address, the ground is dark.
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
   the choices are this phone's own, never mirrored):
-  - *Full area* is the GitHub default. *Compact* works in either edition and is the only choice on Google Play.
+  - *Full area* is the default in builds with the renderer. Both editions in this revision include it. Earlier Play builds through 0.32.0 with a launcher used *Compact*. An explicit choice survives updates. A missing or stalled surface requests *Compact* after six seconds. A rejected app cannot switch layouts.
+  - *Missing from the car?* in the GitHub build opens the [launcher guide](android-auto-setup.md) even with sharing off. Return with Back. It changes no phone permissions, update settings or car choices.
   - *Glucose in the Android Auto app* starts on. *Large number* switches from the graph with metrics to the number with a mini graph.
   - *Glucose on the music cover* has its own switch and preview. Its controls wait for that switch.
   - *Notification access* (below) and *Music in the car*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play

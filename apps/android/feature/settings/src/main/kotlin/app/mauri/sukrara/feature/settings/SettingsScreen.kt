@@ -1003,6 +1003,12 @@ private fun SettingsPages(
                         setOwnCard = vm::setOwnCard,
                         openAccess = access.go,
                         getAndroidAuto = context::getAndroidAuto,
+                        launcherHelp =
+                            if (deps.distribution == Distribution.GitHub) {
+                                { context.openUrl(ProjectLinks.CAR_SETUP) }
+                            } else {
+                                null
+                            },
                         openMetrics = { navigate(SettingsRoute.Metrics) },
                         openGraph = { navigate(SettingsRoute.Graph) },
                     ),

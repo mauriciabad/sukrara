@@ -40,14 +40,36 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 
 internal fun fullArea(context: CarContext, fallback: () -> Unit): Area? {
-    val area = CentreScreen(context, fallback)
+    var area: CentreScreen? = null
     return try {
-        area.open()
-        area
+        CentreScreen(context, fallback).also {
+            area = it
+            it.open()
+        }
     } catch (e: RuntimeException) {
-        area.close()
+        area?.close()
         fallback()
         null
+    }
+}
+
+/** A visible rectangle alone proves nothing. Bound the wait for each actual post, including after a resize. */
+internal class FrameDeadline(private val scope: CoroutineScope, private val fallback: () -> Unit) {
+    private var waiting: Job? = null
+
+    fun awaitPost() {
+        // Repeated callbacks from a stuck host must not keep pushing the deadline back.
+        if (waiting?.isActive == true) return
+        waiting =
+            scope.launch {
+                delay(6000)
+                fallback()
+            }
+    }
+
+    fun posted() {
+        waiting?.cancel()
+        waiting = null
     }
 }
 
@@ -57,7 +79,7 @@ private class CentreScreen(
     private val fallback: () -> Unit,
 ) : Area, SurfaceCallback {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var waiting: Job? = null
+    private val deadline = FrameDeadline(scope, fallback)
     private var drawing: Job? = null
     private var target: SurfaceContainer? = null
     private var visible: Rect? = null
@@ -91,17 +113,8 @@ private class CentreScreen(
             ).build()
 
     fun open() {
-        awaitSurface()
+        deadline.awaitPost()
         manager.setSurfaceCallback(this)
-    }
-
-    private fun awaitSurface() {
-        if (waiting?.isActive == true) return
-        waiting =
-            scope.launch {
-                delay(6000)
-                fallback()
-            }
     }
 
     override fun refresh() = draw()
@@ -119,7 +132,7 @@ private class CentreScreen(
         val surface = surfaceContainer.surface
         if (target?.surface !== surface) release()
         target = surfaceContainer
-        awaitSurface()
+        deadline.awaitPost()
         draw()
     }
 
@@ -129,38 +142,44 @@ private class CentreScreen(
     }
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+        // The host may pass a different Java wrapper for the same surface.
         if (surfaceContainer.surface !== target?.surface) surfaceContainer.surface?.release()
         release()
-        if (!closed) awaitSurface()
+        if (!closed) deadline.awaitPost()
     }
 
     private fun draw() {
+        if (closed) return
+        deadline.awaitPost()
         drawing?.cancel()
         val dest = target ?: return
         val surface = dest.surface ?: return
         val (scene, pane) = frame ?: return
         val width = dest.width
         val height = dest.height
-        if (width <= 0 || height <= 0 || !surface.isValid) return awaitSurface()
+        if (width <= 0 || height <= 0 || !surface.isValid) return
         val inset = visibleRegion(width, height, visible)
-        if (inset == null) awaitSurface() else waiting?.cancel()
         drawing =
             scope.launch {
                 try {
                     val dark = context.isDarkMode
-                    withContext(painter) {
-                        if (inset == null) return@withContext surface.post(null)
-                        if (pane.model == null) surface.post(null)
-                        val bitmap =
-                            pane.model?.let {
-                                scene.choices.fullAreaImage(it, scene.config, width, height, dark, inset)
-                            } ?: notice(pane.text, width, height, dark, inset)
-                        ensureActive()
-                        surface.post(bitmap, pane)
-                    }
+                    val posted =
+                        withContext(painter) {
+                            if (inset == null) return@withContext surface.post(null)
+                            if (pane.model == null) surface.post(null)
+                            val bitmap =
+                                pane.model?.let {
+                                    scene.choices.fullAreaImage(it, scene.config, width, height, dark, inset)
+                                } ?: notice(pane.text, width, height, dark, inset)
+                            ensureActive()
+                            surface.post(bitmap, pane)
+                        }
+                    ensureActive()
+                    if (posted && target === dest) deadline.posted()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
+                    ensureActive()
                     Survived.report("Android Auto surface", e)
                     fallback()
                 }
@@ -207,7 +226,7 @@ internal fun visibleRegion(width: Int, height: Int, visible: Rect?): Rect? {
 private val painter = Dispatchers.IO.limitedParallelism(1)
 
 /** A canvas holds the producer connection until its Surface is released. Let it go after every post. */
-private suspend fun Surface.post(bitmap: Bitmap?, pane: ReadingPane? = null) {
+private suspend fun Surface.post(bitmap: Bitmap?, pane: ReadingPane? = null): Boolean {
     val parcel = Parcel.obtain()
     val writer =
         try {
@@ -223,7 +242,9 @@ private suspend fun Surface.post(bitmap: Bitmap?, pane: ReadingPane? = null) {
             canvas.drawColor(Color.BLACK)
             if (bitmap != null && currentCoroutineContext().isActive && pane?.validAt(Instant.now().epochSecond) == true) {
                 canvas.drawBitmap(bitmap, null, Rect(0, 0, canvas.width, canvas.height), null)
+                return true
             }
+            return false
         } finally {
             writer.unlockCanvasAndPost(canvas)
         }

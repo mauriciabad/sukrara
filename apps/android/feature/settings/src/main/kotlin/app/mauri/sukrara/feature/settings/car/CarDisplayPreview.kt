@@ -107,7 +107,7 @@ internal fun CarDisplayPreview(
                 },
             ),
         selected = selected,
-        // Tapping the already selected Compact option in Play must not overwrite the GitHub preference.
+        // A Compact-only build must preserve an existing Full area preference.
         onSelect = { if (it != selected && supportsFullArea) onSelect(it == 0) },
         pictureHeight = null,
         perRow = 1,

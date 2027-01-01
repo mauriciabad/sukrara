@@ -15,6 +15,30 @@ import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseRange
 import kotlin.math.min
 
+// VD-1 requires 4.5:1. Keep headroom for video colour conversion and the translucent graph band.
+// The phone, music cover and widget palettes are independent of this host.
+private val carDay =
+    GraphPalette.LIGHT.copy(
+        inkSoft = 0xFF515158.toInt(),
+        veryLow = 0xFF8C1308.toInt(),
+        low = 0xFFB21717.toInt(),
+        tight = 0xFF006B30.toInt(),
+        target = 0xFF456700.toInt(),
+        high = 0xFF8C5100.toInt(),
+        veryHigh = 0xFFA33000.toInt(),
+        extremelyHigh = 0xFF8C177C.toInt(),
+    )
+private val carNight =
+    GraphPalette.DARK.copy(
+        inkSoft = 0xFFB2B2BC.toInt(),
+        veryLow = 0xFFFF787D.toInt(),
+        low = 0xFFFF9890.toInt(),
+        veryHigh = 0xFFFF9254.toInt(),
+        extremelyHigh = 0xFFF182DB.toInt(),
+    )
+
+internal fun carPanePalette(dark: Boolean) = if (dark) carNight else carDay
+
 /**
  * Android Auto's centre display and its Settings preview. [inset] is the host's visible rectangle in surface pixels.
  * Null gives the whole picture. An empty rectangle or a disabled display clears every pixel, including any old value.
@@ -29,7 +53,7 @@ fun CarChoices.fullAreaImage(
     inset: Rect? = null,
 ): Bitmap {
     val picture = createBitmap(width, height)
-    val palette = GraphPalette.of(dark)
+    val palette = carPanePalette(dark)
     picture.eraseColor(palette.bg)
     val visible = Rect(0, 0, width, height)
     if (!screen || (inset != null && !visible.intersect(inset))) return picture

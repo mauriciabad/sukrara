@@ -6,6 +6,7 @@ package app.mauri.sukrara.graph
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
+import androidx.core.graphics.ColorUtils
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.TreatmentQuiet
@@ -67,11 +68,24 @@ class CarPaneTest {
         }
     }
 
+    @Test fun carTextAndEveryReadingColourHaveContrastInBothThemes() {
+        for (dark in listOf(false, true)) {
+            val p = carPanePalette(dark)
+            val band = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(p.tight, 0x2A), p.bg)
+            val inks = listOf(p.ink, p.inkSoft, p.veryLow, p.low, p.tight, p.target, p.high, p.veryHigh, p.extremelyHigh)
+            for (colour in inks) {
+                val label = "dark=$dark colour=" + colour.toUInt().toString(16)
+                assertTrue(label, StatusInk.contrast(colour, p.bg) >= 6.0)
+                assertTrue(label, StatusInk.contrast(colour, band) >= 4.5)
+            }
+        }
+    }
+
     @Test fun centreUsesThePaneInBothThemes() {
         for (large in listOf(false, true)) {
             for (dark in listOf(false, true)) {
                 draw(large, dark = dark) { image, layout ->
-                    val palette = GraphPalette.of(dark)
+                    val palette = carPanePalette(dark)
                     val number = checkNotNull(layout.first("value.number"))
                     assertEquals("118", number.info)
                     val height = checkNotNull(number.box).height()

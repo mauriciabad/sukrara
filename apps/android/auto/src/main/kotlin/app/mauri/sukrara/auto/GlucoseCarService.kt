@@ -72,7 +72,7 @@ internal fun ReadingPane.template(title: String, api: Int = 7): PaneTemplate {
     return template.build()
 }
 
-/** Optional centre-screen output. Play never registers a surface. */
+/** Optional centre-screen output. A Compact-only build never registers a surface. */
 internal interface Area {
     val template: Template
 
@@ -136,7 +136,8 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
     fun refresh() {
         if (running == null) return
         val current = area
-        if (current != null) current.refresh() else start()
+        // Refresh the pane without retrying a rejected surface on every theme change.
+        if (current != null) current.refresh() else runCatching { invalidate() }.onFailure { Survived.report("Android Auto refresh", it) }
     }
 
     private fun start() {

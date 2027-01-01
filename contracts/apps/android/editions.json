@@ -1,6 +1,6 @@
 {
   "launcher": { "github": true, "play": true, "en": "Android Auto app included", "es": "App de Android Auto incluida" },
-  "fullArea": { "github": true, "play": false, "en": "Full area in Android Auto", "es": "Área completa en Android Auto" },
+  "fullArea": { "github": true, "play": true, "en": "Full area in Android Auto", "es": "Área completa en Android Auto" },
   "cover": { "github": true, "play": true, "en": "Glucose on your music’s cover", "es": "Glucosa en la portada de la música" },
   "monitor": { "github": true, "play": true, "en": "Readings, alerts and sharing", "es": "Lecturas, alertas y compartir" },
   "phone": { "github": true, "play": true, "en": "Widgets and status bar", "es": "Widgets y barra de estado" },

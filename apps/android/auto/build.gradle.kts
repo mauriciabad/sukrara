@@ -8,9 +8,10 @@ plugins {
 }
 
 extensions.configure<com.android.build.api.dsl.LibraryExtension> {
-    flavorDimensions += "store"
-    productFlavors.create("full") { dimension = "store" }
-    productFlavors.create("play") { dimension = "store" }
+    // The app chooses the renderer independently of its update channel.
+    flavorDimensions += "carDisplay"
+    productFlavors.create("full") { dimension = "carDisplay" }
+    productFlavors.create("compact") { dimension = "carDisplay" }
 }
 
 dependencies {

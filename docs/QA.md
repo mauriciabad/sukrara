@@ -2700,7 +2700,7 @@ LaunchServices entry (`lsregister -u`).
 
 ## Q40 Android Auto in a real car
 
-**Before releasing a Full area change**, build the GitHub edition from the rendering sources under review.
+**Before releasing a Full area change**, build the edition gaining the renderer from the sources under review. For a shared change, also verify that both editions select the same renderer.
 Use a private directory outside the repo. Use synthetic data with a fresh in-range reading and a full history.
 Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and Sukrara on the right.
 
@@ -2710,7 +2710,7 @@ Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and
 3. Run `python3 -B tools/check/car_display.py --review "$DIR"`. It checks digit size, graph coverage,
    theme and host context. Compare all four with the approved reference. Check for movement, unreadable labels,
    overlap, wasted space, cropped units and clipping when the host controls appear or disappear. Compare Compact
-   with the Full area view at the same scale. Check the phone previews and that Play lacks the two surface permissions.
+   with the Full area view at the same scale. Check the phone previews. Verify both surface permissions against the selected renderer in both APKs. The Play build must still exclude the updater and its permissions.
 4. Show the owner the complete captures and report limitations. Obtain explicit approval of these images before
    publishing. Record only an actual approval against the returned review ID as described in the checker's help.
    Set `SUKRARA_CAR_REVIEW="$DIR"` for the release. A changed image or renderer needs a fresh review.

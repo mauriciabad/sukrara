@@ -497,6 +497,36 @@ class AppStoreVersionTest(unittest.TestCase):
 
 
 class PlayTest(unittest.TestCase):
+    def test_play_only_touches_production_and_checks_the_bundle_on_resume(self):
+        for state in ("new", "uploaded", "published", "mismatch", "published mismatch"):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as root:
+                rel = release.Release({"android": "9.20.0"}, False, apps=APPS)
+                code = release.version_code("9.20.0")
+                path = os.path.join(root, "store.aab")
+                with open(path, "wb") as file:
+                    file.write(b"reviewed artifact")
+                bundle = {"versionCode": code, "sha256": release.sha256(path)}
+                store = mock.Mock()
+                store.bundles.return_value = [] if state == "new" else [
+                    dict(bundle, sha256="different") if "mismatch" in state else bundle]
+                store.upload_bundle.return_value = bundle
+                published = {"releases": [{"name": "9.20.0", "versionCodes": [str(code)], "status": "completed"}]}
+                store.track.side_effect = [published if state.startswith("published") else {}, published]
+                with mock.patch.object(stores, "Play", return_value=store), mock.patch.object(rel, "path", return_value=path), \
+                        mock.patch.object(release, "read_play_notes", return_value={"en-US": "Glucose", "es-ES": "Glucosa"}), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    if "mismatch" in state:
+                        with self.assertRaisesRegex(release.Stop, "sha256"):
+                            rel.play()
+                    else:
+                        rel.play()
+                self.assertEqual(store.upload_bundle.call_count, int(state == "new"))
+                self.assertEqual(store.update_track.call_count, int(state in ("new", "uploaded")))
+                self.assertEqual(store.commit.call_count, store.update_track.call_count)
+                self.assertTrue(all(call.args[1] == "production" for call in store.track.call_args_list))
+                for call in store.update_track.call_args_list:
+                    self.assertEqual(call.args[1]["track"], "production")
+
     def test_track_body(self):
         body = stores.play_track_body("internal", "0.14.0", 14000, {"es-ES": "Cosas.", "en-US": "Things."})
         self.assertEqual(body, {"track": "internal", "releases": [{
@@ -932,7 +962,9 @@ class CarReviewTest(unittest.TestCase):
         self.assertEqual(diff[:6], ["git", "diff", "--name-only", "v9.19.0", "HEAD", "--"])
         self.assertIn("apps/android/auto/src/full", diff)
         self.assertIn(release.car_display.GRAPH + "CarPane.kt", diff)
-        self.assertNotIn("apps/android/auto/src/play", diff)
+        self.assertIn("contracts/apps/android/editions.json", diff)
+        self.assertIn("apps/android/app/build.gradle.kts", diff)
+        self.assertNotIn("apps/android/auto/src/compact", diff)
         with mock.patch.object(rel, "sh", side_effect=[tags, "CarPane.kt"]), mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(release.Stop, "SUKRARA_CAR_REVIEW"):
                 rel.car_review()
@@ -950,7 +982,8 @@ class CarReviewTest(unittest.TestCase):
         sh.assert_not_called()
 
     def test_cannot_skip_review_by_resuming(self):
-        for args in ([], ["--from", "gate"], ["--from", "github"]):
+        for args in ([], ["--from", "gate"], ["--from", "github"], ["--from", "play"],
+                     ["--from", "garmin", "--skip", "garmin"]):
             ran = []
             fakes = {method: (lambda step: lambda rel: ran.append(step))(name)
                      for name, method in release.STEP_METHODS.items()}
@@ -981,8 +1014,9 @@ class UntilTest(unittest.TestCase):
     def test_without_it_every_step(self):
         self.assertEqual(self.ran("android", "--from", "gate"), ["car review"] + release.STEPS[2:])
 
-    def test_play_has_no_full_area(self):
-        self.assertEqual(self.ran("android", "--from", "play", "--until", "play"), ["play"])
+    def test_play_resume_checks_full_area(self):
+        self.assertEqual(self.ran("android", "--from", "play", "--until", "play"), ["car review", "play"])
+        self.assertEqual(self.ran("android", "--from", "play", "--until", "play", "--skip", "play"), [])
 
     def test_a_step_before_the_start_is_refused(self):
         with self.assertRaises(SystemExit):

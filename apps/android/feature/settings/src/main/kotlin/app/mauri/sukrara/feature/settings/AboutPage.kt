@@ -49,6 +49,7 @@ object ProjectLinks {
     const val REPO_URL = "https://github.com/mauriciabad/sukrara"
     const val RELEASES_URL = "$REPO_URL/releases"
     const val ISSUES_URL = "$REPO_URL/issues"
+    const val CAR_SETUP = "$REPO_URL/blob/main/docs/android-auto-setup.md"
 }
 
 /**

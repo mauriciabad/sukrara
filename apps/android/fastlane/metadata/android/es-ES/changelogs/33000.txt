@@ -1,0 +1,2 @@
+• Área completa utiliza el espacio que Android Auto da a Sukrara para mostrar la glucosa, la flecha, la hora de la lectura y la gráfica. Toca la gota para cambiar a Número grande. Ambas vistas son de solo lectura.
+• Elige Compacta en Ajustes › Android Auto si tu coche lo necesita. La app puede pasar a Compacta si no consigue dibujar la imagen. Las alertas siguen en el móvil.
