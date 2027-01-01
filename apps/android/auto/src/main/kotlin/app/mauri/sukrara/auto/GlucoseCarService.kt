@@ -125,12 +125,17 @@ internal class FirstFrame {
     fun pending(scene: CarScene): Boolean {
         if ((!loading && !delayed) || !scene.choices.screen) return false
         val g = scene.glucose
-        if (g.service is ServiceState.Stopped || g.sensor is SensorState.WarmingUp || g.sensor is SensorState.Ended) return false
+        if (g.service is ServiceState.Stopped || g.source is SourceStatus.Interrupted) return false
+        when (g.sensor) {
+            is SensorState.WarmingUp, SensorState.Ended -> return false
+            SensorState.BluetoothOff, SensorState.CoreMissing, is SensorState.ActionNeeded -> return false
+            SensorState.None, is SensorState.Active, is SensorState.PastEnd -> Unit
+        }
         if (g.link?.revoked == true || g.link?.update != null || g.clockBehind != null) return false
         if (!scene.connected || g == GlucoseState.Initial) return true
         // At cold start, persisted source metadata arrives before the monitoring service attaches.
         val spec = g.spec ?: return false
-        if (g.monitoringStartedAt == null || g.source is SourceStatus.Interrupted) return false
+        if (g.monitoringStartedAt == null) return false
         if (g.service == ServiceState.NotRunning) return true
         // A follower can receive a reading without starting a local sensor.
         return !spec.stream && (g.source == SourceStatus.NotStarted || (g.source == SourceStatus.Connecting && g.latest == null))

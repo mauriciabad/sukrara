@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingTrend
+import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
@@ -125,6 +126,9 @@ class ReadingPaneTest {
         assertFalse(pending(restored.copy(monitoringStartedAt = null)))
         assertFalse(pending(starting.copy(sensor = SensorState.WarmingUp(now.plusSeconds(60)))))
         assertFalse(pending(starting.copy(sensor = SensorState.Ended)))
+        assertFalse(pending(starting.copy(sensor = SensorState.ActionNeeded(SensorAction.PairAgain))))
+        assertFalse(pending(starting.copy(sensor = SensorState.CoreMissing)))
+        assertFalse(pending(starting.copy(sensor = SensorState.BluetoothOff, source = SourceStatus.Connecting, latest = null)))
         assertFalse(pending(starting.copy(source = SourceStatus.Interrupted(now))))
         val stream = starting.copy(spec = SourceSpec.TheirSukrara, link = LinkState(null, now, active = true))
         assertFalse(pending(stream))
