@@ -23,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone
 
 /** The goldens of Settings › Android Auto (#366): a pen user's, a pump user's with the whole cover, and a look that waits. */
 @RunWith(RobolectricTestRunner::class)
@@ -31,12 +32,17 @@ import org.robolectric.annotation.GraphicsMode
 class CarPageGoldenTest {
     @get:Rule val compose = createComposeRule()
 
+    private val savedZone = TimeZone.getDefault()
+
     @Before fun ready() {
+        // The example has a fixed timestamp. Render its time and graph ticks identically on every runner.
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         ClockText.hour24Source = { true }
         RoundedFont.init(RuntimeEnvironment.getApplication())
     }
 
     @After fun clockBack() {
+        TimeZone.setDefault(savedZone)
         ClockText.hour24Source = null
     }
 
