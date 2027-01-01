@@ -83,6 +83,7 @@ private class CentreScreen(
     private var drawing: Job? = null
     private var target: SurfaceContainer? = null
     private var visible: Rect? = null
+    private var stable: Rect? = null
     private var frame: Pair<CarScene, ReadingPane>? = null
     private var closed = false
     private val manager get() = context.getCarService(AppManager::class.java)
@@ -96,7 +97,6 @@ private class CentreScreen(
                     .addAction(
                         Action
                             .Builder()
-                            .setFlags(Action.FLAG_IS_PERSISTENT)
                             .setIcon(CarIcon.Builder(IconCompat.createWithResource(context, R.drawable.auto_drop)).build())
                             .setOnClickListener {
                                 if (frame?.first?.choices?.screen == true) {
@@ -130,7 +130,13 @@ private class CentreScreen(
             return
         }
         val surface = surfaceContainer.surface
-        if (target?.surface !== surface) release()
+        val previous = target
+        if (previous == null || previous.surface !== surface) {
+            release()
+        } else if (previous.width != surfaceContainer.width || previous.height != surfaceContainer.height) {
+            visible = null
+            stable = null
+        }
         target = surfaceContainer
         deadline.awaitPost()
         draw()
@@ -138,6 +144,11 @@ private class CentreScreen(
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         visible = Rect(visibleArea)
+        draw()
+    }
+
+    override fun onStableAreaChanged(stableArea: Rect) {
+        stable = Rect(stableArea)
         draw()
     }
 
@@ -158,7 +169,7 @@ private class CentreScreen(
         val width = dest.width
         val height = dest.height
         if (width <= 0 || height <= 0 || !surface.isValid) return
-        val inset = visibleRegion(width, height, visible)
+        val inset = visibleRegion(width, height, visible, stable)
         drawing =
             scope.launch {
                 try {
@@ -189,6 +200,7 @@ private class CentreScreen(
     private fun release() {
         drawing?.cancel()
         visible = null
+        stable = null
         val previous = target?.surface
         target = null
         // Queued behind any post in progress. Never block the phone's main thread waiting on the car.
@@ -216,10 +228,12 @@ private class CentreScreen(
 }
 
 /** Before the first visible-area callback and during resizes, clear the whole surface. */
-internal fun visibleRegion(width: Int, height: Int, visible: Rect?): Rect? {
+internal fun visibleRegion(width: Int, height: Int, visible: Rect?, stable: Rect? = null): Rect? {
     val region = Rect(0, 0, width, height)
-    if (visible == null || !region.intersect(visible) || region.width() < 64 || region.height() < 64) return null
-    return region
+    if (visible == null || !region.intersect(visible)) return null
+    // Keep the reading still when the drop fades. A new overlay can still shrink the usable area.
+    if (stable != null && !stable.isEmpty && !region.intersect(stable)) return null
+    return region.takeIf { it.width() >= 64 && it.height() >= 64 }
 }
 
 // One writer across host resizes and reconnects. A clear always follows the last frame for its surface.

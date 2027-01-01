@@ -19,6 +19,8 @@ The instrument cluster remains outside this service’s scope (#419).
 
 ### Layout and startup
 
+The host controls [when the drop disappears](https://developers.google.com/cars/design/create-apps/apps-for-drivers/components/action-strip). Tap the card to reveal it and the drop to switch layouts. The renderer intersects the host’s [stable area](https://developer.android.com/training/cars/apps/library/draw-maps#visible-area) with the current visible area so the graph stays still as controls fade. Until the host provides stable bounds, the visible area alone governs the layout. A resize clears the old bounds.
+
 The host can reserve a full-width strip for the single button at the upper right. The renderer puts the timestamp and unit beside it. The next row starts below both the caption and the bottom of the strip, whichever needs more space. That gives the value, arrow, metrics and graph the full width of the card. The same geometry drives the phone preview. There is no spacing preference.
 
 On the Desktop Head Unit the surface measures 1155 × 954 px. Its visible rectangle runs from (18, 132) to (1137, 936). With the previous fixed right padding, the last metric ended 114 px early. Removing the padding alone worked here but clipped a metric or arrow on smaller displays. The layout now uses the reported vertical clearance instead. The tests cover the measured rectangle, a wide three-metric case, narrow and shallow screens, and offset overlays.

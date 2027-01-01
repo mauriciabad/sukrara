@@ -4,7 +4,7 @@
 
 The Android Auto app has one IoT service for a connected glucose sensor. With monitoring active, open Sukrara from the launcher's app list. No music, notification access or root is needed for this view. The optional music cover is separate.
 
-- In **Settings → Android Auto**, choose **Full area** or **Compact**. Full area is the default in builds that include it, unless a choice was already saved. The drop switches the graph and large number layouts. This changes presentation only.
+- In **Settings → Android Auto**, choose **Full area** or **Compact**. Full area is the default in builds that include it, unless a choice was already saved. Tap the card if the drop is hidden. The drop switches the graph and large number layouts. This changes presentation only.
 - The display is read-only. Check the unit, trend and reading time against the phone, then check a new reading. Disable the display and check that the reading clears. With no current data, a message replaces the number. Phone alerts are independent.
 - In the emulator, freeze a synthetic source and check expiry. Never put demo readings in the release app or provide a review account linked to a real person. For a reviewer without a sensor, explain the empty state and supply labelled synthetic demonstration footage separately.
 - A disconnected or frozen host can retain its last picture. The phone cannot erase that picture until communication resumes. A visible icon does not establish that the host will accept the layout.

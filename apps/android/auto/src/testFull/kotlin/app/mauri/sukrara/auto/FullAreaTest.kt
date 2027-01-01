@@ -73,6 +73,28 @@ class FullAreaTest {
         assertEquals(Rect(0, 130, 500, 500), visibleRegion(500, 500, Rect(-10, 130, 550, 525)))
     }
 
+    @Test fun theCardStaysStillWhileTheDropDisappearsAndReturns() {
+        val shown = Rect(18, 132, 1137, 936)
+        val hidden = Rect(18, 18, 1137, 936)
+        for (area in listOf(shown, hidden, shown)) {
+            assertEquals(shown, visibleRegion(1155, 954, area, shown))
+        }
+        assertEquals(Rect(18, 18, 1137, 936), hidden)
+        assertEquals(shown, visibleRegion(1155, 954, shown, Rect()))
+        assertEquals(shown, visibleRegion(1155, 954, shown, null))
+        assertNull(visibleRegion(1155, 954, null, shown))
+        assertNull(visibleRegion(1155, 954, Rect(), shown))
+    }
+
+    @Test fun aStableAreaNeverExpandsTheVisibleRegionOrPermitsAPartialReading() {
+        val stable = Rect(18, 132, 1137, 936)
+        val overlay = Rect(120, 18, 1100, 850)
+        assertEquals(Rect(120, 132, 1100, 850), visibleRegion(1155, 954, overlay, stable))
+        assertEquals(Rect(18, 132, 1137, 936), stable)
+        assertNull(visibleRegion(1155, 954, Rect(0, 0, 1155, 100), stable))
+        assertNull(visibleRegion(1155, 954, Rect(0, 0, 1155, 150), stable))
+    }
+
     @Test fun noticesRespectHostInsetsAndDayNight() {
         val visible = Rect(20, 130, 480, 450)
         for (dark in listOf(false, true)) {
