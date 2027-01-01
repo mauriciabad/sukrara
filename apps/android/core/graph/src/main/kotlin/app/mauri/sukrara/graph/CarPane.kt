@@ -70,6 +70,8 @@ fun CarChoices.fullAreaImage(
 internal fun GraphConfig.carPaneStyle(): CardStyle {
     val panel = appPanelStyle()
     return panel.copy(
+        // Secondary metrics stay legible in the car, even when faded on the phone.
+        rings = panel.rings.map { it.copy(faded = false) },
         badge = false,
         last = null,
         sensorTime = false,

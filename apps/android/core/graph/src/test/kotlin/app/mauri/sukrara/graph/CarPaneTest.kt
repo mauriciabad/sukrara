@@ -81,6 +81,15 @@ class CarPaneTest {
         }
     }
 
+    @Test fun fullAreaKeepsEveryMetricAtFullContrastWithoutChangingThePhone() {
+        val config = GraphConfig()
+        val phone = config.appPanelStyle().rings
+        val car = config.carPaneStyle().rings
+        assertTrue(phone.isNotEmpty())
+        assertEquals(phone.map { it.copy(faded = false) }, car)
+        assertEquals(phone, config.appPanelStyle().rings)
+    }
+
     @Test fun centreUsesThePaneInBothThemes() {
         for (large in listOf(false, true)) {
             for (dark in listOf(false, true)) {

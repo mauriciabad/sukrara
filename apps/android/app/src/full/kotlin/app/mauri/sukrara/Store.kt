@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
  */
 internal object Store {
     val distribution = Distribution.GitHub
+    const val CAR_SETUP = "${ProjectLinks.REPO_URL}/blob/main/docs/android-auto-setup.md"
 
     /** Where a newer Sukrara is, for the page that opens when this one can't (no updater runs there). */
     const val UPDATES_URL = "${ProjectLinks.RELEASES_URL}/latest"

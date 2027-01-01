@@ -137,6 +137,8 @@ if [ $play = 1 ]; then
   else ok "no updater and no install permission (manifest)"; fi
   if unzip -p "$apk" 'classes*.dex' | LC_ALL=C grep -aq 'api.github.com'; then bad "dex contains the GitHub update check's URL"
   else ok "no GitHub update check URL (dex)"; fi
+  if unzip -p "$apk" 'classes*.dex' | LC_ALL=C grep -aqF 'docs/android-auto-setup.md'; then bad "Play includes the file-install setup link"
+  else ok "no file-install setup link (dex)"; fi
 elif printf '%s\n' "$manifest" | grep -q '"app.mauri.sukrara.update.UpdateReceiver"'; then ok "the updater's receiver is in (GitHub build)"
 else bad "no app.mauri.sukrara.update.UpdateReceiver: the GitHub build couldn't finish its own update"; fi
 

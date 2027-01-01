@@ -5704,7 +5704,8 @@ follower, with or without a pump.
 
 - **Open Sukrara** in the Android Auto app list. This centre-screen display starts on. Passengers can see it. It follows
   the phone’s live glucose, unit, trend and reading time. *Full area* fills the space assigned to Sukrara with the
-  reading, graph and metrics. Tap the drop to switch *Large number* on or off. *Compact* shows text. The car can
+  reading, graph and metrics. Secondary metrics keep full contrast in the car even if dimmed on the phone.
+  Tap the drop to switch *Large number* on or off. *Compact* shows text. The car can
   add a small square picture. A stale or unavailable reading clears the number and arrow. Alerts stay on the phone.
   A file install may lack the launcher even when it’s included. Settings › About shows only differences between GitHub and Google Play. One row compares update methods by name and icon. Both tables read
   from [the same data](../contracts/apps/android/editions.json) as the website.

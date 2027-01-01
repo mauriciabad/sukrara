@@ -53,6 +53,7 @@ class SettingsModule(
     /** Which version this is: Google Play or GitHub (About). */
     distribution: Distribution,
     /** The GitHub version's updater (About); returns null in the Google Play build. */
+    carSetup: String?,
     updates: () -> AppUpdates?,
     alertPlayback: AlertPlayback,
     pensAvailable: () -> Boolean = { false },
@@ -119,6 +120,7 @@ class SettingsModule(
             override val appVersion = appVersion
             override val appBuild = appBuild
             override val distribution = distribution
+            override val carSetup = carSetup
             override val updates: AppUpdates? by lazy { updates() }
             override val clock = clock
             override val sensor = sensor
