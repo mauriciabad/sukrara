@@ -104,22 +104,26 @@ internal interface Area {
 internal class FirstFrame {
     var loading = true
         private set
+    var delayed = false
+        private set
     private var timeout: Job? = null
 
     fun start(scope: CoroutineScope, onTimeout: () -> Unit) {
         timeout?.cancel()
         loading = true
+        delayed = false
         timeout =
             scope.launch {
                 // AndroidCarLink can need one three-second retry. Don't wait forever for unlock or an empty flow.
                 delay(5000)
                 loading = false
+                delayed = true
                 onTimeout()
             }
     }
 
     fun pending(scene: CarScene): Boolean {
-        if (!loading || !scene.choices.screen) return false
+        if ((!loading && !delayed) || !scene.choices.screen) return false
         val g = scene.glucose
         if (g.service is ServiceState.Stopped || g.sensor is SensorState.WarmingUp || g.sensor is SensorState.Ended) return false
         if (g.link?.revoked == true || g.link?.update != null || g.clockBehind != null) return false
@@ -136,6 +140,7 @@ internal class FirstFrame {
         timeout?.cancel()
         timeout = null
         loading = false
+        delayed = false
     }
 }
 
@@ -158,7 +163,7 @@ private class SensorScreen(context: CarContext, private val mainDisplay: Boolean
         val current = pane?.takeIf { it.validAt(Instant.now().epochSecond) }
         return (
             current ?: ReadingPane(
-                carContext.getString(R.string.auto_wait),
+                carContext.getString(if (first.delayed) R.string.auto_starting else R.string.auto_wait),
             )
         ).template(carContext.getString(title), carContext.carAppApiLevel)
     }

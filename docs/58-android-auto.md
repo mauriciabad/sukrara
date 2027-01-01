@@ -23,7 +23,7 @@ The display can report an inset across the entire top even when the only control
 
 [Android Auto guarantees visibility inside the reported rectangle](https://developer.android.com/reference/androidx/car/app/SurfaceCallback). The renderer cannot identify every overlay outside it. A side or bottom inset, an unusually deep strip, an empty area or a notice retains conservative bounds. If the car covers any part of the reading, turn the option off to keep the original inset.
 
-Android Auto can request a template before initialization or connection confirmation. The screen starts with the host's [loading pane](https://developer.android.com/reference/androidx/car/app/model/Pane.Builder#setLoading(boolean)). The first completed frame ends loading. A five-second limit starts with the visible session, independently of phone initialization. Losing the connection or changing source after a reading never starts a grace period for the previous value.
+Android Auto can request a template before initialization or connection confirmation. The screen starts with the host's [loading pane](https://developer.android.com/reference/androidx/car/app/model/Pane.Builder#setLoading(boolean)). The first completed frame ends loading. Five seconds after the session starts, a pending initialization gets a waiting message in place of the spinner. A later reading replaces it. Losing the connection or changing source after a reading never starts a grace period for the previous value.
 
 ### Real car evidence
 

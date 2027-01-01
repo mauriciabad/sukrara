@@ -101,6 +101,12 @@ class ReadingPaneTest {
             advanceTimeBy(5001)
             assertEquals(1, timeouts)
             assertFalse(first.loading)
+            assertTrue(first.delayed)
+            assertTrue(first.pending(disconnected))
+            assertTrue(first.pending(base.copy(glucose = base.glucose.copy(service = ServiceState.NotRunning))))
+            assertFalse(first.pending(base))
+            first.finish()
+            assertFalse(first.delayed)
             assertFalse(first.pending(disconnected))
         }
 
