@@ -234,35 +234,12 @@ class CarPageTest {
         row(R.string.st_car_on).assertIsOff()
     }
 
-    @Test fun `Play and GitHub both allow the full graph and compact`() {
+    @Test fun `Play uses Compact without changing the saved GitHub layout`() {
         var edition by mutableStateOf(Distribution.GooglePlay)
-        var full by mutableStateOf(true)
-        val actions = CarActions(setFullArea = { full = it })
-        compose.setContent {
-            SukraraTheme {
-                CarScenes.Page(
-                    CarScenes.ON.copy(choices = CarScenes.ON.choices.copy(fullArea = full)),
-                    actions = actions,
-                    supportsFullArea = androidEditions().available("fullArea", edition),
-                )
-            }
-        }
-        choice(R.string.st_car_full_area).assertIsEnabled().assertIsSelected()
-        choice(R.string.st_car_compact).assertIsEnabled().performClick()
-        choice(R.string.st_car_compact).assertIsSelected()
-        edition = Distribution.GitHub
-        choice(R.string.st_car_compact).assertIsSelected()
-        choice(R.string.st_car_full_area).assertIsEnabled().performClick()
-        edition = Distribution.GooglePlay
-        choice(R.string.st_car_full_area).assertIsEnabled().assertIsSelected()
-    }
-
-    @Test fun `a compact only build leaves the full area preference alone`() {
-        var supported by mutableStateOf(false)
         val actions = CarActions(setFullArea = { error("Switching editions must not write a preference") })
         compose.setContent {
             SukraraTheme {
-                CarScenes.Page(CarScenes.ON, actions = actions, supportsFullArea = supported)
+                CarScenes.Page(CarScenes.ON, actions = actions, supportsFullArea = androidEditions().available("fullArea", edition))
             }
         }
         choice(R.string.st_car_compact).assertIsSelected().assertIsEnabled()
@@ -272,7 +249,7 @@ class CarPageTest {
         row(R.string.st_car_visibility).assertDoesNotExist()
         row(R.string.st_car_large).assertIsEnabled()
         row(R.string.st_car_on).assertIsOn()
-        supported = true
+        edition = Distribution.GitHub
         choice(R.string.st_car_full_area).assertIsEnabled().assertIsSelected()
         row(R.string.st_car_visibility).assertExists()
         row(R.string.st_car_compact_visibility).assertDoesNotExist()

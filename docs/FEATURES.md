@@ -5199,8 +5199,8 @@ its double tap opens the page.
 - Two builds of the one app `app.mauri.sukrara`, signed with the same key (docs/20-publishing.md › Flavors): the
   **GitHub build** (`full` flavor: GitHub releases, Obtainium) and the **Google Play build** (`play` flavor, an app
   bundle from `tools/release/play-bundle.sh`). The website and About call them the *GitHub version* and the *Google
-  Play version*. The owner's decision of 2026-11-11 (#142): the Play build has every feature of the GitHub build,
-  root and the LSPosed module included, and leaves out only what Play itself replaces (`app/src/play`: `Store`;
+  Play version*. Both builds include root features and the LSPosed module (#142). These differences apply
+  to Google Play (`app/src/play`: `Store`;
   `ManifestTest`, `SettingsSearchTest`, `AboutLinksTest`, `verify-apk.sh --play`):
   - **No updater**: About shows *0.12.0 · Google Play version*, *About the versions* (the website's
     explanation), *Sukrara on other devices*, *Report a problem*, *Source code* and *Privacy policy*; no *Checking for
@@ -5210,14 +5210,14 @@ its double tap opens the page.
     only, [Updates (Android, GitHub version)](#updates-android-github-version)); nothing contacts the GitHub API.
     Play brings the updates (its policy forbids an app updating itself). No disabled row and no "install the other
     version to unlock" anywhere.
-  - Everything else is the same: root and the System UI module (Settings › Status bar › *Status bar text*, home's
+  - **Android Auto** uses Compact on Play. The GitHub build also offers Full area and a setup link for file installs.
+  - Both editions include root and the System UI module (Settings › Status bar › *Status bar text*, home's
     [Restart-System-UI card](#restart-system-ui-card), `META-INF/xposed`, so LSPosed offers it as a module),
     `USE_EXACT_ALARM` (the alert and health checks ring on time from install; Play's exact-alarm declaration says
     why), every language in every install (no language splits in the bundle, so Sukrara's own language setting always
-    has its strings), arm64 only, the Libre 3 core, the same permissions and components (`tools/check/allow.json`
-    `play_permissions` is empty).
+    has its strings), arm64 only, and the Libre 3 core. See `tools/check/allow.json` for the permission differences.
 - Same package and key: one build installs over the other and keeps the data.
-- Play approved the Play build with all of this, root, the System UI module and `USE_EXACT_ALARM` included (0.14.5,
+- Play approved root, the System UI module and `USE_EXACT_ALARM` (0.14.5,
   2026-11-16).
 
 **States and exits**: the Google Play version has no state of its own: About names the version and *About the versions*
@@ -5724,7 +5724,7 @@ follower, with or without a pump.
   address, the ground is dark.
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
   the choices are this phone's own, never mirrored):
-  - *Full area* is the default in builds with the renderer. Both editions in this revision include it. Earlier Play builds through 0.32.0 with a launcher used *Compact*. An explicit choice survives updates. A missing or stalled surface requests *Compact* after six seconds. A rejected app cannot switch layouts.
+  - GitHub defaults to *Full area*. Google Play includes the *Compact* launcher without the navigation template or surface permissions. An explicit choice survives updates. A missing or stalled surface requests *Compact* after six seconds. A rejected app cannot switch layouts.
   - Full area automatically uses the space beside the button for the time and unit on compatible screens. The value, arrow, metrics and graph use the width below the button. The layout stays anchored to the stable area while the drop fades and returns. The settings preview shows the drop.
   - The host shows its loading indicator while the app opens and checks the initial connection. It shows the first usable state immediately. After five seconds the spinner gives way to a waiting message if initialization is still pending. No previous reading is reused during loading.
   - *Missing from the car?* in the GitHub build opens the [launcher guide](android-auto-setup.md) even with sharing off. Return with Back. It changes no phone permissions, update settings or car choices.

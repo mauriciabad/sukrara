@@ -1,0 +1,2 @@
+• Android Auto muestra un indicador de carga mientras Sukrara comprueba si hay una primera lectura.
+• Abre Sukrara en la lista de apps del coche para ver la lectura, la tendencia y la hora en la vista Compacta. Android Auto puede añadir una gráfica pequeña. Las alertas siguen en el móvil.

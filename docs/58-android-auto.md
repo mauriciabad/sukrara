@@ -8,11 +8,11 @@ The instrument cluster remains outside this service’s scope (#419).
 
 - **Full area** is the default where included. The shared renderer draws directly into the space the car gives Sukrara,
   alongside Maps when the host splits the screen. The usual card follows the phone’s hours and metrics. The drop
-  switches to *Large number* with three hours of history. Both show reading time and units. Both editions in this revision
-  request the [surface and template permissions](https://developer.android.com/training/cars/apps/library/draw-maps).
+  switches to *Large number* with three hours of history. Both show reading time and units. Only the GitHub build
+  requests the [surface and template permissions](https://developer.android.com/training/cars/apps/library/draw-maps).
   This use is outside Google’s documented map categories. Android Auto 18.2 displayed it on the Desktop Head Unit.
   A different host may refuse it, hide the app or change this behavior. It never starts directions.
-- **Compact** is available in both editions. It was the only launcher layout in the Play edition through 0.32.0. The host lays out native text and can add
+- **Compact** is available in both editions. The Google Play edition uses this layout exclusively. The host lays out native text and can add
   a square image. It can leave most of the pane unused. If a surface fails or goes six seconds without completing a requested frame, the app requests
   Compact and labels the fallback. Repeated resize callbacks cannot extend that deadline. If the host rejects the app itself, the app cannot switch templates.
   Users can also pick Compact on the phone before connecting.
