@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.TrendFrom
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
@@ -102,6 +103,30 @@ class ReadingPaneTest {
             assertFalse(first.loading)
             assertFalse(first.pending(disconnected))
         }
+
+    @Test fun restoredSourceCanArriveBeforeMonitoringButConfirmedStatesNeverWait() {
+        val first = FirstFrame()
+        val base = scene()
+
+        fun pending(g: GlucoseState) = first.pending(base.copy(glucose = g))
+        val restored = base.glucose.copy(service = ServiceState.NotRunning, source = SourceStatus.NotStarted)
+        val starting = restored.copy(service = ServiceState.Running)
+        assertTrue(pending(restored))
+        assertTrue(pending(starting))
+        assertTrue(pending(starting.copy(source = SourceStatus.Connecting, latest = null)))
+        assertFalse(pending(base.glucose))
+        assertFalse(pending(restored.copy(service = ServiceState.Stopped(StopReason.StartDenied))))
+        assertFalse(pending(restored.copy(monitoringStartedAt = null)))
+        assertFalse(pending(starting.copy(sensor = SensorState.WarmingUp(now.plusSeconds(60)))))
+        assertFalse(pending(starting.copy(sensor = SensorState.Ended)))
+        assertFalse(pending(starting.copy(source = SourceStatus.Interrupted(now))))
+        val stream = starting.copy(spec = SourceSpec.TheirSukrara, link = LinkState(null, now, active = true))
+        assertFalse(pending(stream))
+        assertFalse(pending(restored.copy(spec = stream.spec, link = LinkState(null, now, revoked = true))))
+        first.finish()
+        assertFalse(pending(restored))
+        assertFalse(pending(starting))
+    }
 
     @Test fun noMusicNoAccessAndRepeatedRefreshes() {
         val base = scene()

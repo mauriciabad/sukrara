@@ -23,6 +23,9 @@ import androidx.lifecycle.LifecycleOwner
 import app.mauri.sukrara.car.CarDisplayHost
 import app.mauri.sukrara.car.CarScene
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -115,8 +118,19 @@ internal class FirstFrame {
             }
     }
 
-    fun pending(scene: CarScene): Boolean =
-        loading && scene.choices.screen && (!scene.connected || scene.glucose == GlucoseState.Initial)
+    fun pending(scene: CarScene): Boolean {
+        if (!loading || !scene.choices.screen) return false
+        val g = scene.glucose
+        if (g.service is ServiceState.Stopped || g.sensor is SensorState.WarmingUp || g.sensor is SensorState.Ended) return false
+        if (g.link?.revoked == true || g.link?.update != null || g.clockBehind != null) return false
+        if (!scene.connected || g == GlucoseState.Initial) return true
+        // At cold start, persisted source metadata arrives before the monitoring service attaches.
+        val spec = g.spec ?: return false
+        if (g.monitoringStartedAt == null || g.source is SourceStatus.Interrupted) return false
+        if (g.service == ServiceState.NotRunning) return true
+        // A follower can receive a reading without starting a local sensor.
+        return !spec.stream && (g.source == SourceStatus.NotStarted || (g.source == SourceStatus.Connecting && g.latest == null))
+    }
 
     fun finish() {
         timeout?.cancel()
