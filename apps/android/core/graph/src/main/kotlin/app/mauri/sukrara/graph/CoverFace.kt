@@ -69,7 +69,7 @@ internal class CoverFace(
     /** The reading's time, a fresh one's too (an old one's is in the card's own value part). */
     private val time = latest?.takeIf { current }?.let { Freshness.timeText(it.t, nowS) }
 
-    private val slots = GlucoseCard.arranged(style, this.model, null, style.maxSlots, false, PALETTE).items
+    private val slots = GlucoseCard.slotArrangement(this.model, style, style.maxSlots, PALETTE).items
 
     /** The colour of the newest value's range: the number's, its arrow's and the newest dot's. */
     private val hue = if (current && latest != null) (if (veiled) VEILED else PALETTE).at(bands, latest.sgv) else OLD.inkSoft

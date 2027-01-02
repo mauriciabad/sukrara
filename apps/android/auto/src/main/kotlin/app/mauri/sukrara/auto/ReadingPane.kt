@@ -18,6 +18,7 @@ import app.mauri.sukrara.graph.autoImage
 import app.mauri.sukrara.graph.autoText
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.nextCardChangeAt
+import app.mauri.sukrara.graph.nextTreatmentChangeAt
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
 import java.time.Instant
@@ -81,5 +82,7 @@ internal fun CarScene.toPane(context: Context, now: Instant): ReadingPane {
         runCatching { choices.autoImage(card, config) }
             .onFailure { Survived.report("Android Auto image", it) }
             .getOrNull()
-    return ReadingPane(line.text, image, latest.t, next, card)
+    val treatment =
+        if (!choices.large && config.appMetrics > 0) glucose.nextTreatmentChangeAt(s, treatments, config, card.pump) else null
+    return ReadingPane(line.text, image, latest.t, listOfNotNull(next, treatment).minOrNull(), card)
 }

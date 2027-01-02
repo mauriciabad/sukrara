@@ -107,6 +107,26 @@ fun GlucoseState.nextCardChangeAt(nowS: Long): Long? {
     return listOfNotNull(Freshness.nextChangeAt(l, nowS), sensorNextChangeAt(sensor.cardInfo(), l?.t, nowS)).minOrNull()
 }
 
+/** Refresh the treatment age and ring even when the next sensor reading is several minutes away. */
+fun GlucoseState.nextTreatmentChangeAt(
+    nowS: Long,
+    treatments: List<Treatment>,
+    config: GraphConfig,
+    pump: PumpCard?,
+): Long? {
+    if (!config.lastOn || treatments.isEmpty()) return null
+    val last = LastTreatment.of(treatments, muteRuleOf(alerts), alerts.status, nowS, config.lastShown) ?: return null
+    val shown = if (pump == null) last else GlucoseCard.pumpLast(last) ?: return null
+
+    fun step(info: LastTreatment.Info): Long {
+        val at = info.tr.t
+        val minute = nowS + 60 - (nowS - at) % 60
+        val expires = LastTreatment.keepS(info.tr, config.lastShown)?.let { at + it }
+        return listOfNotNull(minute, expires, info.until).filter { it > nowS }.min()
+    }
+    return minOf(step(shown), shown.carbs?.let(::step) ?: Long.MAX_VALUE)
+}
+
 /**
  * The second from which on every surface strikes the newest reading's value through (5 min, or its source's own step); null = there is
  * none, or it is struck already. For a surface whose picture may stay where nobody can replace it (the car's, docs/58).

@@ -7,12 +7,18 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
+import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CarChoices
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.nextCardChangeAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -188,6 +194,59 @@ class CarControllerTest {
         runCurrent()
         run.car.new()
     }
+
+    @Test fun `a music cover keeps the treatment timing without carrying other alert details`() =
+        car { run ->
+            val quiet = TreatmentQuiet(rapidS = 3600, carbsS = 900)
+            val taken = CardStatus.Taken(TreatmentKind.RapidInsulin, start - 600, start + 3000)
+            val alerts = AlertUiState(firingKinds = setOf("no_data"), status = taken, treatmentQuiet = quiet)
+            run.watch.now = a
+
+            fun update(next: AlertUiState) {
+                run.controller.scene(scene.copy(glucose = scene.glucose.copy(alerts = next)))
+                runCurrent()
+            }
+
+            update(alerts)
+            assertEquals(
+                AlertUiState(status = taken, treatmentQuiet = quiet),
+                run.painter.asked
+                    .single()
+                    .glucose.alerts,
+            )
+            update(alerts.copy(firingKinds = emptySet()))
+            assertEquals(1, run.painter.asked.size)
+            update(alerts.copy(status = CardStatus.None, treatmentQuiet = TreatmentQuiet()))
+            assertEquals(2, run.painter.asked.size)
+            assertEquals(
+                AlertUiState(),
+                run.painter.asked
+                    .last()
+                    .glucose.alerts,
+            )
+        }
+
+    @Test fun `the cover refreshes its treatment age before another reading`() =
+        car { run ->
+            val at = Instant.ofEpochSecond(start - 58)
+            val dose = Treatment("rapid", TreatmentKind.RapidInsulin, 4.0, at, modifiedAt = at, origin = TreatmentOrigin.Phone)
+            run.watch.now = a
+            run.controller.scene(scene.copy(choices = scene.choices.copy(metrics = 2), treatments = listOf(dose)))
+            runCurrent()
+            assertEquals(
+                start + 2,
+                run.painter.asked
+                    .single()
+                    .step,
+            )
+            advanceTimeBy(4_000)
+            assertEquals(
+                start + 62,
+                run.painter.asked
+                    .last()
+                    .step,
+            )
+        }
 
     @Test fun `a car that connects while music plays shows its song with the glucose`() =
         car { run ->

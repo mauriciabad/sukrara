@@ -20,6 +20,9 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TrendFrom
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
@@ -136,6 +139,17 @@ class ReadingPaneTest {
         first.finish()
         assertFalse(pending(restored))
         assertFalse(pending(starting))
+    }
+
+    @Test fun ageChangesBeforeTheNextReadingOnlyWhenShowingMetrics() {
+        val at = now.minusSeconds(54)
+        val dose = Treatment("rapid", TreatmentKind.RapidInsulin, 4.0, at, modifiedAt = at, origin = TreatmentOrigin.Phone)
+        val base = scene()
+        val withDose = base.copy(treatments = listOf(dose))
+        assertEquals(now.epochSecond + 6, withDose.toPane(app, now).untilS)
+        val normal = base.toPane(app, now).untilS
+        assertEquals(normal, withDose.copy(choices = base.choices.copy(large = true)).toPane(app, now).untilS)
+        assertEquals(normal, withDose.copy(config = GraphConfig(lastOn = false)).toPane(app, now).untilS)
     }
 
     @Test fun noMusicNoAccessAndRepeatedRefreshes() {

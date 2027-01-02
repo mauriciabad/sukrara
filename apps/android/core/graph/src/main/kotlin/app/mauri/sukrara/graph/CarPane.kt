@@ -79,14 +79,13 @@ fun CarChoices.fullAreaImage(
     return picture
 }
 
-/** The same ranges, units, arrows and metrics as the phone. Keep treatments and pump charts off the car display. */
+/** The same ranges, units, arrows and metrics as the phone. Omit treatment markers and pump charts. */
 internal fun GraphConfig.carPaneStyle(): CardStyle {
     val panel = appPanelStyle()
     return panel.copy(
         // Secondary metrics stay legible in the car, even when faded on the phone.
         rings = panel.rings.map { it.copy(faded = false) },
         badge = false,
-        last = null,
         sensorTime = false,
         graph = panel.graph?.copy(treatments = false, pumpArea = false, pumpLine = emptySet(), pumpParts = emptySet()),
     )
