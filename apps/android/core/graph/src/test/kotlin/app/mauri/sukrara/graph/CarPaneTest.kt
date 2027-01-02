@@ -9,6 +9,7 @@ import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.stats.Bands
 import org.junit.Assert.assertEquals
@@ -246,6 +247,53 @@ class CarPaneTest {
         draw(true, example) { _, layout ->
             assertEquals("3h", layout.first("mini")?.info)
             assertNull(layout.first("slots"))
+        }
+    }
+
+    @Test fun recentInsulinReplacesTheSameRangeMetricOnEveryCard() {
+        val dose = Scenes.treatment("dose", TreatmentKind.RapidInsulin, 4.0, agoS = 600)
+        val model = live.copy(treatments = listOf(dose))
+        val config = GraphConfig(appMetrics = 2, slots = listOf(RingSpec(7 * 86400L), RingSpec(3 * 86400L)))
+        val options = CarChoices().autoCover(config).options
+        val widget = widgetCardStyle(CardSurface.WIDGET_COMBINED, config)
+        val expected = GlucoseCard.slotTexts(model, widget, 2)
+        assertEquals(2, expected.size)
+        assertTrue(expected.last().second.contains("4"))
+        for (style in listOf(notificationCardStyle(config), config.carPaneStyle(), GlucoseCover.style(config, options))) {
+            assertEquals(expected, GlucoseCard.slotTexts(model, style, 2))
+        }
+        draw(false, model, config) { _, layout ->
+            assertNotNull(layout.first("slot.last.amount"))
+            assertNull(layout.first("chart.markers"))
+        }
+        for (other in listOf(config.copy(lastOn = false), config.copy(lastShown = LastShown(rapidS = 600)), config.copy(appMetrics = 1))) {
+            draw(false, model, other) { _, layout -> assertNull(layout.first("slot.last")) }
+        }
+    }
+
+    @Test fun compactImageAndMusicCoverDrawTheRecentTreatment() {
+        val model = live.copy(treatments = listOf(Scenes.treatment("dose", TreatmentKind.RapidInsulin, 4.0, agoS = 600)))
+        val config = GraphConfig(appMetrics = 2)
+        val before = GlucoseCard.observer
+        val layouts = mutableListOf<CardLayout>()
+        try {
+            GlucoseCard.observer = { layouts.add(it) }
+            CarChoices().autoImage(model, config).recycle()
+            GlucoseCover
+                .image(
+                    null,
+                    model,
+                    config,
+                    CoverOptions(CoverLook.MINI, 2),
+                    CoverShape.WHOLE,
+                    surface = CardSurface.MUSIC_COVER,
+                ).recycle()
+        } finally {
+            GlucoseCard.observer = before
+        }
+        for (surface in listOf(CardSurface.ANDROID_AUTO, CardSurface.MUSIC_COVER)) {
+            val layout = layouts.last { it.surface == surface && it.part == CardPart.ALL }
+            assertNotNull(surface.name, layout.first("slot.last.amount"))
         }
     }
 

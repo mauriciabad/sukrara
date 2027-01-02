@@ -385,14 +385,15 @@ object GlucoseCard {
             }
     }
 
-    /** The slots a card [st] shows for [model], main first, at most [max] (what [slotTexts] and [A11y] say). */
+    /** The slots a card [st] shows for [model], main first, at most [max] for text, accessibility and cover images. */
     internal fun slotItems(
         model: CardModel,
         st: CardStyle,
         max: Int,
+        palette: GraphPalette = GraphPalette.of(false),
     ): List<SlotItem> {
         val pill = st.badge && StatusBadge.card(model.status, model.pump, model.nowS, model.words) != null
-        return arranged(st, model, lastTreatment(model, st), max.coerceAtMost(st.maxSlots), pill, GraphPalette.of(false)).main()
+        return arranged(st, model, lastTreatment(model, st), max.coerceAtMost(st.maxSlots), pill, palette).main()
     }
 
     /** What a card shows beside the glucose, from the main end outwards; [main] = the main metric's index (-1 = none). */

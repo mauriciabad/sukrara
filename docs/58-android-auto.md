@@ -33,6 +33,10 @@ Android Auto can request a template before initialization or connection confirma
 
 [Field report #459](https://github.com/mauriciabad/sukrara/issues/459) records a GitHub installation showing Full area without root. A second phone using the same car had its package rejected while building the launcher. Their installation histories and host versions have not been compared. This establishes that the renderer can work in a car, without establishing how Android Auto treats every file install or whether Google will approve this layout.
 
+On Android 17 with Android Auto 18.2, the same signed GitHub 0.33.1 APK failed discovery after a self-update and a system installer update. It passed with a different install record on the same parked setup. The host bound the production IoT service with Unknown sources off. This [field test](https://github.com/mauriciabad/sukrara/issues/459#issuecomment-8308428639) isolates installation history as a factor on that phone. Another file update can change the result.
+
+Full area, the Compact image and the music cover share the phone’s metric selection. If there is room, the last treatment replaces a lower-priority metric for the configured duration. The phone’s pump rules still apply. The car omits treatment markers from the chart. Large number omits the metric row.
+
 The shared card uses higher contrast range colours on this surface and its settings preview. The phone and widgets keep their own palettes. Check each range and the timestamp against [VD-1](https://developers.google.com/cars/design/android-auto/design-system/color#contrast), including the result after the host encodes the image.
 
 The display is enabled by default. Passengers can see it. Alerts stay on the phone. Opening Sukrara on the car needs no music or notification access.
@@ -152,7 +156,7 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 | The number and its arrow have the range's colour, in both sizes; so do the play button and the progress line. On the side card the reds, the orange and the magenta are lighter | code `CoverFace`, `GlucoseCover.accent` · seen in range (green, and yellow-green at 172) and very low (45, red, whole). A high and very high: **not tested → 8** | W R F |
 | The time of the reading is on every cover; axis labels only with *Whole cover* | code `GlucoseCover`, `CarChoices.cover` · the time seen | W F S |
 | *Metrics shown*: as in the app, none, one or two. *Lower half* has room for one, *Corner* for none | code `CoverLook.metrics` · two seen | F S |
-| Left out, because it can't be read or acted on while driving: treatments, lines, the range in words, the sensor's time, the insulin rate | code `GlucoseCover.style` | F |
+| Left out, because it can't be read or acted on while driving: treatment markers on the graph, lines, the range in words, the sensor's time, the insulin rate | code `GlucoseCover.style` | F |
 
 ### Buttons, and what the card loses
 

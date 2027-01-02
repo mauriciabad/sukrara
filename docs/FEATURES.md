@@ -5705,6 +5705,8 @@ follower, with or without a pump.
 - **Open Sukrara** in the Android Auto app list. This centre-screen display starts on. Passengers can see it. It follows
   the phone’s live glucose, unit, trend and reading time. *Full area* fills the space assigned to Sukrara with the
   reading, graph and metrics. Secondary metrics keep full contrast in the car even if dimmed on the phone.
+  Full area, the Compact picture and the music cover use the widget and notification rules for recent rapid insulin
+  and carbs. They respect the last treatment switch, display duration and metric count. Large number has no metrics.
   Android Auto can hide the drop after inactivity. Tap the card to reveal it. Tap the drop to switch *Large number* on or off. *Compact* shows text. The car can
   add a small square picture. A stale or unavailable reading clears the number and arrow. Alerts stay on the phone.
   A file install may lack the launcher even when it’s included. Settings › About shows only differences between GitHub and Google Play. One row compares update methods by name and icon. Both tables read
@@ -5719,7 +5721,7 @@ follower, with or without a pump.
   "paused" for the first 3 s of a card that replaces one out of sight (below).
 - **The cover** (`GlucoseCover`, surface `music-cover`, [One card on every surface](#one-card-on-every-surface)): the value, its arrow, its
   freshness and the metrics as on every card, and the reading's time at every age. Left out, because it can't be read or acted on while
-  driving: treatments, lines, the pills, the range in words, the sensor's time left, the insulin rate. Drawn again at each reading and
+  driving: treatment markers on the graph, lines, the pills, the range in words, the sensor's time left, the insulin rate. Drawn again at each reading and
   song, when a setting changes and when the value gets old. Sukrara loads no cover from the internet: where the music app gives only an
   address, the ground is dark.
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;

@@ -159,7 +159,7 @@ object GlucoseCover {
     /**
      * The card style behind the cover: the app's own settings with the metrics the look has room for. What can't be read at a
      * glance or done something about while driving stays off: the pills, the range's word (its colour and place on the graph
-     * say it), the last treatment, the treatments and extra lines on the graph, the sensor's time, the rings' laurels.
+     * say it), treatment markers and extra lines on the graph, the sensor's time, the rings' laurels.
      */
     internal fun style(
         config: GraphConfig,
@@ -188,7 +188,7 @@ object GlucoseCover {
                 pumpModeNames = config.pump.modeNames,
             )
         val all = config.beside(card, GraphPlace.APP, shown = options.metrics.coerceIn(0, options.look.metrics))
-        return all.copy(last = null, rings = all.rings.map { it.copy(marks = false) })
+        return all.copy(rings = all.rings.map { it.copy(marks = false) })
     }
 
     /** The parts the card itself draws on a [w] px wide [CoverShape.WHOLE] (an old value's, and the graph), and where. */
