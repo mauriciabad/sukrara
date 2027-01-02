@@ -35,7 +35,7 @@ Android Auto can request a template before initialization or connection confirma
 
 On Android 17 with Android Auto 18.2, the same signed GitHub 0.33.1 APK failed discovery after a self-update and a system installer update. It passed with a different install record on the same parked setup. The host bound the production IoT service with Unknown sources off. This [field test](https://github.com/mauriciabad/sukrara/issues/459#issuecomment-8308428639) isolates installation history as a factor on that phone. Another file update can change the result.
 
-Full area, the Compact image and the music cover share the phone’s metric selection. If there is room, the last treatment replaces a lower-priority metric for the configured duration. The phone’s pump rules still apply. The car omits treatment markers from the chart. Large number omits the metric row.
+Full area, the Compact image and the music cover share the phone’s metric selection. If there is room, the last treatment replaces a lower-priority metric for the configured duration. The phone’s pump rules still apply. A minute tick updates treatment age between readings, and the next change also accounts for the end of the quiet window or display period. The car omits treatment markers from the chart. Large number omits the metric row.
 
 The shared card uses higher contrast range colours on this surface and its settings preview. The phone and widgets keep their own palettes. Check each range and the timestamp against [VD-1](https://developers.google.com/cars/design/android-auto/design-system/color#contrast), including the result after the host encodes the image.
 

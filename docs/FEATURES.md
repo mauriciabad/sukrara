@@ -5706,7 +5706,8 @@ follower, with or without a pump.
   the phone’s live glucose, unit, trend and reading time. *Full area* fills the space assigned to Sukrara with the
   reading, graph and metrics. Secondary metrics keep full contrast in the car even if dimmed on the phone.
   Full area, the Compact picture and the music cover use the widget and notification rules for recent rapid insulin
-  and carbs. They respect the last treatment switch, display duration and metric count. Large number has no metrics.
+  and carbs. They respect the last treatment switch, display duration and metric count. Passengers can see the amount
+  and how long ago it was logged. The timer advances between readings. Large number has no metrics.
   Android Auto can hide the drop after inactivity. Tap the card to reveal it. Tap the drop to switch *Large number* on or off. *Compact* shows text. The car can
   add a small square picture. A stale or unavailable reading clears the number and arrow. Alerts stay on the phone.
   A file install may lack the launcher even when it’s included. Settings › About shows only differences between GitHub and Google Play. One row compares update methods by name and icon. Both tables read

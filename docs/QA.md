@@ -2715,6 +2715,11 @@ Run the Android Auto Desktop Head Unit at 1920 × 1080 with Maps on the left and
    publishing. Record only an actual approval against the returned review ID as described in the checker's help.
    Set `SUKRARA_CAR_REVIEW="$DIR"` for the release. A changed image or renderer needs a fresh review.
 
+**Check metric priority on the emulator.** Use two time-in-range metrics without a pump. Log synthetic rapid insulin.
+Compare the amount and age on the phone, Full area, the Compact picture and the optional music cover. Check that the
+main metric remains, that the age advances without another reading, and that hiding the last treatment restores the
+second metric. Try temporary metrics before the main one. Large number should keep its three-hour trace and no metrics.
+
 **Exercise the live display on the emulator.** Start cold and check the first frames. Loading should give way to a reading without a false missing-reading warning. Also try no source and a disconnected host. Check the timestamps and units beside the button. In each layout wait for the button to fade, tap the card to reveal it, then tap the drop to switch once. Check that the time, reading and graph stay put during hide and reveal, including through a reading update. On wide screens, verify that three metrics can extend to the right margin with no empty column. On narrow or short screens, make sure the row and its arrow stay below the button. Check both layouts, the phone preview and an offset host overlay. Switch between views, change the reading and disable the display.
 Re-enable it and reconnect. Freeze the synthetic source across the freshness deadline. Check that the time remains
 visible while current and the number disappears when stale. Simulate an empty visible area and verify fallback.

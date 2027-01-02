@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CarChoices
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ServiceState
@@ -22,6 +23,7 @@ import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.cover
 import app.mauri.sukrara.graph.nextCardChangeAt
+import app.mauri.sukrara.graph.nextTreatmentChangeAt
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.valueOldAt
 import kotlinx.coroutines.CoroutineScope
@@ -542,7 +544,10 @@ internal class CarController(
     ): CoverRequest {
         val now = nowS()
         val cover = s.choices.cover(s.config).let { c -> s.facts.shape?.let { c.copy(shape = it) } ?: c }
-        val pump = PumpCard.nextChangeAt(PumpCard.forCard(s.pump, now, s.treatments, s.config.pumpParams()), now)
+        val card = PumpCard.forCard(s.pump, now, s.treatments, s.config.pumpParams())
+        val pump = PumpCard.nextChangeAt(card, now)
+        val treatment =
+            if (cover.options.metrics > 0) s.glucose.nextTreatmentChangeAt(now, s.treatments, s.config, card) else null
         return CoverRequest(
             glucose = s.glucose.drawn(),
             treatments = s.treatments,
@@ -553,7 +558,7 @@ internal class CarController(
             cover = cover,
             song = m?.song,
             faces = s.facts.faces,
-            step = listOfNotNull(s.glucose.nextCardChangeAt(now), pump).minOrNull().takeIf { s.letter == null },
+            step = listOfNotNull(s.glucose.nextCardChangeAt(now), pump, treatment).minOrNull().takeIf { s.letter == null },
             oldAt = s.glucose.valueOldAt(now).takeIf { s.letter == null },
             written = ClockText.signature() + Locale.getDefault(),
             letter = s.letter,
@@ -675,7 +680,7 @@ internal val CarScene.mayStand: Boolean get() = facts.shows || letter != null
 /** The monitoring service runs. */
 internal val CarScene.monitoring: Boolean get() = glucose.service == ServiceState.Running
 
-/** What a card draws of it, and nothing that changes without the picture: not the alerts, the link's or the source's heartbeat. */
+/** The last treatment depends on the quiet window and the entry covering an alert. Drop unrelated alert and link updates. */
 internal fun GlucoseState.drawn() =
     GlucoseState(
         spec = spec,
@@ -684,7 +689,11 @@ internal fun GlucoseState.drawn() =
         sensor = sensor,
         // LibreView's maintenance stands in the value's place
         source = source.takeIf { it.maintenance != null } ?: SourceStatus.NotStarted,
-        alerts = AlertUiState(),
+        alerts =
+            AlertUiState(
+                treatmentQuiet = alerts.treatmentQuiet,
+                status = alerts.status as? CardStatus.Taken ?: CardStatus.None,
+            ),
         link = null,
         name = name,
     )

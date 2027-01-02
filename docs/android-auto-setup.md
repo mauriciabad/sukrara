@@ -9,7 +9,7 @@ Use your phone while parked and disconnected from the car. Keep Sukrara installe
 ## Check the launcher first
 
 1. In **Sukrara → Settings → About**, check the version. The car app starts at 0.30.0. GitHub has Full area from 0.31.0. The Play version uses Compact.
-2. In your **phone settings**, search for **Android Auto**, then open **Customise launcher**. If Sukrara is listed, tick it and reconnect. If you have the old *Sukrara car lab*, leave both lab entries hidden. The lab can display simulated readings.
+2. In your **phone settings**, search for **Android Auto**, then open **Customise launcher**. If Sukrara is listed, tick it and reconnect. If you used *Sukrara car lab*, disable that separate prototype in your phone’s app settings. It can show simulated readings. Hiding its icons only in the launcher can bring them back after a reset. Keep **Sukrara** itself enabled.
 3. In **Sukrara → Settings → Android Auto**, enable **Glucose in the Android Auto app**. On GitHub builds, choose **Full area**. If the car covers the time, or the icon opens but the graph won't load, choose **Compact** while parked. If the icon is missing, neither layout can start.
 4. Once connected, check that the phone’s **Very low** and **Low** test alerts can be heard. Stop if either is inaudible. Compare the units, reading time, value and trend against the phone, then check a new reading. Never use a frozen picture as a current reading.
 
@@ -19,7 +19,11 @@ Use your phone while parked and disconnected from the car. Keep Sukrara installe
 
 **Recommended for regular use** — use a supported Play installation when it offers the view you need. If the store offers no compatible update, keep the current installation. Never uninstall to switch editions.
 
-For an experimental parked check on a rooted phone, [AA Next](https://github.com/rushiranpise/aa-next) is an independent project. It changes Android Auto for other apps too. Sukrara does not include it, require it, install it, update it or grant it root. It has not been verified with Sukrara in a vehicle.
+In a [parked test](https://github.com/mauriciabad/sukrara/issues/459#issuecomment-8308428639), Android Auto accepted the same GitHub APK after the installation record changed. The app opened beside Maps without a module. A later update can change that record again.
+
+**Leave AA Next 1.0.6 disabled.** If the [settings bridge fails](https://github.com/rushiranpise/aa-next/blob/v1.0.6/app/src/main/java/io/github/rushiranpise/aanext/Entry.kt#L1493-L1509), its [defaults](https://github.com/rushiranpise/aa-next/blob/v1.0.6/app/src/main/java/io/github/rushiranpise/aanext/Prefs.kt#L42-L45) can turn on *Always parked* even after you switched it off.
+
+[AA Next](https://github.com/rushiranpise/aa-next) is an independent project. It changes Android Auto for other apps too. Sukrara does not include it, require it, install it, update it or grant it root. It has not been verified with Sukrara in a vehicle.
 
 - **Check compatibility first.** Find the Android Auto version at the bottom of its phone settings. The [18.2 notes](https://github.com/rushiranpise/aa-next/blob/v1.0.6/README.md) and [18.3 releases](https://github.com/rushiranpise/aa-next/releases) cover different host versions. Only use an upstream version that supports your exact setup. Do not downgrade Android Auto.
 - **Review every switch before enabling a module.** Several unrelated changes [start enabled](https://github.com/rushiranpise/aa-next/blob/v1.0.6/app/src/main/java/io/github/rushiranpise/aanext/Prefs.kt). The relevant option is **Sideloaded car apps**. Leave all other changes off, especially *Always parked*, opening arbitrary phone apps, notification changes and navigation overrides. If you cannot keep normal driving restrictions and alerts, leave the module disabled.
@@ -34,7 +38,7 @@ For an experimental parked check on a rooted phone, [AA Next](https://github.com
 Con el coche aparcado, desconecta el móvil del coche. Mantén Sukrara instalada para que pueda seguir vigilando la glucosa y avisándote. No hace falta borrar datos, reiniciar la configuración de Android Auto ni volver a conectar el sensor.
 
 1. En **Sukrara → Ajustes → Acerca de**, comprueba la versión. La app del coche está disponible desde la 0.30.0. GitHub incluye Área completa desde la 0.31.0. La versión de Google Play usa Compacta.
-2. Busca **Android Auto** en los ajustes del móvil y abre **Personalizar menú de apps**. Si aparece Sukrara, márcala y vuelve a conectar el móvil. Si tienes *Sukrara car lab*, deja ocultas las dos entradas de prueba. Pueden mostrar lecturas simuladas.
+2. Busca **Android Auto** en los ajustes del móvil y abre **Personalizar menú de apps**. Si aparece Sukrara, márcala y vuelve a conectar el móvil. Si usaste *Sukrara car lab*, desactiva ese prototipo en los ajustes de aplicaciones del móvil. Puede mostrar lecturas simuladas. Si solo ocultas sus iconos, podrían volver al restablecer Android Auto. Mantén activada la app **Sukrara**.
 3. En **Sukrara → Ajustes → Android Auto**, activa la glucosa en la app del coche y, en la versión de GitHub, elige **Área completa**. Si el coche tapa la hora o la app se abre sin mostrar la gráfica, elige **Compacta** con el coche aparcado. Cambiar de vista no hace aparecer el icono.
 4. Con el coche conectado, comprueba que se oyen las alertas de prueba de glucosa muy baja y baja del móvil. Si no oyes alguna, detén la prueba. Compara la unidad, la hora, la glucosa y la flecha con el móvil. Espera otra lectura y vuelve a comparar. Una imagen congelada puede mostrar un valor antiguo.
 
@@ -43,6 +47,10 @@ Con el coche aparcado, desconecta el móvil del coche. Mantén Sukrara instalada
 ### Si ya tienes acceso root
 
 **Para el uso habitual recomendamos** la versión de Google Play cuando ofrezca la vista que necesitas. Si no hay una actualización compatible, conserva tu instalación. No desinstales Sukrara para cambiar de versión.
+
+En una [prueba con el coche aparcado](https://github.com/mauriciabad/sukrara/issues/459#issuecomment-8308428639), Android Auto aceptó el mismo APK de GitHub tras cambiar el registro de instalación. La app se abrió junto a Maps sin ningún módulo. Una actualización posterior puede volver a cambiar ese registro.
+
+**Deja desactivada la versión 1.0.6 de AA Next.** Si [falla la lectura de los ajustes](https://github.com/rushiranpise/aa-next/blob/v1.0.6/app/src/main/java/io/github/rushiranpise/aanext/Entry.kt#L1493-L1509), los [valores predeterminados](https://github.com/rushiranpise/aa-next/blob/v1.0.6/app/src/main/java/io/github/rushiranpise/aanext/Prefs.kt#L42-L45) pueden activar *Always parked* aunque lo hayas desactivado.
 
 [AA Next](https://github.com/rushiranpise/aa-next) es un módulo externo para pruebas con el coche aparcado. Afecta a otras apps de Android Auto. Sukrara no lo instala ni lo actualiza. No hemos comprobado su funcionamiento con Sukrara en un coche.
 

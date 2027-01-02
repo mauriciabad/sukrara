@@ -258,7 +258,7 @@ class CarPaneTest {
         val widget = widgetCardStyle(CardSurface.WIDGET_COMBINED, config)
         val expected = GlucoseCard.slotTexts(model, widget, 2)
         assertEquals(2, expected.size)
-        assertTrue(expected.last().second.contains("4"))
+        assertEquals("10m" to "Rapid 4u", expected.last())
         for (style in listOf(notificationCardStyle(config), config.carPaneStyle(), GlucoseCover.style(config, options))) {
             assertEquals(expected, GlucoseCard.slotTexts(model, style, 2))
         }
@@ -273,7 +273,7 @@ class CarPaneTest {
 
     @Test fun compactImageAndMusicCoverDrawTheRecentTreatment() {
         val model = live.copy(treatments = listOf(Scenes.treatment("dose", TreatmentKind.RapidInsulin, 4.0, agoS = 600)))
-        val config = GraphConfig(appMetrics = 2)
+        val config = GraphConfig(appMetrics = 2, temporaryBefore = true)
         val before = GlucoseCard.observer
         val layouts = mutableListOf<CardLayout>()
         try {
@@ -294,6 +294,7 @@ class CarPaneTest {
         for (surface in listOf(CardSurface.ANDROID_AUTO, CardSurface.MUSIC_COVER)) {
             val layout = layouts.last { it.surface == surface && it.part == CardPart.ALL }
             assertNotNull(surface.name, layout.first("slot.last.amount"))
+            assertEquals(listOf("LAST", "TIR"), layout.all("slot").map { it.info.substringBefore(' ') })
         }
     }
 
