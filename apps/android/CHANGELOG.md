@@ -4,6 +4,10 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.33.1 — 2027-01-02
+
+- **Android Auto** uses Compact on Google Play. The GitHub version keeps Full area and remembers your layout when you switch editions. Both show a loading indicator while waiting for the first reading.
+
 ## 0.33.0 — 2027-01-01
 
 - **Full area in Android Auto** uses the available pane for your glucose and graph on compatible displays. Choose Compact in Settings › Android Auto. The car colours have stronger contrast and secondary metrics stay bright. A stalled display can fall back to Compact. The time and unit fit beside the drop so the metrics use the full row below. Tap the card to bring back the drop if it fades. The app shows a loading indicator while checking for the first reading. The GitHub version links to setup help if the icon is missing.
